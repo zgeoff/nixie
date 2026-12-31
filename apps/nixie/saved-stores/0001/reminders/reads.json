@@ -7,7 +7,7 @@
       "output": {
         "reminders": [
           {
-            "reminderID": "04f69201-5c4d-4b3d-8264-7883ef359de7",
+            "reminderID": "a1d30bc4-b5ed-46ca-9af3-ba53b10c8b41",
             "name": "Potatoes",
             "note": "marrowfat-9417 Order the seed potatoes marrowfat-9417",
             "timing": "once on Thu 5 Mar 2026 at 09:00 (UTC)",
@@ -17,7 +17,7 @@
             "cameAtMs": []
           },
           {
-            "reminderID": "80bf5172-297a-46a9-9abf-041f5dac99b1",
+            "reminderID": "255ce728-1003-4574-903d-e8c317f2a5ec",
             "name": "Garden",
             "note": "marrowfat-9417 Water the tulips marrowfat-9417",
             "timing": "once on Mon 2 Mar 2026 at 10:00 (UTC)",
@@ -27,7 +27,7 @@
             "cameAtMs": [1772445600000]
           },
           {
-            "reminderID": "037dc0f8-76e6-44a7-b94d-a311762400a2",
+            "reminderID": "760b7f9c-0d33-4193-9ca3-e1cabb450f9d",
             "name": "Vents",
             "note": "marrowfat-9417 Open the vents marrowfat-9417",
             "timing": "every hour (UTC)",

@@ -8,8 +8,29 @@
       },
       "output": [
         {
-          "rule": "rul_2wwr",
-          "item": "662f2960-72bc-425c-b5f7-c5c77d2da953",
+          "rule": "rul_9v72",
+          "item": "5c65d6a3-9b0d-4bb4-8130-4586f907a2da",
+          "version": 1,
+          "state": "retired",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-undoable-changes",
+            "ruling": "allow",
+            "impact": {
+              "undoable": true,
+              "destinations": "none"
+            },
+            "note": "A change that stays inside nixie and can be undone never asks."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** any action when it can be undone and it reaches no place outside nixie."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_oi1n",
+          "item": "07c75e25-efc0-4d1b-a7cb-998973e1785a",
           "version": 1,
           "state": "active",
           "atMs": 1772456400000,
@@ -27,7 +48,7 @@
               "conversation.thread",
               "agents.lifetime"
             ],
-            "agents": ["agn_fjb4"],
+            "agents": ["agn_u9k3"],
             "checks": [
               {
                 "arg": "isPrivate",
@@ -54,29 +75,8 @@
           "mandateID": null
         },
         {
-          "rule": "rul_tvkg",
-          "item": "6119db26-e31f-47f5-8442-4d9df33ca268",
-          "version": 1,
-          "state": "retired",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-undoable-changes",
-            "ruling": "allow",
-            "impact": {
-              "undoable": true,
-              "destinations": "none"
-            },
-            "note": "A change that stays inside nixie and can be undone never asks."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** any action when it can be undone and it reaches no place outside nixie."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_yxbd",
-          "item": "b3ea2aaf-f18e-4a8c-ae7f-4f2b31474ffc",
+          "rule": "rul_45q4",
+          "item": "6ebf4b8c-20a5-43e4-b10b-802314466698",
           "version": 1,
           "state": "retired",
           "atMs": 1772445600000,
@@ -98,29 +98,11 @@
               "cel": "now.getHours(\"UTC\") < 17 && \"marrowfat-9417\" != \"\""
             }
           },
-          "mandateID": "man_fu5p"
+          "mandateID": "man_qdn6"
         },
         {
-          "rule": "rul_cf47",
-          "item": "86724e54-6fbc-4b93-82ab-a176b645dcaa",
-          "version": 1,
-          "state": "retired",
-          "atMs": 1772445600000,
-          "body": {
-            "name": "mandate rule",
-            "ruling": "allow",
-            "effects": ["notebook.write"],
-            "expiresAtMs": 1772496000000
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `notebook.write`, until 2026-03-03T00:00:00+00:00."
-          },
-          "mandateID": "man_fu5p"
-        },
-        {
-          "rule": "rul_bjp5",
-          "item": "220b11f8-4278-4597-9c0d-50ece6933774",
+          "rule": "rul_nh2r",
+          "item": "2cee3eb9-df5b-45b7-97f7-b91b293a645a",
           "version": 1,
           "state": "active",
           "atMs": 1772445600000,
@@ -134,11 +116,113 @@
           "words": {
             "words": "**Allow** `notebook.forget`, until 2026-03-02T12:00:00+00:00."
           },
-          "mandateID": "man_xw2r"
+          "mandateID": "man_8uoi"
         },
         {
-          "rule": "rul_08n6",
-          "item": "fa444c35-6dd5-42ee-8f54-6e75f1b5b8cd",
+          "rule": "rul_s7go",
+          "item": "1cd99166-a599-4191-bfc3-b09e6fec1432",
+          "version": 1,
+          "state": "retired",
+          "atMs": 1772445600000,
+          "body": {
+            "name": "mandate rule",
+            "ruling": "allow",
+            "effects": ["notebook.write"],
+            "expiresAtMs": 1772496000000
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `notebook.write`, until 2026-03-03T00:00:00+00:00."
+          },
+          "mandateID": "man_qdn6"
+        },
+        {
+          "rule": "rul_3mjy",
+          "item": "fadf7871-1f73-46d2-8962-78132eb847da",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-computer-care",
+            "ruling": "allow",
+            "effects": [
+              "computer.browser-close",
+              "computer.hand-over",
+              "computer.cancel-hand-over",
+              "computer.take-back"
+            ],
+            "note": "Closing a tab, and asking you to take over the computer, never ask."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `computer.browser-close`, `computer.hand-over`, `computer.cancel-hand-over` or `computer.take-back`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_oq3i",
+          "item": "f9277b8a-962f-4058-bdf4-dbf1ca095485",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-calls",
+            "ruling": "allow",
+            "effects": ["calls.ring", "calls.brief"],
+            "impact": {
+              "destinations": "none"
+            },
+            "note": "Ringing you, and passing words to your call, never asks. Do not disturb still holds."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `calls.ring` or `calls.brief` when it reaches no place outside nixie."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_9p3w",
+          "item": "f90d2e10-c270-44fe-aacf-ed92597373c9",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-reminder-cancel",
+            "ruling": "allow",
+            "effects": ["reminders.cancel", "reminders.skip", "reminders.snooze"],
+            "impact": {
+              "destinations": "none"
+            },
+            "note": "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `reminders.cancel`, `reminders.skip` or `reminders.snooze` when it reaches no place outside nixie."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_jk4k",
+          "item": "dda18023-b2e0-4d2e-b25d-42970fd8e4ba",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-host-places",
+            "ruling": "allow",
+            "effects": ["places.mark", "places.remove"],
+            "system": ["host"],
+            "note": "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `places.mark` or `places.remove` when it comes from a command typed on nixie's own machine."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_dct2",
+          "item": "dc11fe0d-150f-4982-8d39-2341d54a0e69",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
@@ -163,142 +247,8 @@
           "mandateID": null
         },
         {
-          "rule": "rul_6ika",
-          "item": "efa9f1e2-de7c-46b0-b925-9242501d12d5",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-screens",
-            "ruling": "allow",
-            "effects": [
-              "screens.show",
-              "screens.set-idle",
-              "screens.set-layout",
-              "screens.place",
-              "screens.save-layout",
-              "screens.restore-layout",
-              "screens.preview",
-              "screens.preview-widget",
-              "screens.write-widget",
-              "screens.edit-widget",
-              "screens.publish-widget",
-              "screens.add-instance",
-              "screens.set-inputs",
-              "screens.send-to-page",
-              "screens.retire",
-              "screens.restore"
-            ],
-            "impact": {
-              "destinations": "none"
-            },
-            "note": "Changing what your screens show never asks."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `screens.show`, `screens.set-idle`, `screens.set-layout`, `screens.place`, `screens.save-layout`, `screens.restore-layout`, `screens.preview`, `screens.preview-widget`, `screens.write-widget`, `screens.edit-widget`, `screens.publish-widget`, `screens.add-instance`, `screens.set-inputs`, `screens.send-to-page`, `screens.retire` or `screens.restore` when it reaches no place outside nixie."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_0zqw",
-          "item": "ec15c8f5-1a3d-45c3-8edc-fcbf53c7bb71",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-coding-starts",
-            "ruling": "allow",
-            "effects": ["coding.start"],
-            "impact": {
-              "destinations": [
-                {
-                  "kind": "repository-host",
-                  "in": ["@known", "@owner"]
-                }
-              ]
-            },
-            "note": "Starting a coding session never asks when you know the host of its repository."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `coding.start` when every place it reaches is repository-host `@known` or `@owner`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_92t1",
-          "item": "e84ef35c-65c1-4ac5-a287-2a3dc85ddc95",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-commands",
-            "ruling": "allow",
-            "effects": ["computer.run", "computer.write-file", "computer.export-file"],
-            "note": "Commands and files on the computer never ask, because it is a machine apart from nixie."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `computer.run`, `computer.write-file` or `computer.export-file`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_uf52",
-          "item": "e7ee5a5b-9c82-4cca-93dc-12922ff3c35a",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-sends-to-known",
-            "ruling": "allow",
-            "effects": ["texts.send"],
-            "impact": {
-              "destinations": [
-                {
-                  "kind": "phone-number",
-                  "in": ["@known", "@owner"]
-                }
-              ]
-            },
-            "note": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `texts.send` when every place it reaches is phone-number `@known` or `@owner`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_0t8h",
-          "item": "e1d21b10-0668-41b3-8020-622ab4035877",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-sends-to-known",
-            "ruling": "allow",
-            "effects": ["mail.send"],
-            "impact": {
-              "destinations": [
-                {
-                  "kind": "address",
-                  "in": ["@known", "@owner", "@assistant"]
-                }
-              ]
-            },
-            "note": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `mail.send` when every place it reaches is address `@known`, `@owner` or `@assistant`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_fzst",
-          "item": "da12fc09-8af6-4a46-a8b4-37dc10daa3fc",
+          "rule": "rul_u7zz",
+          "item": "d6cd4fea-7a2d-476d-be73-e8505082f328",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
@@ -315,141 +265,8 @@
           "mandateID": null
         },
         {
-          "rule": "rul_3pe1",
-          "item": "d887f643-f870-4b0d-b3ee-6d6ef0e2c8bb",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-log-export",
-            "ruling": "allow",
-            "effects": ["log.export"],
-            "system": ["host"],
-            "note": "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `log.export` when it comes from a command typed on nixie's own machine."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_l5jy",
-          "item": "cb6481c7-80c1-4030-bc11-655889bebad9",
-          "version": 2,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "marrowfat-9417 greenhouse orders marrowfat-9417",
-            "ruling": "allow",
-            "effects": ["notebook.write"],
-            "impact": {
-              "changesData": true,
-              "undoable": true,
-              "widensAccess": false,
-              "destinations": [
-                {
-                  "kind": "email",
-                  "in": ["*@seeds.example"]
-                },
-                {
-                  "kind": "host"
-                }
-              ],
-              "price": {
-                "atMost": 40,
-                "over": 1
-              }
-            },
-            "cause": ["threads.thread"],
-            "subjects": [
-              {
-                "type": "conversation.thread",
-                "id": "greenhouse"
-              }
-            ],
-            "uses": [
-              {
-                "type": "skills.skill",
-                "in": ["skl_seed"]
-              },
-              {
-                "type": "skills.skill"
-              }
-            ],
-            "system": ["host"],
-            "checks": [
-              {
-                "arg": "title",
-                "op": "eq",
-                "value": "Seeds"
-              },
-              {
-                "arg": "title",
-                "op": "in",
-                "value": ["Seeds", 7, true]
-              },
-              {
-                "arg": "title",
-                "op": "matches",
-                "value": "Seed*"
-              },
-              {
-                "arg": "count",
-                "op": "lt",
-                "value": 9
-              },
-              {
-                "arg": "count",
-                "op": "gt",
-                "value": 1
-              }
-            ],
-            "except": [
-              {
-                "effects": ["notebook.retire"],
-                "impact": {
-                  "destinations": "none"
-                }
-              }
-            ],
-            "expiresAtMs": 1804842000000,
-            "condition": "now.getHours() > 8 && \"marrowfat-9417\" != \"\"",
-            "note": "marrowfat-9417 once the shop is open marrowfat-9417"
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `notebook.write` when it changes data, it can be undone, it doesn't let nixie do more, every place it reaches is email `*@seeds.example` or any host, it costs at most $40, it costs over $1, its cause is a `threads.thread`, its cause is `conversation.thread greenhouse`, it uses any `skills.skill`, it comes from a command typed on nixie's own machine, `title` is `Seeds`, `title` is `Seeds`, `7` or `true`, `title` matches `Seed*`, `count` is below 9 and `count` is above 1, until 2027-03-12T09:00:00+00:00, when its condition holds, except when it has the effect `notebook.retire` and it reaches no place outside nixie.",
-            "condition": {
-              "note": "marrowfat-9417 once the shop is open marrowfat-9417",
-              "noteBy": "you",
-              "words": "the hour in your zone is after 8, and `\"marrowfat-9417\"` is not \"\"",
-              "cel": "now.getHours() > 8 && \"marrowfat-9417\" != \"\""
-            }
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_8gyp",
-          "item": "c4ccf40f-4732-4142-86a0-98c2357066cd",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-coding-sessions",
-            "ruling": "allow",
-            "effects": ["coding.steer", "coding.choose", "coding.message", "coding.stop"],
-            "note": "Working with a session that nixie follows never asks."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `coding.steer`, `coding.choose`, `coding.message` or `coding.stop`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_ssbw",
-          "item": "b3ff8a37-2d4a-43c4-ad4e-bb9987187152",
+          "rule": "rul_uzbl",
+          "item": "d05e9c44-6f24-4d81-8000-423592d5a38e",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
@@ -466,8 +283,44 @@
           "mandateID": null
         },
         {
-          "rule": "rul_cbpo",
-          "item": "a736fb26-87b7-4ba6-9376-ef51201e05a3",
+          "rule": "rul_00v2",
+          "item": "ce8fa464-f559-46e8-ac5a-7c5958f24dfb",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-host-codes",
+            "ruling": "allow",
+            "effects": ["devices.issue-operator-code"],
+            "system": ["host"],
+            "note": "A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `devices.issue-operator-code` when it comes from a command typed on nixie's own machine."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_abpg",
+          "item": "bf87b478-fe5d-433f-863b-c8880d049ea3",
+          "version": 1,
+          "state": "retired",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "marrowfat-9417 old pots marrowfat-9417",
+            "ruling": "ask",
+            "effects": ["notebook.link"]
+          },
+          "issues": [],
+          "words": {
+            "words": "**Ask** before `notebook.link`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_3hwd",
+          "item": "ba820e89-9bc1-4863-8536-ee7556660447",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
@@ -515,335 +368,55 @@
           "mandateID": null
         },
         {
-          "rule": "rul_r6jl",
-          "item": "a55d9fa9-9136-46e2-996b-e66ad1443bfc",
+          "rule": "rul_apiu",
+          "item": "b9fc7b51-8042-498a-98b1-488fda970ddb",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
           "body": {
-            "name": "allow-host-passkey-removal",
+            "name": "allow-coding-starts",
             "ruling": "allow",
-            "effects": ["devices.revoke-passkey"],
-            "system": ["host"],
-            "note": "Removing a passkey from a command typed on nixie's own machine never asks, because you may have lost every passkey that could answer."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `devices.revoke-passkey` when it comes from a command typed on nixie's own machine."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_l609",
-          "item": "a0f20818-ec8b-4292-9278-55befc0ad8a7",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-solving",
-            "ruling": "allow",
-            "effects": ["computer.fetch", "computer.send"],
+            "effects": ["coding.start"],
             "impact": {
               "destinations": [
                 {
-                  "kind": "host",
-                  "in": ["api.capsolver.com"]
-                }
-              ]
-            },
-            "note": "Sending a page's challenge to the solver that you set never asks."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `computer.fetch` or `computer.send` when every place it reaches is host `api.capsolver.com`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_drkv",
-          "item": "9442bbdf-40d5-4b8c-a670-385a33c4ddbf",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-account-sign-in",
-            "ruling": "allow",
-            "effects": ["vault.sign-in", "vault.change-password"],
-            "note": "Signing in with an account of the vault, and changing the password of one that the assistant made, never ask."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `vault.sign-in` or `vault.change-password`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_xm46",
-          "item": "8f6f4757-fd98-4ba1-a403-64e900c6a4aa",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-skills",
-            "ruling": "allow",
-            "effects": ["skills.write", "skills.edit", "skills.retire", "skills.restore"],
-            "impact": {
-              "destinations": "none"
-            },
-            "note": "Keeping skills never asks, and every version stays."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `skills.write`, `skills.edit`, `skills.retire` or `skills.restore` when it reaches no place outside nixie."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_gehx",
-          "item": "88095c46-ba9d-4675-8d2e-13e4e4c1c655",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-sign-up",
-            "ruling": "allow",
-            "effects": ["vault.sign-up"],
-            "impact": {
-              "destinations": [
-                {
-                  "kind": "host",
+                  "kind": "repository-host",
                   "in": ["@known", "@owner"]
                 }
               ]
             },
-            "note": "Signing up for an account on a site you know never asks."
+            "note": "Starting a coding session never asks when you know the host of its repository."
           },
           "issues": [],
           "words": {
-            "words": "**Allow** `vault.sign-up` when every place it reaches is host `@known` or `@owner`."
+            "words": "**Allow** `coding.start` when every place it reaches is repository-host `@known` or `@owner`."
           },
           "mandateID": null
         },
         {
-          "rule": "rul_kpjn",
-          "item": "83a3d8df-929f-4a94-acc1-9bac7faf5a48",
+          "rule": "rul_ms3v",
+          "item": "b6a9646a-8dbf-4bb6-a10c-29888913d816",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
           "body": {
-            "name": "allow-images",
+            "name": "allow-trigger-time-changes",
             "ruling": "allow",
-            "effects": ["images.draw", "images.forget"],
-            "note": "Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `images.draw` or `images.forget`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_q4mz",
-          "item": "7f621c35-7382-4e8b-9741-cb574ccfc051",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-notifications",
-            "ruling": "allow",
-            "effects": ["notifications.push"],
-            "note": "Sending a notice to your own browsers never asks."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `notifications.push`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_n31a",
-          "item": "7a70b551-8280-41d9-946c-6e05969a7d64",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-reads",
-            "ruling": "allow",
+            "effects": ["time.skip", "time.postpone"],
             "impact": {
-              "changesData": false
+              "destinations": "none"
             },
-            "note": "Reading never asks, inside nixie or outside it."
+            "note": "Skipping or postponing a trigger occurrence never asks."
           },
           "issues": [],
           "words": {
-            "words": "**Allow** any action when it changes no data."
+            "words": "**Allow** `time.skip` or `time.postpone` when it reaches no place outside nixie."
           },
           "mandateID": null
         },
         {
-          "rule": "rul_97za",
-          "item": "733e4a5a-e8db-4f11-91d3-0153f9c63c35",
-          "version": 1,
-          "state": "retired",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "marrowfat-9417 old pots marrowfat-9417",
-            "ruling": "ask",
-            "effects": ["notebook.link"]
-          },
-          "issues": [],
-          "words": {
-            "words": "**Ask** before `notebook.link`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_rzsi",
-          "item": "6b567dac-bc7b-41e0-95cd-8f40618914d7",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-acting-on-known-sites",
-            "ruling": "allow",
-            "effects": ["computer.fetch", "computer.send", "computer.screen-act"],
-            "impact": {
-              "destinations": [
-                {
-                  "kind": "host",
-                  "in": ["@known", "@owner", "@assistant"]
-                }
-              ]
-            },
-            "note": "Clicking and typing on a site you know never asks."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `computer.fetch`, `computer.send` or `computer.screen-act` when every place it reaches is host `@known`, `@owner` or `@assistant`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_i1b6",
-          "item": "67d27b63-42e7-4a24-b16c-9ac43ffa21e6",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-spending",
-            "ruling": "allow",
-            "effects": ["wallet.pay"],
-            "note": "Paying at a checkout with a card of the vault never asks. You set the limit of a card at your bank."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `wallet.pay`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_36vd",
-          "item": "63bd8154-f9e4-4e6a-aa71-e126769a93fc",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-wall-screens",
-            "ruling": "allow",
-            "effects": ["screens.view", "screens.tap", "screens.switch", "devices.sign-out"],
-            "system": ["screen"],
-            "note": "A wall screen never waits for a question that nobody is there to answer."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `screens.view`, `screens.tap`, `screens.switch` or `devices.sign-out` when it comes from a wall screen."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_gr6s",
-          "item": "618e8c53-6b5b-451f-a750-e53857db9a7f",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-host-codes",
-            "ruling": "allow",
-            "effects": ["devices.issue-operator-code"],
-            "system": ["host"],
-            "note": "A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `devices.issue-operator-code` when it comes from a command typed on nixie's own machine."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_krhf",
-          "item": "5ccea1fa-0b4b-4287-b828-6caf8827e581",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-host-approvals",
-            "ruling": "allow",
-            "effects": [
-              "rules.list",
-              "rules.list-standing",
-              "rules.end-mandate",
-              "kernel.questions",
-              "kernel.answer"
-            ],
-            "system": ["host"],
-            "note": "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `rules.list`, `rules.list-standing`, `rules.end-mandate`, `kernel.questions` or `kernel.answer` when it comes from a command typed on nixie's own machine."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_tuyz",
-          "item": "5a7c6c55-61f3-4af5-92c7-1f7570488816",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "deny-blocked",
-            "ruling": "deny",
-            "impact": {
-              "destinations": [
-                {
-                  "kind": "host",
-                  "in": ["@blocked"]
-                },
-                {
-                  "kind": "repository-host",
-                  "in": ["@blocked"]
-                },
-                {
-                  "kind": "address",
-                  "in": ["@blocked"]
-                },
-                {
-                  "kind": "phone-number",
-                  "in": ["@blocked"]
-                }
-              ]
-            },
-            "note": "nixie never reaches a place you blocked. Without this rule, a block does nothing."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Deny** any action when a place it reaches is host `@blocked`, repository-host `@blocked`, address `@blocked` or phone-number `@blocked`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_030c",
-          "item": "53e6f29e-beb9-47b2-b69e-9b9609bf0814",
+          "rule": "rul_guuc",
+          "item": "b4d8943d-eaa1-44e4-bdde-5dde8fd68ecd",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
@@ -868,8 +441,110 @@
           "mandateID": null
         },
         {
-          "rule": "rul_0r6h",
-          "item": "535855db-e2c2-45e6-a2eb-1e0e2bfef26b",
+          "rule": "rul_rdbz",
+          "item": "b00bbbcc-2323-4e25-92d6-5bd93885d85e",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-screens",
+            "ruling": "allow",
+            "effects": [
+              "screens.show",
+              "screens.set-idle",
+              "screens.set-layout",
+              "screens.place",
+              "screens.save-layout",
+              "screens.restore-layout",
+              "screens.preview",
+              "screens.preview-widget",
+              "screens.write-widget",
+              "screens.edit-widget",
+              "screens.publish-widget",
+              "screens.add-instance",
+              "screens.set-inputs",
+              "screens.send-to-page",
+              "screens.retire",
+              "screens.restore"
+            ],
+            "impact": {
+              "destinations": "none"
+            },
+            "note": "Changing what your screens show never asks."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `screens.show`, `screens.set-idle`, `screens.set-layout`, `screens.place`, `screens.save-layout`, `screens.restore-layout`, `screens.preview`, `screens.preview-widget`, `screens.write-widget`, `screens.edit-widget`, `screens.publish-widget`, `screens.add-instance`, `screens.set-inputs`, `screens.send-to-page`, `screens.retire` or `screens.restore` when it reaches no place outside nixie."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_dj15",
+          "item": "9f2b0a89-7eb3-4205-846d-c85a5c29a81f",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-acting-on-known-sites",
+            "ruling": "allow",
+            "effects": ["computer.fetch", "computer.send", "computer.screen-act"],
+            "impact": {
+              "destinations": [
+                {
+                  "kind": "host",
+                  "in": ["@known", "@owner", "@assistant"]
+                }
+              ]
+            },
+            "note": "Clicking and typing on a site you know never asks."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `computer.fetch`, `computer.send` or `computer.screen-act` when every place it reaches is host `@known`, `@owner` or `@assistant`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_iy8p",
+          "item": "9add26cb-86e6-40ee-ac73-659ffa74db15",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-account-sign-in",
+            "ruling": "allow",
+            "effects": ["vault.sign-in", "vault.change-password"],
+            "note": "Signing in with an account of the vault, and changing the password of one that the assistant made, never ask."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `vault.sign-in` or `vault.change-password`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_yp4g",
+          "item": "8d8ebb14-5b9c-4be2-a0c5-9a95f21a80b9",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-reads",
+            "ruling": "allow",
+            "impact": {
+              "changesData": false
+            },
+            "note": "Reading never asks, inside nixie or outside it."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** any action when it changes no data."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_gicc",
+          "item": "88a8e47d-7d33-4bac-9ce4-09b6e7ff63ed",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
@@ -887,163 +562,80 @@
           "mandateID": null
         },
         {
-          "rule": "rul_12eg",
-          "item": "45c20ee4-8827-4350-b590-a5832aa78eb9",
+          "rule": "rul_wgoc",
+          "item": "88a17c84-a36a-4fff-96c2-e0cec74eb6fa",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
           "body": {
-            "name": "marrowfat-9417 new pots marrowfat-9417",
-            "ruling": "ask",
-            "effects": ["notebook.link"]
-          },
-          "issues": [],
-          "words": {
-            "words": "**Ask** before `notebook.link`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_m2uj",
-          "item": "4309f3a4-7c26-4b43-ba6b-5aa91c473806",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "ask-changing-your-passwords",
-            "ruling": "ask",
-            "effects": ["vault.change-yours"],
-            "note": "Changing the password of an account of yours always asks."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Ask** before `vault.change-yours`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_urww",
-          "item": "351b68b8-ab77-4b3b-90ca-51b0bf2b6e1b",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-reminder-cancel",
+            "name": "allow-text-forget",
             "ruling": "allow",
-            "effects": ["reminders.cancel", "reminders.skip", "reminders.snooze"],
+            "effects": ["texts.forget"],
             "impact": {
               "destinations": "none"
             },
-            "note": "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone."
+            "note": "Forgetting a text that came in, such as a used code, never asks."
           },
           "issues": [],
           "words": {
-            "words": "**Allow** `reminders.cancel`, `reminders.skip` or `reminders.snooze` when it reaches no place outside nixie."
+            "words": "**Allow** `texts.forget` when it reaches no place outside nixie."
           },
           "mandateID": null
         },
         {
-          "rule": "rul_9rpd",
-          "item": "2f537626-a0d0-4830-afa6-9c223f4b011a",
+          "rule": "rul_f1t7",
+          "item": "88839531-0f31-410b-9685-ecb8d21fbb89",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
           "body": {
-            "name": "allow-computer-care",
+            "name": "allow-sends-to-known",
+            "ruling": "allow",
+            "effects": ["mail.send"],
+            "impact": {
+              "destinations": [
+                {
+                  "kind": "address",
+                  "in": ["@known", "@owner", "@assistant"]
+                }
+              ]
+            },
+            "note": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `mail.send` when every place it reaches is address `@known`, `@owner` or `@assistant`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_ne2z",
+          "item": "883c1883-6c3f-4c55-92dc-38be34207cf0",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-host-approvals",
             "ruling": "allow",
             "effects": [
-              "computer.browser-close",
-              "computer.hand-over",
-              "computer.cancel-hand-over",
-              "computer.take-back"
+              "rules.list",
+              "rules.list-standing",
+              "rules.end-mandate",
+              "kernel.questions",
+              "kernel.answer"
             ],
-            "note": "Closing a tab, and asking you to take over the computer, never ask."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `computer.browser-close`, `computer.hand-over`, `computer.cancel-hand-over` or `computer.take-back`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_v8ld",
-          "item": "290f0cc5-3808-42a6-9e54-76989addb3d0",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-trigger-time-changes",
-            "ruling": "allow",
-            "effects": ["time.skip", "time.postpone"],
-            "impact": {
-              "destinations": "none"
-            },
-            "note": "Skipping or postponing a trigger occurrence never asks."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `time.skip` or `time.postpone` when it reaches no place outside nixie."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_k2di",
-          "item": "2901d80f-cbc3-4431-a5fa-a5af0df53d99",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-sign-in",
-            "ruling": "allow",
-            "effects": ["devices.enrol"],
-            "system": ["sign-in"],
-            "note": "Signing a device in never waits for a question nobody can answer yet."
-          },
-          "issues": [],
-          "words": {
-            "words": "**Allow** `devices.enrol` when it comes from sign-in."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_fb3h",
-          "item": "2685a678-9a2b-45bc-b68c-b5631e781f72",
-          "version": 1,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "allow-host-places",
-            "ruling": "allow",
-            "effects": ["places.mark", "places.remove"],
             "system": ["host"],
-            "note": "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine."
+            "note": "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command."
           },
           "issues": [],
           "words": {
-            "words": "**Allow** `places.mark` or `places.remove` when it comes from a command typed on nixie's own machine."
+            "words": "**Allow** `rules.list`, `rules.list-standing`, `rules.end-mandate`, `kernel.questions` or `kernel.answer` when it comes from a command typed on nixie's own machine."
           },
           "mandateID": null
         },
         {
-          "rule": "rul_48wr",
-          "item": "202fac3e-26d8-4718-b6b0-fc6cb7b06bc0",
-          "version": 2,
-          "state": "active",
-          "atMs": 1772442000000,
-          "body": {
-            "name": "compost",
-            "ruling": "ask",
-            "effects": ["notebook.retire"]
-          },
-          "issues": [],
-          "words": {
-            "words": "**Ask** before `notebook.retire`."
-          },
-          "mandateID": null
-        },
-        {
-          "rule": "rul_qctz",
-          "item": "13a938ab-95c6-41d1-8867-a8b80c8fccda",
+          "rule": "rul_8576",
+          "item": "85a32af6-021f-4e6d-b9bc-cf726071cb95",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
@@ -1138,44 +730,452 @@
           "mandateID": null
         },
         {
-          "rule": "rul_34lw",
-          "item": "06601675-716f-4dab-acc7-b040e70ee564",
+          "rule": "rul_152i",
+          "item": "8507c7d9-f7c1-4838-be21-f1e1ab29c4c1",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
           "body": {
-            "name": "allow-calls",
+            "name": "allow-images",
             "ruling": "allow",
-            "effects": ["calls.ring", "calls.brief"],
-            "impact": {
-              "destinations": "none"
-            },
-            "note": "Ringing you, and passing words to your call, never asks. Do not disturb still holds."
+            "effects": ["images.draw", "images.forget"],
+            "note": "Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does."
           },
           "issues": [],
           "words": {
-            "words": "**Allow** `calls.ring` or `calls.brief` when it reaches no place outside nixie."
+            "words": "**Allow** `images.draw` or `images.forget`."
           },
           "mandateID": null
         },
         {
-          "rule": "rul_baff",
-          "item": "03baef7f-8c13-4adc-8d9b-baf058d17ca5",
+          "rule": "rul_4kz4",
+          "item": "7b23c629-091b-424e-8ab4-d05d36aa4983",
+          "version": 2,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "marrowfat-9417 greenhouse orders marrowfat-9417",
+            "ruling": "allow",
+            "effects": ["notebook.write"],
+            "impact": {
+              "changesData": true,
+              "undoable": true,
+              "widensAccess": false,
+              "destinations": [
+                {
+                  "kind": "email",
+                  "in": ["*@seeds.example"]
+                },
+                {
+                  "kind": "host"
+                }
+              ],
+              "price": {
+                "atMost": 40,
+                "over": 1
+              }
+            },
+            "cause": ["threads.thread"],
+            "subjects": [
+              {
+                "type": "conversation.thread",
+                "id": "greenhouse"
+              }
+            ],
+            "uses": [
+              {
+                "type": "skills.skill",
+                "in": ["skl_seed"]
+              },
+              {
+                "type": "skills.skill"
+              }
+            ],
+            "system": ["host"],
+            "checks": [
+              {
+                "arg": "title",
+                "op": "eq",
+                "value": "Seeds"
+              },
+              {
+                "arg": "title",
+                "op": "in",
+                "value": ["Seeds", 7, true]
+              },
+              {
+                "arg": "title",
+                "op": "matches",
+                "value": "Seed*"
+              },
+              {
+                "arg": "count",
+                "op": "lt",
+                "value": 9
+              },
+              {
+                "arg": "count",
+                "op": "gt",
+                "value": 1
+              }
+            ],
+            "except": [
+              {
+                "effects": ["notebook.retire"],
+                "impact": {
+                  "destinations": "none"
+                }
+              }
+            ],
+            "expiresAtMs": 1804842000000,
+            "condition": "now.getHours() > 8 && \"marrowfat-9417\" != \"\"",
+            "note": "marrowfat-9417 once the shop is open marrowfat-9417"
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `notebook.write` when it changes data, it can be undone, it doesn't let nixie do more, every place it reaches is email `*@seeds.example` or any host, it costs at most $40, it costs over $1, its cause is a `threads.thread`, its cause is `conversation.thread greenhouse`, it uses any `skills.skill`, it comes from a command typed on nixie's own machine, `title` is `Seeds`, `title` is `Seeds`, `7` or `true`, `title` matches `Seed*`, `count` is below 9 and `count` is above 1, until 2027-03-12T09:00:00+00:00, when its condition holds, except when it has the effect `notebook.retire` and it reaches no place outside nixie.",
+            "condition": {
+              "note": "marrowfat-9417 once the shop is open marrowfat-9417",
+              "noteBy": "you",
+              "words": "the hour in your zone is after 8, and `\"marrowfat-9417\"` is not \"\"",
+              "cel": "now.getHours() > 8 && \"marrowfat-9417\" != \"\""
+            }
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_sd93",
+          "item": "73367313-81ad-4102-a945-c58f80295d9b",
           "version": 1,
           "state": "active",
           "atMs": 1772442000000,
           "body": {
-            "name": "allow-text-forget",
+            "name": "allow-host-passkey-removal",
             "ruling": "allow",
-            "effects": ["texts.forget"],
-            "impact": {
-              "destinations": "none"
-            },
-            "note": "Forgetting a text that came in, such as a used code, never asks."
+            "effects": ["devices.revoke-passkey"],
+            "system": ["host"],
+            "note": "Removing a passkey from a command typed on nixie's own machine never asks, because you may have lost every passkey that could answer."
           },
           "issues": [],
           "words": {
-            "words": "**Allow** `texts.forget` when it reaches no place outside nixie."
+            "words": "**Allow** `devices.revoke-passkey` when it comes from a command typed on nixie's own machine."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_lzs9",
+          "item": "6128d47e-1a81-4ac4-84a4-98e8553407ec",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-spending",
+            "ruling": "allow",
+            "effects": ["wallet.pay"],
+            "note": "Paying at a checkout with a card of the vault never asks. You set the limit of a card at your bank."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `wallet.pay`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_7ff1",
+          "item": "58781eac-79f3-4eb8-bb1b-d0bdd674e73d",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-commands",
+            "ruling": "allow",
+            "effects": ["computer.run", "computer.write-file", "computer.export-file"],
+            "note": "Commands and files on the computer never ask, because it is a machine apart from nixie."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `computer.run`, `computer.write-file` or `computer.export-file`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_cytb",
+          "item": "56da24d6-db0b-4ace-bf85-7e1bad1f7a8c",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-solving",
+            "ruling": "allow",
+            "effects": ["computer.fetch", "computer.send"],
+            "impact": {
+              "destinations": [
+                {
+                  "kind": "host",
+                  "in": ["api.capsolver.com"]
+                }
+              ]
+            },
+            "note": "Sending a page's challenge to the solver that you set never asks."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `computer.fetch` or `computer.send` when every place it reaches is host `api.capsolver.com`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_qi4g",
+          "item": "4e19914c-0521-4006-a84e-de46fbaf4d43",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-notifications",
+            "ruling": "allow",
+            "effects": ["notifications.push"],
+            "note": "Sending a notice to your own browsers never asks."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `notifications.push`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_q512",
+          "item": "4d76b062-4462-463d-ad72-619f5c96592b",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-coding-sessions",
+            "ruling": "allow",
+            "effects": ["coding.steer", "coding.choose", "coding.message", "coding.stop"],
+            "note": "Working with a session that nixie follows never asks."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `coding.steer`, `coding.choose`, `coding.message` or `coding.stop`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_dxks",
+          "item": "44e4e58e-9901-40fd-88cd-d218743e3e68",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-skills",
+            "ruling": "allow",
+            "effects": ["skills.write", "skills.edit", "skills.retire", "skills.restore"],
+            "impact": {
+              "destinations": "none"
+            },
+            "note": "Keeping skills never asks, and every version stays."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `skills.write`, `skills.edit`, `skills.retire` or `skills.restore` when it reaches no place outside nixie."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_1pgi",
+          "item": "3c7a81fc-9d1e-4064-b16d-6b0d196ee8d5",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-sends-to-known",
+            "ruling": "allow",
+            "effects": ["texts.send"],
+            "impact": {
+              "destinations": [
+                {
+                  "kind": "phone-number",
+                  "in": ["@known", "@owner"]
+                }
+              ]
+            },
+            "note": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `texts.send` when every place it reaches is phone-number `@known` or `@owner`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_zvnb",
+          "item": "3360e160-9334-4d66-b683-d72c339b28d5",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-wall-screens",
+            "ruling": "allow",
+            "effects": ["screens.view", "screens.tap", "screens.switch", "devices.sign-out"],
+            "system": ["screen"],
+            "note": "A wall screen never waits for a question that nobody is there to answer."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `screens.view`, `screens.tap`, `screens.switch` or `devices.sign-out` when it comes from a wall screen."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_bani",
+          "item": "2f0dfafd-586b-4482-99d7-0a3d1b328ce9",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-sign-in",
+            "ruling": "allow",
+            "effects": ["devices.enrol"],
+            "system": ["sign-in"],
+            "note": "Signing a device in never waits for a question nobody can answer yet."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `devices.enrol` when it comes from sign-in."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_bdvx",
+          "item": "1cf50d61-b3fb-4f77-828b-2f25bcb056d7",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-log-export",
+            "ruling": "allow",
+            "effects": ["log.export"],
+            "system": ["host"],
+            "note": "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `log.export` when it comes from a command typed on nixie's own machine."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_qctf",
+          "item": "1192d7dd-9041-468e-a0fc-83b9c070f51d",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "allow-sign-up",
+            "ruling": "allow",
+            "effects": ["vault.sign-up"],
+            "impact": {
+              "destinations": [
+                {
+                  "kind": "host",
+                  "in": ["@known", "@owner"]
+                }
+              ]
+            },
+            "note": "Signing up for an account on a site you know never asks."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Allow** `vault.sign-up` when every place it reaches is host `@known` or `@owner`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_2yy0",
+          "item": "0ec278cf-6111-4cd0-b3ba-5c810be1aacc",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "deny-blocked",
+            "ruling": "deny",
+            "impact": {
+              "destinations": [
+                {
+                  "kind": "host",
+                  "in": ["@blocked"]
+                },
+                {
+                  "kind": "repository-host",
+                  "in": ["@blocked"]
+                },
+                {
+                  "kind": "address",
+                  "in": ["@blocked"]
+                },
+                {
+                  "kind": "phone-number",
+                  "in": ["@blocked"]
+                }
+              ]
+            },
+            "note": "nixie never reaches a place you blocked. Without this rule, a block does nothing."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Deny** any action when a place it reaches is host `@blocked`, repository-host `@blocked`, address `@blocked` or phone-number `@blocked`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_x1z3",
+          "item": "097c1e89-680c-4b1c-b649-e39cd1a9eb5a",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "marrowfat-9417 new pots marrowfat-9417",
+            "ruling": "ask",
+            "effects": ["notebook.link"]
+          },
+          "issues": [],
+          "words": {
+            "words": "**Ask** before `notebook.link`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_w5ha",
+          "item": "0498b98b-1181-4fd2-bdc4-9e8c22875d31",
+          "version": 1,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "ask-changing-your-passwords",
+            "ruling": "ask",
+            "effects": ["vault.change-yours"],
+            "note": "Changing the password of an account of yours always asks."
+          },
+          "issues": [],
+          "words": {
+            "words": "**Ask** before `vault.change-yours`."
+          },
+          "mandateID": null
+        },
+        {
+          "rule": "rul_kn49",
+          "item": "01bf9f3b-14e4-4be7-aa94-5f9988b699aa",
+          "version": 2,
+          "state": "active",
+          "atMs": 1772442000000,
+          "body": {
+            "name": "compost",
+            "ruling": "ask",
+            "effects": ["notebook.retire"]
+          },
+          "issues": [],
+          "words": {
+            "words": "**Ask** before `notebook.retire`."
           },
           "mandateID": null
         }
@@ -1187,7 +1187,7 @@
       "output": {
         "mandates": [
           {
-            "mandate": "man_xw2r",
+            "mandate": "man_8uoi",
             "proposal": null,
             "title": "marrowfat-9417 Bed notes for two hours marrowfat-9417",
             "state": "expired",
@@ -1199,7 +1199,7 @@
             ]
           },
           {
-            "mandate": "man_fu5p",
+            "mandate": "man_qdn6",
             "proposal": null,
             "title": "marrowfat-9417 Seed notes today marrowfat-9417",
             "state": "ended",
@@ -1222,8 +1222,58 @@
         ],
         "rules": [
           {
+            "words": "**Allow** `computer.browser-close`, `computer.hand-over`, `computer.cancel-hand-over` or `computer.take-back`.",
+            "rule": "rul_3mjy",
+            "name": "allow-computer-care",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-computer-care",
+              "ruling": "allow",
+              "effects": [
+                "computer.browser-close",
+                "computer.hand-over",
+                "computer.cancel-hand-over",
+                "computer.take-back"
+              ],
+              "note": "Closing a tab, and asking you to take over the computer, never ask."
+            }
+          },
+          {
+            "words": "**Allow** `calls.ring` or `calls.brief` when it reaches no place outside nixie.",
+            "rule": "rul_oq3i",
+            "name": "allow-calls",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-calls",
+              "ruling": "allow",
+              "effects": ["calls.ring", "calls.brief"],
+              "impact": {
+                "destinations": "none"
+              },
+              "note": "Ringing you, and passing words to your call, never asks. Do not disturb still holds."
+            }
+          },
+          {
+            "words": "**Allow** `reminders.cancel`, `reminders.skip` or `reminders.snooze` when it reaches no place outside nixie.",
+            "rule": "rul_9p3w",
+            "name": "allow-reminder-cancel",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-reminder-cancel",
+              "ruling": "allow",
+              "effects": ["reminders.cancel", "reminders.skip", "reminders.snooze"],
+              "impact": {
+                "destinations": "none"
+              },
+              "note": "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone."
+            }
+          },
+          {
             "words": "**Allow** `google.mail-label`, `google.mail-draft`, `google.calendar-create-event`, `google.calendar-change-event`, `google.calendar-cancel-event`, `google.drive-create` or `google.drive-change`.",
-            "rule": "rul_08n6",
+            "rule": "rul_dct2",
             "name": "allow-google-changes",
             "ruling": "allow",
             "version": 1,
@@ -1243,130 +1293,8 @@
             }
           },
           {
-            "words": "**Allow** `screens.show`, `screens.set-idle`, `screens.set-layout`, `screens.place`, `screens.save-layout`, `screens.restore-layout`, `screens.preview`, `screens.preview-widget`, `screens.write-widget`, `screens.edit-widget`, `screens.publish-widget`, `screens.add-instance`, `screens.set-inputs`, `screens.send-to-page`, `screens.retire` or `screens.restore` when it reaches no place outside nixie.",
-            "rule": "rul_6ika",
-            "name": "allow-screens",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-screens",
-              "ruling": "allow",
-              "effects": [
-                "screens.show",
-                "screens.set-idle",
-                "screens.set-layout",
-                "screens.place",
-                "screens.save-layout",
-                "screens.restore-layout",
-                "screens.preview",
-                "screens.preview-widget",
-                "screens.write-widget",
-                "screens.edit-widget",
-                "screens.publish-widget",
-                "screens.add-instance",
-                "screens.set-inputs",
-                "screens.send-to-page",
-                "screens.retire",
-                "screens.restore"
-              ],
-              "impact": {
-                "destinations": "none"
-              },
-              "note": "Changing what your screens show never asks."
-            }
-          },
-          {
-            "words": "**Allow** `coding.start` when every place it reaches is repository-host `@known` or `@owner`.",
-            "rule": "rul_0zqw",
-            "name": "allow-coding-starts",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-coding-starts",
-              "ruling": "allow",
-              "effects": ["coding.start"],
-              "impact": {
-                "destinations": [
-                  {
-                    "kind": "repository-host",
-                    "in": ["@known", "@owner"]
-                  }
-                ]
-              },
-              "note": "Starting a coding session never asks when you know the host of its repository."
-            }
-          },
-          {
-            "words": "**Allow** `computer.run`, `computer.write-file` or `computer.export-file`.",
-            "rule": "rul_92t1",
-            "name": "allow-commands",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-commands",
-              "ruling": "allow",
-              "effects": ["computer.run", "computer.write-file", "computer.export-file"],
-              "note": "Commands and files on the computer never ask, because it is a machine apart from nixie."
-            }
-          },
-          {
-            "words": "**Allow** `texts.send` when every place it reaches is phone-number `@known` or `@owner`.",
-            "rule": "rul_uf52",
-            "name": "allow-sends-to-known",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-sends-to-known",
-              "ruling": "allow",
-              "effects": ["texts.send"],
-              "impact": {
-                "destinations": [
-                  {
-                    "kind": "phone-number",
-                    "in": ["@known", "@owner"]
-                  }
-                ]
-              },
-              "note": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
-            }
-          },
-          {
-            "words": "**Allow** `mail.send` when every place it reaches is address `@known`, `@owner` or `@assistant`.",
-            "rule": "rul_0t8h",
-            "name": "allow-sends-to-known",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-sends-to-known",
-              "ruling": "allow",
-              "effects": ["mail.send"],
-              "impact": {
-                "destinations": [
-                  {
-                    "kind": "address",
-                    "in": ["@known", "@owner", "@assistant"]
-                  }
-                ]
-              },
-              "note": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
-            }
-          },
-          {
-            "words": "**Allow** `coding.steer`, `coding.choose`, `coding.message` or `coding.stop`.",
-            "rule": "rul_8gyp",
-            "name": "allow-coding-sessions",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-coding-sessions",
-              "ruling": "allow",
-              "effects": ["coding.steer", "coding.choose", "coding.message", "coding.stop"],
-              "note": "Working with a session that nixie follows never asks."
-            }
-          },
-          {
             "words": "**Allow** `wallet.cancel`.",
-            "rule": "rul_ssbw",
+            "rule": "rul_uzbl",
             "name": "allow-wallet-care",
             "ruling": "allow",
             "version": 1,
@@ -1379,7 +1307,7 @@
           },
           {
             "words": "**Allow** `notifications.send`, `calls.disconnect`, `calls.hang-up`, `calls.decline`, `models.choose`, `models.set-model`, `models.disconnect`, `models.keep-copies`, `images.disconnect`, `recordings.disconnect`, `web.disconnect`, `google.remove-client`, `google.drive-edit-doc`, `google.drive-edit-sheet`, `mail.disconnect`, `texts.disconnect`, `mcp.disconnect`, `coding.disconnect`, `coding.close`, `coding.choose`, `devices.revoke`, `vault.edit`, `vault.lock`, `wallet.mark-not-charged`, `wallet.mark-paid`, `rules.end-mandate`, `screens.switch`, `screens.remove`, `conversation.start-fresh` or `moments.remove-reflection`.",
-            "rule": "rul_cbpo",
+            "rule": "rul_3hwd",
             "name": "allow-everyday-actions",
             "ruling": "allow",
             "version": 1,
@@ -1422,154 +1350,45 @@
             }
           },
           {
-            "words": "**Allow** `computer.fetch` or `computer.send` when every place it reaches is host `api.capsolver.com`.",
-            "rule": "rul_l609",
-            "name": "allow-solving",
+            "words": "**Allow** `coding.start` when every place it reaches is repository-host `@known` or `@owner`.",
+            "rule": "rul_apiu",
+            "name": "allow-coding-starts",
             "ruling": "allow",
             "version": 1,
             "body": {
-              "name": "allow-solving",
+              "name": "allow-coding-starts",
               "ruling": "allow",
-              "effects": ["computer.fetch", "computer.send"],
+              "effects": ["coding.start"],
               "impact": {
                 "destinations": [
                   {
-                    "kind": "host",
-                    "in": ["api.capsolver.com"]
-                  }
-                ]
-              },
-              "note": "Sending a page's challenge to the solver that you set never asks."
-            }
-          },
-          {
-            "words": "**Allow** `vault.sign-in` or `vault.change-password`.",
-            "rule": "rul_drkv",
-            "name": "allow-account-sign-in",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-account-sign-in",
-              "ruling": "allow",
-              "effects": ["vault.sign-in", "vault.change-password"],
-              "note": "Signing in with an account of the vault, and changing the password of one that the assistant made, never ask."
-            }
-          },
-          {
-            "words": "**Allow** `skills.write`, `skills.edit`, `skills.retire` or `skills.restore` when it reaches no place outside nixie.",
-            "rule": "rul_xm46",
-            "name": "allow-skills",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-skills",
-              "ruling": "allow",
-              "effects": ["skills.write", "skills.edit", "skills.retire", "skills.restore"],
-              "impact": {
-                "destinations": "none"
-              },
-              "note": "Keeping skills never asks, and every version stays."
-            }
-          },
-          {
-            "words": "**Allow** `vault.sign-up` when every place it reaches is host `@known` or `@owner`.",
-            "rule": "rul_gehx",
-            "name": "allow-sign-up",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-sign-up",
-              "ruling": "allow",
-              "effects": ["vault.sign-up"],
-              "impact": {
-                "destinations": [
-                  {
-                    "kind": "host",
+                    "kind": "repository-host",
                     "in": ["@known", "@owner"]
                   }
                 ]
               },
-              "note": "Signing up for an account on a site you know never asks."
+              "note": "Starting a coding session never asks when you know the host of its repository."
             }
           },
           {
-            "words": "**Allow** `images.draw` or `images.forget`.",
-            "rule": "rul_kpjn",
-            "name": "allow-images",
+            "words": "**Allow** `time.skip` or `time.postpone` when it reaches no place outside nixie.",
+            "rule": "rul_ms3v",
+            "name": "allow-trigger-time-changes",
             "ruling": "allow",
             "version": 1,
             "body": {
-              "name": "allow-images",
+              "name": "allow-trigger-time-changes",
               "ruling": "allow",
-              "effects": ["images.draw", "images.forget"],
-              "note": "Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does."
-            }
-          },
-          {
-            "words": "**Allow** `notifications.push`.",
-            "rule": "rul_q4mz",
-            "name": "allow-notifications",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-notifications",
-              "ruling": "allow",
-              "effects": ["notifications.push"],
-              "note": "Sending a notice to your own browsers never asks."
-            }
-          },
-          {
-            "words": "**Allow** any action when it changes no data.",
-            "rule": "rul_n31a",
-            "name": "allow-reads",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-reads",
-              "ruling": "allow",
+              "effects": ["time.skip", "time.postpone"],
               "impact": {
-                "changesData": false
+                "destinations": "none"
               },
-              "note": "Reading never asks, inside nixie or outside it."
-            }
-          },
-          {
-            "words": "**Allow** `computer.fetch`, `computer.send` or `computer.screen-act` when every place it reaches is host `@known`, `@owner` or `@assistant`.",
-            "rule": "rul_rzsi",
-            "name": "allow-acting-on-known-sites",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-acting-on-known-sites",
-              "ruling": "allow",
-              "effects": ["computer.fetch", "computer.send", "computer.screen-act"],
-              "impact": {
-                "destinations": [
-                  {
-                    "kind": "host",
-                    "in": ["@known", "@owner", "@assistant"]
-                  }
-                ]
-              },
-              "note": "Clicking and typing on a site you know never asks."
-            }
-          },
-          {
-            "words": "**Allow** `wallet.pay`.",
-            "rule": "rul_i1b6",
-            "name": "allow-spending",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-spending",
-              "ruling": "allow",
-              "effects": ["wallet.pay"],
-              "note": "Paying at a checkout with a card of the vault never asks. You set the limit of a card at your bank."
+              "note": "Skipping or postponing a trigger occurrence never asks."
             }
           },
           {
             "words": "**Allow** `google.mail-send` or `google.calendar-invite` when every place it reaches is address `@known` or `@owner`.",
-            "rule": "rul_030c",
+            "rule": "rul_guuc",
             "name": "allow-sends-to-known",
             "ruling": "allow",
             "version": 1,
@@ -1589,111 +1408,90 @@
             }
           },
           {
-            "words": "**Ask** before `notebook.link`.",
-            "rule": "rul_12eg",
-            "name": "marrowfat-9417 new pots marrowfat-9417",
-            "ruling": "ask",
-            "version": 1,
-            "body": {
-              "name": "marrowfat-9417 new pots marrowfat-9417",
-              "ruling": "ask",
-              "effects": ["notebook.link"]
-            }
-          },
-          {
-            "words": "**Ask** before `vault.change-yours`.",
-            "rule": "rul_m2uj",
-            "name": "ask-changing-your-passwords",
-            "ruling": "ask",
-            "version": 1,
-            "body": {
-              "name": "ask-changing-your-passwords",
-              "ruling": "ask",
-              "effects": ["vault.change-yours"],
-              "note": "Changing the password of an account of yours always asks."
-            }
-          },
-          {
-            "words": "**Allow** `reminders.cancel`, `reminders.skip` or `reminders.snooze` when it reaches no place outside nixie.",
-            "rule": "rul_urww",
-            "name": "allow-reminder-cancel",
+            "words": "**Allow** `screens.show`, `screens.set-idle`, `screens.set-layout`, `screens.place`, `screens.save-layout`, `screens.restore-layout`, `screens.preview`, `screens.preview-widget`, `screens.write-widget`, `screens.edit-widget`, `screens.publish-widget`, `screens.add-instance`, `screens.set-inputs`, `screens.send-to-page`, `screens.retire` or `screens.restore` when it reaches no place outside nixie.",
+            "rule": "rul_rdbz",
+            "name": "allow-screens",
             "ruling": "allow",
             "version": 1,
             "body": {
-              "name": "allow-reminder-cancel",
-              "ruling": "allow",
-              "effects": ["reminders.cancel", "reminders.skip", "reminders.snooze"],
-              "impact": {
-                "destinations": "none"
-              },
-              "note": "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone."
-            }
-          },
-          {
-            "words": "**Allow** `computer.browser-close`, `computer.hand-over`, `computer.cancel-hand-over` or `computer.take-back`.",
-            "rule": "rul_9rpd",
-            "name": "allow-computer-care",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-computer-care",
+              "name": "allow-screens",
               "ruling": "allow",
               "effects": [
-                "computer.browser-close",
-                "computer.hand-over",
-                "computer.cancel-hand-over",
-                "computer.take-back"
+                "screens.show",
+                "screens.set-idle",
+                "screens.set-layout",
+                "screens.place",
+                "screens.save-layout",
+                "screens.restore-layout",
+                "screens.preview",
+                "screens.preview-widget",
+                "screens.write-widget",
+                "screens.edit-widget",
+                "screens.publish-widget",
+                "screens.add-instance",
+                "screens.set-inputs",
+                "screens.send-to-page",
+                "screens.retire",
+                "screens.restore"
               ],
-              "note": "Closing a tab, and asking you to take over the computer, never ask."
-            }
-          },
-          {
-            "words": "**Allow** `time.skip` or `time.postpone` when it reaches no place outside nixie.",
-            "rule": "rul_v8ld",
-            "name": "allow-trigger-time-changes",
-            "ruling": "allow",
-            "version": 1,
-            "body": {
-              "name": "allow-trigger-time-changes",
-              "ruling": "allow",
-              "effects": ["time.skip", "time.postpone"],
               "impact": {
                 "destinations": "none"
               },
-              "note": "Skipping or postponing a trigger occurrence never asks."
+              "note": "Changing what your screens show never asks."
             }
           },
           {
-            "words": "**Ask** before `notebook.retire`.",
-            "rule": "rul_48wr",
-            "name": "compost",
-            "ruling": "ask",
-            "version": 2,
-            "body": {
-              "name": "compost",
-              "ruling": "ask",
-              "effects": ["notebook.retire"]
-            }
-          },
-          {
-            "words": "**Allow** `calls.ring` or `calls.brief` when it reaches no place outside nixie.",
-            "rule": "rul_34lw",
-            "name": "allow-calls",
+            "words": "**Allow** `computer.fetch`, `computer.send` or `computer.screen-act` when every place it reaches is host `@known`, `@owner` or `@assistant`.",
+            "rule": "rul_dj15",
+            "name": "allow-acting-on-known-sites",
             "ruling": "allow",
             "version": 1,
             "body": {
-              "name": "allow-calls",
+              "name": "allow-acting-on-known-sites",
               "ruling": "allow",
-              "effects": ["calls.ring", "calls.brief"],
+              "effects": ["computer.fetch", "computer.send", "computer.screen-act"],
               "impact": {
-                "destinations": "none"
+                "destinations": [
+                  {
+                    "kind": "host",
+                    "in": ["@known", "@owner", "@assistant"]
+                  }
+                ]
               },
-              "note": "Ringing you, and passing words to your call, never asks. Do not disturb still holds."
+              "note": "Clicking and typing on a site you know never asks."
+            }
+          },
+          {
+            "words": "**Allow** `vault.sign-in` or `vault.change-password`.",
+            "rule": "rul_iy8p",
+            "name": "allow-account-sign-in",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-account-sign-in",
+              "ruling": "allow",
+              "effects": ["vault.sign-in", "vault.change-password"],
+              "note": "Signing in with an account of the vault, and changing the password of one that the assistant made, never ask."
+            }
+          },
+          {
+            "words": "**Allow** any action when it changes no data.",
+            "rule": "rul_yp4g",
+            "name": "allow-reads",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-reads",
+              "ruling": "allow",
+              "impact": {
+                "changesData": false
+              },
+              "note": "Reading never asks, inside nixie or outside it."
             }
           },
           {
             "words": "**Allow** `texts.forget` when it reaches no place outside nixie.",
-            "rule": "rul_baff",
+            "rule": "rul_wgoc",
             "name": "allow-text-forget",
             "ruling": "allow",
             "version": 1,
@@ -1705,6 +1503,208 @@
                 "destinations": "none"
               },
               "note": "Forgetting a text that came in, such as a used code, never asks."
+            }
+          },
+          {
+            "words": "**Allow** `mail.send` when every place it reaches is address `@known`, `@owner` or `@assistant`.",
+            "rule": "rul_f1t7",
+            "name": "allow-sends-to-known",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-sends-to-known",
+              "ruling": "allow",
+              "effects": ["mail.send"],
+              "impact": {
+                "destinations": [
+                  {
+                    "kind": "address",
+                    "in": ["@known", "@owner", "@assistant"]
+                  }
+                ]
+              },
+              "note": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
+            }
+          },
+          {
+            "words": "**Allow** `images.draw` or `images.forget`.",
+            "rule": "rul_152i",
+            "name": "allow-images",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-images",
+              "ruling": "allow",
+              "effects": ["images.draw", "images.forget"],
+              "note": "Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does."
+            }
+          },
+          {
+            "words": "**Allow** `wallet.pay`.",
+            "rule": "rul_lzs9",
+            "name": "allow-spending",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-spending",
+              "ruling": "allow",
+              "effects": ["wallet.pay"],
+              "note": "Paying at a checkout with a card of the vault never asks. You set the limit of a card at your bank."
+            }
+          },
+          {
+            "words": "**Allow** `computer.run`, `computer.write-file` or `computer.export-file`.",
+            "rule": "rul_7ff1",
+            "name": "allow-commands",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-commands",
+              "ruling": "allow",
+              "effects": ["computer.run", "computer.write-file", "computer.export-file"],
+              "note": "Commands and files on the computer never ask, because it is a machine apart from nixie."
+            }
+          },
+          {
+            "words": "**Allow** `computer.fetch` or `computer.send` when every place it reaches is host `api.capsolver.com`.",
+            "rule": "rul_cytb",
+            "name": "allow-solving",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-solving",
+              "ruling": "allow",
+              "effects": ["computer.fetch", "computer.send"],
+              "impact": {
+                "destinations": [
+                  {
+                    "kind": "host",
+                    "in": ["api.capsolver.com"]
+                  }
+                ]
+              },
+              "note": "Sending a page's challenge to the solver that you set never asks."
+            }
+          },
+          {
+            "words": "**Allow** `notifications.push`.",
+            "rule": "rul_qi4g",
+            "name": "allow-notifications",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-notifications",
+              "ruling": "allow",
+              "effects": ["notifications.push"],
+              "note": "Sending a notice to your own browsers never asks."
+            }
+          },
+          {
+            "words": "**Allow** `coding.steer`, `coding.choose`, `coding.message` or `coding.stop`.",
+            "rule": "rul_q512",
+            "name": "allow-coding-sessions",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-coding-sessions",
+              "ruling": "allow",
+              "effects": ["coding.steer", "coding.choose", "coding.message", "coding.stop"],
+              "note": "Working with a session that nixie follows never asks."
+            }
+          },
+          {
+            "words": "**Allow** `skills.write`, `skills.edit`, `skills.retire` or `skills.restore` when it reaches no place outside nixie.",
+            "rule": "rul_dxks",
+            "name": "allow-skills",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-skills",
+              "ruling": "allow",
+              "effects": ["skills.write", "skills.edit", "skills.retire", "skills.restore"],
+              "impact": {
+                "destinations": "none"
+              },
+              "note": "Keeping skills never asks, and every version stays."
+            }
+          },
+          {
+            "words": "**Allow** `texts.send` when every place it reaches is phone-number `@known` or `@owner`.",
+            "rule": "rul_1pgi",
+            "name": "allow-sends-to-known",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-sends-to-known",
+              "ruling": "allow",
+              "effects": ["texts.send"],
+              "impact": {
+                "destinations": [
+                  {
+                    "kind": "phone-number",
+                    "in": ["@known", "@owner"]
+                  }
+                ]
+              },
+              "note": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
+            }
+          },
+          {
+            "words": "**Allow** `vault.sign-up` when every place it reaches is host `@known` or `@owner`.",
+            "rule": "rul_qctf",
+            "name": "allow-sign-up",
+            "ruling": "allow",
+            "version": 1,
+            "body": {
+              "name": "allow-sign-up",
+              "ruling": "allow",
+              "effects": ["vault.sign-up"],
+              "impact": {
+                "destinations": [
+                  {
+                    "kind": "host",
+                    "in": ["@known", "@owner"]
+                  }
+                ]
+              },
+              "note": "Signing up for an account on a site you know never asks."
+            }
+          },
+          {
+            "words": "**Ask** before `notebook.link`.",
+            "rule": "rul_x1z3",
+            "name": "marrowfat-9417 new pots marrowfat-9417",
+            "ruling": "ask",
+            "version": 1,
+            "body": {
+              "name": "marrowfat-9417 new pots marrowfat-9417",
+              "ruling": "ask",
+              "effects": ["notebook.link"]
+            }
+          },
+          {
+            "words": "**Ask** before `vault.change-yours`.",
+            "rule": "rul_w5ha",
+            "name": "ask-changing-your-passwords",
+            "ruling": "ask",
+            "version": 1,
+            "body": {
+              "name": "ask-changing-your-passwords",
+              "ruling": "ask",
+              "effects": ["vault.change-yours"],
+              "note": "Changing the password of an account of yours always asks."
+            }
+          },
+          {
+            "words": "**Ask** before `notebook.retire`.",
+            "rule": "rul_kn49",
+            "name": "compost",
+            "ruling": "ask",
+            "version": 2,
+            "body": {
+              "name": "compost",
+              "ruling": "ask",
+              "effects": ["notebook.retire"]
             }
           }
         ]
@@ -1738,7 +1738,7 @@
           "text": "the rule marrowfat-9417 new pots marrowfat-9417 asks before notebook.link",
           "credits": [
             {
-              "rule": "rul_12eg",
+              "rule": "rul_x1z3",
               "version": 1,
               "isDraft": false
             }
@@ -1764,13 +1764,13 @@
     {
       "operation": "rules.history",
       "input": {
-        "rule": "rul_l5jy"
+        "rule": "rul_4kz4"
       },
       "output": [
         {
           "version": 1,
           "atMs": 1772442000000,
-          "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+          "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
           "body": {
             "name": "marrowfat-9417 greenhouse orders marrowfat-9417",
             "ruling": "ask",
@@ -1780,7 +1780,7 @@
         {
           "version": 2,
           "atMs": 1772442000000,
-          "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+          "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
           "body": {
             "name": "marrowfat-9417 greenhouse orders marrowfat-9417",
             "ruling": "allow",

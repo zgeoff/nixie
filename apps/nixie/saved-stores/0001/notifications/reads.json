@@ -6,7 +6,7 @@
       "operation": "notifications.read",
       "input": {},
       "output": {
-        "publicKey": "BFyCdgIGth_WFfFBhQyRYG0D5Dj2HNx6nUrZz6KnyoGGbfHgJR7S61adtV9cRKf_pxwfunk8MuP2BywSNK_h068",
+        "publicKey": "BOTsSeeLfMr__aKdzwkJEV5Gdf9Xd39BgCdsN8JrtvgwyeF2Wc07lGtm4YsHTa3jGv1MUf-GbTy5V358C8dXArw",
         "isOn": false,
         "quietHours": null
       }

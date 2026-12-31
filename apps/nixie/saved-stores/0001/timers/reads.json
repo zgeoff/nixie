@@ -7,7 +7,7 @@
       "output": {
         "reminders": [
           {
-            "reminderID": "3bc66a48-1cc5-4e03-b2fa-4f0ec26c0dcd",
+            "reminderID": "d8e50766-5959-4546-9111-b3cf90c508fa",
             "name": "Garden",
             "note": "marrowfat-9417 Order the seed potatoes marrowfat-9417",
             "timing": "once on Sat 14 Mar 2026 at 21:00 (UTC)",
@@ -26,7 +26,7 @@
       "output": {
         "items": [
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -38,14 +38,14 @@
             "when": {
               "at": 1772622000000
             },
-            "scheduleID": "7416a181-a27b-42da-ae6c-753ea3d68064",
+            "scheduleID": "3a7ab8f9-e494-4510-b3be-27a3eb7150c6",
             "timing": "once on Wed 4 Mar 2026 at 11:00 (UTC)",
             "nextAtMs": null,
             "state": "cancelled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -57,14 +57,14 @@
             "when": {
               "at": 1772622000000
             },
-            "scheduleID": "d6a01d98-93e6-4ab6-96fc-26b09e669b12",
+            "scheduleID": "c0f8c35e-55ce-4bc8-af90-f13a74d45f9b",
             "timing": "once on Wed 4 Mar 2026 at 11:00 (UTC)",
             "nextAtMs": null,
             "state": "opened",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -85,14 +85,14 @@
                 "catchUp": "once"
               }
             },
-            "scheduleID": "964913e6-6427-4d6e-b8f4-b04a9cd00b89",
+            "scheduleID": "a5a8f0d0-3ceb-40ba-848b-260e429ae2a6",
             "timing": "every year, on day 15, in January at 10:00 (UTC)",
             "nextAtMs": 1800007200000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -117,14 +117,14 @@
                 "catchUp": "once"
               }
             },
-            "scheduleID": "16ca2431-eb2a-46c8-8de8-d37bc5582ee9",
+            "scheduleID": "bfea3899-6fc3-42a8-b2b8-57acfc89475a",
             "timing": "every month, on the first Saturday at 10:00 (UTC)",
             "nextAtMs": 1772877600000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -145,14 +145,14 @@
                 "catchUp": "once"
               }
             },
-            "scheduleID": "21720d7f-4362-42ef-91ff-4ee352fbc6ba",
+            "scheduleID": "cf920597-acfd-4cc8-b6d6-be4460dfe4b4",
             "timing": "every Monday and Thursday at 08:00 from Mon 9 Mar 2026 (UTC)",
             "nextAtMs": 1773043200000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -170,14 +170,14 @@
                 "catchUp": "once"
               }
             },
-            "scheduleID": "4f8aeddd-9566-49c8-aa9a-26598a8af678",
+            "scheduleID": "471fd0aa-e310-4834-a78b-18753ee021b1",
             "timing": "every hour (UTC)",
             "nextAtMs": 1772625600000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -201,14 +201,14 @@
                 "catchUp": "skip"
               }
             },
-            "scheduleID": "8f537925-98ca-400a-b38d-555b4b3a261e",
+            "scheduleID": "68c95190-4c20-416e-bffc-9eb4d630edc6",
             "timing": "every 2 hours between 09:00 and 17:00 from Mon 2 Mar 2026 (Europe/Lisbon), skipping missed times",
             "nextAtMs": 1772625600000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -220,14 +220,14 @@
             "when": {
               "at": 1772452800000
             },
-            "scheduleID": "33d07c81-e8b1-4914-aa1b-121962886af8",
+            "scheduleID": "ac25b854-854a-48c0-a64b-89ed48cb989b",
             "timing": "once on Mon 2 Mar 2026 at 12:00 (UTC)",
             "nextAtMs": null,
             "state": "cancelled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -239,7 +239,7 @@
             "when": {
               "at": 1772449200000
             },
-            "scheduleID": "00c91848-1799-4153-b800-c66fdbdc848a",
+            "scheduleID": "b0cf316f-e533-407e-9070-822cb7bfe339",
             "timing": "once on Mon 2 Mar 2026 at 11:00 (UTC)",
             "nextAtMs": null,
             "state": "opened",
@@ -255,7 +255,7 @@
       "output": {
         "items": [
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -267,14 +267,14 @@
             "when": {
               "at": 1772622000000
             },
-            "scheduleID": "7416a181-a27b-42da-ae6c-753ea3d68064",
+            "scheduleID": "3a7ab8f9-e494-4510-b3be-27a3eb7150c6",
             "timing": "once on Wed 4 Mar 2026 at 11:00 (UTC)",
             "nextAtMs": null,
             "state": "cancelled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -286,14 +286,14 @@
             "when": {
               "at": 1772622000000
             },
-            "scheduleID": "d6a01d98-93e6-4ab6-96fc-26b09e669b12",
+            "scheduleID": "c0f8c35e-55ce-4bc8-af90-f13a74d45f9b",
             "timing": "once on Wed 4 Mar 2026 at 11:00 (UTC)",
             "nextAtMs": null,
             "state": "opened",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -314,14 +314,14 @@
                 "catchUp": "once"
               }
             },
-            "scheduleID": "964913e6-6427-4d6e-b8f4-b04a9cd00b89",
+            "scheduleID": "a5a8f0d0-3ceb-40ba-848b-260e429ae2a6",
             "timing": "every year, on day 15, in January at 10:00 (UTC)",
             "nextAtMs": 1800007200000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -346,14 +346,14 @@
                 "catchUp": "once"
               }
             },
-            "scheduleID": "16ca2431-eb2a-46c8-8de8-d37bc5582ee9",
+            "scheduleID": "bfea3899-6fc3-42a8-b2b8-57acfc89475a",
             "timing": "every month, on the first Saturday at 10:00 (UTC)",
             "nextAtMs": 1772877600000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -374,14 +374,14 @@
                 "catchUp": "once"
               }
             },
-            "scheduleID": "21720d7f-4362-42ef-91ff-4ee352fbc6ba",
+            "scheduleID": "cf920597-acfd-4cc8-b6d6-be4460dfe4b4",
             "timing": "every Monday and Thursday at 08:00 from Mon 9 Mar 2026 (UTC)",
             "nextAtMs": 1773043200000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -399,14 +399,14 @@
                 "catchUp": "once"
               }
             },
-            "scheduleID": "4f8aeddd-9566-49c8-aa9a-26598a8af678",
+            "scheduleID": "471fd0aa-e310-4834-a78b-18753ee021b1",
             "timing": "every hour (UTC)",
             "nextAtMs": 1772625600000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -430,14 +430,14 @@
                 "catchUp": "skip"
               }
             },
-            "scheduleID": "8f537925-98ca-400a-b38d-555b4b3a261e",
+            "scheduleID": "68c95190-4c20-416e-bffc-9eb4d630edc6",
             "timing": "every 2 hours between 09:00 and 17:00 from Mon 2 Mar 2026 (Europe/Lisbon), skipping missed times",
             "nextAtMs": 1772625600000,
             "state": "scheduled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -449,14 +449,14 @@
             "when": {
               "at": 1772452800000
             },
-            "scheduleID": "33d07c81-e8b1-4914-aa1b-121962886af8",
+            "scheduleID": "ac25b854-854a-48c0-a64b-89ed48cb989b",
             "timing": "once on Mon 2 Mar 2026 at 12:00 (UTC)",
             "nextAtMs": null,
             "state": "cancelled",
             "reason": null
           },
           {
-            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "agentID": "7ef96001-7939-4c50-9f7d-89c457533e75",
             "author": {
               "kind": "user"
             },
@@ -468,7 +468,7 @@
             "when": {
               "at": 1772449200000
             },
-            "scheduleID": "00c91848-1799-4153-b800-c66fdbdc848a",
+            "scheduleID": "b0cf316f-e533-407e-9070-822cb7bfe339",
             "timing": "once on Mon 2 Mar 2026 at 11:00 (UTC)",
             "nextAtMs": null,
             "state": "opened",

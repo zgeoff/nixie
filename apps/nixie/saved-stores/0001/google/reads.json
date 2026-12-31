@@ -8,7 +8,7 @@
       "output": {
         "accounts": [
           {
-            "accountID": "7ebdbf75-ce8d-4a06-a85e-fe1a1aa6cf3e",
+            "accountID": "34b75d60-922d-47e0-a747-a26a6408004d",
             "address": "marrowfat-9417@orchard.test",
             "isOn": true,
             "state": "working",
@@ -16,7 +16,7 @@
             "brokenSinceMs": null,
             "lastWorkedAtMs": 1772442000000,
             "endsAtMs": null,
-            "shortID": "gac_3htu",
+            "shortID": "gac_58hw",
             "permissions": {
               "gmail": "granted",
               "calendar": "granted",

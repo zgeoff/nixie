@@ -5,6 +5,7 @@ test('it puts a search for each tool that waits before the answer that uses it',
   const answer = {
     toolUses: [
       { name: 'time_now', input: {} },
+      { name: 'execute', input: {} },
       { name: 'mail_send', input: {} },
       { name: 'mail_send', input: {} },
     ],

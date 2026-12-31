@@ -29,7 +29,7 @@ export const MODELS_STORY: StoryPart = {
       small: { provider: 'shed', model: 'orchard-small' },
       agentModels: {
         careful: {
-          choice: { provider: 'home', model: 'orchard-large', effort: 'high' },
+          choice: { provider: 'home', model: 'orchard-new' },
           about: 'For long research.',
         },
         quick: { choice: { provider: 'shed', model: 'orchard-small' }, about: 'For a short look.' },
@@ -43,7 +43,7 @@ export const MODELS_STORY: StoryPart = {
     {
       operation: 'models.read',
       input: {},
-      fields: ['conversation', 'small', 'agentModels', 'contextWindows'],
+      fields: ['conversation', 'small', 'agentModels', 'contextWindows', 'issues'],
     },
   ],
   dataKeys: [

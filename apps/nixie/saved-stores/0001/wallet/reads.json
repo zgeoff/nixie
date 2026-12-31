@@ -8,7 +8,7 @@
         "month": "2026-03",
         "purchases": [
           {
-            "purchaseID": "e4f45395-e577-4bc0-85d5-dd8a6c082957",
+            "purchaseID": "bfe4f843-305e-4053-abd7-1ec54544cf78",
             "atMs": 1772442000000,
             "shop": "orchard.example",
             "amount": "12.50 EUR",
@@ -19,7 +19,7 @@
             "repeats": null
           },
           {
-            "purchaseID": "2b672d96-efcf-4bc0-a0b0-ad1c2b7e610d",
+            "purchaseID": "a655fc3d-a8f1-40c1-90aa-c7e8c8a384fd",
             "atMs": 1772442000000,
             "shop": "orchard.example",
             "amount": "12.50 EUR",
@@ -30,7 +30,7 @@
             "repeats": null
           },
           {
-            "purchaseID": "87bec15f-d2ba-4696-b909-3a9ee39697a7",
+            "purchaseID": "1452cf28-2d68-442d-b121-ab198fb5f0b7",
             "atMs": 1772442000000,
             "shop": "orchard.example",
             "amount": "12.50 EUR",
@@ -41,7 +41,7 @@
             "repeats": null
           },
           {
-            "purchaseID": "7c20aaf2-6c00-4b31-8a0d-0666addd9e3e",
+            "purchaseID": "07a1181e-1c9a-4644-b1be-453b93d333fd",
             "atMs": 1772442000000,
             "shop": "orchard.example",
             "amount": "12.50 EUR",
@@ -66,27 +66,27 @@
           "unpriced": 0,
           "details": [
             {
-              "purchaseID": "e4f45395-e577-4bc0-85d5-dd8a6c082957",
+              "purchaseID": "bfe4f843-305e-4053-abd7-1ec54544cf78",
               "pageTotal": "12.50 EUR",
-              "actionID": "1902a097-b052-49d7-a1f5-4dde0f3ef447",
+              "actionID": "ec714fbe-1c09-4164-8017-37780d9b534c",
               "threadID": "conversation"
             },
             {
-              "purchaseID": "2b672d96-efcf-4bc0-a0b0-ad1c2b7e610d",
+              "purchaseID": "a655fc3d-a8f1-40c1-90aa-c7e8c8a384fd",
               "pageTotal": "12.50 EUR",
-              "actionID": "4ac5ea26-18fc-4644-beae-bb92b55e572e",
+              "actionID": "b58cf92a-cbd4-4ef1-bbbb-6349efe2c8ee",
               "threadID": "conversation"
             },
             {
-              "purchaseID": "87bec15f-d2ba-4696-b909-3a9ee39697a7",
+              "purchaseID": "1452cf28-2d68-442d-b121-ab198fb5f0b7",
               "pageTotal": "12.50 EUR",
-              "actionID": "de908e8b-c637-4308-a3d0-8f7a593e8fe1",
+              "actionID": "19036612-0e2a-493a-81c1-3606f8c44042",
               "threadID": "conversation"
             },
             {
-              "purchaseID": "7c20aaf2-6c00-4b31-8a0d-0666addd9e3e",
+              "purchaseID": "07a1181e-1c9a-4644-b1be-453b93d333fd",
               "pageTotal": "12.50 EUR",
-              "actionID": "7a7c4c35-1265-4c84-a1ef-09d5b1284105",
+              "actionID": "83c573c4-f29d-4766-8883-e7106a12798a",
               "threadID": "conversation"
             }
           ]
@@ -96,8 +96,8 @@
             "label": "marrowfat-9417 Garden card marrowfat-9417",
             "isLocked": false,
             "spent": "48.28 USD",
-            "entryID": "aa1aa476-d80e-455b-85d8-59435a7d6b9b",
-            "groupID": "6fe705f3-efbc-41df-bf98-d086bc624dac"
+            "entryID": "34d74409-00c2-470c-9376-19185dbf71dc",
+            "groupID": "9da6ee37-ef6b-4d0f-a9c1-b15b5d559bad"
           }
         ]
       }
@@ -111,7 +111,7 @@
         "month": "2026-02",
         "purchases": [
           {
-            "purchaseID": "e4f45395-e577-4bc0-85d5-dd8a6c082957",
+            "purchaseID": "bfe4f843-305e-4053-abd7-1ec54544cf78",
             "atMs": 1772442000000,
             "shop": "orchard.example",
             "amount": "12.50 EUR",
@@ -122,7 +122,7 @@
             "repeats": null
           },
           {
-            "purchaseID": "2b672d96-efcf-4bc0-a0b0-ad1c2b7e610d",
+            "purchaseID": "a655fc3d-a8f1-40c1-90aa-c7e8c8a384fd",
             "atMs": 1772442000000,
             "shop": "orchard.example",
             "amount": "12.50 EUR",
@@ -133,7 +133,7 @@
             "repeats": null
           },
           {
-            "purchaseID": "87bec15f-d2ba-4696-b909-3a9ee39697a7",
+            "purchaseID": "1452cf28-2d68-442d-b121-ab198fb5f0b7",
             "atMs": 1772442000000,
             "shop": "orchard.example",
             "amount": "12.50 EUR",
@@ -144,7 +144,7 @@
             "repeats": null
           },
           {
-            "purchaseID": "7c20aaf2-6c00-4b31-8a0d-0666addd9e3e",
+            "purchaseID": "07a1181e-1c9a-4644-b1be-453b93d333fd",
             "atMs": 1772442000000,
             "shop": "orchard.example",
             "amount": "12.50 EUR",
@@ -163,27 +163,27 @@
           "unpriced": 0,
           "details": [
             {
-              "purchaseID": "e4f45395-e577-4bc0-85d5-dd8a6c082957",
+              "purchaseID": "bfe4f843-305e-4053-abd7-1ec54544cf78",
               "pageTotal": "12.50 EUR",
-              "actionID": "1902a097-b052-49d7-a1f5-4dde0f3ef447",
+              "actionID": "ec714fbe-1c09-4164-8017-37780d9b534c",
               "threadID": "conversation"
             },
             {
-              "purchaseID": "2b672d96-efcf-4bc0-a0b0-ad1c2b7e610d",
+              "purchaseID": "a655fc3d-a8f1-40c1-90aa-c7e8c8a384fd",
               "pageTotal": "12.50 EUR",
-              "actionID": "4ac5ea26-18fc-4644-beae-bb92b55e572e",
+              "actionID": "b58cf92a-cbd4-4ef1-bbbb-6349efe2c8ee",
               "threadID": "conversation"
             },
             {
-              "purchaseID": "87bec15f-d2ba-4696-b909-3a9ee39697a7",
+              "purchaseID": "1452cf28-2d68-442d-b121-ab198fb5f0b7",
               "pageTotal": "12.50 EUR",
-              "actionID": "de908e8b-c637-4308-a3d0-8f7a593e8fe1",
+              "actionID": "19036612-0e2a-493a-81c1-3606f8c44042",
               "threadID": "conversation"
             },
             {
-              "purchaseID": "7c20aaf2-6c00-4b31-8a0d-0666addd9e3e",
+              "purchaseID": "07a1181e-1c9a-4644-b1be-453b93d333fd",
               "pageTotal": "12.50 EUR",
-              "actionID": "7a7c4c35-1265-4c84-a1ef-09d5b1284105",
+              "actionID": "83c573c4-f29d-4766-8883-e7106a12798a",
               "threadID": "conversation"
             }
           ]
@@ -193,8 +193,8 @@
             "label": "marrowfat-9417 Garden card marrowfat-9417",
             "isLocked": false,
             "spent": "0.00 USD",
-            "entryID": "aa1aa476-d80e-455b-85d8-59435a7d6b9b",
-            "groupID": "6fe705f3-efbc-41df-bf98-d086bc624dac"
+            "entryID": "34d74409-00c2-470c-9376-19185dbf71dc",
+            "groupID": "9da6ee37-ef6b-4d0f-a9c1-b15b5d559bad"
           }
         ]
       }

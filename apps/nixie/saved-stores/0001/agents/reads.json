@@ -7,11 +7,11 @@
       "output": {
         "agents": [
           {
-            "agentID": "fbc4a1be-7df1-4af7-9984-948d7f971217",
+            "agentID": "868bb246-8981-4e49-ad6e-f292b7a4c829",
             "name": "the assistant",
             "state": "active",
             "isOriginal": true,
-            "shortID": "agn_qgm9",
+            "shortID": "agn_njoc",
             "model": null,
             "memory": true,
             "tools": [
@@ -333,11 +333,11 @@
             "pendingApprovals": []
           },
           {
-            "agentID": "6a12c6d7-5ba3-43d8-9921-85ec5d376b56",
+            "agentID": "48f65aba-5da4-41e6-b1ab-800d423ba289",
             "name": "Willow",
             "state": "active",
             "isOriginal": false,
-            "shortID": "agn_tdjo",
+            "shortID": "agn_i4av",
             "model": null,
             "memory": true,
             "tools": [
@@ -661,11 +661,11 @@
             "pendingApprovals": []
           },
           {
-            "agentID": "48387b83-676f-449c-b73e-59837ca6a772",
+            "agentID": "684a934b-e799-4bde-91cd-a8bbab6faee4",
             "name": "Birch",
             "state": "retired",
             "isOriginal": false,
-            "shortID": "agn_gy6u",
+            "shortID": "agn_rynm",
             "model": null,
             "memory": true,
             "tools": [
@@ -986,7 +986,7 @@
             "usesDefaultTools": true
           }
         ],
-        "defaultAgentID": "6a12c6d7-5ba3-43d8-9921-85ec5d376b56"
+        "defaultAgentID": "48f65aba-5da4-41e6-b1ab-800d423ba289"
       }
     }
   ]

@@ -11,13 +11,13 @@
         "kind": "recalled",
         "items": [
           {
-            "itemID": "3f72ee57-e3f1-4798-862c-6c28e298b9da",
-            "shortID": "mem_otfk",
+            "itemID": "90457b40-4b0b-4570-9b8f-43a6f637183f",
+            "shortID": "mem_msqg",
             "version": 1,
             "wordsVersion": 1,
             "state": "retired",
             "subject": "owner",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false,
             "provenance": "untrusted",
             "text": "marrowfat-9417 The gate sticks this week marrowfat-9417",
@@ -47,7 +47,7 @@
                 "version": 1,
                 "isRemoved": false,
                 "atMs": 1772442000000,
-                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
                 "text": "marrowfat-9417 The gate sticks this week marrowfat-9417",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                 "topic": "Farm",
@@ -78,13 +78,13 @@
             ]
           },
           {
-            "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
-            "shortID": "mem_q6tj",
+            "itemID": "5e72bcb5-d090-42c5-b749-b454255d0633",
+            "shortID": "mem_r002",
             "version": 1,
             "wordsVersion": 1,
             "state": "active",
             "subject": "shared",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false,
             "provenance": "untrusted",
             "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
@@ -114,7 +114,7 @@
                 "version": 1,
                 "isRemoved": false,
                 "atMs": 1772442000000,
-                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
                 "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                 "topic": "Farm",
@@ -138,13 +138,13 @@
             "stateChanges": []
           },
           {
-            "itemID": "c9544b76-14ab-4777-8a1d-002fd66bbc92",
-            "shortID": "mem_tfls",
+            "itemID": "7ee7db26-66f1-4c3a-8038-2877df3f59e1",
+            "shortID": "mem_vvyy",
             "version": 2,
             "wordsVersion": 1,
             "state": "active",
             "subject": "self",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false,
             "provenance": "untrusted",
             "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
@@ -174,7 +174,7 @@
                 "version": 1,
                 "isRemoved": false,
                 "atMs": 1772442000000,
-                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
                 "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                 "topic": "Farm",
@@ -198,7 +198,7 @@
                 "version": 2,
                 "isRemoved": false,
                 "atMs": 1772442000000,
-                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
                 "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                 "topic": "Shed",
@@ -224,24 +224,24 @@
                 "kind": "retired",
                 "version": 2,
                 "atMs": 1772442000000,
-                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+                "actorID": "4b9d0785-d174-473f-8b62-d3625427459e"
               },
               {
                 "kind": "restored",
                 "version": 2,
                 "atMs": 1772442000000,
-                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+                "actorID": "4b9d0785-d174-473f-8b62-d3625427459e"
               }
             ]
           },
           {
-            "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
-            "shortID": "mem_44ku",
+            "itemID": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb",
+            "shortID": "mem_8vxz",
             "version": 1,
             "wordsVersion": 1,
             "state": "active",
             "subject": "shared",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": true,
             "provenance": "untrusted",
             "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
@@ -260,7 +260,7 @@
               {
                 "source": {
                   "type": "memory.item",
-                  "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                  "id": "2f70b400-ba91-4c23-926a-74c65caa9180"
                 },
                 "isForgotten": false,
                 "words": "marrowfat-9417 a note about the farm marrowfat-9417"
@@ -271,7 +271,7 @@
                 "version": 1,
                 "isRemoved": false,
                 "atMs": 1772442000000,
-                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
                 "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
                 "gist": "marrowfat-9417 the pump in winter marrowfat-9417",
                 "topic": "Farm/Pump",
@@ -283,7 +283,7 @@
                   {
                     "source": {
                       "type": "memory.item",
-                      "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                      "id": "2f70b400-ba91-4c23-926a-74c65caa9180"
                     },
                     "isForgotten": false,
                     "words": "marrowfat-9417 a note about the farm marrowfat-9417"
@@ -295,13 +295,13 @@
             "stateChanges": []
           },
           {
-            "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
-            "shortID": "mem_y12c",
+            "itemID": "2f70b400-ba91-4c23-926a-74c65caa9180",
+            "shortID": "mem_rcsw",
             "version": 3,
             "wordsVersion": 3,
             "state": "active",
             "subject": "owner",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false,
             "provenance": "untrusted",
             "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
@@ -328,7 +328,7 @@
               {
                 "source": {
                   "type": "memory.item",
-                  "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                  "id": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb"
                 },
                 "isForgotten": false,
                 "words": "marrowfat-9417 the pump in winter marrowfat-9417"
@@ -339,7 +339,7 @@
                 "version": 1,
                 "isRemoved": false,
                 "atMs": 1772442000000,
-                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
                 "text": "marrowfat-9417 The well freezes in January marrowfat-9417",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                 "topic": "Farm",
@@ -363,7 +363,7 @@
                 "version": 2,
                 "isRemoved": false,
                 "atMs": 1772442000000,
-                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
                 "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                 "topic": "Farm",
@@ -387,7 +387,7 @@
                 "version": 3,
                 "isRemoved": false,
                 "atMs": 1772442000000,
-                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
                 "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                 "topic": "Farm",
@@ -407,7 +407,7 @@
                   {
                     "source": {
                       "type": "memory.item",
-                      "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                      "id": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb"
                     },
                     "isForgotten": false,
                     "words": "marrowfat-9417 the pump in winter marrowfat-9417"
@@ -432,13 +432,13 @@
         "kind": "recalled",
         "items": [
           {
-            "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
-            "shortID": "mem_y12c",
+            "itemID": "2f70b400-ba91-4c23-926a-74c65caa9180",
+            "shortID": "mem_rcsw",
             "version": 3,
             "wordsVersion": 3,
             "state": "active",
             "subject": "owner",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false,
             "provenance": "untrusted",
             "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
@@ -465,7 +465,7 @@
               {
                 "source": {
                   "type": "memory.item",
-                  "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                  "id": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb"
                 },
                 "isForgotten": false,
                 "words": "marrowfat-9417 the pump in winter marrowfat-9417"
@@ -523,33 +523,33 @@
         "kind": "topic",
         "lines": [
           {
-            "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
-            "shortID": "mem_y12c",
+            "itemID": "2f70b400-ba91-4c23-926a-74c65caa9180",
+            "shortID": "mem_rcsw",
             "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
             "topic": "Farm",
             "subject": "owner",
             "version": 3,
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false
           },
           {
-            "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
-            "shortID": "mem_q6tj",
+            "itemID": "5e72bcb5-d090-42c5-b749-b454255d0633",
+            "shortID": "mem_r002",
             "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
             "topic": "Farm",
             "subject": "shared",
             "version": 1,
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false
           },
           {
-            "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
-            "shortID": "mem_44ku",
+            "itemID": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb",
+            "shortID": "mem_8vxz",
             "gist": "marrowfat-9417 the pump in winter marrowfat-9417",
             "topic": "Farm/Pump",
             "subject": "shared",
             "version": 1,
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": true
           }
         ],
@@ -568,13 +568,13 @@
           {
             "kind": "item",
             "item": {
-              "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
-              "shortID": "mem_q6tj",
+              "itemID": "5e72bcb5-d090-42c5-b749-b454255d0633",
+              "shortID": "mem_r002",
               "version": 1,
               "wordsVersion": 1,
               "state": "active",
               "subject": "shared",
-              "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+              "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
               "isSystem": false,
               "provenance": "untrusted",
               "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
@@ -604,7 +604,7 @@
                   "version": 1,
                   "isRemoved": false,
                   "atMs": 1772442000000,
-                  "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                  "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
                   "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
                   "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                   "topic": "Farm",
@@ -631,13 +631,13 @@
           {
             "kind": "item",
             "item": {
-              "itemID": "c9544b76-14ab-4777-8a1d-002fd66bbc92",
-              "shortID": "mem_tfls",
+              "itemID": "7ee7db26-66f1-4c3a-8038-2877df3f59e1",
+              "shortID": "mem_vvyy",
               "version": 2,
               "wordsVersion": 1,
               "state": "active",
               "subject": "self",
-              "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+              "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
               "isSystem": false,
               "provenance": "untrusted",
               "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
@@ -667,7 +667,7 @@
                   "version": 1,
                   "isRemoved": false,
                   "atMs": 1772442000000,
-                  "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                  "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
                   "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
                   "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                   "topic": "Farm",
@@ -691,7 +691,7 @@
                   "version": 2,
                   "isRemoved": false,
                   "atMs": 1772442000000,
-                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                  "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
                   "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
                   "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                   "topic": "Shed",
@@ -717,13 +717,13 @@
                   "kind": "retired",
                   "version": 2,
                   "atMs": 1772442000000,
-                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+                  "actorID": "4b9d0785-d174-473f-8b62-d3625427459e"
                 },
                 {
                   "kind": "restored",
                   "version": 2,
                   "atMs": 1772442000000,
-                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+                  "actorID": "4b9d0785-d174-473f-8b62-d3625427459e"
                 }
               ]
             }
@@ -731,13 +731,13 @@
           {
             "kind": "item",
             "item": {
-              "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
-              "shortID": "mem_44ku",
+              "itemID": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb",
+              "shortID": "mem_8vxz",
               "version": 1,
               "wordsVersion": 1,
               "state": "active",
               "subject": "shared",
-              "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+              "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
               "isSystem": true,
               "provenance": "untrusted",
               "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
@@ -756,7 +756,7 @@
                 {
                   "source": {
                     "type": "memory.item",
-                    "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                    "id": "2f70b400-ba91-4c23-926a-74c65caa9180"
                   },
                   "isForgotten": false,
                   "words": "marrowfat-9417 a note about the farm marrowfat-9417"
@@ -767,7 +767,7 @@
                   "version": 1,
                   "isRemoved": false,
                   "atMs": 1772442000000,
-                  "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                  "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
                   "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
                   "gist": "marrowfat-9417 the pump in winter marrowfat-9417",
                   "topic": "Farm/Pump",
@@ -779,7 +779,7 @@
                     {
                       "source": {
                         "type": "memory.item",
-                        "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                        "id": "2f70b400-ba91-4c23-926a-74c65caa9180"
                       },
                       "isForgotten": false,
                       "words": "marrowfat-9417 a note about the farm marrowfat-9417"
@@ -794,13 +794,13 @@
           {
             "kind": "item",
             "item": {
-              "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
-              "shortID": "mem_y12c",
+              "itemID": "2f70b400-ba91-4c23-926a-74c65caa9180",
+              "shortID": "mem_rcsw",
               "version": 3,
               "wordsVersion": 3,
               "state": "active",
               "subject": "owner",
-              "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+              "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
               "isSystem": false,
               "provenance": "untrusted",
               "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
@@ -827,7 +827,7 @@
                 {
                   "source": {
                     "type": "memory.item",
-                    "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                    "id": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb"
                   },
                   "isForgotten": false,
                   "words": "marrowfat-9417 the pump in winter marrowfat-9417"
@@ -838,7 +838,7 @@
                   "version": 1,
                   "isRemoved": false,
                   "atMs": 1772442000000,
-                  "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                  "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
                   "text": "marrowfat-9417 The well freezes in January marrowfat-9417",
                   "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                   "topic": "Farm",
@@ -862,7 +862,7 @@
                   "version": 2,
                   "isRemoved": false,
                   "atMs": 1772442000000,
-                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                  "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
                   "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
                   "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                   "topic": "Farm",
@@ -886,7 +886,7 @@
                   "version": 3,
                   "isRemoved": false,
                   "atMs": 1772442000000,
-                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                  "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
                   "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
                   "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
                   "topic": "Farm",
@@ -906,7 +906,7 @@
                     {
                       "source": {
                         "type": "memory.item",
-                        "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                        "id": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb"
                       },
                       "isForgotten": false,
                       "words": "marrowfat-9417 the pump in winter marrowfat-9417"
@@ -932,11 +932,11 @@
         "items": [
           {
             "kind": "forgotten",
-            "itemID": "282f8d4d-ab3b-4b8d-b70d-bc149e294f14",
-            "shortID": "mem_kvet",
+            "itemID": "7907556c-9b38-4ef3-985f-72938c0c6b14",
+            "shortID": "mem_o633",
             "createdAtMs": 1772442000000,
             "changedAtMs": 1772442000000,
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false
           }
         ],
@@ -963,13 +963,13 @@
         "kind": "notices",
         "notices": [
           {
-            "noticeID": "058e8b1a-358f-48fe-a209-f3d0a408444f",
+            "noticeID": "fa25e0d5-d78b-431e-8e5d-7b8028d4685e",
             "seq": 290,
             "atMs": 1772442000000,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "threadID": "conversation",
-            "itemID": "3f72ee57-e3f1-4798-862c-6c28e298b9da",
-            "shortID": "mem_otfk",
+            "itemID": "90457b40-4b0b-4570-9b8f-43a6f637183f",
+            "shortID": "mem_msqg",
             "change": "remembered",
             "version": 1,
             "text": "marrowfat-9417 The gate sticks this week marrowfat-9417",
@@ -985,18 +985,18 @@
               }
             ],
             "state": "retired",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false,
             "undo": "changed-since"
           },
           {
-            "noticeID": "34e116c6-d4de-4522-aafb-46d97e2d62a6",
+            "noticeID": "ca9fcd2b-68dd-4af7-8162-e5c5d1791b08",
             "seq": 272,
             "atMs": 1772442000000,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "threadID": "conversation",
-            "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
-            "shortID": "mem_q6tj",
+            "itemID": "5e72bcb5-d090-42c5-b749-b454255d0633",
+            "shortID": "mem_r002",
             "change": "remembered",
             "version": 1,
             "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
@@ -1012,18 +1012,18 @@
               }
             ],
             "state": "active",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false,
             "undo": "available"
           },
           {
-            "noticeID": "d2b03bfd-64be-4d48-9831-dbb32e089646",
+            "noticeID": "f0fc1512-723b-474e-9407-9944033dd725",
             "seq": 242,
             "atMs": 1772442000000,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "threadID": "conversation",
-            "itemID": "c9544b76-14ab-4777-8a1d-002fd66bbc92",
-            "shortID": "mem_tfls",
+            "itemID": "7ee7db26-66f1-4c3a-8038-2877df3f59e1",
+            "shortID": "mem_vvyy",
             "change": "remembered",
             "version": 1,
             "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
@@ -1039,18 +1039,18 @@
               }
             ],
             "state": "active",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false,
             "undo": "changed-since"
           },
           {
-            "noticeID": "9823a633-8156-45b0-8ca3-bd9bb177ffb5",
+            "noticeID": "f20f66d8-8c6b-4ab2-b6ba-ed7de7d924ae",
             "seq": 224,
             "atMs": 1772442000000,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "threadID": "conversation",
-            "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
-            "shortID": "mem_44ku",
+            "itemID": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb",
+            "shortID": "mem_8vxz",
             "change": "remembered",
             "version": 1,
             "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
@@ -1059,25 +1059,25 @@
               {
                 "source": {
                   "type": "memory.item",
-                  "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                  "id": "2f70b400-ba91-4c23-926a-74c65caa9180"
                 },
                 "isForgotten": false,
                 "words": "marrowfat-9417 a note about the farm marrowfat-9417"
               }
             ],
             "state": "active",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": true,
             "undo": "changed-since"
           },
           {
-            "noticeID": "e4f51af1-d500-45e5-85a8-753f2917b329",
+            "noticeID": "0bc06772-2acb-4d28-9094-4ea35c766f3c",
             "seq": 218,
             "atMs": 1772442000000,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "threadID": "conversation",
-            "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
-            "shortID": "mem_y12c",
+            "itemID": "2f70b400-ba91-4c23-926a-74c65caa9180",
+            "shortID": "mem_rcsw",
             "change": "remembered",
             "version": 1,
             "text": "marrowfat-9417 The well freezes in January marrowfat-9417",
@@ -1093,7 +1093,7 @@
               }
             ],
             "state": "active",
-            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "agentID": "02d6609c-5cc7-4952-8415-ad685114c7db",
             "isSystem": false,
             "undo": "changed-since"
           }
@@ -1117,8 +1117,8 @@
             "isFolded": false,
             "gists": [
               {
-                "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
-                "shortID": "mem_y12c",
+                "itemID": "2f70b400-ba91-4c23-926a-74c65caa9180",
+                "shortID": "mem_rcsw",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417"
               }
             ]
@@ -1130,8 +1130,8 @@
             "isFolded": false,
             "gists": [
               {
-                "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
-                "shortID": "mem_q6tj",
+                "itemID": "5e72bcb5-d090-42c5-b749-b454255d0633",
+                "shortID": "mem_r002",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417"
               }
             ]
@@ -1143,8 +1143,8 @@
             "isFolded": false,
             "gists": [
               {
-                "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
-                "shortID": "mem_44ku",
+                "itemID": "3506f48e-c6d9-4875-8c02-eb1b0aee77fb",
+                "shortID": "mem_8vxz",
                 "gist": "marrowfat-9417 the pump in winter marrowfat-9417"
               }
             ]
@@ -1156,8 +1156,8 @@
             "isFolded": false,
             "gists": [
               {
-                "itemID": "c9544b76-14ab-4777-8a1d-002fd66bbc92",
-                "shortID": "mem_tfls",
+                "itemID": "7ee7db26-66f1-4c3a-8038-2877df3f59e1",
+                "shortID": "mem_vvyy",
                 "gist": "marrowfat-9417 a note about the farm marrowfat-9417"
               }
             ]

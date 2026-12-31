@@ -6,11 +6,11 @@
       "input": {},
       "output": [
         {
-          "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+          "screenID": "b403b6db-d234-431a-aa57-877b03d69b5d",
           "name": "desk",
           "kind": "browser",
           "isSignedIn": true,
-          "sessionID": "4a58feff-a097-4532-8c72-cecf190df649",
+          "sessionID": "e4146e60-ea15-46e5-92a9-667e36c1362a",
           "isOn": false,
           "isOnline": false,
           "offlineSince": 1772445600000,
@@ -54,7 +54,7 @@
       "input": {},
       "output": [
         {
-          "widgetID": "c21cc29f-7dc0-49c3-b344-61b98b443d02",
+          "widgetID": "cde4b171-2b2c-4d6d-9d0e-e8579a25afea",
           "name": "Lamp",
           "description": null,
           "revision": 1,
@@ -62,18 +62,18 @@
           "isRetired": false,
           "instances": [
             {
-              "instanceID": "b61b5207-0c63-4b0a-9e6f-f0945a73de1c",
+              "instanceID": "7eb68f06-b1f2-4352-a1ba-a621d2c9b071",
               "name": "marrowfat-9417 Porch lamp marrowfat-9417",
               "inputs": {},
               "isRetired": false,
               "placements": [
                 {
-                  "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+                  "screenID": "b403b6db-d234-431a-aa57-877b03d69b5d",
                   "region": "left",
                   "layout": null
                 },
                 {
-                  "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+                  "screenID": "b403b6db-d234-431a-aa57-877b03d69b5d",
                   "region": "left",
                   "layout": "Mornings"
                 }
@@ -82,7 +82,7 @@
           ]
         },
         {
-          "widgetID": "32cb7bd7-ca02-4d4c-a42f-f5d6799cc93e",
+          "widgetID": "52c89bb2-f8b7-49e9-bd55-96c676ce5367",
           "name": "Tides",
           "description": null,
           "revision": 2,
@@ -90,29 +90,29 @@
           "isRetired": false,
           "instances": [
             {
-              "instanceID": "21ef3cd6-5ce8-4797-9e97-16b9b6804c43",
+              "instanceID": "24d8253f-888b-455b-bb12-cb6691cf7773",
+              "name": "marrowfat-9417 Tides at the harbour marrowfat-9417",
+              "inputs": {},
+              "isRetired": false,
+              "placements": []
+            },
+            {
+              "instanceID": "dde5ac59-dbf8-489f-80ee-85ca72d1db70",
               "name": "marrowfat-9417 Tides at the pier marrowfat-9417",
               "inputs": {},
               "isRetired": false,
               "placements": [
                 {
-                  "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+                  "screenID": "b403b6db-d234-431a-aa57-877b03d69b5d",
                   "region": "right",
                   "layout": null
                 },
                 {
-                  "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+                  "screenID": "b403b6db-d234-431a-aa57-877b03d69b5d",
                   "region": "right",
                   "layout": "Mornings"
                 }
               ]
-            },
-            {
-              "instanceID": "2a7bb325-1ce7-4305-a715-b36bbfbfd34a",
-              "name": "marrowfat-9417 Tides at the harbour marrowfat-9417",
-              "inputs": {},
-              "isRetired": false,
-              "placements": []
             }
           ]
         }
@@ -121,7 +121,7 @@
     {
       "operation": "screens.read-widget",
       "input": {
-        "widgetID": "32cb7bd7-ca02-4d4c-a42f-f5d6799cc93e"
+        "widgetID": "52c89bb2-f8b7-49e9-bd55-96c676ce5367"
       },
       "output": {
         "kind": "files",
@@ -145,7 +145,7 @@
     {
       "operation": "screens.read-widget",
       "input": {
-        "widgetID": "32cb7bd7-ca02-4d4c-a42f-f5d6799cc93e",
+        "widgetID": "52c89bb2-f8b7-49e9-bd55-96c676ce5367",
         "history": true
       },
       "output": {
@@ -167,7 +167,7 @@
     {
       "operation": "screens.read-widget",
       "input": {
-        "instanceID": "b61b5207-0c63-4b0a-9e6f-f0945a73de1c"
+        "instanceID": "7eb68f06-b1f2-4352-a1ba-a621d2c9b071"
       },
       "output": {
         "kind": "instance",

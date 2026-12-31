@@ -9,8 +9,8 @@
       "output": {
         "mails": [
           {
-            "mailID": "2d5eef06-edc6-41be-bcf4-2ba22de94518",
-            "threadID": "b3e89020-fd59-4723-9a60-1f49d93c3e72",
+            "mailID": "3f40cd5f-bfa0-4f7a-a021-dd1b8595e27c",
+            "threadID": "4be9c17b-efb1-4ba7-b8eb-c6b6f6a784c4",
             "from": "nixie@mail.example",
             "to": ["sam@example.org"],
             "subject": "marrowfat-9417 The garden marrowfat-9417",
@@ -19,8 +19,8 @@
             "state": "sent"
           },
           {
-            "mailID": "a7453735-5044-4349-92da-3559a3183ae4",
-            "threadID": "c89ac43a-4485-433f-a239-d83914583d4c",
+            "mailID": "999753db-bce1-486e-bd16-df76c9f2a1a9",
+            "threadID": "a3330bbd-74a7-4ba6-9171-1e57670bd6c8",
             "from": "nixie@mail.example",
             "to": ["sam@example.org"],
             "subject": "marrowfat-9417 The garden marrowfat-9417",
@@ -29,8 +29,8 @@
             "state": "failed"
           },
           {
-            "mailID": "808ecb31-fb17-4dca-b4bb-d02ba6a1646a",
-            "threadID": "21ba0bfd-aa11-498c-9f92-975ce6563f44",
+            "mailID": "cfcfd814-79a3-4013-9781-3b32eeaa4630",
+            "threadID": "5684a9c4-caca-4d09-a00f-6325f84b41be",
             "from": "nixie@mail.example",
             "to": ["sam@example.org"],
             "subject": "marrowfat-9417 The garden marrowfat-9417",

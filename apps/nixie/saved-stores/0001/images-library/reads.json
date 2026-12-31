@@ -7,8 +7,8 @@
       "output": {
         "images": [
           {
-            "imageID": "fcb77754-e183-4626-862c-cf80804b77d9",
-            "shortID": "img_gatr",
+            "imageID": "62d0764f-626e-4aee-bda4-2ece2c851227",
+            "shortID": "img_6mzc",
             "fileID": null,
             "fromImageID": null,
             "origin": "file",
@@ -20,9 +20,9 @@
             "madeAtMs": 1772442000000
           },
           {
-            "imageID": "9d3bc8e7-dfe0-4f70-a711-4d530502497a",
-            "shortID": "img_h0kc",
-            "fileID": "73426e77-5a7a-408a-9fcd-429bd2061202",
+            "imageID": "fcc8e743-4f7e-4887-baa6-474e069e525b",
+            "shortID": "img_oss5",
+            "fileID": "578e1e22-1130-4e9a-a74b-57106e14886a",
             "fromImageID": null,
             "origin": "file",
             "size": "12x8",
@@ -33,9 +33,9 @@
             "madeAtMs": 1772442000000
           },
           {
-            "imageID": "e55658b8-3f22-4fbc-ba30-854bf669463a",
-            "shortID": "img_g2ad",
-            "fileID": "1818ae29-b057-4779-88a5-2fd04a592c15",
+            "imageID": "e9446f71-86a8-411d-bfc9-1703f8ea9cac",
+            "shortID": "img_rlo5",
+            "fileID": "49f1a4db-4f8b-4273-9ac8-512d6ac7f432",
             "fromImageID": null,
             "origin": "drawn",
             "size": "12x8",

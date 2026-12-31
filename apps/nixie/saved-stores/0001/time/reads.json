@@ -6,21 +6,7 @@
       "input": {},
       "output": [
         {
-          "triggerID": "1d2540f5-ddf3-4ba6-8fb9-2779264b2906",
-          "threadID": "conversation",
-          "on": "time.at",
-          "match": {
-            "at": 1773882000000
-          },
-          "windowMinutes": 15,
-          "until": null,
-          "setAtMs": 1772452800000,
-          "lastWakeAtMs": null,
-          "canFire": true,
-          "broken": null
-        },
-        {
-          "triggerID": "660989c2-717b-4109-bf10-b21e9d95c272",
+          "triggerID": "df49618f-19aa-480f-a4bc-4e7e9aa48c13",
           "threadID": "conversation",
           "on": "time.repeats",
           "match": {
@@ -39,7 +25,7 @@
           "broken": null
         },
         {
-          "triggerID": "70515fc4-bf25-484a-8afb-efc734e2f2d3",
+          "triggerID": "f5a0d5d0-b79b-4c97-8b61-2ab5c5764890",
           "threadID": "conversation",
           "on": "time.repeats",
           "match": {
@@ -54,6 +40,20 @@
           "until": null,
           "setAtMs": 1772452800000,
           "lastWakeAtMs": 1772625600000,
+          "canFire": true,
+          "broken": null
+        },
+        {
+          "triggerID": "fdc444de-ef7d-40dc-9dbd-39b8a16ac269",
+          "threadID": "conversation",
+          "on": "time.at",
+          "match": {
+            "at": 1773882000000
+          },
+          "windowMinutes": 15,
+          "until": null,
+          "setAtMs": 1772452800000,
+          "lastWakeAtMs": null,
           "canFire": true,
           "broken": null
         }

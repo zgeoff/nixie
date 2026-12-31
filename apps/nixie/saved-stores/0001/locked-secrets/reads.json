@@ -8,7 +8,7 @@
       "output": {
         "kept": [
           {
-            "ref": "vault/entry/385cf4b2-962f-4aca-999c-45f0c4c9336f",
+            "ref": "vault/entry/73106e60-6a72-4f32-ac20-0c196101e5ab",
             "label": "marrowfat-9417 Gate",
             "sites": {
               "origins": ["https://tools.orchard.test"],
@@ -20,10 +20,10 @@
             "isEnded": false,
             "isTooShortToScrub": null,
             "fingerprint": null,
-            "keyID": "58960643-7259-49bf-8531-c8c2ace318c4"
+            "keyID": "7d6b03d2-81de-48ee-b1a7-36dcf39cc679"
           },
           {
-            "ref": "vault/entry/fbf508ed-d719-4536-8a71-da5748bf782c",
+            "ref": "vault/entry/3d301661-f56a-4c09-9fd4-75afce5e45e2",
             "label": "marrowfat-9417 Gift card",
             "sites": {
               "origins": ["https://tools.orchard.test"],
@@ -43,7 +43,7 @@
             "isEnded": false,
             "isTooShortToScrub": null,
             "fingerprint": null,
-            "keyID": "e48dd8dd-9262-45a2-9164-cfd19b7184a8"
+            "keyID": "ae051716-4c4e-4a4a-9ce0-144f2bde6425"
           }
         ],
         "removed": []
@@ -54,7 +54,7 @@
       "input": {},
       "output": [
         {
-          "passkeyID": "62d0b97d-962f-4aac-bc7d-ec016ade9bf6",
+          "passkeyID": "060ef849-b7c0-4509-a5f7-6dbbff133293",
           "label": "marrowfat-9417 Greenhouse laptop marrowfat-9417",
           "isSynced": false,
           "allowedBy": "host-code",
@@ -64,7 +64,7 @@
           "neededFor": []
         },
         {
-          "passkeyID": "759ef3dc-45b8-4141-a0bf-041b2bb28e4d",
+          "passkeyID": "80edb3a5-14df-48c3-9887-9a8054e78853",
           "label": "marrowfat-9417 Greenhouse laptop marrowfat-9417",
           "isSynced": false,
           "allowedBy": "passkey",
@@ -85,11 +85,11 @@
           "publicKeyDigest": "vcmYTT9qmiOydkntcNTYAjw4iQrkdpPfLdWwnA-id9I",
           "copies": [
             {
-              "passkeyID": "62d0b97d-962f-4aac-bc7d-ec016ade9bf6",
+              "passkeyID": "060ef849-b7c0-4509-a5f7-6dbbff133293",
               "copy": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
             },
             {
-              "passkeyID": "759ef3dc-45b8-4141-a0bf-041b2bb28e4d",
+              "passkeyID": "80edb3a5-14df-48c3-9887-9a8054e78853",
               "copy": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
             }
           ],

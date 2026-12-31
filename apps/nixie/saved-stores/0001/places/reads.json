@@ -7,7 +7,7 @@
       "output": {
         "places": [
           {
-            "placeID": "019d3ea2-c477-4bf3-9654-794eb88ed669",
+            "placeID": "6e7516d5-1ea7-4c1e-8f6a-992767e52739",
             "place": "seeds.example",
             "kind": "site",
             "level": "known",
@@ -15,7 +15,7 @@
             "addedAtMs": 1772442000000
           },
           {
-            "placeID": "c9028a64-6224-431d-86d7-48f506fd2d1c",
+            "placeID": "1e094f8b-d2f7-4527-8271-e40d2ec6fbb6",
             "place": "@weeds.example",
             "kind": "mail-domain",
             "level": "blocked",
@@ -23,7 +23,7 @@
             "addedAtMs": 1772445600000
           },
           {
-            "placeID": "7658df01-5205-4d66-9c23-5d6ea08c1ae7",
+            "placeID": "a343d699-60a0-4981-b133-205675f551a7",
             "place": "+447700900123",
             "kind": "number",
             "level": "known",
@@ -43,7 +43,7 @@
       "output": {
         "places": [
           {
-            "placeID": "019d3ea2-c477-4bf3-9654-794eb88ed669",
+            "placeID": "6e7516d5-1ea7-4c1e-8f6a-992767e52739",
             "place": "seeds.example",
             "kind": "site",
             "level": "known",

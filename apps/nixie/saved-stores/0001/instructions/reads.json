@@ -29,10 +29,10 @@
           }
         ],
         "selection": {
-          "defaultAgentID": "015cf82e-dc3e-4e5a-b711-641af3e0170c",
+          "defaultAgentID": "cc4a0f91-2323-4c51-8397-f0b9349785a8",
           "agents": [
             {
-              "agentID": "015cf82e-dc3e-4e5a-b711-641af3e0170c",
+              "agentID": "cc4a0f91-2323-4c51-8397-f0b9349785a8",
               "name": "the assistant",
               "threads": [
                 {
@@ -163,14 +163,14 @@
           {
             "version": 1,
             "atMs": 1772442000000,
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "reason": null,
             "isForgotten": false
           },
           {
             "version": 2,
             "atMs": 1772442000000,
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "reason": "marrowfat-9417 Brief came out as cold. marrowfat-9417",
             "isForgotten": false
           }
@@ -187,28 +187,28 @@
           {
             "version": 1,
             "atMs": 1772442000000,
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "reason": null,
             "isForgotten": false
           },
           {
             "version": 2,
             "atMs": 1772442000000,
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "reason": null,
             "isForgotten": false
           },
           {
             "version": 3,
             "atMs": 1772442000000,
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "reason": null,
             "isForgotten": false
           },
           {
             "version": 4,
             "atMs": 1772442000000,
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "reason": null,
             "isForgotten": false
           }

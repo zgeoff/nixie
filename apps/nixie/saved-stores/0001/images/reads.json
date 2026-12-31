@@ -7,10 +7,10 @@
       "output": {
         "images": [
           {
-            "imageID": "961a5012-eca6-4076-9c53-e16214b68533",
-            "shortID": "img_qts4",
-            "fileID": "65fa8573-8c26-4ebe-a6a4-62b91edd689b",
-            "fromImageID": "7ce55837-c3c7-4c67-bb26-a0928e7b7624",
+            "imageID": "8a7bd067-60b3-48e1-b048-c78e70b466e0",
+            "shortID": "img_3wgk",
+            "fileID": "58e4164c-3a03-4952-8f79-a8c6c5435e75",
+            "fromImageID": "95c65989-ebc8-47f8-9337-2bf2fd8dba61",
             "origin": "drawn",
             "size": "12x8",
             "name": null,
@@ -20,9 +20,9 @@
             "madeAtMs": 1772442000000
           },
           {
-            "imageID": "7ce55837-c3c7-4c67-bb26-a0928e7b7624",
-            "shortID": "img_bye0",
-            "fileID": "35c60ccc-dd70-43de-856f-6a1ea480ef0f",
+            "imageID": "95c65989-ebc8-47f8-9337-2bf2fd8dba61",
+            "shortID": "img_sh05",
+            "fileID": "f17a71ab-bdab-48de-870d-68c375c0a81b",
             "fromImageID": null,
             "origin": "drawn",
             "size": "12x8",
@@ -50,7 +50,2496 @@
             "provider": "gemini",
             "model": "meadow-paint"
           }
-        }
+        },
+        "providers": [
+          {
+            "id": "openai",
+            "name": "OpenAI",
+            "isConnected": true,
+            "models": [
+              {
+                "model": "gpt-image-2.6-flare",
+                "name": "GPT Image 2.6 Flare",
+                "description": "Quick illustrations and edits",
+                "generate": true,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.06,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4"],
+                "resolutions": {
+                  "1K": 0.06,
+                  "2K": 0.12
+                }
+              }
+            ]
+          },
+          {
+            "id": "gemini",
+            "name": "Google Gemini",
+            "isConnected": false,
+            "models": [
+              {
+                "model": "gemini-3.1-flash-image",
+                "name": "Nano Banana 2",
+                "description": "Illustration and editing",
+                "generate": true,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.07,
+                  "1536x1024": 0.07,
+                  "1024x1536": 0.07
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16"],
+                "resolutions": {
+                  "1K": 0.07,
+                  "2K": 0.11,
+                  "4K": 0.16
+                }
+              },
+              {
+                "model": "gemini-3.1-flash-lite-image",
+                "name": "Nano Banana 2 Lite",
+                "description": "Simple illustrations",
+                "generate": true,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16"],
+                "resolutions": {
+                  "1K": 0.04
+                }
+              },
+              {
+                "model": "gemini-nano-banana-3",
+                "name": "Nano Banana 3",
+                "description": "Keep a subject consistent across scenes",
+                "generate": true,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "3:2",
+                  "2:3",
+                  "4:3",
+                  "3:4",
+                  "4:5",
+                  "5:4",
+                  "16:9",
+                  "9:16",
+                  "21:9"
+                ],
+                "resolutions": {
+                  "1K": 0.04,
+                  "2K": 0.06,
+                  "4K": 0.12
+                }
+              },
+              {
+                "model": "gemini-nano-banana-2.1",
+                "name": "Nano Banana 2.1",
+                "description": "Illustration and photo editing",
+                "generate": true,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "3:2",
+                  "2:3",
+                  "4:3",
+                  "3:4",
+                  "4:5",
+                  "5:4",
+                  "16:9",
+                  "9:16",
+                  "21:9"
+                ],
+                "resolutions": {
+                  "1K": 0.04,
+                  "2K": 0.06,
+                  "4K": 0.12
+                }
+              }
+            ]
+          },
+          {
+            "id": "venice",
+            "name": "Venice",
+            "isConnected": false,
+            "models": [
+              {
+                "model": "wai-Illustrious",
+                "name": "Anime (WAI)",
+                "description": "Anime and stylised characters",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.01,
+                  "1536x1024": 0.01,
+                  "1024x1536": 0.01
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4"],
+                "resolutions": {},
+                "promptLimit": 1500,
+                "canvas": true
+              },
+              {
+                "model": "chroma",
+                "name": "Chroma",
+                "description": "Illustrations and expressive digital art",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.01,
+                  "1536x1024": 0.01,
+                  "1024x1536": 0.01
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4"],
+                "resolutions": {},
+                "promptLimit": 7500,
+                "canvas": true
+              },
+              {
+                "model": "firered-image-edit",
+                "name": "FireRed",
+                "description": "Change a region or combine pictures",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 2,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {},
+                "promptLimit": 1500,
+                "canvas": false
+              },
+              {
+                "model": "flux-2-max",
+                "name": "Flux 2 Max",
+                "description": "Detailed lighting and textures",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.09,
+                  "1536x1024": 0.09,
+                  "1024x1536": 0.09
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 3000,
+                "canvas": false
+              },
+              {
+                "model": "flux-2-max-edit",
+                "name": "Flux 2 Max",
+                "description": "Detailed lighting and textures",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.12,
+                  "1536x1024": 0.12,
+                  "1024x1536": 0.12
+                },
+                "extraReference": 0.0345,
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 3000,
+                "canvas": false
+              },
+              {
+                "model": "flux-2-pro",
+                "name": "Flux 2 Pro",
+                "description": "Detailed lighting and textures",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.03,
+                  "1536x1024": 0.03,
+                  "1024x1536": 0.03
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 3000,
+                "canvas": false
+              },
+              {
+                "model": "flux-3-image",
+                "name": "Flux 3",
+                "description": "Detailed lighting and textures",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.12,
+                  "1536x1024": 0.12,
+                  "1024x1536": 0.12
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.12,
+                  "2K": 0.29,
+                  "4K": 0.98
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "flux-3-image-edit",
+                "name": "Flux 3",
+                "description": "Detailed lighting and textures",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.12,
+                  "1536x1024": 0.12,
+                  "1024x1536": 0.12
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.12,
+                  "2K": 0.29,
+                  "4K": 0.98
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "flux-3-1-image",
+                "name": "Flux 3.1",
+                "description": "Detailed lighting and textures",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "21:9",
+                  "2:1",
+                  "16:9",
+                  "3:2",
+                  "7:5",
+                  "4:3",
+                  "5:4",
+                  "4:5",
+                  "3:4",
+                  "5:7",
+                  "2:3",
+                  "9:16",
+                  "1:2"
+                ],
+                "resolutions": {
+                  "1K": 0.04,
+                  "2K": 0.07,
+                  "4K": 0.33
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "flux-3-1-image-edit",
+                "name": "Flux 3.1",
+                "description": "Detailed lighting and textures",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "21:9",
+                  "2:1",
+                  "16:9",
+                  "3:2",
+                  "7:5",
+                  "4:3",
+                  "5:4",
+                  "4:5",
+                  "3:4",
+                  "5:7",
+                  "2:3",
+                  "9:16",
+                  "1:2"
+                ],
+                "resolutions": {
+                  "1K": 0.04,
+                  "2K": 0.07,
+                  "4K": 0.33
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "flux-3-1-image-fast",
+                "name": "Flux 3.1 Fast",
+                "description": "Detailed lighting and textures",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "21:9",
+                  "2:1",
+                  "16:9",
+                  "3:2",
+                  "7:5",
+                  "4:3",
+                  "5:4",
+                  "4:5",
+                  "3:4",
+                  "5:7",
+                  "2:3",
+                  "9:16",
+                  "1:2"
+                ],
+                "resolutions": {
+                  "1K": 0.02,
+                  "2K": 0.05,
+                  "4K": 0.13
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "flux-3-1-image-fast-edit",
+                "name": "Flux 3.1 Fast",
+                "description": "Detailed lighting and textures",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "21:9",
+                  "2:1",
+                  "16:9",
+                  "3:2",
+                  "7:5",
+                  "4:3",
+                  "5:4",
+                  "4:5",
+                  "3:4",
+                  "5:7",
+                  "2:3",
+                  "9:16",
+                  "1:2"
+                ],
+                "resolutions": {
+                  "1K": 0.02,
+                  "2K": 0.05,
+                  "4K": 0.13
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2",
+                "name": "GPT Image 2",
+                "description": "Detailed instructions and lettering",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.27,
+                  "1536x1024": 0.27,
+                  "1024x1536": 0.27
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.27,
+                  "2K": 0.51,
+                  "4K": 0.84
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2-edit",
+                "name": "GPT Image 2",
+                "description": "Detailed instructions and lettering",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.34,
+                  "1536x1024": 0.34,
+                  "1024x1536": 0.34
+                },
+                "extraReference": 0.0092,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.34,
+                  "2K": 0.52,
+                  "4K": 0.84
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2-5-flare",
+                "name": "GPT Image 2.5 Flare",
+                "description": "Detailed instructions and lettering",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.07,
+                  "1536x1024": 0.07,
+                  "1024x1536": 0.07
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.07,
+                  "2K": 0.15,
+                  "4K": 0.23
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2-5-flare-edit",
+                "name": "GPT Image 2.5 Flare",
+                "description": "Detailed instructions and lettering",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.08,
+                  "1536x1024": 0.08,
+                  "1024x1536": 0.08
+                },
+                "extraReference": 0.00966,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.08,
+                  "2K": 0.15,
+                  "4K": 0.24
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2-5-sunburst",
+                "name": "GPT Image 2.5 Sunburst",
+                "description": "Detailed instructions and lettering",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.07,
+                  "1536x1024": 0.07,
+                  "1024x1536": 0.07
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.07,
+                  "2K": 0.15,
+                  "4K": 0.23
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2-5-sunburst-edit",
+                "name": "GPT Image 2.5 Sunburst",
+                "description": "Detailed instructions and lettering",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.08,
+                  "1536x1024": 0.08,
+                  "1024x1536": 0.08
+                },
+                "extraReference": 0.00966,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.08,
+                  "2K": 0.15,
+                  "4K": 0.24
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2-6-flare",
+                "name": "GPT Image 2.6 Flare",
+                "description": "Detailed instructions and lettering",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.09,
+                  "1536x1024": 0.09,
+                  "1024x1536": 0.09
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.09,
+                  "2K": 0.15,
+                  "4K": 0.24
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2-6-flare-edit",
+                "name": "GPT Image 2.6 Flare Edit",
+                "description": "Detailed instructions and lettering",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.1,
+                  "1536x1024": 0.1,
+                  "1024x1536": 0.1
+                },
+                "extraReference": 0.0105,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.1,
+                  "2K": 0.16,
+                  "4K": 0.25
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2-6-sunburst",
+                "name": "GPT Image 2.6 Sunburst",
+                "description": "Detailed instructions and lettering",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.09,
+                  "1536x1024": 0.09,
+                  "1024x1536": 0.09
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.09,
+                  "2K": 0.15,
+                  "4K": 0.24
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "gpt-image-2-6-sunburst-edit",
+                "name": "GPT Image 2.6 Sunburst Edit",
+                "description": "Detailed instructions and lettering",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.1,
+                  "1536x1024": 0.1,
+                  "1024x1536": 0.1
+                },
+                "extraReference": 0.0105,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.1,
+                  "2K": 0.16,
+                  "4K": 0.25
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "grok-imagine-image",
+                "name": "Grok Imagine",
+                "description": "Natural scenes and portraits",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.03,
+                  "1536x1024": 0.03,
+                  "1024x1536": 0.03
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "2:1",
+                  "19.5:9",
+                  "20:9",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:2",
+                  "9:19.5",
+                  "9:20"
+                ],
+                "resolutions": {
+                  "1K": 0.03,
+                  "2K": 0.04
+                },
+                "promptLimit": 7500,
+                "canvas": false
+              },
+              {
+                "model": "grok-imagine-edit",
+                "name": "Grok Imagine",
+                "description": "Natural scenes and portraits",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.0323,
+                  "1536x1024": 0.0323,
+                  "1024x1536": 0.0323
+                },
+                "extraReference": 0.0023,
+                "aspectRatios": [
+                  "1:1",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "2:1",
+                  "19.5:9",
+                  "20:9",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:2",
+                  "9:19.5",
+                  "9:20"
+                ],
+                "resolutions": {
+                  "1K": 0.0323,
+                  "2K": 0.0423
+                },
+                "promptLimit": 7500,
+                "canvas": false
+              },
+              {
+                "model": "grok-imagine-image-2-0",
+                "name": "Grok Imagine 2.0",
+                "description": "Natural scenes and portraits",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.07,
+                  "1536x1024": 0.07,
+                  "1024x1536": 0.07
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "2:1",
+                  "19.5:9",
+                  "20:9",
+                  "21:9",
+                  "5:2",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:2",
+                  "9:19.5",
+                  "9:20"
+                ],
+                "resolutions": {
+                  "1K": 0.07,
+                  "2K": 0.1
+                },
+                "promptLimit": 7500,
+                "canvas": false
+              },
+              {
+                "model": "grok-imagine-image-2-0-edit",
+                "name": "Grok Imagine 2.0",
+                "description": "Natural scenes and portraits",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.0815,
+                  "1536x1024": 0.0815,
+                  "1024x1536": 0.0815
+                },
+                "extraReference": 0.0115,
+                "aspectRatios": [
+                  "1:1",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "2:1",
+                  "19.5:9",
+                  "20:9",
+                  "21:9",
+                  "5:2",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:2",
+                  "9:19.5",
+                  "9:20"
+                ],
+                "resolutions": {
+                  "1K": 0.0815,
+                  "2K": 0.1115
+                },
+                "promptLimit": 7500,
+                "canvas": false
+              },
+              {
+                "model": "hunyuan-image-v3",
+                "name": "Hunyuan Image 3.0",
+                "description": "Detailed scenes from long prompts",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.09,
+                  "1536x1024": 0.09,
+                  "1024x1536": 0.09
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 3000,
+                "canvas": false
+              },
+              {
+                "model": "ideogram-v4",
+                "name": "Ideogram V4",
+                "description": "Posters, logos and text layout",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.06,
+                  "1536x1024": 0.06,
+                  "1024x1536": 0.06
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "ideogram-v4-5",
+                "name": "Ideogram V4.5",
+                "description": "Posters, logos and text layout",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.26,
+                  "1536x1024": 0.26,
+                  "1024x1536": 0.26
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.26,
+                  "2K": 0.26
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "ideogram-v4-5-edit",
+                "name": "Ideogram V4.5",
+                "description": "Posters, logos and text layout",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.26,
+                  "1536x1024": 0.26,
+                  "1024x1536": 0.26
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.26,
+                  "2K": 0.26
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "ideogram-v4-6",
+                "name": "Ideogram V4.6",
+                "description": "Posters, logos and text layout",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.13,
+                  "1536x1024": 0.13,
+                  "1024x1536": 0.13
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.13,
+                  "2K": 0.13,
+                  "4K": 0.25
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "ideogram-v4-6-edit",
+                "name": "Ideogram V4.6",
+                "description": "Posters, logos and text layout",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.28,
+                  "1536x1024": 0.28,
+                  "1024x1536": 0.28
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.28,
+                  "2K": 0.28,
+                  "4K": 0.75
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "kling-v4-text-to-image",
+                "name": "Kling Image 4.0",
+                "description": "Cinematic scenes",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.08,
+                  "1536x1024": 0.08,
+                  "1024x1536": 0.08
+                },
+                "aspectRatios": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"],
+                "resolutions": {
+                  "2K": 0.08,
+                  "4K": 0.12
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "kling-v4-image-edit",
+                "name": "Kling Image 4.0",
+                "description": "Cinematic scenes",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.08368,
+                  "1536x1024": 0.08368,
+                  "1024x1536": 0.08368
+                },
+                "extraReference": 0.00368,
+                "aspectRatios": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"],
+                "resolutions": {
+                  "2K": 0.08368,
+                  "4K": 0.12368
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "krea-2-turbo",
+                "name": "Krea 2 Turbo",
+                "description": "Stylised photography",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.04,
+                  "2K": 0.06
+                },
+                "promptLimit": 5000,
+                "canvas": false
+              },
+              {
+                "model": "krea-3",
+                "name": "Krea 3",
+                "description": "Stylised photography",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.07,
+                  "1536x1024": 0.07,
+                  "1024x1536": 0.07
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.07,
+                  "2K": 0.1,
+                  "4K": 0.15
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "krea-3-edit",
+                "name": "Krea 3",
+                "description": "Stylised photography",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.095,
+                  "1536x1024": 0.095,
+                  "1024x1536": 0.095
+                },
+                "extraReference": 0.025,
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.095,
+                  "2K": 0.125,
+                  "4K": 0.175
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "krea-v2-large",
+                "name": "Krea v2 Large",
+                "description": "Stylised photography",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.07,
+                  "1536x1024": 0.07,
+                  "1024x1536": 0.07
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "2:3", "9:16"],
+                "resolutions": {},
+                "promptLimit": 5000,
+                "canvas": false
+              },
+              {
+                "model": "krea-v2-medium",
+                "name": "Krea v2 Medium",
+                "description": "Stylised photography",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "2:3", "9:16"],
+                "resolutions": {},
+                "promptLimit": 5000,
+                "canvas": false
+              },
+              {
+                "model": "luma-uni-1",
+                "name": "Luma Uni-1",
+                "description": "Lighting and composition",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "9:16", "2:3"],
+                "resolutions": {},
+                "promptLimit": 6000,
+                "canvas": false
+              },
+              {
+                "model": "luma-uni-1-edit",
+                "name": "Luma Uni-1",
+                "description": "Lighting and composition",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.06,
+                  "1536x1024": 0.06,
+                  "1024x1536": 0.06
+                },
+                "extraReference": 0.00345,
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:3", "4:5"],
+                "resolutions": {},
+                "promptLimit": 6000,
+                "canvas": false
+              },
+              {
+                "model": "luma-uni-1-max",
+                "name": "Luma Uni-1 Max",
+                "description": "Lighting and composition",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.12,
+                  "1536x1024": 0.12,
+                  "1024x1536": 0.12
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "9:16", "2:3"],
+                "resolutions": {},
+                "promptLimit": 6000,
+                "canvas": false
+              },
+              {
+                "model": "luma-uni-1-max-edit",
+                "name": "Luma Uni-1 Max",
+                "description": "Lighting and composition",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.13,
+                  "1536x1024": 0.13,
+                  "1024x1536": 0.13
+                },
+                "extraReference": 0.00345,
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:3", "4:5"],
+                "resolutions": {},
+                "promptLimit": 6000,
+                "canvas": false
+              },
+              {
+                "model": "lustify-sdxl",
+                "name": "Lustify SDXL",
+                "description": "Photographic portraits and character studies",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.01,
+                  "1536x1024": 0.01,
+                  "1024x1536": 0.01
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4"],
+                "resolutions": {},
+                "promptLimit": 1500,
+                "canvas": true
+              },
+              {
+                "model": "lustify-v7",
+                "name": "Lustify v7",
+                "description": "Photographic portraits and character studies",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.01,
+                  "1536x1024": 0.01,
+                  "1024x1536": 0.01
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4"],
+                "resolutions": {},
+                "promptLimit": 1500,
+                "canvas": true
+              },
+              {
+                "model": "lustify-v8",
+                "name": "Lustify v8",
+                "description": "Photographic portraits and character studies",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.01,
+                  "1536x1024": 0.01,
+                  "1024x1536": 0.01
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4"],
+                "resolutions": {},
+                "promptLimit": 1500,
+                "canvas": true
+              },
+              {
+                "model": "mai-image-2-7",
+                "name": "MAI Image 2.7",
+                "description": "Natural lighting and textures",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
+                "resolutions": {
+                  "1K": 0.05,
+                  "2K": 0.17
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "mai-image-2-7-edit",
+                "name": "MAI Image 2.7",
+                "description": "Natural lighting and textures",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.06,
+                  "1536x1024": 0.06,
+                  "1024x1536": 0.06
+                },
+                "extraReference": 0.00943,
+                "aspectRatios": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
+                "resolutions": {
+                  "1K": 0.06,
+                  "2K": 0.18
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "mai-image-2-7-flash",
+                "name": "MAI Image 2.7 Flash",
+                "description": "Natural lighting and textures",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "aspectRatios": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
+                "resolutions": {
+                  "1K": 0.02,
+                  "2K": 0.05
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "mai-image-2-7-flash-edit",
+                "name": "MAI Image 2.7 Flash",
+                "description": "Natural lighting and textures",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "extraReference": 0.00299,
+                "aspectRatios": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
+                "resolutions": {
+                  "1K": 0.02,
+                  "2K": 0.06
+                },
+                "promptLimit": 32000,
+                "canvas": false
+              },
+              {
+                "model": "minimax-h3-image",
+                "name": "MiniMax H3 Image",
+                "description": "Illustrated scenes and lettering",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.04,
+                  "2K": 0.04,
+                  "4K": 0.1
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "minimax-h3-image-edit",
+                "name": "MiniMax H3 Image",
+                "description": "Illustrated scenes and lettering",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.06,
+                  "1536x1024": 0.06,
+                  "1024x1536": 0.06
+                },
+                "extraReference": 0.019374,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.06,
+                  "2K": 0.06,
+                  "4K": 0.12
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "muse-image",
+                "name": "Muse Image",
+                "description": "Composition and illustration",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "muse-image-edit",
+                "name": "Muse Image",
+                "description": "Composition and illustration",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "muse-image-2",
+                "name": "Muse Image 2",
+                "description": "Composition and illustration",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21",
+                  "2:1",
+                  "1:2",
+                  "4:1",
+                  "1:4"
+                ],
+                "resolutions": {
+                  "1K": 0.02,
+                  "2K": 0.02
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "muse-image-2-edit",
+                "name": "Muse Image 2",
+                "description": "Composition and illustration",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21",
+                  "2:1",
+                  "1:2",
+                  "4:1",
+                  "1:4"
+                ],
+                "resolutions": {
+                  "1K": 0.02,
+                  "2K": 0.02
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-2",
+                "name": "Nano Banana 2",
+                "description": "Preserve subjects across scenes",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.1,
+                  "1536x1024": 0.1,
+                  "1024x1536": 0.1
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {
+                  "1K": 0.1,
+                  "2K": 0.14,
+                  "4K": 0.19
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-2-edit",
+                "name": "Nano Banana 2",
+                "description": "Preserve subjects across scenes",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.1,
+                  "1536x1024": 0.1,
+                  "1024x1536": 0.1
+                },
+                "extraReference": 0.000644,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {
+                  "1K": 0.1,
+                  "2K": 0.14,
+                  "4K": 0.19
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-2-lite",
+                "name": "Nano Banana 2 Lite",
+                "description": "Preserve subjects across scenes",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.06,
+                  "1536x1024": 0.06,
+                  "1024x1536": 0.06
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-2-lite-edit",
+                "name": "Nano Banana 2 Lite",
+                "description": "Preserve subjects across scenes",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.06,
+                  "1536x1024": 0.06,
+                  "1024x1536": 0.06
+                },
+                "extraReference": 0.000322,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-2-1",
+                "name": "Nano Banana 2.1",
+                "description": "Preserve subjects across scenes",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.1,
+                  "1536x1024": 0.1,
+                  "1024x1536": 0.1
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {
+                  "1K": 0.1,
+                  "2K": 0.14,
+                  "4K": 0.19
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-2-1-edit",
+                "name": "Nano Banana 2.1",
+                "description": "Preserve subjects across scenes",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.1,
+                  "1536x1024": 0.1,
+                  "1024x1536": 0.1
+                },
+                "extraReference": 0.001932,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {
+                  "1K": 0.1,
+                  "2K": 0.14,
+                  "4K": 0.19
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-3",
+                "name": "Nano Banana 3",
+                "description": "Preserve subjects across scenes",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.13,
+                  "1536x1024": 0.13,
+                  "1024x1536": 0.13
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {
+                  "1K": 0.13,
+                  "2K": 0.14,
+                  "4K": 0.26
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-3-edit",
+                "name": "Nano Banana 3",
+                "description": "Preserve subjects across scenes",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.13,
+                  "1536x1024": 0.13,
+                  "1024x1536": 0.13
+                },
+                "extraReference": 0.0023,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {
+                  "1K": 0.13,
+                  "2K": 0.15,
+                  "4K": 0.28
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-pro",
+                "name": "Nano Banana Pro",
+                "description": "Preserve subjects across scenes",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.18,
+                  "1536x1024": 0.18,
+                  "1024x1536": 0.18
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {
+                  "1K": 0.18,
+                  "2K": 0.23,
+                  "4K": 0.35
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "nano-banana-pro-edit",
+                "name": "Nano Banana Pro",
+                "description": "Preserve subjects across scenes",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.18,
+                  "1536x1024": 0.18,
+                  "1024x1536": 0.18
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:1",
+                  "8:1",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "1:4",
+                  "1:8"
+                ],
+                "resolutions": {
+                  "1K": 0.18,
+                  "2K": 0.23,
+                  "4K": 0.35
+                },
+                "promptLimit": 32768,
+                "canvas": false
+              },
+              {
+                "model": "qwen-edit-uncensored",
+                "name": "Qwen Edit Uncensored",
+                "description": "Change a subject or combine reference pictures",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 2,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {},
+                "promptLimit": 1500,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image",
+                "name": "Qwen Image",
+                "description": "Lettering and complex compositions",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.03,
+                  "1536x1024": 0.03,
+                  "1024x1536": 0.03
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 2048,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-2",
+                "name": "Qwen Image 2",
+                "description": "Lettering and complex compositions",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-2-edit",
+                "name": "Qwen Image 2",
+                "description": "Lettering and complex compositions",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 2,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-2-pro",
+                "name": "Qwen Image 2 Pro",
+                "description": "Lettering and complex compositions",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.1,
+                  "1536x1024": 0.1,
+                  "1024x1536": 0.1
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-2-pro-edit",
+                "name": "Qwen Image 2 Pro",
+                "description": "Lettering and complex compositions",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 2,
+                "dollars": {
+                  "1024x1024": 0.1,
+                  "1536x1024": 0.1,
+                  "1024x1536": 0.1
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-2-1-pro",
+                "name": "Qwen Image 2.1 Pro",
+                "description": "Lettering and complex compositions",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.05,
+                  "2K": 0.05
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-2-1-pro-edit",
+                "name": "Qwen Image 2.1 Pro",
+                "description": "Lettering and complex compositions",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.05,
+                  "2K": 0.05
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-2-1-turbo",
+                "name": "Qwen Image 2.1 Turbo",
+                "description": "Lettering and complex compositions",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.02,
+                  "2K": 0.02
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-2-1-turbo-edit",
+                "name": "Qwen Image 2.1 Turbo",
+                "description": "Lettering and complex compositions",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.02,
+                  "1536x1024": 0.02,
+                  "1024x1536": 0.02
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.02,
+                  "2K": 0.02
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-3",
+                "name": "Qwen Image 3",
+                "description": "Lettering and complex compositions",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.04,
+                  "1536x1024": 0.04,
+                  "1024x1536": 0.04
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.04,
+                  "2K": 0.04
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-3-edit",
+                "name": "Qwen Image 3",
+                "description": "Lettering and complex compositions",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 2,
+                "dollars": {
+                  "1024x1024": 0.04345,
+                  "1536x1024": 0.04345,
+                  "1024x1536": 0.04345
+                },
+                "extraReference": 0.00345,
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.04345,
+                  "2K": 0.04345
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-3-pro",
+                "name": "Qwen Image 3 Pro",
+                "description": "Lettering and complex compositions",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.05,
+                  "2K": 0.09
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "qwen-image-3-pro-edit",
+                "name": "Qwen Image 3 Pro",
+                "description": "Lettering and complex compositions",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 2,
+                "dollars": {
+                  "1024x1024": 0.05345,
+                  "1536x1024": 0.05345,
+                  "1024x1536": 0.05345
+                },
+                "extraReference": 0.00345,
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {
+                  "1K": 0.05345,
+                  "2K": 0.09345
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "recraft-v4",
+                "name": "Recraft V4",
+                "description": "Graphic design and illustration",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "recraft-v4-pro",
+                "name": "Recraft V4 Pro",
+                "description": "Graphic design and illustration",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.29,
+                  "1536x1024": 0.29,
+                  "1024x1536": 0.29
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "seedream-v4",
+                "name": "Seedream V4.5",
+                "description": "Scenes with multiple subjects",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "seedream-v4-edit",
+                "name": "Seedream V4.5",
+                "description": "Scenes with multiple subjects",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "seedream-v5-lite",
+                "name": "Seedream V5 Lite",
+                "description": "Scenes with multiple subjects",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5", "4:3"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "seedream-v5-lite-edit",
+                "name": "Seedream V5 Lite",
+                "description": "Scenes with multiple subjects",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.05,
+                  "1536x1024": 0.05,
+                  "1024x1536": 0.05
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5", "4:3"],
+                "resolutions": {},
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "seedream-v5-pro",
+                "name": "Seedream V5 Pro",
+                "description": "Scenes with multiple subjects",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.06,
+                  "1536x1024": 0.06,
+                  "1024x1536": 0.06
+                },
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.06,
+                  "2K": 0.11
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "seedream-v5-pro-edit",
+                "name": "Seedream V5 Pro",
+                "description": "Scenes with multiple subjects",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.06,
+                  "1536x1024": 0.06,
+                  "1024x1536": 0.06
+                },
+                "extraReference": 0.00345,
+                "aspectRatios": [
+                  "1:1",
+                  "5:4",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "21:9",
+                  "4:5",
+                  "3:4",
+                  "2:3",
+                  "9:16",
+                  "9:21"
+                ],
+                "resolutions": {
+                  "1K": 0.06,
+                  "2K": 0.11
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "seedream-v5-5",
+                "name": "Seedream V5.5",
+                "description": "Scenes with multiple subjects",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.03,
+                  "1536x1024": 0.03,
+                  "1024x1536": 0.03
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:3"],
+                "resolutions": {
+                  "1K": 0.03,
+                  "1.5K": 0.04,
+                  "2K": 0.06,
+                  "4K": 0.12
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "seedream-v5-5-edit",
+                "name": "Seedream V5.5",
+                "description": "Scenes with multiple subjects",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.041999,
+                  "1536x1024": 0.041999,
+                  "1024x1536": 0.041999
+                },
+                "extraReference": 0.011999,
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:3"],
+                "resolutions": {
+                  "1K": 0.041999,
+                  "1.5K": 0.051999,
+                  "2K": 0.071999,
+                  "4K": 0.131999
+                },
+                "promptLimit": 10000,
+                "canvas": false
+              },
+              {
+                "model": "venice-sd35",
+                "name": "Venice SD35",
+                "description": "Painterly scenes and illustration",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.01,
+                  "1536x1024": 0.01,
+                  "1024x1536": 0.01
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4"],
+                "resolutions": {},
+                "promptLimit": 1500,
+                "canvas": true
+              },
+              {
+                "model": "wan-2-7-text-to-image",
+                "name": "Wan 2.7",
+                "description": "Detailed subjects and scenes",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.0375,
+                  "1536x1024": 0.0375,
+                  "1024x1536": 0.0375
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 3000,
+                "canvas": false
+              },
+              {
+                "model": "wan-2-7-pro-text-to-image",
+                "name": "Wan 2.7 Pro",
+                "description": "Detailed subjects and scenes",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.09375,
+                  "1536x1024": 0.09375,
+                  "1024x1536": 0.09375
+                },
+                "aspectRatios": ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"],
+                "resolutions": {},
+                "promptLimit": 3000,
+                "canvas": false
+              },
+              {
+                "model": "wan-2-7-pro-edit",
+                "name": "Wan 2.7 Pro",
+                "description": "Detailed subjects and scenes",
+                "generate": false,
+                "edit": true,
+                "maxReferences": 4,
+                "dollars": {
+                  "1024x1024": 0.094,
+                  "1536x1024": 0.094,
+                  "1024x1536": 0.094
+                },
+                "aspectRatios": [],
+                "resolutions": {
+                  "1K": 0.094,
+                  "2K": 0.094
+                },
+                "promptLimit": 5000,
+                "canvas": false
+              },
+              {
+                "model": "z-image-turbo",
+                "name": "Z-Image Turbo",
+                "description": "Fast photography and bilingual lettering",
+                "generate": true,
+                "edit": false,
+                "maxReferences": 0,
+                "dollars": {
+                  "1024x1024": 0.01,
+                  "1536x1024": 0.01,
+                  "1024x1536": 0.01
+                },
+                "aspectRatios": ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4"],
+                "resolutions": {},
+                "promptLimit": 7500,
+                "canvas": true
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -62,19 +2551,19 @@
       "output": {
         "charges": [
           {
-            "key": "2952dccc-3db6-4f70-bb01-d50f447cd32c",
+            "key": "ebf26614-9ace-487a-aed6-59ca2b34a7a5",
             "dollars": 0.0305,
             "atMs": 1772442000000,
             "isCredited": false
           },
           {
-            "key": "a0e64504-8921-41a4-9056-494665607e39",
+            "key": "af41241c-ee84-4200-b5db-8670b3713954",
             "dollars": null,
             "atMs": 1772442000000,
             "isCredited": false
           },
           {
-            "key": "d6e0c5dc-7317-4723-8008-517d5dba608f",
+            "key": "b0643d0b-9eee-4f13-a855-2ccc15e87f1e",
             "dollars": 0.05,
             "atMs": 1772442000000,
             "isCredited": true

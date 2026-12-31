@@ -7,7 +7,7 @@
       "output": {
         "skills": [
           {
-            "skillID": "92b53d20-4c02-4e8a-8c4e-50a8a2bb865f",
+            "skillID": "b2008b7e-81ca-470f-abc3-d08c108e916a",
             "name": "composting",
             "state": "in-force",
             "isOn": false,
@@ -18,7 +18,7 @@
             "files": []
           },
           {
-            "skillID": "af885ce5-d443-43c7-8311-0da60e87f166",
+            "skillID": "06e63126-7565-496c-8302-dd7a0ef7c63e",
             "name": "mulching",
             "state": "in-force",
             "isOn": true,
@@ -29,7 +29,7 @@
             "files": []
           },
           {
-            "skillID": "94f591dd-2c1d-4658-a2af-55d86bb2f228",
+            "skillID": "7b0e8b3e-89f0-4edf-b200-479126b418c7",
             "name": "pruning",
             "state": "retired",
             "isOn": true,
@@ -51,7 +51,7 @@
             "files": []
           },
           {
-            "skillID": "03feab7a-f948-4ee6-8762-dc82689b8bc9",
+            "skillID": "00959ac6-75be-4351-8c2d-ff5dc34a5fae",
             "name": "seed-sowing",
             "state": "in-force",
             "isOn": true,
@@ -62,7 +62,7 @@
             "files": ["references/spacing.md"]
           },
           {
-            "skillID": "b928dae1-ed30-4560-adc2-eea8ec963380",
+            "skillID": "1ec96a0d-2300-4e9e-855f-47ceeb6d0e5e",
             "name": "watering",
             "state": "in-force",
             "isOn": true,

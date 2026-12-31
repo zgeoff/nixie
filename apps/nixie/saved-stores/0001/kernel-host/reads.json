@@ -6,15 +6,15 @@
       "input": {},
       "output": [
         {
-          "id": "1ed6cd39-8193-416a-9099-86feb3fb1518",
-          "shortID": "qst_y664",
-          "actionID": "f0c661ad-e4fb-4838-8e07-e0501d21f9c1",
+          "id": "cfda46b3-50d1-4f22-8673-2fc2655b31b6",
+          "shortID": "qst_05ci",
+          "actionID": "aec5d887-044e-4e7e-a743-563ad7366b11",
           "operation": "reminders.set",
-          "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+          "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
           "cause": [
             {
               "type": "agents.agent",
-              "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+              "id": "f9e35bca-2260-41a9-a394-e8294b8f6bb0"
             },
             {
               "type": "threads.thread",
@@ -22,7 +22,7 @@
             },
             {
               "type": "conversation.membership",
-              "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+              "id": "43099505-8e32-4e9d-b111-4d194f9cc924"
             },
             {
               "type": "conversation.thread",
@@ -30,7 +30,7 @@
             },
             {
               "type": "agents.lifetime",
-              "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+              "id": "fe48c31b-702a-4226-aea7-14b5eb7dd30c"
             }
           ],
           "reason": {
@@ -41,7 +41,7 @@
                 {
                   "item": {
                     "type": "rules.rule",
-                    "id": "8ddd1d64-1720-4f97-8e3f-39941eb0db57"
+                    "id": "40d8e20e-d6d9-4aa8-9c9f-4fb8bb4c63f5"
                   },
                   "version": 1
                 }
@@ -130,8 +130,8 @@
       "output": {
         "records": [
           {
-            "id": "e84c53de-7b27-4741-8835-8117da407bf2",
-            "shortID": "act_tprt",
+            "id": "db70e476-7d45-4c99-bb30-b0ec685497d8",
+            "shortID": "act_mdyy",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow any action when it changes no data.",
@@ -146,7 +146,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -178,21 +178,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                "id": "8d8ebb14-5b9c-4be2-a0c5-9a95f21a80b9"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                "id": "8d8ebb14-5b9c-4be2-a0c5-9a95f21a80b9"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "b72788f2-3585-4601-970c-1f5374cef90b",
-            "shortID": "act_ge0h",
+            "id": "b9a77900-aef4-45f5-ad29-2c235d235705",
+            "shortID": "act_7fka",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow any action when it can be undone and it reaches no place outside nixie.",
@@ -207,7 +207,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -239,21 +239,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                "id": "5c65d6a3-9b0d-4bb4-8130-4586f907a2da"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                "id": "5c65d6a3-9b0d-4bb4-8130-4586f907a2da"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "6e02e181-2983-4f06-b851-bd9e80b5d71e",
-            "shortID": "act_4b6j",
+            "id": "e349e6d7-a68f-4e0e-b0f0-65903cba9e13",
+            "shortID": "act_vig3",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow reminders.cancel, reminders.skip or reminders.snooze when it reaches no place outside nixie.",
@@ -268,7 +268,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -300,21 +300,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "351b68b8-ab77-4b3b-90ca-51b0bf2b6e1b"
+                "id": "f90d2e10-c270-44fe-aacf-ed92597373c9"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "351b68b8-ab77-4b3b-90ca-51b0bf2b6e1b"
+                "id": "f90d2e10-c270-44fe-aacf-ed92597373c9"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "6168f95d-3e88-4673-a66b-65e10994bf1e",
-            "shortID": "act_9ie8",
+            "id": "dfc72e5e-7c95-4c64-9c0f-91938ecff9c7",
+            "shortID": "act_58q6",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Deny any action when a place it reaches is host @blocked, repository-host @blocked, address @blocked or phone-number @blocked.",
@@ -329,7 +329,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -361,21 +361,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "5a7c6c55-61f3-4af5-92c7-1f7570488816"
+                "id": "0ec278cf-6111-4cd0-b3ba-5c810be1aacc"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "5a7c6c55-61f3-4af5-92c7-1f7570488816"
+                "id": "0ec278cf-6111-4cd0-b3ba-5c810be1aacc"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "fb82ff12-e1e0-44dd-8c10-4d2bf57f5c82",
-            "shortID": "act_ml5a",
+            "id": "d6ef323f-716b-4a35-87ae-c115cf282a15",
+            "shortID": "act_4quk",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow places.mark or places.remove when it comes from a command typed on nixie's own machine.",
@@ -390,7 +390,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -422,21 +422,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "2685a678-9a2b-45bc-b68c-b5631e781f72"
+                "id": "dda18023-b2e0-4d2e-b25d-42970fd8e4ba"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "2685a678-9a2b-45bc-b68c-b5631e781f72"
+                "id": "dda18023-b2e0-4d2e-b25d-42970fd8e4ba"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "fe1484c4-90ea-45da-91fa-a7523ae3d058",
-            "shortID": "act_803x",
+            "id": "cab3589f-164d-40f0-9304-c6dab5fd55aa",
+            "shortID": "act_90o2",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow devices.enrol when it comes from sign-in.",
@@ -451,7 +451,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -483,21 +483,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "2901d80f-cbc3-4431-a5fa-a5af0df53d99"
+                "id": "2f0dfafd-586b-4482-99d7-0a3d1b328ce9"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "2901d80f-cbc3-4431-a5fa-a5af0df53d99"
+                "id": "2f0dfafd-586b-4482-99d7-0a3d1b328ce9"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "9abe1c63-5bec-4695-97fc-cacebf2f73ca",
-            "shortID": "act_815a",
+            "id": "81061ef6-f000-4cc2-a2ae-bffbc48298d7",
+            "shortID": "act_s22v",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow screens.view, screens.tap, screens.switch or devices.sign-out when it comes from a wall screen.",
@@ -512,7 +512,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -544,21 +544,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "63bd8154-f9e4-4e6a-aa71-e126769a93fc"
+                "id": "3360e160-9334-4d66-b683-d72c339b28d5"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "63bd8154-f9e4-4e6a-aa71-e126769a93fc"
+                "id": "3360e160-9334-4d66-b683-d72c339b28d5"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "8b56e16f-b148-4313-b652-e475ef188799",
-            "shortID": "act_1lb3",
+            "id": "ff6ec4c0-aed9-4748-b5a6-e8299a75ec43",
+            "shortID": "act_8feh",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow devices.issue-operator-code when it comes from a command typed on nixie's own machine.",
@@ -573,7 +573,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -605,21 +605,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "618e8c53-6b5b-451f-a750-e53857db9a7f"
+                "id": "ce8fa464-f559-46e8-ac5a-7c5958f24dfb"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "618e8c53-6b5b-451f-a750-e53857db9a7f"
+                "id": "ce8fa464-f559-46e8-ac5a-7c5958f24dfb"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "bb52e1df-b41b-4aa6-9faa-709b331df637",
-            "shortID": "act_ihjy",
+            "id": "b5e0eb30-0f50-474c-ba34-ff89ac4024b4",
+            "shortID": "act_snui",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow devices.revoke-passkey when it comes from a command typed on nixie's own machine.",
@@ -634,7 +634,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -666,21 +666,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "a55d9fa9-9136-46e2-996b-e66ad1443bfc"
+                "id": "73367313-81ad-4102-a945-c58f80295d9b"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "a55d9fa9-9136-46e2-996b-e66ad1443bfc"
+                "id": "73367313-81ad-4102-a945-c58f80295d9b"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "06c30ccb-6613-48d5-86e0-31b675f2dbfa",
-            "shortID": "act_i62w",
+            "id": "596887ca-ba98-4b5e-af85-4b53b9e2144d",
+            "shortID": "act_ox0y",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow rules.list, rules.list-standing, rules.end-mandate, kernel.questions or kernel.answer when it comes from a command typed on nixie's own machine.",
@@ -695,7 +695,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -727,21 +727,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "5ccea1fa-0b4b-4287-b828-6caf8827e581"
+                "id": "883c1883-6c3f-4c55-92dc-38be34207cf0"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "5ccea1fa-0b4b-4287-b828-6caf8827e581"
+                "id": "883c1883-6c3f-4c55-92dc-38be34207cf0"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "1641b254-574a-44a0-9c43-295943e52543",
-            "shortID": "act_6l73",
+            "id": "fbef89d6-54e0-4ec0-b124-d68b5ef8af9a",
+            "shortID": "act_yarm",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow memory.forget when it comes from a command typed on nixie's own machine.",
@@ -756,7 +756,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -788,21 +788,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "535855db-e2c2-45e6-a2eb-1e0e2bfef26b"
+                "id": "88a8e47d-7d33-4bac-9ce4-09b6e7ff63ed"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "535855db-e2c2-45e6-a2eb-1e0e2bfef26b"
+                "id": "88a8e47d-7d33-4bac-9ce4-09b6e7ff63ed"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "e024db97-5f97-4b3f-b657-2dcdf4e5adaa",
-            "shortID": "act_3mnu",
+            "id": "a0d41911-7388-4669-b3af-0dbe4fcfab42",
+            "shortID": "act_1ral",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow log.export when it comes from a command typed on nixie's own machine.",
@@ -817,7 +817,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -849,21 +849,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "d887f643-f870-4b0d-b3ee-6d6ef0e2c8bb"
+                "id": "1cf50d61-b3fb-4f77-828b-2f25bcb056d7"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "d887f643-f870-4b0d-b3ee-6d6ef0e2c8bb"
+                "id": "1cf50d61-b3fb-4f77-828b-2f25bcb056d7"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "3d086c29-c5f8-45ba-8ae2-b55bdeb01f6e",
-            "shortID": "act_srlp",
+            "id": "ddc45a9c-6bf6-47f3-a7d8-d81801c10f5f",
+            "shortID": "act_y5ma",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow notifications.push.",
@@ -878,7 +878,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -910,21 +910,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "7f621c35-7382-4e8b-9741-cb574ccfc051"
+                "id": "4e19914c-0521-4006-a84e-de46fbaf4d43"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "7f621c35-7382-4e8b-9741-cb574ccfc051"
+                "id": "4e19914c-0521-4006-a84e-de46fbaf4d43"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "4f3c3c56-10db-4c6f-96b8-04cb774c46d7",
-            "shortID": "act_b9s3",
+            "id": "80b1eb06-8cb9-49ac-87ae-334e9ba911b3",
+            "shortID": "act_4mil",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow time.skip or time.postpone when it reaches no place outside nixie.",
@@ -939,7 +939,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -971,21 +971,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "290f0cc5-3808-42a6-9e54-76989addb3d0"
+                "id": "b6a9646a-8dbf-4bb6-a10c-29888913d816"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "290f0cc5-3808-42a6-9e54-76989addb3d0"
+                "id": "b6a9646a-8dbf-4bb6-a10c-29888913d816"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "046573be-7c49-4699-a1d4-4f59eb79a3f1",
-            "shortID": "act_wis8",
+            "id": "0cf25c0d-8e9c-4084-930e-513eb0b652a5",
+            "shortID": "act_aqes",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow coding.start when every place it reaches is repository-host @known or @owner.",
@@ -1000,7 +1000,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1032,21 +1032,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "ec15c8f5-1a3d-45c3-8edc-fcbf53c7bb71"
+                "id": "b9fc7b51-8042-498a-98b1-488fda970ddb"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "ec15c8f5-1a3d-45c3-8edc-fcbf53c7bb71"
+                "id": "b9fc7b51-8042-498a-98b1-488fda970ddb"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "1188b774-23e3-489e-b878-12babde3d72d",
-            "shortID": "act_fi5w",
+            "id": "41b65403-0231-453d-8900-a25a8fdc9228",
+            "shortID": "act_1qs6",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow coding.steer, coding.choose, coding.message or coding.stop.",
@@ -1061,7 +1061,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1093,21 +1093,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "c4ccf40f-4732-4142-86a0-98c2357066cd"
+                "id": "4d76b062-4462-463d-ad72-619f5c96592b"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "c4ccf40f-4732-4142-86a0-98c2357066cd"
+                "id": "4d76b062-4462-463d-ad72-619f5c96592b"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "c1f09c75-a547-4d33-ad25-565c85d1cf4d",
-            "shortID": "act_qer4",
+            "id": "92b7d724-15fc-4d87-9afd-3fefa4ffdb34",
+            "shortID": "act_scp2",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow images.draw or images.forget.",
@@ -1122,7 +1122,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1154,21 +1154,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "83a3d8df-929f-4a94-acc1-9bac7faf5a48"
+                "id": "8507c7d9-f7c1-4838-be21-f1e1ab29c4c1"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "83a3d8df-929f-4a94-acc1-9bac7faf5a48"
+                "id": "8507c7d9-f7c1-4838-be21-f1e1ab29c4c1"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "dacdf42b-1840-4879-bdfe-317bdde1b127",
-            "shortID": "act_7uai",
+            "id": "7dad88eb-f540-48f8-a885-245214880a77",
+            "shortID": "act_uya1",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow skills.write, skills.edit, skills.retire or skills.restore when it reaches no place outside nixie.",
@@ -1183,7 +1183,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1215,21 +1215,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "8f6f4757-fd98-4ba1-a403-64e900c6a4aa"
+                "id": "44e4e58e-9901-40fd-88cd-d218743e3e68"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "8f6f4757-fd98-4ba1-a403-64e900c6a4aa"
+                "id": "44e4e58e-9901-40fd-88cd-d218743e3e68"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "b9659347-e9db-47c4-b0ac-953991e47520",
-            "shortID": "act_4c4s",
+            "id": "3abc24a9-0717-4ff5-83d5-b094028194bc",
+            "shortID": "act_86hq",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow google.mail-label, google.mail-draft, google.calendar-create-event, google.calendar-change-event, google.calendar-cancel-event, google.drive-create or google.drive-change.",
@@ -1244,7 +1244,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1276,21 +1276,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "fa444c35-6dd5-42ee-8f54-6e75f1b5b8cd"
+                "id": "dc11fe0d-150f-4982-8d39-2341d54a0e69"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "fa444c35-6dd5-42ee-8f54-6e75f1b5b8cd"
+                "id": "dc11fe0d-150f-4982-8d39-2341d54a0e69"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "c7978ed7-6a4a-4299-851a-1f2f72ee2f2b",
-            "shortID": "act_xz8a",
+            "id": "3979dd86-6061-4944-b8b3-996a162ef8c4",
+            "shortID": "act_ui0w",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow google.mail-send or google.calendar-invite when every place it reaches is address @known or @owner.",
@@ -1305,7 +1305,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1337,21 +1337,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "53e6f29e-beb9-47b2-b69e-9b9609bf0814"
+                "id": "b4d8943d-eaa1-44e4-bdde-5dde8fd68ecd"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "53e6f29e-beb9-47b2-b69e-9b9609bf0814"
+                "id": "b4d8943d-eaa1-44e4-bdde-5dde8fd68ecd"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "e96a9533-6faf-45e9-b2b7-8fbff1b01b25",
-            "shortID": "act_459q",
+            "id": "492f5da5-a7e7-4307-88b5-870759b54bf7",
+            "shortID": "act_pg82",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow computer.fetch, computer.send or computer.screen-act when every place it reaches is host @known, @owner or @assistant.",
@@ -1366,7 +1366,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1398,21 +1398,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "6b567dac-bc7b-41e0-95cd-8f40618914d7"
+                "id": "9f2b0a89-7eb3-4205-846d-c85a5c29a81f"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "6b567dac-bc7b-41e0-95cd-8f40618914d7"
+                "id": "9f2b0a89-7eb3-4205-846d-c85a5c29a81f"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "68412f15-586b-4fd6-8396-73385458bbf1",
-            "shortID": "act_ndnw",
+            "id": "a1a7bd89-2789-470f-a9ce-20766bcb809a",
+            "shortID": "act_mxmt",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow computer.run, computer.write-file or computer.export-file.",
@@ -1427,7 +1427,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1459,21 +1459,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "e84ef35c-65c1-4ac5-a287-2a3dc85ddc95"
+                "id": "58781eac-79f3-4eb8-bb1b-d0bdd674e73d"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "e84ef35c-65c1-4ac5-a287-2a3dc85ddc95"
+                "id": "58781eac-79f3-4eb8-bb1b-d0bdd674e73d"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "ca0829ca-bbe3-4c88-bb93-d34c71d07948",
-            "shortID": "act_gsgs",
+            "id": "402886d5-bb88-4827-bf11-2ff9a65fdb27",
+            "shortID": "act_xo80",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow computer.browser-close, computer.hand-over, computer.cancel-hand-over or computer.take-back.",
@@ -1488,7 +1488,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1520,21 +1520,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "2f537626-a0d0-4830-afa6-9c223f4b011a"
+                "id": "fadf7871-1f73-46d2-8962-78132eb847da"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "2f537626-a0d0-4830-afa6-9c223f4b011a"
+                "id": "fadf7871-1f73-46d2-8962-78132eb847da"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "a99ced7d-e38d-4eb4-9165-a573c609556e",
-            "shortID": "act_9q8y",
+            "id": "21ecc1f3-5fa4-4021-aeb1-c7972a29c106",
+            "shortID": "act_rg6z",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow vault.sign-in or vault.change-password.",
@@ -1549,7 +1549,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1581,21 +1581,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "9442bbdf-40d5-4b8c-a670-385a33c4ddbf"
+                "id": "9add26cb-86e6-40ee-ac73-659ffa74db15"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "9442bbdf-40d5-4b8c-a670-385a33c4ddbf"
+                "id": "9add26cb-86e6-40ee-ac73-659ffa74db15"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "30398f08-2398-449f-a881-800b1fa4648f",
-            "shortID": "act_h6ma",
+            "id": "04eceb00-84af-4dd9-8d06-bd5c248a0999",
+            "shortID": "act_5y3r",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow vault.sign-up when every place it reaches is host @known or @owner.",
@@ -1610,7 +1610,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1642,21 +1642,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "88095c46-ba9d-4675-8d2e-13e4e4c1c655"
+                "id": "1192d7dd-9041-468e-a0fc-83b9c070f51d"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "88095c46-ba9d-4675-8d2e-13e4e4c1c655"
+                "id": "1192d7dd-9041-468e-a0fc-83b9c070f51d"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "1c7ea009-5296-494f-b95c-4f1b85631f22",
-            "shortID": "act_rw1c",
+            "id": "25536924-2398-4de2-89a3-243b0350506a",
+            "shortID": "act_2iho",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Ask before vault.change-yours.",
@@ -1671,7 +1671,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1703,21 +1703,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "4309f3a4-7c26-4b43-ba6b-5aa91c473806"
+                "id": "0498b98b-1181-4fd2-bdc4-9e8c22875d31"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "4309f3a4-7c26-4b43-ba6b-5aa91c473806"
+                "id": "0498b98b-1181-4fd2-bdc4-9e8c22875d31"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "ff118c43-bae0-4117-bb47-e189e9620d1f",
-            "shortID": "act_iajf",
+            "id": "01e293a2-311e-4944-958e-f0e140a96b62",
+            "shortID": "act_jz4c",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow wallet.pay.",
@@ -1732,7 +1732,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1764,21 +1764,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "67d27b63-42e7-4a24-b16c-9ac43ffa21e6"
+                "id": "6128d47e-1a81-4ac4-84a4-98e8553407ec"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "67d27b63-42e7-4a24-b16c-9ac43ffa21e6"
+                "id": "6128d47e-1a81-4ac4-84a4-98e8553407ec"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "2a7e9172-4276-489d-852f-a6693879cde3",
-            "shortID": "act_uodp",
+            "id": "83f1c096-e255-43bd-a47d-3419ac6e617d",
+            "shortID": "act_fn4k",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow wallet.cancel.",
@@ -1793,7 +1793,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1825,21 +1825,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "b3ff8a37-2d4a-43c4-ad4e-bb9987187152"
+                "id": "d05e9c44-6f24-4d81-8000-423592d5a38e"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "b3ff8a37-2d4a-43c4-ad4e-bb9987187152"
+                "id": "d05e9c44-6f24-4d81-8000-423592d5a38e"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "70b973db-b5e7-4fa9-ab7a-1b8e78ea190d",
-            "shortID": "act_riw3",
+            "id": "e933cbe8-6e01-4f9c-8fd2-c9f71191079a",
+            "shortID": "act_1qnn",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow computer.fetch or computer.send when every place it reaches is host api.capsolver.com.",
@@ -1854,7 +1854,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1886,21 +1886,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "a0f20818-ec8b-4292-9278-55befc0ad8a7"
+                "id": "56da24d6-db0b-4ace-bf85-7e1bad1f7a8c"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "a0f20818-ec8b-4292-9278-55befc0ad8a7"
+                "id": "56da24d6-db0b-4ace-bf85-7e1bad1f7a8c"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "7101857a-b9ec-4b19-80e5-f3e9aa24b464",
-            "shortID": "act_lpkp",
+            "id": "6645a718-473b-44cb-a388-94ad28e8c2e3",
+            "shortID": "act_1pf5",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow calls.ring or calls.brief when it reaches no place outside nixie.",
@@ -1915,7 +1915,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -1947,21 +1947,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "06601675-716f-4dab-acc7-b040e70ee564"
+                "id": "f9277b8a-962f-4058-bdf4-dbf1ca095485"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "06601675-716f-4dab-acc7-b040e70ee564"
+                "id": "f9277b8a-962f-4058-bdf4-dbf1ca095485"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "9c550236-de4f-48e6-ba06-5bff7a3710ff",
-            "shortID": "act_9e3o",
+            "id": "99b236ee-7804-4d85-9742-9dab2a337833",
+            "shortID": "act_k3mm",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow screens.show, screens.set-idle, screens.set-layout, screens.place, screens.save-layout, screens.restore-layout, screens.preview, screens.preview-widget, screens.write-widget, screens.edit-widget, screens.publish-widget, screens.add-instance, screens.set-inputs, screens.send-to-page, screens.retire or screens.restore when it reaches no place outside nixie.",
@@ -1976,7 +1976,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2008,21 +2008,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "efa9f1e2-de7c-46b0-b925-9242501d12d5"
+                "id": "b00bbbcc-2323-4e25-92d6-5bd93885d85e"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "efa9f1e2-de7c-46b0-b925-9242501d12d5"
+                "id": "b00bbbcc-2323-4e25-92d6-5bd93885d85e"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "80046788-a014-466d-ab97-b1b37ad7be80",
-            "shortID": "act_n32n",
+            "id": "fca6ad22-6293-4afa-b0df-fb1c771f6d9c",
+            "shortID": "act_nnsi",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow mail.send when every place it reaches is address @known, @owner or @assistant.",
@@ -2037,7 +2037,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2069,21 +2069,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "e1d21b10-0668-41b3-8020-622ab4035877"
+                "id": "88839531-0f31-410b-9685-ecb8d21fbb89"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "e1d21b10-0668-41b3-8020-622ab4035877"
+                "id": "88839531-0f31-410b-9685-ecb8d21fbb89"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "304ae957-6add-456d-9cbd-7e76fd01277d",
-            "shortID": "act_5hxg",
+            "id": "27468942-7379-424b-afcf-443a0954d664",
+            "shortID": "act_3ff4",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow texts.forget when it reaches no place outside nixie.",
@@ -2098,7 +2098,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2130,21 +2130,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "03baef7f-8c13-4adc-8d9b-baf058d17ca5"
+                "id": "88a17c84-a36a-4fff-96c2-e0cec74eb6fa"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "03baef7f-8c13-4adc-8d9b-baf058d17ca5"
+                "id": "88a17c84-a36a-4fff-96c2-e0cec74eb6fa"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "0058f1fb-06a8-4e33-b8d1-a514ad30b015",
-            "shortID": "act_0sl2",
+            "id": "5737e804-e6cb-4ee5-8457-e7d9e0f1b53b",
+            "shortID": "act_3dz3",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow texts.send when every place it reaches is phone-number @known or @owner.",
@@ -2159,7 +2159,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2191,21 +2191,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "e7ee5a5b-9c82-4cca-93dc-12922ff3c35a"
+                "id": "3c7a81fc-9d1e-4064-b16d-6b0d196ee8d5"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "e7ee5a5b-9c82-4cca-93dc-12922ff3c35a"
+                "id": "3c7a81fc-9d1e-4064-b16d-6b0d196ee8d5"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "9e2e7484-1f9b-4413-98d2-dc0b278c6f51",
-            "shortID": "act_qzbq",
+            "id": "88ee2540-a48a-4873-991a-d6076fa9fc3d",
+            "shortID": "act_zzxx",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Allow notifications.send, calls.disconnect, calls.hang-up, calls.decline, models.choose, models.set-model, models.disconnect, models.keep-copies, images.disconnect, recordings.disconnect, web.disconnect, google.remove-client, google.drive-edit-doc, google.drive-edit-sheet, mail.disconnect, texts.disconnect, mcp.disconnect, coding.disconnect, coding.close, coding.choose, devices.revoke, vault.edit, vault.lock, wallet.mark-not-charged, wallet.mark-paid, rules.end-mandate, screens.switch, screens.remove, conversation.start-fresh or moments.remove-reflection.",
@@ -2220,7 +2220,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2252,21 +2252,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "a736fb26-87b7-4ba6-9376-ef51201e05a3"
+                "id": "ba820e89-9bc1-4863-8536-ee7556660447"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "a736fb26-87b7-4ba6-9376-ef51201e05a3"
+                "id": "ba820e89-9bc1-4863-8536-ee7556660447"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "3761c76b-08fb-437c-ad33-08d63ccd9b8c",
-            "shortID": "act_ki33",
+            "id": "ed34979a-9051-4c71-ae76-6b6aba5425aa",
+            "shortID": "act_gyxe",
             "operation": "rules.change",
             "summary": {
               "sentence": "Add this rule: Ask before reminders.set or memory.remember.",
@@ -2277,7 +2277,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2309,21 +2309,21 @@
             "reads": [
               {
                 "type": "rules.rule",
-                "id": "8ddd1d64-1720-4f97-8e3f-39941eb0db57"
+                "id": "40d8e20e-d6d9-4aa8-9c9f-4fb8bb4c63f5"
               }
             ],
             "sources": [
               {
                 "type": "rules.rule",
-                "id": "8ddd1d64-1720-4f97-8e3f-39941eb0db57"
+                "id": "40d8e20e-d6d9-4aa8-9c9f-4fb8bb4c63f5"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "d1ed67cf-a7df-4071-9e0a-717de80ffa74",
-            "shortID": "act_g7qy",
+            "id": "fdb2b25c-5ac1-492f-bf75-3157177b3574",
+            "shortID": "act_d5d6",
             "operation": "conversation.post",
             "summary": {
               "sentence": "Post a message in the conversation",
@@ -2334,7 +2334,7 @@
                 }
               ]
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2366,32 +2366,32 @@
             "reads": [
               {
                 "type": "agents.agent",
-                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+                "id": "f9e35bca-2260-41a9-a394-e8294b8f6bb0"
               }
             ],
             "sources": [
               {
                 "type": "agents.agent",
-                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+                "id": "f9e35bca-2260-41a9-a394-e8294b8f6bb0"
               },
               {
                 "type": "threads.message",
-                "id": "c5f6cfa3-36ba-4fc6-9031-bde32498fb2c"
+                "id": "e3ca284a-72b1-4a2e-af9f-8a1ceead1813"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "667e5476-4f07-45de-a37a-d9e7b0890325",
-            "shortID": "act_l63u",
+            "id": "1d6ec1a4-e784-45ea-8427-747c661ba776",
+            "shortID": "act_ca9o",
             "operation": "models.context",
             "summary": null,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "cause": [
               {
                 "type": "agents.agent",
-                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+                "id": "f9e35bca-2260-41a9-a394-e8294b8f6bb0"
               },
               {
                 "type": "threads.thread",
@@ -2399,7 +2399,7 @@
               },
               {
                 "type": "conversation.membership",
-                "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+                "id": "43099505-8e32-4e9d-b111-4d194f9cc924"
               },
               {
                 "type": "conversation.thread",
@@ -2407,7 +2407,7 @@
               },
               {
                 "type": "agents.lifetime",
-                "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+                "id": "fe48c31b-702a-4226-aea7-14b5eb7dd30c"
               }
             ],
             "atMs": 1772442000000,
@@ -2423,7 +2423,7 @@
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                          "id": "8d8ebb14-5b9c-4be2-a0c5-9a95f21a80b9"
                         },
                         "version": 1
                       }
@@ -2443,7 +2443,7 @@
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                          "id": "8d8ebb14-5b9c-4be2-a0c5-9a95f21a80b9"
                         },
                         "version": 1
                       }
@@ -2459,15 +2459,15 @@
             "sends": []
           },
           {
-            "id": "55f69a24-fac1-4332-886a-be156513d592",
-            "shortID": "act_rqt6",
+            "id": "d6fa292c-3bd4-4311-bedf-0ee0b54b5706",
+            "shortID": "act_r10w",
             "operation": "google.read-status",
             "summary": null,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "cause": [
               {
                 "type": "agents.agent",
-                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+                "id": "f9e35bca-2260-41a9-a394-e8294b8f6bb0"
               },
               {
                 "type": "threads.thread",
@@ -2475,7 +2475,7 @@
               },
               {
                 "type": "conversation.membership",
-                "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+                "id": "43099505-8e32-4e9d-b111-4d194f9cc924"
               },
               {
                 "type": "conversation.thread",
@@ -2483,7 +2483,7 @@
               },
               {
                 "type": "agents.lifetime",
-                "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+                "id": "fe48c31b-702a-4226-aea7-14b5eb7dd30c"
               }
             ],
             "atMs": 1772442000000,
@@ -2499,14 +2499,14 @@
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                          "id": "5c65d6a3-9b0d-4bb4-8130-4586f907a2da"
                         },
                         "version": 1
                       },
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                          "id": "8d8ebb14-5b9c-4be2-a0c5-9a95f21a80b9"
                         },
                         "version": 1
                       }
@@ -2526,14 +2526,14 @@
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                          "id": "5c65d6a3-9b0d-4bb4-8130-4586f907a2da"
                         },
                         "version": 1
                       },
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                          "id": "8d8ebb14-5b9c-4be2-a0c5-9a95f21a80b9"
                         },
                         "version": 1
                       }
@@ -2549,15 +2549,15 @@
             "sends": []
           },
           {
-            "id": "c2a543e7-b489-49f8-a862-811b56a29577",
-            "shortID": "act_8mjf",
+            "id": "369d538b-6d30-4c50-80dd-eaa6d49282e8",
+            "shortID": "act_eeqo",
             "operation": "memory.context",
             "summary": null,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "cause": [
               {
                 "type": "agents.agent",
-                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+                "id": "f9e35bca-2260-41a9-a394-e8294b8f6bb0"
               },
               {
                 "type": "threads.thread",
@@ -2565,7 +2565,7 @@
               },
               {
                 "type": "conversation.membership",
-                "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+                "id": "43099505-8e32-4e9d-b111-4d194f9cc924"
               },
               {
                 "type": "conversation.thread",
@@ -2573,7 +2573,7 @@
               },
               {
                 "type": "agents.lifetime",
-                "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+                "id": "fe48c31b-702a-4226-aea7-14b5eb7dd30c"
               }
             ],
             "atMs": 1772442000000,
@@ -2589,14 +2589,14 @@
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                          "id": "5c65d6a3-9b0d-4bb4-8130-4586f907a2da"
                         },
                         "version": 1
                       },
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                          "id": "8d8ebb14-5b9c-4be2-a0c5-9a95f21a80b9"
                         },
                         "version": 1
                       }
@@ -2616,14 +2616,14 @@
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                          "id": "5c65d6a3-9b0d-4bb4-8130-4586f907a2da"
                         },
                         "version": 1
                       },
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                          "id": "8d8ebb14-5b9c-4be2-a0c5-9a95f21a80b9"
                         },
                         "version": 1
                       }
@@ -2639,8 +2639,8 @@
             "sends": []
           },
           {
-            "id": "f0c661ad-e4fb-4838-8e07-e0501d21f9c1",
-            "shortID": "act_nzr4",
+            "id": "aec5d887-044e-4e7e-a743-563ad7366b11",
+            "shortID": "act_23g5",
             "operation": "reminders.set",
             "summary": {
               "sentence": "Set a reminder",
@@ -2663,11 +2663,11 @@
                 }
               ]
             },
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "cause": [
               {
                 "type": "agents.agent",
-                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+                "id": "f9e35bca-2260-41a9-a394-e8294b8f6bb0"
               },
               {
                 "type": "threads.thread",
@@ -2675,7 +2675,7 @@
               },
               {
                 "type": "conversation.membership",
-                "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+                "id": "43099505-8e32-4e9d-b111-4d194f9cc924"
               },
               {
                 "type": "conversation.thread",
@@ -2683,7 +2683,7 @@
               },
               {
                 "type": "agents.lifetime",
-                "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+                "id": "fe48c31b-702a-4226-aea7-14b5eb7dd30c"
               }
             ],
             "atMs": 1772442000000,
@@ -2699,7 +2699,7 @@
                       {
                         "item": {
                           "type": "rules.rule",
-                          "id": "8ddd1d64-1720-4f97-8e3f-39941eb0db57"
+                          "id": "40d8e20e-d6d9-4aa8-9c9f-4fb8bb4c63f5"
                         },
                         "version": 1
                       }
@@ -2715,14 +2715,14 @@
             "sends": []
           },
           {
-            "id": "e2fca38e-f4de-4bc0-ab3f-be26ad39870d",
-            "shortID": "act_fljo",
+            "id": "10fc9648-0968-433d-8ae1-d28b4f160169",
+            "shortID": "act_thlu",
             "operation": "kernel.pause",
             "summary": {
               "sentence": "Pause threads.thread conversation.",
               "fields": []
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2757,14 +2757,14 @@
             "sends": []
           },
           {
-            "id": "2cd9d991-d8ad-44c7-859c-9b06791455ee",
-            "shortID": "act_xkda",
+            "id": "d2fc4a26-7392-46c0-ad0a-1b4d0da0feb4",
+            "shortID": "act_80v9",
             "operation": "kernel.pause",
             "summary": {
               "sentence": "Pause nixie.",
               "fields": []
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2799,14 +2799,14 @@
             "sends": []
           },
           {
-            "id": "ae6a2193-95d3-40ad-bd76-081a99251457",
-            "shortID": "act_7wbe",
+            "id": "210318b0-0426-4f11-83cf-563d975af80f",
+            "shortID": "act_9xk1",
             "operation": "kernel.resume",
             "summary": {
               "sentence": "Resume threads.thread conversation.",
               "fields": []
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2841,14 +2841,14 @@
             "sends": []
           },
           {
-            "id": "3634096d-bd36-43a4-a9a1-06d52e1bbc78",
-            "shortID": "act_enux",
+            "id": "ec2ecd11-b4ef-41cf-90cf-77f053d6a277",
+            "shortID": "act_6rkz",
             "operation": "kernel.resume",
             "summary": {
               "sentence": "Resume nixie.",
               "fields": []
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2883,14 +2883,14 @@
             "sends": []
           },
           {
-            "id": "849ae45d-46ab-4d2c-b0f9-099796b6bcec",
-            "shortID": "act_gprd",
+            "id": "56379c71-f906-48f1-96a1-80a71a761f70",
+            "shortID": "act_l6us",
             "operation": "kernel.pause",
             "summary": {
               "sentence": "Pause nixie.",
               "fields": []
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2925,11 +2925,11 @@
             "sends": []
           },
           {
-            "id": "8b4075d5-2429-42f3-87c6-8c448e543bc2",
-            "shortID": "act_45c2",
+            "id": "1dfcd817-d8e9-45e6-93d1-a3b3b639f02d",
+            "shortID": "act_ejrt",
             "operation": "kernel.answer",
             "summary": null,
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -2962,25 +2962,25 @@
             "sources": [
               {
                 "type": "kernel.question",
-                "id": "1ed6cd39-8193-416a-9099-86feb3fb1518"
+                "id": "cfda46b3-50d1-4f22-8673-2fc2655b31b6"
               },
               {
                 "type": "kernel.action",
-                "id": "f0c661ad-e4fb-4838-8e07-e0501d21f9c1"
+                "id": "aec5d887-044e-4e7e-a743-563ad7366b11"
               }
             ],
             "result": "done",
             "sends": []
           },
           {
-            "id": "42669a9a-695f-4ca3-b0c2-50e9bc9122a1",
-            "shortID": "act_c0h7",
+            "id": "dac9e82c-cf61-4bcc-add1-d5dedb666875",
+            "shortID": "act_01su",
             "operation": "kernel.resume",
             "summary": {
               "sentence": "Resume nixie.",
               "fields": []
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [
@@ -3015,14 +3015,14 @@
             "sends": []
           },
           {
-            "id": "8e75aee7-d144-4f9b-8c91-b45a402b2443",
-            "shortID": "act_we3v",
+            "id": "72902311-0fe8-4678-8cf7-43e308394cc4",
+            "shortID": "act_cwol",
             "operation": "kernel.pause",
             "summary": {
               "sentence": "Pause threads.thread conversation.",
               "fields": []
             },
-            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "actorID": "4b9d0785-d174-473f-8b62-d3625427459e",
             "cause": [],
             "atMs": 1772442000000,
             "rulings": [

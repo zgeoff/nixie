@@ -9,10 +9,10 @@
       "output": {
         "notes": [
           {
-            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
             "isSystem": false,
-            "noteID": "a7877caa-0953-4b3a-994b-13076f9dbedc",
-            "shortID": "nte_zt6h",
+            "noteID": "e29ae222-3062-4dd0-87a9-8f87350cf5dc",
+            "shortID": "nte_2t78",
             "version": 2,
             "editedAtMs": 1772442000000,
             "isPrivate": false,
@@ -23,24 +23,24 @@
             "isChecklist": false
           },
           {
-            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
             "isSystem": false,
-            "noteID": "69f64357-e102-453e-a3c7-dfb065ac30ac",
-            "shortID": "nte_3jby",
-            "version": 2,
+            "noteID": "c38b03fd-5458-41ee-83c3-910ac775f4c7",
+            "shortID": "nte_h5yx",
+            "version": 3,
             "editedAtMs": 1772442000000,
             "isPrivate": false,
             "isRetired": false,
             "linkedFromCount": 1,
-            "title": "marrowfat-9417 Last frost marrowfat-9417",
+            "title": "marrowfat-9417 Bed plan marrowfat-9417",
             "tags": [],
             "isChecklist": false
           },
           {
-            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
             "isSystem": false,
-            "noteID": "5b800187-6fef-495f-8a51-0699e9ead89f",
-            "shortID": "nte_bhal",
+            "noteID": "ad7c726f-90da-4ffc-b6dd-de6f1a30c870",
+            "shortID": "nte_rzv9",
             "version": 1,
             "editedAtMs": 1772442000000,
             "isPrivate": true,
@@ -51,10 +51,10 @@
             "isChecklist": false
           },
           {
-            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
             "isSystem": true,
-            "noteID": "4d61830d-b694-4975-8bf4-f8f1b00d0526",
-            "shortID": "nte_qiuq",
+            "noteID": "a0bbb006-806a-4091-b177-c957be906ac5",
+            "shortID": "nte_p5n8",
             "version": 2,
             "editedAtMs": 1772442000000,
             "isPrivate": false,
@@ -65,16 +65,16 @@
             "isChecklist": true
           },
           {
-            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
             "isSystem": false,
-            "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
-            "shortID": "nte_tfia",
-            "version": 3,
+            "noteID": "2eaf29fe-7356-43de-8aee-1e9f0c9b561c",
+            "shortID": "nte_khd7",
+            "version": 2,
             "editedAtMs": 1772442000000,
             "isPrivate": false,
             "isRetired": false,
             "linkedFromCount": 1,
-            "title": "marrowfat-9417 Bed plan marrowfat-9417",
+            "title": "marrowfat-9417 Last frost marrowfat-9417",
             "tags": [],
             "isChecklist": false
           }
@@ -90,10 +90,10 @@
       "output": {
         "notes": [
           {
-            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
             "isSystem": false,
-            "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
-            "shortID": "nte_tfia",
+            "noteID": "c38b03fd-5458-41ee-83c3-910ac775f4c7",
+            "shortID": "nte_h5yx",
             "version": 3,
             "editedAtMs": 1772442000000,
             "isPrivate": false,
@@ -117,29 +117,29 @@
       "output": {
         "links": [
           {
-            "type": "related",
-            "item": null,
-            "reason": "marrowfat-9417 The trowel is for the party. marrowfat-9417",
-            "fromNoteID": "5b800187-6fef-495f-8a51-0699e9ead89f",
-            "title": "marrowfat-9417 Surprise party marrowfat-9417",
-            "editedAtMs": 1772442000000,
-            "isPrivate": true,
-            "to": {
-              "type": "notebook.note",
-              "id": "110676c0-5533-4886-bb2e-d487d8ee9223"
-            }
-          },
-          {
             "type": "cites",
             "item": null,
             "reason": null,
-            "fromNoteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
+            "fromNoteID": "c38b03fd-5458-41ee-83c3-910ac775f4c7",
             "title": "marrowfat-9417 Bed plan marrowfat-9417",
             "editedAtMs": 1772442000000,
             "isPrivate": false,
             "to": {
               "type": "notebook.note",
-              "id": "110676c0-5533-4886-bb2e-d487d8ee9223"
+              "id": "0f12996e-92f8-4ec2-befe-c55411a6f9e1"
+            }
+          },
+          {
+            "type": "related",
+            "item": null,
+            "reason": "marrowfat-9417 The trowel is for the party. marrowfat-9417",
+            "fromNoteID": "ad7c726f-90da-4ffc-b6dd-de6f1a30c870",
+            "title": "marrowfat-9417 Surprise party marrowfat-9417",
+            "editedAtMs": 1772442000000,
+            "isPrivate": true,
+            "to": {
+              "type": "notebook.note",
+              "id": "0f12996e-92f8-4ec2-befe-c55411a6f9e1"
             }
           }
         ],
@@ -149,14 +149,14 @@
     {
       "operation": "notebook.read",
       "input": {
-        "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453"
+        "noteID": "c38b03fd-5458-41ee-83c3-910ac775f4c7"
       },
       "output": {
-        "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+        "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
         "isSystem": false,
         "kind": "note",
-        "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
-        "shortID": "nte_tfia",
+        "noteID": "c38b03fd-5458-41ee-83c3-910ac775f4c7",
+        "shortID": "nte_h5yx",
         "version": 3,
         "newestVersion": 3,
         "versionCount": 3,
@@ -174,25 +174,25 @@
           {
             "type": "cites",
             "item": null,
-            "reason": "marrowfat-9417 The beans want a warm week. marrowfat-9417",
+            "reason": null,
             "to": {
               "type": "notebook.note",
-              "id": "69f64357-e102-453e-a3c7-dfb065ac30ac"
+              "id": "0f12996e-92f8-4ec2-befe-c55411a6f9e1"
             },
-            "title": "marrowfat-9417 Last frost marrowfat-9417",
-            "isGone": false,
+            "title": null,
+            "isGone": true,
             "isPrivate": false
           },
           {
             "type": "cites",
             "item": null,
-            "reason": null,
+            "reason": "marrowfat-9417 The beans want a warm week. marrowfat-9417",
             "to": {
               "type": "notebook.note",
-              "id": "110676c0-5533-4886-bb2e-d487d8ee9223"
+              "id": "2eaf29fe-7356-43de-8aee-1e9f0c9b561c"
             },
-            "title": null,
-            "isGone": true,
+            "title": "marrowfat-9417 Last frost marrowfat-9417",
+            "isGone": false,
             "isPrivate": false
           }
         ],
@@ -202,7 +202,7 @@
             "type": "part-of",
             "item": 1,
             "reason": null,
-            "fromNoteID": "4d61830d-b694-4975-8bf4-f8f1b00d0526",
+            "fromNoteID": "a0bbb006-806a-4091-b177-c957be906ac5",
             "title": "marrowfat-9417 Spring jobs marrowfat-9417",
             "isPrivate": false
           }
@@ -216,14 +216,14 @@
     {
       "operation": "notebook.read",
       "input": {
-        "noteID": "4d61830d-b694-4975-8bf4-f8f1b00d0526"
+        "noteID": "a0bbb006-806a-4091-b177-c957be906ac5"
       },
       "output": {
-        "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+        "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
         "isSystem": true,
         "kind": "note",
-        "noteID": "4d61830d-b694-4975-8bf4-f8f1b00d0526",
-        "shortID": "nte_qiuq",
+        "noteID": "a0bbb006-806a-4091-b177-c957be906ac5",
+        "shortID": "nte_p5n8",
         "version": 2,
         "newestVersion": 2,
         "versionCount": 2,
@@ -244,7 +244,7 @@
             "reason": null,
             "to": {
               "type": "notebook.note",
-              "id": "2b41da4a-af3a-45cb-b920-07412c2c1453"
+              "id": "c38b03fd-5458-41ee-83c3-910ac775f4c7"
             },
             "title": "marrowfat-9417 Bed plan marrowfat-9417",
             "isGone": false,
@@ -262,14 +262,14 @@
     {
       "operation": "notebook.read",
       "input": {
-        "noteID": "5b800187-6fef-495f-8a51-0699e9ead89f"
+        "noteID": "ad7c726f-90da-4ffc-b6dd-de6f1a30c870"
       },
       "output": {
-        "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+        "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
         "isSystem": false,
         "kind": "note",
-        "noteID": "5b800187-6fef-495f-8a51-0699e9ead89f",
-        "shortID": "nte_bhal",
+        "noteID": "ad7c726f-90da-4ffc-b6dd-de6f1a30c870",
+        "shortID": "nte_rzv9",
         "version": 1,
         "newestVersion": 1,
         "versionCount": 1,
@@ -290,7 +290,7 @@
             "reason": "marrowfat-9417 The trowel is for the party. marrowfat-9417",
             "to": {
               "type": "notebook.note",
-              "id": "110676c0-5533-4886-bb2e-d487d8ee9223"
+              "id": "0f12996e-92f8-4ec2-befe-c55411a6f9e1"
             },
             "title": null,
             "isGone": true,
@@ -308,19 +308,19 @@
     {
       "operation": "notebook.versions",
       "input": {
-        "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453"
+        "noteID": "c38b03fd-5458-41ee-83c3-910ac775f4c7"
       },
       "output": {
-        "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+        "agentID": "65c537f7-84df-422d-997d-be3a5e4b76c9",
         "isSystem": false,
         "kind": "versions",
-        "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
+        "noteID": "c38b03fd-5458-41ee-83c3-910ac775f4c7",
         "isPrivate": false,
         "versions": [
           {
             "version": 3,
             "atMs": 1772442000000,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "writer": "the conversation",
             "model": null,
             "characters": 104
@@ -328,7 +328,7 @@
           {
             "version": 2,
             "atMs": 1772442000000,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "writer": "the conversation",
             "model": null,
             "characters": 58
@@ -336,7 +336,7 @@
           {
             "version": 1,
             "atMs": 1772442000000,
-            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "actorID": "fa316eec-f606-4e5b-ada7-55d2814146e2",
             "writer": "the conversation",
             "model": null,
             "characters": 57

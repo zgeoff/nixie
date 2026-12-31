@@ -38,7 +38,8 @@ check that request too. See [which tools the model can use](../architecture/assi
 3. Run `bun run stores:save`. It runs the whole story and rewrites `shapes.txt` in
    `apps/nixie/saved-stores/` with one line for each shape the story writes now. It reads shapes
    only from events that still have their payloads.
-4. Review the diff of `shapes.txt` as the next section says, then commit it with the feature.
+4. [Review the lines that go](#review-the-lines-that-go) in the diff of `shapes.txt`, then commit it
+   with the feature.
 
 ### Review the lines that go
 
@@ -51,8 +52,8 @@ Find out why each removed line went, because the tests catch only some of them:
   [save a store](#save-a-store) that holds it, and keep the projections and workers able to read it.
 - **You removed the event or one of its cases.** Check that nixie can still open and rebuild a store
   that holds the old events. If the last line of a kind goes while a projection or a worker still
-  names that kind, give the reason in `UNWRITTEN_KINDS`. Give no reason for a kind that neither
-  names. A test fails in both cases until you do.
+  names that kind, give the reason in `UNWRITTEN_KINDS`. If neither names it, give no reason. A test
+  fails when a reason is missing or not needed.
 
 ### Save a store
 
