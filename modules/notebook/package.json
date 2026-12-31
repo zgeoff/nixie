@@ -8,7 +8,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/search": "workspace:*",
     "@heynixie/text-edit": "workspace:*",

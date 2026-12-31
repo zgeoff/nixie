@@ -85,20 +85,31 @@ test.each(['an incomplete projection', 'a missing tool subject'])(
   },
 );
 
-test('it keeps a historical notice of a moment, and adds a notice when you forget it', async () => {
+test('it tells the conversation nothing when you forget a moment, and still reads the notices of an earlier release', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('Draw the plan.', 'plan');
   const kept = await ctx.keep(message, message, { threadID: 'plan' });
 
-  await ctx.seedLegacyKeepNotice(kept.momentID);
+  await ctx.seedLegacyNotice('kept', {
+    momentID: kept.momentID,
+    title: 'Water',
+    taskName: 'Garden plan',
+    keptThisWeek: 1,
+  });
+
+  await ctx.seedLegacyNotice('forgotten', { momentID: 'mom-earlier', ownerName: 'Robin' });
   await ctx.you('moments.forget', { momentID: kept.momentID, version: 1 });
 
   const told = await ctx.readTold();
+  const record = await ctx.readRecord('home');
 
-  expect(told).toStrictEqual([
-    expect.stringContaining('Water'),
-    `Robin forgot moment ${kept.momentID}`,
-  ]);
+  expect({ told, shown: record.map((shown) => shown.type) }).toStrictEqual({
+    told: [
+      `Another of your tasks (Garden plan) kept a moment: Water. Moment ${kept.momentID}. Moments kept this week: 1.`,
+      'Robin forgot moment mom-earlier',
+    ],
+    shown: [],
+  });
 });
 
 test('it refuses a forget made from an older version', async () => {

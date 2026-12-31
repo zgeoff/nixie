@@ -50,7 +50,6 @@ export function createMoments(options: MomentOptions) {
     kit,
     items,
     search: kit.uses.search,
-    messages: kit.uses.messages,
     options,
   };
 

@@ -1,4 +1,3 @@
-import { toSentenceStart } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, Actor, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
@@ -47,13 +46,6 @@ export function notebook(options: NotebookOptions) {
   const parts: NotebookParts = {
     ...options,
     search: kit.uses.search,
-    writeForgottenNews: async (tx, note) => {
-      await kit.uses.messages.deliver(tx.wired, options.threadID, 'forgotten', {
-        key: `forgotten/${note.noteID}`,
-        value: { shortID: note.shortID, ownerName: toSentenceStart(options.ownerName) },
-        wake: false,
-      });
-    },
   };
 
   const feature = kit.feature({

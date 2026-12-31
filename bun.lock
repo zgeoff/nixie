@@ -985,7 +985,6 @@
       "name": "@heynixie/notebook",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/search": "workspace:*",
         "@heynixie/text-edit": "workspace:*",

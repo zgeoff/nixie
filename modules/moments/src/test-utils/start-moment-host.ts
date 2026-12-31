@@ -1,6 +1,13 @@
 import type { ThreadToolUse } from '@heynixie/agent';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
-import type { ActionResult, Actor, Policy, Projection, SubjectRef } from '@heynixie/kernel';
+import type {
+  ActionResult,
+  Actor,
+  JsonObject,
+  Policy,
+  Projection,
+  SubjectRef,
+} from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
@@ -128,15 +135,12 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     });
 
     const moments = createMoments({
-      conversationThreadID: 'home',
-      threadActor: ASSISTANT,
       agents: buildAgentLookup({
         userIDs: [USER.id],
         originalID: ASSISTANT.id,
         otherIDs: [JUNIPER.id],
       }),
       linksTo: ['garden.plant'],
-      ownerName: 'robin',
 
       // Stands for the feature that owns the plants. Every plant is a fern.
       linked: {
@@ -377,16 +381,17 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       return parseFound(found);
     },
 
-    seedLegacyKeepNotice: (momentID: string) =>
+    // A notice to the conversation, as an earlier release stored it.
+    seedLegacyNotice: (name: 'forgotten' | 'kept', value: JsonObject) =>
       current.host.write(current.parts.service.owner, async (tx) => {
         await tx.append({
           kind: 'threads.delivered',
           subject: tx.newSubject('threads.message'),
           clear: {
             threadID: 'home',
-            type: 'moments.kept',
+            type: `moments.${name}`,
             sender: 'moments',
-            keyDigest: 'legacy-moment-notice',
+            keyDigest: `legacy-${name}-notice`,
             from: { kind: 'feature', id: 'moments', actionID: null },
             wakes: false,
             wakesAtMs: 0,
@@ -395,10 +400,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
             isHeld: false,
             isForUser: false,
           },
-          payload: {
-            type: 'moments.kept',
-            value: { momentID, title: 'Water', taskName: 'Garden plan', keptThisWeek: 1 },
-          },
+          payload: { type: `moments.${name}`, value },
         });
       }),
 

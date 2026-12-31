@@ -150,13 +150,12 @@ test('it hands the model a message sent during a turn in the same turn', async (
   });
 });
 
-test('it forgets a message, and tells the model which one by its short ID', async () => {
+test('it forgets a message without a turn, and keeps its words in the transcript', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Noted.' }, { text: 'Hello.' });
 
   const messageID = await ctx.post({ text: 'The spare key is under the fern.' });
-  const shortID = await ctx.readShortID({ type: 'threads.message', id: messageID });
   const forgotten = await ctx.act('conversation.forget', { messageID });
 
   const turns = ctx.requests.length;
@@ -169,13 +168,11 @@ test('it forgets a message, and tells the model which one by its short ID', asyn
     forgotten,
     turns,
     isGone: !request.includes('fern'),
-    news: request.includes(`Your human forgot message ${String(shortID)}`),
     texts: await ctx.readTexts(),
   }).toStrictEqual({
     forgotten: { kind: 'forgotten' },
     turns: 1,
     isGone: false,
-    news: true,
     texts: [null, 'Noted.', 'Hi.', 'Hello.'],
   });
 });

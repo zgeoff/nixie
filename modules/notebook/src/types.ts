@@ -1,11 +1,4 @@
-import type {
-  ActionOrigin,
-  Actor,
-  SubjectRef,
-  WiredRead,
-  WiredReadPort,
-  WriteTx,
-} from '@heynixie/kernel';
+import type { ActionOrigin, Actor, SubjectRef, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { SearchQueries } from '@heynixie/search';
 import type { AgentLookup, HeldItem, VersionsTables } from '@heynixie/versions';
 import type { z } from 'zod';
@@ -79,13 +72,6 @@ export interface NotebookOptions {
   // Whether an actor is the user.
   readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
 
-  // The thread that hears when the user forgot a note.
-  readonly threadID: string;
-
-  // The actor that reads that thread, which hears of a forgotten note only when it could read it.
-  readonly threadActor: Pick<Actor, 'id'>;
-  readonly ownerName: string;
-
   // Who each caller is, and whose each note is.
   readonly agents: AgentLookup;
 
@@ -121,12 +107,6 @@ export interface NotebookOptions {
 // What the operations share.
 export interface NotebookParts extends NotebookOptions {
   readonly search: SearchQueries;
-  readonly writeForgottenNews: (tx: WriteTx<NotebookScope>, note: ForgottenNote) => Promise<void>;
-}
-
-interface ForgottenNote {
-  readonly noteID: string;
-  readonly shortID: string;
 }
 
 // A note that isn't forgotten, from the notebook's tables. Nothing here opens a sealed event.

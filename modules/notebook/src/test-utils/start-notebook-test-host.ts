@@ -95,14 +95,11 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
     const notes = notebook({
       isOwner: (actor) => actor.id === OWNER.id,
-      threadID: HOME.id,
-      threadActor: ASSISTANT,
       agents: buildAgentLookup({
         userIDs: [OWNER.id],
         originalID: ASSISTANT.id,
         otherIDs: [JUNIPER.id],
       }),
-      ownerName: OWNER_NAME,
       scrubText: (text) =>
         [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
       readIsHidden: (_wired, actor, subject) =>

@@ -5,7 +5,7 @@ function setupTest() {
   return startTalkHost();
 }
 
-test('it forgets a message for the assistant, with no line that names you', async () => {
+test('it forgets a message for the assistant, and leaves its place in the conversation', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Noted.' });
@@ -27,7 +27,7 @@ test('it forgets a message for the assistant, with no line that names you', asyn
   expect(texts).toStrictEqual(['forgotten', 'Noted.', 'Forget the gate code.', 'Gone.']);
 });
 
-test('it tells the assistant in one line that you forgot a message', async () => {
+test('it tells the assistant nothing when you forget a message', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Noted.' });
@@ -37,10 +37,11 @@ test('it tells the assistant in one line that you forgot a message', async () =>
   await ctx.settle();
   await ctx.you().act('conversation.forget', { messageID });
 
-  ctx.script({ text: 'Fine.' });
+  const log = await ctx.readOpenedLog();
 
-  await ctx.post('Thanks.');
-  await ctx.settle();
+  const delivered = log
+    .filter((event) => event.envelope.kind === 'threads.delivered')
+    .map((event) => event.envelope.subject.id);
 
-  expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toMatch(/Robin forgot message msg_\w+/u);
+  expect(delivered).toStrictEqual([messageID]);
 });

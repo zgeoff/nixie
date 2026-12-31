@@ -26,7 +26,7 @@ const DESCRIPTION = [
 export function buildChatForget(
   kit: ChatKit,
   chat: ChatThread,
-  options: Pick<CreateConversationOptions, 'ownerName' | 'readToolUses' | 'wordForUser'>,
+  options: Pick<CreateConversationOptions, 'readToolUses' | 'wordForUser'>,
   ordinary?: Pick<ReturnType<typeof createOrdinaryThreads>, 'readForgetTarget' | 'forgetMessage'>,
 ) {
   return kit.operation({
@@ -118,9 +118,7 @@ export function buildChatForget(
       }
 
       return match(target)
-        .with({ kind: 'message' }, (message) =>
-          writeMessageForgotten(chat, options, tx, message.messageID),
-        )
+        .with({ kind: 'message' }, (message) => writeMessageForgotten(chat, tx, message.messageID))
         .with({ kind: 'call' }, async (call) => {
           await tx.forget({ type: 'kernel.action', id: call.actionID });
 
