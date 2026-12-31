@@ -1,9 +1,11 @@
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { OrdinaryOptions, createOrdinaryThreads } from '@heynixie/conversation';
 import { formatReminderArrival } from '@heynixie/reminders';
 import type { ReminderAddressing } from '@heynixie/reminders';
 import type { TriggerTargets } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
-import { CONVERSATION_TRIGGERS } from './constants.ts';
+import { buildNixieTriggerTargets } from './build-nixie-trigger-targets.ts';
+import type { TriggerNeeds } from './build-nixie-trigger-targets.ts';
 
 interface TimedInputPorts {
   readonly reminderAddressing: ReminderAddressing;
@@ -13,6 +15,7 @@ interface TimedInputPorts {
 export function buildNixieTimedInput(
   options: Pick<OrdinaryOptions, 'userID'>,
   findOrdinary: () => ReturnType<typeof createOrdinaryThreads> | undefined,
+  needs: TriggerNeeds,
 ): TimedInputPorts {
   const readOrdinary = () => {
     const ordinary = findOrdinary();
@@ -44,39 +47,11 @@ export function buildNixieTimedInput(
           text: `The reminder is held. ${notice.reason}`,
         }),
     },
-    triggerTargets: {
-      threadSubjectType: 'conversation.thread',
-      readClientInbox: async (wired, request) => {
-        if (request.action.actor.id !== options.userID) {
-          return {
-            kind: 'refused',
-            reason: 'Leave out the thread ID to hear this trigger in your own thread.',
-          };
-        }
-
-        const inboxID = await readOrdinary().readTriggerInbox(wired, request.threadID);
-
-        return inboxID === null
-          ? {
-              kind: 'refused',
-              reason: 'Name an open thread with an available agent to hear the trigger.',
-            }
-          : { kind: 'found', inboxID };
-      },
-      readHearers: async (wired, wait) => {
-        const participant = CONVERSATION_TRIGGERS.includes(wait.on)
-          ? await readOrdinary().readParticipation(wired, wait.inboxID, 'historical')
-          : null;
-
-        return participant === null
-          ? [wait.inboxID]
-          : readOrdinary().readActiveInboxIDs(wired, participant.threadID);
-      },
-      readPublicThreadID: async (wired, inboxID) => {
-        const participant = await readOrdinary().readParticipation(wired, inboxID, 'historical');
-
-        return participant?.threadID ?? null;
-      },
-    },
+    triggerTargets: buildNixieTriggerTargets(
+      options.userID,
+      readOrdinary,
+      needs,
+      CONVERSATION_THREAD_ID,
+    ),
   };
 }

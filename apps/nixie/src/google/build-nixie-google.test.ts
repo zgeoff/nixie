@@ -1766,6 +1766,146 @@ test.each([
   });
 });
 
+test('it wakes no agent without the mail account when a thread trigger fires', async () => {
+  const ctx = await startGoogleTestNixie();
+  const connected = await ctx.connect();
+
+  const agent = await ctx.actWithTap('agents.create', {
+    name: 'Cedar',
+    tools: ['gmail_read'],
+    accounts: [],
+  });
+
+  invariant(agent.kind === 'done', () => JSON.stringify(agent));
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const added = await ctx.actWithTap('conversation.add-agent', {
+    threadID,
+    agentID: field.id('agents.agent').parse(agent.value.agentID),
+  });
+
+  invariant(added.kind === 'done', () => JSON.stringify(added));
+
+  const set = await ctx.browser.act('threads.wait', {
+    threadID,
+    when: { on: 'google.mail-arrived', match: { accountID: connected.accountID } },
+  });
+
+  // The reply says nothing, so no agent is woken by another's words.
+  ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] });
+
+  await ctx.google.waitForAnswers();
+
+  ctx.google.gmail
+    .open('wren@example.org')
+    .deliver({ from: 'seeds@orchard.example', subject: 'Your marrows' });
+
+  ctx.advance(3 * 60_000);
+
+  await waitFor(async () => {
+    const turns = await ctx.nixie.you.act('agent.turns', {
+      threadID: CONVERSATION_THREAD_ID,
+      sinceMs: 0,
+    });
+
+    invariant(turns.kind === 'done', () => JSON.stringify(turns));
+
+    expect(turns.value.map((turn) => turn.outcome)).toStrictEqual(['finished']);
+  });
+
+  expect({
+    set: set.kind,
+    wakes: ctx.requests.map((request) => request.system.includes('You are Cedar.')),
+  }).toStrictEqual({ set: 'done', wakes: [false] });
+});
+
+test('it refuses a thread trigger for a mail account that no agent there may use', async () => {
+  const ctx = await startGoogleTestNixie();
+  const connected = await ctx.connect();
+
+  const agent = await ctx.actWithTap('agents.create', {
+    name: 'Cedar',
+    tools: ['gmail_read', 'triggers_set'],
+    accounts: [],
+  });
+
+  invariant(agent.kind === 'done', () => JSON.stringify(agent));
+
+  const agentID = field.id('agents.agent').parse(agent.value.agentID);
+
+  ctx.script({ text: 'Noted.' });
+
+  const opened = await ctx.nixie.you.act('conversation.create-thread', {
+    agentID,
+    message: 'Keep this thread for the marrows.',
+  });
+
+  invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const set = await ctx.browser.act('threads.wait', {
+    threadID,
+    when: { on: 'google.mail-arrived', match: { accountID: connected.accountID } },
+  });
+
+  expect(set).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: ['threadID'], message: expect.stringContaining('google.mail-read') }],
+  });
+});
+
+test('it shows that a thread trigger cannot fire once no agent there may use its mail account', async () => {
+  const ctx = await startGoogleTestNixie();
+  const connected = await ctx.connect();
+
+  const agent = await ctx.actWithTap('agents.create', {
+    name: 'Cedar',
+    tools: ['gmail_read', 'triggers_set'],
+    accounts: [connected.accountID],
+  });
+
+  invariant(agent.kind === 'done', () => JSON.stringify(agent));
+
+  const agentID = field.id('agents.agent').parse(agent.value.agentID);
+
+  ctx.script({ text: 'Noted.' });
+
+  const opened = await ctx.nixie.you.act('conversation.create-thread', {
+    agentID,
+    message: 'Keep this thread for the marrows.',
+  });
+
+  invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const set = await ctx.browser.act('threads.wait', {
+    threadID,
+    when: { on: 'google.mail-arrived', match: { accountID: connected.accountID } },
+  });
+
+  const before = await ctx.browser.act('threads.list-waits', {});
+  const edited = await ctx.actWithTap('agents.edit', { agentID, accounts: [] });
+  const after = await ctx.browser.act('threads.list-waits', {});
+
+  expect({
+    set: set.kind,
+    edited: edited.kind,
+    before: before.kind === 'done' ? before.value.map((one) => one.canFire) : before,
+    after: after.kind === 'done' ? after.value.map((one) => one.canFire) : after,
+  }).toStrictEqual({ set: 'done', edited: 'done', before: [true], after: [false] });
+});
+
 test('it uses the participating agent’s accounts and skills in an ordinary thread', async () => {
   const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();

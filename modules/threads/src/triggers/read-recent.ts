@@ -33,7 +33,7 @@ export async function readRecent(
     match,
     sinceMs,
     limit: deps.waits.recentCount,
-    onlyUses: draft.grant.onlyUses,
+    onlyUses: draft.recentOnlyUses ?? draft.grant.onlyUses,
   });
 
   return found

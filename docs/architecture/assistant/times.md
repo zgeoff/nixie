@@ -74,9 +74,9 @@ or travel before the silence lasts long enough. nixie checks both the last messa
 zone again when the timer comes due. One long silence can wake the waiting thread at most once in
 each day's window.
 
-The wait belongs to its thread, so it wakes every agent there when it fires. If the agent that set
-it leaves or is retired, the wait passes to an agent that stays. A message to any agent in the main
-conversation breaks the silence.
+The wait follows the [rules of any trigger](threads.md#which-news-wakes-the-thread), so by default
+it wakes every agent in its thread. A message to any agent in the main conversation breaks the
+silence.
 
-The heartbeat, which wakes an idle conversation, belongs to the main conversation in the same way.
-Every agent there gets one after its own last turn there has been over for the set time.
+The heartbeat, which wakes an idle conversation, belongs to the main conversation. Every agent there
+gets one after its own last turn there has been over for the set time.

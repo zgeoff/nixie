@@ -713,7 +713,7 @@ test('it returns the next times, and the one that a skip dropped, in the zone th
     kind: 'done',
     value: {
       reminderID,
-      timing: 'every day at 18:00 (Europe/Lisbon)',
+      timing: 'every day at 18:00 (always Europe/Lisbon)',
       skipped: '2026-12-16T18:00+00:00',
       next: ['2026-12-17T18:00+00:00', '2026-12-18T18:00+00:00', '2026-12-19T18:00+00:00'],
     },

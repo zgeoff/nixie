@@ -55,6 +55,17 @@ const exceptions = [
       'an item belongs to the agent that made it unless it is marked system, and the features share that one rule here, knowing an agent only by the ID that the distribution gives',
   },
   {
+    where: 'modules/threads/src/triggers',
+    names: ['agent'],
+    reason:
+      'a trigger wakes every agent of its thread or the one it names, knowing an agent only by the ID that the distribution gives',
+  },
+  {
+    where: 'modules/threads/src/schema/types.ts',
+    names: ['agent'],
+    reason: 'a trigger keeps the ID of the one agent it wakes, as the distribution gives it',
+  },
+  {
     where: 'testing/distribution/src',
     names: serviceNames,
     reason: 'it starts every core service that a feature can use, as a distribution does',

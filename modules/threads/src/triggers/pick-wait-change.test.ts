@@ -8,6 +8,7 @@ function setupTest() {
       wait_id: 'wait-1',
       trigger_name: 'post.arrived',
       thread_id: 'chores/a',
+      target_id: null,
       since_ms: 1000,
       until_ms: 5000,
       broken: null,

@@ -177,13 +177,15 @@ test.each([
   expect(formatTiming({ schedule: buildSchedule(schedule) }, 'Australia/Sydney')).toBe(words);
 });
 
-test('it names the zone that a schedule carries over the one it is given', () => {
+test('it names the zone that a schedule carries over the one it is given, as one it always keeps', () => {
   const schedule = buildSchedule({
     repeat: { frequency: 'daily', at: ['09:00'] },
     zone: 'Europe/Lisbon',
   });
 
-  expect(formatTiming({ schedule }, 'Australia/Sydney')).toBe('every day at 09:00 (Europe/Lisbon)');
+  expect(formatTiming({ schedule }, 'Australia/Sydney')).toBe(
+    'every day at 09:00 (always Europe/Lisbon)',
+  );
 });
 
 test('it writes a single time with its date and time in the zone', () => {

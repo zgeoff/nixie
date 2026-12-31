@@ -1832,6 +1832,22 @@ test('it finds a mail that a wait just missed behind 60 others', async () => {
   });
 });
 
+test('it gives a new wait no mail that it just missed in a mailbox you disconnected', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.deliver({ messageID: 'before@example.org', subject: 'From the first mailbox' });
+
+  await ctx.advance(20_000);
+  await ctx.act('mail.disconnect', {});
+  await ctx.connect('other@mail.example');
+
+  const set = await ctx.actInHome('threads.wait', { when: { on: 'mail.arrived', match: {} } });
+
+  expect(set).toMatchObject({ kind: 'done', value: { recent: [] } });
+});
+
 test('it leaves the service alone for as long as any failure asks', async () => {
   const ctx = await startMailHost();
 

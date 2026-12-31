@@ -11,17 +11,13 @@ export interface ScheduleFacts {
 
   // the owner's zone, for a schedule whose zone is owner
   readonly ownerZone: string;
-
-  readonly minGapMinutes?: number;
 }
 
-// How many of the next fires the check looks at, and how far ahead the first one may lie.
-const CHECKED_FIRES = 60;
+// How far ahead the first fire may lie.
 const HORIZON_MS = 400 * 24 * 3_600_000;
-const MINUTE_MS = 60_000;
 
 // Pure. Refuses a mix of fields that never go together, then a schedule with no fire in the 400 days
-// after now or its start date. Checks the next fires for a minimum gap when given one.
+// after now or its start date.
 export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): ScheduleRefusal | null {
   const zone = given.zone === 'owner' ? facts.ownerZone : given.zone;
   const shape = checkScheduleShape(given);
@@ -31,14 +27,7 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
   }
 
   const schedule = toFilledSchedule(given, formatLocalDate(buildZoneParts(facts.nowMs, zone)));
-
-  const fires = collectNextFires('check', schedule, {
-    afterMs: facts.nowMs,
-    zone,
-    count: facts.minGapMinutes === undefined ? 1 : CHECKED_FIRES,
-  });
-
-  const [first] = fires;
+  const [first] = collectNextFires('check', schedule, { afterMs: facts.nowMs, zone, count: 1 });
 
   if (
     first === undefined ||
@@ -50,25 +39,6 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
         'No time of this repeat comes in the next 400 days. Check that its days, months and hours ' +
         'leave a time that exists, such as a byMonthDay that its byMonth reaches, and a time in at ' +
         'that lies inside hours.',
-    };
-  }
-
-  if (facts.minGapMinutes === undefined) {
-    return null;
-  }
-
-  const gapMs = fires.reduce(
-    (smallest, fire, index) =>
-      index === 0
-        ? smallest
-        : Math.min(smallest, fire.scheduledFor - (fires[index - 1]?.scheduledFor ?? 0)),
-    Number.POSITIVE_INFINITY,
-  );
-
-  if (gapMs < facts.minGapMinutes * MINUTE_MS) {
-    return {
-      path: 'repeat',
-      sentence: `Times must come at least ${facts.minGapMinutes} minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.`,
     };
   }
 

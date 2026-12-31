@@ -1,3 +1,4 @@
+import type { Generated } from 'kysely';
 import type { Sender, ThreadState, WaitBreak } from '../types.ts';
 
 export type WaitOwner = 'waiter' | 'asker' | 'thread';
@@ -150,8 +151,18 @@ export interface ThreadsTables {
     feature: string;
     key: string;
 
-    // The thread that hears it, or null for a feature's own wait.
+    // The one thread that hears it. Null for the trigger of a whole shared thread, which names that
+    // thread in target_id, and for a feature's own wait, which has neither.
     thread_id: string | null;
+
+    // The shared thread it belongs to, or null where there is none.
+    target_id: Generated<string | null>;
+
+    // The one agent it names there, or null for every agent.
+    agent_id: Generated<string | null>;
+
+    // The actor that set it.
+    set_by: Generated<string | null>;
     trigger_name: string;
 
     // The grant it hears by: the hearing thread's kind, the narrowing, and the ceiling of the

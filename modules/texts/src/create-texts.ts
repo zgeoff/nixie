@@ -61,6 +61,11 @@ export function createTexts(options: TextsOptions) {
           return isAllowed ? readRecent(tx, { ...asked, numberID: number.numberID }) : [];
         },
         readMatchWords: (_tx, asked) => Promise.resolve(formatArrivedMatch(asked.match)),
+        readMatchUses: async (tx) => {
+          const number = await readNumber(tx);
+
+          return number === null ? null : [{ type: NUMBER_SUBJECT_TYPE, id: number.numberID }];
+        },
       }),
       keys: secrets.use({ type: 'provider-key' }),
     },

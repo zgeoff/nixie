@@ -43,7 +43,7 @@
 
 - [coding](feature-coding.md): Connect a coding service, start or join a session, and hear what it
   says
-- [triggers](feature-triggers.md): Wake an agent in its thread when an event matches
+- [triggers](feature-triggers.md): Wake the agents of a thread when an event or a time comes
 - [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
   doing
 - [models](feature-models.md): Connect a model provider, and choose a model

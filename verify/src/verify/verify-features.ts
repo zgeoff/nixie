@@ -107,7 +107,7 @@ export const verifyFeatures = [
   },
   {
     name: 'triggers',
-    summary: 'Wake an agent in its thread when an event matches',
+    summary: 'Wake the agents of a thread when an event or a time comes',
     area: 'Work',
   },
   {

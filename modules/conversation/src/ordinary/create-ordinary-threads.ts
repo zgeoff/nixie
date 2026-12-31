@@ -12,12 +12,12 @@ import { buildThreadOperations } from './build-thread-operations.ts';
 import { collectChatLine } from './collect-chat-line.ts';
 import { pickPostWords } from './pick-post-words.ts';
 import { readActiveParticipants } from './read-active-participants.ts';
+import { readAgentMemberships } from './read-agent-memberships.ts';
 import { readAgentThreads } from './read-agent-threads.ts';
 import { readAudience } from './read-audience.ts';
 import { readAuthor } from './read-author.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readForgetTarget } from './read-forget-target.ts';
-import { readHeirs } from './read-heirs.ts';
 import { readHistory } from './read-history.ts';
 import { readInboxMessageSeq } from './read-inbox-message-seq.ts';
 import { readInboxMessage } from './read-inbox-message.ts';
@@ -353,24 +353,6 @@ export function createOrdinaryThreads(deps: Dependencies) {
         },
       );
     }),
-    readTriggerInbox: kit.readPort(async (tx: ReadTx<ChatScope>, threadID: string) => {
-      const participants = await readActiveParticipants(tx, threadID, options.readAgentName);
-      const chosen = await options.resolveAgent(tx.wired, {});
-
-      const preferred = participants.find((participant) => participant.agentID === chosen?.agentID);
-
-      if (preferred !== undefined) {
-        return preferred.inboxID;
-      }
-
-      const [only] = participants;
-
-      return participants.length === 1 &&
-        only !== undefined &&
-        (await options.resolveAgent(tx.wired, { agentID: only.agentID })) !== null
-        ? only.inboxID
-        : null;
-    }),
     readAuthor: kit.readPort((tx: ReadTx<ChatScope>, action: ActionOrigin) =>
       readAuthor(tx, action, options),
     ),
@@ -405,7 +387,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
       return readActiveInboxIDs(tx, CONVERSATION_THREAD_ID);
     }),
     readParticipants: kit.readPort(readParticipants),
-    readHeirs: kit.readPort((tx, agentID: string) => readHeirs(tx, agentID, options.readAgentName)),
+    readAgentMemberships: kit.readPort((tx, agentID: string) => readAgentMemberships(tx, agentID)),
     readActiveInboxIDs: kit.readPort((tx, threadID: string) => readActiveInboxIDs(tx, threadID)),
     resolveParticipant: kit.readPort(async (tx: ReadTx<ChatScope>, input: AgentDestination) => {
       const participants = await readParticipants(tx, input.threadID);

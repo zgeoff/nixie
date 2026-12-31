@@ -54,6 +54,7 @@ import {
   filesModule,
   imagesModule,
   instructionsModule,
+  mailModule,
   placesModule,
   recordingsModule,
   remindersModule,
@@ -62,7 +63,22 @@ import {
   screensModule,
   textsModule,
   threadsModule,
+  triggersModule,
 } from './index.ts';
+
+test.each([
+  'conversation.membership-opened',
+  'conversation.membership-closed',
+  'agents.agent-edited',
+  'mail.disconnected',
+  'texts.disconnected',
+])('it lists the triggers again on %s, which can change whether one can fire', (eventKind) => {
+  const watches = [threadsModule, agentsModule, mailModule, textsModule].flatMap<LiveWatch>(
+    (module) => module.watches ?? [],
+  );
+
+  expect(collectWatchedOperations(watches, eventKind)).toContain('threads.list-waits');
+});
 
 test.each([
   { subject: 'computer.desktop', reads: [] },
@@ -1011,7 +1027,7 @@ test('it reads only the newest turns once after a burst during a read', async ()
   });
 });
 
-test('it previews pending approvals and scheduled threads when you retire an agent', async () => {
+test('it previews pending approvals, scheduled threads and triggers when you retire an agent', async () => {
   const stub = buildStubNixie({});
   const user = userEvent.setup();
 
@@ -1052,18 +1068,72 @@ test('it previews pending approvals and scheduled threads when you retire an age
     next: null,
   });
 
+  stub.updateValue('threads.list-waits', [
+    {
+      triggerID: 'trigger-own',
+      threadID: 'conversation',
+      on: 'time.at',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 0,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+      note: 'Turn the compost.',
+      agentID: 'agent-two',
+      setBy: 'Robin',
+      waitsFor: 'the kiln time',
+      nextAt: null,
+    },
+    {
+      triggerID: 'trigger-thread',
+      threadID: 'conversation',
+      on: 'time.at',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 0,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+      note: 'Water the beans.',
+      agentID: null,
+      setBy: 'Robin',
+      waitsFor: 'the kiln time',
+      nextAt: null,
+    },
+    {
+      triggerID: 'trigger-other',
+      threadID: 'conversation',
+      on: 'time.at',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 0,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+      note: 'Sand the edges.',
+      agentID: 'agent-one',
+      setBy: 'Robin',
+      waitsFor: 'the kiln time',
+      nextAt: null,
+    },
+  ]);
+
   stub.updateValueByInput('agents.retire', () => {
     stub.updateValue('agents.list', {
       agents: [{ ...agent, state: 'retired' }],
       defaultAgentID: null,
     });
 
-    return { agentID: 'agent-two' };
+    return { agentID: 'agent-two', stoppedTriggers: [] };
   });
 
   const rendered = renderWithRouter(<AgentsPage />, {
     nixie: stub.nixie,
-    modules: [remindersModule, scheduledThreadsModule],
+    modules: [remindersModule, scheduledThreadsModule, triggersModule],
   });
 
   const retire = await rendered.findByRole('button', { name: 'Retire Plover' });
@@ -1080,6 +1150,9 @@ test('it previews pending approvals and scheduled threads when you retire an age
 
   await confirmation.findByText('Check the drying trays.');
 
+  const triggers = await confirmation.findByRole('list', { name: 'Triggers to stop' });
+
+  expect(triggers.textContent).toBe('Turn the compost.');
   expect(confirmation.queryByRole('list', { name: 'Reminders to cancel' })).toBeNull();
 
   await user.click(confirmation.getByRole('button', { name: 'Retire agent' }));

@@ -9,6 +9,9 @@ interface RowsQuery {
   readonly limit: number;
   readonly sinceMs?: number;
   readonly isUnread?: true;
+
+  // Only those of this connected mailbox.
+  readonly mailboxID?: string;
 }
 
 export const RECEIVED_STATES: readonly MailState[] = ['received'];
@@ -20,6 +23,7 @@ export function readMailRows(
   query: RowsQuery,
 ): Promise<readonly MailRow[]> {
   const before = query.before;
+  const mailboxID = query.mailboxID;
 
   return tx.db
     .selectFrom('mail_mails')
@@ -27,6 +31,7 @@ export function readMailRows(
     .where('state', 'in', query.states)
     .where('event_id', 'is not', null)
     .where('at_ms', '>=', query.sinceMs ?? 0)
+    .$if(mailboxID !== undefined, (rows) => rows.where('mailbox_id', '=', mailboxID ?? ''))
     .$if(query.isUnread === true, (rows) => rows.where('is_unread', '=', 1))
     .$if(before !== null, (rows) =>
       rows.where((eb) =>

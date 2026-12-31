@@ -8,7 +8,7 @@ import { writeWaitSet } from './write-wait-set.ts';
 export interface AskerRequest {
   // The feature that offers the trigger, which the service knows from the use.
   readonly feature: string;
-  readonly action: Pick<ActionOrigin, 'cause' | 'onlyUses'>;
+  readonly action: Pick<ActionOrigin, 'cause' | 'onlyUses'> & { readonly actor?: { id: string } };
   readonly wait: AskerWait;
 }
 
@@ -18,7 +18,7 @@ export async function writeAskerWaitSet(
   deps: TriggerDeps,
   request: AskerRequest,
 ): Promise<SetWaitForAsker> {
-  const draft = await readAskerDraft(tx, request.feature, request.action, request.wait);
+  const draft = await readAskerDraft(tx, deps, request.feature, request);
 
   if (draft === null) {
     return { kind: 'no-asker' };

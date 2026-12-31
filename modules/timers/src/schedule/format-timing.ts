@@ -4,7 +4,8 @@ import { getWeekday } from './get-weekday.ts';
 import type { ByDay, Repeat, Schedule } from './types.ts';
 
 // The words of a timing, such as "every weekday at 09:00 (Europe/Lisbon)". The zone is the one that
-// owner means now, and a schedule that names its own shows that one.
+// owner means now. A schedule that names its own zone reads "(always Europe/Lisbon)", so it never
+// reads like one that follows the owner.
 export function formatTiming(
   timing: { readonly schedule: Schedule } | { readonly at: number },
   zone: string,
@@ -29,8 +30,9 @@ export function formatTiming(
 
   const words = parts.filter((part) => part !== '').join(' ');
   const missed = schedule.catchUp === 'skip' ? ', skipping missed times' : '';
+  const named = schedule.zone === 'owner' ? zone : `always ${schedule.zone}`;
 
-  return `${words} (${schedule.zone === 'owner' ? zone : schedule.zone})${missed}`;
+  return `${words} (${named})${missed}`;
 }
 
 const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;

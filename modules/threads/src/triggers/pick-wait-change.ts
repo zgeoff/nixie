@@ -4,14 +4,14 @@ import type { WaitDraft, WaitRow } from './types.ts';
 
 type StandingWait = Pick<
   WaitRow,
-  'wait_id' | 'trigger_name' | 'thread_id' | 'since_ms' | 'until_ms' | 'broken'
+  'wait_id' | 'trigger_name' | 'thread_id' | 'target_id' | 'since_ms' | 'until_ms' | 'broken'
 >;
 
 export interface AskedChange {
   // The wait under the draft's key, or null, and what it asks for, or undefined.
   readonly standing: StandingWait | null;
   readonly standingMatch: JsonValue | undefined;
-  readonly draft: Pick<WaitDraft, 'owner' | 'threadID' | 'when' | 'untilMs'>;
+  readonly draft: Pick<WaitDraft, 'owner' | 'threadID' | 'target' | 'when' | 'untilMs'>;
   readonly nowMs: number;
 }
 
@@ -37,7 +37,8 @@ export function pickWaitChange(asked: AskedChange): WaitChange {
   const goesOn =
     standing !== null &&
     standing.trigger_name === draft.when.on &&
-    standing.thread_id === draft.threadID;
+    standing.thread_id === draft.threadID &&
+    (standing.target_id ?? null) === (draft.target?.id ?? null);
 
   const isSameMatch =
     goesOn &&

@@ -31,6 +31,7 @@ import {
   textsModule,
   threadsModule,
   timeModule,
+  triggersModule,
   vaultModule,
   webPagesModule,
 } from '@heynixie/web/modules';
@@ -71,6 +72,7 @@ export const webModules: readonly WebModule<string>[] = [
     ],
   }),
   remindersModule,
+  triggersModule,
   codingModule,
   timeModule,
   computerModule,

@@ -53,6 +53,7 @@ import type { KnownTriggers } from '../triggers/collect-triggers.ts';
 import { buildListWaits } from '../triggers/operations/build-list-waits.ts';
 import { buildStopWait } from '../triggers/operations/build-stop-wait.ts';
 import { buildWait } from '../triggers/operations/build-wait.ts';
+import { readInboxWaits } from '../triggers/read-inbox-waits.ts';
 import { readMayStop } from '../triggers/read-may-stop.ts';
 import { readTriggerListings } from '../triggers/read-trigger-listings.ts';
 import { runWaitsCheck } from '../triggers/run-waits-check.ts';
@@ -64,7 +65,6 @@ import { writeAskerWaitStopped } from '../triggers/write-asker-wait-stopped.ts';
 import { writeBrokenNotice } from '../triggers/write-broken-notice.ts';
 import { writeFiring } from '../triggers/write-firing.ts';
 import { writeThreadWaitsStopped } from '../triggers/write-thread-waits-stopped.ts';
-import { writeWaitsHandedOn } from '../triggers/write-waits-handed-on.ts';
 import type {
   AnyMessageType,
   Delivered,
@@ -315,7 +315,7 @@ export function createThreadsService(
 
   const parts: Omit<ThreadsService, 'owner'> = {
     stopTriggersForInbox: kit.port((tx, id) => writeThreadWaitsStopped(tx, triggerDeps, id)),
-    handOnTriggers: kit.port((tx, id, heir) => writeWaitsHandedOn(tx, triggerDeps, id, heir)),
+    readInboxTriggers: kit.readPort(readInboxWaits),
     key: THREADS_SERVICE,
     outbox: kit.port((tx, notice) => writeLateResult(tx, facts, notice)),
     readTriggers: kit.readPort((tx, threadID) => readTriggerListings(tx, threadID, triggerDeps)),

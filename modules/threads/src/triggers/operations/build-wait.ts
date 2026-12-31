@@ -19,10 +19,17 @@ const input = z.strictObject({
   when: field
     .trigger()
     .describe('What to wait for. It matches what fits every field of match that you give.'),
+  note: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      'Why you set the trigger, for whoever it wakes, such as "Check whether the fares went up." They read it with the news.',
+    ),
   threadID: field
     .id(THREAD_SUBJECT_TYPE)
     .exactOptional()
-    .describe('The open thread to wake. Leave it out to wake your own.'),
+    .describe('The thread the trigger belongs to. Leave it out for the thread you are in.'),
   until: field
     .time()
     .exactOptional()
@@ -34,7 +41,7 @@ const input = z.strictObject({
     .min(1)
     .exactOptional()
     .describe(
-      'The least time between two wakes, in minutes, such as 30, and no longer than the trigger lasts. The first match wakes the thread at once. What comes inside the window arrives when it passes. Leave it out for 15 minutes, or the time to until when that is shorter.',
+      'The least time between two wakes, in minutes, such as 30, and no longer than the trigger lasts. The first match wakes the thread at once. What comes inside the window arrives when it passes. Leave it out for no window on a time, and for 15 minutes on anything else, or the time to until when that is shorter.',
     ),
 });
 
@@ -48,7 +55,10 @@ const output = z.strictObject({
 
 const refusal = z.strictObject({ kind: z.literal('wait-refused'), sentence: z.string() });
 
-type WaitInput = Omit<z.infer<typeof input>, 'threadID'> & { readonly threadID?: string };
+type WaitInput = Omit<z.infer<typeof input>, 'threadID'> & {
+  readonly threadID?: string;
+  readonly agentID?: string;
+};
 
 export type WaitOperation = Operation<
   ThreadsScope,
@@ -58,14 +68,15 @@ export type WaitOperation = Operation<
 >;
 
 const DESCRIPTION = [
-  'Sets a trigger, which wakes a thread with a message each time something happens, and returns its triggerID.',
+  'Sets a trigger on a thread, which wakes it with a message each time something happens, and returns its triggerID.',
   'Use it when you need to hear of something later, such as a time that repeats or a reply you expect.',
   'When you no longer need it, end it with triggers_stop.',
   'Set the trigger before you do what brings the news, because it delivers nothing from before it; recent lists what it just missed, newest first.',
-  'Asking for the same thing again changes the end and the window of the trigger that stands, and isNew is then false.',
+  'Asking for the same thing with the same note again changes the end and the window of the trigger that stands, and isNew is then false. To change what a trigger waits for or its note, stop it and set another.',
+  'A trigger sends no notice to a phone.',
 ].join(' ');
 
-// Sets a wait for the thread that asks, or for another open one.
+// Sets a trigger on the thread that asks, or on another.
 export function buildWait(deps: TriggerDeps): WaitOperation {
   return {
     description: DESCRIPTION,
@@ -77,11 +88,19 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
             threadID: field
               .id(deps.targets.threadSubjectType)
               .exactOptional()
-              .describe('The existing thread to wake when you set a trigger from the client.'),
+              .describe(
+                'The thread the trigger belongs to. Leave it out for the thread you are in.',
+              ),
+            agentID: field
+              .id(deps.targets.agentSubjectType)
+              .exactOptional()
+              .describe(
+                'The only agent it wakes, who must be in that thread. Leave it out to wake every agent there.',
+              ),
           }),
     output,
     refusal,
-    content: ['when'],
+    content: ['when', 'note'],
     describeRefusal: (refused) => refused.sentence,
     check: async (request, tx) => {
       const read = await readThreadDraft(tx, deps, tx.action, toThreadWait(request));
@@ -102,6 +121,7 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
             label: 'Waits for',
             value: words ?? `${request.when.on} ${JSON.stringify(request.when.match)}`,
           },
+          ...(request.note === undefined ? [] : [{ label: 'Note', value: request.note }]),
         ],
       };
     },
@@ -120,7 +140,7 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
         return refuse({ kind: 'wait-refused', sentence: set.reason } as const);
       }
 
-      const threadID = read.threadID;
+      const threadID = read.wordingThreadID;
       const recent: { atMs: number; text: string }[] = [];
 
       for (const one of set.recent) {
@@ -140,6 +160,8 @@ function toThreadWait(request: WaitInput): ThreadWait {
   return {
     when: request.when,
     threadID: request.threadID,
+    agentID: request.agentID,
+    note: request.note,
     untilMs: request.until,
     windowMs: request.windowMinutes === undefined ? undefined : request.windowMinutes * MINUTE_MS,
   };
@@ -150,7 +172,8 @@ const PATHS = {
   match: ['when', 'match'],
   windowMs: ['windowMinutes'],
   untilMs: ['until'],
-  thread: ['threadID'],
+  threadID: ['threadID'],
+  agentID: ['agentID'],
 } as const;
 
 interface RefusedField {

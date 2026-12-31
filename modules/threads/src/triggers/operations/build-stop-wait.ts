@@ -34,7 +34,7 @@ export type StopWaitOperation = Operation<
 export function buildStopWait(deps: Pick<TriggerDeps, 'getKnown'>): StopWaitOperation {
   return {
     description:
-      'Ends a trigger, whoever set it, so it wakes no thread again. Use it once you no longer need to hear, such as after a code has come. What the trigger already delivered stays, and still wakes the thread.',
+      'Ends a trigger, whoever set it, so it wakes nobody again. Use it once you no longer need to hear, such as after a code has come. What the trigger already delivered stays, and still wakes the thread.',
     toolName: 'triggers_stop',
     input,
     output,

@@ -4,14 +4,16 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import { SUBJECT_LIST } from '../state/thread-schemas.ts';
-import type { Delivered, Firing, ThreadsScope } from '../types.ts';
-import { canWaitFire } from './can-wait-fire.ts';
+import type { Firing, ThreadsScope } from '../types.ts';
+import { canWaitListen, isThreadWait } from './can-wait-listen.ts';
 import type { Offer } from './collect-triggers.ts';
 import { pickHearings } from './pick-hearings.ts';
 import { pickLastingBreak } from './pick-lasting-break.ts';
+import { readWaitHearers } from './read-wait-hearers.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import { toWaitGrant } from './to-wait-grant.ts';
 import type { TriggerDeps, WaitRow } from './types.ts';
+import { writeHearing } from './write-hearing.ts';
 import { writeWaitBroken } from './write-wait-broken.ts';
 import { writeWaitMended } from './write-wait-mended.ts';
 import { writeWaitStopped } from './write-wait-stopped.ts';
@@ -51,53 +53,23 @@ export async function writeFiring(
     const row = hearing.wait;
     const isLast = firing.isLast?.(row.wait_id) ?? false;
 
-    const said = {
-      sender: offer.feature,
-      type: offer.type,
-      delivery: {
-        key: firing.message.key,
-        value,
-        wakeChain: { kind: 'reset' },
-
-        ...(firing.message.dueAtMs === undefined ? {} : { dueAtMs: firing.message.dueAtMs }),
-        wake: hearing.wakeAtMs <= tx.nowMs ? true : { atMs: hearing.wakeAtMs },
-      },
-    } as const;
-
-    const hearers = await deps.targets?.readHearers?.(tx.wired, { on, inboxID: row.thread_id });
-
-    // The wait's own record keeps what came of the first hearer.
-    const [threadID = row.thread_id, ...others] = hearers ?? [];
-
-    const delivered = await deps.deliver(tx.wired, { ...said, threadID });
-
-    const outcome = pickHeardOutcome(delivered, hearing.wakeAtMs, wakes.get(threadID) ?? null);
-
-    if (outcome.refused === null && !wakes.has(threadID)) {
-      wakes.set(threadID, outcome.wakeAtMs);
-    }
-
-    for (const other of others) {
-      await deps.deliver(tx.wired, { ...said, threadID: other });
-    }
-
-    if (outcome.refused === null && typeof row.imported_brief_id === 'string') {
-      for (const inboxID of [threadID, ...others]) {
-        await deps.targets?.writeImportedBrief?.(tx.wired, {
-          waitID: row.wait_id,
-          inboxID,
-          briefID: row.imported_brief_id,
-        });
-      }
-    }
+    const heard = await writeHearing(tx, deps, {
+      offer,
+      row,
+      firing,
+      value,
+      wakeAtMs: hearing.wakeAtMs,
+      hearers: await readWaitHearers(tx, deps, row, firing.uses ?? []),
+      wakes,
+    });
 
     await tx.append({
       kind: WAIT_KINDS.heard,
       subject: { type: WAIT_SUBJECT_TYPE, id: row.wait_id },
-      clear: { keyDigest, threadID, ...outcome },
+      clear: { keyDigest, ...heard },
     });
 
-    if (outcome.refused !== null) {
+    if (heard.refused !== null) {
       await writeWaitBroken(tx, deps, row, 'refused');
     } else if (isLast) {
       await writeWaitStopped(tx, deps, row);
@@ -112,8 +84,6 @@ interface Listening {
 }
 
 interface Listener extends WaitRow {
-  readonly thread_id: string;
-
   // For pickHearings.
   readonly windowMs: number;
   readonly lastWakeAtMs: number | null;
@@ -149,13 +119,14 @@ async function readListeners(
   const listeners: Listener[] = [];
 
   for (const row of rows) {
-    const onlyUses = toWaitGrant(row).onlyUses;
+    // The limits of a whole thread's trigger are read from each agent when it comes.
+    const onlyUses = isThreadWait(row) ? [] : toWaitGrant(row).onlyUses;
 
     const isAllowed =
-      canWaitFire(deps, row) && (firing.uses ?? []).every((used) => isUseAllowed(onlyUses, used));
+      canWaitListen(deps, row) && (firing.uses ?? []).every((used) => isUseAllowed(onlyUses, used));
 
     // An older store may hold a feature's own wait, which no thread hears.
-    if (row.thread_id === null || !isAllowed) {
+    if ((row.thread_id === null && row.target_id === null) || !isAllowed) {
       await writeLastMissed(tx, deps, listening, row);
 
       continue;
@@ -183,7 +154,6 @@ async function readListeners(
     if (firing.isMatch(matched.data, row.wait_id)) {
       listeners.push({
         ...row,
-        thread_id: row.thread_id,
         gone_since_ms: null,
         broken,
         windowMs: row.window_ms,
@@ -248,27 +218,4 @@ async function probeListening(
   const state = await tx.readCauseState(SUBJECT_LIST.parse(JSON.parse(row.cause)));
 
   return state.stopped === null;
-}
-
-interface HeardOutcome {
-  readonly wakeAtMs: number | null;
-  readonly refused: Exclude<Delivered, { readonly kind: 'accepted' }>['kind'] | null;
-}
-
-// What the wait's record keeps of a firing. The thread wakes at the time this wait asked for, or the
-// time an earlier wait of this firing gave it.
-function pickHeardOutcome(
-  delivered: Delivered,
-  wakeAtMs: number,
-  givenAtMs: number | null,
-): HeardOutcome {
-  if (delivered.kind !== 'accepted') {
-    return { wakeAtMs: null, refused: delivered.kind };
-  }
-
-  if (delivered.isRepeat === true) {
-    return { wakeAtMs: givenAtMs, refused: null };
-  }
-
-  return { wakeAtMs: delivered.wakes ? wakeAtMs : null, refused: null };
 }

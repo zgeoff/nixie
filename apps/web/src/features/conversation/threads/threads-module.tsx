@@ -51,7 +51,9 @@ export const threadsModule: WebModule<'conversation' | 'threads'> = {
     },
     {
       eventKindPrefix: 'conversation.membership-',
-      operations: ['conversation.list', 'conversation.find'],
+
+      // a trigger of a whole thread can fire only while an agent there could hear it
+      operations: ['conversation.list', 'conversation.find', 'threads.list-waits'],
     },
     {
       eventKindPrefix: 'events.erased',

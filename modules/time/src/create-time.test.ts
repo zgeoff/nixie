@@ -534,12 +534,6 @@ test.each([
     'That time has already passed. Pick a time in the future. It is 2027-06-01T02:00:00+02:00 now.',
   ],
   [
-    'a schedule with less than 5 minutes between two times',
-    'time.repeats',
-    { schedule: { repeat: { frequency: 'daily', at: ['09:00', '09:04'] } } },
-    'Times must come at least 5 minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.',
-  ],
-  [
     'a schedule that never comes',
     'time.repeats',
     {
@@ -565,6 +559,19 @@ test.each([
     });
   },
 );
+
+test('it takes a repeat that comes each minute, with no minimum gap', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const set = await ctx.setWait({
+    on: 'time.repeats',
+    match: { schedule: { repeat: { frequency: 'minutely' } } },
+  });
+
+  const waits = await ctx.listWaits();
+
+  expect({ kind: set.kind, waits: waits.length }).toStrictEqual({ kind: 'done', waits: 1 });
+});
 
 test('it refuses a schedule it cannot read, in the words of the timers', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
@@ -944,7 +951,7 @@ test.each([
       },
     },
     words:
-      'every hour, on day 1 but only on Friday between 08:00 and 17:00 from Fri 1 Jan 2027 (Europe/Lisbon), skipping missed times',
+      'every hour, on day 1 but only on Friday between 08:00 and 17:00 from Fri 1 Jan 2027 (always Europe/Lisbon), skipping missed times',
   },
 ])('it says what a wait for $when.on asks for as "$words"', async (row) => {
   const ctx = await setupTest('2027-06-01T10:00Z');

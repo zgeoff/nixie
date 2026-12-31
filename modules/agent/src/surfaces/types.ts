@@ -96,7 +96,8 @@ export interface WordingOptions {
 }
 
 // The operations that every surface shows from the start, by full name, and a model finds the rest. One
-// that isn't installed counts for nothing, and one that takes a trigger is refused.
+// that isn't installed counts for nothing. 'all' leaves out each one that takes a trigger, whose form
+// changes as triggers come and go.
 export type StartsLoaded = 'all' | readonly string[];
 
 export interface SurfaceOptions extends WordingOptions {

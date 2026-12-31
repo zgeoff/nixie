@@ -19,5 +19,6 @@ export const SCREENS_OFFERS = {
     description: 'A screen comes online or goes offline.',
     match: changedMatch,
     message: changedMessage,
+    needs: 'screens.list',
   },
 } as const;

@@ -192,10 +192,11 @@ test('it leaves a tool that takes a trigger to the search when all start loaded'
   expect(names).toStrictEqual(['garden_dig', 'garden_sow', 'tool_search', 'tool_call']);
 });
 
-test('it refuses to start with a tool that takes a trigger among those that start loaded', async () => {
+test('it loads a tool that takes a trigger when it is named to start loaded', async () => {
   const ctx = await setupTest(['garden.wait']);
+  const names = await ctx.readNames(ctx.openTools());
 
-  expect(() => ctx.openTools()).toThrowWithMessage(Error, /garden\.wait/u);
+  expect(names).toStrictEqual(['garden_wait', 'tool_search', 'tool_call']);
 });
 
 test('it answers a search with the form of each waiting tool in plain words', async () => {

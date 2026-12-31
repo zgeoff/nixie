@@ -27,6 +27,7 @@ interface MessageInput {
   readonly sourceMessageID?: string;
   readonly replyAuthor?: ReplyAuthor;
   readonly dueAtMs?: number;
+  readonly wakeAtMs?: number;
   readonly isOpening?: true;
   readonly isUserOnly?: true;
 }
@@ -82,9 +83,11 @@ export async function writeMessage(
           action: input.action ?? null,
           sourceInboxID: input.sourceInboxID ?? null,
           ...(input.dueAtMs === undefined ? {} : { dueAtMs: input.dueAtMs }),
+          ...(input.wakeAtMs === undefined ? {} : { wakeAtMs: input.wakeAtMs }),
           resetsWakeCount:
             input.author.kind === 'user' ||
             input.author.kind === 'reminder' ||
+            input.author.kind === 'feature' ||
             input.scheduleID !== undefined,
         });
 

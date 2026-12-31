@@ -83,6 +83,10 @@ export function createInboxMessageTypes(
     'inbox-user': threads.messages.type(userOptions),
     'inbox-agent': threads.messages.type(peerOptions),
     'inbox-reminder': threads.messages.type(dueOptions),
+    'inbox-trigger': threads.messages.type({
+      ...dueOptions,
+      pickShownAs: () => 'trigger',
+    }),
     'inbox-imported-brief': threads.messages.type({
       ...dueOptions,
       isForThread: true,

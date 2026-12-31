@@ -1,3 +1,4 @@
+import type { OutputOf } from '@heynixie/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -68,7 +69,10 @@ export function RemoveThreadAgent(props: RemoveThreadAgentProps): ReactNode {
       return;
     }
 
-    if (shown.pendingActions !== latest.data.pendingActions) {
+    if (
+      shown.pendingActions !== latest.data.pendingActions ||
+      toTriggerKey(shown) !== toTriggerKey(latest.data)
+    ) {
       setChanged(true);
 
       return;
@@ -101,6 +105,13 @@ export function RemoveThreadAgent(props: RemoveThreadAgentProps): ReactNode {
           {preview.data.pendingActions === 1 ? 'action' : 'actions'}
         </p>
       )}
+      {preview.data === undefined || preview.data.stoppedTriggers.length === 0 ? null : (
+        <ul aria-label="Triggers to stop" className={pageStyles.list}>
+          {preview.data.stoppedTriggers.map((trigger) => (
+            <li key={trigger.triggerID}>Trigger to stop: {trigger.note ?? 'no note'}</li>
+          ))}
+        </ul>
+      )}
       {hasChanged ? (
         <p role="status">Pending work changed. Review it before removing {props.name}.</p>
       ) : null}
@@ -128,4 +139,8 @@ export function RemoveThreadAgent(props: RemoveThreadAgentProps): ReactNode {
       <PressWait press={press} />
     </div>
   );
+}
+
+function toTriggerKey(preview: OutputOf<'conversation.read-removal-preview'>): string {
+  return preview.stoppedTriggers.map((trigger) => trigger.triggerID).join(',');
 }

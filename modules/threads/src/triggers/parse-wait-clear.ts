@@ -24,6 +24,11 @@ const WAIT_SCHEMAS = {
     sinceMs: z.int(),
     untilMs: z.int().nullable(),
     windowMs: z.int().nonnegative(),
+
+    // Left out by a trigger of a thread on its own, and by each set before triggers had them.
+    targetID: z.string().exactOptional(),
+    agentID: z.string().nullable().exactOptional(),
+    setBy: z.string().exactOptional(),
   }),
 
   // threadID is null in an older store, where a feature that waited named none. wakeAtMs is set when

@@ -1,7 +1,6 @@
 import type { AskedWait } from '@heynixie/threads';
 import { checkSchedule } from '@heynixie/timers';
 import { buildTimeReading } from '../build-time-reading.ts';
-import { MIN_GAP_MINUTES } from '../constants.ts';
 import type { TIME_OFFERS } from './time-offers.ts';
 
 interface TimeFacts {
@@ -12,7 +11,7 @@ interface TimeFacts {
 }
 
 // Why nobody can wait for a time, in a sentence that says what to change, or null: one that has
-// passed, or a schedule whose times never come or come too close together.
+// passed, or a schedule whose times never come.
 export function findTimeRefusal(
   asked: AskedWait<typeof TIME_OFFERS>,
   facts: TimeFacts,
@@ -26,7 +25,6 @@ export function findTimeRefusal(
   const refusal = checkSchedule(asked.match.schedule, {
     nowMs: facts.nowMs,
     ownerZone: facts.zone,
-    minGapMinutes: MIN_GAP_MINUTES,
   });
 
   return refusal?.sentence ?? null;

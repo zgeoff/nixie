@@ -1,5 +1,10 @@
 import type { ActionOrigin, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
-import type { FileRefusal, OrdinaryRecordLookup, SendingAction } from '@heynixie/threads';
+import type {
+  FileRefusal,
+  OrdinaryRecordLookup,
+  SendingAction,
+  StoppedTrigger,
+} from '@heynixie/threads';
 import type { z } from 'zod';
 import type { schemas } from './schemas.ts';
 
@@ -63,6 +68,9 @@ export interface OrdinaryDelivery {
   readonly dueAtMs?: number;
   readonly resetsWakeCount: boolean;
   readonly wake?: false;
+
+  // When the wake falls, for one held until then.
+  readonly wakeAtMs?: number;
 }
 
 export type OrdinaryDelivered =
@@ -100,14 +108,18 @@ export interface OrdinaryOptions {
     wired: WiredTx,
     delivery: OrdinaryDelivery,
   ) => Promise<FileRefusal | null>;
-  readonly stopMembershipTriggers: (wired: WiredTx, participant: Participant) => Promise<void>;
 
-  // Gives the heir the participant's triggers that belong to the conversation.
-  readonly handOnTriggers: (
+  // Ends the triggers that wake the participant alone, and returns them.
+  readonly stopMembershipTriggers: (
     wired: WiredTx,
     participant: Participant,
-    heir: Participant,
-  ) => Promise<void>;
+  ) => Promise<readonly StoppedTrigger[]>;
+
+  // The triggers that stopMembershipTriggers would end now.
+  readonly readMembershipTriggers: (
+    wired: WiredRead,
+    participant: Participant,
+  ) => Promise<readonly StoppedTrigger[]>;
   readonly scrubText: (text: string) => string;
   readonly readImportedWords?: ReadImportedWords;
   readonly slots?: number;

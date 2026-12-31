@@ -127,6 +127,8 @@ export function createGoogle(options: GoogleOptions) {
         offers: MAIL_OFFERS,
         checkWait: (tx, asked) => readWaitRefusal(tx, asked.match, options.ownerName),
         readMatchWords: (_tx, asked) => Promise.resolve(formatMailMatch(asked.match)),
+        readMatchUses: (_tx, asked) =>
+          Promise.resolve([{ type: ACCOUNT_SUBJECT_TYPE, id: asked.match.accountID }]),
       }),
       due: timers.use<GoogleScope>({
         onDue: (tx, due): Promise<void> =>

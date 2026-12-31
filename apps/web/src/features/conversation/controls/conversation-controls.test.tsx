@@ -93,6 +93,11 @@ test('it stops the turn and lets you cancel a queued send and a timer separately
       lastWakeAtMs: null,
       canFire: true,
       broken: null,
+      note: null,
+      agentID: null,
+      setBy: 'Robin',
+      waitsFor: null,
+      nextAt: null,
     },
   ]);
 

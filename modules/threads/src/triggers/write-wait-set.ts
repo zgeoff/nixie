@@ -82,8 +82,12 @@ export async function writeWaitSet(
       sinceMs: change.sinceMs,
       untilMs: change.untilMs,
       windowMs: draft.windowMs ?? 0,
+      ...(draft.target === undefined
+        ? {}
+        : { targetID: draft.target.id, agentID: draft.target.agentID }),
+      ...(draft.setBy === undefined ? {} : { setBy: draft.setBy }),
     },
-    payload: { match: when.match },
+    payload: { match: when.match, ...(draft.note === undefined ? {} : { note: draft.note }) },
   });
 
   const onWaitSet = offer.offering.options.onWaitSet;
