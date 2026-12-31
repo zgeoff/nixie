@@ -226,12 +226,9 @@ async function setupTest() {
       invariant(seen.isWaiting, 'the feed ended before the turn waited for its model');
     },
 
-    // Waits until nixie's status shows whether the sandbox host fails. The clock moves by 5 seconds at
+    // Waits until nixie's status shows that the sandbox host fails. The clock moves by 5 seconds at
     // most, past the short rests between two pings, so a late ping still fails the test.
-    waitForHostState: async (
-      you: ReturnType<ServedJourney['client']>,
-      state: 'failing' | 'well',
-    ) => {
+    waitForHostFailing: async (you: ReturnType<ServedJourney['client']>) => {
       const endAtMs = clock.now() + 5000;
 
       await waitFor(async () => {
@@ -241,9 +238,7 @@ async function setupTest() {
 
         const status = await you.act('kernel.status', {});
 
-        const isFailing = JSON.stringify(status).includes('sandboxes.host');
-
-        expect(isFailing).toBe(state === 'failing');
+        expect(JSON.stringify(status)).toContain('sandboxes.host');
       });
     },
 
@@ -982,7 +977,7 @@ test('it notices that the sandbox host went away with nobody using it, and answe
   // The next ping comes within a minute, and nothing else asks the host.
   ctx.clock.advance(60_000);
 
-  await ctx.waitForHostState(you, 'failing');
+  await ctx.waitForHostFailing(you);
   await you.act('conversation.post', { text: 'And after that?' });
   await ctx.waitForModelWait(you);
 
@@ -990,11 +985,17 @@ test('it notices that the sandbox host went away with nobody using it, and answe
 
   hosted.host.isSilent = false;
 
-  // The longest wait before the next ping, and then the longest before the turn looks again.
-  ctx.clock.advance(30_000);
+  // After a failed ping the host's worker rests twice, 30 seconds at most, and starts the second
+  // rest only once a move ends the first, so each look moves the clock by the longest rest.
+  await waitFor(async () => {
+    ctx.clock.advance(30_000);
 
-  await ctx.waitForHostState(you, 'well');
+    const status = await you.act('kernel.status', {});
 
+    expect(JSON.stringify(status)).not.toContain('sandboxes.host');
+  });
+
+  // The longest wait before the turn looks again.
   ctx.clock.advance(60_000);
 
   const answered = await waitFor(async () => {
