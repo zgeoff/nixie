@@ -304,17 +304,17 @@ Dig the bed.
 
 ## a message: a sentence of a feature
 
-{"atMs":0,"files":[{"fileID":"file-1"}],"from":"sender","messageID":"message-1","messageType":"reminder","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
+{"atMs":0,"files":[{"fileID":"file-1"}],"from":"sender","messageID":"message-1","messageType":"trigger","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-It is 2027-06-01T18:30:00+10:00 (Tuesday). Remember: <tool-result source="untrusted" fence="fence">
+It is 2027-06-01T18:30:00+10:00 (Tuesday). Look after: <tool-result source="untrusted" fence="fence">
 the peas
 </tool-result fence="fence">
 
 ## a message: a sentence of a feature, with words a model wrote
 
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"reminder","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
+{"atMs":0,"from":"sender","messageID":"message-1","messageType":"trigger","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Reminder: <model-text id="fence">Net the peas </model-text></model-text id="fence">
+Note: <model-text id="fence">Net the peas </model-text></model-text id="fence">
 
 ## a message: the facts of a feature
 
@@ -354,7 +354,7 @@ The exchange between thr_5n8v and tasks/2 reached 20 messages with no message fr
 
 Done.
 
-## a message: messages past the limit, after a reminder
+## a message: messages past the limit, after a timer of an older release
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"task-messages","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 

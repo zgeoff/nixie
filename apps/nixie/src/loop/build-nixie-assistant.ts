@@ -1,7 +1,11 @@
 import { agent, createModelWords, formatClockText, toSentenceStart } from '@heynixie/agent';
 import type { AgentService, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
 import type { CallsOptions } from '@heynixie/calls';
-import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
+import {
+  CONVERSATION_THREAD_ID,
+  RECORDED_REMINDER_TYPES,
+  createConversation,
+} from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { DEFAULT_OWNER_NAME, renderAgentIdentity, renderSafetyText } from '@heynixie/instructions';
 import type { Actor, Policy, WiredRead } from '@heynixie/kernel';
@@ -98,7 +102,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readHeldLegacyStarts: (...args) => chatting.readHeldLegacyStarts(...args),
       writeImportedBrief: (...args) => chatting.writeImportedTriggerBrief(...args),
     },
-    recordedMessageTypes: legacy.historyMessageTypes,
+    recordedMessageTypes: new Map([...legacy.historyMessageTypes, ...RECORDED_REMINDER_TYPES]),
     scrubText: needs.secretsService.scrubText,
     giveFiles: needs.files.give,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>

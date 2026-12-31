@@ -1,5 +1,5 @@
 import type { ToolUse } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { CONVERSATION_THREAD_ID, RECORDED_REMINDER_TYPES } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import type { ActionID, ActionResult, JsonObject, Listing, SubjectRef } from '@heynixie/kernel';
 import type { QuestionID, SendID } from '@heynixie/kernel/test-utils';
@@ -178,14 +178,14 @@ const INPUTS: Readonly<Record<string, unknown>> = {
 
 const NUDGE = threads.messages.type({
   value: z.object({ atMs: field.time(), about: field.outsideText(), photo: field.file() }),
-  pickShownAs: () => 'reminder',
-  formatWords: (shown) => `It is ${String(shown.atMs)}. Remember: ${shown.about}`,
+  pickShownAs: () => 'trigger',
+  formatWords: (shown) => `It is ${String(shown.atMs)}. Look after: ${shown.about}`,
 });
 
 const DUE = threads.messages.type({
   value: z.object({ note: field.modelText() }),
-  pickShownAs: () => 'reminder',
-  formatWords: (shown) => `Reminder: ${shown.note}`,
+  pickShownAs: () => 'trigger',
+  formatWords: (shown) => `Note: ${shown.note}`,
 });
 
 const FACTS = threads.messages.type({
@@ -271,14 +271,16 @@ const MESSAGES: Readonly<Record<string, Message>> = {
       wokenBy: buildMessage({ declaredBy: text, value: { text: 'Hi' }, from: FROM_USER }),
     },
   },
-  'messages past the limit, after a reminder': {
+
+  // A post that an older release stored still counts as a timer.
+  'messages past the limit, after a timer of an older release': {
     ...REPORTED,
     pastLimit: {
       count: 3,
       canReplyWake: true,
       wokenBy: buildMessage({
-        declaredBy: NUDGE,
-        value: { atMs: AT_MS, about: 'the peas', photo: 'file-1' },
+        declaredBy: RECORDED_REMINDER_TYPES.get('reminders.due') ?? null,
+        value: { name: 'Peas', note: 'Net the peas', setFor: 'Monday at 07:00', late: null },
       }),
     },
   },
