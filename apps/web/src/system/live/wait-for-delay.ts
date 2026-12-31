@@ -12,16 +12,16 @@ export async function waitForDelay(
 
   const waited = Promise.withResolvers<void>();
 
-  const stop = startTimer(() => {
-    signal.removeEventListener('abort', cancel);
-    waited.resolve();
-  }, milliseconds);
-
   const cancel = (): void => {
     stop();
 
     waited.resolve();
   };
+
+  const stop = startTimer(() => {
+    signal.removeEventListener('abort', cancel);
+    waited.resolve();
+  }, milliseconds);
 
   signal.addEventListener('abort', cancel, { once: true });
 

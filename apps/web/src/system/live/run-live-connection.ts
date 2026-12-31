@@ -173,10 +173,13 @@ function startConnectionWatch(options: LiveConnectionOptions): ConnectionWatch {
 
       update();
     },
-    waitForChange: () =>
-      new Promise((resolve) => {
-        state.onChange = resolve;
-      }),
+    waitForChange: () => {
+      const changed = Promise.withResolvers<void>();
+
+      state.onChange = changed.resolve;
+
+      return changed.promise;
+    },
     startAttempt: () => {
       const controller = new AbortController();
 
