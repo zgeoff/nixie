@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.212.0](https://github.com/zgeoff/nixie/compare/v0.211.0...v0.212.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **contract:** remove the operations.download call ([#3088](https://github.com/zgeoff/nixie/issues/3088))
+
+### Features
+
+* **contract:** remove the operations.download call ([#3088](https://github.com/zgeoff/nixie/issues/3088)) ([ca6f471](https://github.com/zgeoff/nixie/commit/ca6f4717f4e28a3a55e415fafeb9dbfa9c983760))
+* **kernel:** let a feature report that a send is still working ([#3090](https://github.com/zgeoff/nixie/issues/3090)) ([10b11f2](https://github.com/zgeoff/nixie/commit/10b11f2f8a04fed418a0d8f09933b446d1a753d8))
+* tell no agent when you forget a note, moment or message ([#3089](https://github.com/zgeoff/nixie/issues/3089)) ([03a93cf](https://github.com/zgeoff/nixie/commit/03a93cfa81d78e8ed2c27eadb323f1c03aa6febb))
+
 ## [0.211.0](https://github.com/zgeoff/nixie/compare/v0.210.1...v0.211.0) (2026-12-31)
 
 
