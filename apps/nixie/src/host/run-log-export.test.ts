@@ -558,6 +558,7 @@ test('it exports a forgotten message as a gap and keeps the separate transcript'
 
   expect(delivered).toMatchObject([
     {
+      subject_id: posted.value.messageID,
       payload: null,
       payload_status: 'erased',
       erased_at: expect.any(String),
