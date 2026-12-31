@@ -7,7 +7,9 @@
 ## Decision
 
 A release may change the paths and methods that a saved key is used for, without asking the user,
-when the host stays the same. A new host still needs the user's approval.
+when the host stays the same and nixie sends the key there the same way, such as in the same header.
+A new host still needs the user's approval. A release never moves a saved key to another way of
+sending it, such as from a header to the URL.
 
 ## Why
 

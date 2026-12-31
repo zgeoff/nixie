@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { isBoundSite } from '../binding/is-bound-site.ts';
 import { listBindings } from '../binding/list-bindings.ts';
 import type { Binding, Placement, Sites } from '../types.ts';
 
@@ -12,7 +13,7 @@ export function isReleaseMatch(release: Sites, own: Sites): boolean {
   const unpaired = [...listBindings(release)];
   const kept = listBindings(own);
 
-  if (unpaired.length !== kept.length) {
+  if (unpaired.length !== kept.length || hasHostWithTwoPlacements(kept)) {
     return false;
   }
 
@@ -27,6 +28,27 @@ export function isReleaseMatch(release: Sites, own: Sites): boolean {
 
     return true;
   });
+}
+
+// A request goes by the first binding that allows it, so on a host with two placements a release that
+// reorders the bindings or moves a path between them would move the secret to the other placement.
+function hasHostWithTwoPlacements(bindings: readonly Binding[]): boolean {
+  return bindings.some((one) =>
+    bindings.some(
+      (other) => !isDeepStrictEqual(one.placement, other.placement) && hasSharedHost(one, other),
+    ),
+  );
+}
+
+function hasSharedHost(one: Binding, other: Binding): boolean {
+  const otherSuffixes = other.hostSuffixes ?? [];
+
+  return (
+    one.origins.some((origin) => isBoundSite(other, new URL(origin))) ||
+    (one.hostSuffixes ?? []).some((suffix) =>
+      otherSuffixes.some((entry) => entry.endsWith(suffix) || suffix.endsWith(entry)),
+    )
+  );
 }
 
 function isPartner(release: Binding, own: Binding): boolean {

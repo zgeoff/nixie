@@ -23,12 +23,25 @@ export function pickBinding(sites: Sites, request: OutgoingRequest): PickedBindi
     refusals.push(refusal);
   }
 
+  // The sites are the cause only when none reaches the address, and a binding that did reach it would
+  // allow the request.
   const isOutsideSites =
-    bindings.length > 0 && bindings.every((binding) => findReachRefusal(binding, request) !== null);
+    bindings.every((binding) => findReachRefusal(binding, request) !== null) &&
+    bindings.some((binding) => findBindingRefusal(toReaching(binding, request), request) === null);
 
   return {
     kind: 'refused',
     why: refusals[0] ?? 'the bound fetch refused a secret that is only ever typed into a page',
     ...(isOutsideSites ? { code: 'OUTSIDE_SITES' } : {}),
+  };
+}
+
+// The binding as it would be if its sites reached the address, with every method that sites can name.
+function toReaching(binding: Binding, request: OutgoingRequest): Binding {
+  return {
+    ...binding,
+    origins: [request.url.origin],
+    paths: ['/'],
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
   };
 }

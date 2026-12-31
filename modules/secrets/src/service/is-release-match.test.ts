@@ -186,6 +186,100 @@ test.each<{ name: string; release: Sites; own: Sites; isMatch: boolean }>([
     ],
     isMatch: false,
   },
+  {
+    name: 'two placements on one origin',
+    release: [
+      {
+        origins: ['https://seeds.test'],
+        paths: ['/b'],
+        methods: ['GET'],
+        placement: { kind: 'header', header: 'x-seed-key' },
+      },
+      {
+        origins: ['https://seeds.test'],
+        paths: ['/a'],
+        methods: ['GET'],
+        placement: { kind: 'query', name: 'key' },
+      },
+    ],
+    own: [
+      {
+        origins: ['https://seeds.test'],
+        paths: ['/a'],
+        methods: ['GET'],
+        placement: { kind: 'header', header: 'x-seed-key' },
+      },
+      {
+        origins: ['https://seeds.test'],
+        paths: ['/b'],
+        methods: ['GET'],
+        placement: { kind: 'query', name: 'key' },
+      },
+    ],
+    isMatch: false,
+  },
+  {
+    name: 'a suffix that covers an origin with another placement',
+    release: [
+      {
+        origins: [],
+        hostSuffixes: ['.seeds.test'],
+        methods: ['GET'],
+        placement: { kind: 'header', header: 'x-seed-key' },
+      },
+      {
+        origins: ['https://files.seeds.test'],
+        methods: ['GET'],
+        placement: { kind: 'query', name: 'key' },
+      },
+    ],
+    own: [
+      {
+        origins: [],
+        hostSuffixes: ['.seeds.test'],
+        methods: ['GET'],
+        placement: { kind: 'header', header: 'x-seed-key' },
+      },
+      {
+        origins: ['https://files.seeds.test'],
+        methods: ['GET'],
+        placement: { kind: 'query', name: 'key' },
+      },
+    ],
+    isMatch: false,
+  },
+  {
+    name: 'a suffix under another suffix with another placement',
+    release: [
+      {
+        origins: [],
+        hostSuffixes: ['.seeds.test'],
+        methods: ['GET'],
+        placement: { kind: 'header', header: 'x-seed-key' },
+      },
+      {
+        origins: [],
+        hostSuffixes: ['.files.seeds.test'],
+        methods: ['GET'],
+        placement: { kind: 'query', name: 'key' },
+      },
+    ],
+    own: [
+      {
+        origins: [],
+        hostSuffixes: ['.seeds.test'],
+        methods: ['GET'],
+        placement: { kind: 'header', header: 'x-seed-key' },
+      },
+      {
+        origins: [],
+        hostSuffixes: ['.files.seeds.test'],
+        methods: ['GET'],
+        placement: { kind: 'query', name: 'key' },
+      },
+    ],
+    isMatch: false,
+  },
 ])('it answers $isMatch for $name', (row) => {
   expect(isReleaseMatch(row.release, row.own)).toBe(row.isMatch);
 });

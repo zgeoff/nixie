@@ -138,6 +138,27 @@ test('it keeps a key from the host of another entry in the release', async () =>
   ).rejects.toBeInstanceOf(SecretRefusedError);
 });
 
+test('it keeps a key’s own paths when two release entries name its host', async () => {
+  const ctx = await setupTest();
+
+  const sites: Binding = {
+    origins: ['https://seeds.test'],
+    paths: ['/bulbs'],
+    methods: ['GET'],
+    placement: { kind: 'header', header: 'authorization' },
+  };
+
+  const kept = await ctx.host.host.writePorts((wired) =>
+    ctx.keys.put({ wired }, { value: 'token-turnip-1', label: 'seeds', sites }),
+  );
+
+  const next = await ctx.restart([{ ...sites, paths: ['/seeds'] }, sites]);
+
+  await next.web.fetch('https://seeds.test/bulbs', { secret: next.keys.seal(kept.ref) });
+
+  expect(ctx.sent.map((request) => request.url)).toStrictEqual(['https://seeds.test/bulbs']);
+});
+
 test('it lists the sites that a kept key goes by in the release', async () => {
   const ctx = await setupTest();
 
@@ -155,7 +176,20 @@ test('it lists the sites that a kept key goes by in the release', async () => {
   const next = await ctx.restart([{ ...sites, paths: ['/v2'] }]);
   const list = await next.host.host.readPorts((wired) => next.keys.list({ wired }));
 
-  expect(list.kept.map((secret) => secret.sites)).toStrictEqual([{ ...sites, paths: ['/v2'] }]);
+  expect(list).toStrictEqual({
+    kept: [
+      {
+        ref: expect.any(String),
+        label: 'seeds',
+        sites: { ...sites, paths: ['/v2'] },
+        isEnded: false,
+        isTooShortToScrub: false,
+        fingerprint: expect.any(String),
+        keyID: null,
+      },
+    ],
+    removed: [],
+  });
 });
 
 test('it refuses a put without widened access that moves a key to a wider release entry', async () => {

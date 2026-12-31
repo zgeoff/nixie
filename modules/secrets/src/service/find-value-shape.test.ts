@@ -18,7 +18,11 @@ test('it finds the noun and the parts of a secret’s own sites before those of 
     },
   );
 
-  expect(shape).toMatchObject({ noun: 'gate pass', parts: { serial: { hide: 'as-text' } } });
+  expect<unknown>(shape).toStrictEqual({
+    kind: 'typed',
+    noun: 'gate pass',
+    parts: { serial: { hide: 'as-text' } },
+  });
 });
 
 test('it finds the parts of its feature’s sites for a secret with none of its own', () => {
