@@ -7,8 +7,8 @@ import { z } from 'zod';
 import { collectDataKeys } from './collect-data-keys.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
 import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_MARK, STORY_START_MS } from './constants.ts';
+import { PLACES_STORY } from './places-story.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
-import { REMINDERS_STORY } from './reminders-story.ts';
 import type { StoryPart } from './types.ts';
 import { WARM_STORY_PARTS } from './warm-story-parts.ts';
 import { writeSavedStore } from './write-saved-store.ts';
@@ -58,13 +58,13 @@ test("it acts a read that a part added with an ID the store gave, after the part
         input: { noteID: z.object({ noteID: z.string() }).parse(written).noteID },
       });
     },
-    reads: [{ operation: 'reminders.list', input: {} }],
+    reads: [{ operation: 'places.list', input: {} }],
   };
 
   const story = await writeStory(ctx.story, part, new Map());
 
   expect(story.saved.reads).toStrictEqual([
-    { operation: 'reminders.list', input: {}, output: { reminders: [], next: null } },
+    { operation: 'places.list', input: {}, output: { places: [], nextAfter: null, total: 0 } },
     {
       operation: 'notebook.read',
       input: { noteID: expect.any(String) },
@@ -84,7 +84,7 @@ test('it fails when a part restarts nixie before the model gave an answer it que
   const written = writeStory(
     ctx.story,
     {
-      ...REMINDERS_STORY,
+      ...PLACES_STORY,
       write: async (nixie) => {
         nixie.queueAnswers({ text: 'Sow the kale in May.' });
 
@@ -95,7 +95,7 @@ test('it fails when a part restarts nixie before the model gave an answer it que
   );
 
   await expect(written).rejects.toThrow(
-    'the reminders part went wrong: the model was asked 0 times and had 1 answers, of which 1 are left',
+    'the places part went wrong: the model was asked 0 times and had 1 answers, of which 1 are left',
   );
 });
 
@@ -105,7 +105,7 @@ test('it restores a backup as often as a part asks', async () => {
   const story = await writeStory(
     ctx.story,
     {
-      ...REMINDERS_STORY,
+      ...PLACES_STORY,
       write: async (nixie) => {
         await nixie.restoreBackup();
         await nixie.restoreBackup();
@@ -126,7 +126,7 @@ test('it fails when a part queues an answer that the model is never asked for', 
   const written = writeStory(
     ctx.story,
     {
-      ...REMINDERS_STORY,
+      ...PLACES_STORY,
       write: (nixie) => {
         nixie.queueAnswers({ text: 'Sow the kale in May.' });
 
@@ -137,6 +137,6 @@ test('it fails when a part queues an answer that the model is never asked for', 
   );
 
   await expect(written).rejects.toThrow(
-    'the reminders part went wrong: the model was asked 0 times and had 1 answers, of which 1 are left',
+    'the places part went wrong: the model was asked 0 times and had 1 answers, of which 1 are left',
   );
 });

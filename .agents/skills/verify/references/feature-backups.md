@@ -16,8 +16,8 @@ mentions backups only when the user forgets something or locks a secret.
 ## How a user reaches it
 
 - Run `nixie backup` and `nixie restore` on the host. The actions below run them for you.
-- Press "Forget" on a message, a memory, a note, a file, a reminder, a skill or a rule, read the
-  confirmation, and press "Forget for good".
+- Press "Forget" on a message, a memory, a note, a file, a skill or a rule, read the confirmation,
+  and press "Forget for good".
 
 ## How to drive it
 

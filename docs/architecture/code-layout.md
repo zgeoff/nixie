@@ -64,10 +64,9 @@ inside a sandbox.
 | `modules/models`             | feature      | the providers the user connects, and the models for agents and small requests                                                                                          |                                                |
 | `modules/moments`            | feature      | the stretches of a conversation that the assistant keeps under a title, with a note and reflections                                                                    |                                                |
 | `modules/notebook`           | feature      | the assistant's notebook: notes, checklists, versions, links and forgetting                                                                                            |                                                |
-| `modules/notifications`      | feature      | notifications that send waiting cards' questions, reminder names and assistant messages to each browser where the user has turned on notices                           | `./test-utils`                                 |
+| `modules/notifications`      | feature      | notifications that send waiting cards' questions and assistant messages to each browser where the user has turned on notices                                           | `./test-utils`                                 |
 | `modules/places`             | feature      | the sites, addresses and numbers you know or block, and the lists of them that rules name                                                                              |                                                |
 | `modules/recordings`         | feature      | questions about a recording: a second model listens to the file and answers, with the user's key                                                                       |                                                |
-| `modules/reminders`          | feature      | reminders, which use a timer and deliver to a conversation                                                                                                             |                                                |
 | `modules/rules`              | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                                                               |                                                |
 | `modules/screens`            | feature      | the wall screens: what each one shows, the widgets the assistant writes for them with their files and revisions, and the taps that come back                           | `./test-utils`                                 |
 | `modules/script-surface`     | feature      | scripts that a model writes against nixie's operations, and the tool set that starts, reads and stops one                                                              |                                                |
@@ -234,11 +233,10 @@ Run each check from the repo root. CI runs every one of them on each pull reques
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
 - a string that is another package's operation, event kind or subject type, such as
-  `'reminders.reminder'`, or the start of its event kinds, such as `'reminders.'`, in product code
-  whose `package.json` doesn't list that package under `dependencies`. The rule,
-  `nixie/declared-names`, reads the names from the code of the packages under `modules/`. A name
-  inside a longer text passes, and so does a feature's bare name, such as `'reminders'`, so check
-  for that in review.
+  `'notebook.note'`, or the start of its event kinds, such as `'notebook.'`, in product code whose
+  `package.json` doesn't list that package under `dependencies`. The rule, `nixie/declared-names`,
+  reads the names from the code of the packages under `modules/`. A name inside a longer text
+  passes, and so does a feature's bare name, such as `'notebook'`, so check for that in review.
 
 The web client is one package, so for `nixie/declared-names` each folder under
 `apps/web/src/features/` stands for the package of the same name under `modules/`, and takes its

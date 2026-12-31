@@ -12,7 +12,7 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
 
   const readContext = makeMemoryContext({
     canRecall: true,
-    relatedAfter: ['reminders.set'],
+    relatedAfter: ['triggers.set'],
     nowMs: () => ctx.clock.now(),
     newID: () => 'fresh',
     ownerName: 'Robin',
@@ -316,7 +316,7 @@ test('it brings an item that bears on what a step changed, and only once', async
 
   const query = {
     text: '',
-    changed: [{ operation: 'reminders.set', text: 'Water the balcony ferns' }],
+    changed: [{ operation: 'triggers.set', text: 'Water the balcony ferns' }],
   };
 
   const related = await ctx.readContext([], query);

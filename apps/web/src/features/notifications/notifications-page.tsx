@@ -17,8 +17,8 @@ export function NotificationsPage(): ReactNode {
       <h1 className={pageStyles.heading}>Notices</h1>
       <p>
         When something waits for you and no client shows nixie, nixie sends this browser a notice
-        with its question. Tap it to open the approvals. Due reminders and messages send notices
-        too. A locked screen shows the words, unless your device hides them.
+        with its question. Tap it to open the approvals. Messages send notices too. A locked screen
+        shows the words, unless your device hides them.
       </p>
       <Link className={pageStyles.link} to="/permissions">
         Change device permissions

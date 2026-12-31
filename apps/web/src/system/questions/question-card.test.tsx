@@ -221,7 +221,7 @@ function setupTest() {
     readAnswers: () =>
       stub.calls.filter((call) => call.operation === 'kernel.answer').map((call) => call.input),
 
-    // a card that folds, of a reminder for one time, in a nixie set to the zone
+    // a card that folds, of a trigger for one time, in a nixie set to the zone
     startTimeCard: (atMs: number, zone: string) => {
       stub.updateValue('kernel.result', {
         result: null,
@@ -233,7 +233,7 @@ function setupTest() {
         description: {
           kind: 'drawn',
           value: {
-            sentence: 'Set the reminder Kiln',
+            sentence: 'Set the trigger Kiln',
             fields: [
               {
                 label: 'When',
@@ -1187,8 +1187,8 @@ test('it still shows the time you picked after you fold the card and open it aga
 
   fireEvent.change(picker, { target: { value: '2031-05-10T18:30' } });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Set the reminder Kiln' }));
-  await ctx.user.click(rendered.getByRole('button', { name: 'Set the reminder Kiln' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Set the trigger Kiln' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Set the trigger Kiln' }));
 
   const reopened = await rendered.findByLabelText('When, on the clock of Asia/Tokyo');
 

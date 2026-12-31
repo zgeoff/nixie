@@ -1,5 +1,4 @@
 import type { z } from 'zod';
-import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
 import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
@@ -13,7 +12,6 @@ import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildRecordingReplies } from './build-recording-replies.ts';
-import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildRingReplies } from './build-ring-replies.ts';
 import { buildServerToolReplies } from './build-server-tool-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
@@ -25,7 +23,6 @@ import type { ScriptedReply } from './types.ts';
 // Queue the calls and text for one scripted model turn.
 export function buildScriptedReplies(
   reply: z.output<typeof controlRoutes.addReply.input>,
-  clock: Pick<WaitClock, 'nowMs'>,
 ): ScriptedReply[] {
   const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
 
@@ -52,7 +49,6 @@ export function buildScriptedReplies(
 
   const replies = addToolSearches(named, [
     ...memory,
-    ...buildReminderReplies(reply, clock),
     ...ruleCondition,
     ...ruleWrite,
     ...places,

@@ -79,8 +79,6 @@ export interface NixieAssistantNeeds {
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
   readonly onRetireAgent: WiredPort<[agentID: string], void>;
 
-  readonly notifyDue: (wired: WiredTx, name: string, threadID: string) => Promise<unknown>;
-
   // How the host of the model's sandbox is. While it isn't ready, each turn waits for it.
   readonly readSandboxHost: () => SandboxHost;
   readonly log: Log;

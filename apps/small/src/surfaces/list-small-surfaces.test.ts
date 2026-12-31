@@ -7,9 +7,13 @@ import { listSmallSurfaces } from './list-small-surfaces.ts';
 
 function setupTest() {
   return {
-    look: 'return nixie.reminders.list({})',
-    set: "return nixie.reminders.set({ name: 'Ferns', note: 'Water them', when: { at: '2031-03-03T09:30:00' } })",
-    menu: buildMenuSurface({ operation: 'reminders.list', toolName: 'reminders_list', input: {} }),
+    look: 'return nixie.triggers.list({})',
+    set: "return nixie.triggers.set({ note: 'Water the ferns', when: { on: 'time.at', match: { at: '2031-03-03T09:30:00' } } })",
+    menu: buildMenuSurface({
+      operation: 'threads.list-waits',
+      toolName: 'triggers_list',
+      input: {},
+    }),
     regular: createToolSurface(),
 
     // What the regular tools say, and what execute says of each function. A tool and its function have
@@ -48,25 +52,32 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
   small.script(
     {
       toolUses: [
-        { name: 'reminders_list', input: {} },
+        { name: 'triggers_list', input: {} },
         { name: 'execute', input: { code: ctx.look } },
         { name: 'tool_search', input: { query: 'run a script, stop it, read its result' } },
+      ],
+    },
+    {
+      toolUses: [
         {
-          name: 'reminders_set',
-          input: { name: 'Ferns', note: 'Water them', when: { at: '2031-03-03T09:30:00' } },
+          name: 'triggers_set',
+          input: {
+            note: 'Water the ferns',
+            when: { on: 'time.at', match: { at: '2031-03-03T09:30:00' } },
+          },
         },
       ],
     },
     { text: 'I asked you.' },
   );
 
-  await small.tell('Remind me of the ferns.');
+  await small.tell('Come back about the ferns.');
 
   const [listed, unknown, found, asked] = small.readResults();
 
   small.script({ text: 'It is set.' });
 
-  await small.approve('Set a reminder');
+  await small.approve('Wait for something to happen');
 
   expect({
     tools: small.readTools().map((tool) => tool.name),
@@ -74,25 +85,22 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
     unknown,
     isScriptFound: /execute|scripts/u.test(found ?? ''),
     asked,
-    isSet: small.readWords().includes('Ferns'),
+    isSet: small.readWords().includes('ferns'),
   }).toStrictEqual({
     tools: [
       'conversation_forget',
       'parcels_redirect',
       'parcels_track',
       'proposals_withdraw',
-      'reminders_cancel',
-      'reminders_edit',
-      'reminders_list',
-      'reminders_set',
-      'reminders_skip',
-      'reminders_snooze',
       'results_read',
+      'time_now',
       'triggers_list',
+      'triggers_postpone',
+      'triggers_skip',
       'triggers_stop',
       'tool_search',
     ],
-    listed: '{"reminders":[],"next":null}',
+    listed: '[]',
     unknown: 'You have no tool named execute. Search for one with tool_search.',
     isScriptFound: false,
     asked: expect.stringContaining('approval as `'),
@@ -108,14 +116,14 @@ test('it gives a model execute alone, which runs, reads and stops a script', asy
   small.script(
     {
       toolUses: [
-        { name: 'reminders_list', input: {} },
+        { name: 'triggers_list', input: {} },
         { name: 'execute', input: { code: ctx.set } },
       ],
     },
     { text: 'I asked you.' },
   );
 
-  await small.tell('Remind me of the ferns.');
+  await small.tell('Come back about the ferns.');
 
   const tools = small.readTools().map((tool) => tool.name);
   const [refused] = small.readResults();
@@ -143,7 +151,7 @@ test('it gives a model execute alone, which runs, reads and stops a script', asy
     isStopped: small.readWords().includes('stopped'),
   }).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
-    refused: 'You have no tool named reminders_list. Call it from a script, with execute.',
+    refused: 'You have no tool named triggers_list. Call it from a script, with execute.',
     read: expect.stringContaining('"state":"waits"'),
     asked: expect.stringContaining('approval as `'),
     isStopped: true,
@@ -161,7 +169,7 @@ test('it gives a model both, and the search of the regular tools finds none of e
   small.script(
     {
       toolUses: [
-        { name: 'reminders_list', input: {} },
+        { name: 'triggers_list', input: {} },
         { name: 'execute', input: { code: ctx.look } },
         { name: 'tool_search', input: { query: 'run a script, stop it, read its result' } },
         { name: 'garden_rake', input: {} },
@@ -170,7 +178,7 @@ test('it gives a model both, and the search of the regular tools finds none of e
     { text: 'Nothing yet.' },
   );
 
-  await small.tell('What are my reminders?');
+  await small.tell('What are my triggers?');
 
   const [listed, ran, found, unknown] = small.readResults();
 
@@ -186,22 +194,19 @@ test('it gives a model both, and the search of the regular tools finds none of e
       'parcels_redirect',
       'parcels_track',
       'proposals_withdraw',
-      'reminders_cancel',
-      'reminders_edit',
-      'reminders_list',
-      'reminders_set',
-      'reminders_skip',
-      'reminders_snooze',
       'results_read',
+      'time_now',
       'triggers_list',
+      'triggers_postpone',
+      'triggers_skip',
       'triggers_stop',
       'tool_search',
       'execute',
       'execute_result',
       'execute_stop',
     ],
-    listed: '{"reminders":[],"next":null}',
-    ran: expect.stringContaining('"operation":"reminders.list","became":"done"'),
+    listed: '[]',
+    ran: expect.stringContaining('"operation":"threads.list-waits","became":"done"'),
     isScriptFound: false,
     unknown: 'You have no tool named garden_rake. Search for one with tool_search.',
   });
@@ -217,7 +222,7 @@ test('it shows in execute every regular tool, each with the same description', a
 
   small.script({ text: 'Nothing yet.' });
 
-  await small.tell('What are my reminders?');
+  await small.tell('What are my triggers?');
 
   const shown = ctx.readDescriptions(small.readTools());
 
@@ -235,7 +240,7 @@ test('it takes a third surface beside the two, and changes neither', async () =>
 
   small.script({ toolUses: [{ name: 'menu_pick', input: { number: 0 } }] }, { text: 'None.' });
 
-  await small.tell('What are my reminders?');
+  await small.tell('What are my triggers?');
 
   const tools = small.readTools();
 
@@ -249,14 +254,11 @@ test('it takes a third surface beside the two, and changes neither', async () =>
       'parcels_redirect',
       'parcels_track',
       'proposals_withdraw',
-      'reminders_cancel',
-      'reminders_edit',
-      'reminders_list',
-      'reminders_set',
-      'reminders_skip',
-      'reminders_snooze',
       'results_read',
+      'time_now',
       'triggers_list',
+      'triggers_postpone',
+      'triggers_skip',
       'triggers_stop',
       'tool_search',
       'execute',
@@ -265,7 +267,7 @@ test('it takes a third surface beside the two, and changes neither', async () =>
       'menu_pick',
     ],
     isExecuteShown: false,
-    results: ['{"reminders":[],"next":null}'],
+    results: ['[]'],
   });
 });
 

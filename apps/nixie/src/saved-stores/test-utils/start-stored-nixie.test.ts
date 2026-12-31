@@ -78,13 +78,13 @@ test('it releases the writer lock when two operations share a tool name', async 
   await expect(
     ctx.start((features) =>
       features.map((feature) =>
-        feature.name === 'reminders'
+        feature.name === 'places'
           ? {
               ...feature,
               operations: Object.fromEntries(
                 Object.entries(feature.operations).map(([name, operation]) => [
                   name,
-                  { ...operation, toolName: 'reminders_list' },
+                  { ...operation, toolName: 'places_list' },
                 ]),
               ),
             }

@@ -169,23 +169,22 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         message: 'Pass it on.',
       });
     },
-    fireReminder: async (note: string) => {
+    fireTrigger: async (note: string) => {
       testHost.scripted.push({ text: 'Noted.' });
 
-      const set = await nixie.you.act('reminders.set', {
+      const set = await nixie.you.act('threads.wait', {
         note,
-        name: 'Key',
         threadID: CONVERSATION_THREAD_ID,
-        when: { at: testHost.clock.now() + 60_000 },
+        when: { on: 'time.at', match: { at: testHost.clock.now() + 60_000 } },
       });
 
-      invariant(set.kind === 'done', `the reminder ended ${set.kind}`);
+      invariant(set.kind === 'done', `the trigger ended ${set.kind}`);
 
       testHost.advanceClock(61_000);
     },
 
     // The newest message of the conversation from this kind of author, once the assistant answered it.
-    waitForAnswered: async (kind: 'agent' | 'reminder'): Promise<Source> => {
+    waitForAnswered: async (kind: 'agent' | 'feature'): Promise<Source> => {
       await waitFor(async () => {
         const read = await readThread(CONVERSATION_THREAD_ID);
 
@@ -409,12 +408,12 @@ test("it says that a fact from another agent's message is not from your own word
   expect(item).toMatchObject({ provenance: 'untrusted', sources: [{ source: message }] });
 });
 
-test("it says that a fact from a reminder's message is not from your own words, in a turn that you began", async () => {
+test("it says that a fact from a trigger's note is not from your own words, in a turn that you began", async () => {
   const ctx = await setupTest([]);
 
-  await ctx.fireReminder('The spare key is with Ola.');
+  await ctx.fireTrigger('The spare key is with Ola.');
 
-  const message = await ctx.waitForAnswered('reminder');
+  const message = await ctx.waitForAnswered('feature');
 
   await ctx.postAndOpen('Remember that.');
   await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);

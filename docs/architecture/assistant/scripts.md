@@ -1,10 +1,9 @@
 # Scripts
 
 The assistant can write a short program to do several things with nixie's tools. For example, it can
-read a list of appointments from a note, pick the ones that need a reminder and set each reminder.
-The assistant can leave that work to the script instead of asking the model what to do after each
-result. If a reminder needs approval, the script can wait for days without keeping a program
-running.
+read a list of appointments from a note, pick the ones that need a trigger and set each trigger. The
+assistant can leave that work to the script instead of asking the model what to do after each
+result. If a trigger needs approval, the script can wait for days without keeping a program running.
 
 ```mermaid
 flowchart TD
@@ -25,7 +24,7 @@ beginning.
 ## Why replay doesn't repeat the work
 
 Suppose the user adds an appointment to the note while the script waits for approval. If the script
-read the note again, it could set a reminder for a different appointment. On replay, the script gets
+read the note again, it could set a trigger for a different appointment. On replay, the script gets
 the original note back. Only a new call to read the note can reveal the edit.
 
 The server saves each answer before the program sees it and gives the answers back in the same
@@ -36,12 +35,12 @@ script used before, nixie stops the script.
 
 A crash can fall between a successful action and the script learning the result. The server
 recognises each call by the operation and how many times the script has called it. It can therefore
-look up the [action](../policy/actions.md) that set the second reminder before trying to set it
+look up the [action](../policy/actions.md) that set the second trigger before trying to set it
 again.
 
-Restoring a [backup](../platform/backups.md) breaks that guarantee. The copy might predate a
-reminder that the script has already set. nixie ends unfinished scripts from the copy and reports
-that some work may have happened.
+Restoring a [backup](../platform/backups.md) breaks that guarantee. The copy might predate a trigger
+that the script has already set. nixie ends unfinished scripts from the copy and reports that some
+work may have happened.
 
 ## Whose permission counts
 
@@ -56,8 +55,8 @@ server checks each call that comes back from the sandbox against the program. A 
 didn't name or a call out of sequence ends the script.
 
 Each action still goes through the user's [rules](../policy/rules.md). The user can approve one
-reminder and decline the next. Declining gives the program an answer it can handle. It doesn't undo
-the first reminder.
+trigger and decline the next. Declining gives the program an answer it can handle. It doesn't undo
+the first trigger.
 
 ## When the assistant hears back
 
@@ -81,5 +80,5 @@ answers.
 
 [Forgetting](../../decisions/0072-forget-is-narrow.md) the message or action that started the script
 leaves the program in place. The script keeps its own answers and report. For example, if the user
-forgets the appointment note while the script waits, it can still set reminders from the list it
-read earlier. To prevent further work, the user can stop the script.
+forgets the appointment note while the script waits, it can still set triggers from the list it read
+earlier. To prevent further work, the user can stop the script.

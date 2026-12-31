@@ -38,7 +38,7 @@ export async function startSmall(parts: SmallParts) {
   const hostCommands = host.capability(started.actors.host, started.built.capabilities.for('host'));
 
   const openForWork = async () => {
-    // A reminder can come to the conversation from here on, before you first write in it.
+    // A trigger can wake the conversation from here on, before you first write in it.
     await host.writePorts((wired) => started.built.openConversation(wired));
 
     return endRestoredSessions({

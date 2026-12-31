@@ -155,7 +155,7 @@ const earlierMessages = 10;
 const laterMessages = 50;
 
 // A moment holds what tasks and features sent too, which the read leaves out unless asked. It never
-// gives a message whose sentence its type composes, such as a reminder.
+// gives a message whose sentence its type composes, such as a trigger's.
 const SPEAKERS = ['user', 'assistant', 'others'] as const;
 
 // Reads forward from the moment's first message, and back from it, so a long silence on either side

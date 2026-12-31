@@ -35,11 +35,11 @@ test("it shows the last error in a failed task's message without the marks for t
   );
 });
 
-test('it shows a reminder as plain text, with its name and its time on lines of their own', () => {
+test("it shows a trigger's note as plain text, with its time and its words on lines of their own", () => {
   const stub = buildStubNixie({});
 
   const text =
-    'Reminder: Call the dentist about the **crown**.\nName: Dentist\nIt was set for Tue 9 Mar, 03:00, Lisbon.';
+    'It is Tue 9 Mar, 03:00, Lisbon.\nThe note on this trigger: Call the dentist about the **crown**.';
 
   const rendered = render(
     <MessageItem
@@ -47,7 +47,7 @@ test('it shows a reminder as plain text, with its name and its time on lines of 
       message={{
         messageID: 'msg-1',
         atMs: 1_800_000_000_000,
-        author: { kind: 'sender', sender: 'reminders' },
+        author: { kind: 'sender', sender: 'conversation' },
         state: 'present',
         text,
       }}
@@ -56,7 +56,7 @@ test('it shows a reminder as plain text, with its name and its time on lines of 
     { nixie: stub.nixie },
   );
 
-  expect(rendered.getByText(/^Reminder:/u).textContent).toBe(text);
+  expect(rendered.getByText(/^It is Tue/u).textContent).toBe(text);
 });
 
 test('it keeps an opening message with its author and links to its schedule and source thread', async () => {

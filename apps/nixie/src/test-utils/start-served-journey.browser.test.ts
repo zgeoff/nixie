@@ -1165,24 +1165,23 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    buildSearchTurn(['triggers_set', 'triggers_list']),
     () => ({
       blocks: [
         {
           type: 'tool_use',
           id: 'toolu_set',
-          name: 'reminders_set',
+          name: 'triggers_set',
           input: {
-            threadID: 'conversation',
-            name: 'Ferns',
             note: 'Water the ferns',
-            when: { at: '2026-12-17T12:00:00.000Z' },
+            when: { on: 'time.at', match: { at: '2026-12-17T12:00:00.000Z' } },
           },
         },
       ],
       stopReason: 'tool_use',
     }),
     () => ({
-      blocks: [{ type: 'tool_use', id: 'toolu_list', name: 'reminders_list', input: {} }],
+      blocks: [{ type: 'tool_use', id: 'toolu_list', name: 'triggers_list', input: {} }],
       stopReason: 'tool_use',
     }),
     () => ({ blocks: [{ type: 'text', text: 'The list waits.' }], stopReason: 'end_turn' }),
@@ -1197,20 +1196,23 @@ test('it runs a read that a rule asks about once you approve its card', async ()
 
   await laptop.act('rules.change', {
     kind: 'write',
-    body: { name: 'ask me', ruling: 'ask', effects: ['reminders.list'] },
+    body: { name: 'ask me', ruling: 'ask', effects: ['threads.list-waits'] },
   });
 
-  await laptop.act('conversation.post', { text: 'Remind me to water the ferns, then list it.' });
+  await laptop.act('conversation.post', {
+    text: 'Set a trigger to water the ferns, then list it.',
+  });
+
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
   await page.openCards();
-  await page.waitForText('List reminders');
+  await page.waitForText('List the triggers');
   await page.waitForSelector('button[name=approve]:enabled');
   await page.view.click('button[name=approve]');
   await page.waitForText('Approved. nixie ran it.');
 
   const told = await waitFor(() => {
-    const request = model.requests.at(3);
+    const request = model.requests.at(4);
 
     invariant(request !== undefined, 'the model has not heard of the approval');
 

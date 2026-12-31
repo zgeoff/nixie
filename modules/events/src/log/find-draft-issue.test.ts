@@ -38,7 +38,7 @@ test.each([
   ],
   [
     "another owner's subject",
-    { subject: { type: 'reminders.reminder', id: 'r-1' } },
+    { subject: { type: 'triggers.trigger', id: 'r-1' } },
     /a kind may name only its own owner's subjects/u,
   ],
   ['a subject type with no owner', { subject: { type: 'note', id: 'n-1' } }, /set subject.type/u],

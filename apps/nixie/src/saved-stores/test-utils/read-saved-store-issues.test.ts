@@ -7,8 +7,8 @@ import type { Feature, JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
 import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_MARK } from './constants.ts';
 import { listSavedStores } from './list-saved-stores.ts';
+import { PLACES_STORY } from './places-story.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
-import { REMINDERS_STORY } from './reminders-story.ts';
 import { writeSavedStore } from './write-saved-store.ts';
 import { writeStory } from './write-story.ts';
 
@@ -17,26 +17,26 @@ async function setupTest() {
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
 
-  const story = await writeStory(join(folder, 'story'), REMINDERS_STORY, new Map());
+  const story = await writeStory(join(folder, 'story'), PLACES_STORY, new Map());
 
   await writeSavedStore(join(folder, '0001'), [story]);
 
   return {
-    saved: join(folder, '0001', 'reminders'),
+    saved: join(folder, '0001', 'places'),
 
-    // A later release's reminders, whose projection reads the payload of reminders.set through this.
+    // A later release's places, whose projection reads the payload of places.added through this.
     changeReader:
       (read: (payload: JsonObject) => JsonObject) =>
       (features: readonly Feature[]): readonly Feature[] =>
         features.map((feature) =>
-          feature.name === 'reminders'
+          feature.name === 'places'
             ? {
                 ...feature,
                 projections: feature.projections.map((projection) => ({
                   ...projection,
                   version: projection.version + 1,
                   apply: (db, event) => {
-                    const data = event.kind === 'reminders.set' ? read(event.data) : event.data;
+                    const data = event.kind === 'places.added' ? read(event.data) : event.data;
 
                     return projection.apply(db, { ...event, data });
                   },
@@ -63,21 +63,21 @@ test('it finds nothing wrong with a store that the same code saved', async () =>
   expect(issues).toStrictEqual([]);
 });
 
-test('it opens a saved store whose reminder holds the old field name', async () => {
+test('it opens a saved store whose place holds the old field name', async () => {
   const ctx = await setupTest();
 
   const words = z.string().optional();
 
   const renamed = z
-    .looseObject({ words, note: words })
-    .refine((stored) => (stored.words ?? stored.note) !== undefined, { path: ['words'] });
+    .looseObject({ words, place: words })
+    .refine((stored) => (stored.words ?? stored.place) !== undefined, { path: ['words'] });
 
   const issues = await readSavedStoreIssues(
     ctx.saved,
     ctx.changeReader((payload) => {
-      const stored = parseStored('reminders.set', renamed, payload);
+      const stored = parseStored('places.added', renamed, payload);
 
-      return { ...payload, note: stored.words ?? stored.note ?? '' };
+      return { ...payload, place: stored.words ?? stored.place ?? '' };
     }),
   );
 
@@ -95,7 +95,7 @@ test.each([
   const issues = await readSavedStoreIssues(
     ctx.saved,
     ctx.changeReader((payload) => {
-      parseStored('reminders.set', changed, payload);
+      parseStored('places.added', changed, payload);
 
       return payload;
     }),
@@ -104,7 +104,7 @@ test.each([
   expect(issues).toStrictEqual([
     expect.stringMatching(
       new RegExp(
-        `^refused projection: reminders\\.\\w+ can't read event \\S+: reminders\\.set has no usable ${row.field}$`,
+        `^refused projection: places\\.\\w+ can't read event \\S+: places\\.added has no usable ${row.field}$`,
         'u',
       ),
     ),
@@ -118,14 +118,17 @@ test('it reports an answer that changed', async () => {
 
   const text = await readFile(reads, 'utf8');
 
-  await writeFile(reads, text.replaceAll('Order the seed potatoes', 'Order the onion sets'));
+  await writeFile(reads, text.replaceAll('The seed shop', 'The bulb shop'));
 
   const change =
-    'is "marrowfat-9417 Order the seed potatoes marrowfat-9417", and was "marrowfat-9417 Order the onion sets marrowfat-9417"';
+    'is "marrowfat-9417 The seed shop marrowfat-9417", and was "marrowfat-9417 The bulb shop marrowfat-9417"';
 
   const issues = await readSavedStoreIssues(ctx.saved);
 
-  expect(issues).toStrictEqual([`reminders.list {}: the answer.reminders[0].note ${change}`]);
+  expect(issues).toStrictEqual([
+    `places.list {}: the answer.places[0].name ${change}`,
+    `places.list {"covers":"www.seeds.example"}: the answer.places[0].name ${change}`,
+  ]);
 });
 
 test('it reports an index in memory that stopped on the store', async () => {
@@ -133,13 +136,13 @@ test('it reports an index in memory that stopped on the store', async () => {
 
   const issues = await readSavedStoreIssues(ctx.saved, (features) =>
     features.map((feature) =>
-      feature.name === 'reminders'
+      feature.name === 'places'
         ? {
             ...feature,
             inMemory: [
               {
                 name: 'words',
-                kinds: ['reminders.set'],
+                kinds: ['places.added'],
                 apply: () => {
                   throw new Error('the index is full');
                 },
@@ -163,14 +166,14 @@ test('it reports each line of the log that holds a text of the story', async () 
 
   const issues = await readSavedStoreIssues(ctx.saved, (features) =>
     features.map((feature) =>
-      feature.name === 'reminders'
+      feature.name === 'places'
         ? {
             ...feature,
             inMemory: [
               {
                 // The log names each index that stopped.
                 name: STORY_MARK,
-                kinds: ['reminders.set'],
+                kinds: ['places.added'],
                 apply: () => {
                   throw new Error('the index is full');
                 },

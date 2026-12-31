@@ -21,7 +21,6 @@ export { buildNotebookModule } from '../features/notebook/build-notebook-module.
 export { notificationsModule } from '../features/notifications/notifications-module.tsx';
 export { placesModule } from '../features/places/places-module.ts';
 export { recordingsModule } from '../features/recordings/recordings-module.ts';
-export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';
 export { screensModule } from '../features/screens/screens-module.tsx';
 export { skillsModule } from '../features/skills/skills-module.tsx';

@@ -41,10 +41,10 @@ export function createShopAccounts() {
         return buildShopPage(renderAccount(shown));
       }
 
-      if (url.pathname === '/reminder') {
+      if (url.pathname === '/details') {
         const password = passwords.get(shown);
 
-        return buildShopPage(renderReminder(password));
+        return buildShopPage(renderDetails(password));
       }
 
       if (form === undefined) {
@@ -75,7 +75,7 @@ function renderAccount(name: string): string {
 }
 
 // Repeats the password, so a check can see that no model reads one that nixie can open.
-function renderReminder(password: string | undefined): string {
+function renderDetails(password: string | undefined): string {
   return `<title>Your password</title>
 <p>Your password is ${Bun.escapeHTML(password ?? 'unknown')}</p>`;
 }

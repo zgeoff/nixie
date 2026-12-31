@@ -30,8 +30,6 @@ async function setupTest() {
     'kernel.activity',
     'notebook.find',
     'notebook.forget',
-    'reminders.forget',
-    'reminders.set',
   ]);
 
   return {
@@ -46,18 +44,6 @@ async function setupTest() {
         invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
         return ['conversation.forget', { messageID: posted.value.messageID }] as const;
-      },
-      reminder: async () => {
-        const set = await assistant.act('reminders.set', {
-          threadID: 'conversation',
-          name: 'Gate',
-          note: 'Oil the marigold gate',
-          when: { at: testHost.clock.now() + 3_600_000 },
-        });
-
-        invariant(set.kind === 'done', 'the reminder is set');
-
-        return ['reminders.forget', { reminderID: set.value.reminderID }] as const;
       },
       note: async () => {
         const written = await writeTestNote(testHost.nixie, {
@@ -171,13 +157,6 @@ test.each([
       fields: [{ label: 'Message', value: 'gone, or already forgotten' }],
     },
   ],
-  [
-    'reminder',
-    {
-      sentence: 'Forget a reminder',
-      fields: [{ label: 'Reminder', value: 'gone' }],
-    },
-  ],
   ['note', { sentence: 'Forget a note, for good', fields: [{ label: 'Note', value: 'gone' }] }],
 ] as const)(
   'it retains the activity for a %s you forget and records the forget',
@@ -223,13 +202,6 @@ test.each([
     {
       sentence: 'Forget this message',
       fields: [{ label: 'Message', value: 'gone, or already forgotten' }],
-    },
-  ],
-  [
-    'reminder',
-    {
-      sentence: 'Forget a reminder',
-      fields: [{ label: 'Reminder', value: 'gone' }],
     },
   ],
   ['note', { sentence: 'Forget a note, for good', fields: [{ label: 'Note', value: 'gone' }] }],

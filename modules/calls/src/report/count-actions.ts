@@ -1,6 +1,6 @@
 import type { EndedAction } from '@heynixie/kernel';
 
-// What the actions of a call came to, such as "2 reminders.set ended as done", for a report with no
+// What the actions of a call came to, such as "2 triggers.set ended as done", for a report with no
 // summary. It holds no word of theirs.
 export function countActions(
   actions: readonly Pick<EndedAction, 'operation' | 'state'>[],

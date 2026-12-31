@@ -45,9 +45,9 @@ test.each<[UnfinishedResult, string]>([
       kind: 'refused',
       actionID: 'a-1',
       refusal: { kind: 'delivered' },
-      sentence: 'The reminder was already delivered, so nothing changed.',
+      sentence: 'The trigger had already fired, so nothing changed.',
     },
-    'The reminder was already delivered, so nothing changed.',
+    'The trigger had already fired, so nothing changed.',
   ],
   [
     { kind: 'refused', actionID: 'a-1', refusal: { message: 'the pot is full' } },

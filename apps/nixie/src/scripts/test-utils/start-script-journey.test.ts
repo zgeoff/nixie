@@ -422,9 +422,9 @@ test('it reads a time in the zone that the script started in, after nixie moves 
         {
           name: 'execute',
           input: {
-            code: `await nixie.reminders.set({ threadID: 'conversation', name: 'Peas', note: 'Sow', when: { at: '2027-01-06T09:00' } });
+            code: `await nixie.triggers.set({ note: 'Sow', when: { on: 'time.at', match: { at: '2027-01-06T09:00' } } });
               await nixie.notebook.write({ title: 'Peas', body: 'Sow peas in March.' });
-              await nixie.reminders.set({ threadID: 'conversation', name: 'Peas', note: 'Water', when: { at: '2027-01-06T09:00' } });`,
+              await nixie.triggers.set({ note: 'Water', when: { on: 'time.at', match: { at: '2027-01-06T09:00' } } });`,
           },
         },
       ],
@@ -434,20 +434,18 @@ test('it reads a time in the zone that the script started in, after nixie moves 
   ]);
 
   await ctx.writeRule('ask', 'notebook.write');
-  await ctx.act('conversation.post', { text: 'Remind me to sow and to water.' });
+  await ctx.act('conversation.post', { text: 'Come back to sow and to water.' });
   await ctx.waitForReply('I asked you.');
   await ctx.restart('Europe/Lisbon');
   await ctx.answer('approve');
   await ctx.waitForReply('Both are set.');
 
-  const reminders = await ctx.act('reminders.list', {});
+  const triggers = await ctx.act('threads.list-waits', {});
 
-  expect(reminders).toMatchObject({
-    reminders: [
-      { note: 'Water', nextAtMs: Date.parse('2027-01-05T22:00:00Z') },
-      { note: 'Sow', nextAtMs: Date.parse('2027-01-05T22:00:00Z') },
-    ],
-  });
+  expect(triggers).toMatchObject([
+    { note: 'Sow', nextAt: Date.parse('2027-01-05T22:00:00Z') },
+    { note: 'Water', nextAt: Date.parse('2027-01-05T22:00:00Z') },
+  ]);
 });
 
 test('it shows the model a picture that a script asks to show, with its result', async () => {

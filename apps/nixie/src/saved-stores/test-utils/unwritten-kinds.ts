@@ -12,6 +12,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'code.run-imported': OLDER_STORES,
   'conversation.history-imported': OLDER_STORES,
   'conversation.history-referenced': OLDER_STORES,
+  'conversation.legacy-threads-converted': OLDER_STORES,
   'conversation.schedule-held':
     'only a schedule whose agent is unavailable when it comes due writes it, and retiring an agent cancels its schedules',
   'files.opened': OLDER_STORES,
@@ -43,9 +44,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'the push service in the story accepts each message at once, so no retry falls in quiet hours',
   'notifications.turned-off':
     'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
-  'reminders.destination-imported': OLDER_STORES,
-  'reminders.held':
-    'only a reminder whose thread is unavailable when it comes due writes it, and no operation removes a thread',
   'rules.rule-archived': OLDER_STORES,
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',

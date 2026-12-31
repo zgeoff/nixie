@@ -52,7 +52,7 @@ A [thread](assistant/threads.md) holds messages and unfinished work. The convers
 server wakes the thread. The assistant can report the news in the conversation and the user can get
 a [notice](connections/notifications.md) while the browser is closed.
 
-For a check every Friday morning, the user can set a reminder in the same thread or schedule a fresh
+For a check every Friday morning, the user can set a trigger in the same thread or schedule a fresh
 thread each week. The server keeps the [schedule](assistant/times.md) and decides when the next
 Friday morning falls if the user travels.
 

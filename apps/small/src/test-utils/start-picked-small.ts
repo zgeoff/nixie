@@ -123,7 +123,7 @@ export async function startPickedSmall(picked: PickedSmall) {
       'conversation.post',
       'kernel.answer',
       'kernel.questions',
-      'reminders.list',
+      'threads.list-waits',
     ]);
 
     const listQuestions = async () => {
@@ -158,10 +158,10 @@ export async function startPickedSmall(picked: PickedSmall) {
           one.description.kind === 'drawn' ? one.description.value.sentence : one.description.kind,
         );
       },
-      listReminders: async () => {
-        const read = await you.actByName('reminders.list', {});
+      listTriggers: async () => {
+        const read = await you.actByName('threads.list-waits', {});
 
-        invariant(read.kind === 'done', `the reminders read ended ${read.kind}`);
+        invariant(read.kind === 'done', `the triggers read ended ${read.kind}`);
 
         return read.value;
       },

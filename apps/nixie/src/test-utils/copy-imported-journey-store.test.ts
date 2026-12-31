@@ -512,7 +512,7 @@ test('it attributes an imported lapse to the system actor at the item end time',
 });
 
 test('it rebuilds imported history and lets the model recall and retire memory without repeating messages after restart', async () => {
-  // The reminders have come due, and the imported schedule has yet to open a separate thread.
+  // The imported schedule has yet to open a separate thread.
   const ctx = await setupTest(Date.UTC(2026, 11, 16, 12));
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -527,11 +527,11 @@ test('it rebuilds imported history and lets the model recall and retire memory w
     await store.close();
   }
 
-  const reminder = 'Call the plumber about the boiler.';
+  const asked = 'What do you remember of the fern?';
   const followUp = 'Thanks.';
 
   const answer: JourneyTurn = (body) => {
-    if (!body.includes(reminder) || body.includes(followUp)) {
+    if (!body.includes(asked) || body.includes(followUp)) {
       return { blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' };
     }
 
@@ -582,6 +582,8 @@ test('it rebuilds imported history and lets the model recall and retire memory w
   const model = createJourneyResponder(Array.from({ length: 12 }, () => answer));
 
   const first = await ctx.startDirect(imported, model);
+
+  await first.you.act('conversation.post', { text: asked });
 
   await waitFor(() => {
     const hasRetirement = model.requests.some(
@@ -675,7 +677,7 @@ test('it rebuilds imported history and lets the model recall and retire memory w
     (item) => item.text === reachable.memory.tomatoes,
   );
 
-  const firstConversation = model.requests.find((body) => body.includes(reminder));
+  const firstConversation = model.requests.find((body) => body.includes(asked));
 
   invariant(typeof firstConversation === 'string');
 
@@ -719,9 +721,7 @@ test('it rebuilds imported history and lets the model recall and retire memory w
       'Noted: tomatoes at seven, every evening.',
       { state: 'forgotten' },
       'Understood, I will not keep that.',
-      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
-      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      asked,
       'The fern is retired.',
     ],
     afterRestart: [...beforeRestart, followUp, 'Noted.'],
@@ -729,14 +729,14 @@ test('it rebuilds imported history and lets the model recall and retire memory w
   });
 });
 
-test('it lets the model read imported notes, threads and reminders through its regular tools', async () => {
+test('it lets the model read imported notes and threads through its regular tools', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
 
   const question = 'What is planned in the garden?';
 
-  // An overdue opening or reminder can reach the model first, depending on which commits first.
+  // An overdue opening can reach the model first, depending on which commits first.
   const answer: JourneyTurn = (body) => {
     const notes = readModelToolResult(body, 'toolu_notes');
 
@@ -745,7 +745,7 @@ test('it lets the model read imported notes, threads and reminders through its r
     )?.groups;
 
     if (body.includes(question) && readModelToolResult(body, 'toolu_search') === null) {
-      return buildSearchTurn(['notebook_list', 'notebook_read', 'reminders_list'])(body);
+      return buildSearchTurn(['notebook_list', 'notebook_read', 'threads_list'])(body);
     }
 
     if (body.includes(question) && readModelToolResult(body, 'toolu_thread_search') === null) {
@@ -767,12 +767,6 @@ test('it lets the model read imported notes, threads and reminders through its r
         blocks: [
           { type: 'tool_use', id: 'toolu_notes', name: 'notebook_list', input: {} },
           { type: 'tool_use', id: 'toolu_threads', name: 'threads_list', input: {} },
-          {
-            type: 'tool_use',
-            id: 'toolu_reminders',
-            name: 'reminders_list',
-            input: {},
-          },
         ],
         stopReason: 'tool_use',
       };
@@ -806,12 +800,6 @@ test('it lets the model read imported notes, threads and reminders through its r
 
   const you = journey.you;
 
-  await waitFor(async () => {
-    const texts = await ctx.readConversation(you);
-
-    expect(texts.at(-1)).toBe('Noted.');
-  });
-
   await you.act('conversation.post', { text: question });
 
   const conversation = await waitFor(async () => {
@@ -843,21 +831,14 @@ test('it lets the model read imported notes, threads and reminders through its r
 
   const listedNote = z.object({ title: z.string(), isPrivate: z.boolean() });
   const listedThread = z.object({ subject: z.string() });
-  const listedReminder = z.object({ name: z.string(), state: z.string() });
   const readNote = z.object({ kind: z.literal('note'), body: z.string() });
   const notesJSON: unknown = JSON.parse(resultOf('toolu_notes') ?? 'null');
   const threadsJSON: unknown = JSON.parse(resultOf('toolu_threads') ?? 'null');
-  const remindersJSON: unknown = JSON.parse(resultOf('toolu_reminders') ?? 'null');
 
   // the title of each linked note follows the note's own line, in a block for text from outside
   const readJSON: unknown = JSON.parse(resultOf('toolu_read')?.split('\n')[0] ?? 'null');
   const modelNotes = z.object({ notes: z.array(listedNote) }).parse(notesJSON).notes;
   const modelThreads = z.object({ items: z.array(listedThread) }).parse(threadsJSON).items;
-
-  const modelReminders = z
-    .object({ reminders: z.array(listedReminder) })
-    .parse(remindersJSON).reminders;
-
   const modelRead = readNote.safeParse(readJSON);
   const modelBody = modelRead.success ? modelRead.data.body : null;
 
@@ -865,18 +846,12 @@ test('it lets the model read imported notes, threads and reminders through its r
     model.requests.some((body) => body.includes(sentinel)),
   );
 
-  const unsent = ['Starter', 'Seeds', 'Dentist'].filter((title) =>
-    model.requests.some((body) => body.includes(`Name: ${title}`)),
-  );
-
   expect({
     modelNotes: modelNotes.map((note) => [note.title, note.isPrivate]),
     modelThreads: modelThreads.map((thread) => thread.subject),
-    modelReminders: modelReminders.map((reminder) => [reminder.name, reminder.state]),
     modelReadLength: modelBody?.length ?? null,
     isReadAsYouRead: modelBody !== null && modelBody === ownerBody,
     sentinels,
-    unsent,
     conversation,
   }).toStrictEqual({
     modelNotes: [
@@ -888,34 +863,22 @@ test('it lets the model read imported notes, threads and reminders through its r
       reachable.tasks.open,
       reachable.job.name,
     ]),
-    modelReminders: [
-      ['Chimney', 'scheduled'],
-      ['Plumber', 'delivered'],
-      ['Kiln', 'delivered'],
-      ['Bins', 'delivered'],
-    ],
     modelReadLength: 29,
     isReadAsYouRead: true,
     sentinels: [],
-    unsent: [],
     conversation: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
       { state: 'forgotten' },
       'Understood, I will not keep that.',
-      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
-      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
-      'Noted.',
       question,
       'Here is the plan.',
     ],
   });
 });
 
-test('it asks no questions and delivers each overdue reminder once across a restart', async () => {
+test('it asks no questions of an imported store across a restart', async () => {
   const ctx = await setupTest();
-  const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
 
   const model = createJourneyResponder(
@@ -925,81 +888,25 @@ test('it asks no questions and delivers each overdue reminder once across a rest
     })),
   );
 
-  const startedAtMs = ctx.clock.now();
-
   const first = await ctx.startDirect(imported, model);
-
-  const beforeRestart = await waitFor(async () => {
-    const texts = await ctx.readConversation(first.you);
-
-    expect(texts.at(-1)).toBe('Noted.');
-
-    return texts;
-  });
 
   await first.stop();
 
   const second = await ctx.startDirect(imported, model);
 
-  const you = second.you;
+  await second.you.act('conversation.post', { text: 'Thanks.' });
 
-  await you.act('conversation.post', { text: 'Thanks.' });
-
-  const afterRestart = await waitFor(async () => {
-    const texts = await ctx.readConversation(you);
+  await waitFor(async () => {
+    const texts = await ctx.readConversation(second.you);
 
     expect(texts.slice(-2)).toStrictEqual(['Thanks.', 'Noted.']);
-
-    return texts;
   });
 
-  const questions = await you.act('kernel.questions', {});
-  const reminders = await you.act('reminders.list', {});
+  const questions = await second.you.act('kernel.questions', {});
 
   invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
-  invariant(reminders.kind === 'done', `the reminders list ended ${reminders.kind}`);
 
-  expect({
-    questions: questions.value,
-    reminders: reminders.value.reminders.map((reminder) => ({
-      name: reminder.name,
-      state: reminder.state,
-      nextAtMs: reminder.nextAtMs,
-      cameAtMs: reminder.cameAtMs,
-      threadID: reminder.threadID,
-    })),
-    beforeRestart,
-    afterRestart,
-  }).toStrictEqual({
-    questions: [],
-    reminders: [
-      {
-        name: 'Chimney',
-        state: 'scheduled',
-        nextAtMs: Date.UTC(2027, 2, 16),
-        cameAtMs: [],
-        threadID: 'conversation',
-      },
-      ...['Plumber', 'Kiln', 'Bins'].map((name) => ({
-        name,
-        state: 'delivered' as const,
-        nextAtMs: null,
-        cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
-        threadID: 'conversation',
-      })),
-    ],
-    beforeRestart: [
-      reachable.messages.kept,
-      'Noted: tomatoes at seven, every evening.',
-      { state: 'forgotten' },
-      'Understood, I will not keep that.',
-      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
-      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
-      'Noted.',
-    ],
-    afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],
-  });
+  expect(questions.value).toStrictEqual([]);
 });
 
 test.each([
@@ -1221,7 +1128,7 @@ test('it recalls your message and an imported note as sources for the same memor
 
   const question = 'Remember that the garden plan is mine.';
 
-  // An overdue opening or reminder can reach the model first, depending on which commits first.
+  // An overdue opening can reach the model first, depending on which commits first.
   const answer: JourneyTurn = (body) => {
     // The id of the owner-message frame that holds your question, which comes last before its text.
     const beforeQuestion = body.slice(0, Math.max(body.indexOf(question), 0));

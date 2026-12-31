@@ -872,7 +872,6 @@ test.each([
   'memory',
   'instructions',
   'time',
-  'reminders',
   'code',
   'tasks',
 ])('it starts with the feature %s left out of the distribution', async (name) => {

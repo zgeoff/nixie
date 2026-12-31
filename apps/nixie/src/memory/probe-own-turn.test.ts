@@ -18,7 +18,7 @@ async function setupTest(said: readonly Said[]) {
     heard: { kind: 'heard', feature: 'voice' },
     own: { kind: 'thread', threadID: 'thread-1' },
     otherThread: { kind: 'thread', threadID: 'thread-2' },
-    feature: { kind: 'feature', name: 'reminders' },
+    feature: { kind: 'feature', name: 'time' },
   };
 
   const record = said.map(([seq, speaker]) => ({

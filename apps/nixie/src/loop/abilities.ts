@@ -3,6 +3,6 @@
 export const ABILITIES = {
   'memory.remember': 'keep lasting preferences',
   'notebook.edit': 'revise your notes',
-  'reminders.set': 'schedule reminders',
   'threads.read': 'search earlier conversations',
+  'threads.wait': 'set a trigger for later',
 } as const satisfies Readonly<Record<string, string>>;

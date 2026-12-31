@@ -316,7 +316,7 @@ function setupTest() {
       invariant(created.kind === 'created', `the store did not install: ${created.kind}`);
     },
 
-    // records a version of the reminders projection that only a later release has
+    // records a version of the places projection that only a later release has
     writeNewerVersion: async () => {
       const opened = await openSqliteStore(dataPath, {
         log: throwHookFailure,
@@ -324,7 +324,7 @@ function setupTest() {
 
       invariant(opened.kind === 'opened', 'the installed store did not open');
 
-      await seedRecordedVersion(opened.store, 'reminders', 900);
+      await seedRecordedVersion(opened.store, 'places', 900);
 
       await opened.store.close();
     },
@@ -581,7 +581,7 @@ test('it refuses a store that a newer release wrote, and changes nothing', async
         level: 'error',
         reason: 'newer-store',
         detail: expect.stringMatching(
-          /^a newer release wrote this store: it holds version 900 of reminders\.\w+, and this release has version \d+$/u,
+          /^a newer release wrote this store: it holds version 900 of places\.\w+, and this release has version \d+$/u,
         ),
       },
     ],

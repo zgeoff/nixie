@@ -9,7 +9,7 @@ agents work or wait.
 
 ```mermaid
 flowchart LR
-    Post[Message or reminder] --> History[Thread history]
+    Post[Message] --> History[Thread history]
     History --> First[First agent's inbox]
     History --> Second[Second agent's inbox]
     Trigger[Trigger fires] --> First
@@ -52,14 +52,14 @@ remove the limit by setting it to 0.
 
 ## When a timer comes due
 
-A timer gives a feature a chance to act. The user or an agent sets a reminder for an existing
-[conversation thread](conversation.md). When the reminder comes due, nixie posts one note there with
-its due time and how late it is. nixie delivers the note to each current participant and lets their
-drafts continue. If the thread is unavailable, nixie holds the reminder.
+A timer gives a feature a chance to act. The user or an agent sets a trigger for a time and gives it
+a note. When the trigger comes due, nixie posts the note once in the trigger's thread, with the due
+time, and says if the note is late. nixie delivers the note to the agents there and lets their
+drafts continue.
 
 nixie records the timer's delivery and its effects together. A retry or restart cannot post the same
-reminder occurrence twice. If delivery fails, nixie waits before trying again. Other timers due at
-the same time can still go ahead.
+occurrence twice. If delivery fails, nixie waits before trying again. Other timers due at the same
+time can still go ahead.
 
 When a scheduled thread comes due, nixie uses the stored message and the chosen agent to open a
 fresh thread. If nixie cannot read the message or use the agent, it holds the schedule and posts a

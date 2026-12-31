@@ -66,12 +66,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'time.at': callers,
     'time.repeats': callers,
     'conversation.quiet': callers,
-    'reminders.set': ['you', ...callers],
-    'reminders.list': ['you', ...callers],
-    'reminders.edit': ['you', ...callers],
-    'reminders.skip': ['you', ...callers],
-    'reminders.snooze': ['you', ...callers],
-    'reminders.cancel': ['you', ...callers],
     'memory.remember': callers,
     'memory.mark-system': ['you', ...callers],
     'memory.edit': ['you', ...callers, 'host'],
@@ -450,7 +444,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // No starter rule allows it, so an edit that the assistant proposes asks you.
     'instructions.edit': ['you', ...callers],
-    'reminders.forget': ['you', ...callers],
     'code.forget': ['you', ...callers],
     'code.read-sent': ['you', ...callers],
     'kernel.answer': ['you', 'host'],

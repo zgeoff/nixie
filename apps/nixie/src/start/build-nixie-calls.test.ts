@@ -163,8 +163,6 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
       'notebook_find',
       'notebook_read',
       'notebook_write',
-      'reminders_list',
-      'reminders_set',
       'skills_read',
       'threads_find',
       'threads_list',
@@ -199,7 +197,7 @@ test('it sets a trigger asked on a call in the main conversation', async () => {
 
   await ctx.startCall();
 
-  ctx.speech.hear('Remind us here to turn the compost at eleven.');
+  ctx.speech.hear('Tell us here to turn the compost at eleven.');
 
   await waitFor(async () => {
     const listed = await ctx.nixie.you.act('threads.list-waits', {});

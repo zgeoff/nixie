@@ -6,18 +6,18 @@ import { getReplyContent } from './test-utils/get-reply-content.ts';
 test('it rejects two different matches, and says to match one item with where', () => {
   const body = buildScriptedBody([
     {
-      name: 'reminders_list',
+      name: 'triggers_list',
       input: {},
-      result: '{"reminders":[{"name":"Tea","reminderID":"1"},{"name":"Tea","reminderID":"2"}]}',
+      result: '{"triggers":[{"name":"Tea","triggerID":"1"},{"name":"Tea","triggerID":"2"}]}',
     },
   ]);
 
   const [reply] = buildCallReplies({
     calls: [
       {
-        name: 'reminders_cancel',
+        name: 'triggers_stop',
         input: {
-          reminderID: { from: 'reminders_list', where: { name: 'Tea' }, field: 'reminderID' },
+          triggerID: { from: 'triggers_list', where: { name: 'Tea' }, field: 'triggerID' },
         },
       },
     ],

@@ -67,9 +67,9 @@ A model provider can reuse the same label for tool calls in different replies. n
 which request each reply answered. It can then recognise the same call after a restart without
 confusing it with a new call in a later reply.
 
-Suppose the server stopped after asking to set a reminder but before recording the result in the
+Suppose the server stopped after asking to set a trigger but before recording the result in the
 turn. If the turn can continue, the agent can ask again under the same
-[action key](../policy/actions.md), so the request can't create a second reminder. If the user
+[action key](../policy/actions.md), so the request can't create a second trigger. If the user
 interrupted the turn, the agent can only look up what happened. Trying again could start work the
 user just stopped.
 

@@ -43,8 +43,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
   A code such as `12*34*56` keeps its stars, and a link shows its address. The page formats the
   assistant's replies.
-- reminder: a reminder that came due shows as plain text, with its name and its time on lines of
-  their own. Set one as the [reminders map](feature-reminders.md) says.
+- trigger-note: the note of a trigger that fired shows as plain text, as it came. To set a trigger,
+  follow the [triggers map](feature-triggers.md).
 - from another thread: read who wrote the message and follow the link to its source thread.
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.

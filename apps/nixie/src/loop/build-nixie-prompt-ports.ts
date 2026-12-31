@@ -83,7 +83,6 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
       memory: pickMemory(binding.hasMemory, new Set(operations)),
       canSend: names.has('threads_send'),
       canEndSilently: true,
-      hasReminders: names.has('reminders_set'),
       ...(explainsIdle ? { idleWakeGuidance: IDLE_WAKE_SENTENCE } : {}),
       features: collectFeatureNames(operations),
       tools: context.tools.map((tool) => ({ name: tool.name, description: tool.description })),

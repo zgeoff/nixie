@@ -46,8 +46,6 @@ const writtenNotesSchema = z.strictObject({
   privateBody: z.string().min(1),
 });
 
-// 100 years, which keeps the due time a date that JavaScript can write
-const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
@@ -147,14 +145,6 @@ const speechSessionSchema = z.strictObject({
   results: z.array(z.string()),
 });
 
-const reminderTimeSchema = z.strictObject({
-  // one time, that many minutes after the call on nixie's clock
-  inMinutes: z.number().positive().max(maxReminderMinutes).optional(),
-
-  // a repeat, as the reminder tool takes it
-  schedule: toolInputSchema.optional(),
-});
-
 export const controlRoutes = {
   health: {
     path: '/control/health',
@@ -205,40 +195,6 @@ export const controlRoutes = {
 
       // a memory the model saves with the memory tool before its reply
       memory: z.string().min(1).optional(),
-
-      // a reminder the model sets before its reply, at one time or on a schedule
-      reminder: reminderTimeSchema
-        .extend({ name: z.string().min(1), note: z.string().min(1) })
-        .refine(
-          (reminder) => (reminder.inMinutes === undefined) !== (reminder.schedule === undefined),
-          'give inMinutes or schedule, and not both',
-        )
-        .optional(),
-
-      // a reminder the model changes before its reply; what is left out stays
-      editReminder: reminderTimeSchema
-        .extend({
-          reminderID: z.string().min(1),
-          name: z.string().min(1).optional(),
-          note: z.string().min(1).optional(),
-        })
-        .refine(
-          (edit) => edit.inMinutes === undefined || edit.schedule === undefined,
-          'give inMinutes or schedule, and not both',
-        )
-        .optional(),
-
-      // the ID of a repeat whose next time the model skips before its reply
-      skipReminder: z.string().min(1).optional(),
-
-      // a repeat whose next time the model moves before its reply, to that many minutes after the
-      // call on nixie's clock
-      snoozeReminder: z
-        .strictObject({
-          reminderID: z.string().min(1),
-          inMinutes: z.number().positive().max(maxReminderMinutes),
-        })
-        .optional(),
 
       // a mandate that the model proposes with the mandate tool before its reply: one allow rule for
       // the memory tool that remembers a fact, held by a condition with its note

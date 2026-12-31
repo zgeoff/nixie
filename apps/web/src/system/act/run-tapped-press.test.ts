@@ -48,7 +48,7 @@ function setupTest() {
     },
   };
 
-  stub.updateResult('reminders.cancel', { kind: 'needs-tap', level: 'recent', hasPasskey: true });
+  stub.updateResult('threads.stop-wait', { kind: 'needs-tap', level: 'recent', hasPasskey: true });
 
   return {
     stub,
@@ -61,8 +61,8 @@ function setupTest() {
     press: () =>
       runTappedPress(
         nixie,
-        'reminders.cancel',
-        { reminderID: 'reminder-1' },
+        'threads.stop-wait',
+        { triggerID: 'trigger-1' },
         {
           clientActionID: 'press-1',
           onRetry: () => {},
@@ -89,27 +89,27 @@ test('it sends a press that takes a tap again under its first ID, with the tap',
   });
 
   ctx.later.answer = () => {
-    ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
+    ctx.stub.updateValue('threads.stop-wait', { stopped: true });
   };
 
   const ended = await ctx.press();
 
   expect({ ended, calls: ctx.stub.calls, asked: ctx.stub.askedTaps }).toStrictEqual({
-    ended: { kind: 'done', actionID: 'action-stub', value: { reminderID: 'reminder-1' } },
+    ended: { kind: 'done', actionID: 'action-stub', value: { stopped: true } },
     calls: [
       {
-        operation: 'reminders.cancel',
-        input: { reminderID: 'reminder-1' },
+        operation: 'threads.stop-wait',
+        input: { triggerID: 'trigger-1' },
         clientActionID: 'press-1',
       },
       {
-        operation: 'reminders.cancel',
-        input: { reminderID: 'reminder-1' },
+        operation: 'threads.stop-wait',
+        input: { triggerID: 'trigger-1' },
         clientActionID: 'press-1',
         tap: { evidence: { id: 'fern' } },
       },
     ],
-    asked: [{ kind: 'act', operation: 'reminders.cancel', input: { reminderID: 'reminder-1' } }],
+    asked: [{ kind: 'act', operation: 'threads.stop-wait', input: { triggerID: 'trigger-1' } }],
   });
 });
 
@@ -163,7 +163,7 @@ test('it asks for new options at the next press once the first ones lapsed', asy
 test('it takes you through adding a passkey first when nixie holds none, then finishes the press', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateResult('reminders.cancel', {
+  ctx.stub.updateResult('threads.stop-wait', {
     kind: 'needs-tap',
     level: 'recent',
     hasPasskey: false,
@@ -179,7 +179,7 @@ test('it takes you through adding a passkey first when nixie holds none, then fi
   });
 
   ctx.later.answer = () => {
-    ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
+    ctx.stub.updateValue('threads.stop-wait', { stopped: true });
   };
 
   const ended = await ctx.press();
@@ -190,7 +190,7 @@ test('it takes you through adding a passkey first when nixie holds none, then fi
 test('it ends with no passkey when you leave the page that adds one', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateResult('reminders.cancel', {
+  ctx.stub.updateResult('threads.stop-wait', {
     kind: 'needs-tap',
     level: 'recent',
     hasPasskey: false,
@@ -208,7 +208,7 @@ test('it says what nixie refused about the input when it asks for no tap', async
 
   const refused = {
     kind: 'invalid' as const,
-    issues: [{ path: ['reminderID'], message: 'too long' }],
+    issues: [{ path: ['triggerID'], message: 'too long' }],
   };
 
   ctx.stub.updateAskedTap(refused);
@@ -221,7 +221,7 @@ test('it says what nixie refused about the input when it asks for no tap', async
 test('it asks for one more tap when nixie no longer knew the first, as after a restart', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateResult('reminders.cancel', { kind: 'tap-refused', why: 'unknown-challenge' });
+  ctx.stub.updateResult('threads.stop-wait', { kind: 'tap-refused', why: 'unknown-challenge' });
 
   ctx.sheets.push(
     { kind: 'answered', response: { id: 'fern' }, credentialID: 'fern', derived: null },
@@ -248,7 +248,7 @@ test('it ends at once with a tap that failed the check', async () => {
   });
 
   ctx.later.answer = () => {
-    ctx.stub.updateResult('reminders.cancel', { kind: 'tap-refused', why: 'no-proof' });
+    ctx.stub.updateResult('threads.stop-wait', { kind: 'tap-refused', why: 'no-proof' });
   };
 
   const ended = await ctx.press();
@@ -283,7 +283,7 @@ test('it offers what the module that opens locks picked, and sends the key it op
   });
 
   ctx.later.answer = () => {
-    ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
+    ctx.stub.updateValue('threads.stop-wait', { stopped: true });
   };
 
   await ctx.press();
@@ -292,8 +292,8 @@ test('it offers what the module that opens locks picked, and sends the key it op
     seen: ['fern'],
     offered: [['fern']],
     sent: {
-      operation: 'reminders.cancel',
-      input: { reminderID: 'reminder-1' },
+      operation: 'threads.stop-wait',
+      input: { triggerID: 'trigger-1' },
       clientActionID: 'press-1',
       tap: { evidence: { id: 'fern' }, key: { keyID: 'gate-1', key: 'a2V5' } },
     },

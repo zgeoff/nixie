@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { seedCancelledReminders } from './seed-cancelled-reminders.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 
 export type JourneyVariant = 'journey' | 'empty' | 'combined';
@@ -20,6 +21,11 @@ export async function copyImportedJourneyStore(
   await mkdir(target);
   await writeFile(store.rootKeyPath, new Uint8Array(32), { mode: 0o600 });
   await writeFile(store.dataPath, Bun.gunzipSync(packed), { mode: 0o600 });
+
+  // The empty store never had reminders, so it has no table to change.
+  if (variant !== 'empty') {
+    await seedCancelledReminders(store.dataPath);
+  }
 
   return store;
 }

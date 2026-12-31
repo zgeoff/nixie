@@ -70,7 +70,6 @@ const NO_STAND_IN_SPEECH = 'this target speaks through the real service';
 export function buildControlHandlers(parts: ControlParts): ControlHandlers {
   const nixie = parts.nixie;
   const model = parts.model;
-  const readNowMs = () => Date.now() + nixie.readSkippedMs();
 
   return {
     health: () => ({
@@ -88,7 +87,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
         );
       }
 
-      const replies = buildScriptedReplies(reply, { nowMs: readNowMs });
+      const replies = buildScriptedReplies(reply);
 
       model.addReplies(...replies);
 

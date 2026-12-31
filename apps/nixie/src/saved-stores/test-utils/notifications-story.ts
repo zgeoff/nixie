@@ -4,7 +4,7 @@ import { createStoryPushWaiter } from './create-story-push-waiter.ts';
 import { enrolStoryDevice } from './enrol-story-device.ts';
 import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
-import { writeAskedReminders } from './write-asked-reminders.ts';
+import { writeAskedSchedules } from './write-asked-schedules.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
 
 const PUSH_ORIGIN = 'https://push.orchard.test';
@@ -33,11 +33,11 @@ export const NOTIFICATIONS_STORY: StoryPart = {
       quietHours: { from: '00:00', until: '23:59' },
     });
 
-    await writeAskedReminders(nixie, [{ note: 'Net the cherries', hours: 40 }]);
+    await writeAskedSchedules(nixie, [{ message: 'Net the cherries', hours: 40 }]);
 
     const question = await readStoryQuestion(nixie, 'Net the cherries');
 
-    // A reminder's card is a silent one until the user puts it off, and quiet hours hold only an alert.
+    // A schedule's card is a silent one until the user puts it off, and quiet hours hold only an alert.
     await writeStoryAnswer(nixie, question, {
       choice: 'later',
       laterUntilMs: STORY_START_MS + HOUR_MS,
@@ -106,7 +106,7 @@ async function writeMessage(nixie: StoryNixie): Promise<void> {
 }
 
 async function writeLateNotice(nixie: StoryNixie): Promise<void> {
-  await writeAskedReminders(nixie, [{ note: 'Water the mint', hours: 40 }]);
+  await writeAskedSchedules(nixie, [{ message: 'Water the mint', hours: 40 }]);
 
   const mint = await readStoryQuestion(nixie, 'Water the mint');
 
@@ -132,7 +132,7 @@ async function writeLateNotice(nixie: StoryNixie): Promise<void> {
 
   const push = await readStoryQuestion(nixie, 'Send one of your browsers a notification');
 
-  await writeAskedReminders(nixie, [{ note: 'Move the fern', hours: 40 }]);
+  await writeAskedSchedules(nixie, [{ message: 'Move the fern', hours: 40 }]);
   await writeStoryAnswer(nixie, push, { choice: 'approve' });
   await waitForPushes(1);
 }

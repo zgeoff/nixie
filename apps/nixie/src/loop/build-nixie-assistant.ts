@@ -1,14 +1,17 @@
 import { agent, createModelWords, formatClockText, toSentenceStart } from '@heynixie/agent';
 import type { AgentService, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
 import type { CallsOptions } from '@heynixie/calls';
-import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
+import {
+  CONVERSATION_THREAD_ID,
+  RECORDED_REMINDER_TYPES,
+  createConversation,
+} from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { DEFAULT_OWNER_NAME, renderAgentIdentity, renderSafetyText } from '@heynixie/instructions';
 import type { Actor, Policy, WiredRead } from '@heynixie/kernel';
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
-import { createReminders } from '@heynixie/reminders';
 import { renderHeld } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import { WIDGET_SKILL } from '@heynixie/screens';
@@ -99,7 +102,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readHeldLegacyStarts: (...args) => chatting.readHeldLegacyStarts(...args),
       writeImportedBrief: (...args) => chatting.writeImportedTriggerBrief(...args),
     },
-    recordedMessageTypes: legacy.historyMessageTypes,
+    recordedMessageTypes: new Map([...legacy.historyMessageTypes, ...RECORDED_REMINDER_TYPES]),
     scrubText: needs.secretsService.scrubText,
     giveFiles: needs.files.give,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
@@ -256,13 +259,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const telling = createTime({ readZone, readZoneSource: threading.readZoneSource });
-
-  const reminding = createReminders({
-    threadID: CONVERSATION_THREAD_ID,
-    readZone,
-    addressing: timed.reminderAddressing,
-    notify: needs.notifyDue,
-  });
 
   const coding = buildCodeFeature({
     runner: parts.code,
@@ -527,7 +523,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       momentKeeping.feature,
       instructing.withRender,
       telling.feature,
-      reminding.feature,
       coding.feature,
       sessions.feature,
       execute.feature,

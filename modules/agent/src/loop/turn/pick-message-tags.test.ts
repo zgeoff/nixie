@@ -17,17 +17,17 @@ test("it keeps a message's short ID and type", () => {
   const ctx = setupTest();
 
   expect(
-    pickMessageTags({ ...ctx.message, shortID: 'c4kf2', messageType: 'reminder' }),
+    pickMessageTags({ ...ctx.message, shortID: 'c4kf2', messageType: 'trigger' }),
   ).toStrictEqual({
     shortID: 'c4kf2',
-    messageType: 'reminder',
+    messageType: 'trigger',
   });
 });
 
 test.each([
   { title: 'no tags', tags: {} },
   { title: 'a short ID with words in it', tags: { shortID: 'buy rope' } },
-  { title: 'a type with capitals', tags: { messageType: 'Reminder' } },
+  { title: 'a type with capitals', tags: { messageType: 'Trigger' } },
 ])('it leaves out $title', (row) => {
   const ctx = setupTest();
 
