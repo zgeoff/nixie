@@ -189,6 +189,12 @@
 @heynixie/kernel EventEnvelope.shortID
 @heynixie/kernel EventEnvelope.subject
 @heynixie/kernel EventID
+@heynixie/kernel EventMigration
+@heynixie/kernel EventMigration.kinds
+@heynixie/kernel EventMigration.name
+@heynixie/kernel EventMigration.up
+@heynixie/kernel EventMigration.up.clear
+@heynixie/kernel EventMigration.up.payload
 @heynixie/kernel Feature
 @heynixie/kernel Feature.about
 @heynixie/kernel Feature.features
@@ -1142,6 +1148,7 @@
 @heynixie/kernel defineCapabilities.forKind
 @heynixie/kernel defineCapabilities.rows
 @heynixie/kernel defineFeature
+@heynixie/kernel defineFeature.eventMigrations
 @heynixie/kernel defineFeature.forget
 @heynixie/kernel defineFeature.migrations
 @heynixie/kernel defineFeature.name
@@ -1182,6 +1189,9 @@
 @heynixie/kernel isMatchingNode.root
 @heynixie/kernel isMatchingNode.textMarks
 @heynixie/kernel isUseAllowed
+@heynixie/kernel listEventMigrations
+@heynixie/kernel listEventMigrations.migrations
+@heynixie/kernel listEventMigrations.owner
 @heynixie/kernel listOwnerSchemas
 @heynixie/kernel listOwnerSchemas.migrations
 @heynixie/kernel listOwnerSchemas.name

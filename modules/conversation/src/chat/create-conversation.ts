@@ -19,6 +19,7 @@ import { createInboxMessageTypes } from '../ordinary/create-inbox-message-types.
 import { createOrdinaryThreads } from '../ordinary/create-ordinary-threads.ts';
 import { HELD_LEGACY_STARTS_MIGRATION } from '../ordinary/held-legacy-starts-migration.ts';
 import { HISTORY_IMPORT_MIGRATION } from '../ordinary/history-import-migration.ts';
+import { MESSAGE_SOURCES_EVENT_MIGRATION } from '../ordinary/message-sources-event-migration.ts';
 import { ORDINARY_MIGRATION } from '../ordinary/ordinary-migration.ts';
 import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
 import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
@@ -170,6 +171,7 @@ export function createConversation(options: CreateConversationOptions) {
       HISTORY_IMPORT_MIGRATION,
       HELD_LEGACY_STARTS_MIGRATION,
     ],
+    eventMigrations: [MESSAGE_SOURCES_EVENT_MIGRATION],
     uses: {
       chat,
       messages: threads.messages.use({ ...CHAT_MESSAGE_TYPES, ...inboxTypes }),

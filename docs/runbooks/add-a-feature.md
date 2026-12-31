@@ -54,8 +54,8 @@ the kind. Find out why the line went:
   again.
 - **You changed the event.** Compare the removed line with the added line of the same kind, and
   check that they differ only as you intended. An installed nixie can still hold the old shape, and
-  no saved store tests it. Check that the projections and workers that read the event still accept
-  it.
+  no saved store tests it. Follow the Database section of [`AGENTS.md`](../../AGENTS.md) to add an
+  event migration that gives old events the new shape.
 - **You removed the event or one of its cases.** Check that nixie can still open and rebuild a store
   that holds the old events. If you meant to remove the last line of a kind that a projection or a
   worker still names, give the reason in `UNWRITTEN_KINDS`. Give no reason for a kind that neither

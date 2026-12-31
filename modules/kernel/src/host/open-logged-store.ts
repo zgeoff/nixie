@@ -15,8 +15,10 @@ import type {
 } from '../installation/resolve-installation.ts';
 import { KERNEL_OWNER, KERNEL_PROJECTIONS } from '../schema/kernel-owner.ts';
 import type { Feature, KernelPlan, StartResult } from '../types.ts';
+import { buildEventMigrationRefusal } from './build-event-migration-refusal.ts';
 import { buildMigrateRefusal } from './build-migrate-refusal.ts';
 import { describeSync } from './describe-sync.ts';
+import { listEventMigrations } from './list-event-migrations.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
 
 type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
@@ -39,8 +41,9 @@ export interface OpenPoints {
   readonly onProjectionMarked?: (marked: MarkedProjection) => void;
 }
 
-// Refuses a store that a newer release wrote, then migrates. One transaction then checks and writes
-// the installation, binds the key on a new store, and rebuilds the projections.
+// Refuses a store that a newer release wrote, then migrates the tables. One transaction then checks
+// and writes the installation, binds the key on a new store, migrates the events and rebuilds the
+// projections.
 export async function openLoggedStore(
   plan: Pick<KernelPlan<readonly Feature[]>, 'store' | 'keyRing' | 'clock' | 'ids' | 'features'>,
   request: InstallationRequest,
@@ -59,6 +62,7 @@ export async function openLoggedStore(
       ),
     ],
     inMemory: plan.features.flatMap((feature) => feature.inMemory),
+    migrations: listEventMigrations(plan.features),
     ...(points.onProjectionStopped === undefined
       ? {}
       : { onProjectionStopped: points.onProjectionStopped }),
@@ -71,6 +75,12 @@ export async function openLoggedStore(
 
   if (ledger.refusal !== null) {
     return buildMigrateRefusal(ledger.refusal);
+  }
+
+  const unmigratable = await plan.store.withReadTransaction((tx) => log.readMigrationRefusal(tx));
+
+  if (unmigratable !== null) {
+    return buildEventMigrationRefusal(unmigratable);
   }
 
   // A new store has no record of its projections yet.
@@ -115,8 +125,8 @@ function readOwner<T>(owners: ReadonlyMap<string, T>, name: string): T {
 }
 
 // Refuses a key the log was not made with, then checks the installation before anything else
-// writes (it binds the key only on an empty store it installs), rebuilds stale projections and
-// replays the in-memory ones, all in one transaction.
+// writes (it binds the key only on an empty store it installs), migrates the events, rebuilds stale
+// projections and replays the in-memory ones, all in one transaction.
 async function readyLog(
   store: Store,
   log: EventLog,
@@ -136,10 +146,18 @@ async function readyLog(
         throw new StartRefusedError(installation.reason, installation.detail);
       }
 
+      const migrated = await log.runEventMigrations(tx);
+
+      if (migrated.kind === 'refused') {
+        const refusal = buildEventMigrationRefusal(migrated);
+
+        throw new StartRefusedError(refusal.reason, refusal.detail);
+      }
+
       const synced = await log.syncProjections(tx);
 
       if (synced.kind !== 'synced') {
-        throw new StartRefusedError('projection', describeSync(synced));
+        throw new StartRefusedError('projection', describeSync(synced, migrated.applied));
       }
 
       await log.replayInMemory(tx);
