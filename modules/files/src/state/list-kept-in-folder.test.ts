@@ -18,7 +18,14 @@ test('it lists each saved file, and leaves out one that was forgotten', async ()
 
   const listed = await listKeptInFolder(host.host.store);
 
-  expect(listed).toStrictEqual([{ name: kept, sealedBytes: sealed.byteLength }]);
+  expect(listed).toStrictEqual([
+    {
+      name: kept,
+      sealedBytes: sealed.byteLength,
+      mediaType: 'text/csv',
+      uploadedAtMs: host.host.clock.now(),
+    },
+  ]);
 });
 
 test('it lists a saved file that the list of files hides', async () => {

@@ -43,9 +43,24 @@ folder and you leave the setting out, the command refuses.
 
 The backup folder holds `nixie.db` and `keys.db`, and only the user who owns the store can open it.
 Keep the two files together. For attachments stored outside SQLite, the backup has a `files` folder
-with the files referenced by the snapshot. The backup refuses when one of those files is missing or
-the wrong size. Put the folder back, fix `NIXIE_FILES_DIR`, or recover the affected files from an
-older backup.
+with each one that nixie could find.
+
+### When attachments are missing
+
+Look for a `warning: this backup is not whole` line in the output of each backup. When some
+attachments are missing from the `NIXIE_FILES_DIR` folder, or have the wrong size, nixie backs up
+everything else and exits with code 0. It lists each of those attachments in a line of its own, such
+as `missing <file_id>, image/png, uploaded 2026-03-04`. It can't give the file's name, because the
+name is encrypted.
+
+Copy each listed file into the `NIXIE_FILES_DIR` folder from the `files` folder of an older backup,
+where it has the same `<file_id>` as its name. If you have no copy left, ask nixie to forget the
+file by its ID. Every backup lists the file until you do one of these. Until then, keep every older
+backup, and stop any schedule of your own that deletes them.
+
+The backup refuses with `files-missing` when the folder holds none of the attachments, because the
+disk may not be mounted. Mount the folder or fix `NIXIE_FILES_DIR`. If you lost every attachment,
+copy at least one back, or forget them all, before you back up again.
 
 ## Back up on a schedule
 
@@ -65,9 +80,17 @@ backs up a nixie on this machine. For the commands in containers, see
 
    folder="<backups_folder>/$(date -u +%Y%m%dT%H%M%SZ)"
 
-   nixie backup --to "$folder"
+   report="$(nixie backup --to "$folder")" || { echo "$report"; exit 1; }
+   echo "$report"
    restic backup --host nixie "$folder"
    rm -rf "$folder"
+
+   # An older backup can hold the only copy of a missing attachment.
+   if [[ "$report" == *'this backup is not whole'* ]]; then
+     echo 'attachments are missing, so every older backup stays' >&2
+     exit 1
+   fi
+
    restic forget --host nixie --group-by host --prune \
      --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
    ```
@@ -77,6 +100,10 @@ backs up a nixie on this machine. For the commands in containers, see
    `<backups_folder>`. Send or delete it yourself. When nixie or this machine stops during a backup,
    a folder whose name ends in `.partial` can stay there with a copy of your keys. Delete it once no
    backup is running.
+
+   When [attachments are missing](#when-attachments-are-missing), the script still sends the backup.
+   Then it exits with code 1 before it deletes old backups, because one of them can hold the only
+   copy.
 
 3. Run the script from your scheduler, as the user that nixie runs as:
 
@@ -100,11 +127,12 @@ When the store in place is too damaged to open, the restore moves it to `<data_p
 and prints where it went. It can hold your keys, so once you no longer need it, delete it and any
 `-wal` and `-shm` file of the same name.
 
-The backup must hold every file its store keeps outside the database, even when those files are
-already at the destination. Restore adds files the destination lacks and preserves the files there.
-If a required file at the destination differs from the backup, keep both copies. Restore the backup
-in a [trial](#test-a-restore) and [open the attachment there](#open-an-attachment-in-the-trial). If
-the backup file opens, move the destination copy aside and retry.
+Restore adds files the destination lacks and preserves the files there. When neither the backup nor
+the destination has a complete copy of an attachment, the restore brings back everything else and
+lists that attachment. If a file at the destination differs from a complete copy in the backup, the
+restore refuses. Keep both copies. Restore the backup in a [trial](#test-a-restore) and
+[open the attachment there](#open-an-attachment-in-the-trial). If the backup file opens, move the
+destination copy aside and retry.
 
 1. Get the backup's folder back onto this machine, such as with
    `restic restore latest --target <empty_folder>`. Put your copy of the root key at
@@ -126,7 +154,9 @@ the backup file opens, move the destination copy aside and retry.
    nixie restore --from <backup_folder> --yes
    ```
 
-   Expect: `restored <data_path> from <backup_folder>`.
+   Expect: `restored <data_path> from <backup_folder>`. If a `warning: the restored store lacks`
+   line and `missing` lines follow, copy those files into the `NIXIE_FILES_DIR` folder from the
+   `files` folder of another backup.
 
 5. Start nixie. Nixie holds thread work, timers, approvals and sends until you resume it. You can
    still post messages while held. For the reason, read
@@ -175,7 +205,10 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
      nixie restore --from "<backup_folder>" --yes
    ```
 
-   Expect: `restored <trial_folder>/nixie.db from <backup_folder>`.
+   Expect: `restored <trial_folder>/nixie.db from <backup_folder>`. If it refuses with
+   `no-files-dir`, the backup lost its `files` folder. Run
+   `trial_files=("NIXIE_FILES_DIR=<trial_folder>/files")`, then repeat this step to restore without
+   the attachments.
 
 3. Start nixie on the restored store. The trial runs without a model or a listening port.
 

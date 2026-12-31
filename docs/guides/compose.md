@@ -104,9 +104,18 @@ the local copy. Leave room in the volume for a second copy of the store and its 
        restic/restic:<restic_version> "$@"
    }
 
-   docker compose exec -T nixie nixie backup --to "/data/$parent/$name"
+   report="$(docker compose exec -T nixie nixie backup --to "/data/$parent/$name")" ||
+     { echo "$report"; exit 1; }
+   echo "$report"
    restic backup --host nixie "/backup/$name"
    docker compose exec -T nixie rm -rf "/data/$parent/$name"
+
+   # An older backup can hold the only copy of a missing attachment.
+   if [[ "$report" == *'this backup is not whole'* ]]; then
+     echo 'attachments are missing, so every older backup stays' >&2
+     exit 1
+   fi
+
    restic forget --host nixie --group-by host --prune \
      --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
    ```
@@ -120,7 +129,9 @@ the local copy. Leave room in the volume for a second copy of the store and its 
 
    Expect: `backed up /data/nixie.db into /data/backup/<name>`, then a saved snapshot. When restic
    can't send a backup, the script stops and leaves the folder in `/data/backup`. Send or delete it
-   yourself, because nixie never does.
+   yourself, because nixie never does. When
+   [attachments are missing](../runbooks/backup-and-restore.md#when-attachments-are-missing), the
+   script sends the backup, then exits with code 1 before it deletes old ones.
 
 When the repository is a folder of this host, mount it in both `docker run` commands too.
 

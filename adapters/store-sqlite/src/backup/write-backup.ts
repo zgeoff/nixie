@@ -1,10 +1,10 @@
-import { existsSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
-import type { BackupAnswer } from '@heynixie/contract/host';
+import type { BackupAnswer, BackupFilesReport } from '@heynixie/contract/host';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import type { KeptFile } from '../files-folder/count-missing-files.ts';
-import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
+import type { KeptFile } from '../files-folder/list-missing-files.ts';
+import { listMissingInFolder } from '../files-folder/list-missing-in-folder.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { copyStore } from './copy-store.ts';
@@ -27,6 +27,10 @@ export interface BackupRequest {
   // The files whose bytes live in the folder, by the store it reads.
   readonly listKeptFiles: (store: Store) => Promise<readonly KeptFile[]>;
 }
+
+type CopiedFiles =
+  | { readonly kind: 'copied'; readonly files: BackupFilesReport }
+  | { readonly kind: 'refused'; readonly detail: string };
 
 // Copies the store with its keys in a file apart.
 export async function writeBackup(store: Store, request: BackupRequest): Promise<BackupAnswer> {
@@ -92,8 +96,8 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
-  // The backup is whole only once every file that the copied store names is in it, so the store's copy
-  // goes into the .partial folder that the rename names last.
+  // The files go in after the store, so the store's copy goes into the .partial folder that the rename
+  // names last.
   const copyFolder = `${realFolder}.partial`;
   const startedAtMs = request.clock.now();
 
@@ -103,16 +107,16 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     ids: request.ids,
   });
 
-  let refusal: string | null;
+  let copied: CopiedFiles;
 
   try {
     // The copy, because a transaction on the live store takes the write lock, which another program
     // may hold. After it, so each file the copied store names was in the folder before it began.
     const kept = await readCopiedStore(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
 
-    refusal = await writeKeptFiles(copyFolder, request.filesDir, kept);
+    copied = await writeKeptFiles(copyFolder, request.filesDir, kept);
 
-    if (refusal === null) {
+    if (copied.kind === 'copied') {
       renameSync(copyFolder, realFolder);
     }
   } catch (error) {
@@ -120,13 +124,18 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     throw error;
   }
 
-  if (refusal !== null) {
+  if (copied.kind === 'refused') {
     rmSync(copyFolder, { recursive: true, force: true });
 
-    return { kind: 'refused', reason: 'files-missing', detail: refusal };
+    return { kind: 'refused', reason: 'files-missing', detail: copied.detail };
   }
 
-  return { kind: 'written', copyID: mark.copyID, copyMs: request.clock.now() - startedAtMs };
+  return {
+    kind: 'written',
+    copyID: mark.copyID,
+    copyMs: request.clock.now() - startedAtMs,
+    files: copied.files,
+  };
 }
 
 // A restore refuses a folder that ends in .partial, and nixie removes or reuses what sits beside the
@@ -135,28 +144,37 @@ function isReservedFolder(folder: string, storeNames: readonly string[]): boolea
   return folder.endsWith('.partial') || storeNames.some((store) => folder.startsWith(`${store}.`));
 }
 
-// Adds the kept files to the copy, and returns why it can't hold them all, or null when it does.
+// Adds the kept files to the copy, and lists each one that the folder lacks. A folder with none of
+// them is the wrong one, or a disk that isn't mounted, so it refuses that one.
 async function writeKeptFiles(
   copyFolder: string,
   filesDir: string | null,
   kept: readonly KeptFile[],
-): Promise<string | null> {
+): Promise<CopiedFiles> {
   if (filesDir === null) {
     return kept.length === 0
-      ? null
-      : `nixie keeps ${String(kept.length)} files in a folder, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then back up again`;
+      ? { kind: 'copied', files: { kept: 0, missing: [] } }
+      : {
+          kind: 'refused',
+          detail: `nixie keeps ${String(kept.length)} files in a folder, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then back up again`,
+        };
   }
 
   const copiedFiles = join(copyFolder, BACKUP_FILES_FOLDER);
 
   await writeFilesCopy(filesDir, copiedFiles, kept);
 
-  const counted = await countMissingInFolder({
+  if (kept.length > 0 && readdirSync(copiedFiles).length === 0) {
+    return {
+      kind: 'refused',
+      detail: `${filesDir}, which NIXIE_FILES_DIR names, holds none of the ${String(kept.length)} files that nixie keeps; if you forgot something while the backup ran, back up again; if you restored an older copy, forget again what you forgot after it; otherwise put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again`,
+    };
+  }
+
+  const files = await listMissingInFolder({
     filesDir: copiedFiles,
     listKept: () => Promise.resolve(kept),
   });
 
-  return counted.missing === 0
-    ? null
-    : `${filesDir}, which NIXIE_FILES_DIR names, lacks ${String(counted.missing)} of the ${String(counted.kept)} files that nixie keeps; if you forgot something while the backup ran, back up again; if you restored an older copy, forget again what you forgot after it; otherwise put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again`;
+  return { kind: 'copied', files };
 }

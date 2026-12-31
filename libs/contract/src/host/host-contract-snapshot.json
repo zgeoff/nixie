@@ -190,9 +190,42 @@
               },
               "copyMs": {
                 "type": "number"
+              },
+              "files": {
+                "type": "object",
+                "properties": {
+                  "kept": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "fileID": {
+                          "type": "string"
+                        },
+                        "mediaType": {
+                          "type": "string"
+                        },
+                        "uploadedAtMs": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["fileID", "mediaType", "uploadedAtMs"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["kept", "missing"],
+                "additionalProperties": false
               }
             },
-            "required": ["kind", "copyID", "copyMs"],
+            "required": ["kind", "copyID", "copyMs", "files"],
             "additionalProperties": false
           },
           {

@@ -1,3 +1,4 @@
+import type { BackupFilesReport } from '@heynixie/contract/host';
 import type { Clock, IDSource, Log } from '@heynixie/kernel';
 import type { openSqliteStore } from '../open-sqlite-store.ts';
 import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
@@ -41,7 +42,7 @@ export interface RestoreSteps {
 }
 
 export type RestoredBackup =
-  | { readonly kind: 'restored' }
+  | { readonly kind: 'restored'; readonly files: BackupFilesReport }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
 export type RefusedRestore = Extract<RestoredBackup, { kind: 'refused' }>;

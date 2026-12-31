@@ -11,9 +11,11 @@ const SEAL_OVERHEAD_BYTES = 28;
 interface KeptFile {
   readonly name: string;
   readonly sealedBytes: number | null;
+  readonly mediaType: string;
+  readonly uploadedAtMs: number;
 }
 
-// The name and sealed size of each saved file whose bytes the store itself doesn't hold.
+// Each saved file whose bytes the store itself doesn't hold.
 // It reads the store with no host, so a backup of a stopped nixie can ask it too.
 export async function listKeptInFolder(
   store: Pick<Store, 'withReadTransaction'>,
@@ -30,7 +32,7 @@ export async function listKeptInFolder(
 
     return tables
       .selectFrom('files_files')
-      .select(['file_id', 'bytes'])
+      .select(['file_id', 'bytes', 'media_type', 'staged_at_ms'])
       .where('state', '=', 'saved')
       .where('file_id', 'not in', (query) => query.selectFrom('files_contents').select('file_id'))
       .orderBy('file_id')
@@ -40,5 +42,7 @@ export async function listKeptInFolder(
   return rows.map((row) => ({
     name: row.file_id,
     sealedBytes: row.bytes === null ? null : row.bytes + SEAL_OVERHEAD_BYTES,
+    mediaType: row.media_type ?? 'unknown type',
+    uploadedAtMs: row.staged_at_ms,
   }));
 }

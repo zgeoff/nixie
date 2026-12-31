@@ -1,8 +1,9 @@
 import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { BackupFilesReport } from '@heynixie/contract/host';
 import { toSettledResult } from '@zgeoff/std';
-import { countMissingFiles } from './count-missing-files.ts';
-import type { KeptFile, MissingFiles } from './count-missing-files.ts';
+import { listMissingFiles } from './list-missing-files.ts';
+import type { KeptFile } from './list-missing-files.ts';
 
 export interface KeptFolder {
   // null when no folder is set.
@@ -11,9 +12,8 @@ export interface KeptFolder {
   readonly listKept: () => Promise<readonly KeptFile[]>;
 }
 
-// Counts the kept files that the folder lacks.
-export function countMissingInFolder(folder: KeptFolder): Promise<MissingFiles> {
-  return countMissingFiles(folder.listKept, (kept) => listWholeFiles(folder.filesDir, kept));
+export function listMissingInFolder(folder: KeptFolder): Promise<BackupFilesReport> {
+  return listMissingFiles(folder.listKept, (kept) => listWholeFiles(folder.filesDir, kept));
 }
 
 async function listWholeFiles(

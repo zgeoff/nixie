@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { formatMissingFile } from '@heynixie/contract/host';
 import type { BackupAnswer } from '@heynixie/contract/host';
 import type { RequestedBackup } from '@heynixie/local-server';
 import type { BackupRequest, OpenStore, checkDataFile, writeBackup } from '@heynixie/store-sqlite';
@@ -57,6 +58,18 @@ export async function runBackup(command: BackupCommand): Promise<number> {
   command.print(
     `backed up ${command.dataPath} into ${folder}; the copy took ${String(written.copyMs)} ms`,
   );
+
+  const files = written.files;
+
+  if (files.missing.length > 0) {
+    command.print(
+      `warning: this backup is not whole: it lacks ${String(files.missing.length)} of the ${String(files.kept)} files that nixie keeps, because the folder that NIXIE_FILES_DIR names has no complete copy of them; copy them back from the files folder of an older backup, then back up again`,
+    );
+
+    for (const file of files.missing) {
+      command.print(`missing ${formatMissingFile(file)}`);
+    }
+  }
 
   command.print(
     'the backup holds no root key, and opens only with the one nixie reads now: keep a copy of the root key file somewhere safe, apart from the backup',

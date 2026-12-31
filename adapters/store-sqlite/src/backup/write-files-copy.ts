@@ -1,6 +1,6 @@
 import { chmod, copyFile, mkdir, open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { KeptFile } from '../files-folder/count-missing-files.ts';
+import type { KeptFile } from '../files-folder/list-missing-files.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 
 // Copies the snapshot's files. A live forget can still remove one while the copy runs.

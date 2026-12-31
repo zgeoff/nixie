@@ -100,7 +100,16 @@ function setupTest() {
         status: health.status,
         parts: [{ part: 'disk', isReady: false, reason: 'the volume that holds beds is 93% full' }],
       }),
-      backup: (to) => Promise.resolve({ kind: 'written', copyID: to, copyMs: 4 }),
+      backup: (to) =>
+        Promise.resolve({
+          kind: 'written',
+          copyID: to,
+          copyMs: 4,
+          files: {
+            kept: 3,
+            missing: [{ fileID: 'beans', mediaType: 'image/png', uploadedAtMs: 1000 }],
+          },
+        }),
       exportLog: () => Promise.resolve({ kind: 'asked' }),
       act: (action) => Promise.resolve({ kind: 'done', value: action }),
     },
@@ -270,7 +279,15 @@ test('it runs the commands of the host that is attached', async () => {
     },
     {},
     { code: 'BEANS-PEAS1', expiresAtMs: 9000 },
-    { kind: 'written', copyID: '/beds', copyMs: 4 },
+    {
+      kind: 'written',
+      copyID: '/beds',
+      copyMs: 4,
+      files: {
+        kept: 3,
+        missing: [{ fileID: 'beans', mediaType: 'image/png', uploadedAtMs: 1000 }],
+      },
+    },
     { kind: 'asked' },
     { kind: 'done', value: { operation: 'beds.dig', input: { deep: true } } },
   ]);

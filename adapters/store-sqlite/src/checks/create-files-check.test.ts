@@ -16,7 +16,15 @@ function setupTest() {
     readReport: (filesDir: string | null, kept: readonly string[]) =>
       createFilesCheck({
         filesDir,
-        listKept: () => Promise.resolve(kept.map((name) => ({ name, sealedBytes: 9 }))),
+        listKept: () =>
+          Promise.resolve(
+            kept.map((name) => ({
+              name,
+              sealedBytes: 9,
+              mediaType: 'image/png',
+              uploadedAtMs: Date.UTC(2026, 2, 4),
+            })),
+          ),
       }).check(new AbortController().signal),
   };
 }
@@ -40,10 +48,20 @@ test('it reports ready with no folder while nixie keeps no file', async () => {
 });
 
 test.each([
-  { state: 'lacks one', name: '.', missing: 1 },
-  { state: 'is gone', name: 'gone', missing: 2 },
-  { state: 'is a file', name: 'beans', missing: 2 },
-])('it says how many files are missing, and what to do, when the folder $state', async (row) => {
+  { state: 'lacks one', name: '.', missing: 1, listed: 'rain, image/png, uploaded 2026-03-04' },
+  {
+    state: 'is gone',
+    name: 'gone',
+    missing: 2,
+    listed: 'beans, image/png, uploaded 2026-03-04; rain, image/png, uploaded 2026-03-04',
+  },
+  {
+    state: 'is a file',
+    name: 'beans',
+    missing: 2,
+    listed: 'beans, image/png, uploaded 2026-03-04; rain, image/png, uploaded 2026-03-04',
+  },
+])('it says which files are missing, and what to do, when the folder $state', async (row) => {
   const ctx = setupTest();
 
   writeFileSync(join(ctx.folder, 'beans'), 'a picture');
@@ -52,7 +70,19 @@ test.each([
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason: `nixie can't find complete copies of ${String(row.missing)} of the 2 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup`,
+    reason: `nixie can't find complete copies of ${String(row.missing)} of the 2 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup. Missing: ${row.listed}`,
+  });
+});
+
+test('it lists the first five missing files, and counts the others', async () => {
+  const ctx = setupTest();
+  const kept = ['beans', 'fern', 'gate', 'moss', 'rain', 'seed', 'yew'];
+
+  const report = await ctx.readReport(ctx.folder, kept);
+
+  expect(report).toStrictEqual({
+    isReady: false,
+    reason: expect.stringMatching(/Missing: beans, [^;]+; fern, .*; rain, [^;]+; and 2 more$/u),
   });
 });
 
