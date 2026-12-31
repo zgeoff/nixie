@@ -286,6 +286,34 @@ test('it lists a send that nixie gave up on, but may have sent, as maybe sent', 
   expect(row).toHaveTextContent('Order the bulbs → may have been sent, and no more tries');
 });
 
+test('it keeps unnamed records in the details of an action', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'action-1',
+        summary: { sentence: 'Inspect the seed tray', fields: [] },
+        cause: [{ type: 'garden.tray', id: 'tray-166' }],
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const row = await rendered.findByRole('button', { name: /^Inspect the seed tray/u });
+
+  expect(rendered.queryByText(/tray-166/u)).toBeNull();
+
+  await ctx.user.click(row);
+
+  expect(rendered.getByText(/tray-166/u)).toBeVisible();
+});
+
 test('it names a rule once when the reason names it, and each cause once', async () => {
   const ctx = setupTest();
 
@@ -340,6 +368,12 @@ test('it names a rule once when the reason names it, and each cause once', async
   });
 
   const cause = await rendered.findByText(/for the bed “Kale”/u);
+
+  const action = rendered.getByRole('button', { name: /^Water the beds/u });
+
+  expect(rendered.getByText(/· allowed/u)).toHaveTextContent(/^· allowed$/u);
+
+  await ctx.user.click(action);
 
   await waitFor(() => {
     expect(rendered.getByText(/allowed:/u)).toHaveTextContent(

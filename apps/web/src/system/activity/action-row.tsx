@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import type { Actors } from '../actors/use-actors.ts';
+import { formatSubject } from '../subjects/format-subject.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { ActionContents } from './action-contents.tsx';
 import { collectUnnamedCredits } from './collect-unnamed-credits.ts';
@@ -79,8 +80,17 @@ const opened = css({
 export function ActionRow(props: ActionRowProps): ReactNode {
   const line = formatActionRecord(props.record, props.actors.youID, props.actors.labels);
   const causes = useSubjectNames(props.record.cause);
-  const causeNames = [...new Set(causes)];
   const [isOpen, setOpen] = useState(props.isOpenAtFirst ?? false);
+
+  const causeNames = [
+    ...new Set(
+      causes.filter((name, index) => {
+        const subject = props.record.cause[index];
+
+        return isOpen || (subject !== undefined && name !== formatSubject(subject));
+      }),
+    ),
+  ];
 
   const date = new Date(props.record.atMs);
 
@@ -117,9 +127,14 @@ export function ActionRow(props: ActionRowProps): ReactNode {
         {causeNames.length === 0 ? null : (
           <span className={muted}> · for {causeNames.join(', then ')}</span>
         )}
-        {line.rulings.map((ruling, index) => (
-          <RulingText key={index} ruling={ruling} />
-        ))}
+        {isOpen
+          ? line.rulings.map((ruling, index) => <RulingText key={index} ruling={ruling} />)
+          : [...new Set(line.rulings.map((ruling) => ruling.verdict))].map((verdict) => (
+              <span className={muted} key={verdict}>
+                {' '}
+                · {verdict}
+              </span>
+            ))}
         {isOpen ? (
           <div className={opened}>
             <ActionContents
