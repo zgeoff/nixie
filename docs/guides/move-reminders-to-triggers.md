@@ -19,11 +19,13 @@ name them in the message so that the agent leaves them alone.
    reminders and the triggers. For each other reminder that still waits, set a trigger with the same
    time or schedule, on the same thread, with the reminder's name and note as the trigger's note. If
    a repeat's timing says "always" before a zone, name that zone in the trigger's schedule.
-   Otherwise leave the schedule's zone out, so that it follows me when I travel. If a repeat's next
-   time was skipped or put off, skip or put off the trigger's next time in the same way. Once a
-   trigger is set, cancel its reminder. Then set each trigger that waits for a quiet conversation
-   again, on the same thread, and stop the old one. Tell me each reminder you moved, the trigger
-   that replaced it, and anything you couldn't move.
+   Otherwise leave the schedule's zone out, so that it follows me when I travel. Then compare the
+   next time of the trigger with the next time of the reminder. If the trigger comes sooner, skip or
+   put off its next time until the two match. If the reminder comes sooner, also set a trigger for
+   that one time, with the same note. Cancel a reminder only when a trigger comes at its next time.
+   When you have moved the reminders, set each trigger that waits for a quiet conversation again, on
+   the same thread, and stop the old one. Tell me each reminder you moved, the trigger that replaced
+   it, and anything you couldn't move.
    ```
 
    If you installed nixie before this release, nixie can ask you before the agent stops a trigger.
