@@ -155,6 +155,9 @@
     "turbo": "2.11.17",
     "typescript": "catalog:"
   },
+  "overrides": {
+    "glob": "15.0.10"
+  },
   "engines": {
     "node": ">=24"
   },
