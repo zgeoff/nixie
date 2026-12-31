@@ -109,7 +109,9 @@ export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode
           type="button"
           aria-label="Close what nixie is doing"
           className={close}
-          onClick={() => setVisible(false)}
+          onClick={() => {
+            setVisible(false);
+          }}
         >
           ×
         </button>
@@ -151,7 +153,9 @@ export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode
         maxHeight: '85dvh',
         _backdrop: { backgroundColor: 'scrim' },
       })}
-      onClose={() => setVisible(false)}
+      onClose={() => {
+        setVisible(false);
+      }}
       onClick={(event) => {
         if (
           event.target === event.currentTarget ||
@@ -171,7 +175,9 @@ function subscribeWidth(update: () => void) {
 
   query.addEventListener('change', update);
 
-  return () => query.removeEventListener('change', update);
+  return () => {
+    query.removeEventListener('change', update);
+  };
 }
 
 function readWidth() {

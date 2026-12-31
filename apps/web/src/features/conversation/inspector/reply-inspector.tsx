@@ -188,7 +188,9 @@ function ReplyBody(props: ReplyInspectorProps): ReactNode {
           <button
             className={pageStyles.button}
             type="button"
-            onClick={() => setSelection({ kind: 'reply', messageID })}
+            onClick={() => {
+              setSelection({ kind: 'reply', messageID });
+            }}
           >
             Inspect model input
           </button>
@@ -199,7 +201,9 @@ function ReplyBody(props: ReplyInspectorProps): ReactNode {
             read={props.read}
             threadID={props.threadID}
             messages={props.messages}
-            onPick={(turnID, requestID) => setSelection({ kind: 'request', turnID, requestID })}
+            onPick={(turnID, requestID) => {
+              setSelection({ kind: 'request', turnID, requestID });
+            }}
           />
         )}
       </section>

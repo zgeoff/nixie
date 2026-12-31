@@ -85,7 +85,9 @@ function WorkingLine(props: WorkingLineProps): ReactNode {
     >
       <span>{home ? 'Conversation' : (thread?.subject ?? 'Other thread')}</span>
       <div className={pageStyles.muted}>
-        {agent?.name ? `${agent.name} · ` : null}
+        {agent?.name === undefined || agent.name === null || agent.name === ''
+          ? null
+          : `${agent.name} · `}
         {props.waiting ? 'Waiting for the model' : (props.line ?? 'Working…')}
       </div>
     </Link>

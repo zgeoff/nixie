@@ -112,7 +112,9 @@ export function ActivityPage(): ReactNode {
           type="button"
           className={filter}
           aria-pressed={!isOpenOnly}
-          onClick={() => setOpenOnly(false)}
+          onClick={() => {
+            setOpenOnly(false);
+          }}
         >
           All
         </button>
@@ -120,14 +122,18 @@ export function ActivityPage(): ReactNode {
           type="button"
           className={filter}
           aria-pressed={isOpenOnly}
-          onClick={() => setOpenOnly(true)}
+          onClick={() => {
+            setOpenOnly(true);
+          }}
         >
           Still open
         </button>
         <select
           aria-label="Who"
           value={actorID}
-          onChange={(event) => setActorID(event.currentTarget.value)}
+          onChange={(event) => {
+            setActorID(event.currentTarget.value);
+          }}
         >
           <option value="">Everyone</option>
           {choices.map((choice) => (

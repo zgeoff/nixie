@@ -515,7 +515,9 @@ test('it leaves the inspector open after a slow tap on a phone', async () => {
 
   await ctx.user.pointer({ target: trigger, keys: '[TouchA>]' });
 
-  act(() => ctx.timer.advance(500));
+  act(() => {
+    ctx.timer.advance(500);
+  });
 
   await ctx.user.pointer({ keys: '[/TouchA]' });
 
@@ -533,7 +535,9 @@ test('it peeks at a reply while held and leaves it open on a click', async () =>
 
   await ctx.user.pointer({ target: trigger, keys: '[MouseLeft>]' });
 
-  act(() => ctx.timer.advance(500));
+  act(() => {
+    ctx.timer.advance(500);
+  });
 
   const panel = await page.rendered.findByRole('dialog');
 

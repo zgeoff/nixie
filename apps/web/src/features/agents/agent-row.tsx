@@ -81,7 +81,11 @@ export function AgentRow(props: AgentRowProps): ReactNode {
   return (
     <li aria-label={name} className={rosterRow}>
       <div className={css({ alignItems: 'center', display: 'flex', gap: '4', minWidth: '0' })}>
-        <span aria-hidden="true" className={initial} data-initial={[...name][0]} />
+        <span
+          aria-hidden="true"
+          className={initial}
+          data-initial={new Intl.Segmenter().segment(name).containing(0)?.segment}
+        />
         <div className={css({ minWidth: '0' })}>
           <div className={actions}>
             <h2 className={css({ fontSize: 'xl' })}>{name}</h2>

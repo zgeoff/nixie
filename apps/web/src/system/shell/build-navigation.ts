@@ -55,7 +55,8 @@ export function buildNavigation(modules: readonly WebModule<string>[], pathname:
       (section) =>
         (section.label === 'Tinker' && pathname === '/tinker') ||
         section.entries.some(
-          (link) => link.to === pathname || (!link.exact && pathname.startsWith(`${link.to}/`)),
+          (link) =>
+            link.to === pathname || (link.exact !== true && pathname.startsWith(`${link.to}/`)),
         ),
     ) ?? (pathname === '/' ? areas.find((section) => section.label === 'Gossip') : undefined);
 

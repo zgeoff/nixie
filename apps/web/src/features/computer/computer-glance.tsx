@@ -49,7 +49,13 @@ export function ComputerGlance(props: ComputerGlanceProps): ReactNode {
         >
           {watching ? 'Hide computer' : 'Show computer'}
         </button>
-        <Link className={pageStyles.link} to="/computer" onClick={() => setWatching(false)}>
+        <Link
+          className={pageStyles.link}
+          to="/computer"
+          onClick={() => {
+            setWatching(false);
+          }}
+        >
           Full view
         </Link>
       </div>
@@ -92,19 +98,18 @@ function Preview(props: Required<ComputerGlanceProps>): ReactNode {
   useEffect(() => {
     const target = screen.current;
 
-    if (!startViewer || !target || !nixie.page.isShown()) {
-      return;
-    }
+    const live =
+      startViewer && target && nixie.page.isShown()
+        ? startLiveDesktop(nixie, {
+            target,
+            startViewer,
+            readOnly: true,
+            onChange: setDesktop,
+            onCopy: () => {},
+          })
+        : null;
 
-    const live = startLiveDesktop(nixie, {
-      target,
-      startViewer,
-      readOnly: true,
-      onChange: setDesktop,
-      onCopy: () => {},
-    });
-
-    return live.stop;
+    return live?.stop;
   }, [nixie, startViewer]);
 
   return (

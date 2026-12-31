@@ -45,7 +45,9 @@ export function InspectReplyButton(props: InspectReplyButtonProps): ReactNode {
       <ReplyButton
         isOpen={inspection.selectedMessageID === messageID}
         label={`How ${reply.name} answered · ${label}`}
-        onOpen={() => inspection.selectReply(messageID)}
+        onOpen={() => {
+          inspection.selectReply(messageID);
+        }}
         onClose={inspection.closeReply}
       >
         <span className={blocks} aria-hidden="true">

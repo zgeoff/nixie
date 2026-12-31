@@ -61,7 +61,9 @@ test('it links a named participant’s live work to the public thread, not the i
     { modules: [agentsModule], nixie: ctx.nixie },
   );
 
-  await waitFor(() => expect(ctx.streams.countOpen()).toBe(1));
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(1);
+  });
 
   ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'house-feed' });
 
@@ -101,7 +103,9 @@ test('it drops a turn from the glance when live work ends', async () => {
     { nixie: ctx.nixie },
   );
 
-  await waitFor(() => expect(ctx.streams.countOpen()).toBe(1));
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(1);
+  });
 
   ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'garden-feed' });
 
@@ -167,7 +171,9 @@ test('it looks up a live inbox outside the first page by its public thread', asy
     { modules: [agentsModule], nixie: ctx.nixie },
   );
 
-  await waitFor(() => expect(ctx.streams.countOpen()).toBe(1));
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(1);
+  });
 
   ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'mural-feed' });
 

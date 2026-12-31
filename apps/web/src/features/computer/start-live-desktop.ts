@@ -165,7 +165,7 @@ export function startLiveDesktop(
     const holder = news['holder'];
 
     if (holder === 'here' || holder === 'elsewhere' || holder === 'nobody') {
-      state.viewer?.setInput(!options.readOnly && holder === 'here');
+      state.viewer?.setInput(options.readOnly !== true && holder === 'here');
       show({ holder });
     }
   };
@@ -189,7 +189,7 @@ export function startLiveDesktop(
 
   return {
     paste: (text) => {
-      if (!options.readOnly) {
+      if (options.readOnly !== true) {
         state.viewer?.paste(text);
       }
     },

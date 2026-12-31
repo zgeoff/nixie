@@ -68,7 +68,7 @@ export function SectionLinks(props: SectionProps): ReactNode {
   const Sidebar = provider?.Sidebar;
 
   const entries = section.entries.filter(
-    (entry) => !Sidebar || (entry.to !== '/' && !provider?.nav?.includes(entry)),
+    (entry) => !Sidebar || (entry.to !== '/' && provider?.nav?.includes(entry) !== true),
   );
 
   const groups = Object.entries(Object.groupBy(entries, (entry) => entry.group ?? ''));

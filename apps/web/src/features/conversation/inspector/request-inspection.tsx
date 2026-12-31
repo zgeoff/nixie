@@ -91,7 +91,9 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
           setOn(!isOn);
         },
         selectedMessageID: selection?.kind === 'reply' ? selection.messageID : null,
-        closeReply: () => setSelection(null),
+        closeReply: () => {
+          setSelection(null);
+        },
         selectReply: (messageID) => {
           select({ kind: 'reply', messageID });
         },
@@ -107,8 +109,12 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
             messages={props.messages}
             read={props.read}
             revision={props.revision}
-            onClose={() => setSelection(null)}
-            onMove={(messageID) => select({ kind: 'reply', messageID })}
+            onClose={() => {
+              setSelection(null);
+            }}
+            onMove={(messageID) => {
+              select({ kind: 'reply', messageID });
+            }}
           />
         ) : null}
         {isOn ? (

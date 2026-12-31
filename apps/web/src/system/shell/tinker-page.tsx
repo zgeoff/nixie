@@ -41,7 +41,7 @@ export function TinkerPage(): ReactNode {
   const groups = Object.entries(
     Object.groupBy(
       links.filter((entry) =>
-        [entry.label, entry.group].some((name) => name?.toLowerCase().includes(needle)),
+        [entry.label, entry.group].some((name) => name?.toLowerCase().includes(needle) === true),
       ),
       (entry) => entry.group ?? 'Other',
     ),
@@ -56,7 +56,9 @@ export function TinkerPage(): ReactNode {
         aria-label="Find a setting or service"
         placeholder="Find a setting or service"
         value={query}
-        onChange={(event) => setQuery(event.currentTarget.value)}
+        onChange={(event) => {
+          setQuery(event.currentTarget.value);
+        }}
       />
       {groups.length === 0 ? <p role="status">No settings match your search.</p> : null}
       {groups.map(([name, entries]) => (

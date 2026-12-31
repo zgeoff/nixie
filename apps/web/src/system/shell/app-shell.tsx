@@ -289,7 +289,11 @@ export function AppShell(props: AppShellProps): ReactNode {
           </nav>
         )}
         {hasWindow && !agentWindow.visible ? (
-          <AgentButton onOpen={() => agentWindow.setVisible(true)} />
+          <AgentButton
+            onOpen={() => {
+              agentWindow.setVisible(true);
+            }}
+          />
         ) : null}
         <CatchUpNotice />
         {holds === undefined ? null : (
@@ -419,7 +423,9 @@ export function AppShell(props: AppShellProps): ReactNode {
           className={drawer}
           aria-label="Browse threads"
           ref={threadsRef}
-          onClose={() => setShowThreads(false)}
+          onClose={() => {
+            setShowThreads(false);
+          }}
           onClick={(event) => {
             if (
               event.target === event.currentTarget ||

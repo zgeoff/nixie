@@ -1450,13 +1450,15 @@ test('it forgets the selected file and keeps the message that delivered it', asy
   await page.view.click('main a[href="/"]');
   await page.waitForText('I sent you the plan.');
 
-  const conversation = await page.waitForText('The sowing plan');
-
   const reply = '[aria-label="Conversation"] button[aria-haspopup="dialog"][aria-label^="How "]';
 
   await page.waitForSelector(reply);
   await page.view.click(reply);
   await page.waitForText('Send a file into the conversation');
+
+  const conversation = await page.view.evaluate<string>(
+    'document.querySelector(\'ol[aria-label="Conversation"]\').innerText',
+  );
 
   expect(asked).toInclude(
     'Forget this file for good? nixie erases its name and its bytes. Other records and past conversations stay.',

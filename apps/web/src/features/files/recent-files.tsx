@@ -34,7 +34,7 @@ export function RecentFiles(): ReactNode {
     );
   }
 
-  if (!page?.files.length) {
+  if (page === undefined || page.files.length === 0) {
     return null;
   }
 
@@ -54,7 +54,9 @@ export function RecentFiles(): ReactNode {
               cursor: 'pointer',
               _hover: { color: 'link' },
             })}
-            onClick={() => setOpened((current) => (current === file.file ? null : file.file))}
+            onClick={() => {
+              setOpened((current) => (current === file.file ? null : file.file));
+            }}
           >
             {formatFileName(file.name)}
           </button>
