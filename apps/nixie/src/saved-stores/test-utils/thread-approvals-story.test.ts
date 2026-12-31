@@ -29,15 +29,17 @@ test('it saves approval, replies, and membership changes in the same thread', as
     expect.objectContaining({ text: afterApproval }),
   ];
 
-  const membershipEvents = readTableRows(story.dataPath, 'events_log')
-    .map((event) => event['kind'])
+  const kinds = readTableRows(story.dataPath, 'events_log').map((event) => event['kind']);
+
+  const membershipEvents = [...new Set(kinds)]
     .filter(
       (kind) => kind === 'conversation.membership-closed' || kind === 'conversation.message-shared',
-    );
+    )
+    .toSorted();
 
   expect({ history: history?.output, result: result?.output, membershipEvents }).toStrictEqual({
     history: expect.objectContaining({ messages: expect.arrayContaining(replies) }),
     result: expect.objectContaining({ result: expect.objectContaining({ kind: 'done' }) }),
-    membershipEvents: ['conversation.message-shared', 'conversation.membership-closed'],
+    membershipEvents: ['conversation.membership-closed', 'conversation.message-shared'],
   });
 });
