@@ -90,7 +90,7 @@ async function readHearerRefusal(
     ? {
         kind: 'refused',
         path: 'threadID',
-        reason: `No agent in this thread could hear this trigger, because none of them may use ${needs}.`,
+        reason: `No agent in this thread could hear this trigger, because none of them may use ${needs}. Add an agent that may to the thread, or give one there that tool.`,
       }
     : null;
 }

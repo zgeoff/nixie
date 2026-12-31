@@ -1766,6 +1766,50 @@ test.each([
   });
 });
 
+test('it wakes no agent without the mail account when a thread trigger fires', async () => {
+  const ctx = await startGoogleTestNixie();
+  const connected = await ctx.connect();
+
+  const agent = await ctx.actWithTap('agents.create', {
+    name: 'Cedar',
+    tools: ['gmail_read'],
+    accounts: [],
+  });
+
+  invariant(agent.kind === 'done', () => JSON.stringify(agent));
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  await ctx.nixie.you.act('conversation.add-agent', {
+    threadID,
+    agentID: field.id('agents.agent').parse(agent.value.agentID),
+  });
+
+  const set = await ctx.browser.act('threads.wait', {
+    threadID,
+    when: { on: 'google.mail-arrived', match: { accountID: connected.accountID } },
+  });
+
+  ctx.script({ text: 'They wrote.' });
+
+  await ctx.google.waitForAnswers();
+
+  ctx.google.gmail
+    .open('wren@example.org')
+    .deliver({ from: 'seeds@orchard.example', subject: 'Your marrows' });
+
+  ctx.advance(3 * 60_000);
+
+  await waitFor(() => {
+    expect(ctx.requests.length).toBeGreaterThanOrEqual(1);
+  });
+
+  expect({
+    set: set.kind,
+    woken: ctx.requests[0]?.system.includes('You are Cedar.'),
+  }).toStrictEqual({ set: 'done', woken: false });
+});
+
 test('it uses the participating agent’s accounts and skills in an ordinary thread', async () => {
   const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();

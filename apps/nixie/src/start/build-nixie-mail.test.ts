@@ -460,6 +460,59 @@ test('it sends outside mail news to the agent bound to the thread when the clien
   );
 });
 
+test('it wakes only the agents of the thread that may read mail when a thread trigger fires', async () => {
+  const ctx = await setupTest();
+  const reader = await ctx.you.act('agents.create', { name: 'Kestrel', tools: ['mail_read'] });
+  const other = await ctx.you.act('agents.create', { name: 'Plover', tools: [] });
+
+  invariant(reader.kind === 'done' && other.kind === 'done', 'both agents are created');
+
+  ctx.script({ text: 'Noted.' });
+
+  const opened = await ctx.you.act('conversation.create-thread', {
+    agentID: field.id('agents.agent').parse(other.value.agentID),
+    message: 'Keep this thread for the pottery shipment.',
+  });
+
+  invariant(opened.kind === 'done', JSON.stringify(opened));
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+  const when = { on: 'mail.arrived', match: { subject: 'Kiln dispatch' } } as const;
+
+  const refused = await ctx.you.act('threads.wait', { threadID, when });
+
+  await waitFor(() => {
+    expect(ctx.modelRequests).toHaveLength(1);
+  });
+
+  await ctx.you.act('conversation.add-agent', {
+    threadID,
+    agentID: field.id('agents.agent').parse(reader.value.agentID),
+  });
+
+  const set = await ctx.you.act('threads.wait', { threadID, when });
+
+  await ctx.deliver({ from: 'orders@example.org', subject: 'Kiln dispatch', text: 'Shipped.' });
+
+  // The mail wakes the reader first. The other agent hears only what the reader then says.
+  await waitFor(() => {
+    expect(ctx.modelRequests.length).toBeGreaterThanOrEqual(2);
+  });
+
+  expect({
+    refused,
+    set: set.kind,
+    woken: ctx.modelRequests[1]?.system.includes('You are Kestrel.'),
+  }).toStrictEqual({
+    refused: {
+      kind: 'invalid',
+      issues: [{ path: ['threadID'], message: expect.stringContaining('mail.read') }],
+    },
+    set: 'done',
+    woken: true,
+  });
+});
+
 test('it tells the conversation how to open a link of a mail, and where your own mail is, by tools that it has', async () => {
   const ctx = await setupTest();
 

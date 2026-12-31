@@ -179,6 +179,39 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
   });
 });
 
+test('it sets a trigger asked on a call in the main conversation', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.script(
+    {
+      use: [
+        {
+          name: 'triggers_set',
+          input: {
+            when: { on: 'time.at', match: { at: '2030-11-04T11:00' } },
+            note: 'Turn the compost.',
+          },
+        },
+      ],
+    },
+    { say: 'The trigger is set.' },
+  );
+
+  await ctx.startCall();
+
+  ctx.speech.hear('Remind us here to turn the compost at eleven.');
+
+  await waitFor(async () => {
+    const listed = await ctx.nixie.you.act('threads.list-waits', {});
+
+    invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+    expect(listed.value).toMatchObject([
+      { threadID: CONVERSATION_THREAD_ID, note: 'Turn the compost.' },
+    ]);
+  });
+});
+
 test('it finds and lists scheduled threads through deferred call tools', async () => {
   const ctx = await setupTest();
 
