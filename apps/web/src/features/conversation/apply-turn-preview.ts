@@ -1,5 +1,6 @@
 import type { WirePreview } from '@heynixie/contract';
 import { P, match } from 'ts-pattern';
+import { collectTurnReply } from './collect-turn-reply.ts';
 import type { CutReply, ReplyPreview, TurnPreview } from './types.ts';
 
 export interface LiveConversation {
@@ -25,7 +26,8 @@ export function applyReopening(state: LiveConversation): LiveConversation {
   return { ...emptyLiveConversation, cutReplies: keepCutReply(state) };
 }
 
-// Takes in one step of an inbox's running turn.
+// Takes in one step of an inbox's running turn. A wait keeps the words so far, because saving retries
+// reuse the answer. The producer restarts the turn when it discards text.
 export function applyTurnPreview(state: LiveConversation, preview: WirePreview): LiveConversation {
   return match(preview)
     .returnType<LiveConversation>()
@@ -50,7 +52,7 @@ export function applyTurnPreview(state: LiveConversation, preview: WirePreview):
         replies: keepReply(state, turn).filter((reply) => reply !== resumed),
         turn: {
           ...clearText(turn),
-          ...(messageID === undefined ? {} : { messageID }),
+          messageID,
           text: (resumed?.text ?? '') + delta.text,
         },
 
@@ -71,16 +73,7 @@ export function applyTurnPreview(state: LiveConversation, preview: WirePreview):
       ...state,
       turn: pickTurn(state.turn, ended.turnID),
     }))
-    .with({ kind: P.union('retry-wait', 'model-wait') }, () => ({
-      ...state,
-
-      // Saving retries reuse the answer. The producer restarts the turn when it discards text.
-      turn:
-        state.turn === null || state.turn.messageID !== undefined
-          ? state.turn
-          : clearText(state.turn),
-    }))
-    .with({ kind: P.union('retry-wait-ended', 'feature') }, () => state)
+    .with({ kind: P.union('retry-wait', 'model-wait', 'retry-wait-ended', 'feature') }, () => state)
     .with({ kind: 'turn-ended' }, (ended) => ({
       ...state,
       turn: state.turn?.turnID === ended.turnID ? null : state.turn,
@@ -105,9 +98,7 @@ function pickTurn(turn: TurnPreview | null, turnID: string): TurnPreview {
 
 // A later request can stream before the read catches up with the earlier answer.
 function keepReply(state: LiveConversation, turn: TurnPreview): readonly ReplyPreview[] {
-  return turn.messageID === undefined || turn.text.trim() === ''
-    ? state.replies
-    : [...state.replies, { messageID: turn.messageID, text: turn.text }];
+  return [...state.replies, ...collectTurnReply(turn)];
 }
 
 function clearText(turn: TurnPreview): TurnPreview {

@@ -505,10 +505,8 @@ test('it draws at a price that nobody has set, and tells the rules and the charg
     },
   });
 
-  const dollars = { '1024x1024': null, '1536x1024': 0.06, '1024x1536': 0.06 };
-
   await ctx.you('images.change-settings', {
-    profiles: { main: { provider: 'main', model: 'unlisted', dollars } },
+    profiles: { main: { provider: 'main', model: 'unlisted' } },
   });
 
   const drawn = await ctx.assistant('images.draw', { prompt: 'a cove' });

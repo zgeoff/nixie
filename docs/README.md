@@ -113,7 +113,6 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 ### For contributors
 
 - Find packages and their boundaries in the [code layout](architecture/code-layout.md).
-- [Add a feature to the standard distribution](runbooks/add-a-feature.md).
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md) with real imps in CI or on your own
   impd.
 

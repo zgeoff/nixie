@@ -977,6 +977,7 @@ test('it reads only the newest turns once after a burst during a read', async ()
     kind: 'text-delta',
     threadID: 'conversation',
     turnID: 'turn-2',
+    messageID: 'msg-checking',
     text: 'Checking the soil',
   });
 

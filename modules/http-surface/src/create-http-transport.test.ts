@@ -790,6 +790,7 @@ test('#live.follow sends previews only to a stream that asked, in the order they
     kind: 'text-delta',
     threadID: 'thread-1',
     turnID: 'turn-1',
+    messageID: 'msg-1',
     text: 'Six',
   });
 
@@ -802,7 +803,13 @@ test('#live.follow sends previews only to a stream that asked, in the order they
       },
       {
         kind: 'preview',
-        preview: { kind: 'text-delta', threadID: 'thread-1', turnID: 'turn-1', text: 'Six' },
+        preview: {
+          kind: 'text-delta',
+          threadID: 'thread-1',
+          turnID: 'turn-1',
+          messageID: 'msg-1',
+          text: 'Six',
+        },
       },
     ]);
   });

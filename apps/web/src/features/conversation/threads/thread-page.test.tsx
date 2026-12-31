@@ -1067,6 +1067,7 @@ test('it keeps concurrent drafts separate when you interrupt one inbox', async (
       kind: 'text-delta',
       threadID: 'orchard-inbox',
       turnID: 'turn-larch',
+      messageID: 'larch-reply',
       text: 'Prune the pears.',
     },
   });
@@ -1077,6 +1078,7 @@ test('it keeps concurrent drafts separate when you interrupt one inbox', async (
       kind: 'text-delta',
       threadID: 'aspen-inbox',
       turnID: 'turn-aspen',
+      messageID: 'aspen-reply',
       text: 'Water the apples.',
     },
   });

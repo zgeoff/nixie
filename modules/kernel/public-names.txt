@@ -1380,7 +1380,6 @@
 @heynixie/kernel/test-utils listAllReach
 @heynixie/kernel/test-utils listAllReach.features
 @heynixie/kernel/test-utils listAllReach.services
-@heynixie/kernel/test-utils listNamedKinds
 @heynixie/kernel/test-utils listOperations
 @heynixie/kernel/test-utils manualClock
 @heynixie/kernel/test-utils manualClock.advance
@@ -1405,7 +1404,6 @@
 @heynixie/kernel/test-utils startInstalledHost.stopTimeoutMs
 @heynixie/kernel/test-utils startManualHost
 @heynixie/kernel/test-utils startManualHost.detail
-@heynixie/kernel/test-utils startManualHost.failWorker
 @heynixie/kernel/test-utils startManualHost.host
 @heynixie/kernel/test-utils startManualHost.kind
 @heynixie/kernel/test-utils startManualHost.reason

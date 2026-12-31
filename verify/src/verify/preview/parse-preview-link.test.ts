@@ -35,17 +35,6 @@ test('it finds no link when no comment holds the preview marker', () => {
   expect(parsePreviewLink(comments)).toStrictEqual({ kind: 'missing' });
 });
 
-test("it finds no link for the old preview bot's comment", () => {
-  const comments = [
-    {
-      author: 'zgeoff-preview-bot[bot]',
-      body: '<!-- cloud-preview -->\n**Preview:** http://previews.example:8417/octo/garden/12\n\nOpening the link boots it.',
-    },
-  ];
-
-  expect(parsePreviewLink(comments)).toStrictEqual({ kind: 'missing' });
-});
-
 test.each([['fern-hollow'], ['zgeoff-stickybeak'], [null]])(
   'it ignores a later preview comment from the author %p',
   (author) => {

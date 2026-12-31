@@ -11,7 +11,6 @@ export { createTestPassNetwork } from './create-test-pass-network.ts';
 export { createProjectionStore } from './create-projection-store.ts';
 export { createTestIDs } from './create-test-ids.ts';
 export { forgetAndReadTraces } from './forget-and-read-traces.ts';
-export { listNamedKinds } from './list-named-kinds.ts';
 export { listOperations } from './list-operations.ts';
 export { manualClock } from './manual-clock.ts';
 export { readOutside } from './read-outside.ts';

@@ -33,9 +33,15 @@ export const profileSchema = z.strictObject({
 });
 
 export const defaultProfileField = z.string().trim().min(1).max(64);
+export const profilesField = buildProfilesField(profileSchema);
 
-export const profilesField = z
-  .record(z.string().trim().min(1).max(64), profileSchema)
-  .refine((profiles) => Object.keys(profiles).length <= MOST_PROFILES, {
-    error: `keep at most ${String(MOST_PROFILES)} profiles`,
-  });
+// The profiles as a change sends them, which name no price.
+export const unpricedProfilesField = buildProfilesField(profileSchema.omit({ dollars: true }));
+
+function buildProfilesField<Profile extends z.ZodObject>(profile: Profile) {
+  return z
+    .record(z.string().trim().min(1).max(64), profile)
+    .refine((profiles) => Object.keys(profiles).length <= MOST_PROFILES, {
+      error: `keep at most ${String(MOST_PROFILES)} profiles`,
+    });
+}

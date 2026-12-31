@@ -14,6 +14,7 @@ import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import type { InboxID } from '../../system/types.ts';
+import { collectTurnReply } from './collect-turn-reply.ts';
 import { Composer } from './composer/composer.tsx';
 import type { Draft } from './composer/types.ts';
 import { ConversationControls } from './controls/conversation-controls.tsx';
@@ -262,29 +263,19 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     ...cutReplies.filter((reply) => reply.turnID === turn?.turnID),
   ];
 
-  const singlePreviews =
-    conversation.turn !== null &&
-    conversation.turn.text.trim() !== '' &&
-    (!hasTurnEnded || conversation.turn.messageID !== undefined)
-      ? [...replies, conversation.turn]
-      : replies;
-
   const shownPreviews = isGroup
     ? participantActivity.flatMap((activity) =>
-        [...activity.replies, ...(activity.turn === null ? [] : [activity.turn])]
-          .filter(
-            (draft) =>
-              draft.text.trim() !== '' &&
-              (draft.messageID === undefined || !hiddenPreviews.has(draft.messageID)),
-          )
+        [...activity.replies, ...collectTurnReply(activity.turn)]
+          .filter((draft) => draft.text.trim() !== '' && !hiddenPreviews.has(draft.messageID))
           .map((draft) => ({
             text: draft.text,
+            messageID: draft.messageID,
             agentLabel: activity.label,
-            key: `${activity.member.inboxID}/${draft.messageID ?? activity.turn?.turnID}`,
+            key: `${activity.member.inboxID}/${draft.messageID}`,
           })),
       )
-    : singlePreviews.filter(
-        (draft) => draft.messageID === undefined || !hiddenPreviews.has(draft.messageID),
+    : [...replies, ...collectTurnReply(conversation.turn)].filter(
+        (draft) => !hiddenPreviews.has(draft.messageID),
       );
 
   const isLinkMissing =

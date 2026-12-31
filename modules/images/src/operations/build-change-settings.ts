@@ -4,17 +4,17 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_IMAGES } from '../constants.ts';
 import type { ProfileDeps } from '../draw/read-profiles.ts';
-import { defaultProfileField, profilesField } from '../settings/constants.ts';
-import type { ImagesScope } from '../types.ts';
+import { defaultProfileField, unpricedProfilesField } from '../settings/constants.ts';
+import type { ImagesScope, ImagesSettings } from '../types.ts';
 
 const changeSettingsInput = z.strictObject({
   defaultProfile: defaultProfileField
     .optional()
     .describe('The name of the profile that a draw takes when it names none.'),
-  profiles: profilesField
+  profiles: unpricedProfilesField
     .optional()
     .describe(
-      'Every profile by its name, in place of those before. Leave out dollars, because a price sent here is ignored. A saved price stays while the name, provider and model of its profile stay the same.',
+      'Every profile by its name, in place of those before. A saved price stays while the name, provider and model of its profile stay the same.',
     ),
 });
 
@@ -48,7 +48,10 @@ export function buildChangeSettings(
 
       const next = {
         defaultProfile: input.defaultProfile ?? current.values.defaultProfile,
-        profiles: { ...(input.profiles ?? current.values.profiles) },
+        profiles:
+          input.profiles === undefined
+            ? current.values.profiles
+            : buildPricedProfiles(input.profiles, current.values.profiles),
       };
 
       const known = new Set(deps.providers.map((provider) => provider.id));
@@ -63,22 +66,6 @@ export function buildChangeSettings(
         return refuse({ kind: 'no-profile', profile: next.defaultProfile });
       }
 
-      // Older clients echo prices. Keep a saved fallback only while the model stays the same.
-      for (const [name, profile] of Object.entries(next.profiles)) {
-        const saved = current.values.profiles[name];
-        const { dollars: _price, ...model } = profile;
-
-        if (
-          saved?.provider === profile.provider &&
-          saved.model === profile.model &&
-          saved.dollars !== undefined
-        ) {
-          next.profiles[name] = { ...model, dollars: saved.dollars };
-        } else {
-          next.profiles[name] = model;
-        }
-      }
-
       const changed = await deps.settings.change(tx, next);
 
       invariant(
@@ -89,4 +76,24 @@ export function buildChangeSettings(
       return done(null);
     },
   };
+}
+
+// Each profile with its saved price, which it keeps only while its provider and model stay the same.
+function buildPricedProfiles(
+  profiles: z.infer<typeof unpricedProfilesField>,
+  saved: ImagesSettings['profiles'],
+): ImagesSettings['profiles'] {
+  return Object.fromEntries(
+    Object.entries(profiles).map(([name, profile]) => {
+      const before = saved[name];
+      const isSameModel = before?.provider === profile.provider && before.model === profile.model;
+
+      return [
+        name,
+        isSameModel && before.dollars !== undefined
+          ? { ...profile, dollars: before.dollars }
+          : profile,
+      ];
+    }),
+  );
 }

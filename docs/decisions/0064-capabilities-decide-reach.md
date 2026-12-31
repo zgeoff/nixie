@@ -18,8 +18,7 @@ stopping the task's cause revokes the task's capability.
 ## Why
 
 - One place decides reach, so the policy never checks again what the capability settled.
-- The model gets access only when the distribution names its caller. Find how to add a row in
-  [Add a feature](../runbooks/add-a-feature.md).
+- The model gets access only when the distribution names its caller.
 - A task holds only the reach it needs, and loses it when it stops.
 
 ## Rejected alternatives

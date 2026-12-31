@@ -39,7 +39,13 @@ test.each<{ title: string; event: LiveEvent; line: string | null }>([
     title: 'keeps the line as the turn writes',
     event: {
       kind: 'preview',
-      preview: { kind: 'text-delta', threadID: 'bed', turnID: 'turn-1', text: 'Peas' },
+      preview: {
+        kind: 'text-delta',
+        threadID: 'bed',
+        turnID: 'turn-1',
+        messageID: 'msg-1',
+        text: 'Peas',
+      },
     },
     line: 'Sorting seeds…',
   },

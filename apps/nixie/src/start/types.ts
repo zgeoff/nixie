@@ -84,7 +84,7 @@ interface NixieVaultSettings {
 }
 
 // What reads the text of a page, and the runtime of its sandbox.
-export interface NixiePages {
+interface NixiePages {
   readonly runtime: NixieRuntime;
   readonly reader: PageReader;
 }

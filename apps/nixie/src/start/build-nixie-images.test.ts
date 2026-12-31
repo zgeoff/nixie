@@ -411,20 +411,17 @@ test.each([
   {
     price: 'from the catalogue',
     model: 'gpt-image-2.6-flare',
-    dollars: 90,
     used: 0.06,
     unpriced: 0,
   },
-  { price: 'that nobody has set', model: 'orchard-paint', dollars: 90, used: 0, unpriced: 1 },
+  { price: 'that nobody has set', model: 'orchard-paint', used: 0, unpriced: 1 },
 ])('it draws at a price $price without asking, and shows it with the costs', async (row) => {
   const ctx = await setupTest();
-
-  const dollars = { '1024x1024': row.dollars, '1536x1024': 0.05, '1024x1536': 0.05 };
 
   await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
 
   await ctx.act('images.change-settings', {
-    profiles: { openai: { provider: 'openai', model: row.model, dollars } },
+    profiles: { openai: { provider: 'openai', model: row.model } },
   });
 
   await ctx.runTool('images_draw', { prompt: 'a heron' });
@@ -677,15 +674,13 @@ test('it names the instance of a tap by the ID that the assistant reads in the l
 test('it draws and edits at Venice, refusing unsupported inputs before sending them', async () => {
   const ctx = await setupTest();
 
-  const dollars = { '1024x1024': 0.01, '1536x1024': 0.01, '1024x1536': 0.01 };
-
   await ctx.act('images.connect', { provider: 'venice', key: 'orchard-picture-key' });
 
   await ctx.act('images.change-settings', {
     defaultProfile: 'draw',
     profiles: {
-      draw: { provider: 'venice', model: 'z-image-turbo', dollars },
-      edit: { provider: 'venice', model: 'firered-image-edit', dollars },
+      draw: { provider: 'venice', model: 'z-image-turbo' },
+      edit: { provider: 'venice', model: 'firered-image-edit' },
     },
   });
 
@@ -750,15 +745,13 @@ test('it lists generation and editing limits together in drawing settings', asyn
 test('it counts an extra Venice reference in the price and sends it with the source', async () => {
   const ctx = await setupTest();
 
-  const dollars = { '1024x1024': 0.01, '1536x1024': 0.01, '1024x1536': 0.01 };
-
   await ctx.act('images.connect', { provider: 'venice', key: 'cedar-picture-key' });
 
   await ctx.act('images.change-settings', {
     defaultProfile: 'draw',
     profiles: {
-      draw: { provider: 'venice', model: 'z-image-turbo', dollars },
-      edit: { provider: 'venice', model: 'flux-2-max-edit', dollars },
+      draw: { provider: 'venice', model: 'z-image-turbo' },
+      edit: { provider: 'venice', model: 'flux-2-max-edit' },
     },
   });
 
@@ -786,15 +779,13 @@ test('it counts an extra Venice reference in the price and sends it with the sou
 test('it edits with a manually configured Venice editor outside the catalogue', async () => {
   const ctx = await setupTest();
 
-  const dollars = { '1024x1024': 0.01, '1536x1024': 0.01, '1024x1536': 0.01 };
-
   await ctx.act('images.connect', { provider: 'venice', key: 'dawn-drawing-key' });
 
   await ctx.act('images.change-settings', {
     defaultProfile: 'draw',
     profiles: {
-      draw: { provider: 'venice', model: 'z-image-turbo', dollars },
-      edit: { provider: 'venice', model: 'watercolour-edit', dollars, editReferences: 1 },
+      draw: { provider: 'venice', model: 'z-image-turbo' },
+      edit: { provider: 'venice', model: 'watercolour-edit', editReferences: 1 },
     },
   });
 

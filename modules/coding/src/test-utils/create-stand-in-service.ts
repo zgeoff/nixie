@@ -106,11 +106,7 @@ export interface StandInService {
 const NO_ANSWER = { kind: 'unknown', reason: 'no answer came' } as const;
 
 // A coding service with nothing behind it, whose sessions do only what the test says.
-export function createStandInService(
-  options: { readonly now?: () => number } = {},
-): StandInService {
-  const now = options.now ?? (() => 0);
-
+export function createStandInService(): StandInService {
   const sessions = new Map<string, StandInSession>();
   const started = new Map<string, string>();
   const sent = new Map<string, string>();
@@ -164,7 +160,7 @@ export function createStandInService(
   };
 
   const addEvent = (sessionID: string, said: Said | { readonly kind: 'touched' }): void => {
-    trail.push({ key: `event-${String(trail.length + 1)}`, sessionID, atMs: now(), ...said });
+    trail.push({ key: `event-${String(trail.length + 1)}`, sessionID, atMs: 0, ...said });
   };
 
   const addSession: StandInService['addSession'] = (session) => {

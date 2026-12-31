@@ -193,7 +193,13 @@ test('it sends each event to a subscriber, in the order the stream sent them', a
 
   ctx.streams.opened[0]?.push({
     kind: 'preview',
-    preview: { kind: 'text-delta', threadID: 'thread-1', turnID: 'turn-1', text: 'Tomatoes ' },
+    preview: {
+      kind: 'text-delta',
+      threadID: 'thread-1',
+      turnID: 'turn-1',
+      messageID: 'msg-1',
+      text: 'Tomatoes ',
+    },
   });
 
   await waitFor(() => {
@@ -205,7 +211,13 @@ test('it sends each event to a subscriber, in the order the stream sent them', a
       },
       {
         kind: 'preview',
-        preview: { kind: 'text-delta', threadID: 'thread-1', turnID: 'turn-1', text: 'Tomatoes ' },
+        preview: {
+          kind: 'text-delta',
+          threadID: 'thread-1',
+          turnID: 'turn-1',
+          messageID: 'msg-1',
+          text: 'Tomatoes ',
+        },
       },
     ]);
   });
