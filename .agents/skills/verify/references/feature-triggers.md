@@ -1,25 +1,34 @@
 # triggers
 
-Set a trigger in the thread where an agent should hear the news. A matching event wakes that agent
-in that thread. Use the [reminders map](feature-reminders.md) for a note at a time.
+A trigger belongs to a thread. A matching event or time wakes every agent there, or the one agent
+the trigger names. A trigger with a note posts the note in the thread when it fires. The user sees
+and stops triggers on the Triggers page.
 
 ## Sub-features
 
 - match: set a trigger with `triggers_set`, with the event and the fields it must match.
 - list: get the trigger's ID and state from `triggers_list`.
 - stop: use `triggers_stop` to end future deliveries.
-- recipient: in a thread with two agents, only the one that set the trigger receives the news. Check
-  its model input for words marked as outside content.
-- quiet conversation: `conversation.quiet` wakes every agent in the thread, and the thread shows one
-  notice. When you remove the agent that set it, the trigger passes to an agent that stays.
+- note: with `note`, the thread shows one post with the note and who set it. No phone gets a notice.
+- recipient: with no `agentID`, every agent in the thread receives the news, one that joined later
+  too. With `agentID`, only that agent does, and removing it stops the trigger. The removal lists
+  the triggers it would stop. Check a model input for words marked as outside content.
+- triggers-page: `/triggers` shows each trigger with its note, its thread, whom it wakes, what it
+  waits for, its next time and whether it can fire. "Stop" ends it at the first press. With none,
+  the page says "No trigger is set."
 
 ## How a user reaches it
 
-- Ask the agent in the thread to watch for an event, or to list or stop its triggers.
+- Ask an agent to watch for an event or a time, or to list or stop triggers.
+- Open "Triggers" in the main navigation.
 
 ## How to drive it
 
-Use the [mail map](feature-mail.md#how-to-drive-it) or the
+For a note at a time, queue `triggers_set` with a `note` and a `when` of `time.at` in
+`action script-reply --tool-calls`, and send a message. Open `/triggers`. Then queue a reply and
+move the clock past the time with `action advance-clock`.
+
+For an event, use the [mail map](feature-mail.md#how-to-drive-it) or the
 [texts map](feature-texts.md#how-to-drive-it) to set and fire an event trigger with a stand-in. Wait
 for the agent to set the trigger, then queue the reply and deliver the event. Open the trigger's
 thread to see the reply. Read `bun verify model input` before another turn takes its place.
