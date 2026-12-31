@@ -122,13 +122,14 @@ test('it gives the status in place of the models when the list is refused', asyn
   expect(models).toStrictEqual({ status: 401 });
 });
 
-test('it closes the body of a model list that is refused', async () => {
+test('it closes the body of a refused model list, and gives the status when the close fails', async () => {
   const api = startStandInAPI(() => Response.json({ data: [] }));
   const cancelled: boolean[] = [];
 
   const body = new ReadableStream({
     cancel: () => {
       cancelled.push(true);
+      throw new Error('the body closed early');
     },
   });
 
@@ -137,7 +138,7 @@ test('it closes the body of a model list that is refused', async () => {
     fetch: () => Promise.resolve(new Response(body, { status: 403 })),
   };
 
-  await listVeniceModels({ ...api.context, network });
+  const models = await listVeniceModels({ ...api.context, network });
 
-  expect(cancelled).toStrictEqual([true]);
+  expect({ models, cancelled }).toStrictEqual({ models: { status: 403 }, cancelled: [true] });
 });
