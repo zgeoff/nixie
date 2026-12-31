@@ -1,10 +1,14 @@
 # Upgrade from tasks to threads
 
-If your installation has a **Tasks** page, finish or cancel pending approvals and running scripts on
-that release before you upgrade. The upgrade removes task calls from the client API and agent tools.
-Prepare replacements in your clients and scripts before switching releases. After the upgrade, open
-former task conversations in **Threads** and coding sessions in **Coding**. Find future starts under
-reminders, scheduled threads or triggers.
+If your installation has a **Tasks** page, start release 0.211.0 on it once before you move to a
+later release. Later releases can't turn tasks into threads. If a store still holds tasks, they open
+it but don't show the tasks.
+
+Finish or cancel pending approvals and running scripts on the release you have before you upgrade.
+The upgrade removes task calls from the client API and agent tools. Prepare replacements in your
+clients and scripts before switching releases. After the upgrade, open former task conversations in
+**Threads** and coding sessions in **Coding**. Find future starts under reminders, scheduled threads
+or triggers.
 
 **Back up before you switch releases.** nixie takes no copy of the store before an upgrade. Once the
 new release has upgraded the store, you can go back to the release you have only by restoring your
@@ -33,7 +37,8 @@ backup.
 
 ## Switch releases and check the result
 
-1. Upgrade the existing installation using the [Compose upgrade steps](compose.md#upgrade) or the
+1. Upgrade the existing installation to 0.211.0 using the
+   [Compose upgrade steps](compose.md#upgrade) or the
    [Kubernetes upgrade steps](kubernetes.md#upgrade). Skip their backup step, because you have just
    made that backup. Nixie prepares history and future starts before it dispatches work.
 2. If startup asks you to settle work or repair records on the previous release, follow

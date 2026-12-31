@@ -514,7 +514,9 @@ export async function startGarden(options: GardenOptions = {}) {
     readRecords: (threadID = 'bed', known: readonly LoopRecord[] = []) =>
       testHost.read(parts.running.owner, (tx) => readThreadRecords(tx, threadID, known)),
     eraseTranscript: (threadID: string) =>
-      write((wired) => parts.running.eraseTranscript(wired, 'garden', threadID)),
+      testHost.write(parts.running.owner, (tx) =>
+        tx.forget({ type: AGENT_THREAD_TYPE, id: threadID }),
+      ),
 
     // Adds a record directly to the bed.
     appendRecord: (record: GardenRecord) =>

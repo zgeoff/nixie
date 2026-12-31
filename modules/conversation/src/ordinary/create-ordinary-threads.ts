@@ -37,7 +37,6 @@ import type {
   RecordPlaceQuery,
 } from './types.ts';
 import { wireTimedDeliveries } from './wire-timed-deliveries.ts';
-import { writeImportedHistory } from './write-imported-history.ts';
 import { writeMessage } from './write-message.ts';
 import { writePostInterruptions } from './write-post-interruptions.ts';
 import { writeThreadOpened } from './write-thread-opened.ts';
@@ -319,20 +318,6 @@ export function createOrdinaryThreads(deps: Dependencies) {
       ...buildModelOperations(kit, options),
       ...buildMembershipOperations(kit, { chat, options, deliver, readHistory: readHistoryPage }),
     },
-    importHistory: kit.port(
-      (
-        tx,
-        input: Parameters<typeof writeImportedHistory>[1],
-        adopt?: Parameters<typeof writeImportedHistory>[3],
-      ) => {
-        invariant(
-          options.readImportedWords !== undefined,
-          'bind the source history reader before import',
-        );
-
-        return writeImportedHistory(tx, input, chat.open, adopt);
-      },
-    ),
     openOriginal: kit.port(async (tx) => {
       const present = await readParticipation(tx, CONVERSATION_THREAD_ID, 'historical');
 

@@ -266,13 +266,11 @@ interface ReadResultsRefusal {
   readonly kind: 'no-thread' | 'unknown-result' | 'inside-character' | 'past-end';
 }
 
-// A thread began another transcript, or lost the one it had.
+// A thread began another transcript.
 export interface OpenedTranscript {
   readonly feature: string;
   readonly threadID: string;
-
-  // null once the thread's transcript was erased.
-  readonly opened: TranscriptRef | null;
+  readonly opened: TranscriptRef;
 
   // The transcript it takes the place of, or null for a thread's first.
   readonly endedID: string | null;

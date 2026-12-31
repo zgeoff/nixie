@@ -4,7 +4,7 @@ import type { CallsOptions } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { DEFAULT_OWNER_NAME, renderAgentIdentity, renderSafetyText } from '@heynixie/instructions';
-import type { Actor, Policy, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { Actor, Policy, WiredRead } from '@heynixie/kernel';
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
@@ -34,7 +34,6 @@ import { makeDescribeRecord } from '../records/make-describe-record.ts';
 import { makeReadIsHidden } from '../records/make-read-is-hidden.ts';
 import { CONTEXT_CALLER, RULE_SETTINGS } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
-import { writeThreadUpgrade } from '../upgrade/write-thread-upgrade.ts';
 import { ABILITIES } from './abilities.ts';
 import { bindNixieLiveToolResults } from './bind-nixie-live-tool-results.ts';
 import { buildHostReads } from './build-host-reads.ts';
@@ -77,10 +76,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       }),
   });
 
-  const legacy = createLegacyTasks(
-    (wired, inboxID): Promise<unknown> => running.eraseTranscript(wired, 'tasks', inboxID),
-    parts.threadUpgrade === 'convert',
-  );
+  const legacy = createLegacyTasks();
 
   const timed = buildNixieTimedInput(
     ordinary,
@@ -100,24 +96,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       writeImportedBrief: (...args) => chatting.writeImportedTriggerBrief(...args),
     },
     recordedMessageTypes: legacy.historyMessageTypes,
-    ...(parts.threadUpgrade === 'convert' || parts.threadUpgrade === 'mark'
-      ? {
-          prepare: (wired: WiredTx): Promise<void> =>
-            parts.threadUpgrade === 'mark'
-              ? chatting.markLegacyThreadsConverted(wired)
-              : writeThreadUpgrade(wired, {
-                  registry,
-                  actors,
-                  models: needs.modelChoice,
-                  conversation: chatting,
-                  legacy,
-                  threading,
-                  telling,
-                  reminding,
-                  ruling: needs.ruling,
-                }),
-        }
-      : {}),
     scrubText: needs.secretsService.scrubText,
     giveFiles: needs.files.give,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>

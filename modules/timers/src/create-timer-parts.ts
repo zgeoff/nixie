@@ -5,12 +5,10 @@ import { readNextTimes } from './repeats/read-next-times.ts';
 import { readPostponeRefusal } from './repeats/read-postpone-refusal.ts';
 import { readRepeat } from './repeats/read-repeat.ts';
 import { readScheduleZone } from './repeats/read-schedule-zone.ts';
-import { readTimingForUpgrade } from './repeats/read-timing-for-upgrade.ts';
 import { repeatProjection } from './repeats/repeat-projection.ts';
 import { runZoneChange } from './repeats/run-zone-change.ts';
 import type { ZoneTry } from './repeats/run-zone-change.ts';
 import { writeCancel } from './repeats/write-cancel.ts';
-import { writeImportedTiming } from './repeats/write-imported-timing.ts';
 import type { ReadZone } from './repeats/write-repeat-armed.ts';
 import { writeRepeatPostponed } from './repeats/write-repeat-postponed.ts';
 import { writeRepeatSet } from './repeats/write-repeat-set.ts';
@@ -48,8 +46,6 @@ export function createTimerParts(options: TimerPartsOptions) {
   });
 
   const timers: Timers = {
-    readUpgradeTiming: kit.readPort(readTimingForUpgrade),
-    importTiming: kit.port(writeImportedTiming),
     at: kit.port(writeTimerSet),
     cancel: kit.port(writeCancel),
     repeat: kit.port((tx, draft) => writeRepeatSet(tx, readZone, draft)),

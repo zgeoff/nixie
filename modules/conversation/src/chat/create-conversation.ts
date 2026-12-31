@@ -14,7 +14,7 @@ import type {
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
-import { CONVERSATION_THREAD_ID, LEGACY_THREADS_CONVERTED } from '../constants.ts';
+import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { createInboxMessageTypes } from '../ordinary/create-inbox-message-types.ts';
 import { createOrdinaryThreads } from '../ordinary/create-ordinary-threads.ts';
 import { HELD_LEGACY_STARTS_MIGRATION } from '../ordinary/held-legacy-starts-migration.ts';
@@ -26,7 +26,7 @@ import { ORDINARY_SHARES_MIGRATION } from '../ordinary/ordinary-shares-migration
 import { readHeldLegacyStarts } from '../ordinary/read-held-legacy-starts.ts';
 import { readLastUserPost } from '../ordinary/read-last-user-post.ts';
 import { stopTurnsForAgent } from '../ordinary/stop-turns-for-agent.ts';
-import type { HeldLegacyStart, OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
+import type { OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
 import { writeInboxDeliveries } from '../ordinary/write-inbox-deliveries.ts';
 import { buildSchedulePorts } from '../schedule/build-schedule-ports.ts';
 import {
@@ -42,12 +42,9 @@ import {
 } from '../schedule/index.ts';
 import { readAgentSchedules } from '../schedule/read-agent-schedules.ts';
 import { readScheduleContent } from '../schedule/read-schedule-content.ts';
-import { writeImportedSchedule } from '../schedule/write-imported-schedule.ts';
 import { buildWakeLimitOperations } from '../settings/build-wake-limit-operations.ts';
 import { readWakeLimit } from '../settings/read-wake-limit.ts';
-import type { WakeLimitSnapshot } from '../settings/types.ts';
 import { wakeLimitSettings } from '../settings/wake-limit-settings.ts';
-import { writeImportedWakeLimit } from '../settings/write-imported-wake-limit.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
 import { makeInterruptEveryone } from './make-interrupt-everyone.ts';
@@ -458,7 +455,6 @@ export function createConversation(options: CreateConversationOptions) {
   });
 
   return {
-    retireUpgradeQuietWait: kit.port((tx, waitID: string) => writeQuietCleared(tx, { waitID })),
     writeImportedTriggerBrief: kit.port(
       async (tx, input: Parameters<NonNullable<TriggerTargets['writeImportedBrief']>>[1]) => {
         const post = await ordinary?.readMessage(tx.wired, {
@@ -476,17 +472,7 @@ export function createConversation(options: CreateConversationOptions) {
         }
       },
     ),
-    importSchedule: kit.port((tx, input: Parameters<typeof writeImportedSchedule>[2]) =>
-      writeImportedSchedule(tx, kit.uses.due, input),
-    ),
     readHeldLegacyStarts: kit.readPort(readHeldLegacyStarts),
-    markLegacyThreadsConverted: kit.port(async (tx, held: readonly HeldLegacyStart[] = []) => {
-      await tx.append({
-        kind: LEGACY_THREADS_CONVERTED,
-        subject: tx.newSubject('conversation.stop'),
-        clear: { held: held.map((start) => ({ ...start })) },
-      });
-    }),
     feature: {
       ...legacyFeature,
       operations: {
@@ -511,9 +497,6 @@ export function createConversation(options: CreateConversationOptions) {
 
       return limit.times;
     }),
-    importWakeLimit: kit.port((tx, previous: WakeLimitSnapshot) =>
-      writeImportedWakeLimit(tx, previous),
-    ),
 
     // Goes around the distribution's policy, and refuses each send that the user stopped.
     guardPolicy: makePolicyGuard(kit),

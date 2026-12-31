@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
 import { createConversation } from '../chat/create-conversation.ts';
-import type { WakeLimitSnapshot } from './types.ts';
+import { wakeLimitSettings } from './wake-limit-settings.ts';
 
 async function setupTest() {
   const current: { conversation?: ReturnType<typeof createConversation> } = {};
@@ -44,13 +44,13 @@ async function setupTest() {
 
       return { shown, used };
     },
-    importLimit: (previous: WakeLimitSnapshot) => {
+    writeDamagedLimit: () => {
       const conversation = current.conversation;
 
       invariant(conversation !== undefined, 'the conversation is running');
 
-      return distribution.kernel.host.writePorts((wired) =>
-        conversation.importWakeLimit(wired, previous),
+      return distribution.kernel.write(conversation.feature, (tx) =>
+        wakeLimitSettings.change(tx, { times: 20, isImportedDamaged: true }),
       );
     },
   };
@@ -63,33 +63,10 @@ test('it reads the default in a fresh store', async () => {
   expect(limit).toStrictEqual({ shown: { times: 20, isDamaged: false }, used: 20 });
 });
 
-test('it keeps the previous limit after restart', async () => {
-  const ctx = await setupTest();
-
-  await ctx.importLimit({ times: 37, isDamaged: false });
-  await ctx.restart();
-
-  const limit = await ctx.read();
-
-  expect(limit).toStrictEqual({ shown: { times: 37, isDamaged: false }, used: 37 });
-});
-
-test('it keeps a new choice when conversion retries, even when the choice is the default', async () => {
-  const ctx = await setupTest();
-
-  await ctx.importLimit({ times: 37, isDamaged: false });
-  await ctx.owner.act('conversation.set-wake-limit', { times: 20 });
-  await ctx.importLimit({ times: 37, isDamaged: false });
-
-  const limit = await ctx.read();
-
-  expect(limit).toStrictEqual({ shown: { times: 20, isDamaged: false }, used: 20 });
-});
-
 test('it shows that the previous limit could not be read until the user sets it again', async () => {
   const ctx = await setupTest();
 
-  await ctx.importLimit({ times: 20, isDamaged: true });
+  await ctx.writeDamagedLimit();
 
   const limit = await ctx.read();
 
@@ -99,7 +76,7 @@ test('it shows that the previous limit could not be read until the user sets it 
 test('it repairs the previous limit when the user saves the shown default', async () => {
   const ctx = await setupTest();
 
-  await ctx.importLimit({ times: 20, isDamaged: true });
+  await ctx.writeDamagedLimit();
   await ctx.owner.act('conversation.set-wake-limit', { times: 20 });
 
   const limit = await ctx.read();

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
 import type { OpenedTranscript, SentCopy } from '../types.ts';
@@ -21,7 +22,7 @@ async function setupTest(options: GardenOptions = {}) {
   return { ...garden, opened, sent };
 }
 
-test('it tells of each transcript a thread opens and of the one that was erased', async () => {
+test('it tells of each transcript a thread opens and of the one it takes the place of', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Hello.' }, { text: 'Hello again.' });
@@ -37,12 +38,11 @@ test('it tells of each transcript a thread opens and of the one that was erased'
 
   const second = await ctx.readTranscriptRef('bed');
 
-  await ctx.eraseTranscript('bed');
+  invariant(first !== null && second !== null, 'the thread opened two transcripts');
 
   expect(ctx.opened).toStrictEqual([
     { feature: 'garden', threadID: 'bed', opened: first, endedID: null },
-    { feature: 'garden', threadID: 'bed', opened: second, endedID: first?.id ?? '' },
-    { feature: 'garden', threadID: 'bed', opened: null, endedID: second?.id ?? '' },
+    { feature: 'garden', threadID: 'bed', opened: second, endedID: first.id },
   ]);
 });
 
