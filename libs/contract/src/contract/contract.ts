@@ -250,17 +250,6 @@ export const contract = {
     find: signedIn
       .input(z.object({ operation: operationSchema, clientActionID: clientActionIDSchema }))
       .output(wireActionResult.nullable()),
-
-    // Only image/png, image/jpeg, image/gif and image/webp keep their type; any other file comes as
-    // application/octet-stream with its stored name, so a client downloads it and never opens it in
-    // nixie's origin.
-    download: signedIn
-      .errors({
-        NOT_DONE: { message: 'The action did not end done', data: wireActionResult },
-        NOT_A_FILE: { message: 'The operation answers no file' },
-      })
-      .input(z.object({ operation: operationSchema, input: z.unknown() }))
-      .output(z.file()),
   },
   live: {
     // The SSE last event ID wins over afterSeq. Previews come only when asked.

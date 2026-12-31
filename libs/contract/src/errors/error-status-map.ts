@@ -13,8 +13,6 @@ const declaredStatuses = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CLIENT_ACTION_ID_REUSED: 409,
-  NOT_DONE: 409,
-  NOT_A_FILE: 422,
   SESSION_LOCKED: 423,
   STOPPED: 503,
 } satisfies Record<DeclaredCode<typeof contract>, number>;

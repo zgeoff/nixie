@@ -67,7 +67,6 @@ export function createCapabilityStandIn(
 
   return {
     acts,
-    findListing,
     listOffered: () => Object.keys(operations).flatMap((name) => findListing(name) ?? []),
     actByName: (name, input, options) => {
       const once = options?.once ?? null;

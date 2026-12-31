@@ -70,8 +70,6 @@ export interface Diverged {
 
 // What the transport needs of a capability. The kernel's capability fits it as it is.
 export interface OperationCapability {
-  // One operation the session may ask for, by its name, or null.
-  readonly findListing: (name: string) => WireListing | null;
   readonly actByName: (
     name: string,
     input: unknown,

@@ -1,13 +1,11 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
 import type { ContractClient, ContractInputs } from '@heynixie/contract';
-import { field } from '@heynixie/kernel';
 import { createORPCClient } from '@orpc/client';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { createHTTPTransport } from './create-http-transport.ts';
 import { createLiveFeeds } from './live/create-live-feeds.ts';
 import { createCapabilityStandIn } from './test-utils/create-capability-stand-in.ts';
@@ -116,40 +114,6 @@ function setupTest() {
         sessions.lock(sessionID, 'idle');
 
         return { kind: 'done', actionID: 'action-6', value: { text: 'the seeds are in the shed' } };
-      },
-    },
-    'example.save-file': {
-      listing: {
-        description: 'Saves a file and returns its ID.',
-        input: { type: 'object', properties: {} },
-        output: z.toJSONSchema(field.file(), { io: 'output' }),
-        refusal: null,
-      },
-      run: () => ({ kind: 'done', actionID: 'action-7', value: 'file-1' }),
-    },
-    'example.read-file': {
-      listing: {
-        description: 'Reads a file.',
-        input: { type: 'object', properties: { name: { type: 'string' } } },
-        output: { type: 'object', field: 'file', properties: {} },
-        refusal: null,
-      },
-      run: (input) => {
-        const name = isRecord(input) ? String(input['name']) : '';
-
-        if (name === 'missing.png') {
-          return { kind: 'failed', actionID: 'action-4', reason: 'no such file' };
-        }
-
-        return {
-          kind: 'done',
-          actionID: 'action-3',
-          value: {
-            name,
-            mediaType: name.endsWith('.png') ? 'image/png' : 'text/html',
-            base64: btoa('<b>bytes</b>'),
-          },
-        };
       },
     },
   });
@@ -617,8 +581,6 @@ test("#operations.list lists the operations the session's capability reaches, wi
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
-    ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
-    ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
   ]);
 });
 
@@ -848,44 +810,6 @@ test('#live.follow sends previews only to a stream that asked, in the order they
   expect(quiet.events).toStrictEqual([{ kind: 'opened', headSeq: 0, feedID: 'feed-2' }]);
 });
 
-test.each([
-  ['an image as itself', 'chart.png', 'image/png'],
-  ['any other file as bytes to download', 'page.html', 'application/octet-stream'],
-])('#operations.download serves %s', async (_name, fileName, servedType) => {
-  const ctx = setupTest();
-
-  const signedIn = await ctx.signIn('code-1');
-
-  const file = await signedIn.client.operations.download({
-    operation: 'example.read-file',
-    input: { name: fileName },
-  });
-
-  expect({ name: file.name, type: file.type, text: await file.text() }).toStrictEqual({
-    name: fileName,
-    type: servedType,
-    text: '<b>bytes</b>',
-  });
-});
-
-test.each([
-  ['a file ID', 'example.save-file', {}],
-  ['an unmarked object', 'example.write', { text: 'hi' }],
-] as const)('#operations.download refuses %s before acting', async (_, operation, input) => {
-  const ctx = setupTest();
-
-  const signedIn = await ctx.signIn('code-1');
-
-  const failure = await signedIn.client.operations
-    .download({ operation, input })
-    .catch((error: unknown) => error);
-
-  expect({ failure, acts: ctx.you.acts }).toStrictEqual({
-    failure: expect.objectContaining({ code: 'NOT_A_FILE' }),
-    acts: [],
-  });
-});
-
 test('#session.enrol refuses a client action ID of only spaces with BAD_REQUEST and 400', async () => {
   const ctx = setupTest();
 
@@ -1080,32 +1004,20 @@ test('#operations.act refuses a failed tap also while a window is open', async (
   expect(again).toStrictEqual({ kind: 'tap-refused', why: 'unknown-challenge' });
 });
 
-test('#operations.download answers NOT_DONE with the result when the action did not finish', async () => {
-  const ctx = setupTest();
-
-  const signedIn = await ctx.signIn('code-1');
-
-  const failure = await signedIn.client.operations
-    .download({ operation: 'example.read-file', input: { name: 'missing.png' } })
-    .catch((error: unknown) => error);
-
-  expect({ failure, status: readErrorStatus(failure) }).toStrictEqual({
-    failure: expect.objectContaining({
-      code: 'NOT_DONE',
-      data: { kind: 'failed', actionID: 'action-4', reason: 'no such file' },
-    }),
-    status: 409,
-  });
-});
-
 test('it logs the class of an error that a call did not refuse with, and nothing for a refusal', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
 
-  // Refused, because the operation gives no file.
-  await signedIn.client.operations
-    .download({ operation: 'example.write', input: {} })
+  // Refused, because the code is used already.
+  await ctx
+    .buildClient(null)
+    .session.enrol({
+      clientActionID: 'enrol-again',
+      code: 'code-1',
+      deviceName: 'Tablet',
+      tokenDelivery: 'bearer',
+    })
     .catch((error: unknown) => error);
 
   ctx.failActs('the marrowfat bed flooded');

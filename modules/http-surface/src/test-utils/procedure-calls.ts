@@ -27,8 +27,6 @@ export const procedureCalls: Readonly<
     client.operations.act({ operation: 'example.write', input: { text: 'hi' } }),
   'operations.find': (client) =>
     client.operations.find({ operation: 'example.write', clientActionID: 'press-1' }),
-  'operations.download': (client) =>
-    client.operations.download({ operation: 'example.read-file', input: { name: 'a.png' } }),
   'live.follow': async (client) => {
     const stream = await client.live.follow({});
 

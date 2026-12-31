@@ -37,8 +37,6 @@ type Find = <Name extends OperationName>(
   clientActionID: string,
 ) => Promise<ResultOf<Name> | null>;
 
-type Download = <Name extends OperationName>(name: Name, input: InputOf<Name>) => Promise<File>;
-
 export interface NixieClient {
   // Runs an operation through your capability. Its input, done value and refusal are typed by the
   // operation; every other ending is a value too, never a thrown error. An act that takes a passkey
@@ -48,10 +46,7 @@ export interface NixieClient {
   // What this session's press became, or null when none began. It never acts.
   readonly find: Find;
 
-  // Custom operations can return a file object with inline bytes.
-  readonly download: Download;
-
-  // Standard operations return file IDs. Use the file route to read their bytes.
+  // Operations return file IDs. Use the file route to read their bytes.
   readonly openFile: (fileID: string, options?: OpenFileOptions) => Promise<OpenedFile>;
 
   // Gives nixie a file's bytes the same way. A message names the file by the ID it comes back with.
@@ -70,7 +65,6 @@ export function buildNixieClient(options: NixieLinkOptions): NixieClient {
   return {
     act: (name, input, actOptions) => runAct(client, name, input, actOptions),
     find: (name, clientActionID) => findAct(client, name, clientActionID),
-    download: (name, input) => client.operations.download({ operation: name, input }),
     openFile: (fileID, opening) => openFile(options, fileID, opening),
     uploadFile: (file, uploadOptions) => uploadFile(options, file, uploadOptions),
     list: client.operations.list,
