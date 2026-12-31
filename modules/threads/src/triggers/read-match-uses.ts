@@ -12,18 +12,21 @@ export function readMatchUses(
   when: When,
 ): Promise<readonly SubjectRef[] | null> {
   const offer = deps.getKnown().offers.get(when.on);
-  const read = offer?.offering.options.readMatchUses;
 
-  if (offer === undefined || read === undefined) {
+  if (offer?.offering.options.readMatchUses === undefined) {
     return Promise.resolve([]);
   }
 
-  const match = offer.trigger.match.safeParse(when.match);
+  const parsed = offer.trigger.match.safeParse(when.match);
 
-  return match.success
-    ? read(offer.offering.getBinding().enterRead(tx.wired), {
-        name: toOfferedName(offer),
-        match: match.data,
-      })
-    : Promise.resolve([]);
+  if (!parsed.success) {
+    return Promise.resolve([]);
+  }
+
+  const match: unknown = parsed.data;
+
+  return offer.offering.options.readMatchUses(offer.offering.getBinding().enterRead(tx.wired), {
+    name: toOfferedName(offer),
+    match,
+  });
 }

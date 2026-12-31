@@ -10,11 +10,10 @@ export function readNextAtMs(
   wait: Wait,
 ): Promise<number | null> {
   const offering = deps.getKnown().offers.get(wait.on)?.offering;
-  const read = offering?.options.readNextAtMs;
 
-  if (offering === undefined || read === undefined) {
+  if (offering?.options.readNextAtMs === undefined) {
     return Promise.resolve(null);
   }
 
-  return read(offering.getBinding().enterRead(tx.wired), wait);
+  return offering.options.readNextAtMs(offering.getBinding().enterRead(tx.wired), wait);
 }
