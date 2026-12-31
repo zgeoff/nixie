@@ -26,8 +26,9 @@ send you a notice with `notifications_send` when the trigger fires.
    In the note of each of their triggers, also say to send me a notice with notifications_send. If a
    repeat's timing says "always" before a zone, name that zone in the trigger's schedule. Otherwise
    leave the schedule's zone out, so that it follows me when I travel. If a repeat's next time was
-   skipped or put off, skip or put off the trigger's next time in the same way. Once a trigger is
-   set, cancel its reminder. Then set each trigger that waits for a quiet conversation again, on the
+   skipped or put off, compare the next time of its trigger with that of the reminder. A new trigger
+   may already start at the same time, so skip or put off its next time only until the two match.
+   Once a trigger is set, cancel its reminder. Then set each trigger that waits for a quiet conversation again, on the
    same thread, and stop the old one. Tell me each reminder you moved, the trigger that replaced it,
    and anything you couldn't move.
    ```
