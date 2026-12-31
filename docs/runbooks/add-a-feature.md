@@ -32,7 +32,8 @@ check that request too. See [which tools the model can use](../architecture/assi
 ## Keep the history readable
 
 1. In `apps/nixie/src/saved-stores/test-utils/`, add a story to `STORY_PARTS` that exercises the
-   operations and workers that write events. Name the operations that read them.
+   operations and workers that write events. Name the operations that read them. When part of an
+   answer comes from nixie's code, such as a list of models, name the `fields` to save.
 2. For a kind of event the story can't write, give the reason in `UNWRITTEN_KINDS`.
 3. Run `bun run stores:save`. It runs the whole story and rewrites `shapes.txt` in
    `apps/nixie/saved-stores/` with one line for each shape the story writes now. It reads shapes
@@ -68,8 +69,6 @@ store already holds that shape. `0001` holds every shape that was in `shapes.txt
    parts alone.
 3. Commit the folder, then make your change. Expect: the saved-store test passes.
 
-Never change or remove a numbered folder that is on `main`, because it is the only copy of the
-shapes it holds. The repo is public, so write only invented text in the story.
-
-When an answer changes because you meant to change what an operation returns, edit the expected
-answer in that store's `reads.json`.
+Never replace or remove a `store.db.zst` that is on `main`, because it is the only copy of the
+shapes it holds. When you change on purpose what an operation returns, edit the answer in the
+store's `reads.json`. The repo is public, so write only invented text in the story.
