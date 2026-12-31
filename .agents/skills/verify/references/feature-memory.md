@@ -84,10 +84,9 @@ bun verify model received '--text=Changed in memory by'
 - To see a fact end, save a fact with `until` a day ahead. Move the clock on with
   `action advance-clock --minutes 1440`, send another message, and count the requests that hold
   `Lapsed from memory [mem_`.
-- To see a related fact, set a trigger with a note for a time, as the
-  [triggers map](feature-triggers.md) shows. Word the note to match a fact that the transcript
-  doesn't hold yet, such as one saved before you pressed "Start fresh". Check for the fact in the
-  first request after the trigger fires.
+- To see a related fact, queue `script-reply` with `--skill-write`. Word the skill to match a fact
+  that the transcript doesn't hold yet, such as one saved before you pressed "Start fresh". Check
+  for the fact in the first request after the write's result.
 - To see the notes that link to a fact, script `memory_remember`, `notebook_write`, `notebook_link`
   and `memory_recall` in one reply. Give `notebook_link` the IDs of the first two results, with
   `"fromNoteID":{"from":"notebook_write","field":"noteID"}` and
