@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.216.0](https://github.com/zgeoff/nixie/compare/v0.215.0...v0.216.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* images.change-settings refuses a profile that holds dollars. Leave the price out.
+
+### Code Refactoring
+
+* remove saved-store tests and stop taking image prices ([#3102](https://github.com/zgeoff/nixie/issues/3102)) ([683cf45](https://github.com/zgeoff/nixie/commit/683cf457bdc8f6e2866ba8f14fd4dfd7ff8c3d6e))
+
 ## [0.215.0](https://github.com/zgeoff/nixie/compare/v0.214.0...v0.215.0) (2026-12-31)
 
 
