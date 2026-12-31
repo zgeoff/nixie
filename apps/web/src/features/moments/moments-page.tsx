@@ -12,7 +12,6 @@ import { WhoseFilter } from '../../system/owners/whose-filter.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
-import { sortValues } from '../../system/utils/sort-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { LISTED_MOMENTS } from './constants.ts';
 import { MomentsExport } from './moments-export.tsx';
@@ -52,7 +51,7 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
   const rows = found.data?.pages.flatMap((page) => page.moments) ?? [];
 
   const moments =
-    query === undefined ? sortValues(rows, (left, right) => right.keptAtMs - left.keptAtMs) : rows;
+    query === undefined ? rows.toSorted((left, right) => right.keptAtMs - left.keptAtMs) : rows;
 
   const isWordsOnly = query !== undefined && found.data?.pages[0]?.isMeaningReady === false;
 

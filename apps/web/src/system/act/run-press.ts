@@ -28,20 +28,18 @@ export async function runPress<Name extends OperationName>(
   options: PressOptions,
 ): Promise<SentEnd<Name>> {
   const limit = { atMs: nixie.now() + longestTryMs, hasPassed: false };
-  let stopTimer: (() => void) | undefined;
+  const lapsed = Promise.withResolvers<SentEnd<Name>>();
 
   // A request can stay open with no answer, so the minute runs beside the tries.
-  const lapsed = new Promise<SentEnd<Name>>((resolve) => {
-    stopTimer = nixie.startTimer(() => {
-      limit.hasPassed = true;
+  const stopTimer = nixie.startTimer(() => {
+    limit.hasPassed = true;
 
-      resolve({ kind: 'no-answer' });
-    }, longestTryMs);
-  });
+    lapsed.resolve({ kind: 'no-answer' });
+  }, longestTryMs);
 
   try {
     return await Promise.race([
-      lapsed,
+      lapsed.promise,
       sendUntilAnswered(nixie, limit, options.onRetry, () =>
         nixie.client.act(name, input, {
           ...(options.clientActionID === null ? {} : { clientActionID: options.clientActionID }),
@@ -50,7 +48,7 @@ export async function runPress<Name extends OperationName>(
       ),
     ]);
   } finally {
-    stopTimer?.();
+    stopTimer();
   }
 }
 

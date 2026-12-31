@@ -1,6 +1,5 @@
 import type { ActionRecord } from '../../../system/activity/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
-import { sortValues } from '../../../system/utils/sort-values.ts';
 import type { Message, TranscriptRecord } from '../types.ts';
 import { formatTurnEnd } from './format-turn-end.ts';
 import { pickSummaryText } from './pick-summary-text.ts';
@@ -42,17 +41,14 @@ interface Placed {
 export function placeTurns(
   input: PlaceTurnsInput,
 ): ReadonlyMap<string | null, readonly TurnEntry[]> {
-  const placed = sortValues(
-    [
-      ...input.turns.flatMap((turn) => placeTurn(turn, input)),
-      ...placeRecords(input),
-      ...(input.stops ?? []).map((stop): Placed => ({
-        spot: pickSpot(input, stop.atMs),
-        entry: { key: stop.id, atMs: stop.atMs, kind: 'end', text: stop.text },
-      })),
-    ],
-    (first, second) => first.entry.atMs - second.entry.atMs,
-  );
+  const placed = [
+    ...input.turns.flatMap((turn) => placeTurn(turn, input)),
+    ...placeRecords(input),
+    ...(input.stops ?? []).map((stop): Placed => ({
+      spot: pickSpot(input, stop.atMs),
+      entry: { key: stop.id, atMs: stop.atMs, kind: 'end', text: stop.text },
+    })),
+  ].toSorted((first, second) => first.entry.atMs - second.entry.atMs);
 
   const byMessage = new Map<string | null, TurnEntry[]>();
 

@@ -12,7 +12,6 @@ import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
-import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import type { WireEvent } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
@@ -1213,8 +1212,6 @@ test('it offers the choices of a card you put off here again the moment the card
 });
 
 test('it groups cards by their named subject and folds the cards you put off with a count', async () => {
-  hideBrowserMethod(Map, 'groupBy');
-
   const ctx = setupTest();
 
   const reason = {

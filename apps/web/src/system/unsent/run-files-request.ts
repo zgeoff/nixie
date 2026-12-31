@@ -21,15 +21,17 @@ export async function runFilesRequest<T>(
 }
 
 function waitForRequest<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.addEventListener('success', () => {
-      resolve(request.result);
-    });
+  const settled = Promise.withResolvers<T>();
 
-    request.addEventListener('error', () => {
-      reject(request.error ?? new Error('the unsent files request failed'));
-    });
+  request.addEventListener('success', () => {
+    settled.resolve(request.result);
   });
+
+  request.addEventListener('error', () => {
+    settled.reject(request.error ?? new Error('the unsent files request failed'));
+  });
+
+  return settled.promise;
 }
 
 function createOpenRequest(): IDBOpenDBRequest {
@@ -43,13 +45,15 @@ function createOpenRequest(): IDBOpenDBRequest {
 }
 
 function waitForCommit(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.addEventListener('complete', () => {
-      resolve();
-    });
+  const settled = Promise.withResolvers<void>();
 
-    transaction.addEventListener('abort', () => {
-      reject(transaction.error ?? new Error('the unsent files transaction aborted'));
-    });
+  transaction.addEventListener('complete', () => {
+    settled.resolve();
   });
+
+  transaction.addEventListener('abort', () => {
+    settled.reject(transaction.error ?? new Error('the unsent files transaction aborted'));
+  });
+
+  return settled.promise;
 }

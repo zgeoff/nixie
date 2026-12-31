@@ -11,7 +11,6 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import type { ThreadLogMessage } from '../../system/timeline/types.ts';
-import { reverseValues } from '../../system/utils/reverse-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
@@ -197,11 +196,9 @@ function useMessagesAround(moment: MomentRead): MessagesAround {
     getNextPageParam: (page) => page.next ?? undefined,
   });
 
-  const before = reverseValues(
-    (earlier.data?.pages.flatMap((page) => page.entries) ?? []).filter(
-      (entry) => 'messageID' in entry,
-    ),
-  );
+  const before = (earlier.data?.pages.flatMap((page) => page.entries) ?? [])
+    .filter((entry) => 'messageID' in entry)
+    .toReversed();
 
   const after = (later.data?.pages.flatMap((page) => page.entries) ?? []).filter(
     (entry) => 'messageID' in entry,

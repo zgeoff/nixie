@@ -10,7 +10,6 @@ import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
-import { reverseValues } from '../../../system/utils/reverse-values.ts';
 import { mergeMessages } from '../merge-messages.ts';
 import { OutboxContext } from '../outbox-context.ts';
 import { pickPostedMessageID } from '../pick-posted-message-id.ts';
@@ -94,7 +93,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     ),
   );
 
-  const pages = reverseValues(history.data?.pages ?? []);
+  const pages = (history.data?.pages ?? []).toReversed();
   const visibleMessages = pages.flatMap((page) => page.messages);
 
   const messages = mergeMessages(

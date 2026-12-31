@@ -67,8 +67,8 @@ export function createShowSender(options: ShowSenderOptions): ShowSender {
     try {
       await runWithinLimit(
         options,
-        { operation: 'live.show', limitMs: answerLimitMs, signal },
-        (reportSignal) => options.show({ feedID, threadID }, reportSignal),
+        { operation: 'live.show', limitMs: answerLimitMs },
+        (limitSignal) => options.show({ feedID, threadID }, AbortSignal.any([signal, limitSignal])),
       );
 
       return true;
@@ -106,15 +106,13 @@ export function createShowSender(options: ShowSenderOptions): ShowSender {
 
       failures = isSent ? 0 : failures + 1;
 
-      await waitForDelay(delayMs, options.startTimer, waitSignal);
+      await waitForDelay(delayMs, options.startTimer, AbortSignal.any([signal, waitSignal]));
     }
   };
 
   const stopSending = (): void => {
     state.isReporting = false;
     state.sending?.abort();
-    state.waiting.abort();
-
     state.sending = null;
   };
 

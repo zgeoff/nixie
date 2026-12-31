@@ -15,13 +15,7 @@ export function PopupThreadsProvider(props: PopupThreadsProviderProps): ReactNod
     setShownIDs((current) => [...current, threadID]);
 
     return () => {
-      setShownIDs((current) => {
-        const next = [...current];
-
-        next.splice(current.indexOf(threadID), 1);
-
-        return next;
-      });
+      setShownIDs((current) => current.toSpliced(current.indexOf(threadID), 1));
     };
   }, []);
 

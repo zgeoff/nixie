@@ -3,10 +3,6 @@ import { ignoreRejection } from '@zgeoff/std';
 // A soft tone every 2 seconds until the returned function runs. It stays on the speaker, and the speech
 // service never hears it.
 export function startCallTone(): () => void {
-  if (typeof AudioContext === 'undefined') {
-    return () => {};
-  }
-
   const audio = new AudioContext();
 
   const ring = () => {

@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
-import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import { makeWatchedFetch } from './make-watched-fetch.ts';
 
 function setupTest() {
@@ -103,9 +102,7 @@ test('it fails an event stream request that gets no response headers within the 
   );
 });
 
-test('it stops the header timer when a stream opens without Promise.withResolvers', async () => {
-  hideBrowserMethod(Promise, 'withResolvers');
-
+test('it stops the header timer once the response of an event stream request arrives', async () => {
   const ctx = setupTest();
 
   const watchedFetch = makeWatchedFetch({

@@ -1,11 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { waitFor as waitForBrowser } from '@testing-library/react';
 import { waitFor } from '@zgeoff/testing';
 import type { LockState } from '../lock/types.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
-import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import type { ShownPage } from './create-show-sender.ts';
 import { createShowSender } from './create-show-sender.ts';
 
@@ -65,7 +63,7 @@ function setupTest() {
 
     // Resolves once that many calls went out and the last one's wait for the next has begun.
     waitForSent: async (count: number) => {
-      await waitForBrowser(() => {
+      await waitFor(() => {
         expect(sent).toHaveLength(count);
 
         // while a call is out, the last timer is its limit of 10 seconds
@@ -75,29 +73,20 @@ function setupTest() {
   };
 }
 
-test('it reports presence at opening and each minute without the newer abort and promise APIs', async () => {
-  hideBrowserMethod(AbortSignal, 'any');
-  hideBrowserMethod(Promise, 'withResolvers');
-
+test('it says that the page is on screen as its feed opens, and every 60 seconds', async () => {
   const ctx = setupTest();
 
   ctx.sender.updateFeed('feed-1');
 
-  await waitForBrowser(() => {
-    expect(ctx.sent).toHaveLength(1);
-  });
+  await ctx.waitForSent(1);
 
   ctx.timer.advance(60_000);
 
-  await waitForBrowser(() => {
-    expect(ctx.sent).toHaveLength(2);
-  });
+  await ctx.waitForSent(2);
 
   ctx.timer.advance(60_000);
 
-  await waitForBrowser(() => {
-    expect(ctx.sent).toHaveLength(3);
-  });
+  await ctx.waitForSent(3);
 
   expect(ctx.sent).toStrictEqual([
     { feedID: 'feed-1', threadID: null, atMs: 0 },
@@ -178,15 +167,12 @@ test('it tries again with growing pauses after a failure, and every 60 seconds o
 });
 
 test('it gives up a call that nixie never answers after 10 seconds, and tries again', async () => {
-  hideBrowserMethod(AbortSignal, 'any');
-  hideBrowserMethod(Promise, 'withResolvers');
-
   const ctx = setupTest();
 
   ctx.answerNext(() => new Promise(() => {}));
   ctx.sender.updateFeed('feed-1');
 
-  await waitForBrowser(() => {
+  await waitFor(() => {
     expect(ctx.sent).toHaveLength(1);
   });
 
@@ -207,10 +193,7 @@ test('it gives up a call that nixie never answers after 10 seconds, and tries ag
 test.each([
   { nextFeed: null, reports: ['feed-1'] },
   { nextFeed: 'feed-2', reports: ['feed-1', 'feed-2'] },
-])('it aborts the in-flight presence report when the feed changes to $nextFeed', (row) => {
-  hideBrowserMethod(AbortSignal, 'any');
-  hideBrowserMethod(Promise, 'withResolvers');
-
+])('it aborts the call in flight when the feed changes to $nextFeed', (row) => {
   const ctx = setupTest();
 
   ctx.answerNext(() => new Promise(() => {}));

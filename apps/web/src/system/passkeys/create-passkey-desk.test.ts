@@ -1,11 +1,8 @@
 import { expect, test } from 'bun:test';
-import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import { createPasskeyDesk } from './create-passkey-desk.ts';
 import type { TypedPasskey } from './create-passkey-desk.ts';
 
-test('it answers each waiting press and keeps the first input without Promise.withResolvers', async () => {
-  hideBrowserMethod(Promise, 'withResolvers');
-
+test('it answers every press that waited once you are through the page, which keeps what the first one typed', async () => {
   const desk = createPasskeyDesk();
   const seen: (TypedPasskey | null)[] = [];
 

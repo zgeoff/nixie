@@ -1,7 +1,6 @@
 import { runRead } from '../../../system/act/run-read.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { InboxID, NixieClient } from '../../../system/types.ts';
-import { sortValues } from '../../../system/utils/sort-values.ts';
 import type { Turn, TurnWindow } from './types.ts';
 
 // The most turns that one read answers, which are the newest.
@@ -36,5 +35,5 @@ export async function readTurns(
     isFull = read.length >= mostTurns && turns.size > known;
   }
 
-  return sortValues([...turns.values()], (first, second) => first.startedAtMs - second.startedAtMs);
+  return [...turns.values()].toSorted((first, second) => first.startedAtMs - second.startedAtMs);
 }

@@ -79,12 +79,9 @@ function formatSorted(value: unknown): string {
       return inner;
     }
 
-    // oxlint-disable-next-line unicorn/no-array-sort -- Firefox 114 lacks Array.prototype.toSorted.
-    const entries = Object.entries(parsed.data).sort(([first], [second]) =>
-      first < second ? -1 : 1,
+    return Object.fromEntries(
+      Object.entries(parsed.data).toSorted(([first], [second]) => (first < second ? -1 : 1)),
     );
-
-    return Object.fromEntries(entries);
   });
 }
 

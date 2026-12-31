@@ -5,7 +5,6 @@ import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
-import { sortValues } from '../../system/utils/sort-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CodingLoadFailure } from './coding-load-failure.tsx';
 import { formatSessionStanding } from './format-session-standing.ts';
@@ -30,8 +29,7 @@ function SessionList(props: SessionListProps): ReactNode {
   const listed = useQuery(buildOperationQuery(nixie, 'coding.list', { ended: props.ended }));
   const sessions = listed.data?.sessions ?? [];
 
-  const rows = sortValues(
-    sessions,
+  const rows = sessions.toSorted(
     (left, right) => Number(right.state === 'waiting') - Number(left.state === 'waiting'),
   );
 

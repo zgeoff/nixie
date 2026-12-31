@@ -7,7 +7,6 @@ import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { InboxID, WireEvent } from '../../system/types.ts';
-import { sortValues } from '../../system/utils/sort-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
 import { shouldReadTrouble } from './should-read-trouble.ts';
@@ -75,7 +74,7 @@ export function useTurnRecords(
     }
   }, [isShort, limit]);
 
-  const records = sortValues(rows.flat(), (first, second) => first.atMs - second.atMs);
+  const records = rows.flat().toSorted((first, second) => first.atMs - second.atMs);
 
   const troubleByInbox = new Map(
     threadIDs.map((threadID, index) => [threadID, findTurnTrouble(rows[index] ?? [])]),

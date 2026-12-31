@@ -2,8 +2,6 @@ import { useQueries } from '@tanstack/react-query';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import type { ShownThread, TimelineNotes } from '../../system/modules/types.ts';
-import { reverseValues } from '../../system/utils/reverse-values.ts';
-import { sortValues } from '../../system/utils/sort-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MomentNotice } from './moment-notice.tsx';
 import { readListedMoments } from './read-listed-moments.ts';
@@ -21,8 +19,10 @@ export function useMomentNotices(thread: ShownThread): TimelineNotes {
   });
 
   // nixie answers the newest first, also of two kept in one millisecond.
-  const oldestFirst = reverseValues(reads.flatMap((read) => read.data ?? []));
-  const moments = sortValues(oldestFirst, (first, second) => first.keptAtMs - second.keptAtMs);
+  const moments = reads
+    .flatMap((read) => read.data ?? [])
+    .toReversed()
+    .toSorted((first, second) => first.keptAtMs - second.keptAtMs);
 
   return {
     notes: moments.map((moment) => ({ key: moment.momentID, atMs: moment.keptAtMs })),

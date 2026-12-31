@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { collectGroups } from '../../system/utils/collect-groups.ts';
 import { formatCost } from './format-cost.ts';
 import type { Shown, ShownModelCost } from './types.ts';
 
@@ -18,7 +17,7 @@ const table = css({
 
 // What each model cost, by its provider.
 export function ModelCosts(props: ModelCostsProps): ReactNode {
-  const byProvider = collectGroups(props.models, (model) => model.provider);
+  const byProvider = Map.groupBy(props.models, (model) => model.provider);
 
   return (
     <section aria-labelledby="spending-models" className={pageStyles.stack}>

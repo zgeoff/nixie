@@ -1,4 +1,3 @@
-import { sortValues } from '../../../system/utils/sort-values.ts';
 import type { InputSelection, PendingInput, Span, SpanSource, SpanState } from './types.ts';
 
 // Maps the edit that the text shows onto the spans. An edit that the browser's input event does not
@@ -142,7 +141,7 @@ function splitSpan(span: Readonly<Span>, edit: Edit): Span[] {
 function mergeSpans(spans: readonly Span[]): Span[] {
   const merged: { end: number; source: SpanSource; start: number }[] = [];
 
-  for (const span of sortValues(spans, (left, right) => left.start - right.start)) {
+  for (const span of spans.toSorted((left, right) => left.start - right.start)) {
     const last = merged.at(-1);
 
     if (last?.source === span.source && last.end === span.start) {

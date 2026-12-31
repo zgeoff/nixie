@@ -5,6 +5,8 @@ it needs to know which answers the server still accepts and which words the user
 forgotten. The server sends a signal when something changes. The browser then asks for the current
 view, so an old signal can't bring back an earlier answer.
 
+The web client supports current evergreen browsers.
+
 ```mermaid
 flowchart LR
     Log[Event log] -->|Recorded changes| Feed[Live feed]
