@@ -951,7 +951,7 @@ test.each([
       },
     },
     words:
-      'every hour, on day 1 but only on Friday between 08:00 and 17:00 from Fri 1 Jan 2027 (Europe/Lisbon), skipping missed times',
+      'every hour, on day 1 but only on Friday between 08:00 and 17:00 from Fri 1 Jan 2027 (always Europe/Lisbon), skipping missed times',
   },
 ])('it says what a wait for $when.on asks for as "$words"', async (row) => {
   const ctx = await setupTest('2027-06-01T10:00Z');

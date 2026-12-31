@@ -17,7 +17,9 @@ so keep a reminder that has to reach your phone.
    ```text
    Move my reminders to triggers. List the reminders and the triggers. For each reminder that still
    waits, set a trigger with the same time or schedule, on the same thread, with the reminder's name
-   and note as the trigger's note. Once a trigger is set, cancel its reminder. If a repeat's next
+   and note as the trigger's note. If a repeat's timing says "always" before a zone, name that zone
+   in the trigger's schedule. Otherwise leave the schedule's zone out, so that it follows me when I
+   travel. Once a trigger is set, cancel its reminder. If a repeat's next
    time was skipped or put off, skip or put off the trigger's next time in the same way. Then set
    each trigger that waits for a quiet conversation again, on the same thread, and stop the old one.
    Tell me each reminder you moved, the trigger that replaced it, and anything you couldn't move.
