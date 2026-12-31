@@ -65,8 +65,6 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
   schedule, upgrade and restore.
 - [Run nixie on Kubernetes](guides/kubernetes.md) from a Pulumi program. Change settings, back up on
   your own schedule, upgrade and restore.
-- [Upgrade from tasks to threads](guides/upgrade-to-threads.md). Settle pending work before
-  switching releases and update clients that call the task API.
 - [Set up the sandbox host](guides/sandbox-host.md) to run the model's sandboxes. The assistant
   needs the host before it can answer.
 - [Connect a model](guides/models.md) with a plan or an API key. Check what runs on each.
