@@ -98,9 +98,17 @@ export function buildListWaits(
           continue;
         }
 
-        const canFire = await readCanWake(tx, deps, row, match);
-
         const when = { on: row.trigger_name, match };
+
+        const canWake = await readCanWake(tx, deps, row, match);
+
+        const nextAtMs = canWake
+          ? await readNextAtMs(tx, deps, { waitID: row.wait_id, ...when })
+          : null;
+
+        // A firing has to come before the trigger's end, so a time at or past it never comes.
+        const isPastEnd = nextAtMs !== null && row.until_ms !== null && nextAtMs >= row.until_ms;
+        const canFire = canWake && !isPastEnd;
 
         listed.push({
           triggerID: row.wait_id,
@@ -117,7 +125,7 @@ export function buildListWaits(
           agentID: place.agentID,
           setBy: await readSetter(tx, deps, row.set_by),
           waitsFor: await readWhenWords(tx, deps, when, zone),
-          nextAt: canFire ? await readNextAtMs(tx, deps, { waitID: row.wait_id, ...when }) : null,
+          nextAt: isPastEnd ? null : nextAtMs,
         });
       }
 

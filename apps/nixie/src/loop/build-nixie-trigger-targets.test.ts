@@ -325,6 +325,23 @@ test.each([
   });
 });
 
+test('it shows no next time for a repeat that ends before it comes again, and that it cannot fire', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('threads.wait', {
+    threadID: CONVERSATION_THREAD_ID,
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'hourly' }, zone: 'UTC' } },
+    },
+    until: Date.parse('2027-03-02T09:10:00Z'),
+  });
+
+  const triggers = await ctx.readTriggers();
+
+  expect(triggers).toStrictEqual([expect.objectContaining({ canFire: false, nextAt: null })]);
+});
+
 test('it refuses an agent that is not in the thread, and names the agents that are', async () => {
   const ctx = await setupTest();
   const original = await ctx.readOriginal();
