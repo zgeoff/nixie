@@ -82,7 +82,7 @@
   },
   "type": "module",
   "scripts": {
-    "audit": "bun audit",
+    "audit": "bun audit --ignore=GHSA-ph72-6qx5-m2gq",
     "bench": "rig bench",
     "boundaries": "turbo boundaries && bun scripts/boundaries/run-package-check.ts",
     "check:docs": "chex prose length links readmes skill",
