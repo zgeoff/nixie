@@ -17,7 +17,7 @@ interface ReminderTables {
 const REMINDERS_OWNER = buildOwner<ReminderTables>('reminders', []);
 
 const DETAIL =
-  'this store holds reminders that are still waiting, and this release has no reminders, so none of them would come. Start release 0.213.0, move each one as https://github.com/zgeoff/nixie/blob/main/docs/guides/move-reminders-to-triggers.md says, and then start this release again';
+  'this store holds reminders that are still waiting, and this release has no reminders, so none of them would come. Start release 0.213.0, set a trigger with the note and the next time of each one, cancel the reminder, and then start this release again';
 
 // The refusal for a store with a reminder that still waits, or null for a store that nixie can start.
 export async function readRemindersRefusal(tx: ReadTransaction): Promise<RemindersRefusal | null> {

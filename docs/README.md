@@ -71,8 +71,6 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
   needs the host before it can answer.
 - [Connect a model](guides/models.md) with a plan or an API key. Check what runs on each.
 - [Work in threads](guides/threads.md). Open a thread, find it again and choose its agent or model.
-- [Move reminders to triggers](guides/move-reminders-to-triggers.md) with one message to an agent,
-  and check what moved.
 - [Connect outside services](guides/connect-services.md) for web search, drawing and challenges on
   web pages. Check what each feature needs.
 - [Save and lock a password](guides/vault.md) and recover access if you lose a passkey.

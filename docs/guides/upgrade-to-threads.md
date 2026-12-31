@@ -9,7 +9,8 @@ The upgrade removes task calls from the client API and agent tools. Prepare repl
 clients and scripts before switching releases. After the upgrade, open former task conversations in
 **Threads** and coding sessions in **Coding**. Find future starts under scheduled threads or
 triggers. A task that started at a time and reused a thread needs one more step. Start release
-0.213.0 and [move its start to a trigger](move-reminders-to-triggers.md) before you upgrade further.
+0.213.0, set a trigger with the note and next time of the reminder that replaced the start, and
+cancel that reminder before you upgrade further.
 
 **Back up before you switch releases.** nixie takes no copy of the store before an upgrade. Once the
 new release has upgraded the store, you can go back to the release you have only by restoring your
@@ -56,13 +57,13 @@ backup.
 
 ## Find a former task or its next start
 
-| What the task did                                                          | Where to look after upgrading                                                                                          |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Worked in a thread without a future start                                  | Open its history from **Threads**. Send a message there to continue the work.                                          |
-| Started at a time and reused a thread                                      | Find a reminder that brings the note back to that thread. Then [move it to a trigger](move-reminders-to-triggers.md).  |
-| Opened a fresh thread at a time                                            | Find a scheduled thread. Each opening starts with its own first message, even if the previous thread is still working. |
-| Waited for an event in an existing thread                                  | Find the trigger in its ordinary thread.                                                                               |
-| Opened a fresh thread for an event, such as mail, a text or a quiet period | Find the one ordinary thread created for that task during upgrade. The trigger delivers each later event there.        |
+| What the task did                                                          | Where to look after upgrading                                                                                                       |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Worked in a thread without a future start                                  | Open its history from **Threads**. Send a message there to continue the work.                                                       |
+| Started at a time and reused a thread                                      | Find a reminder that brings the note back to that thread. On release 0.213.0, set a trigger in its place, then cancel the reminder. |
+| Opened a fresh thread at a time                                            | Find a scheduled thread. Each opening starts with its own first message, even if the previous thread is still working.              |
+| Waited for an event in an existing thread                                  | Find the trigger in its ordinary thread.                                                                                            |
+| Opened a fresh thread for an event, such as mail, a text or a quiet period | Find the one ordinary thread created for that task during upgrade. The trigger delivers each later event there.                     |
 
 To continue work that stopped at the upgrade, send a message in its thread.
 

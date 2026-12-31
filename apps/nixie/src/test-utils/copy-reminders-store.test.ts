@@ -227,7 +227,9 @@ test('it refuses to start on a store with a reminder that still waits, and names
   expect(started).toStrictEqual({
     kind: 'refused',
     reason: 'waiting-reminders',
-    detail: expect.stringMatching(/Start release 0\.213\.0.*move-reminders-to-triggers\.md/u),
+    detail: expect.stringMatching(
+      /Start release 0\.213\.0, set a trigger .*, cancel the reminder/u,
+    ),
   });
 });
 
