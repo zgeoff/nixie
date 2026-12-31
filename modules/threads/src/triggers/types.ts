@@ -290,6 +290,10 @@ export interface WaitDraft extends OwnedKey {
   readonly isHeldToColumn?: false;
   readonly when: When;
   readonly grant: WaitGrant;
+
+  // The limits of whoever sets it, on what it missed just before. Left out, the grant's own hold it,
+  // which the trigger of a whole thread has none of.
+  readonly recentOnlyUses?: readonly UseLimit[];
   readonly cause: readonly SubjectRef[];
   readonly subjects: readonly SubjectRef[];
   readonly windowMs: number | undefined;

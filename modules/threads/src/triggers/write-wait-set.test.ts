@@ -12,8 +12,11 @@ import { buildPost } from '../test-utils/build-post.ts';
 import type { PostScope, PostedLetter } from '../test-utils/build-post.ts';
 import { buildScripts } from '../test-utils/build-scripts.ts';
 import { threads } from '../threads.ts';
+import type { TriggerTargets } from './types.ts';
 
-async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
+async function setupTest(
+  options: Pick<TestHostOptions<[]>, 'workers'> & { readonly targets?: TriggerTargets } = {},
+) {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
@@ -43,6 +46,7 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
         operationsFor: (kind) => columns.get(kind) ?? [],
         isKindNamed: () => true,
         wakeLimit: { times: 9 },
+        ...(options.targets === undefined ? {} : { triggerTargets: options.targets }),
       }),
       timers.create(),
     ] as const,
@@ -1253,4 +1257,31 @@ test('it tells a thread on its own the note once beside the news', async () => {
 
   expect(JSON.stringify(heard).match(/Water the beans\./gu)).toStrictEqual(['Water the beans.']);
   expect(JSON.stringify(heard)).toContain('set by the assistant');
+});
+
+test('it lists no missed letter to the setter of a thread trigger that may not use its box', async () => {
+  const ctx = await setupTest({
+    targets: {
+      threadSubjectType: 'chores.shared',
+      agentSubjectType: 'chores.agent',
+      resolveTarget: () =>
+        Promise.resolve({ kind: 'found', target: { kind: 'thread', threadID: 'shared-1' } }),
+      readHearers: () => Promise.resolve(['chores/a']),
+      writeNote: () => Promise.resolve(),
+      readInboxPlace: () => Promise.resolve(null),
+      readSetterName: () => Promise.resolve('Kit'),
+    },
+  });
+
+  await ctx.open('chores/a');
+  await ctx.takeIn({ box: 'red', sender: 'robin', subject: 'beans', takenAtMs: 0 });
+  await ctx.takeIn({ box: 'blue', sender: 'wren', subject: 'peas', takenAtMs: 0 });
+
+  const set = await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } }, [
+    { type: 'post.box', in: ['red'] },
+  ]);
+
+  expect(set.recent).toStrictEqual([
+    expect.objectContaining({ text: expect.stringContaining('beans') }),
+  ]);
 });

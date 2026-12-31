@@ -115,6 +115,7 @@ async function readTargetDraft(
     threadID: null,
     target: { id: target.threadID, agentID: null },
     grant: { ...own.grant, onlyUses: [] },
+    recentOnlyUses: own.grant.onlyUses,
     cause: [thread],
   };
 }

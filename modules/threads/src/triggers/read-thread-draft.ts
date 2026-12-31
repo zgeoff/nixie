@@ -100,7 +100,7 @@ function readTarget(tx: ReadTx<ThreadsScope>, deps: DraftDeps, asked: Asked) {
 }
 
 // The trigger of a whole thread, which carries none of its setter's limits and is held by the thread
-// alone. The setter's column still decides what it may set.
+// alone. The setter's column still decides what it may set, and its limits what it reads now.
 function readSharedDraft(
   tx: ReadTx<ThreadsScope>,
   deps: DraftDeps,
@@ -115,9 +115,10 @@ function readSharedDraft(
 
   const column = caller === null ? null : deps.operationsFor(pickColumnKind(caller));
 
-  const allowed =
-    caller === null ? null : pickAllowed(caller, deps.operationsFor, () => false).operations;
+  const callerAllowed =
+    caller === null ? null : pickAllowed(caller, deps.operationsFor, () => false);
 
+  const allowed = callerAllowed?.operations ?? null;
   const thread = { type: deps.targets.threadSubjectType, id: threadID };
 
   return {
@@ -141,6 +142,7 @@ function readSharedDraft(
         onlyUses: [],
       },
       ...(caller === null ? { isHeldToColumn: false as const } : {}),
+      recentOnlyUses: [...action.onlyUses, ...(callerAllowed?.onlyUses ?? [])],
       cause: [thread],
       subjects: [thread],
       windowMs: wait.windowMs ?? pickDefaultWindow(deps, wait, tx.nowMs),
