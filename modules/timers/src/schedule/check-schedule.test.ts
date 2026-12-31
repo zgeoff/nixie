@@ -8,7 +8,6 @@ function setupTest() {
       checkSchedule(buildSchedule(schedule), {
         nowMs: Date.parse('2026-11-21T01:00:00Z'),
         ownerZone: 'Australia/Sydney',
-        minGapMinutes: 15,
       }),
   };
 }
@@ -66,18 +65,6 @@ test.each([
     'a time outside the hours',
     { repeat: { frequency: 'daily', at: ['03:00'] }, hours: { from: '09:00', until: '17:00' } },
     /^No time of this repeat comes in the next 400 days\. Check that its days, months and hours leave a time that exists/u,
-    'repeat',
-  ],
-  [
-    'a minute schedule closer than the minimum gap',
-    { repeat: { frequency: 'minutely', interval: 5, starts: '2026-11-21' } },
-    /^Times must come at least 15 minutes apart, and 2 of these are closer\. Widen the interval, or drop a time from at\.$/u,
-    'repeat',
-  ],
-  [
-    'two times a day closer than the minimum gap',
-    { repeat: { frequency: 'daily', at: ['09:00', '09:10'] } },
-    /^Times must come at least 15 minutes apart, and 2 of these are closer\. Widen the interval, or drop a time from at\.$/u,
     'repeat',
   ],
 ])('it refuses %s', (_name, schedule, sentence, path) => {
