@@ -153,6 +153,7 @@ to the architecture at the time of the decision. For current behaviour, use the
 - [An action runs once under its caller's key](decisions/0068-an-action-runs-once-under-its-callers-key.md)
 - [An operation has one check, before the rules](decisions/0078-one-check-before-the-rules.md)
 - [The vault owns the passkey locks, and secrets knows only that a value is sealed](decisions/0080-the-vault-owns-the-passkey-locks.md)
+- [A release updates where a key goes](decisions/0086-a-release-updates-where-a-key-goes.md)
 
 ### Clients and outside services
 
