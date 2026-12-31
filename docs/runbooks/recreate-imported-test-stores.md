@@ -14,9 +14,10 @@ The same importer wrote `combined` and the sealed files in `files/` from synthet
 passkey belongs to the test authenticator at `nixie.example`. The authenticator builds its signing
 key from repeated bytes. The store holds only the passkey's public half.
 
-The fixtures share the schema of both v2 releases at the time of the move, `v0.185.0` and
-`v0.185.1`. The tests check startup and access to imported history. Keep the original schema so each
-test also runs any later migrations on its own copy.
+Release 0.210.1 then turned the tasks of all 3 stores into threads, and the fixtures keep its
+schema. The tests check startup and access to imported history, and run any later migrations on a
+copy. [The converted store](../../apps/nixie/src/test-utils/fixtures/converted/) went through the
+same step.
 
 ## Recreate the journey stores
 
@@ -39,7 +40,8 @@ for (const variant of ["empty", "journey"]) {
 }'
 ```
 
-4. Copy only the two gzip files to the imported fixtures folder.
+4. [Turn the tasks into threads](#turn-the-tasks-into-threads) in each store. In the imported
+   fixtures folder, replace `empty.db.gz` and `journey.db.gz` with the two results.
 5. Each store has its own actor IDs. In `copy-imported-journey-store.test.ts`, set `ownerID` to the
    `empty` store's `owner` ID. Keep the names and rulings of the imported rules even if new
    installations start with different rules.
@@ -80,7 +82,50 @@ WHERE subject_type = 'files.file' AND feature IN ('images', 'screens') AND media
    the `screens` short ID. The test reads the code run ID from `files.list` for both meter files.
    The files keep that link in `files_files.made_with_id` after the migration removes it from
    `code_outputs`.
-6. In the imported fixtures folder, replace `combined.db.gz` and replace `files/` with the generated
-   `v2-files/` folder. Keep the generated file names so the store can find the files.
+6. [Turn the tasks into threads](#turn-the-tasks-into-threads) in the store. In the imported
+   fixtures folder, replace `combined.db.gz` with the result, and replace `files/` with the
+   generated `v2-files/` folder. Keep the generated file names so the store can find the files.
 7. From the current repo root, run
    `bun run test apps/nixie/src/test-utils/start-imported-history.test.ts`.
+
+## Turn the tasks into threads
+
+1. In a disposable worktree at the tag `v0.210.1`, run `bun install --frozen-lockfile`.
+2. Unpack the store to `<folder>/nixie.db`, and write its root key to `<folder>/root.key` with mode
+   `600`.
+3. From `apps/nixie/src`, run the command below with `FOLDER` set to that folder. It starts nixie on
+   the store with every worker held, so nothing comes due and no model runs. Expect: `convert`, and
+   the file `<folder>/store.db.gz`.
+
+```sh
+bun -e '
+import { Database } from "bun:sqlite";
+import { openInstallation } from "@heynixie/kernel";
+import { manualClock, startManualHost } from "@heynixie/kernel/test-utils";
+import { openRootKeyRing } from "@heynixie/store-sqlite";
+import { openInlineStore } from "@heynixie/store-sqlite/test-utils";
+import { buildNixie } from "./start/build-nixie.ts";
+import { NIXIE_ROLES } from "./start/constants.ts";
+import { systemIDs } from "./start/system-ids.ts";
+import { readNeedsThreadUpgrade } from "./upgrade/read-needs-thread-upgrade.ts";
+const path = process.env.FOLDER + "/nixie.db";
+const db = new Database(path);
+const last = db.query("SELECT max(at_ms) AS atMs FROM events_log").get();
+const deps = { clock: manualClock(last.atMs + 1), ids: systemIDs, log: console.error };
+const key = openRootKeyRing(process.env.FOLDER + "/root.key");
+const store = await openInlineStore(path, deps);
+const threadUpgrade = await store.withReadTransaction(readNeedsThreadUpgrade);
+const installation = await openInstallation(store, { ...key, ...deps, roles: NIXIE_ROLES });
+const nixie = buildNixie(installation.actors, { ...deps, threadUpgrade, homeZone: "UTC" });
+const started = await startManualHost(installation, nixie.plan, "held");
+await started.host.stop({ graceMs: 0 });
+await nixie.built.search.close();
+await store.close();
+db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+db.exec("VACUUM");
+db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+const bytes = await Bun.file(path).bytes();
+await Bun.write(process.env.FOLDER + "/store.db.gz", Bun.gzipSync(bytes, { level: 9 }));
+console.log(threadUpgrade);
+process.exit(0);'
+```

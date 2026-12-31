@@ -2,6 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { field } from '@heynixie/kernel';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -9,6 +11,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
+import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
@@ -71,6 +74,34 @@ function setupTest() {
     return started;
   };
 
+  // Starts with a scripted model, and notes the effort of each request.
+  const startWithModel = async (
+    provider: ReturnType<typeof buildScriptedProvider>['provider'],
+    efforts: string[],
+  ) => {
+    const started = await startInlineNixie(config, {
+      ...deps,
+      model: {
+        ...buildScriptedModels(),
+        harness: (profile) => ({
+          stream: (request, signal) => {
+            efforts.push(profile.effort);
+
+            return provider.stream(request, signal);
+          },
+        }),
+      },
+    });
+
+    invariant(started.kind === 'started', 'the installed store did not start');
+
+    stack.defer(async () => {
+      await started.nixie.stop({ graceMs: 0 });
+    });
+
+    return started.nixie;
+  };
+
   const startInstalled = async () => {
     await writeInstalledStore(folder);
 
@@ -89,6 +120,7 @@ function setupTest() {
     start,
     startAdding: (add: AddToNixie) => startTestNixie({ config, deps, add }),
     startInstalled,
+    startWithModel,
 
     // Starts on an installed store with one feature left out of the distribution.
     startLeavingOut: async (name: string) => {
@@ -281,6 +313,52 @@ test('it opens the search encoder in a start and closes it once the host stops',
   await nixie.stop({ graceMs: 0 });
 
   expect(ctx.encoderSessions).toStrictEqual(['open', 'close']);
+});
+
+test('it uses the default model you chose and the default agent on a fresh install after a restart', async () => {
+  const ctx = setupTest();
+  const scripted = buildScriptedProvider();
+  const reply = scripted.hold({ text: 'The blue cabinet is empty.' });
+  const efforts: string[] = [];
+
+  await ctx.install();
+
+  const initial = await ctx.startWithModel(scripted.provider, efforts);
+  const agents = await initial.you.act('agents.list', {});
+
+  const chosen = await initial.you.act('models.choose', {
+    conversation: { provider: 'home', model: 'orchard-large', effort: 'high' },
+  });
+
+  invariant(
+    agents.kind === 'done' && agents.value.defaultAgentID !== null && chosen.kind === 'done',
+    () => JSON.stringify(chosen),
+  );
+
+  await initial.stop({ graceMs: 0 });
+
+  const restarted = await ctx.startWithModel(scripted.provider, efforts);
+
+  const opened = await restarted.you.act('conversation.create-thread', {
+    message: 'Is the blue cabinet empty?',
+  });
+
+  invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+  await reply.entered;
+
+  reply.release();
+
+  const thread = await restarted.you.act('conversation.read-thread', {
+    threadID: field.id('conversation.thread').parse(opened.value.threadID),
+  });
+
+  invariant(thread.kind === 'done', () => JSON.stringify(thread));
+
+  expect({
+    agents: thread.value.thread.participants.map((participant) => participant.agentID),
+    efforts,
+  }).toStrictEqual({ agents: [agents.value.defaultAgentID], efforts: ['high'] });
 });
 
 test('it never opens the search encoder while it installs', async () => {

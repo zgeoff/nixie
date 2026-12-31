@@ -32,8 +32,6 @@ import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
 import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
-import { readNeedsThreadUpgrade } from '../upgrade/read-needs-thread-upgrade.ts';
-import { readThreadUpgradeReadiness } from '../upgrade/read-thread-upgrade-readiness.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -218,23 +216,6 @@ async function resolveNixiePlan(
 ): Promise<ResolvedPlan> {
   const { logExport, ...opening } = wiring.opening;
 
-  const threadUpgrade = await store.withReadTransaction(readNeedsThreadUpgrade);
-
-  if (threadUpgrade === 'convert') {
-    const readiness = await store.withReadTransaction(readThreadUpgradeReadiness);
-
-    if (readiness.kind === 'refused') {
-      return {
-        kind: readiness.kind,
-        reason: readiness.reason,
-        detail:
-          readiness.reason === 'unsettled-work'
-            ? `${readiness.detail} Pending approvals: ${readiness.pendingApprovals}. Running scripts: ${readiness.runningScripts}.`
-            : readiness.detail,
-      };
-    }
-  }
-
   const installation = await openInstallation(store, {
     ...opening,
     clock: deps.clock,
@@ -265,7 +246,6 @@ async function resolveNixiePlan(
   const nixie = wiring.buildNixie(installation.actors, {
     ...options,
     ...deps,
-    threadUpgrade,
     mountedSecrets,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
     network: network.network,

@@ -2,7 +2,7 @@
   "name": "@heynixie/tasks",
   "version": "0.0.0",
   "private": true,
-  "description": "Retained task records and readers for upgrades to ordinary threads",
+  "description": "Released migrations of the old task runtime, and the words of its messages in threads",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -12,11 +12,7 @@
     "@heynixie/settings": "workspace:*",
     "@heynixie/threads": "workspace:*",
     "kysely": "catalog:",
-    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@heynixie/storage": "workspace:*"
   }
 }

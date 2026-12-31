@@ -1,7 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import type { TasksScope } from '../../types.ts';
-import { renderLastError } from '../messages/render-last-error.ts';
+import type { TasksScope } from '../types.ts';
+import { renderLastError } from './messages/render-last-error.ts';
 
 const definition = z.object({ name: z.string(), brief: z.string() });
 

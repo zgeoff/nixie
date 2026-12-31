@@ -17,7 +17,6 @@ import {
   WAIT_SUBJECT_TYPE,
 } from '../constants.ts';
 import { text } from '../messages/own-types.ts';
-import { readDeliveriesForUpgrade } from '../messages/read-deliveries-for-upgrade.ts';
 import { readWasTyped } from '../messages/read-was-typed.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts } from '../messages/write-delivery.ts';
@@ -47,7 +46,6 @@ import { writeHeardWords } from '../steps/write-heard-words.ts';
 import { writeSaid } from '../steps/write-said.ts';
 import { writeTaken } from '../steps/write-taken.ts';
 import { readOwnThread } from '../thread/read-own-thread.ts';
-import { writeImportedInbox } from '../thread/write-imported-inbox.ts';
 import { writeThreadFinished } from '../thread/write-thread-finished.ts';
 import { writeThreadOpened } from '../thread/write-thread-opened.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
@@ -58,7 +56,6 @@ import { buildWait } from '../triggers/operations/build-wait.ts';
 import { readInboxWaits } from '../triggers/read-inbox-waits.ts';
 import { readMayStop } from '../triggers/read-may-stop.ts';
 import { readTriggerListings } from '../triggers/read-trigger-listings.ts';
-import { readWaitsForUpgrade } from '../triggers/read-waits-for-upgrade.ts';
 import { runWaitsCheck } from '../triggers/run-waits-check.ts';
 import type { TriggerDeps, WaitDefaults } from '../triggers/types.ts';
 import { WAITS_PROJECTION } from '../triggers/waits-projection.ts';
@@ -67,7 +64,6 @@ import { writeAskerWaitSet } from '../triggers/write-asker-wait-set.ts';
 import { writeAskerWaitStopped } from '../triggers/write-asker-wait-stopped.ts';
 import { writeBrokenNotice } from '../triggers/write-broken-notice.ts';
 import { writeFiring } from '../triggers/write-firing.ts';
-import { writeImportedWait } from '../triggers/write-imported-wait.ts';
 import { writeThreadWaitsStopped } from '../triggers/write-thread-waits-stopped.ts';
 import type {
   AnyMessageType,
@@ -116,7 +112,6 @@ export function createThreadsService(
   options: ThreadsOptions,
 ): ThreadsService<RecordOperations> | ThreadsService {
   const times = options.wakeLimit.times;
-  const prepare = options.prepare;
 
   if (typeof times === 'number' && (!Number.isInteger(times) || times < 0)) {
     throw new Error(`wakeLimit.times is ${String(times)}; give a whole number, or 0 for no limit`);
@@ -323,10 +318,6 @@ export function createThreadsService(
     readInboxTriggers: kit.readPort(readInboxWaits),
     key: THREADS_SERVICE,
     outbox: kit.port((tx, notice) => writeLateResult(tx, facts, notice)),
-    importInbox: kit.port(writeImportedInbox),
-    importWait: kit.port(writeImportedWait),
-    readUpgradeWaits: kit.readPort(readWaitsForUpgrade),
-    readUpgradeDeliveries: kit.readPort(readDeliveriesForUpgrade),
     readTriggers: kit.readPort((tx, threadID) => readTriggerListings(tx, threadID, triggerDeps)),
     ...resolveRecordPorts(kit, () => known.types),
     readCause: kit.readPort(readCause),
@@ -463,7 +454,6 @@ export function createThreadsService(
 
       return {
         workers: [...workers, waitsWorker],
-        ...(prepare === undefined ? {} : { ready: context.write((tx) => prepare(tx.wired)) }),
         onRestored: () => context.write((tx) => noteRestored(tx.wired)),
         works: uses.flatMap((installed) => listStepWork(installed)),
         stop: () => {

@@ -63,7 +63,7 @@ test.each([
     'apps/nixie/src/test-utils/fixtures/imported/example.db.gz',
     'apps/nixie/src/test-utils/fixtures/imported/files/example',
     ...(scenario.image === 'preview'
-      ? ['apps/nixie/src/test-utils/fixtures/threads-upgrade/store.db.gz']
+      ? ['apps/nixie/src/test-utils/fixtures/converted/store.db.gz']
       : []),
     'bun.lock',
     'modules/book/package.json',
