@@ -9,11 +9,11 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- setup: open `/call-settings`. Before saving a key, check what the speech service receives. After
-  saving it, check the voice and model under "Next call". Change the model and check that "Dollars a
-  minute" clears. Type a price and tick "Do not disturb". Check that you still see the price you
-  typed. Press "Save" and check the price under "Next call". Open "Key and privacy", press
-  "Disconnect" and then "Keep". Check that the service stays connected.
+- setup: on `/call-settings`, the user reads what the speech service receives before saving a key.
+  Under "Next call", the user sees the saved voice, model and price. With a price saved, switching
+  models clears "Dollars a minute". Switching back restores the price. Turning "Do not disturb" on
+  or off keeps any unsaved edits. Under "Key and privacy", the user can replace the key or press
+  "Disconnect" and then "Keep" to stay connected.
 - call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
   "Mute", "Hang up" and "Show the words". With several agents in the thread, "Call" asks who. With
   no speech key, or while a call runs for another thread, it starts nothing and opens a note that
@@ -164,9 +164,9 @@ model input.
 
 ## Gotchas
 
-- Save a key before you start a call. You can leave the price blank. You can still call, but you'll
-  see an unknown cost in "Spending". After you change models, enter the new price even if both
-  models cost the same.
+- Save a key before you start a call. If you leave the price blank, you can still call, but
+  "Spending" shows an unknown cost. After you change models, enter the new price even if both models
+  cost the same.
 
 - `browser goto` loads the page again, and the new page doesn't carry the call. Change pages with
   the links in the navigation while a call goes on.
