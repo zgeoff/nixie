@@ -84,8 +84,8 @@ then gets a turn of its own once its last turn there has been over for that long
 turn there yet gets none until it has had one. After a heartbeat turn fails, the agent gets no other
 until a further turn there ends.
 
-A heartbeat differs from a repeating trigger. It waits for quiet, so each turn in the thread starts
-the wait again, and it never interrupts a turn.
+A heartbeat differs from a repeating trigger. It waits for the agent to be quiet, so each turn an
+agent ends in the thread starts that agent's wait again, and it never interrupts a turn.
 
 The heartbeat's message says that the turn is the agent's own. The system prompt says nothing of
 heartbeats, so setting one keeps each agent's [transcript](conversation.md).
