@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.218.0](https://github.com/zgeoff/nixie/compare/v0.217.0...v0.218.0) (2027-01-01)
+
+
+### Features
+
+* **web:** improve forms, model setup and rule editing ([#3116](https://github.com/zgeoff/nixie/issues/3116)) ([ba75023](https://github.com/zgeoff/nixie/commit/ba75023c8c8c01441d6a5e119894bedc44a5150c))
+
+
+### Bug Fixes
+
+* count quiet and show sent files in whichever thread is used ([#3117](https://github.com/zgeoff/nixie/issues/3117)) ([82e978a](https://github.com/zgeoff/nixie/commit/82e978aeed71151863b26f8512381e05c0559c9a))
+* count quiet in every thread and send files to the asking thread ([82e978a](https://github.com/zgeoff/nixie/commit/82e978aeed71151863b26f8512381e05c0559c9a))
+
 ## [0.217.0](https://github.com/zgeoff/nixie/compare/v0.216.1...v0.217.0) (2027-01-01)
 
 
