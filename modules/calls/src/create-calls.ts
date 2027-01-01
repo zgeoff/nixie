@@ -24,6 +24,8 @@ import { buildListen } from './operations/build-listen.ts';
 import { buildRead } from './operations/build-read.ts';
 import { buildRing } from './operations/build-ring.ts';
 import { buildStart } from './operations/build-start.ts';
+import { addCallParents } from './schema/add-call-parents.ts';
+import { CALL_PARENT_EVENT_MIGRATION } from './schema/call-parent-event-migration.ts';
 import { createCallsTables } from './schema/create-calls-tables.ts';
 import { createToolUsesTable } from './schema/create-tool-uses-table.ts';
 import { buildCallsSettings } from './settings/build-calls-settings.ts';
@@ -71,7 +73,9 @@ export function createCalls(options: CallsOptions) {
           await db.schema.alterTable('calls_tool_uses').dropColumn('copies').execute();
         },
       },
+      { name: 'add-call-parents', up: addCallParents },
     ],
+    eventMigrations: [CALL_PARENT_EVENT_MIGRATION],
     uses: {
       calls: threads.runners.use<CallsScope>({
         // The call, and the summary of the one before it.
@@ -131,7 +135,7 @@ export function createCalls(options: CallsOptions) {
       'calls.disconnect': kit.operation(buildDisconnect(parts)),
       'calls.ring': kit.operation(buildRing(parts)),
       'calls.brief': kit.operation(buildBrief(parts)),
-      'calls.list': kit.operation(buildList()),
+      'calls.list': kit.operation(buildList(parts)),
       'calls.goodbye': kit.operation(buildGoodbye(parts)),
     },
     projections: [
@@ -247,6 +251,20 @@ export function createCalls(options: CallsOptions) {
       return running?.state === 'live' ? running.session_id : null;
     }),
 
+    // The thread that a call's own thread belongs to, and the inbox there of the agent on the call,
+    // or null for a thread that is no call's.
+    readCallParent: kit.readPort(async (tx, threadID: string) => {
+      if (!isCallThreadID(threadID)) {
+        return null;
+      }
+
+      const call = await readCall(tx, toCallID(threadID));
+
+      return call === null
+        ? null
+        : { threadID: call.parent_thread_id, agentInboxID: call.agent_inbox_id };
+    }),
+
     // The call that asked for the action, or null for an action that no call asked for.
     readAskingCall: kit.readPort(async (tx, action: Pick<ActionOrigin, 'cause'>) => {
       const threadID = findAskingThread(action.cause);
@@ -257,7 +275,13 @@ export function createCalls(options: CallsOptions) {
 
       const call = await readCall(tx, toCallID(threadID));
 
-      return call === null ? null : { callID: call.call_id, hasEnded: call.ended_by !== null };
+      return call === null
+        ? null
+        : {
+            callID: call.call_id,
+            hasEnded: call.ended_by !== null,
+            agentInboxID: call.agent_inbox_id,
+          };
     }),
   };
 }

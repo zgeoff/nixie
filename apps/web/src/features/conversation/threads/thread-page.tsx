@@ -6,6 +6,7 @@ import { buildOperationKey } from '../../../system/act/build-operation-query.ts'
 import { readAgain } from '../../../system/act/read-again.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
 import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts';
+import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { mergeMessages } from '../merge-messages.ts';
@@ -46,6 +47,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const queryClient = useQueryClient();
   const actors = useActors();
   const agents = useThreadAgents();
+  const modules = useWebModules();
   const originalOutbox = use(OutboxContext);
   const isLiveUnavailable = useLiveUnavailable();
   const [wantedPages, setWantedPages] = useState(0);
@@ -90,6 +92,11 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     (agents.agents ?? []).flatMap((agent) =>
       agent.name === null ? [] : [[agent.agentID, agent.name] as const],
     ),
+  );
+
+  // A retired or held agent stays in the thread, and no module can work with it.
+  const inactive = new Set(
+    (agents.agents ?? []).flatMap((agent) => (agent.state === 'active' ? [] : [agent.agentID])),
   );
 
   const pages = (history.data?.pages ?? []).toReversed();
@@ -198,9 +205,30 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const isFailed = history.isError && !isFetchNextPageError;
   const status = isFailed ? 'failed' : loadedStatus;
 
+  // Who can be called shows only in the list of agents. When it fails to load, the server decides.
+  const hasPanels = thread !== undefined && (agents.agents !== undefined || agents.isError);
+
+  const panels = hasPanels
+    ? modules.map((module) =>
+        module.ThreadPanel === undefined ? null : (
+          <module.ThreadPanel
+            agents={participants
+              .filter((each) => !inactive.has(each.agentID))
+              .map((each) => ({
+                agentID: each.agentID,
+                name: names.get(each.agentID) ?? 'Agent',
+              }))}
+            key={`${module.name}/${threadID}`}
+            threadID={threadID}
+          />
+        ),
+      )
+    : null;
+
   return (
     <ThreadConversation
       agentLabel={agentLabel}
+      panels={panels}
       conversation={{
         status,
         messages,

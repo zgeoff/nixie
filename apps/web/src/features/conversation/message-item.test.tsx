@@ -475,3 +475,36 @@ test('it links a message from another thread to the page of that thread', async 
     words: 'The bed missed its rain.',
   });
 });
+
+test('it links a report to the page that its module gives for what it reports on', async () => {
+  const stub = buildStubNixie({});
+
+  const rendered = renderWithRouter(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'calls' },
+        state: 'present',
+        text: 'Summary of the call.',
+        about: { type: 'calls.call', id: 'call-1' },
+      }}
+      onForgotten={() => {}}
+    />,
+    {
+      nixie: stub.nixie,
+      modules: [
+        {
+          name: 'calls',
+          subjects: { types: ['calls.call'], name: () => Promise.resolve('a call') },
+          linkSubject: (id) => ({ to: `/call-transcript/${id}`, label: 'Transcript' }),
+        },
+      ],
+    },
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Transcript' });
+
+  expect(link.getAttribute('href')).toBe('/call-transcript/call-1');
+});

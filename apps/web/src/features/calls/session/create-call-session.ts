@@ -11,11 +11,19 @@ import { createCallLog } from './create-call-log.ts';
 import { describeStartError } from './describe-start-error.ts';
 import { pickMicrophoneRefusal } from './pick-microphone-refusal.ts';
 
+// The thread to call, and the agent to ring there.
+interface CallTarget {
+  readonly threadID: string;
+  readonly agentID: string;
+}
+
 export interface CallSession {
   readonly subscribe: (onChange: () => void) => () => void;
   readonly readSnapshot: () => CallSnapshot;
-  readonly start: () => Promise<void>;
-  readonly answer: (callID: string) => Promise<void>;
+  readonly start: (target: CallTarget) => Promise<void>;
+
+  // Answers a ring of the thread with that ID.
+  readonly answer: (callID: string, threadID: string) => Promise<void>;
 
   readonly hangUp: () => Promise<void>;
   readonly toggleMute: () => void;
@@ -34,6 +42,7 @@ export interface CallSessionOptions {
 interface Opened {
   readonly callID: string;
   readonly threadID: string;
+  readonly parentThreadID: string;
 }
 
 // How long a call may take to connect, or to come back.
@@ -52,6 +61,7 @@ const IDLE: CallSnapshot = {
   phase: 'idle',
   callID: null,
   threadID: null,
+  parentThreadID: null,
   isMuted: false,
   isUnstable: false,
   isMissed: false,
@@ -328,7 +338,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     change({ phase: 'refused', refusal });
   };
 
-  const run = async (open: () => Promise<Opened>): Promise<void> => {
+  const run = async (parentThreadID: string, open: () => Promise<Opened>): Promise<void> => {
     if (state.snapshot.phase !== 'idle') {
       return;
     }
@@ -337,7 +347,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
     mine.stopTone = options.browser.startTone();
 
-    change({ phase: 'asking' });
+    change({ phase: 'asking', parentThreadID });
 
     try {
       const stream = await openMicrophone(options.microphone);
@@ -378,6 +388,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       phase: 'connecting',
       callID: opened.callID,
       threadID: opened.threadID,
+      parentThreadID: opened.parentThreadID,
       log: createCallLog(nixie.now),
     });
 
@@ -457,19 +468,19 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       };
     },
     readSnapshot: () => state.snapshot,
-    start: () =>
-      run(async () => {
+    start: (target) =>
+      run(target.threadID, async () => {
         const ended = await runPress(
           nixie,
           'calls.start',
-          { tabID: options.tabID },
+          { tabID: options.tabID, ...target },
           { clientActionID: crypto.randomUUID(), onRetry: () => {} },
         );
 
         return readDone('calls.start', ended);
       }),
-    answer: (callID) =>
-      run(async () => {
+    answer: (callID, threadID) =>
+      run(threadID, async () => {
         const ended = await runPress(
           nixie,
           'calls.answer',

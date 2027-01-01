@@ -1631,11 +1631,11 @@ test('it rings every browser at once, through quiet hours and a page on screen, 
 
   ctx.world.shownAtMs = ctx.now();
 
-  await ctx.ring({ link: '/calls?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
+  await ctx.ring({ link: '/threads/orchard?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
 
   const ring = {
     text: 'nixie is calling',
-    link: `${NIXIE_ORIGIN}/calls?ring=cq4t7w`,
+    link: `${NIXIE_ORIGIN}/threads/orchard?ring=cq4t7w`,
     isLoud: true,
   };
 
@@ -1677,7 +1677,7 @@ test.each([
 
   await ctx.addBed({ id: 'roses' });
   await ctx.pass(40);
-  await ctx.ring({ link: '/calls?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
+  await ctx.ring({ link: '/threads/orchard?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
 
   const held = ctx.listReceived(phone);
 
@@ -1686,7 +1686,7 @@ test.each([
 
   const ring = {
     text: 'nixie is calling',
-    link: `${NIXIE_ORIGIN}/calls?ring=cq4t7w`,
+    link: `${NIXIE_ORIGIN}/threads/orchard?ring=cq4t7w`,
     isLoud: true,
   };
 
@@ -1703,7 +1703,7 @@ test('it completes a ring whose browser the push service refuses, with one try',
 
   ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 503 }));
 
-  await ctx.ring({ link: '/calls?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
+  await ctx.ring({ link: '/threads/orchard?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
   await ctx.pass(40);
 
   expect([ctx.posted.length, ctx.world.rung]).toMatchObject([1, [{ reached: 0 }]]);
@@ -1716,7 +1716,7 @@ test('it sends nothing for a ring that ended, and completes it', async () => {
 
   ctx.world.isRinging = false;
 
-  await ctx.ring({ link: '/calls?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
+  await ctx.ring({ link: '/threads/orchard?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
 
   expect([ctx.posted, ctx.world.rung]).toMatchObject([[], [{ reached: 0 }]]);
 });
@@ -1729,7 +1729,7 @@ test('it completes a ring whose browser signs out before its push goes', async (
 
   await ctx.turnOn('phone', phone);
   await ctx.turnOn('desk', desk);
-  await ctx.ring({ link: '/calls?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 }, 'desk');
+  await ctx.ring({ link: '/threads/orchard?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 }, 'desk');
 
   expect([
     ctx.listReceived(phone).length,
@@ -1741,7 +1741,7 @@ test('it completes a ring whose browser signs out before its push goes', async (
 test('it reaches nobody with a ring when no browser is on', async () => {
   const ctx = await setupTest();
 
-  await ctx.ring({ link: '/calls?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
+  await ctx.ring({ link: '/threads/orchard?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
 
   expect(ctx.world.rung).toMatchObject([{ reached: 0 }]);
 });

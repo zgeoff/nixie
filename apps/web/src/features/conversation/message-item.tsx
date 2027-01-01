@@ -73,6 +73,14 @@ export function MessageItem(props: MessageItemProps): ReactNode {
 
   // set by a forget on this page, and kept past it, when the message has lost its words
   const [forgotten, setForgotten] = useState<true | null>(null);
+  const about = message.about;
+
+  const aboutLink =
+    about === undefined
+      ? undefined
+      : modules
+          .find((module) => module.subjects?.types.includes(about.type) === true)
+          ?.linkSubject?.(about.id);
 
   if (message.state === 'fresh-start') {
     return <FreshStartLine atMs={message.atMs} messageID={message.messageID} />;
@@ -96,6 +104,13 @@ export function MessageItem(props: MessageItemProps): ReactNode {
           >
             Schedule
           </Link>
+        </>
+      )}
+      {aboutLink === undefined ? null : (
+        <>
+          <Link className={pageStyles.link} to={aboutLink.to}>
+            {aboutLink.label}
+          </Link>{' '}
         </>
       )}
       {message.replyTo === undefined || message.state !== 'present' ? null : (

@@ -4,18 +4,27 @@ import invariant from 'tiny-invariant';
 import type { NixieHost } from '../open-nixie-host.ts';
 
 // Starts a call from a signed-in browser as its page does. The browser plays each reply at once.
+// A ring that the tab answers, or the thread that it calls, with the agent when several are there.
+type CallTarget =
+  | { readonly ringCallID: string }
+  | { readonly threadID: string; readonly agentID?: string };
+
 export async function startTestCall(
   nixie: Pick<NixieHost, 'connections' | 'youOn'>,
   sessionID: string,
-  ringCallID?: string,
+  target?: CallTarget,
 ) {
   const desk = nixie.youOn(sessionID);
   const tabID = 'tab-one-1';
+  const to = target ?? { threadID: 'conversation' };
 
   const call =
-    ringCallID === undefined
-      ? await desk.act('calls.start', { tabID })
-      : await desk.act('calls.answer', { callID: field.id('calls.call').parse(ringCallID), tabID });
+    'ringCallID' in to
+      ? await desk.act('calls.answer', {
+          callID: field.id('calls.call').parse(to.ringCallID),
+          tabID,
+        })
+      : await desk.act('calls.start', { tabID, ...to });
 
   invariant(call.kind === 'done', `the call ended ${JSON.stringify(call)}`);
 

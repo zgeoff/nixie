@@ -1536,7 +1536,7 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   await page.waitForSelector(reply);
   await page.view.click(reply);
-  await page.waitForText('Send a file into the conversation');
+  await page.waitForText('Send you a file');
 
   const conversation = await page.view.evaluate<string>(
     'document.querySelector(\'ol[aria-label="Conversation"]\').innerText',

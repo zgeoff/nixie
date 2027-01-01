@@ -8,7 +8,8 @@ type RingRefusal =
   | NonNullable<ReturnType<typeof pickRingRefusal>>
   | NonNullable<Awaited<ReturnType<typeof readStartRefusal>>>;
 
-// The first reason that nixie may not ring now, or null.
+// The first reason that nixie may not ring now, or null. Whether the thread that asks can take the
+// call is a question of its own.
 export async function readRingRefusal(
   tx: ReadTx<CallsScope>,
   parts: Pick<CallParts, 'options' | 'settings'>,

@@ -30,8 +30,12 @@ const messageWords = z.object({
 const replyAuthor = z.object({ name: z.string().nullable(), model: z.string() });
 const replyAuthorField = replyAuthor.nullable().exactOptional();
 
+// What a message is about, which its reader can open, such as the record that a feature reports on.
+const aboutSchema = z.object({ type: z.string(), id: z.string() });
+
 const messageMetadata = z.object({
   author: authorSchema,
+  about: aboutSchema.exactOptional(),
   originThreadID: z.string().nullable(),
   scheduleID: z.string().nullable(),
   replyTo: z.string().nullable(),

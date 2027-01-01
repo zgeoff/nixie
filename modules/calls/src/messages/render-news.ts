@@ -12,7 +12,7 @@ export interface ShownNews {
   readonly reason: string | null;
 }
 
-// What a thread reads as a call opens, is answered or ends.
+// What the inbox that rang reads as its ring is answered or ends.
 export function renderNews(news: ShownNews): string {
   const name = news.ownerName;
 

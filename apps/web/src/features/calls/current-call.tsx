@@ -56,7 +56,7 @@ export function CurrentCall(props: CurrentCallProps): ReactNode {
           <>
             <p>{formatCallEnd(snapshot.endedBy)}</p>
             <button className={pageStyles.button} onClick={props.onDismiss} type="button">
-              Start another call
+              Close
             </button>
           </>
         ))

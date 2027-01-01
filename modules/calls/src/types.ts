@@ -145,12 +145,24 @@ export interface CallsOptions {
   readonly speech: SpeechService;
   readonly clock: Clock;
   readonly log: Log;
-  readonly conversationThreadID: string;
 
-  readonly readAgentSubject?: WiredReadPort<
-    [call: { readonly startedBy: 'you' | 'nixie'; readonly action: ActionOrigin }],
-    SubjectRef | null
-  >;
+  // The subject types that name a thread a call can belong to, and an agent.
+  readonly threadSubjectType: `${string}.${string}`;
+  readonly agentSubjectType: `${string}.${string}`;
+
+  // The thread and the agent that a new call belongs to: one that the user starts, which names its
+  // thread, and a ring, which takes both from the inbox that asks.
+  readonly resolveCallParent: WiredReadPort<[ask: CallParentAsk], CallParent>;
+  readonly resolveRingParent: WiredReadPort<[action: Pick<ActionOrigin, 'cause'>], RingParent>;
+
+  // The path of nixie that shows a thread.
+  readonly linkThread: (threadID: string) => string;
+
+  // Posts one entry about a call to its thread, once for each key, and wakes only the inboxes named.
+  readonly postReport: WiredPort<[report: CallReport], void>;
+
+  // The short ID that the assistant's tools take, or null when the subject has none.
+  readonly readShortID: WiredReadPort<[subject: SubjectRef], string | null>;
 
   // What the assistant's texts call the user.
   readonly ownerName: string;
@@ -178,7 +190,8 @@ export interface CallsOptions {
   readonly readOpening: WiredReadPort<
     [
       query: {
-        readonly threadID: string;
+        // The thread that the call belongs to, whose chat it opens with.
+        readonly parentThreadID: string;
         readonly actorID: string;
         readonly limit: number;
 
@@ -206,6 +219,47 @@ export interface CallsOptions {
 
   // Runs once for each call, in the commit that ends it.
   readonly onCallEnd: WiredPort<[callID: string], void>;
+}
+
+// A call the user starts names its thread, and its agent when several are there.
+interface CallParentAsk {
+  readonly threadID: string;
+  readonly agentID?: string;
+}
+
+interface NamedAgent {
+  readonly agentID: string;
+  readonly name: string;
+}
+
+export interface FoundParent {
+  readonly kind: 'found';
+  readonly threadID: string;
+  readonly agentID: string;
+
+  // The agent's inbox in the thread, which hears what comes of the call.
+  readonly agentInboxID: string;
+}
+
+// Each other kind says why no call can belong to what was asked for.
+export type CallParent =
+  | FoundParent
+  | { readonly kind: 'unknown-thread' }
+  | { readonly kind: 'no-agent' }
+  | { readonly kind: 'choose-agent'; readonly agents: readonly NamedAgent[] }
+  | { readonly kind: 'unknown-agent'; readonly agents: readonly NamedAgent[] };
+
+export type RingParent =
+  | FoundParent
+  | { readonly kind: 'no-agent' }
+  | { readonly kind: 'no-thread' };
+
+interface CallReport {
+  readonly key: string;
+  readonly threadID: string;
+  readonly text: string;
+  readonly about: SubjectRef;
+  readonly wakeInboxIDs: readonly string[];
 }
 
 interface CallOpening {
@@ -240,6 +294,12 @@ export interface CallRow {
 
   // The thread that rang, or null for a call the user started.
   rung_by: string | null;
+
+  // The thread that the call belongs to, and the agent on it with its inbox there. The agent is null
+  // for a call from before calls kept it.
+  parent_thread_id: string;
+  agent_id: string | null;
+  agent_inbox_id: string;
 
   // Of the browser that carries the call, or null while it rings.
   session_id: string | null;

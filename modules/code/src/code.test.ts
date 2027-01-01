@@ -748,7 +748,7 @@ test('it refuses to send a file whose stored bytes are gone, and delivers nothin
   });
 });
 
-test('it refuses to send a file once the conversation has ended, and says why', async () => {
+test('it refuses to send a file once the thread has ended, and says why', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/parsnip.txt', 'parsnip');
 
@@ -763,7 +763,7 @@ test('it refuses to send a file once the conversation has ended, and says why', 
       actionID: expect.any(String),
       refusal: {
         kind: 'refused',
-        message: 'The conversation did not take the file, so nixie sent nothing: it has ended.',
+        message: 'The thread did not take the file, so nixie sent nothing: it has ended.',
       },
     },
     shown: [],

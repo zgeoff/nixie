@@ -2,7 +2,7 @@ import type { SubjectID } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 
 // A row read back holds the ID of a subject as plain text.
-export function toSubjectID<const Type extends 'calls.call' | 'threads.thread'>(
+export function toSubjectID<const Type extends `${string}.${string}`>(
   id: string,
   type: Type,
 ): SubjectID<Type> {

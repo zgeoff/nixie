@@ -994,13 +994,19 @@ test.each(['copy', 'reconstructed'] as const)(
 
     const body = source === 'copy' ? JSON.stringify(sent) : originalText;
 
-    const chosen = await ctx.browser.act('agents.choose-default', { agentID });
+    // The call is on another thread, so its opening chat holds no words of the protected one.
+    ctx.script({ text: 'Ready when you are.' });
 
-    invariant(chosen.kind === 'done');
+    const called = await you.act('conversation.create-thread', {
+      agentID,
+      message: 'This thread is for calls.',
+    });
+
+    invariant(called.kind === 'done');
 
     const speech = ctx.startSpeech();
 
-    await ctx.startCall();
+    await ctx.startCall(called.value.threadID);
 
     const [session] = speech.sessions;
 
@@ -1727,9 +1733,14 @@ test.each([
 
   invariant(cloned.kind === 'done', () => JSON.stringify(cloned));
 
-  const chosen = await ctx.browser.act('agents.choose-default', { agentID: cloned.value.agentID });
+  ctx.script({ text: 'The orchard is ready.' });
 
-  invariant(chosen.kind === 'done');
+  const opened = await ctx.nixie.you.act('conversation.create-thread', {
+    agentID: cloned.value.agentID,
+    message: 'This thread is about the orchard.',
+  });
+
+  invariant(opened.kind === 'done');
 
   const speech = ctx.startSpeech();
 
@@ -1753,7 +1764,7 @@ test.each([
     { say: 'I checked the calendar.' },
   );
 
-  await ctx.startCall();
+  await ctx.startCall(opened.value.threadID);
 
   speech.hear('What is on tomorrow?');
 

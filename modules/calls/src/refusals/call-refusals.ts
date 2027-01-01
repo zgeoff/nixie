@@ -14,6 +14,11 @@ export const CALL_REFUSALS = {
   otherTab: buildBareRefusal('other-tab'),
   ended: buildBareRefusal('ended'),
   noVoice: buildBareRefusal('no-voice'),
+  unknownThread: buildBareRefusal('unknown-thread'),
+  noAgent: buildBareRefusal('no-agent'),
+  chooseAgent: buildAgentsRefusal('choose-agent'),
+  unknownAgent: buildAgentsRefusal('unknown-agent'),
+  noThread: buildBareRefusal('no-thread'),
 } as const;
 
 type Refusals = typeof CALL_REFUSALS;
@@ -44,7 +49,33 @@ export function describeCallRefusal(refusal: CallRefusal): string {
     .with({ kind: 'other-tab' }, () => 'Another tab or browser carries this call.')
     .with({ kind: 'ended' }, () => 'This call has ended.')
     .with({ kind: 'no-voice' }, () => 'The speech service has no such voice.')
+    .with({ kind: 'unknown-thread' }, () => 'There is no such thread. Pick another thread to call.')
+    .with({ kind: 'no-agent' }, () => 'No agent is in that thread. Add one to it, then call.')
+    .with(
+      { kind: 'choose-agent' },
+      (choice) =>
+        `Several agents are in that thread. Pass one of them as agentID: ${formatAgents(choice.agents)}.`,
+    )
+    .with(
+      { kind: 'unknown-agent' },
+      (choice) =>
+        `That agent is not in that thread. Pass one of the agents there as agentID: ${formatAgents(choice.agents)}.`,
+    )
+    .with(
+      { kind: 'no-thread' },
+      () => 'A call belongs to a thread. Ring from a thread you take part in.',
+    )
     .exhaustive();
+}
+
+function formatAgents(agents: readonly { readonly agentID: string; readonly name: string }[]) {
+  return agents.map((agent) => `${agent.name} (${agent.agentID})`).join(', ');
+}
+
+function buildAgentsRefusal<const Kind extends string>(kind: Kind) {
+  const agent = z.object({ agentID: z.string(), name: z.string() });
+
+  return z.object({ kind: z.literal(kind), agents: z.array(agent).readonly() });
 }
 
 function buildBareRefusal<const Kind extends string>(kind: Kind) {

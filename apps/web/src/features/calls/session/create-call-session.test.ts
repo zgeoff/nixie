@@ -9,8 +9,8 @@ import { createCallSession } from './create-call-session.ts';
 
 function setupTest() {
   const stub = buildStubNixie({
-    'calls.start': { callID: 'call-1', threadID: 'calls/call-1' },
-    'calls.answer': { callID: 'call-7', threadID: 'calls/call-7' },
+    'calls.start': { callID: 'call-1', threadID: 'calls/call-1', parentThreadID: 'garden' },
+    'calls.answer': { callID: 'call-7', threadID: 'calls/call-7', parentThreadID: 'garden' },
     'calls.hang-up': { endedBy: 'you' },
   });
 
@@ -57,7 +57,7 @@ function setupTest() {
 test('#start asks for the microphone, starts the call, opens its sound and goes live', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   const phaseBefore = ctx.readPhase();
   const [socket] = ctx.sockets.opened;
@@ -78,6 +78,7 @@ test('#start asks for the microphone, starts the call, opens its sound and goes 
       phase: 'live',
       callID: 'call-1',
       threadID: 'calls/call-1',
+      parentThreadID: 'garden',
       isMuted: false,
       isUnstable: false,
       isMissed: false,
@@ -91,7 +92,7 @@ test('#start asks for the microphone, starts the call, opens its sound and goes 
         write: expect.toBeFunction(),
       },
     },
-    started: { tabID: 'tab-of-the-test' },
+    started: { tabID: 'tab-of-the-test', threadID: 'garden', agentID: 'agent-fern' },
     opened: {
       operation: 'calls.listen',
       input: { callID: 'call-1', tabID: 'tab-of-the-test' },
@@ -104,7 +105,7 @@ test('#start asks for the microphone, starts the call, opens its sound and goes 
 test('#answer answers the ringing call, and starts none', async () => {
   const ctx = setupTest();
 
-  await ctx.session.answer('call-7');
+  await ctx.session.answer('call-7', 'garden');
 
   expect({
     callID: ctx.session.readSnapshot().callID,
@@ -118,7 +119,7 @@ test('#answer answers the ringing call, and starts none', async () => {
 test('#start plays a tone from the press until the call connects', async () => {
   const ctx = setupTest();
   const gate = ctx.stub.hold('calls.start');
-  const starting = ctx.session.start();
+  const starting = ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
   const atPress = ctx.sound.isTonePlaying();
 
   gate.resolve();
@@ -136,7 +137,7 @@ test('#start starts no call without a microphone', async () => {
 
   ctx.microphone.setPermission('denied');
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   expect({
     phase: ctx.readPhase(),
@@ -161,7 +162,7 @@ test('#answer lets go of the microphone when the ring is over, and hangs nothing
     refusal: { kind: 'ring-over' },
   });
 
-  await ctx.session.answer('call-7');
+  await ctx.session.answer('call-7', 'garden');
 
   expect({
     phase: ctx.readPhase(),
@@ -181,7 +182,7 @@ test('#start ends a call whose sound does not open here', async () => {
 
   ctx.sound.breakAudio();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   expect({
     phase: ctx.readPhase(),
@@ -202,7 +203,7 @@ test('it passes sound both ways, and the signals of the playback to nixie', asyn
   const frame = new Int16Array([4, 5]).buffer;
   const reply = new Int16Array([6, 7]).buffer;
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   const [socket] = ctx.sockets.opened;
   const [audio] = ctx.sound.audios;
@@ -224,7 +225,7 @@ test('it passes sound both ways, and the signals of the playback to nixie', asyn
 test('it sends none of the microphone before nixie is ready to hear', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sound.audios[0]?.onFrame(new ArrayBuffer(960));
@@ -234,7 +235,7 @@ test('it sends none of the microphone before nixie is ready to hear', async () =
 test('it says that nixie missed what you said until the next reply begins', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   const [socket] = ctx.sockets.opened;
 
@@ -254,7 +255,7 @@ test('it says that nixie missed what you said until the next reply begins', asyn
 test('#toggleMute mutes the sound and unmutes it', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.session.toggleMute();
 
@@ -274,7 +275,7 @@ test('#toggleMute mutes the sound and unmutes it', async () => {
 test('it opens the sound again after a drop, forgets what waited to play and keeps the call time', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -307,7 +308,7 @@ test('it opens the sound again after a drop, forgets what waited to play and kee
 test('it says that the call reconnects while only the speech service is away', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   const [socket] = ctx.sockets.opened;
 
@@ -328,7 +329,7 @@ test('it says that the call reconnects while only the speech service is away', a
 test('it gives up 30 seconds after the first drop, however often the connection came and went', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -364,7 +365,7 @@ test('it gives up 30 seconds after the first drop, however often the connection 
 test('it gives up a call that is not ready within 30 seconds', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.timer.advance(30_000);
@@ -384,7 +385,7 @@ test('it refuses a call whose sound does not open within 12 seconds, and ends it
 
   ctx.sound.holdAudio();
 
-  const starting = ctx.session.start();
+  const starting = ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   await waitFor(() => {
     expect(ctx.sound.audios).toHaveLength(1);
@@ -416,7 +417,7 @@ test('it refuses a call whose sound does not open within 12 seconds, and ends it
 test('it opens sound and a connection anew when the browser stops the sound during the call', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.session.toggleMute();
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
@@ -451,7 +452,7 @@ test('it opens sound and a connection anew when the browser stops the sound duri
 test('it gives up a call whose sound does not come back within 30 seconds', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -481,7 +482,7 @@ test('it gives up a call whose sound does not come back within 30 seconds', asyn
 test('it says that the connection is unstable while the microphone waits to go out', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -501,7 +502,7 @@ test('it says that the connection is unstable while the microphone waits to go o
 test('it opens another connection once over 48,000 bytes of the microphone wait', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -519,7 +520,7 @@ test('it opens another connection once over 48,000 bytes of the microphone wait'
 test('it says who ended a call that nixie closed', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -536,7 +537,7 @@ test('it says who ended a call that nixie closed', async () => {
 test('it says to check the key once the speech service refused it', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('key-refused');
@@ -556,7 +557,7 @@ test('it says to check the key once the speech service refused it', async () => 
 test('it ends the call here when nixie refuses its sound to this tab', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.answer({
     kind: 'refused',
@@ -574,7 +575,7 @@ test('it ends the call here when nixie refuses its sound to this tab', async () 
 test('it ends the call as dropped when a locked browser may not open its sound again', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -595,7 +596,7 @@ test('it ends the call as dropped when a locked browser may not open its sound a
 test('#hangUp ends the call as you, and stops the microphone, the sound and the connection', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
   await ctx.session.hangUp();
 
   expect({
@@ -622,7 +623,7 @@ test('#hangUp keeps the reason of a call that nixie ended first', async () => {
 
   ctx.stub.updateValue('calls.hang-up', { endedBy: 'nixie' });
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
   await ctx.session.hangUp();
 
   expect(ctx.session.readSnapshot().endedBy).toBe('nixie');
@@ -631,7 +632,7 @@ test('#hangUp keeps the reason of a call that nixie ended first', async () => {
 test('#hangUp sends one request when you press twice', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   const gate = ctx.stub.hold('calls.hang-up');
   const first = ctx.session.hangUp();
@@ -653,7 +654,7 @@ test('#hangUp that fails stops the microphone, says so and lets you try again', 
     reason: 'the disk is full',
   });
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
   await ctx.session.hangUp();
 
   const failed = {
@@ -675,7 +676,7 @@ test('#hangUp that fails stops the microphone, says so and lets you try again', 
 test('#hangUp while the call starts stops the microphone, and ends the call that then opens', async () => {
   const ctx = setupTest();
   const gate = ctx.stub.hold('calls.start');
-  const starting = ctx.session.start();
+  const starting = ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   await waitFor(() => {
     expect(ctx.readPhase()).toBe('starting');
@@ -705,7 +706,7 @@ test('#hangUp while the call starts stops the microphone, and ends the call that
 test('#hangUp while the sound opens closes that sound, and opens no connection', async () => {
   const ctx = setupTest();
   const gate = ctx.sound.holdAudio();
-  const starting = ctx.session.start();
+  const starting = ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   await waitFor(() => {
     expect(ctx.sound.audios).toHaveLength(1);
@@ -727,7 +728,7 @@ test('#hangUp while the sound opens closes that sound, and opens no connection',
 test('#hangUp while the call reconnects opens no other connection', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -743,7 +744,7 @@ test('#hangUp while the call reconnects opens no other connection', async () => 
 test('it keeps a call that became ready past the 30 seconds that a call may take to connect', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -761,11 +762,11 @@ test('#start opens a new call after an answer that came too late', async () => {
     refusal: { kind: 'over' },
   });
 
-  await ctx.session.answer('call-7');
+  await ctx.session.answer('call-7', 'garden');
 
   ctx.session.dismiss();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   expect(ctx.session.readSnapshot()).toMatchObject({ phase: 'connecting', callID: 'call-1' });
 });
@@ -773,7 +774,7 @@ test('#start opens a new call after an answer that came too late', async () => {
 test('#dismiss forgets a call that ended, and never one that goes on', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.session.dismiss();
 
@@ -792,7 +793,7 @@ test('#dismiss forgets a call that ended, and never one that goes on', async () 
 test('it stops the microphone, the sound and the connection of a live call once you sign out', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');

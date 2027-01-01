@@ -1,4 +1,3 @@
-import { isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import type { ThreadSkills } from '@heynixie/skills';
@@ -10,14 +9,11 @@ export async function readInboxSkills(
   actorID: string | undefined,
   registry: ReturnType<typeof buildNixieAgents>,
 ): Promise<ThreadSkills> {
-  const isMainOrCall =
-    threadID !== null && (threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID));
-
   const profile = actorID === undefined ? null : await registry.readByActor(wired, actorID);
 
   if (profile?.kind === 'active') {
     return profile.profile.skills ?? 'all';
   }
 
-  return isMainOrCall ? 'all' : null;
+  return threadID === CONVERSATION_THREAD_ID ? 'all' : null;
 }

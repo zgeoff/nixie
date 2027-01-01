@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
 
 const bar = css({
   alignItems: 'center',
   display: 'flex',
   flexShrink: '0',
+  flexWrap: 'wrap',
   gap: '3',
   justifyContent: 'flex-end',
   marginInline: 'auto',
@@ -14,26 +16,6 @@ const bar = css({
   position: 'relative',
   width: 'full',
   '& > a': { _touch: { paddingBlock: '2.5' } },
-});
-
-// Lies over the messages, so the conversation keeps its room while the options are open.
-const panel = css({
-  backgroundColor: 'bg.card',
-  borderRadius: 'panel',
-  borderWidth: 'thin',
-  borderColor: 'border.slip',
-  boxShadow: 'inset 0 0 0 0.75px {colors.border.slip}, 5px 5px {colors.bg.slip}',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '2',
-  insetInline: '3',
-  maxHeight: '60dvh',
-  overflowY: 'auto',
-  overscrollBehavior: 'contain',
-  paddingBlock: '4',
-  position: 'absolute',
-  top: '100%',
-  zIndex: '4',
 });
 
 const summary = css({
@@ -71,6 +53,9 @@ export interface ThreadTopBarProps {
   // the way back and the thread's subject
   readonly header?: ReactNode;
 
+  // What other modules add: a control in the bar, or a row of their own under it.
+  readonly panels?: ReactNode;
+
   // the controls you rarely need, which open over the messages
   readonly children: ReactNode;
 }
@@ -79,9 +64,10 @@ export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
   return (
     <div className={bar}>
       {props.header}
+      {props.panels}
       <details>
         <summary className={summary}>Options</summary>
-        <div className={panel}>{props.children}</div>
+        <div className={barPopoverStyles}>{props.children}</div>
       </details>
     </div>
   );

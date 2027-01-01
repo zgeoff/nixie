@@ -251,6 +251,20 @@ interface CardOfferCheck<Feature extends string> {
   readonly readStanding: (input: unknown, read: ReadAct) => Promise<OfferStanding>;
 }
 
+export interface ThreadPanelProps {
+  readonly threadID: string;
+
+  // The agents that take part in the thread now, without those that are retired or held.
+  readonly agents: readonly { readonly agentID: string; readonly name: string }[];
+}
+
+interface SubjectLink {
+  readonly to: string;
+
+  // The words of the link, such as "Transcript".
+  readonly label: string;
+}
+
 // One opt-in content module. The shell reads each module the build lists and imports none. A module
 // writes its feature's name, as in WebModule<'files'>, and can then list only that feature's
 // operations as its own. A list of modules is of WebModule<string>.
@@ -291,6 +305,13 @@ export interface WebModule<Feature extends string> {
   readonly describeThread?: (thread: SourceThread, read: ReadAct) => Promise<Origin | null>;
 
   readonly linkThread?: (threadID: string) => string;
+
+  // What this module shows in the top bar of any thread: a control, or a row under the bar.
+  readonly ThreadPanel?: ComponentType<ThreadPanelProps>;
+
+  // The page that says more of a subject whose type its subjects name, which a message about the
+  // subject links to.
+  readonly linkSubject?: (subjectID: string) => SubjectLink;
 
   // Whether the cards of a thread that this module's feature runs pop up above every page. Left out,
   // they pop up only over the page that shows the thread.

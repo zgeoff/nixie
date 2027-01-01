@@ -1,10 +1,11 @@
 import type { ApplyTx, NoIntent, SubjectID } from '@heynixie/kernel';
 import { CALL_KINDS, CALL_SUBJECT_TYPE } from '../constants.ts';
 import { toCallThreadID } from '../state/to-call-thread-id.ts';
-import type { CallParts, CallsScope } from '../types.ts';
+import type { CallParts, CallsScope, FoundParent } from '../types.ts';
 
 interface NewCall {
   readonly startedBy: 'you' | 'nixie';
+  readonly parent: FoundParent;
   readonly sessionID: string | null;
   readonly tabID: string | null;
   readonly rungBy: string | null;
@@ -15,6 +16,7 @@ interface NewCall {
 interface OpenedCall {
   readonly callID: SubjectID<typeof CALL_SUBJECT_TYPE>;
   readonly threadID: string;
+  readonly parentThreadID: string;
 }
 
 // Opens a call and its thread, with the model, the voice and the price of now.
@@ -28,11 +30,7 @@ export async function writeCallOpened(
   const values = settings.values;
   const subject = tx.newSubject(CALL_SUBJECT_TYPE);
   const threadID = toCallThreadID(subject.id);
-
-  const agent = await parts.options.readAgentSubject?.(tx.wired, {
-    startedBy: call.startedBy,
-    action: tx.action,
-  });
+  const parent = call.parent;
 
   const opened = {
     kind: CALL_KINDS.opened,
@@ -43,6 +41,9 @@ export async function writeCallOpened(
       tabID: call.tabID,
       rungBy: call.rungBy,
       threadID,
+      parentThreadID: parent.threadID,
+      agentID: parent.agentID,
+      agentInboxID: parent.agentInboxID,
       model: values.model,
       voice: values.voice,
       dollarsPerMinute: values.dollarsPerMinute,
@@ -55,11 +56,13 @@ export async function writeCallOpened(
 
   await tx.append(event);
 
+  // The agent's inbox starts the call, so the call holds that inbox's limits, and a result that comes
+  // after it ended climbs back there.
   await parts.threads.open(tx.wired, {
     id: threadID,
-    cause: agent === null || agent === undefined ? [subject] : [subject, agent],
-    startedBy: parts.options.conversationThreadID,
+    cause: [subject, { type: parts.options.agentSubjectType, id: parent.agentID }],
+    startedBy: parent.agentInboxID,
   });
 
-  return { callID: subject.id, threadID };
+  return { callID: subject.id, threadID, parentThreadID: parent.threadID };
 }

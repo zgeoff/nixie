@@ -38,24 +38,28 @@ export async function writeInboxDeliveries(
   const delivery = {
     key: message.messageID,
     reference: post.reference ?? ({ type: 'conversation.message', id: message.messageID } as const),
-    wake: pickWake(post),
-    ...(post.wake === false ? {} : { wakeChain }),
     ...from,
     ...(post.dueAtMs === undefined ? {} : { dueAtMs: post.dueAtMs }),
   };
 
-  // A feature's own post, such as a trigger's note, is never read as the user's words.
-  const kind = match(message.author.kind)
-    .with('reminder', () => 'inbox-reminder' as const)
-    .with('feature', () => 'inbox-trigger' as const)
-    .with('user', 'agent', () => 'inbox-user' as const)
+  // A feature's own post, such as a trigger's note, is never read as the user's words. The
+  // conversation's own posts are nixie's words, and another feature's post is text from outside.
+  const kind = match(message.author)
+    .with({ kind: 'reminder' }, () => 'inbox-reminder' as const)
+    .with({ kind: 'feature', feature: 'conversation' }, () => 'inbox-trigger' as const)
+    .with({ kind: 'feature' }, () => 'inbox-feature' as const)
+    .with({ kind: 'user' }, { kind: 'agent' }, () => 'inbox-user' as const)
     .exhaustive();
 
   for (const recipient of post.recipients) {
+    const isNamed = post.wakeInboxIDs?.includes(recipient.inboxID) ?? true;
+    const wake = isNamed ? pickWake(post) : false;
+    const addressed = { ...delivery, wake, ...(wake === false ? {} : { wakeChain }) };
+
     const result =
       message.author.kind === 'agent'
         ? await messages.deliver(wired, recipient.inboxID, 'inbox-agent', {
-            ...delivery,
+            ...addressed,
             value: {
               ...message.words,
               agentID: message.author.agentID,
@@ -64,7 +68,7 @@ export async function writeInboxDeliveries(
             },
           })
         : await messages.deliver(wired, recipient.inboxID, kind, {
-            ...delivery,
+            ...addressed,
             value: message.words,
           });
 

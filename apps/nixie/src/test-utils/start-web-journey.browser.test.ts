@@ -719,14 +719,14 @@ test('it takes your call once you save the key, writes the note that you ask for
   });
 
   await ctx.addMicrophone();
-  await ctx.openPage('Calls');
-  await ctx.openPageLink('Call settings');
+  await ctx.openPage('Call settings');
   await ctx.waitForSelector('main form input[type=password]');
   await ctx.writeField('main form input[type=password]', 'plum-plum-plum-plum');
   await ctx.clickButton('Save the key');
   await ctx.waitForText('Dollars a minute');
-  await ctx.openPageLink('Calls');
-  await ctx.clickButton('Start a call');
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('Conversation');
+  await ctx.clickButton('Call');
   await ctx.waitForText('Connected');
 
   speech.hear('Note the two beds.');
@@ -735,6 +735,11 @@ test('it takes your call once you save the key, writes the note that you ask for
   await ctx.waitForText('The beds are noted.');
   await ctx.clickButton('Hang up');
   await ctx.waitForText('You hung up.');
+
+  // The report in the thread leads to the words of the call, also after a reload.
+  await ctx.waitForSelector('main ol[aria-label="Conversation"] a[href^="/call-transcript/"]');
+  await ctx.view.evaluate('location.reload()');
+  await ctx.openPageLink('Transcript');
 
   const words = await ctx.waitForText('Note the two beds.');
 

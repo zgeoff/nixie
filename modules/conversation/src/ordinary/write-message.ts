@@ -5,6 +5,7 @@ import type { ChatScope } from '../chat/types.ts';
 import { ORDINARY_KINDS } from './ordinary-projection.ts';
 import type {
   DeliverOrdinary,
+  MessageAbout,
   OrdinaryAuthor,
   OrdinaryReceipt,
   OrdinaryWords,
@@ -30,6 +31,8 @@ interface MessageInput {
   readonly wakeAtMs?: number;
   readonly isOpening?: true;
   readonly isUserOnly?: true;
+  readonly about?: MessageAbout;
+  readonly wakeInboxIDs?: readonly string[];
 }
 
 export async function writeMessage(
@@ -49,6 +52,7 @@ export async function writeMessage(
     sourceInboxID: input.sourceInboxID ?? null,
     sourceActionID: input.action?.id ?? null,
     recipientMembershipIDs: input.recipients.map((recipient) => recipient.membershipID),
+    ...(input.about === undefined ? {} : { about: input.about }),
   };
 
   const replyAuthor = input.replyAuthor === undefined ? {} : { replyAuthor: input.replyAuthor };
@@ -84,6 +88,7 @@ export async function writeMessage(
           sourceInboxID: input.sourceInboxID ?? null,
           ...(input.dueAtMs === undefined ? {} : { dueAtMs: input.dueAtMs }),
           ...(input.wakeAtMs === undefined ? {} : { wakeAtMs: input.wakeAtMs }),
+          ...(input.wakeInboxIDs === undefined ? {} : { wakeInboxIDs: input.wakeInboxIDs }),
           resetsWakeCount:
             input.author.kind === 'user' ||
             input.author.kind === 'feature' ||

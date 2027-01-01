@@ -16,7 +16,7 @@ import { buildStubCallBrowser } from './test-utils/build-stub-call-browser.ts';
 
 function setupTest() {
   const stub = buildStubNixie({
-    'calls.start': { callID: 'call-1', threadID: 'calls/call-1' },
+    'calls.start': { callID: 'call-1', threadID: 'calls/call-1', parentThreadID: 'garden' },
     'calls.hang-up': { endedBy: 'you' },
   });
 
@@ -42,19 +42,21 @@ function setupTest() {
 
   callSessions.set(nixie.client, session);
 
-  return { sockets, sound, microphone, nixie, session, user: userEvent.setup() };
+  const modules = [{ name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` }];
+
+  return { sockets, sound, microphone, nixie, session, modules, user: userEvent.setup() };
 }
 
-test('#CallBar shows the call on every page but the Calls page, with the way back', async () => {
+test('#CallBar shows the call on every page but that of its thread, with the way back', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   const rendered = renderWithRouter(
     <MicrophoneContext value={ctx.microphone}>
       <CallBar />
     </MicrophoneContext>,
-    { nixie: ctx.nixie },
+    { nixie: ctx.nixie, modules: ctx.modules },
   );
 
   const back = await rendered.findByRole('link', { name: 'Back to the call' });
@@ -64,7 +66,7 @@ test('#CallBar shows the call on every page but the Calls page, with the way bac
   await ctx.user.click(back);
 
   await waitFor(() => {
-    expect(rendered.router.state.location.pathname).toBe('/calls');
+    expect(rendered.router.state.location.pathname).toBe('/threads/garden');
   });
 
   expect({
@@ -82,7 +84,7 @@ test('#CallBar shows nothing without a call', async () => {
       <CallBar />
       <p>a page</p>
     </>,
-    { nixie: ctx.nixie },
+    { nixie: ctx.nixie, modules: ctx.modules },
   );
 
   await rendered.findByText('a page');
@@ -93,7 +95,7 @@ test('#CallBar shows nothing without a call', async () => {
 test('#CallCover mutes and hangs up a live call of a locked browser', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.sockets.opened[0]?.push('ready');
@@ -118,7 +120,7 @@ test('#CallCover mutes and hangs up a live call of a locked browser', async () =
 test('#CallCover shows nothing for a call that has not connected', async () => {
   const ctx = setupTest();
 
-  await ctx.session.start();
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
 
   const rendered = render(<CallCover />, { nixie: ctx.nixie });
 

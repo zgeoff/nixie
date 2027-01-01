@@ -23,7 +23,11 @@ export function makeReadCallOpening(reads: CallOpeningReads): CallsOptions['read
 
     const agentID = profile.kind === 'missing' ? null : profile.identity.agentID;
 
-    const chat = await reads.readChat(wired, query.limit, agentID);
+    const chat = await reads.readChat(wired, {
+      threadID: query.parentThreadID,
+      limit: query.limit,
+      agentID,
+    });
 
     return {
       addedInstructions: memoryIndex,

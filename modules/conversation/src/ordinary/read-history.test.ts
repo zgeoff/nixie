@@ -171,7 +171,11 @@ test.each([
   await ctx.owner.act('conversation.start-fresh', {});
 
   const chat = await ctx.host.read(ctx.feature, (tx) =>
-    ctx.ordinary.readRecentChat(tx.wired, fixture.limit, 'first-agent'),
+    ctx.ordinary.readRecentChat(tx.wired, {
+      threadID: 'conversation',
+      limit: fixture.limit,
+      agentID: 'first-agent',
+    }),
   );
 
   expect(chat).toStrictEqual(fixture.expected.map((text) => ({ who: 'user', text })));

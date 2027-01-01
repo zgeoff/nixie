@@ -81,7 +81,7 @@ export function buildSendFile(
       const caption = input.caption ?? '';
 
       return {
-        sentence: 'Send a file into the conversation',
+        sentence: 'Send you a file',
         fields: [
           { label: 'File', file: { type: FILE_SUBJECT_TYPE, id: input.fileID } },
           ...(caption.trim() === '' ? [] : [{ label: 'Caption', value: caption }]),
@@ -119,7 +119,7 @@ export function buildSendFile(
       if (delivered.kind !== 'accepted') {
         return refuse({
           kind: 'refused',
-          message: `The conversation did not take the file, so nixie sent nothing: ${NOT_TAKEN[delivered.kind]}.`,
+          message: `The thread did not take the file, so nixie sent nothing: ${NOT_TAKEN[delivered.kind]}.`,
         } as const);
       }
 

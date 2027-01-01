@@ -1,5 +1,4 @@
 import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
-import { isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Participant } from '@heynixie/conversation';
 import type { SubjectRef, WiredRead } from '@heynixie/kernel';
@@ -68,7 +67,7 @@ export async function readInboxWorker(
     return agents.registry.resolveWorker(wired, agentID);
   }
 
-  if (inboxID !== CONVERSATION_THREAD_ID && !isCallThreadID(inboxID)) {
+  if (inboxID !== CONVERSATION_THREAD_ID) {
     return { kind: 'unmanaged' };
   }
 

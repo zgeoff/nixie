@@ -36,7 +36,7 @@ const CHANGE = {
   widensAccess: false,
 } as const;
 
-// The conversation and one task as plain threads that note what they are told, beside a garden whose
+// A chat and one task as plain threads that note what they are told, beside a garden whose
 // tools a call can use.
 export function buildTestGarden() {
   const told: HeardByThread[] = [];
@@ -61,6 +61,7 @@ export function buildTestGarden() {
   const kit = defineFeature<object>()({
     name: 'garden',
     subjects: {
+      agent: { shortIDPrefix: 'gag', forget: 'plain' },
       bed: { shortIDPrefix: 'bed', forget: 'plain' },
       session: { shortIDPrefix: 'gse', forget: 'plain' },
     },

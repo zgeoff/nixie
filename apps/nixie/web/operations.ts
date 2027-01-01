@@ -499,6 +499,7 @@ declare module '@heynixie/contract' {
         // field: id of calls.call
         readonly callID: string;
         readonly threadID: string;
+        readonly parentThreadID: string;
       };
       readonly refusal:
         | {
@@ -636,12 +637,17 @@ declare module '@heynixie/contract' {
           // field: id of calls.call
           readonly callID: string;
           readonly threadID: string;
+          readonly parentThreadID: string;
+          readonly agentID: string | null;
           readonly state: 'ringing' | 'connecting' | 'live';
           readonly isHere: boolean;
           readonly startedAtMs: number | null;
           readonly ringEndsAtMs: number | null;
         } | null;
         readonly asked: {
+          readonly threadID: string;
+          readonly parentThreadID: string;
+          readonly agentID: string | null;
           readonly state: 'ringing' | 'connecting' | 'live' | 'ended';
           readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped' | null;
           readonly isHere: boolean;
@@ -651,16 +657,23 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Starts a call with the assistant, which this tab carries.
+    // Starts a call with an agent of a thread, which this tab carries.
     // effects: calls.start
     readonly 'calls.start': {
       readonly input: {
         readonly tabID: string;
+
+        // field: id of conversation.thread
+        readonly threadID: string;
+
+        // field: id of agents.agent
+        readonly agentID?: string;
       };
       readonly output: {
         // field: id of calls.call
         readonly callID: string;
         readonly threadID: string;
+        readonly parentThreadID: string;
       };
       readonly refusal:
         | {
@@ -668,6 +681,26 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'call-running';
+          }
+        | {
+            readonly kind: 'unknown-thread';
+          }
+        | {
+            readonly kind: 'no-agent';
+          }
+        | {
+            readonly kind: 'choose-agent';
+            readonly agents: readonly {
+              readonly agentID: string;
+              readonly name: string;
+            }[];
+          }
+        | {
+            readonly kind: 'unknown-agent';
+            readonly agents: readonly {
+              readonly agentID: string;
+              readonly name: string;
+            }[];
           };
     };
 
@@ -1900,6 +1933,10 @@ declare module '@heynixie/contract' {
                 readonly kind: 'feature';
                 readonly feature: string;
               };
+          readonly about?: {
+            readonly type: string;
+            readonly id: string;
+          };
           readonly originThreadID: string | null;
           readonly scheduleID: string | null;
           readonly replyTo: string | null;

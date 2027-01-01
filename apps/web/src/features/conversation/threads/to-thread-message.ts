@@ -31,6 +31,7 @@ export function toThreadMessage(
     ...(message.scheduleID === null ? {} : { scheduleID: message.scheduleID }),
     ...(message.sourceMessageID === null ? {} : { sourceMessageID: message.sourceMessageID }),
     ...(message.replyTo === null ? {} : { replyTo: message.replyTo }),
+    ...(message.about === undefined ? {} : { about: message.about }),
     ...(message.author.kind === 'agent'
       ? formatAuthorship(message.replyAuthor, agents.get(message.author.agentID))
       : {}),

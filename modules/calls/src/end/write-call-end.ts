@@ -3,9 +3,9 @@ import invariant from 'tiny-invariant';
 import { CALL_KINDS, CALL_SUBJECT_TYPE } from '../constants.ts';
 import { readCall } from '../state/read-call.ts';
 import type { CallEnd, CallParts, CallsScope } from '../types.ts';
-import { readHasSummary } from './read-has-summary.ts';
 import { writeNews } from './write-news.ts';
 import { writeOwedMinutes } from './write-owed-minutes.ts';
+import { writeReport } from './write-report.ts';
 
 interface Ending {
   readonly callID: string;
@@ -54,12 +54,10 @@ export async function writeCallEnd(
     parts.browsers.end(callID, endedBy);
   });
 
-  const ended = await readCall(tx, callID);
+  // A call that was never live has no words for its thread to sum up.
+  const isOver = call.live_at_ms === null || ending.agentRetired === true;
 
-  const hasSummary = ending.agentRetired === true ? false : await readHasSummary(tx, parts, call);
-
-  // A call that was never live has nothing to report.
-  if (call.live_at_ms === null || ending.agentRetired === true) {
+  if (isOver) {
     await parts.threads.finish(tx.wired, call.thread_id);
   } else {
     await parts.threads.interrupt(tx.wired, call.thread_id);
@@ -72,27 +70,25 @@ export async function writeCallEnd(
     });
   }
 
-  const conversation = parts.options.conversationThreadID;
-  const news = { endedBy, hasSummary, minutes: ended?.minutes ?? 0 };
   const wasRinging = call.state === 'ringing';
 
   // Whoever rang hears the outcome of the ring once, which its answer was already.
   if (wasRinging && call.rung_by !== null) {
     await writeNews(tx, parts, call, {
-      ...news,
       what: ending.isUnreached === true ? 'unreached' : 'ended',
       to: call.rung_by,
-      wake: true,
+      endedBy,
     });
   }
 
-  if (!wasRinging || call.rung_by !== conversation) {
-    await writeNews(tx, parts, call, {
-      ...news,
-      what: 'ended',
-      to: conversation,
-      wake: call.started_by === 'you',
-    });
+  // With no report step left to run, the entry goes now and wakes nobody. A ring that nobody answered
+  // has said what it has to say to the inbox that rang.
+  if (isOver && (ending.agentRetired === true || !wasRinging || call.rung_by === null)) {
+    const ended = await readCall(tx, callID);
+
+    invariant(ended !== null, 'an ended call keeps its row');
+
+    await writeReport(tx, parts, ended, { summary: null, actions: [], unheard: [], wake: null });
   }
 
   return endedBy;

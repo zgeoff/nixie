@@ -28,7 +28,6 @@ import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
 import { buildAgentModelAccess } from '../agents/build-agent-model-access.ts';
 import { readAgentPlaces } from '../agents/read-agent-places.ts';
-import { readCallAgent } from '../agents/read-call-agent.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
@@ -271,6 +270,7 @@ export function buildNixieFeatures(
   const recordings = buildNixieRecordings(parts.clock, spending.paidFor('recordings.ask'));
 
   const assistant = buildNixieAssistant(actors, parts, {
+    readCallParent: (wired, threadID) => calls.readCallParent(wired, threadID),
     codingService: parts.codingService ?? createATCCoding({ clock: parts.clock }),
     files,
     secretsService,
@@ -405,24 +405,27 @@ export function buildNixieFeatures(
     scanText: secretsService.scanText,
   });
 
-  const calls = buildNixieCalls({
-    clock: parts.clock,
-    log,
-    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
-    isOwner: (actor) => actor.id === actors.owner.id,
-    readAgentSubject: (wired, call) => readCallAgent(assistant.agents, wired, call),
-    openTools: assistant.agent.openTools,
-    wordLateResult: assistant.agent.wordForUser,
-    renderInstructions: assistant.readCallPrompt,
-    readOpening: assistant.readCallOpening,
-    liveToolResults: { binding: assistant.liveToolResults, scrubText: secretsService.scrubText },
-    isSessionOpen: devices.isSessionOpen,
-    countRingable: (wired) => notifications.countRingable(wired),
-    ring: (wired, ring) => notifications.ring(wired, ring),
-    readQuietEndMs: (wired) => notifications.readQuietEndMs(wired),
-    onCallEnd: web.endTranscript,
-    paid: spending.paidFor('calls.minute'),
-  });
+  const calls = buildNixieCalls(
+    {
+      clock: parts.clock,
+      log,
+      ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+      isOwner: (actor) => actor.id === actors.owner.id,
+      readShortID: assistant.readShortID,
+      openTools: assistant.agent.openTools,
+      wordLateResult: assistant.agent.wordForUser,
+      renderInstructions: assistant.readCallPrompt,
+      readOpening: assistant.readCallOpening,
+      liveToolResults: { binding: assistant.liveToolResults, scrubText: secretsService.scrubText },
+      isSessionOpen: devices.isSessionOpen,
+      countRingable: (wired) => notifications.countRingable(wired),
+      ring: (wired, ring) => notifications.ring(wired, ring),
+      readQuietEndMs: (wired) => notifications.readQuietEndMs(wired),
+      onCallEnd: web.endTranscript,
+      paid: spending.paidFor('calls.minute'),
+    },
+    { ordinary: assistant.conversation.ordinary, registry: assistant.agents },
+  );
 
   const notifications = createNotifications({
     sources: [ruling.waiting, computer.waiting, vault.waiting],
@@ -431,7 +434,9 @@ export function buildNixieFeatures(
     batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
     presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-    readLink: makeNoticeLinkRead(assistant.conversation.ordinary),
+    readLink: makeNoticeLinkRead(assistant.conversation.ordinary, (wired, threadID) =>
+      calls.readCallParent(wired, threadID),
+    ),
     isSessionLive: devices.isSessionLive,
     readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
     calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },

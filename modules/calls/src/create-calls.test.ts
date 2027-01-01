@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { CONVERSATION, TASK, startCallsHost } from './test-utils/start-calls-host.ts';
+import { GARDEN_CHAT, TASK, startCallsHost } from './test-utils/start-calls-host.ts';
 
 async function setupTest() {
   const host = await startCallsHost();
@@ -43,6 +43,8 @@ test('it opens the speech session once the tab has joined, and charges the first
       call: {
         callID,
         threadID: `calls/${callID}`,
+        parentThreadID: GARDEN_CHAT,
+        agentID: 'gardener',
         state: 'live',
         isHere: true,
         startedAtMs: ctx.now(),
@@ -92,7 +94,7 @@ test('it holds sound back while the browser has not taken what it was sent', asy
   expect([whileFull, live.browser.sent.length]).toStrictEqual([0, 1]);
 });
 
-test('it sums the call up for the conversation once you hang up', async () => {
+test('it sums the call up in one entry that wakes the agent on the call once you hang up', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();
 
@@ -120,18 +122,8 @@ test('it sums the call up for the conversation once you hang up', async () => {
     isBrowserClosed: true,
     told: [
       {
-        threadID: CONVERSATION,
-        words: `Robin started a call, ${live.callID}. It runs on a thread of its own, ${thread}. Pass something to it with calls_brief, or end this turn with nothing said.`,
-        isWaking: true,
-      },
-      {
-        threadID: CONVERSATION,
-        words: `The call ${live.callID} ended when Robin hung up, after 1 min. Its summary follows.`,
-        isWaking: true,
-      },
-      {
-        threadID: CONVERSATION,
-        words: `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nEvery word is on the thread ${thread}, which log_read opens.`,
+        threadID: GARDEN_CHAT,
+        words: `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nIt ended when robin hung up. Every word is on the thread ${thread}, which log_read opens.`,
         isWaking: true,
       },
     ],
@@ -152,7 +144,7 @@ test('it reports the call with no summary when the model gives none', async () =
   await ctx.act('calls.hang-up', { callID: live.callID });
 
   expect(ctx.listTold().at(-1)?.words).toBe(
-    `The call ${live.callID} ended with no summary. What it did: 1 garden.dig ended as done. Every word is on the thread calls/${live.callID}, which log_read opens.`,
+    `The call ${live.callID} ended with no summary. It ended when robin hung up. It was 1 min long. What it did: 1 garden.dig ended as done. Every word is on the thread calls/${live.callID}, which log_read opens.`,
   );
 });
 
@@ -199,7 +191,7 @@ test('it passes on what came for the call while the summary was written', async 
   await ctx.settle();
 
   expect(ctx.listTold().at(-1)?.words).toBe(
-    `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nEvery word is on the thread calls/${live.callID}, which log_read opens.\nCame too late for the call:\nThe bulbs were not ordered.`,
+    `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nIt ended when robin hung up. Every word is on the thread calls/${live.callID}, which log_read opens.\nCame too late for the call:\nThe bulbs were not ordered.`,
   );
 });
 
@@ -242,7 +234,7 @@ test('it reports the call once after a crash while the summary is written', asyn
   const summed = ctx.listTold().filter((one) => one.words.startsWith('Summary of the call'));
 
   expect(summed.map((one) => one.words)).toStrictEqual([
-    `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nEvery word is on the thread calls/${live.callID}, which log_read opens.`,
+    `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nIt ended when robin hung up. Every word is on the thread calls/${live.callID}, which log_read opens.`,
   ]);
 });
 
@@ -752,7 +744,7 @@ test('it passes a brief to the call as background', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();
 
-  await ctx.actAsThread(CONVERSATION, 'calls.brief', {
+  await ctx.actAsThread(GARDEN_CHAT, 'calls.brief', {
     callID: live.callID,
     text: 'The seeds came.',
   });
@@ -771,7 +763,7 @@ test('it keeps a brief for a call that still rings until it is answered', async 
   const ctx = await setupTest();
   const callID = await ctx.ring();
 
-  await ctx.actAsThread(CONVERSATION, 'calls.brief', { callID, text: 'Bring the fleece.' });
+  await ctx.actAsThread(GARDEN_CHAT, 'calls.brief', { callID, text: 'Bring the fleece.' });
 
   const before = ctx.speech.sessions.length;
 
@@ -800,27 +792,25 @@ test('it rings, and tells whoever rang that you answered, once', async () => {
   }).toStrictEqual({
     rings: [
       {
-        link: `/calls?ring=${callID}`,
+        link: `/threads/${TASK}?ring=${callID}`,
         endsAtMs: ctx.now() + 45_000,
         cause: { type: 'calls.call', id: callID },
       },
     ],
-    answered: { callID, threadID: `calls/${callID}` },
+    answered: { callID, threadID: `calls/${callID}`, parentThreadID: TASK },
     told: [[TASK, `Robin answered the call ${callID}.`, true]],
   });
 });
 
-test('it tells the conversation that an agent rang from another thread', async () => {
+test('it tells no other thread that an agent rang from a thread', async () => {
   const ctx = await setupTest();
-  const callID = await ctx.ring('The shed door is open.', TASK);
 
-  await ctx.deliverText(CONVERSATION, 'Check the shed.');
+  await ctx.ring('The shed door is open.', TASK);
+  await ctx.deliverText(GARDEN_CHAT, 'Check the shed.');
 
-  expect(ctx.listTold()).toContainEqual({
-    threadID: CONVERSATION,
-    words: `An agent rang Robin. The call, ${callID}, runs on a thread of its own, calls/${callID}. The reason for the call:\nThe shed door is open.`,
-    isWaking: false,
-  });
+  expect(ctx.listTold().map((one) => [one.threadID, one.words])).toStrictEqual([
+    [GARDEN_CHAT, 'Check the shed.'],
+  ]);
 });
 
 test('it ends a ring that nobody answers as missed, with no charge and no summary', async () => {
@@ -839,7 +829,7 @@ test('it ends a ring that nobody answers as missed, with no charge and no summar
     calls: [expect.objectContaining({ endedBy: 'missed', minutes: 0 })],
     charges: 0,
     told: {
-      threadID: CONVERSATION,
+      threadID: GARDEN_CHAT,
       words: `The call ${callID} ended because Robin did not answer.`,
       isWaking: true,
     },
@@ -877,7 +867,7 @@ test('it declines a ring, and not a call that was answered', async () => {
 test('it records the assistant as ending a ring it declines', async () => {
   const ctx = await setupTest();
   const callID = await ctx.ring();
-  const result = await ctx.actAsThread(CONVERSATION, 'calls.decline', { callID });
+  const result = await ctx.actAsThread(GARDEN_CHAT, 'calls.decline', { callID });
 
   expect({ result, endedBy: await ctx.readEndedBy() }).toStrictEqual({
     result: { endedBy: 'nixie' },
@@ -895,7 +885,7 @@ test('it lets the first of two browsers that answer carry the call', async () =>
   ]);
 
   expect(answers).toIncludeSameMembers([
-    { callID, threadID: `calls/${callID}` },
+    { callID, threadID: `calls/${callID}`, parentThreadID: GARDEN_CHAT },
     { refused: { kind: 'ring-over' } },
   ]);
 });
@@ -913,7 +903,7 @@ test('it refuses a ring in do not disturb, and stops one on its way out', async 
   expect({
     before,
     after: await ctx.isRinging(callID),
-    ring: await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Frost.' }),
+    ring: await ctx.actAsThread(GARDEN_CHAT, 'calls.ring', { reason: 'Frost.' }),
   }).toStrictEqual({
     before: true,
     after: false,
@@ -932,7 +922,7 @@ test('it rings four times within the same hour and reports when it rings during 
 
   ctx.world.quietEndMs = ctx.now() + 60_000;
 
-  const fourth = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Four.' });
+  const fourth = await ctx.actAsThread(GARDEN_CHAT, 'calls.ring', { reason: 'Four.' });
 
   expect({ fourth, rings: ctx.rings.length }).toStrictEqual({
     fourth: { callID: expect.any(String), isQuietHours: true },
@@ -942,7 +932,7 @@ test('it rings four times within the same hour and reports when it rings during 
 
 test('it reports when it rings outside quiet hours', async () => {
   const ctx = await setupTest();
-  const rung = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Frost.' });
+  const rung = await ctx.actAsThread(GARDEN_CHAT, 'calls.ring', { reason: 'Frost.' });
 
   expect(rung).toStrictEqual({ callID: expect.any(String), isQuietHours: false });
 });
@@ -961,9 +951,9 @@ test('it refuses an answer once the time of the ring has passed, before the ring
 test('it ends a retired agent’s ring and lets another agent take a new call', async () => {
   const ctx = await setupTest();
 
-  const retiring = { type: 'garden.bed', id: 'rosemary' };
+  const retiring = { type: 'garden.agent', id: 'rosemary' };
 
-  ctx.world.callAgent = retiring;
+  ctx.world.agentID = retiring.id;
 
   const callID = await ctx.ring('The greenhouse window is open.');
 
@@ -972,7 +962,7 @@ test('it ends a retired agent’s ring and lets another agent take a new call', 
   const answered = await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' });
   const ended = await ctx.act('calls.read', { callID });
 
-  ctx.world.callAgent = { type: 'garden.bed', id: 'mint' };
+  ctx.world.agentID = 'mint';
 
   const fresh = await ctx.start();
 
@@ -980,7 +970,15 @@ test('it ends a retired agent’s ring and lets another agent take a new call', 
     answered: { refused: { kind: 'ring-over' } },
     ended: expect.objectContaining({
       call: null,
-      asked: { state: 'ended', endedBy: 'nixie', isHere: false, wasLive: false },
+      asked: {
+        threadID: `calls/${callID}`,
+        parentThreadID: GARDEN_CHAT,
+        agentID: 'rosemary',
+        state: 'ended',
+        endedBy: 'nixie',
+        isHere: false,
+        wasLive: false,
+      },
     }),
     openedAnother: true,
   });
@@ -1016,7 +1014,7 @@ test('it starts no second call while one goes on or rings', async () => {
 
   await ctx.ring();
 
-  const seen = await ctx.act('calls.start', { tabID: 'tab-one-1' });
+  const seen = await ctx.act('calls.start', { tabID: 'tab-one-1', threadID: GARDEN_CHAT });
 
   expect(seen).toStrictEqual({
     refused: { kind: 'call-running' },
@@ -1054,7 +1052,7 @@ test('it lets a locked browser hang up only the live call that it carries', asyn
 test('it records the assistant as ending a live call it hangs up', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();
-  const result = await ctx.actAsThread(CONVERSATION, 'calls.hang-up', { callID: live.callID });
+  const result = await ctx.actAsThread(GARDEN_CHAT, 'calls.hang-up', { callID: live.callID });
 
   expect({ result, endedBy: await ctx.readEndedBy() }).toStrictEqual({
     result: { endedBy: 'nixie' },
@@ -1111,11 +1109,11 @@ test('it names the call that an action comes from, and says once it has ended', 
   await ctx.act('calls.hang-up', { callID: live.callID });
 
   const after = await ctx.readAskingCall(threadID);
-  const elsewhere = await ctx.readAskingCall(CONVERSATION);
+  const elsewhere = await ctx.readAskingCall(GARDEN_CHAT);
 
   expect([during, after, elsewhere]).toStrictEqual([
-    { callID: live.callID, hasEnded: false },
-    { callID: live.callID, hasEnded: true },
+    { callID: live.callID, hasEnded: false, agentInboxID: GARDEN_CHAT },
+    { callID: live.callID, hasEnded: true, agentInboxID: GARDEN_CHAT },
     null,
   ]);
 });
@@ -1164,7 +1162,7 @@ test('it ends a live call as the key is erased, and offers no ring without one',
   expect({
     erased,
     endedBy: await ctx.readEndedBy(),
-    start: await ctx.act('calls.start', { tabID: 'tab-one-1' }),
+    start: await ctx.act('calls.start', { tabID: 'tab-one-1', threadID: GARDEN_CHAT }),
   }).toStrictEqual({
     erased: true,
     endedBy: 'you',
@@ -1177,7 +1175,7 @@ test('it records the assistant as ending the call when it disconnects speech', a
 
   await ctx.startLive();
 
-  const erased = await ctx.actAsThread('conversation', 'calls.disconnect', {});
+  const erased = await ctx.actAsThread(GARDEN_CHAT, 'calls.disconnect', {});
   const endedBy = await ctx.readEndedBy();
 
   expect({ erased, endedBy }).toStrictEqual({ erased: true, endedBy: 'nixie' });
@@ -1474,15 +1472,11 @@ test('it promises no summary of a call on which nothing was said', async () => {
   await ctx.act('calls.hang-up', { callID: live.callID });
 
   expect({
-    told: ctx
-      .listTold()
-      .map((one) => one.words)
-      .slice(1),
+    told: ctx.listTold().map((one) => one.words),
     asked: ctx.listSummaryRequests().length,
   }).toStrictEqual({
     told: [
-      `The call ${live.callID} ended when Robin hung up, after 1 min.`,
-      `The call ${live.callID} ended with no summary. Every word is on the thread calls/${live.callID}, which log_read opens.`,
+      `The call ${live.callID} ended with no summary. It ended when robin hung up. It was 1 min long. Every word is on the thread calls/${live.callID}, which log_read opens.`,
     ],
     asked: 0,
   });
@@ -1644,7 +1638,7 @@ test('it says of a call that never connected which browser answered it', async (
 
   const here = await ctx.act('calls.read', { callID });
   const other = await ctx.act('calls.read', { callID }, 'phone');
-  const noBrowser = await ctx.actAsThread(CONVERSATION, 'calls.read', { callID });
+  const noBrowser = await ctx.actAsThread(GARDEN_CHAT, 'calls.read', { callID });
 
   expect([here, other, noBrowser]).toMatchObject([
     { asked: { state: 'ended', endedBy: 'you', isHere: true, wasLive: false } },
@@ -1728,5 +1722,114 @@ test('it comes back to a live call and charges the minute that began in a short 
   }).toStrictEqual({
     calls: [expect.objectContaining({ callID: live.callID, endedBy: null, minutes: 2 })],
     charges: [`${live.callID}/1`, `${live.callID}/2`],
+  });
+});
+
+test('it opens a call from a second thread with that thread as its parent', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.start('tab-one-1', TASK);
+
+  await ctx.join(callID);
+
+  expect({
+    openedFrom: ctx.openings.map((opening) => opening.parentThreadID),
+    listed: await ctx.listCalls(),
+  }).toStrictEqual({
+    openedFrom: [TASK],
+    listed: [expect.objectContaining({ parentThreadID: TASK, agentID: 'gardener' })],
+  });
+});
+
+test('it posts a report to the thread of the call, about the call, and wakes only its agent', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.start('tab-one-1', TASK);
+
+  await ctx.join(callID);
+  await ctx.act('calls.hang-up', { callID });
+
+  expect(ctx.reports).toStrictEqual([
+    {
+      key: `${callID}/report`,
+      threadID: TASK,
+      text: expect.stringContaining('ended with no summary'),
+      about: { type: 'calls.call', id: callID },
+      wakeInboxIDs: [TASK],
+    },
+  ]);
+});
+
+test('it posts one entry that wakes nobody for a call that you start and that never connects', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.start('tab-one-1', TASK);
+
+  await ctx.act('calls.hang-up', { callID });
+
+  expect({ reports: ctx.reports, told: ctx.listTold() }).toStrictEqual({
+    reports: [
+      {
+        key: `${callID}/report`,
+        threadID: TASK,
+        text: `The call ${callID} never connected. It ended when robin hung up.`,
+        about: { type: 'calls.call', id: callID },
+        wakeInboxIDs: [],
+      },
+    ],
+    told: [],
+  });
+});
+
+test('it posts one entry that wakes nobody when the agent on a ringing call is retired', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring('The greenhouse window is open.', TASK);
+
+  await ctx.endForAgent({ type: 'garden.agent', id: 'gardener' });
+
+  expect(ctx.reports.map((report) => [report.key, report.wakeInboxIDs])).toStrictEqual([
+    [`${callID}/report`, []],
+  ]);
+});
+
+test('it posts no entry for a ring that nobody answers', async () => {
+  const ctx = await setupTest();
+
+  await ctx.ring();
+  await ctx.pass(51_000);
+
+  expect(ctx.reports).toStrictEqual([]);
+});
+
+test.each([
+  { parentRefusal: { kind: 'unknown-thread' } as const },
+  { parentRefusal: { kind: 'no-agent' } as const },
+  {
+    parentRefusal: {
+      kind: 'choose-agent',
+      agents: [{ agentID: 'fern', name: 'Fern' }],
+    } as const,
+  },
+  { parentRefusal: { kind: 'unknown-agent', agents: [] } as const },
+])('it refuses to start a call that no thread and agent can take', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.world.parentRefusal = row.parentRefusal;
+
+  const started = await ctx.act('calls.start', { tabID: 'tab-one-1', threadID: TASK });
+
+  expect({ started, calls: await ctx.listCalls() }).toStrictEqual({
+    started: { refused: row.parentRefusal },
+    calls: [],
+  });
+});
+
+test('it refuses a ring that no thread asks for, and rings nothing', async () => {
+  const ctx = await setupTest();
+
+  ctx.world.ringRefusal = { kind: 'no-thread' };
+
+  const rung = await ctx.actAsThread(TASK, 'calls.ring', { reason: 'Frost.' });
+
+  expect({ rung, rings: ctx.rings }).toStrictEqual({
+    rung: { refused: { kind: 'no-thread' } },
+    rings: [],
   });
 });

@@ -14,6 +14,8 @@ export type ReplyAuthor = z.infer<typeof schemas.replyAuthor>;
 
 export type OrdinaryWords = z.infer<typeof schemas.messageWords>;
 
+export type MessageAbout = NonNullable<z.infer<typeof schemas.storedMetadata>['about']>;
+
 export type OrdinaryReceipt = z.infer<typeof schemas.receiptSchema>;
 
 export type RecordPlaceQuery = Parameters<OrdinaryRecordLookup['readPlaces']>[1];
@@ -55,6 +57,7 @@ export interface OrdinaryMessage {
   readonly turnID: string | null;
   readonly sourceMessageID: string | null;
   readonly replyAuthor?: ReplyAuthor | null;
+  readonly about?: MessageAbout;
   readonly sourceInboxID?: string | null;
   readonly sourceActionID?: string | null;
   readonly state?: 'fresh-start';
@@ -69,6 +72,9 @@ export interface OrdinaryDelivery {
   readonly dueAtMs?: number;
   readonly resetsWakeCount: boolean;
   readonly wake?: false;
+
+  // The only recipients that the delivery wakes. Left out, it wakes each recipient.
+  readonly wakeInboxIDs?: readonly string[];
 
   // When the wake falls, for one held until then.
   readonly wakeAtMs?: number;

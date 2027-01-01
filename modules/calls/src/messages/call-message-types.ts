@@ -1,13 +1,15 @@
 import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
-import { CALL_ENDS } from '../constants.ts';
+import { CALL_ENDS, CALL_SUBJECT_TYPE } from '../constants.ts';
 import { renderNews } from './render-news.ts';
 import { renderReport } from './render-report.ts';
 
 const actionLines = z.array(z.string());
 const words = field.outsideText();
 
+// What the inbox that rang hears of its ring. The kinds started and rang are written no more, and
+// stay for records that already hold them.
 const news = threads.messages.type({
   pickShownAs: () => 'call',
   value: z.object({
@@ -29,8 +31,10 @@ const news = threads.messages.type({
   formatWords: renderNews,
 });
 
+// Nothing writes these any more. They stay so that reports already in a thread still open.
 const report = threads.messages.type({
   pickShownAs: () => 'call',
+  pickAbout: (value) => ({ type: CALL_SUBJECT_TYPE, id: value.callID }),
   value: z.object({
     callID: field.id('calls.call'),
     threadID: field.id('threads.thread'),
@@ -50,7 +54,7 @@ const report = threads.messages.type({
 
 const brief = threads.messages.type({
   value: z.object({ text: field.modelText() }),
-  formatWords: (shown) => `From the conversation, for this call:\n${shown.text}`,
+  formatWords: (shown) => `Passed to this call:\n${shown.text}`,
 });
 
 const none = z.object({});

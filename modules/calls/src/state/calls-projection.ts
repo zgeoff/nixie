@@ -11,6 +11,9 @@ const opened = z.object({
   tabID: z.string().nullable(),
   rungBy: z.string().nullable(),
   threadID: z.string(),
+  parentThreadID: z.string(),
+  agentID: z.string().nullable(),
+  agentInboxID: z.string(),
   model: z.string(),
   voice: z.string(),
   dollarsPerMinute: z.number().nullable(),
@@ -25,7 +28,7 @@ const ended = z.object({ endedBy: z.enum(CALL_ENDS) });
 // One row for each call. It holds no words, so a forget leaves it.
 export const CALLS_PROJECTION: Projection<CallsTables> = {
   name: 'calls',
-  version: 2,
+  version: 3,
   kinds: Object.values(CALL_KINDS),
   reset: async (db) => {
     await db.deleteFrom('calls_calls').execute();
@@ -56,6 +59,9 @@ async function writeEvent(
           opened_at_ms: event.atMs,
           started_by: clear.startedBy,
           rung_by: clear.rungBy,
+          parent_thread_id: clear.parentThreadID,
+          agent_id: clear.agentID,
+          agent_inbox_id: clear.agentInboxID,
           session_id: clear.sessionID,
           tab_id: clear.tabID,
           model: clear.model,
