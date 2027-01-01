@@ -73,6 +73,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
           <div className={pageStyles.form}>
             <SearchField label="Search models" words={search} onSearch={setSearch} />
             <select
+              className={pageStyles.select}
               aria-label="Filter by provider"
               value={filter}
               onChange={(event) => {
@@ -87,6 +88,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
               ))}
             </select>
             <select
+              className={pageStyles.select}
               aria-label="Filter by capability"
               value={capability}
               onChange={(event) => {

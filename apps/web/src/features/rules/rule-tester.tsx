@@ -3,6 +3,10 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { runRead } from '../../system/act/run-read.ts';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -34,13 +38,50 @@ export interface RuleTesterProps {
   readonly names: ReadonlyMap<string, string>;
 }
 
-const field = css({ display: 'grid', fontSize: 'sm', gap: '1' });
+const field = css({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  gap: '6px',
+  minWidth: '0',
+  textStyle: 'menuGroup',
+});
+
+const pair = css({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 15rem),1fr))',
+  gap: '14px',
+  alignItems: 'start',
+});
 
 const box = css({
-  borderColor: 'borderStrong',
-  borderWidth: '1px',
   fontFamily: 'mono',
-  padding: '2',
+  fontSize: 'sm',
+  width: 'full',
+  minWidth: '0',
+  resize: 'vertical',
+  lineHeight: '1.6',
+  fontWeight: 'normal',
+});
+
+const sample = css({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  gap: '14px',
+  borderRadius: 'panel',
+  padding: { base: '14px', md: '20px' },
+  backgroundColor: 'bg.slip',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+});
+
+const resultPanel = css({
+  padding: '14px',
+  borderRadius: 'panelField',
+  backgroundColor: 'bg.card',
+  display: 'grid',
+  gap: '8px',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
 });
 
 // Tests the draft against one sample action: what the rules in force decide, then what they decide
@@ -48,7 +89,10 @@ const box = css({
 export function RuleTester(props: RuleTesterProps): ReactNode {
   const nixie = useNixieClient();
   const choices = useAgentChoices();
-  const [problem, setProblem] = useState<string | null>(null);
+
+  const [problem, setProblem] = useState<{ readonly key: string; readonly message: string } | null>(
+    null,
+  );
 
   const [form, setForm] = useState<TestForm>({
     operation: '',
@@ -63,6 +107,14 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
   });
 
   const askedBy = form.askedBy === '' ? (choices.agents[0]?.id ?? 'you') : form.askedBy;
+  const effects = props.draft.kind === 'built' ? props.draft.body.effects : undefined;
+  const example = effects?.length === 1 ? effects[0] : undefined;
+
+  const canCopy =
+    form.operation === '' &&
+    typeof example === 'string' &&
+    example.includes('.') &&
+    !example.includes('*');
 
   const test = useMutation({
     mutationFn: (tested: TestRun) => runRead(nixie, 'rules.test', tested.input),
@@ -70,47 +122,68 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
 
   // A result counts only for the draft and the action it tested, so an edit since hides it.
   const key = JSON.stringify({ draft: props.draft, form, askedBy });
-  const result = test.variables?.key === key ? test.data : undefined;
+  const isCurrent = test.variables?.key === key;
+  const result = isCurrent ? test.data : undefined;
   const isOutdated = test.data !== undefined && result === undefined;
 
   return (
-    <section aria-label="Test the draft" className={pageStyles.stack}>
+    <section aria-label="Test the draft" className={sample}>
       <h2 className={pageStyles.subheading}>Test the draft</h2>
-      <label className={field}>
-        Operation
-        <input
-          className={box}
+      <p className={pageStyles.muted}>
+        Try a sample action to see how your draft changes the decision. The test runs no action and
+        saves no rule.
+      </p>
+      <div className={pair}>
+        <TextField
+          label="Operation"
           onChange={(event) => {
             setForm({ ...form, operation: event.target.value });
           }}
           placeholder="garden.water"
+          hint={
+            canCopy ? (
+              <button
+                className={pageStyles.link}
+                type="button"
+                onClick={() => {
+                  setForm({ ...form, operation: example });
+                }}
+              >
+                Use {example}
+              </button>
+            ) : (
+              'Enter one operation without wildcards.'
+            )
+          }
           value={form.operation}
         />
-      </label>
-      <label className={field}>
-        Asked by
-        <select
-          className={box}
-          onChange={(event) => {
-            setForm({ ...form, askedBy: event.target.value });
-          }}
-          value={askedBy}
-        >
-          {choices.agents.map((agent) => (
-            <option key={agent.agentID} value={agent.id}>
-              {agent.name}
-            </option>
-          ))}
-          {OTHER_CALLERS.map(([name, words]) => (
-            <option key={name} value={name}>
-              {words}
-            </option>
-          ))}
-        </select>
-      </label>
+        <label className={field}>
+          Asked by
+          <select
+            className={pageStyles.select}
+            onChange={(event) => {
+              setForm({ ...form, askedBy: event.target.value });
+            }}
+            value={askedBy}
+          >
+            {choices.agents.map((agent) => (
+              <option key={agent.agentID} value={agent.id}>
+                {agent.name}
+              </option>
+            ))}
+            {OTHER_CALLERS.map(([name, words]) => (
+              <option key={name} value={name}>
+                {words}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <label className={field}>
         Input, as a JSON object
         <textarea
+          spellCheck={false}
+          placeholder={'{"bed":"north"}'}
           className={box}
           onChange={(event) => {
             setForm({ ...form, inputText: event.target.value });
@@ -119,96 +192,127 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
           value={form.inputText}
         />
       </label>
-      <label className={pageStyles.check}>
-        <input
-          checked={form.changesData}
-          onChange={(event) => {
-            setForm({ ...form, changesData: event.target.checked });
-          }}
-          type="checkbox"
-        />
-        Changes data
-      </label>
-      <label className={pageStyles.check}>
-        <input
-          checked={form.undoable}
-          onChange={(event) => {
-            setForm({ ...form, undoable: event.target.checked });
-          }}
-          type="checkbox"
-        />
-        Can be undone
-      </label>
-      <label className={pageStyles.check}>
-        <input
-          checked={form.widensAccess}
-          onChange={(event) => {
-            setForm({ ...form, widensAccess: event.target.checked });
-          }}
-          type="checkbox"
-        />
-        Widens access
-      </label>
-      <label className={field}>
-        Destinations, one a line as its kind, a space, then its ID
-        <textarea
-          className={box}
-          onChange={(event) => {
-            setForm({ ...form, destinationsText: event.target.value });
-          }}
-          rows={2}
-          value={form.destinationsText}
-        />
-      </label>
-      <label className={field}>
-        Things it uses, one a line as its type, a space, then its short ID
-        <textarea
-          className={box}
-          onChange={(event) => {
-            setForm({ ...form, usesText: event.target.value });
-          }}
-          rows={2}
-          value={form.usesText}
-        />
-      </label>
-      <label className={field}>
-        Price in dollars, or no rate; leave it empty when it costs nothing
-        <input
-          className={box}
-          onChange={(event) => {
-            setForm({ ...form, priceText: event.target.value });
-          }}
-          value={form.priceText}
-        />
-      </label>
-      <button
-        className={pageStyles.button}
-        disabled={test.isPending}
-        onClick={() => {
-          if (props.draft.kind === 'invalid') {
-            setProblem(props.draft.message);
-
-            return;
-          }
-
-          const built = buildTestInput(props.draft.body, props.rule, { ...form, askedBy });
-
-          if (built.kind === 'invalid') {
-            setProblem(built.message);
-
-            return;
-          }
-
-          setProblem(null);
-
-          test.mutate({ input: built.input, key });
-        }}
-        type="button"
+      <div
+        className={css({
+          display: 'flex',
+          flexWrap: 'wrap',
+          columnGap: '24px',
+          rowGap: '4px',
+          '& > label': { minHeight: '44px' },
+        })}
       >
-        {test.isPending ? 'Testing…' : 'Test'}
-      </button>
-      {problem === null ? null : <p role="alert">{problem}</p>}
-      {test.isError ? (
+        <label className={pageStyles.check}>
+          <TickBox
+            label="Changes data"
+            isTicked={form.changesData}
+            onTick={(checked) => {
+              setForm({ ...form, changesData: checked });
+            }}
+          />
+          Changes data
+        </label>
+        <label className={pageStyles.check}>
+          <TickBox
+            label="Can be undone"
+            isTicked={form.undoable}
+            onTick={(checked) => {
+              setForm({ ...form, undoable: checked });
+            }}
+          />
+          Can be undone
+        </label>
+        <label className={pageStyles.check}>
+          <TickBox
+            label="Widens access"
+            isTicked={form.widensAccess}
+            onTick={(checked) => {
+              setForm({ ...form, widensAccess: checked });
+            }}
+          />
+          Widens access
+        </label>
+      </div>
+      <Disclosure
+        label="Destinations, resources and price"
+        detail={
+          form.destinationsText !== '' || form.usesText !== '' || form.priceText !== ''
+            ? 'Included'
+            : 'Optional'
+        }
+      >
+        <div className={pageStyles.stack}>
+          <div className={pair}>
+            <label className={field}>
+              Destinations{' '}
+              <span className={pageStyles.muted}>One per line, as a kind and an ID.</span>
+              <textarea
+                placeholder="address orders@shop.example"
+                spellCheck={false}
+                className={box}
+                onChange={(event) => {
+                  setForm({ ...form, destinationsText: event.target.value });
+                }}
+                rows={2}
+                value={form.destinationsText}
+              />
+            </label>
+            <label className={field}>
+              Things it uses{' '}
+              <span className={pageStyles.muted}>One per line, as a type and a short ID.</span>
+              <textarea
+                placeholder="threads.thread thr_2g4s"
+                spellCheck={false}
+                className={box}
+                onChange={(event) => {
+                  setForm({ ...form, usesText: event.target.value });
+                }}
+                rows={2}
+                value={form.usesText}
+              />
+            </label>
+          </div>
+          <div>
+            <TextField
+              label="Price in dollars"
+              hint="Leave empty for a free action. Enter “no rate” for an unknown price."
+              placeholder="0.50"
+              onChange={(event) => {
+                setForm({ ...form, priceText: event.target.value });
+              }}
+              value={form.priceText}
+            />
+          </div>
+        </div>
+      </Disclosure>
+      <div>
+        <Pressable
+          label={test.isPending ? 'Testing…' : 'Test'}
+          kind="plain"
+          size="medium"
+          disabled={test.isPending}
+          onClick={() => {
+            if (props.draft.kind === 'invalid') {
+              setProblem({ key, message: props.draft.message });
+
+              return;
+            }
+
+            const built = buildTestInput(props.draft.body, props.rule, { ...form, askedBy });
+
+            if (built.kind === 'invalid') {
+              setProblem({ key, message: built.message });
+
+              return;
+            }
+
+            setProblem(null);
+
+            test.mutate({ input: built.input, key });
+          }}
+        />
+      </div>
+      {problem?.key === key ? <p role="alert">{problem.message}</p> : null}
+      {test.isError && isCurrent ? (
         <p role="alert">The test did not run. {describeRequestError(test.error)}</p>
       ) : null}
       {isOutdated ? (
@@ -217,16 +321,27 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
         </p>
       ) : null}
       {result === undefined ? null : (
-        <dl aria-label="Test result" className={field}>
-          <dt className={pageStyles.muted}>With the rules in force</dt>
-          <dd>{formatTested(result.current, props.names)}</dd>
-          <dt className={pageStyles.muted}>With your draft</dt>
-          <dd>{formatTested(result.draft, props.names)}</dd>
+        <dl aria-label="Test result" aria-live="polite" className={pair}>
+          <div className={resultPanel}>
+            <dt className={pageStyles.muted}>With the rules in force</dt>
+            <dd>{formatTested(result.current, props.names)}</dd>
+          </div>
+          <div className={resultPanel}>
+            <dt className={pageStyles.muted}>With your draft</dt>
+            <dd>{formatTested(result.draft, props.names)}</dd>
+          </div>
           {result.issues.length === 0 ? null : (
-            <>
+            <div
+              className={css({
+                gridColumn: '1 / -1',
+                borderInlineStartWidth: '4px',
+                borderColor: 'bright.pink',
+                paddingInlineStart: '12px',
+              })}
+            >
               <dt className={pageStyles.muted}>Problems</dt>
               <dd>{result.issues.join(' ')}</dd>
-            </>
+            </div>
           )}
         </dl>
       )}

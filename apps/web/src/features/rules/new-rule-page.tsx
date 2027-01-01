@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { useNixieZone } from '../../system/utils/use-nixie-zone.ts';
@@ -16,11 +17,11 @@ export function NewRulePage(): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <Link className={pageStyles.link} to="/rules">
-        Rules
-      </Link>
+      <BackLink to="/rules" label="Rules" />
       <h1 className={pageStyles.heading}>New rule</h1>
-      {zone === null ? null : (
+      {zone === null ? (
+        <p role="status">Waiting for the time zone…</p>
+      ) : (
         <RuleEditor
           blockedBy={null}
           names={collectRuleNames(listed.data ?? [])}

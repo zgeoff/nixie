@@ -34,6 +34,31 @@ function setupTest() {
   };
 }
 
+test('it finds a standing rule by its words and clears the filter', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [buildMockListedRule()]);
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('link', { name: 'seed orders' });
+
+  const search = rendered.getByRole('searchbox', { name: 'Search standing rules' });
+
+  await ctx.user.type(search, 'WALLET');
+
+  expect(rendered.getByRole('link', { name: 'seed orders' })).toBeInTheDocument();
+
+  await ctx.user.type(search, '.refund');
+
+  expect(rendered.queryByRole('link', { name: 'seed orders' })).toBeNull();
+  expect(rendered.getByText('No standing rules match your search.')).toBeInTheDocument();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Clear the search' }));
+
+  expect(rendered.getByRole('link', { name: 'seed orders' })).toBeInTheDocument();
+});
+
 test('it names the thing that a rule is about, and keeps the ID of one that no feature names', async () => {
   const ctx = setupTest();
 

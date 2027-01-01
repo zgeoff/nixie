@@ -6,6 +6,8 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { MandateDraft } from './build-mandate-input.ts';
 import { buildMandateInput } from './build-mandate-input.ts';
@@ -22,15 +24,12 @@ export interface MandateFormProps {
 }
 
 const MOST_RULES = 10;
-const field = css({ display: 'grid', fontSize: 'sm', gap: '1' });
 
-const box = css({
-  backgroundColor: 'canvas',
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
-  color: 'text',
-  padding: '2',
+const pair = css({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 15rem),1fr))',
+  gap: '14px',
+  alignItems: 'start',
 });
 
 // A mandate of 1 to 10 allow rules, which starts when you press and ends by itself.
@@ -78,31 +77,34 @@ export function MandateForm(props: MandateFormProps): ReactNode {
         start.mutate(built.input);
       }}
     >
-      <label className={field}>
-        Title
-        <input
-          className={box}
+      <div className={pair}>
+        <TextField
+          label="Title"
+          placeholder="Handle invitations"
+          disabled={start.isPending}
           maxLength={120}
           onChange={(event) => {
             setDraft({ ...draft, title: event.target.value });
           }}
           value={draft.title}
         />
-      </label>
-      <label className={field}>
-        Ends ({props.zone}), or at the next midnight when empty
-        <input
-          className={box}
+        <TextField
+          label={`Ends (${props.zone})`}
+          hint="Leave empty to end at the next midnight."
+          disabled={start.isPending}
           onChange={(event) => {
             setDraft({ ...draft, ends: event.target.value });
           }}
           type="datetime-local"
           value={draft.ends}
         />
-      </label>
+      </div>
       {draft.rules.map((rule, index) => (
         <section className={pageStyles.stack} key={index}>
-          <h3 className={pageStyles.subheading}>Rule {index + 1}: nixie may</h3>
+          <h3 className={pageStyles.subheading}>Rule {index + 1}</h3>
+          <p className={pageStyles.muted}>
+            Choose what nixie may do while this mandate is in force.
+          </p>
           <RuleForm
             agents={choices.agents}
             draft={rule}
@@ -115,32 +117,43 @@ export function MandateForm(props: MandateFormProps): ReactNode {
             zone={props.zone}
           />
           {draft.rules.length > 1 ? (
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                setDraft({ ...draft, rules: draft.rules.toSpliced(index, 1) });
-              }}
-              type="button"
-            >
-              Remove rule {index + 1}
-            </button>
+            <div>
+              <Pressable
+                kind="plain"
+                size="small"
+                label={`Remove rule ${String(index + 1)}`}
+                disabled={start.isPending}
+                onClick={() => {
+                  setDraft({ ...draft, rules: draft.rules.toSpliced(index, 1) });
+                }}
+              />
+            </div>
           ) : null}
         </section>
       ))}
       {draft.rules.length < MOST_RULES ? (
-        <button
-          className={pageStyles.button}
-          onClick={() => {
-            setDraft({ ...draft, rules: [...draft.rules, buildEmptyRuleDraft()] });
-          }}
-          type="button"
-        >
-          Add a rule
-        </button>
+        <div>
+          <Pressable
+            kind="plain"
+            size="small"
+            icon="add"
+            label="Add a rule"
+            disabled={start.isPending}
+            onClick={() => {
+              setDraft({ ...draft, rules: [...draft.rules, buildEmptyRuleDraft()] });
+            }}
+          />
+        </div>
       ) : null}
-      <button className={pageStyles.button} disabled={start.isPending} type="submit">
-        {start.isPending ? 'Starting…' : 'Start the mandate'}
-      </button>
+      <div>
+        <Pressable
+          kind="sky"
+          size="medium"
+          label={start.isPending ? 'Starting…' : 'Start the mandate'}
+          disabled={start.isPending}
+          type="submit"
+        />
+      </div>
       <PressWait press={press} />
       {problem === null ? null : <p role="alert">{problem}</p>}
       {start.isError && problem === null ? (

@@ -45,15 +45,17 @@ export function RuleSummary(props: RuleSummaryProps): ReactNode {
               borderRadius: 'round',
               paddingInline: '12px',
               paddingBlock: '6px',
-              '&[data-asks=true]::before': {
+              '&[data-ruling]::before': {
                 content: '""',
                 width: '14px',
                 height: '10px',
                 borderRadius: '4px',
-                backgroundColor: 'bright.pink',
+                backgroundColor: 'bright.sky',
               },
+              '&[data-ruling=ask]::before': { backgroundColor: 'bright.yellow' },
+              '&[data-ruling=deny]::before': { backgroundColor: 'bright.pink' },
             })}
-            data-asks={rule.body.ruling === 'ask' && rule.state === 'active'}
+            data-ruling={rule.state === 'active' ? rule.body.ruling : undefined}
           >
             {rule.state === 'retired' ? 'Retired · ' : ''}
             {formatRuling(rule.body.ruling)}

@@ -5,6 +5,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { SETTINGS_CHANGE_KEY } from './constants.ts';
@@ -45,8 +46,9 @@ export function ProviderForm(props: ProviderFormProps): ReactNode {
         {provider.name}: {provider.isConnected ? 'connected' : 'not connected'}
       </p>
       <div className={pageStyles.form}>
-        <label htmlFor={id}>{provider.isConnected ? 'New API key' : 'API key'}</label>
-        <input
+        <TextField
+          label={provider.isConnected ? 'New API key' : 'API key'}
+          placeholder="Paste the provider key"
           autoComplete="off"
           id={id}
           onChange={(event) => {

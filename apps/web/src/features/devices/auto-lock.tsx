@@ -6,6 +6,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useBrowserLock } from '../../system/lock/use-browser-lock.ts';
@@ -84,20 +85,19 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
           save.mutate(Number(minutes));
         }}
       >
-        <label>
-          Minutes without a touch{' '}
-          <input
-            max={1440}
-            min={1}
-            onChange={(event) => {
-              setMinutes(event.target.value);
-            }}
-            required
-            step={1}
-            type="number"
-            value={minutes}
-          />
-        </label>
+        <TextField
+          label="Minutes without a touch"
+          hint="Choose between 1 and 1,440 minutes."
+          max={1440}
+          min={1}
+          onChange={(event) => {
+            setMinutes(event.target.value);
+          }}
+          required
+          step={1}
+          type="number"
+          value={minutes}
+        />
         <Pressable kind="sky" size="medium" type="submit" disabled={save.isPending} label="Save" />
         {props.afterMinutes === null ? null : (
           <button

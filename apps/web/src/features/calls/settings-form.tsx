@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildSettingsChange, toSettingsDraft } from './build-settings-change.ts';
@@ -39,14 +40,18 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
       <p className={pageStyles.muted}>A new voice, model or price counts from the next call.</p>
       <TextField
         label="Model"
-        onChange={(model) => {
-          edit({ model });
+        placeholder="Model ID"
+        required
+        type="text"
+        onChange={(event) => {
+          edit({ model: event.target.value });
         }}
         value={draft.model}
       />
-      <label className={pageStyles.setting}>
+      <label className={pageStyles.field}>
         Voice{' '}
         <select
+          className={pageStyles.select}
           onChange={(event) => {
             edit({ voice: event.target.value });
           }}
@@ -59,39 +64,39 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
           ))}
         </select>
       </label>
-      <label className={pageStyles.setting}>
-        Dollars a minute{' '}
-        <input
-          max="1000"
-          min="0"
-          onChange={(event) => {
-            edit({ dollarsPerMinute: event.target.value });
-          }}
-          step="any"
-          type="number"
-          value={draft.dollarsPerMinute}
-        />
-      </label>
+      <TextField
+        label="Dollars a minute"
+        placeholder="0.05"
+        max="1000"
+        min="0"
+        onChange={(event) => {
+          edit({ dollarsPerMinute: event.target.value });
+        }}
+        step="any"
+        type="number"
+        value={draft.dollarsPerMinute}
+      />
       <p className={pageStyles.muted}>
         Another model clears the price. The cost of a call is unknown until you set one.
       </p>
-      <label className={pageStyles.setting}>
-        Seconds a ring waits{' '}
-        <input
-          max="120"
-          min="10"
-          onChange={(event) => {
-            edit({ ringSeconds: event.target.value });
-          }}
-          required
-          type="number"
-          value={draft.ringSeconds}
-        />
-      </label>
+      <TextField
+        label="Seconds a ring waits"
+        hint="Choose between 10 and 120 seconds."
+        max="120"
+        min="10"
+        onChange={(event) => {
+          edit({ ringSeconds: event.target.value });
+        }}
+        required
+        type="number"
+        value={draft.ringSeconds}
+      />
       <TextField
         label="What the call says after a dropped connection"
-        onChange={(reconnectLine) => {
-          edit({ reconnectLine });
+        required
+        type="text"
+        onChange={(event) => {
+          edit({ reconnectLine: event.target.value });
         }}
         value={draft.reconnectLine}
       />
@@ -109,27 +114,5 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
         <p role="alert">{describePressError('The settings did not change.', change.error)}</p>
       ) : null}
     </form>
-  );
-}
-
-interface TextFieldProps {
-  readonly label: string;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-}
-
-function TextField(props: TextFieldProps): ReactNode {
-  return (
-    <label className={pageStyles.setting}>
-      {props.label}{' '}
-      <input
-        onChange={(event) => {
-          props.onChange(event.target.value);
-        }}
-        required
-        type="text"
-        value={props.value}
-      />
-    </label>
   );
 }

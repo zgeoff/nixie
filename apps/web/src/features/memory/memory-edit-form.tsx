@@ -7,6 +7,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -144,6 +145,7 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
         What nixie remembers
         <textarea
           className={fieldStyles}
+          placeholder="Sow the basil indoors in early spring."
           data-words
           onChange={(event) => {
             setDraft({ ...draft, text: event.target.value });
@@ -161,24 +163,22 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
           <del className={oldWordsStyles}>{item.text === draft.text ? null : item.text}</del>
         </div>
       </div>
-      <label className={field}>
-        In one line
-        <input
-          onChange={(event) => {
-            setDraft({ ...draft, gist: cutText(event.target, MAX_GIST_LENGTH) });
-          }}
-          value={draft.gist}
-        />
-      </label>
-      <label className={field}>
-        Topic
-        <input
-          onChange={(event) => {
-            setDraft({ ...draft, topic: cutText(event.target, MAX_TOPIC_LENGTH) });
-          }}
-          value={draft.topic}
-        />
-      </label>
+      <TextField
+        label="In one line"
+        placeholder="When to sow basil"
+        onChange={(event) => {
+          setDraft({ ...draft, gist: cutText(event.target, MAX_GIST_LENGTH) });
+        }}
+        value={draft.gist}
+      />
+      <TextField
+        label="Topic"
+        placeholder="Garden/Herbs"
+        onChange={(event) => {
+          setDraft({ ...draft, topic: cutText(event.target, MAX_TOPIC_LENGTH) });
+        }}
+        value={draft.topic}
+      />
       <label className={field}>
         Phrases that bring it up, one on each line
         <textarea
@@ -186,19 +186,18 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
             setDraft({ ...draft, triggers: event.target.value });
           }}
           rows={2}
+          placeholder={'planting herbs\nstarting seeds'}
           value={draft.triggers}
         />
       </label>
-      <label className={field}>
-        True until (leave it empty for no end)
-        <input
-          onChange={(event) => {
-            setDraft({ ...draft, until: event.target.value });
-          }}
-          type="datetime-local"
-          value={draft.until}
-        />
-      </label>
+      <TextField
+        label="True until (leave it empty for no end)"
+        onChange={(event) => {
+          setDraft({ ...draft, until: event.target.value });
+        }}
+        type="datetime-local"
+        value={draft.until}
+      />
       {isStale ? (
         <p role="status">
           This item changed since you began, so nixie won't save over it.{' '}

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildEmptyModelDraft } from './build-empty-model-draft.ts';
@@ -52,26 +54,28 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
         saving.mutate({ provider: provider.id, id, model: parsed.model });
       }}
     >
-      <label className={fieldStyles.label}>
-        ID, as the provider writes it
-        <input
-          className={fieldStyles.field}
+      <h3 className={pageStyles.subheading}>Add a model to {provider.name}</h3>
+      <div className={fieldStyles.pair}>
+        <TextField
+          label="ID, as the provider writes it"
+          placeholder="example-2"
+          {...(isTaken
+            ? {
+                error: `nixie already lists ${id} for ${provider.name}, so there is nothing to add.`,
+              }
+            : {})}
+          spellCheck={false}
+          autoCapitalize="none"
           onChange={(event) => {
             setTypedID(event.target.value);
           }}
           type="text"
           value={typedID}
         />
-      </label>
-      {isTaken ? (
-        <p role="alert">
-          nixie already lists {id} for {provider.name}, so there is nothing to add.
-        </p>
-      ) : null}
-      <label className={fieldStyles.label}>
-        Context window, in tokens
-        <input
-          className={fieldStyles.field}
+
+        <TextField
+          label="Context window, in tokens"
+          placeholder="128000"
           inputMode="numeric"
           onChange={(event) => {
             update({ contextWindow: event.target.value });
@@ -79,9 +83,9 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
           type="text"
           value={draft.contextWindow}
         />
-      </label>
+      </div>
       <fieldset className={pageStyles.actions}>
-        <legend>Efforts it takes</legend>
+        <legend>Supported effort levels</legend>
         {EFFORTS.map((effort) => (
           <label className={pageStyles.check} key={effort}>
             <input
@@ -102,10 +106,10 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
           </label>
         ))}
       </fieldset>
-      <label className={fieldStyles.label}>
+      <label className={pageStyles.field}>
         Usual effort
         <select
-          className={fieldStyles.field}
+          className={pageStyles.select}
           onChange={(event) => {
             update({
               usual: EFFORTS.find((effort) => effort === event.target.value) ?? draft.usual,
@@ -128,24 +132,21 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
         rates={draft.rates}
       />
       <p className={pageStyles.muted}>
-        Leave it all empty when you don’t know it. What the model costs then shows as unknown. An
-        empty cache price counts as the input price, though some providers ask more for a write.
+        Leave prices blank if you don’t know them. If you enter prices, nixie uses the input price
+        for any blank cache rates.
       </p>
-      <details>
-        <summary className={pageStyles.muted}>Long prompts, pictures and tools</summary>
+      <Disclosure label="Long prompts, pictures and tools">
         <div className={pageStyles.stack}>
-          <label className={fieldStyles.label}>
-            A prompt is long above this many tokens
-            <input
-              className={fieldStyles.field}
-              inputMode="numeric"
-              onChange={(event) => {
-                update({ overTokens: event.target.value });
-              }}
-              type="text"
-              value={draft.overTokens}
-            />
-          </label>
+          <TextField
+            label="A prompt is long above this many tokens"
+            placeholder="100000"
+            inputMode="numeric"
+            onChange={(event) => {
+              update({ overTokens: event.target.value });
+            }}
+            type="text"
+            value={draft.overTokens}
+          />
           <RateFields
             legend="Price of a request with a long prompt"
             onChange={(longRates) => {
@@ -153,10 +154,10 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
             }}
             rates={draft.longRates}
           />
-          <label className={fieldStyles.label}>
+          <label className={pageStyles.field}>
             Pictures
             <select
-              className={fieldStyles.field}
+              className={pageStyles.select}
               onChange={(event) => {
                 const value = event.target.value;
 
@@ -170,31 +171,27 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
             </select>
           </label>
           {draft.pictures === 'some' ? (
-            <div className={pageStyles.actions}>
-              <label className={fieldStyles.label}>
-                Most pictures in one request
-                <input
-                  className={fieldStyles.field}
-                  inputMode="numeric"
-                  onChange={(event) => {
-                    update({ pictureCount: event.target.value });
-                  }}
-                  type="text"
-                  value={draft.pictureCount}
-                />
-              </label>
-              <label className={fieldStyles.label}>
-                Most MiB of pictures in one request
-                <input
-                  className={fieldStyles.field}
-                  inputMode="decimal"
-                  onChange={(event) => {
-                    update({ pictureMebibytes: event.target.value });
-                  }}
-                  type="text"
-                  value={draft.pictureMebibytes}
-                />
-              </label>
+            <div className={fieldStyles.pair}>
+              <TextField
+                label="Most pictures in one request"
+                placeholder="4"
+                inputMode="numeric"
+                onChange={(event) => {
+                  update({ pictureCount: event.target.value });
+                }}
+                type="text"
+                value={draft.pictureCount}
+              />
+              <TextField
+                label="Most MiB of pictures in one request"
+                placeholder="8"
+                inputMode="decimal"
+                onChange={(event) => {
+                  update({ pictureMebibytes: event.target.value });
+                }}
+                type="text"
+                value={draft.pictureMebibytes}
+              />
             </div>
           ) : null}
           <label className={pageStyles.check}>
@@ -208,7 +205,7 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
             It can load a tool in the middle of a conversation
           </label>
         </div>
-      </details>
+      </Disclosure>
       {issue === null ? null : <p role="alert">{issue}</p>}
       <div className={pageStyles.actions}>
         <button

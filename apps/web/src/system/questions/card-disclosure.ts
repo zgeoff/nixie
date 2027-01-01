@@ -6,5 +6,4 @@ export const cardDisclosure = css({
   flexBasis: '100%',
   marginTop: '1',
   minWidth: '0',
-  '& > summary': { cursor: 'pointer', fontWeight: 'medium', minHeight: '11', paddingTop: '3' },
 });

@@ -3,6 +3,7 @@ import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { WordDiff } from '../../system/text/word-diff.tsx';
@@ -19,8 +20,7 @@ export function MemoryHistory(props: MemoryHistoryProps): ReactNode {
   const entries = collectHistoryEntries(props.item);
 
   return (
-    <details>
-      <summary className={css({ cursor: 'pointer', fontSize: 'sm' })}>History</summary>
+    <Disclosure label="History">
       <ol className={pageStyles.list}>
         {entries.map((entry, index) => (
           <li className={pageStyles.row} key={entries.length - index}>
@@ -38,7 +38,7 @@ export function MemoryHistory(props: MemoryHistoryProps): ReactNode {
           </li>
         ))}
       </ol>
-    </details>
+    </Disclosure>
   );
 }
 

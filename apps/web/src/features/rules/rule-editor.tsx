@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
@@ -115,7 +116,24 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
         zone={props.zone}
       />
       <RuleTester draft={built} names={props.names} rule={opened?.rule ?? null} />
-      {built.kind === 'invalid' ? <p className={pageStyles.muted}>{built.message}</p> : null}
+      {built.kind === 'invalid' ? (
+        <p role="status" className={pageStyles.muted}>
+          {built.message}
+        </p>
+      ) : null}
+      {built.kind === 'built' && built.body.effects === undefined ? (
+        <p
+          className={css({
+            padding: '12px',
+            borderRadius: 'panelField',
+            backgroundColor: 'bg.kept',
+            textStyle: 'noteStrong',
+          })}
+        >
+          You haven’t limited this rule to specific actions. It can apply to any action that meets
+          the other conditions.
+        </p>
+      ) : null}
       {props.blockedBy === null ? null : <p role="alert">{props.blockedBy}</p>}
       <div>
         <Pressable

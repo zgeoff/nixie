@@ -52,7 +52,11 @@ function setupTest(path: string, read: Partial<ModelsRead>) {
 test('it takes you from model choices to first-time setup and back', async () => {
   const ctx = setupTest('/models', {});
 
-  const setup = await ctx.page.findByRole('link', { name: 'connect a provider' });
+  await ctx.page.findByText(
+    'Open Model providers to connect one, then choose a model for your conversation.',
+  );
+
+  const setup = ctx.page.getByRole('link', { name: 'Model providers' });
 
   expect(ctx.page.queryByRole('button', { name: 'Connect' })).toBeNull();
 
@@ -728,4 +732,39 @@ test('it offers no form for a model at a provider that this release lacks', asyn
   await ctx.page.findByRole('listitem', { name: 'The orchard' });
 
   expect(ctx.page.queryByText('Add a model')).toBeNull();
+});
+
+test('it filters a provider’s prices by model ID and keeps the add form within reach', async () => {
+  const ctx = setupTest('/model-providers', {
+    providers: [
+      buildMockProvider({
+        models: [
+          buildMockModel(),
+          buildMockModel({ id: 'plum-2', name: 'Purple fruit', prices: null }),
+        ],
+      }),
+    ],
+  });
+
+  const prices = await ctx.page.findByText('Models and prices');
+
+  await ctx.user.click(prices);
+
+  const filter = ctx.page.getByRole('searchbox', { name: 'Find a model at The orchard' });
+
+  await ctx.user.type(filter, 'PLUM');
+
+  expect(ctx.page.getByText('Purple fruit')).toBeVisible();
+  expect(ctx.page.queryByText('Pear 1')).toBeNull();
+  expect(ctx.page.getByText('Unknown')).toBeVisible();
+
+  await ctx.user.type(filter, 'x');
+
+  expect(ctx.page.getByText('No matching models.')).toBeVisible();
+  expect(ctx.page.getByRole('button', { name: 'Add a model to The orchard' })).toBeVisible();
+
+  await ctx.user.clear(filter);
+
+  expect(ctx.page.getByText('$2')).toBeVisible();
+  expect(ctx.page.getByText('$10')).toBeVisible();
 });

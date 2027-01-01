@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallLog } from './session/create-call-log.ts';
 
@@ -9,8 +10,7 @@ export interface CallDiagnosticsProps {
 
 export function CallDiagnostics(props: CallDiagnosticsProps): ReactNode {
   return (
-    <details>
-      <summary>Call diagnostics</summary>
+    <Disclosure label="Call diagnostics">
       <div className={pageStyles.stack}>
         <p className={pageStyles.muted}>
           Save timing and volume levels without audio or transcripts.
@@ -26,6 +26,6 @@ export function CallDiagnostics(props: CallDiagnosticsProps): ReactNode {
           </button>
         </div>
       </div>
-    </details>
+    </Disclosure>
   );
 }

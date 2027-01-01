@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ChoiceFields } from './choice-fields.tsx';
-import { fieldStyles } from './field-styles.ts';
 import { findShownModel } from './find-shown-model.ts';
 import { parseWindow } from './parse-window.ts';
 import type { ModelsRead, ShownChoice } from './types.ts';
@@ -29,7 +29,6 @@ export function RoleForm(props: RoleFormProps): ReactNode {
   const models = props.models;
   const role = props.role;
   const headingID = useId();
-  const windowHintID = useId();
   const current = models[role]?.choice ?? null;
   const waiting = models[role]?.waiting ?? null;
 
@@ -91,26 +90,20 @@ export function RoleForm(props: RoleFormProps): ReactNode {
         providers={models.providers}
       />
       {hasWindow ? (
-        <div className={fieldStyles.group}>
-          <label className={fieldStyles.label}>
-            Most tokens in one request
-            <input
-              aria-describedby={windowHintID}
-              className={fieldStyles.field}
-              inputMode="numeric"
-              onChange={(event) => {
-                setWindowDraft(event.target.value);
-              }}
-              placeholder={String(most)}
-              type="text"
-              value={windowDraft ?? (kept === null ? '' : String(kept))}
-            />
-          </label>
-          <p className={pageStyles.muted} id={windowHintID}>
-            Up to {formatCount(most)}, all that the model can hold. Leave it empty for all of it.
-            With fewer, a summary comes sooner.
-          </p>
-        </div>
+        <TextField
+          hint={`Leave blank to use all ${formatCount(most)} tokens. With fewer, a summary comes sooner.`}
+          label="Most tokens in one request"
+          inputMode="numeric"
+          onChange={(event) => {
+            setWindowDraft(event.target.value);
+          }}
+          placeholder={String(most)}
+          {...(isWindowTyped && tokens === undefined
+            ? { error: `Enter a whole number from 1 to ${formatCount(most)}.` }
+            : {})}
+          type="text"
+          value={windowDraft ?? (kept === null ? '' : String(kept))}
+        />
       ) : null}
       <button
         className={pageStyles.button}

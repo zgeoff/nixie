@@ -85,6 +85,7 @@ export function TextEditor(props: TextEditorProps): ReactNode {
           onChange={(event) => {
             props.onChange({ ...props.draft, text: event.target.value });
           }}
+          placeholder={`Write the new text for ${props.label}`}
           rows={12}
           value={props.draft.text}
         />

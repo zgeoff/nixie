@@ -37,7 +37,21 @@ const panel = css({
 });
 
 const summary = css({
-  alignContent: 'center',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '9px',
+  listStyle: 'none',
+  '&::-webkit-details-marker': { display: 'none' },
+  _after: {
+    content: '""',
+    width: '8px',
+    height: '8px',
+    borderInlineEndWidth: '2px',
+    borderBottomWidth: '2px',
+    borderColor: 'currentColor',
+    transform: 'translateY(-2px) rotate(45deg)',
+  },
+  backgroundColor: 'surface',
   borderRadius: 'full',
   color: 'text',
   cursor: 'pointer',
@@ -46,7 +60,10 @@ const summary = css({
   paddingBlock: '2',
   paddingInline: '3',
   _hover: { backgroundColor: 'bg.slip' },
-  'details[open] > &': { backgroundColor: 'bg.slip' },
+  'details[open] > &': {
+    backgroundColor: 'bg.slip',
+    _after: { transform: 'translateY(2px) rotate(225deg)' },
+  },
   whiteSpace: 'nowrap',
 });
 

@@ -14,6 +14,7 @@ export function NoteField(props: NoteFieldProps): ReactNode {
     <label className={box}>
       Note (optional)
       <textarea
+        placeholder="Tell nixie why or what to change"
         maxLength={500}
         onChange={(event) => {
           props.onNote(event.target.value);

@@ -1,6 +1,7 @@
 import type { InputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { entryForm } from './entry-form.ts';
@@ -32,19 +33,37 @@ export function AddEntryForm(props: AddEntryFormProps): ReactNode {
       }}
       ref={form}
     >
-      <label className={pageStyles.field}>
-        Label <input autoComplete="off" name="label" required />
-      </label>
-      <label className={pageStyles.field}>
-        Site, such as https://forum.example.org{' '}
-        <input autoComplete="off" inputMode="url" name="site" required />
-      </label>
-      <label className={pageStyles.field}>
-        Username <input autoComplete="off" name="username" />
-      </label>
-      <label className={pageStyles.field}>
-        Password <input autoComplete="new-password" name="password" required type="password" />
-      </label>
+      <TextField
+        label="Label"
+        placeholder="Garden forum"
+        autoComplete="off"
+        name="label"
+        required
+      />
+      <TextField
+        label="Site, such as https://forum.example.org"
+        placeholder="https://forum.example.org"
+        autoComplete="off"
+        inputMode="url"
+        name="site"
+        required
+        spellCheck={false}
+        autoCapitalize="none"
+      />
+      <TextField
+        label="Username"
+        placeholder="name@example.org"
+        hint="Leave empty if the account has no username."
+        autoComplete="off"
+        name="username"
+      />
+      <TextField
+        label="Password"
+        autoComplete="new-password"
+        name="password"
+        required
+        type="password"
+      />
       <GroupField groups={props.groups} label="Group" />
       <label className={pageStyles.check}>
         <input name="assistant-made" type="checkbox" /> The assistant made this account

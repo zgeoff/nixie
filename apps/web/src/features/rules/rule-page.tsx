@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -64,7 +65,7 @@ export function RulePage(props: RulePageProps): ReactNode {
   if (forgotten !== null) {
     return (
       <main className={pageStyles.page}>
-        <RulesLink />
+        <BackLink to="/rules" label="Rules" />
         <p role="status">The rule is forgotten.</p>
         <AfterForgetLines />
       </main>
@@ -73,7 +74,7 @@ export function RulePage(props: RulePageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <RulesLink />
+      <BackLink to="/rules" label="Rules" />
       {listed.isPending ? <p className={pageStyles.muted}>Loading the rule…</p> : null}
       {listed.isError ? (
         <p role="alert">The rule did not load. {describeRequestError(listed.error)}</p>
@@ -104,21 +105,21 @@ export function RulePage(props: RulePageProps): ReactNode {
   );
 }
 
-function RulesLink(): ReactNode {
-  return (
-    <Link className={pageStyles.link} to="/rules">
-      Rules
-    </Link>
-  );
-}
-
 interface RuleViewProps {
   readonly rule: ListedRule;
   readonly nowMs: number;
   readonly onForgotten: () => void;
 }
 
-const code = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });
+const code = css({
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+  padding: '14px',
+  backgroundColor: 'bg.slip',
+  borderRadius: 'panelField',
+});
 
 function RuleView(props: RuleViewProps): ReactNode {
   const rule = props.rule;
@@ -139,10 +140,9 @@ function RuleView(props: RuleViewProps): ReactNode {
       )}
       <RuleFacts nowMs={props.nowMs} rule={rule} />
       {rule.body === null ? null : (
-        <details>
-          <summary className={css({ cursor: 'pointer', fontSize: 'sm' })}>Show it as JSON</summary>
+        <Disclosure label="Show it as JSON">
           <pre className={code}>{JSON.stringify(rule.body, null, 2)}</pre>
-        </details>
+        </Disclosure>
       )}
       <RuleStateControls onForgotten={props.onForgotten} rule={rule} />
     </article>

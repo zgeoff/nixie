@@ -51,7 +51,7 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
         })}
       >
         <h1 className={pageStyles.heading}>Notebook</h1>
-        <Link className={pageStyles.link} to="/notebook/check">
+        <Link className={pageStyles.sectionLink} to="/notebook/check">
           Check
         </Link>
       </div>

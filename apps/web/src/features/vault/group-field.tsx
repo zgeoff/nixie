@@ -12,7 +12,7 @@ export function GroupField(props: GroupFieldProps): ReactNode {
   return (
     <label className={pageStyles.field}>
       {props.label}{' '}
-      <select name="group">
+      <select className={pageStyles.select} name="group">
         <option value="">The default group</option>
         {props.groups.map((group) => (
           <option key={group.groupID} value={group.groupID}>

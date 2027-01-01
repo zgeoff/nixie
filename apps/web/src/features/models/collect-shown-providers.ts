@@ -1,13 +1,13 @@
 import type { ShownProvider } from './types.ts';
 
-// The providers in the page's order: first each that needs the user, then the rest as nixie lists
-// them.
+// Show broken connections first, then the providers in use.
 export function collectShownProviders(
   providers: readonly ShownProvider[],
 ): readonly ShownProvider[] {
   return [
     ...providers.filter((provider) => isBroken(provider)),
-    ...providers.filter((provider) => !isBroken(provider)),
+    ...providers.filter((provider) => provider.state === 'connected'),
+    ...providers.filter((provider) => provider.state === 'not-connected'),
   ];
 }
 

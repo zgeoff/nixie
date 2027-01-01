@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ResetControl } from './reset-control.tsx';
@@ -27,8 +27,6 @@ export interface TextSectionProps {
   readonly onSaved: (version: number) => void;
 }
 
-const summary = css({ cursor: 'pointer', fontSize: 'sm' });
-
 // One text as it is in force, with an editor. For one of yours, it marks what differs from the
 // built-in text and offers a reset.
 export function TextSection(props: TextSectionProps): ReactNode {
@@ -50,14 +48,13 @@ export function TextSection(props: TextSectionProps): ReactNode {
         <pre className={textBox}>{shown}</pre>
       )}
       {text.yours === null || text.builtIn === null ? null : (
-        <details>
-          <summary className={summary}>What differs from the built-in text</summary>
+        <Disclosure label="What differs from the built-in text">
           <TextDifference
             after={text.yours}
             before={text.builtIn}
             label={`What you changed in ${props.name}`}
           />
-        </details>
+        </Disclosure>
       )}
       {props.draft === null ? (
         <div className={pageStyles.actions}>

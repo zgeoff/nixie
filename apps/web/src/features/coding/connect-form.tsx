@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { describeWrongTargets } from './describe-wrong-targets.ts';
@@ -24,11 +25,31 @@ interface Draft {
 }
 
 const FIELDS = [
-  { name: 'url', label: 'Address', isNeeded: true },
-  { name: 'principal', label: 'The name nixie signs in with', isNeeded: true },
-  { name: 'targets', label: 'Machines, the usual one first', isNeeded: true },
-  { name: 'agent', label: 'The usual coding agent, if not the service’s own', isNeeded: false },
-  { name: 'within', label: 'Private range, if the service is in one', isNeeded: false },
+  { name: 'url', placeholder: 'https://coding.example.org', label: 'Address', isNeeded: true },
+  {
+    name: 'principal',
+    placeholder: 'nixie',
+    label: 'The name nixie signs in with',
+    isNeeded: true,
+  },
+  {
+    name: 'targets',
+    placeholder: 'laptop, desktop',
+    label: 'Machines, the usual one first',
+    isNeeded: true,
+  },
+  {
+    name: 'agent',
+    placeholder: 'Use the service default',
+    label: 'The usual coding agent, if not the service’s own',
+    isNeeded: false,
+  },
+  {
+    name: 'within',
+    placeholder: '192.168.1.0/24',
+    label: 'Private range, if the service is in one',
+    isNeeded: false,
+  },
 ] as const;
 
 // Takes the service's address, a pasted key and the machines nixie may use. The page drops the key
@@ -86,28 +107,30 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         });
       }}
     >
-      <label className={pageStyles.setting}>
-        Key
-        <input
-          autoComplete="off"
-          onChange={(event) => {
-            connect.setSecret(event.target.value);
-          }}
-          type="password"
-          value={connect.secret}
-        />
-      </label>
+      <TextField
+        label="Key"
+        placeholder="Paste the service key"
+        autoComplete="off"
+        onChange={(event) => {
+          connect.setSecret(event.target.value);
+        }}
+        type="password"
+        value={connect.secret}
+      />
       {FIELDS.map((field) => (
-        <label className={pageStyles.setting} key={field.name}>
-          {field.label}
-          <input
-            onChange={(event) => {
-              setDraft({ ...draft, [field.name]: event.target.value });
-            }}
-            required={field.isNeeded}
-            value={draft[field.name]}
-          />
-        </label>
+        <TextField
+          key={field.name}
+          label={field.label}
+          onChange={(event) => {
+            setDraft({ ...draft, [field.name]: event.target.value });
+          }}
+          placeholder={field.placeholder}
+          autoCapitalize="none"
+          spellCheck={false}
+          hint={field.name === 'targets' ? 'Separate machine names with commas.' : undefined}
+          required={field.isNeeded}
+          value={draft[field.name]}
+        />
       ))}
       <div>
         <Pressable

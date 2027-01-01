@@ -5,6 +5,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
@@ -75,34 +76,32 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
     >
       <p>{words.asks}</p>
       {shown.map((one) => (
-        <label className={pageStyles.setting} key={one.name}>
-          {one.label}
-          <input
-            autoCapitalize="none"
-            autoComplete="off"
-            onChange={(event) => {
-              setDraft({ ...draft, [one.name]: event.target.value });
-            }}
-            placeholder={one.placeholder}
-            spellCheck={false}
-            type={one.type}
-            value={draft[one.name]}
-          />
-        </label>
-      ))}
-      <label className={pageStyles.setting}>
-        API key secret
-        <input
+        <TextField
+          key={one.name}
+          label={one.label}
           autoCapitalize="none"
           autoComplete="off"
           onChange={(event) => {
-            connect.setSecret(event.target.value);
+            setDraft({ ...draft, [one.name]: event.target.value });
           }}
+          placeholder={one.placeholder}
           spellCheck={false}
-          type="password"
-          value={connect.secret}
+          type={one.type}
+          value={draft[one.name]}
         />
-      </label>
+      ))}
+      <TextField
+        label="API key secret"
+        placeholder="Paste the API key secret"
+        autoCapitalize="none"
+        autoComplete="off"
+        onChange={(event) => {
+          connect.setSecret(event.target.value);
+        }}
+        spellCheck={false}
+        type="password"
+        value={connect.secret}
+      />
       <div className={pageStyles.actions}>
         <Pressable
           kind="sky"

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -156,6 +157,7 @@ function SetUp(props: SetUpProps): ReactNode {
         <label className={pageStyles.field}>
           Passkey{' '}
           <select
+            className={pageStyles.select}
             onChange={(event) => {
               setChosen(event.target.value);
             }}
@@ -282,15 +284,14 @@ function CopyForm(props: CopyFormProps): ReactNode {
           Use a passkey that does
         </button>
       ) : null}
-      <label className={pageStyles.field}>
-        Recovery code{' '}
-        <input
-          autoCapitalize="characters"
-          autoComplete="off"
-          name="recovery-code"
-          spellCheck={false}
-        />
-      </label>
+      <TextField
+        label="Recovery code"
+        placeholder="Paste your recovery code"
+        autoCapitalize="characters"
+        autoComplete="off"
+        name="recovery-code"
+        spellCheck={false}
+      />
       <button className={pageStyles.button} disabled={props.isPending} type="submit">
         Use the recovery code
       </button>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { cardDisclosure } from './card-disclosure.ts';
 import { RuleSentence } from './rule-sentence.tsx';
 
@@ -21,8 +22,11 @@ const permission = css({
 // The rule that would let nixie do this without asking, folded, so approving once stays the near press.
 export function PermissionOffer(props: PermissionOfferProps): ReactNode {
   return (
-    <details aria-label="Remember a permission" className={cardDisclosure}>
-      <summary>Remember a permission</summary>
+    <Disclosure
+      label="Remember a permission"
+      aria-label="Remember a permission"
+      className={cardDisclosure}
+    >
       <p>Saving a permission also approves this request.</p>
       <div className={permission}>
         <p>
@@ -37,6 +41,6 @@ export function PermissionOffer(props: PermissionOfferProps): ReactNode {
           Always allow
         </button>
       </div>
-    </details>
+    </Disclosure>
   );
 }

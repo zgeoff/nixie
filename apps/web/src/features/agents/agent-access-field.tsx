@@ -69,6 +69,7 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
               onChange={(event) => {
                 props.onChange(event.target.value);
               }}
+              placeholder="One per line"
               rows={2}
               value={props.value}
             />

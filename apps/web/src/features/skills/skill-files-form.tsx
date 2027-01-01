@@ -36,6 +36,7 @@ export function SkillFilesForm(props: SkillFilesFormProps): ReactNode {
                 onChange={(event) => {
                   change(index, { path: event.target.value, text: file.text });
                 }}
+                placeholder="references/seasons.md"
                 value={file.path}
               />
             </label>
@@ -45,6 +46,11 @@ export function SkillFilesForm(props: SkillFilesFormProps): ReactNode {
               onChange={(event) => {
                 change(index, { path: file.path, text: event.target.value });
               }}
+              placeholder={
+                file.path === 'SKILL.md'
+                  ? 'Describe when to use this skill and the steps to follow.'
+                  : 'Paste the contents of this file.'
+              }
               rows={file.path === 'SKILL.md' ? 14 : 6}
               value={file.text}
             />

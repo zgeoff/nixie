@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
-import { waitFor } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -114,16 +114,16 @@ test('it offers a copy to a passkey that holds none, by another passkey or by th
 
   await rendered.findByText('2 secrets are locked.');
 
-  const forms = rendered
-    .getAllByRole('form')
-    .map((form) => ({ name: form.getAttribute('aria-label'), text: form.textContent }));
+  expect(rendered.getAllByRole('form')).toHaveLength(1);
 
-  expect(forms).toStrictEqual([
-    {
-      name: 'Let Greenhouse tablet open locked secrets',
-      text: 'Greenhouse tablet opens no locked secret yet.Use a passkey that doesRecovery code Use the recovery code',
-    },
-  ]);
+  const form = within(
+    rendered.getByRole('form', { name: 'Let Greenhouse tablet open locked secrets' }),
+  );
+
+  expect(form.getByText('Greenhouse tablet opens no locked secret yet.')).toBeVisible();
+  expect(form.getByRole('button', { name: 'Use a passkey that does' })).toBeEnabled();
+  expect(form.getByLabelText('Recovery code')).toBeVisible();
+  expect(form.getByRole('button', { name: 'Use the recovery code' })).toBeEnabled();
 });
 
 test('it takes only the recovery code when no passkey holds a copy', async () => {

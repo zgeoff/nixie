@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { pickWriteRefusal } from './pick-write-refusal.ts';
 import { readPickedFiles } from './read-picked-files.ts';
@@ -119,18 +120,15 @@ export function AddSkill(props: AddSkillProps): ReactNode {
           {dotPaths.length === 1 ? 'is' : 'are'} left out.
         </p>
       )}
-      <div className={pageStyles.form}>
-        <label className={pageStyles.field}>
-          Name{' '}
-          <input
-            onChange={(event) => {
-              change();
-              setName(event.target.value);
-            }}
-            value={name}
-          />
-        </label>
-      </div>
+      <TextField
+        label="Name"
+        placeholder="planting-calendar"
+        onChange={(event) => {
+          change();
+          setName(event.target.value);
+        }}
+        value={name}
+      />
       <SkillFilesForm
         files={files}
         onChange={(changed) => {

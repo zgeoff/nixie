@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -78,8 +79,7 @@ export function PromptPreview(props: PromptPreviewProps): ReactNode {
             <pre aria-label="Full system prompt" className={textBox}>
               {preview.system}
             </pre>
-            <details>
-              <summary>Prompt sources</summary>
+            <Disclosure label="Prompt sources">
               <ol className={pageStyles.list}>
                 {preview.parts.map((part, position) => (
                   <li className={pageStyles.row} key={`${part.id}:${position}`}>
@@ -96,9 +96,8 @@ export function PromptPreview(props: PromptPreviewProps): ReactNode {
                   </li>
                 ))}
               </ol>
-            </details>
-            <details>
-              <summary>Available tools ({preview.tools.length})</summary>
+            </Disclosure>
+            <Disclosure label={`Available tools (${preview.tools.length})`}>
               <ul className={pageStyles.list}>
                 {preview.tools.map((tool) => (
                   <li className={pageStyles.row} key={tool.name}>
@@ -107,7 +106,7 @@ export function PromptPreview(props: PromptPreviewProps): ReactNode {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           </>
         )}
       </section>

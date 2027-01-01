@@ -1,20 +1,15 @@
 import { css } from '../../styled-system/css';
 
-// The look of a single field on the models page.
 export const fieldStyles = {
-  group: css({ display: 'flex', flexDirection: 'column', minWidth: '0', gap: '1.5' }),
-  field: css({
-    minWidth: '0',
-    maxWidth: 'full',
-    minHeight: '11',
-    textOverflow: 'ellipsis',
+  pair: css({
+    display: 'grid',
+    gap: '3',
+    gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 14rem),1fr))',
   }),
-  label: css({
-    alignItems: 'flex-start',
-    display: 'flex',
-    flexDirection: 'column',
-    fontSize: 'sm',
-    gap: '1.5',
-    minWidth: '0',
+  rates: css({
+    display: 'grid',
+    alignItems: 'end',
+    gap: '3',
+    gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 8rem),1fr))',
   }),
 };

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NAME_LIMIT } from './constants.ts';
 
@@ -32,8 +33,8 @@ export function PlaceNameForm(props: PlaceNameFormProps): ReactNode {
         }
       }}
     >
-      <input
-        aria-label="Name"
+      <TextField
+        label="Name"
         autoComplete="off"
         maxLength={NAME_LIMIT}
         onChange={(event) => {

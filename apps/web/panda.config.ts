@@ -62,6 +62,33 @@ export default defineConfig({
       paddingBlock: '2',
       paddingInline: '3',
     },
+    'input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=search]), textarea, select':
+      {
+        minHeight: '44px',
+        borderWidth: '1.5px',
+        _focusVisible: {
+          outline: '3px solid',
+          outlineColor: 'bright.sky',
+          outlineOffset: '2px',
+          borderColor: 'border.focus',
+        },
+        '&[aria-invalid=true]': {
+          borderColor: 'bright.pink',
+          boxShadow: 'inset 0 0 0 1px {colors.bright.pink}',
+        },
+      },
+    'select:not([multiple], [size])': {
+      appearance: 'none',
+      paddingInlineEnd: '35px',
+      paddingBlock: '8px',
+      textOverflow: 'ellipsis',
+      backgroundImage:
+        'linear-gradient(45deg, transparent 45%, currentColor 45%, currentColor 72%, transparent 72%), linear-gradient(135deg, transparent 28%, currentColor 28%, currentColor 55%, transparent 55%)',
+      backgroundSize: '7px 8px, 7px 8px',
+      backgroundPosition: 'right 19px center, right 13px center',
+      backgroundRepeat: 'no-repeat',
+      '@media (forced-colors: active)': { appearance: 'auto', backgroundImage: 'none' },
+    },
     'input[type=file]': { maxWidth: '100%', minWidth: '0', color: 'text.muted', fontSize: 'sm' },
     'input[type=file]::file-selector-button': {
       border: '1px solid',

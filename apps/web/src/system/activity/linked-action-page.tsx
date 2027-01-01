@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useActors } from '../actors/use-actors.ts';
+import { BackLink } from '../design/back-link/back-link.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -51,9 +51,7 @@ export function LinkedActionPage(props: LinkedActionPageProps): ReactNode {
           <ActionRow actors={actors} isOpenAtFirst key={record.id} record={record} />
         </ol>
       )}
-      <Link className={pageStyles.link} to="/activity">
-        Show everything nixie did
-      </Link>
+      <BackLink to="/activity" label="Show everything nixie did" />
     </main>
   );
 }

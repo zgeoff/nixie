@@ -4,6 +4,7 @@ import { Fragment, createElement, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { readPasskeyNotes } from '../../system/passkeys/read-passkey-notes.ts';
@@ -93,26 +94,29 @@ export function PasskeyAddForm(props: PasskeyAddFormProps): ReactNode {
           });
         }}
       >
-        <label className={pageStyles.field}>
-          Name (optional)
-          <input
-            maxLength={64}
-            onChange={(event) => {
-              setLabel(event.target.value);
-            }}
-            value={label}
-          />
-        </label>
-        <label className={pageStyles.field}>
-          Code from nixie enrol-code
-          <input
-            autoComplete="off"
-            onChange={(event) => {
-              setCode(event.target.value);
-            }}
-            value={code}
-          />
-        </label>
+        <TextField
+          label="Name (optional)"
+          placeholder="My laptop"
+          maxLength={64}
+          onChange={(event) => {
+            setLabel(event.target.value);
+          }}
+          value={label}
+        />
+        <TextField
+          label="Code from nixie enrol-code"
+          placeholder="Paste the enrolment code"
+          hint={
+            props.hasLivePasskey ? 'Leave blank to approve with an existing passkey.' : undefined
+          }
+          autoComplete="off"
+          onChange={(event) => {
+            setCode(event.target.value);
+          }}
+          value={code}
+          spellCheck={false}
+          autoCapitalize="none"
+        />
         <Pressable
           kind="sky"
           size="medium"

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -41,6 +41,9 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
           type="button"
         />
       </div>
+      <p className={pageStyles.muted}>
+        A mandate lets nixie act under a set of temporary permissions. You can end it early.
+      </p>
       {isOpen && zone !== null ? (
         <MandateForm
           onStarted={(mandate) => {
@@ -66,10 +69,7 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
         </p>
       )}
       {others.length === 0 ? null : (
-        <details>
-          <summary className={css({ cursor: 'pointer', fontSize: 'sm' })}>
-            Other mandates ({others.length})
-          </summary>
+        <Disclosure label={`Other mandates (${String(others.length)})`}>
           <ul aria-label="Other mandates" className={pageStyles.list}>
             {others.map((view, index) => (
               <MandateRow
@@ -78,7 +78,7 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
               />
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
     </section>
   );

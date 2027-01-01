@@ -5,6 +5,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -61,26 +62,24 @@ export function RuleStateControls(props: RuleStateControlsProps): ReactNode {
   return (
     <>
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          label={isRetired ? 'Restore' : 'Retire'}
+          kind="plain"
+          size="medium"
           disabled={change.isPending || isCatchingUp}
           onClick={() => {
             change.mutate(next);
           }}
-          type="button"
-        >
-          {isRetired ? 'Restore' : 'Retire'}
-        </button>
-        <button
-          className={pageStyles.button}
+        />
+        <Pressable
+          label="Forget"
+          kind="plain"
+          size="medium"
           disabled={change.isPending || isCatchingUp}
           onClick={() => {
             setForgetting(true);
           }}
-          type="button"
-        >
-          Forget
-        </button>
+        />
       </div>
       <PressWait press={press} />
       {change.isError ? <p role="alert">{describeChangeError(lead, change.error)}</p> : null}
