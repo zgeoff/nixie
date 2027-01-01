@@ -25,7 +25,9 @@ async function setupTest() {
           new Promise<boolean>((resolve) => {
             const socket = connect({ host: '127.0.0.1', port });
 
-            socket.once('error', () => resolve(true));
+            socket.once('error', () => {
+              resolve(true);
+            });
 
             socket.once('connect', () => {
               socket.destroy();

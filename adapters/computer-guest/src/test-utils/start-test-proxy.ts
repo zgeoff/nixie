@@ -88,7 +88,10 @@ export async function startTestProxy(
 
   const server = createServer((socket) => {
     sockets.add(socket);
-    socket.once('close', () => sockets.delete(socket));
+
+    socket.once('close', () => {
+      sockets.delete(socket);
+    });
 
     const chunks: Buffer[] = [];
 
