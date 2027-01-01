@@ -736,6 +736,11 @@ test('it takes your call once you save the key, writes the note that you ask for
   await ctx.clickButton('Hang up');
   await ctx.waitForText('You hung up.');
 
+  // The report in the thread leads to the words of the call, also after a reload.
+  await ctx.waitForSelector('main ol[aria-label="Conversation"] a[href^="/call-transcript/"]');
+  await ctx.view.evaluate('location.reload()');
+  await ctx.openPageLink('Transcript');
+
   const words = await ctx.waitForText('Note the two beds.');
 
   await ctx.openPage('Notebook');
