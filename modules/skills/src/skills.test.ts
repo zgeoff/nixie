@@ -501,6 +501,180 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
   });
 });
 
+test.each([
+  ['a copy of the whole read', 'copy'],
+  ['a read inside an array in a wrapper', 'wrapped'],
+  ['a read inside a wrapper named skill', 'skillWrapper'],
+  ['the exact text', 'exactText'],
+] as const)('it credits returned skill instructions from %s', async (_name, returnShape) => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'kiln',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: kiln\ndescription: Records a firing.\n---\nMeasure each shelf.\n',
+      },
+    ],
+  });
+
+  await ctx.owner.act('skills.write', {
+    name: 'glaze',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: glaze\ndescription: Dips a pot.\n---\nStir before dipping.\n',
+      },
+    ],
+  });
+
+  const listed = await ctx.owner.act('skills.list', {});
+
+  const skill = listed.skills.find((item) => item.name === 'kiln');
+
+  invariant(
+    typeof skill?.skillID === 'string' && skill.number !== null,
+    'the stored skill has an ID and version',
+  );
+
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'kiln' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the instructions were read');
+
+  const returned = {
+    copy: structuredClone(read.value),
+    wrapped: { results: [read.value] },
+    skillWrapper: { kind: 'skill', results: [read.value] },
+    exactText: read.value.text,
+  }[returnShape];
+
+  expect(ctx.readSkills().listShownItems('skills.read', read.value, returned)).toStrictEqual([
+    `skills:${skill.skillID}@${skill.number}`,
+  ]);
+});
+
+test.each([
+  ['a discarded read', 'discarded', 'skills.read'],
+  ['shortened text', 'shortened', 'skills.read'],
+  ['another skill', 'otherSkill', 'skills.read'],
+  ['another version', 'otherVersion', 'skills.read'],
+  ['another operation', 'wholeRead', 'skills.list'],
+] as const)(
+  'it gives no credit for returned skill instructions from %s',
+  async (_name, returnShape, operation) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('skills.write', {
+      name: 'kiln',
+      files: [
+        {
+          path: 'SKILL.md',
+          text: '---\nname: kiln\ndescription: Records a firing.\n---\nMeasure each shelf.\n',
+        },
+      ],
+    });
+
+    const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'kiln' });
+
+    invariant(read.kind === 'done' && read.value.kind === 'skill', 'the instructions were read');
+
+    const returned = {
+      discarded: null,
+      shortened: { ...read.value, text: 'Measure' },
+      otherSkill: { ...read.value, skill: 'glaze' },
+      otherVersion: { ...read.value, version: 'older' },
+      wholeRead: read.value,
+    }[returnShape];
+
+    expect(ctx.readSkills().listShownItems(operation, read.value, returned)).toStrictEqual([]);
+  },
+);
+
+test('it gives no credit for returned skill instructions from a file with the same text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'kiln',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: kiln\ndescription: Records a firing.\n---\nMeasure each shelf.\n',
+      },
+      { path: 'shelves.md', text: 'Measure each shelf.\n' },
+    ],
+  });
+
+  const read = await ctx.assistantIn('conversation').act('skills.read', {
+    name: 'kiln',
+    path: 'shelves.md',
+  });
+
+  invariant(read.kind === 'done' && read.value.kind === 'file', 'the file was read');
+
+  expect(ctx.readSkills().listShownItems('skills.read', read.value, read.value.text)).toStrictEqual(
+    [],
+  );
+});
+
+test('it gives no credit for returned skill instructions from a missing skill', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'kiln',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: kiln\ndescription: Records a firing.\n---\nMeasure each shelf.\n',
+      },
+    ],
+  });
+
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'glaze' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'not-listed', 'the skill was missing');
+
+  expect(ctx.readSkills().listShownItems('skills.read', read.value)).toStrictEqual([]);
+});
+
+test('it gives no credit for returned skill instructions once the skill has been edited', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'kiln',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: kiln\ndescription: Records a firing.\n---\nMeasure each shelf.\n',
+      },
+    ],
+  });
+
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'kiln' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the instructions were read');
+
+  const edited = await ctx.owner.attempt('skills.write', {
+    name: 'kiln',
+    version: read.value.version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: kiln\ndescription: Records a firing.\n---\nLet the shelves cool.\n',
+      },
+    ],
+  });
+
+  invariant(
+    edited.kind === 'done' && edited.value.version !== read.value.version,
+    'the owner edited the instructions',
+  );
+
+  expect(ctx.readSkills().listShownItems('skills.read', read.value, read.value.text)).toStrictEqual(
+    [],
+  );
+});
+
 test("it lets a covered call run once the model holds the gate's own showing of the skill", async () => {
   const ctx = await setupTest();
 

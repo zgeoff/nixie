@@ -1,6 +1,28 @@
 import { expect, test } from 'bun:test';
 import { startNotebookTestHost } from '../../test-utils/start-notebook-test-host.ts';
 
+test('it lists the note tool wording for finding notes again and keeping your own notes', async () => {
+  const ctx = await startNotebookTestHost();
+
+  const write = ctx.assistant().findListing('notebook.write');
+  const privateDescription = expect.stringContaining('sees in a section below the other notes');
+  const privateField = expect.objectContaining({ description: privateDescription });
+
+  const privateInput = expect.objectContaining({
+    properties: expect.objectContaining({ isPrivate: privateField }),
+  });
+
+  expect({
+    writeDescription: write?.description,
+    writeInput: write?.input,
+  }).toStrictEqual({
+    writeDescription: expect.stringContaining(
+      'You see a note only when you open it with notebook_read or find it with notebook_find, so give it a descriptive title and tags',
+    ),
+    writeInput: privateInput,
+  });
+});
+
 test('it writes a note with every field, and gives its ID and version', async () => {
   const ctx = await startNotebookTestHost();
 
