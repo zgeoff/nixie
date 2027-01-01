@@ -1822,6 +1822,8 @@ test('it shows on the open failures page what keeps failing, and that it recover
 
   const failing = await page.waitForText('nixie keeps trying.');
 
+  await page.waitForSelector('main li time[datetime]');
+
   ctx.runtime.refusesDestroys = false;
 
   ctx.clock.advance(10_000);
@@ -1830,7 +1832,7 @@ test('it shows on the open failures page what keeps failing, and that it recover
 
   expect({ failing, isGone: !recovered.includes('sandboxes.clean-up') }).toStrictEqual({
     failing: expect.stringMatching(
-      /sandboxes\.clean-up keeps failing since .+: the sandbox runtime would not destroy 1 sandboxes\. nixie keeps trying\./u,
+      /sandboxes\.clean-up\s+Retrying\s+the sandbox runtime would not destroy 1 sandboxes\s+nixie keeps trying\.\s+Since .+ · 2 failures/u,
     ),
     isGone: true,
   });

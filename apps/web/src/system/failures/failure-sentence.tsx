@@ -1,5 +1,8 @@
 import type { OutputOf } from '@heynixie/contract';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
+import { pageStyles } from '../shell/page-styles.ts';
 import { ShownTime } from '../shell/shown-time.tsx';
 
 export interface FailureSentenceProps {
@@ -8,46 +11,68 @@ export interface FailureSentenceProps {
 
 export function FailureSentence(props: FailureSentenceProps): ReactNode {
   const entry = props.entry;
-  const since = <ShownTime atMs={entry.sinceMs} />;
+  const failure = describeFailure(entry);
 
+  return (
+    <>
+      <div className={pageStyles.rowHeader}>
+        <h2 className={pageStyles.subheading}>{entry.send?.operation ?? entry.worker}</h2>
+        <span
+          className={css({
+            backgroundColor: 'bright.yellow',
+            color: 'text.onBright',
+            borderRadius: 'chip',
+            paddingInline: '10px',
+            paddingBlock: '4px',
+            textStyle: 'chip',
+          })}
+        >
+          {failure.label}
+        </span>
+      </div>
+      <p>{entry.reason}</p>
+      <p>{failure.detail}</p>
+      <div className={pageStyles.rowHeader}>
+        <p className={pageStyles.muted}>
+          {entry.times > 1 ? 'Since' : 'At'} <ShownTime atMs={entry.sinceMs} />
+          {entry.times > 1 ? ` · ${entry.times} failures` : null}
+        </p>
+        {entry.send === undefined ? null : (
+          <Link
+            className={pageStyles.sectionLink}
+            to="/activity"
+            search={{ action: entry.send.actionID }}
+          >
+            View action
+          </Link>
+        )}
+      </div>
+    </>
+  );
+}
+
+function describeFailure(entry: FailureSentenceProps['entry']) {
   if (entry.send !== undefined) {
-    return (
-      <p>
-        {entry.send.operation} is waiting to go out since {since}, because nixie could not check
-        your rules: {entry.reason}. nixie keeps trying.
-      </p>
-    );
+    return {
+      label: 'Waiting to send',
+      detail: 'nixie could not check your rules. nixie keeps trying.',
+    };
   }
 
   if (entry.untilRestart === true) {
-    return (
-      <p>
-        {entry.worker} stopped at {since}: {entry.reason}. It misses anything newer until nixie
-        restarts.
-      </p>
-    );
+    return { label: 'Stopped', detail: 'Search misses anything newer until nixie restarts.' };
   }
 
   if (entry.needsRebuild === true) {
-    return (
-      <p>
-        {entry.worker} lacks something nixie could not read at {since}: {entry.reason}. nixie builds
-        it again each time it starts.
-      </p>
-    );
+    return {
+      label: 'Incomplete',
+      detail: 'nixie could not read part of this list. It rebuilds the list each time it starts.',
+    };
   }
 
   if (entry.notRetried === true) {
-    return (
-      <p>
-        {entry.worker} failed at {since}: {entry.reason}. nixie does not try it again.
-      </p>
-    );
+    return { label: 'Failed', detail: 'nixie does not try it again.' };
   }
 
-  return (
-    <p>
-      {entry.worker} keeps failing since {since}: {entry.reason}. nixie keeps trying.
-    </p>
-  );
+  return { label: 'Retrying', detail: 'nixie keeps trying.' };
 }

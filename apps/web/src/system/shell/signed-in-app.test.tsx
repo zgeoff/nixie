@@ -44,9 +44,10 @@ test('it opens the list of what keeps failing from the line on the home page', a
 
   await user.click(link);
 
-  const row = await rendered.findByText(/kernel\.due keeps failing/u);
+  const heading = await rendered.findByRole('heading', { name: 'kernel.due' });
 
-  expect(row).toHaveTextContent('the disk is full. nixie keeps trying.');
+  expect(rendered.queryByRole('link', { name: 'See what fails' })).toBeNull();
+  expect(heading.closest('li')).toHaveTextContent(/the disk is full.*nixie keeps trying\./u);
 });
 
 test('it opens the list of what keeps failing from the activity page', async () => {

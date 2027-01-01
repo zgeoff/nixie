@@ -1,5 +1,6 @@
 import type { OutputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
+import { pageStyles } from '../shell/page-styles.ts';
 import { ShownTime } from '../shell/shown-time.tsx';
 
 export interface RefusedPlaceSentenceProps {
@@ -10,9 +11,12 @@ export function RefusedPlaceSentence(props: RefusedPlaceSentenceProps): ReactNod
   const place = props.place;
 
   return (
-    <p>
-      {place.work} has been kept from {place.origin} since <ShownTime atMs={place.sinceMs} />:{' '}
-      {place.reason}.
-    </p>
+    <>
+      <h3 className={pageStyles.subheading}>{place.origin}</h3>
+      <p>{place.reason}</p>
+      <p className={pageStyles.muted}>
+        {place.work} · Since <ShownTime atMs={place.sinceMs} />
+      </p>
+    </>
   );
 }
