@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.218.1](https://github.com/zgeoff/nixie/compare/v0.218.0...v0.218.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **tests:** respect memory limits and release old fixtures ([#3123](https://github.com/zgeoff/nixie/issues/3123)) ([68cd8c4](https://github.com/zgeoff/nixie/commit/68cd8c421008c6d438c66744d272a720dcd11443))
+* **web:** hide trigger notes in chat and float the work window ([#3122](https://github.com/zgeoff/nixie/issues/3122)) ([eaf8206](https://github.com/zgeoff/nixie/commit/eaf8206022278f56994fe4fa32c0a43c80f5f577))
+* **web:** keep trigger notes in the transcript and float the work window ([eaf8206](https://github.com/zgeoff/nixie/commit/eaf8206022278f56994fe4fa32c0a43c80f5f577))
+
 ## [0.218.0](https://github.com/zgeoff/nixie/compare/v0.217.0...v0.218.0) (2027-01-01)
 
 
