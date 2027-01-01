@@ -173,11 +173,13 @@ interface ContentsSectionProps {
   readonly scriptField?: string | undefined;
 }
 
+const section = css({ display: 'flex', flexDirection: 'column', gap: '2', minWidth: '0' });
 const title = css({ fontWeight: 'semibold' });
+const fieldLabel = css({ color: 'textMuted', marginBottom: '1.5' });
 
 function ContentsSection(props: ContentsSectionProps): ReactNode {
   return (
-    <section aria-label={props.title}>
+    <section aria-label={props.title} className={section}>
       <p className={title}>{props.title}</p>
       {props.contents.kind === 'sentence' ? (
         <p>{props.contents.text}</p>
@@ -187,7 +189,7 @@ function ContentsSection(props: ContentsSectionProps): ReactNode {
             <ScriptText key={part.label} text={part.text} />
           ) : (
             <div key={part.label ?? ''}>
-              {part.label === null ? null : <p className={muted}>{part.label}</p>}
+              {part.label === null ? null : <p className={fieldLabel}>{part.label}</p>}
               {part.text === '' ? <p className={muted}>empty</p> : <ClippedText text={part.text} />}
             </div>
           ),

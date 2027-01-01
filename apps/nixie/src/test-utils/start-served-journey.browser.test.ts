@@ -564,9 +564,17 @@ test('it switches between the formatted script and its exact input without chang
   const words: unknown = await page.view.evaluate(`document.querySelector('${input}').innerText`);
   const formatted = await readCode();
 
-  const fits = await page.view.evaluate(`(() => {
+  const layout = await page.view.evaluate(`(() => {
     const source = document.querySelector('${input} pre');
-    return source.scrollWidth <= source.clientWidth;
+    const inputTitle = document.querySelector('${input} > p');
+    const result = document.querySelector('dialog[open] section[aria-label="Result"] pre');
+    const hasGap = (label, value) =>
+      value.getBoundingClientRect().top > label.getBoundingClientRect().bottom;
+    return {
+      fits: source.scrollWidth <= source.clientWidth,
+      afterInput: hasGap(inputTitle, inputTitle.nextElementSibling),
+      afterResultLabel: hasGap(result.previousElementSibling, result),
+    };
   })()`);
 
   expect(words).toInclude('Show original');
@@ -575,7 +583,7 @@ test('it switches between the formatted script and its exact input without chang
     /const copies =\s+await Promise\.resolve\(\s*6,?\s*\);\nreturn copies \* 2;/u,
   );
 
-  expect(fits).toBe(true);
+  expect(layout).toStrictEqual({ fits: true, afterInput: true, afterResultLabel: true });
 
   await page.clickButton('Show original');
   await page.waitForText('Show formatted');

@@ -725,8 +725,14 @@ test('it keeps wide tables and code inside both sides of a conversation on a pho
     const thread = document.querySelector('ol[aria-label="Conversation"]').parentElement;
     const tables = [...thread.querySelectorAll('table')];
     const own = tables[0].closest('li');
+    const text = own.querySelector('[data-lines]');
+    const outline = text.parentElement.parentElement;
+    const fill = outline.previousElementSibling;
+    const above = text.getBoundingClientRect().top - fill.getBoundingClientRect().top;
+    const below = outline.getBoundingClientRect().bottom - text.getBoundingClientRect().bottom;
     return {
       count: tables.length,
+      balanced: above > 0 && Math.abs(above - below) <= 3,
       lines: own.querySelector('p').innerText,
       scrolls: tables.every(table => {
         const wrapper = table.parentElement;
@@ -744,6 +750,7 @@ test('it keeps wide tables and code inside both sides of a conversation on a pho
 
   expect(layout).toStrictEqual({
     count: 2,
+    balanced: true,
     lines: 'Use matte for proof.ts.\nAllow two days.',
     scrolls: true,
     fits: true,
