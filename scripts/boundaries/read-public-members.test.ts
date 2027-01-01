@@ -9,7 +9,7 @@ function setupTest() {
 
   return {
     write: (path: string, source: string) => Bun.write(join(root, path), source),
-    addPackage: (folder: string, entries: Record<string, string>) =>
+    writePackageManifest: (folder: string, entries: Record<string, unknown>) =>
       Bun.write(
         join(root, 'modules', folder, 'package.json'),
         JSON.stringify({ name: `@garden/${folder}`, exports: entries }),
@@ -28,8 +28,12 @@ function setupTest() {
 test('it lists members only for their owner when another package reaches them first', async () => {
   const ctx = setupTest();
 
-  await ctx.addPackage('beds', { '.': './src/index.ts', './test-utils': './src/fixtures.ts' });
-  await ctx.addPackage('seeds', { '.': './src/index.ts' });
+  await ctx.writePackageManifest('beds', {
+    '.': './src/index.ts',
+    './test-utils': './src/fixtures.ts',
+  });
+
+  await ctx.writePackageManifest('seeds', { '.': './src/index.ts' });
   await ctx.write('modules/beds/src/index.ts', "export type { Packet } from '@garden/seeds';");
   await ctx.write('modules/seeds/src/index.ts', "export type * from './packet.ts';");
   await ctx.write('modules/seeds/src/packet.ts', 'export interface Packet { variety: string }');
@@ -46,8 +50,12 @@ test('it lists members only for their owner when another package reaches them fi
 test('it checks a file reached only through another package again on the next run', async () => {
   const ctx = setupTest();
 
-  await ctx.addPackage('beds', { '.': './src/index.ts', './test-utils': './src/helpers.ts' });
-  await ctx.addPackage('kernel', { '.': './src/index.ts' });
+  await ctx.writePackageManifest('beds', {
+    '.': './src/index.ts',
+    './test-utils': './src/helpers.ts',
+  });
+
+  await ctx.writePackageManifest('kernel', { '.': './src/index.ts' });
   await ctx.write('modules/beds/src/index.ts', "export type { Plant } from '@garden/kernel';");
 
   await ctx.write(
@@ -68,10 +76,20 @@ test('it checks a file reached only through another package again on the next ru
 test('it refuses a missing file even when only an imported package needs it', async () => {
   const ctx = setupTest();
 
-  await ctx.addPackage('beds', { '.': './src/index.ts' });
-  await ctx.addPackage('kernel', { '.': './src/index.ts' });
+  await ctx.writePackageManifest('beds', { '.': './src/index.ts' });
+  await ctx.writePackageManifest('kernel', { '.': './src/index.ts' });
   await ctx.write('modules/beds/src/index.ts', "export type { Plant } from '@garden/kernel';");
   await ctx.write('modules/kernel/src/index.ts', "export type { Plant } from './plant.ts';");
 
   await expect(ctx.readMembers()).rejects.toThrow(/plant\.ts/u);
+});
+
+test('it leaves kernel exports to the kernel check when there are no other packages', async () => {
+  const ctx = setupTest();
+
+  await ctx.writePackageManifest('kernel', { '.': { import: './src/index.ts' } });
+
+  const names = await ctx.readMembers();
+
+  expect(names).toStrictEqual([]);
 });

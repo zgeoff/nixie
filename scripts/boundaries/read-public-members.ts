@@ -12,9 +12,9 @@ export async function readPublicMembers(
 ): Promise<string[]> {
   const names: string[] = [];
 
-  const workspaceFiles = await readWorkspaceFiles(root);
-
   const checked = new Set<string>();
+
+  let workspaceFiles: ReadonlyMap<string, string> | undefined;
 
   // Keep the paths checked on earlier walks, and release each package's syntax trees before the next.
   for (const workspacePackage of packages) {
@@ -27,6 +27,8 @@ export async function readPublicMembers(
     }
 
     const exportsMap = await readExportsMap(root, folder);
+
+    workspaceFiles ??= await readWorkspaceFiles(root);
 
     const entries = exportsMap.filter((entry) => !entry.key.startsWith('./test-utils'));
     const prefix = `${folder}/`;
