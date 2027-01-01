@@ -8,8 +8,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- key: the page shows the key's fingerprint, with a form to save or replace the key and a button to
-  remove it. The assistant has no search tool until nixie holds a key.
+- key: after saving a key, the user sees its fingerprint, "Replace the key" and "Remove the key". If
+  nixie can't open the saved key, the user can paste another one. The assistant has no search tool
+  until nixie holds a key.
 - key approval: the assistant can ask to connect with a key from chat. The card waits without the
   key on display.
 - search: each hit has a link ID, such as L1. The service can charge for a search. See the
@@ -27,7 +28,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open "Web search" in the main navigation to set the key.
+- In Tinker, open "Web search" to set the key.
 - Ask in the conversation for something that a page says.
 
 ## How to drive it
@@ -41,10 +42,14 @@ nixie to wait a minute, save `limited-key`. Searches work with any other key:
 
 ```wringer
 bun verify browser goto /web-search
-bun verify browser type --role textbox --name Key --value 'pear-pear-pear'
+bun verify browser type --label Key --value 'pear-pear-pear'
 bun verify browser click --role button --name 'Save the key'
-bun verify browser snapshot --until-text 'with the key'
+bun verify browser snapshot --until-text 'Key fingerprint'
 ```
+
+If the browser asks for a passkey, press "Add a passkey" before the snapshot. Press "Replace the
+key", then "Cancel". Press "Remove the key", then "Keep". Check that the fingerprint stayed the
+same.
 
 To check the approval path on a fresh local test build, add a passkey first and queue a connection
 with an invented key:

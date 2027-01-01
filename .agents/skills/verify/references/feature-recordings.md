@@ -9,8 +9,8 @@ composer, and needs no key.
 
 ## Sub-features
 
-- the key: attach a recording even before you connect the listening service. Press "Save" beside the
-  key field to let the assistant ask about recordings. Press "Disconnect" to erase the key.
+- the key: the user can attach a recording before connecting the listening service. With a saved
+  key, the assistant can ask about the recording. The user can replace the key or disconnect.
 - model and prices: enter prices above $0 and up to $100. nixie caps each
   [price](../../../../modules/recordings/src/settings/build-recordings-settings.ts) to catch
   misplaced decimals. The total for a question can exceed $100. See the cost under "Listening to
@@ -25,20 +25,21 @@ composer, and needs no key.
 
 ## How a user reaches it
 
-- Open "Recordings" in the main navigation.
+- In Tinker, open "Recordings".
 - In the conversation, press "+", then "Recording".
 
 ## How to drive it
 
-Type a key and take a snapshot. Two buttons on the page read "Save", so press the one in the key's
-form with `browser click --ref <ref>`. At the first save, press "Add a passkey" in the dialog. The
-browser holds the passkey itself.
+Save a key for the listening service. If the browser asks for a passkey, press "Add a passkey".
 
 ```wringer
 bun verify browser goto /recordings
-bun verify browser type --role textbox --name Key --value pear-pear-pear-pear
-bun verify browser snapshot
+bun verify browser type --label Key --value pear-pear-pear-pear
+bun verify browser click --role button --name 'Save the key'
 ```
+
+Check for "nixie has the key." Under "Model and prices", change "Dollars per second" or "Dollars per
+question". Press "Save changes", reload the page and check the saved price.
 
 Send a file with `send-upload` because the browser commands can't pick a file. Use `bun -e` to write
 `buildMP3Bytes(12)` from
