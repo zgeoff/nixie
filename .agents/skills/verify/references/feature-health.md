@@ -4,13 +4,14 @@ The user opens `/health` to read how their plan sign-ins stand, and which part o
 
 ## Sub-features
 
-- status: read how nixie is doing and how many checks passed. The count alone doesn't tell the user
-  whether nixie is ready.
+- status: read how nixie is doing even when no checks appear. You can't tell whether nixie is ready
+  from the count alone.
 - not ready: look under "Not ready" for each failed check and its reason. The heading goes away when
   every check passes.
 - ready: read "Notes from ready checks" for reports such as plan sign-ins under "Models". Expand
-  "Other ready checks" for the rest. When no check has a note, expand "Ready checks".
-- addresses: `/health/ready` answers one word to whatever runs nixie, and never names a part.
+  "Other ready checks" for any remaining checks. When at least one check passes and none has a note,
+  expand "Ready checks".
+- addresses: `/health/ready` reports only nixie's overall status as JSON.
 
 ## How a user reaches it
 
@@ -62,14 +63,14 @@ other command gives a whole store again.
 
 - Press "Reload" to read a fresh report. nixie checks each part about twice a minute. The page
   doesn't refresh on a timer.
-- When nixie gives no answer, or says that it is stopping, the web client tries the read again for
-  at least eight minutes. Meanwhile a banner says "nixie is out of reach." or "nixie is stopping or
-  restarting." On a first visit, look for the loading message. If a reload fails, read the warning
-  above the previous report. Press "Reload" to try again.
-- When nixie is still starting, or a proxy answers 502, the web client tries the read once more,
-  after about a second. Then the page says that the health did not load. No banner shows.
-- Each part shows as not checked yet for a moment after nixie starts. The store and the models can
-  stay so for a second or more, and nixie checks the two again each second meanwhile.
+- When nixie doesn't respond or reports that it's stopping, the web client retries the request for
+  at least eight minutes. Look for a banner while nixie is out of reach, stopping or restarting. On
+  a first visit, look for the loading message. If a reload fails, read the warning above the
+  previous report. Press "Reload" to try again.
+- When nixie is still starting or a proxy returns 502, the web client retries once after about a
+  second. If that fails, look for a loading error on the page. No banner appears.
+- Just after nixie starts, each part briefly appears as not checked yet. The store and the models
+  can stay in that state for a second or more. Meanwhile, nixie checks both every second.
 - Read `/health/ready` with `http request --endpoint web --path /health/ready`. Without the
   endpoint, the request goes to the harness and gets a 404.
 - Set the disk, the sandbox host and the model's service back before you check another feature. Each
