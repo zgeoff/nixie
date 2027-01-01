@@ -1,8 +1,12 @@
 # Work in threads
 
 1. Open **Threads** and choose **New thread**.
-2. Pick an agent or leave **Default agent** selected.
+2. Pick an agent or keep the default. When nixie knows the default agent's name, look for
+   **(default)** beside it.
 3. Write your first message and press **Start thread**. nixie opens the thread.
+
+If you visit another page before sending, return to **New thread** in the same tab. Your draft keeps
+the agent and model you chose. If either is unavailable, pick another before you send.
 
 Reopen a thread from **Threads**, or use **Find threads** to search by subject.
 

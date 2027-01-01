@@ -86,6 +86,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   Choose a recent thread or press "All threads". Type into "Message" and press "Send".
 - Pin a thread and reload in the same browser. Reopen it under "Pinned", then unpin it and find it
   by subject.
+- Open "New thread" in "All threads". Type the first message. Pick an agent and model or keep the
+  defaults. Visit another page in the app, then return to the draft in the same tab. Check the
+  message, agent and model. Press "Start thread" to send. If a choice is no longer available, select
+  another first.
 
 ## How to drive it
 
