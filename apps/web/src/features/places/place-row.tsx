@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { describePlaceError } from './describe-place-error.ts';
 import { formatPlaceFacts } from './format-place-facts.ts';
@@ -25,18 +27,32 @@ export function PlaceRow(props: PlaceRowProps): ReactNode {
   const text = place.place ?? "A place nixie can't read";
 
   return (
-    <li aria-label={text} className={pageStyles.row}>
-      <div className={pageStyles.rowHeader}>
+    <li
+      aria-label={text}
+      className={css({
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '3',
+        paddingBlock: '4',
+        borderTopWidth: '1px',
+        borderColor: 'border.hairline',
+        '& > :is(form, p)': { flexBasis: 'full' },
+        '& :is(button, input)': { scrollMarginTop: '14rem' },
+      })}
+    >
+      <div className={css({ display: 'grid', gap: '1', flex: '1 1 18rem', minWidth: '0' })}>
         <span className={css({ textStyle: 'panelTitle' })}>
           {place.name === null ? text : `${place.name} · ${text}`}
         </span>
         <span
           className={css({
+            justifySelf: 'start',
             textStyle: 'listDetail',
             color: 'text.muted',
             '&[data-blocked=true]': {
-              backgroundColor: 'bg.needsYou',
-              color: 'text',
+              backgroundColor: 'bright.pink',
+              color: 'text.onBright',
               borderRadius: 'block',
               paddingInline: '10px',
               paddingBlock: '5px',
@@ -46,6 +62,16 @@ export function PlaceRow(props: PlaceRowProps): ReactNode {
         >
           {formatPlaceFacts(place)}
         </span>
+        {place.kind === 'mail-domain' && place.place !== null ? (
+          <span className={pageStyles.muted}>
+            {place.place.startsWith('@*.')
+              ? 'Every address at this domain and its subdomains'
+              : 'Every address at this domain only'}
+          </span>
+        ) : null}
+        {place.kind === 'site' && place.place?.startsWith('*.') === true ? (
+          <span className={pageStyles.muted}>This site and every subdomain</span>
+        ) : null}
       </div>
       {place.place === null ? (
         <span>Its record is damaged. It still counts until you remove it.</span>
@@ -64,10 +90,20 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
   const placeID = props.placeID;
   const changing = usePlaceChange(place);
   const change = changing.change;
+  const nameButton = useRef<HTMLButtonElement>(null);
   const [isNaming, setIsNaming] = useState(false);
   const isOff = props.isOff || change.isPending;
   const isBlocked = place.level === 'blocked';
   const text = place.place;
+  const wasNaming = useRef(false);
+
+  useEffect(() => {
+    if (wasNaming.current && !isNaming) {
+      nameButton.current?.focus();
+    }
+
+    wasNaming.current = isNaming;
+  }, [isNaming]);
 
   const close = (): void => {
     setIsNaming(false);
@@ -85,11 +121,22 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
           }}
         />
       ) : (
-        <div className={pageStyles.actions}>
+        <div
+          className={css({
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: '5',
+            rowGap: '4',
+            minHeight: '11',
+          })}
+        >
           {text === null ? null : (
             <>
-              <button
-                className={pageStyles.button}
+              <Pressable
+                kind="plain"
+                size="small"
+                label={isBlocked ? 'Mark known' : 'Block'}
                 disabled={isOff}
                 onClick={() => {
                   const next: PlaceChange = isBlocked
@@ -99,11 +146,10 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
                   change.mutate(next);
                 }}
                 type="button"
-              >
-                {isBlocked ? 'Mark known' : 'Block'}
-              </button>
-              <button
-                className={pageStyles.button}
+              />
+              <TextAction
+                size="note"
+                ref={nameButton}
                 disabled={isOff}
                 onClick={() => {
                   setIsNaming(true);
@@ -111,11 +157,11 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
                 type="button"
               >
                 {place.name === null ? 'Add a name' : 'Change name'}
-              </button>
+              </TextAction>
             </>
           )}
-          <button
-            className={pageStyles.button}
+          <TextAction
+            size="note"
             disabled={isOff}
             onClick={() => {
               const next: PlaceChange = isBlocked
@@ -127,7 +173,7 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
             type="button"
           >
             Remove
-          </button>
+          </TextAction>
         </div>
       )}
       {changing.presses.map((press) => (

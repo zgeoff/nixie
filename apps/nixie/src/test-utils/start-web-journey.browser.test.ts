@@ -79,6 +79,66 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   expect(activity).toInclude('Add this rule: Ask before notebook.write.');
 });
 
+test('it keeps the places form and filtered results on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/places`);
+  await ctx.clickButton('Add a place');
+  await ctx.writeLabelled('Site, email address or phone number', 'seed-shop.example');
+  await ctx.writeLabelled('Name (optional)', 'Nursery');
+  await ctx.waitForPaint();
+
+  const fits = (selector: string): Promise<unknown> =>
+    ctx.view.evaluate(`(() => {
+      const element = document.querySelector('${selector}');
+      for (const control of [element, ...element.querySelectorAll('button, input')]) {
+        const box = control.getBoundingClientRect();
+        if (box.width === 0 || box.left < 0 || box.right > innerWidth) return false;
+      }
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+        if (getComputedStyle(ancestor).overflowX !== 'visible' &&
+            ancestor.scrollWidth > ancestor.clientWidth) return false;
+      }
+      return document.documentElement.scrollWidth <= innerWidth;
+    })()`);
+
+  const formFits = await fits('form[aria-label="Add a place"]');
+
+  expect(formFits).toBe(true);
+
+  await ctx.clickButton('Add place');
+
+  const row = 'li[aria-label="seed-shop.example"]';
+
+  await ctx.waitForSelector(row);
+  await ctx.clickButton('Close form');
+  await ctx.clickButton('Known');
+
+  const search = 'main input[type=search]';
+
+  await ctx.writeField(search, 'harbour');
+  await ctx.waitForText('No places match.');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector(row);
+  await ctx.waitForPaint();
+
+  const level = await ctx.view.evaluate(
+    "document.querySelector('main button[aria-pressed=true]')?.textContent",
+  );
+
+  const rowFits = await fits(row);
+
+  expect({ level, rowFits }).toStrictEqual({ level: 'Known', rowFits: true });
+});
+
 test('it sets the trigger that you ask for, and brings its note to the conversation when it fires', async () => {
   const ctx = await setupTest({
     conversation: [
