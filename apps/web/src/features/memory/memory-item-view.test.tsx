@@ -426,7 +426,7 @@ test('it lists each version with its writer, its source and the words it changed
 
   await user.click(summary);
 
-  const list = summary.parentElement?.querySelector('ol');
+  const list = summary.closest('details[open]')?.querySelector('ol');
 
   expect({
     rows: [...(list?.children ?? [])].map((row) => row.textContent),

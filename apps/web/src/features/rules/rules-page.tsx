@@ -100,7 +100,7 @@ export function RulesPage(): ReactNode {
       ) : null}
       <ul aria-label="Rules" className={pageStyles.list}>
         {matching.map((item) => (
-          <RuleSummary key={item.rule.rule} {...item} />
+          <RuleSummary key={item.rule.rule} {...item} isSearching={query !== ''} />
         ))}
       </ul>
     </main>

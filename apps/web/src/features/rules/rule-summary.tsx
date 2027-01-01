@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatRuling } from './format-ruling.ts';
@@ -10,6 +11,7 @@ import type { ListedRule } from './types.ts';
 
 export interface RuleSummaryProps {
   readonly rule: ListedRule;
+  readonly isSearching?: boolean;
   readonly name: string | null;
 }
 
@@ -17,6 +19,8 @@ export interface RuleSummaryProps {
 export function RuleSummary(props: RuleSummaryProps): ReactNode {
   const nixie = useNixieClient();
   const rule = props.rule;
+  const count = rule.body?.effects?.length ?? 0;
+  const words = rule.words === null ? null : <RuleWordsText words={rule.words} />;
   const name = props.name ?? `Rule ${rule.rule}, which would not open`;
 
   return (
@@ -62,7 +66,13 @@ export function RuleSummary(props: RuleSummaryProps): ReactNode {
           </span>
         )}
       </div>
-      {rule.words === null ? null : <RuleWordsText words={rule.words} />}
+      {count > 5 && words !== null && props.isSearching !== true ? (
+        <Disclosure label="Full rule" detail={`${String(count)} action patterns`}>
+          {words}
+        </Disclosure>
+      ) : (
+        words
+      )}
       <RuleFacts nowMs={nixie.now()} rule={rule} />
     </li>
   );

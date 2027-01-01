@@ -169,7 +169,7 @@ test("it shows a condition's note as yours, its words, and the expression behind
   expect({
     text: row.textContent,
     argument: within(row).getByText('args.count').tagName,
-    control: control.tagName,
+    control: control.closest('summary')?.tagName,
     isOpen: control.closest('details')?.open,
   }).toStrictEqual({
     text: expect.stringContaining(
@@ -472,4 +472,45 @@ test('it does not say that no mandate is in force once the mandates fail to load
   await rendered.findByText('The mandates did not load.', { exact: false });
 
   expect(rendered.queryByText('No mandate is in force.')).toBeNull();
+});
+
+test('it keeps warnings outside a long action list and shows the whole rule when searching', async () => {
+  const ctx = setupTest();
+
+  const effects = [
+    'garden.sow',
+    'garden.water',
+    'garden.trim',
+    'garden.harvest',
+    'garden.mist',
+    'garden.feed',
+  ];
+
+  ctx.updateValue('rules.list', [
+    buildMockListedRule({
+      body: { name: 'plant care', ruling: 'ask', effects },
+      words: { words: `Ask before ${effects.join(', ')}.` },
+      issues: ['Check the scope.'],
+    }),
+  ]);
+
+  const page = ctx.renderPage();
+
+  const summary = await page.findByText('Full rule');
+
+  expect(summary.closest('details')).not.toHaveAttribute('open');
+  expect(page.getByText('Check the scope.').closest('details')).toBeNull();
+
+  await ctx.user.click(summary);
+
+  expect(summary.closest('details')).toHaveAttribute('open');
+
+  await ctx.user.click(summary);
+
+  await ctx.user.type(
+    page.getByRole('searchbox', { name: 'Search standing rules' }),
+    'garden.feed',
+  );
+
+  expect(page.getByText(/Ask before garden.sow/u).closest('details')).toBeNull();
 });

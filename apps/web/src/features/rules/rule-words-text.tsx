@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
 import type { RuleWords } from './types.ts';
 import { useRuleNames } from './use-rule-names.ts';
@@ -38,10 +39,9 @@ export function RuleWordsText(props: RuleWordsTextProps): ReactNode {
           <p>
             Only when <RuleSentence sentence={condition.words} />
           </p>
-          <details>
-            <summary>Show the expression</summary>
+          <Disclosure label="Show the expression">
             <pre className={expression}>{condition.cel}</pre>
-          </details>
+          </Disclosure>
         </>
       )}
     </div>
