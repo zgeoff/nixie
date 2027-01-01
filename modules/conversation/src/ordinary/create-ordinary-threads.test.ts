@@ -326,22 +326,27 @@ test('it names a thread across reads and a rebuild without changing the opening,
 test('it keeps a thread title through a heartbeat change and the heartbeat through a title reset', async () => {
   const ctx = await setupTest();
   const opening = await ctx.open('Count the pots.');
+
   const threadID = schemas.threadIDInput.parse(opening.threadID);
 
   await ctx.owner.act('conversation.rename-thread', { threadID, title: 'Greenhouse' });
   await ctx.owner.act('conversation.set-heartbeat', { threadID, minutes: 30 });
+
   const named = await ctx.owner.act('conversation.find', { query: 'Greenhouse' });
 
   await ctx.owner.act('conversation.rename-thread', { threadID, title: null });
+
   const reset = await ctx.owner.act('conversation.read-thread', { threadID });
 
   expect(pickDoneValue(named).items).toMatchObject([
     { threadID, subject: 'Greenhouse', hasCustomTitle: true, heartbeatMinutes: 30 },
   ]);
+
   expect(pickDoneValue(reset).thread).toMatchObject({
     subject: 'Count the pots.',
     heartbeatMinutes: 30,
   });
+
   expect(pickDoneValue(reset).thread).not.toHaveProperty('hasCustomTitle');
 });
 

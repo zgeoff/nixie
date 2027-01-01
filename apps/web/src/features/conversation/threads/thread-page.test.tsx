@@ -159,7 +159,9 @@ test('it drops the untouched title when another device forgets the opening', asy
   ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
 
   await ctx.rendered.findByRole('heading', { name: 'Thread' });
+
   const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+
   await ctx.user.click(dialog.getByRole('button', { name: 'Save' }));
 
   expect(
@@ -229,6 +231,7 @@ test('it follows changes to the public title and heartbeat when you opened an in
   const heading = await ctx.rendered.findByRole('heading', { name: 'Peaches' });
 
   await ctx.user.click(ctx.rendered.getByText('Options'));
+
   ctx.stub.updateValue(
     'conversation.read-thread',
     buildMockThreadRead({
@@ -247,6 +250,7 @@ test('it follows changes to the public title and heartbeat when you opened an in
   });
 
   await ctx.rendered.findByDisplayValue('25');
+
   expect(heading).toBeVisible();
 });
 
@@ -331,7 +335,9 @@ test('it keeps your title to try again when nixie cannot rename the thread', asy
 
   await ctx.user.clear(field);
   await ctx.user.type(field, 'Peach varieties');
+
   const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+
   await ctx.user.click(dialog.getByRole('button', { name: 'Save' }));
 
   const alert = await ctx.rendered.findByRole('alert');
@@ -372,6 +378,7 @@ test.each([
   fireEvent.change(field, { target: { value } });
 
   const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+
   expect(field).toHaveAttribute('aria-invalid', 'true');
   expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
   expect(ctx.rendered.queryByRole('button', { name: 'Reset to automatic' })).toBeNull();
