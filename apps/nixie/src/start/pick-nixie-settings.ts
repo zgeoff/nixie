@@ -45,7 +45,6 @@ interface NixieServeSettings {
 type PlanSettings = Pick<
   NixiePlanOptions,
   | 'ownerName'
-  | 'wakeAfterMs'
   | 'passkeyWindowMinutes'
   | 'loop'
   | 'keyWarnDays'
@@ -148,7 +147,6 @@ export function pickNixieSettings(
   }
 
   const homeZone = settings.NIXIE_OWNER_ZONE;
-  const wakeAfterMs = settings.NIXIE_WAKE_AFTER;
 
   if (command === 'install') {
     return {
@@ -186,14 +184,6 @@ export function pickNixieSettings(
 
   if (model.kind === 'invalid') {
     return { kind: 'refused', reason: 'model', detail: model.issue };
-  }
-
-  if (wakeAfterMs !== undefined && model.kind !== 'set') {
-    return {
-      kind: 'usage',
-      issue:
-        'NIXIE_WAKE_AFTER wakes the model, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE too, or unset NIXIE_WAKE_AFTER',
-    };
   }
 
   const codingSettings = toExactOptional({
@@ -289,7 +279,6 @@ export function pickNixieSettings(
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
-      ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
       ...(memory === null ? {} : { memory }),
       ...(noteChars === undefined ? {} : { noteChars }),
       ...(Object.keys(mcp).length === 0 ? {} : { mcp }),

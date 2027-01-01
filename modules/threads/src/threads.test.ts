@@ -1733,7 +1733,7 @@ test('it fails a step that took nothing, when one of two messages that woke it w
   await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
 });
 
-test('it fails a step that leaves the message that woke it beside an idle wake of its own', async () => {
+test('it fails a step that leaves the message that woke it beside a heartbeat time of its own', async () => {
   const ctx = await setupTest();
 
   let count = 0;
@@ -1794,7 +1794,7 @@ test('it lets a step that finishes an earlier turn leave the message that came s
 
 test.each([
   ['the retry of an open turn', { isTurnOpen: true }],
-  ['a time of its own, such as an idle wake', {}],
+  ['a time of its own, such as a heartbeat', {}],
 ])(
   'it holds %s in a pause, and a message of the user too, until the resume',
   async (_case, end) => {

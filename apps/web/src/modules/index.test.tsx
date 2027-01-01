@@ -416,6 +416,7 @@ test('it keeps the thread link on a listed file when its send mark is erased', a
       thread: {
         threadID: 'fern-care',
         subject: 'Fern care',
+        heartbeatMinutes: null,
         membershipVersion: 1,
         participants: [],
       },

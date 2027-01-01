@@ -1,4 +1,4 @@
-import type { AgentReads, IdleWake, ModelThreadsOptions, SummaryTarget } from '@heynixie/agent';
+import type { AgentReads, ModelThreadsOptions, SummaryTarget } from '@heynixie/agent';
 import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { SettingsTables } from '@heynixie/settings';
 import type { Message } from '@heynixie/threads';
@@ -42,9 +42,6 @@ export interface CreateConversationOptions {
 
   // What the assistant did on a thread, past its summaries and fresh starts.
   readonly readToolUses: AgentReads['readToolUses'];
-
-  // Wakes a conversation that sat idle, whose turn may then end with nothing said.
-  readonly idleWake?: IdleWake;
 }
 
 export type ChatTables = SettingsTables<'conversation', 'wake-limit'> &

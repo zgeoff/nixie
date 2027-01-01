@@ -5,7 +5,9 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { postInput } from '../chat/schema/post-input.ts';
 import type { ChatKit, ChatScope } from '../chat/types.ts';
+import { ORDINARY_KINDS } from './ordinary-projection.ts';
 import { pickPostWords } from './pick-post-words.ts';
+import { readActiveParticipants } from './read-active-participants.ts';
 import { readAuthor } from './read-author.ts';
 import type { HistoryQuery } from './read-history.ts';
 import { HISTORY_LIMIT } from './read-history.ts';
@@ -111,6 +113,17 @@ const clientHistoryOutput = historyOutput.extend({
 
 const unknownThread = z.object({ kind: z.literal('unknown-thread') });
 
+const heartbeatInput = z.object({
+  threadID: schemas.threadIDInput,
+  minutes: z
+    .int()
+    .positive()
+    .nullable()
+    .describe(
+      'How many minutes an agent sits idle before its heartbeat, such as 15. Give null to turn the heartbeat off.',
+    ),
+});
+
 type Refusal = z.infer<typeof schemas.writeRefusal>;
 
 type Writing = Promise<
@@ -142,6 +155,7 @@ interface Dependencies {
     requiresUser?: boolean,
   ) => Writing;
   readonly readHistory: (tx: ReadTx<ChatScope>, query: HistoryQuery) => Promise<OrdinaryMessage[]>;
+  readonly reschedule: (wired: WriteTx<ChatScope>['wired'], inboxID: string) => Promise<void>;
 }
 
 export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
@@ -198,6 +212,62 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
       impact: postImpact,
       describe: (input) => describePost('Post to a thread', input),
       apply: (tx, input) => deps.writePost(tx, tx.action, input, true),
+    }),
+    'conversation.set-heartbeat': kit.operation({
+      toolName: 'threads_set_heartbeat',
+      description: [
+        'Sets or turns off the heartbeat of a thread: a turn of its own that each agent there gets once it has been idle for that long, and again after each further wait.',
+        'Use it when {{ owner.name }} wants a thread looked at or worked on from time to time, or wants that to stop.',
+        'To act at a set time or on a schedule, set a trigger instead.',
+        'threads_list shows the heartbeat each thread has. An agent that has had no turn in the thread gets none until it has one.',
+      ].join(' '),
+      input: heartbeatInput,
+      output: z.null(),
+      refusal: unknownThread,
+      describeRefusal: () => 'Choose an existing thread.',
+      impact: (input) => ({ ...postImpact(input), undoable: true }),
+      describe: (input) => ({
+        sentence: 'Set the heartbeat of a thread',
+        fields: [
+          {
+            label: 'Minutes',
+            value: input.minutes === null ? 'Off' : String(input.minutes),
+          },
+        ],
+      }),
+      apply: async (tx, input) => {
+        const thread = await tx.db
+          .selectFrom('conversation_threads')
+          .select('heartbeat_minutes')
+          .where('thread_id', '=', input.threadID)
+          .executeTakeFirst();
+
+        if (thread === undefined) {
+          return refuse({ kind: 'unknown-thread' } as const);
+        }
+
+        if (thread.heartbeat_minutes === input.minutes) {
+          return done(null);
+        }
+
+        await tx.append({
+          kind: ORDINARY_KINDS.heartbeatChanged,
+          subject: { type: 'conversation.thread', id: input.threadID },
+          clear: { minutes: input.minutes },
+        });
+
+        const participants = await readActiveParticipants(
+          tx,
+          input.threadID,
+          deps.options.readAgentName,
+        );
+
+        for (const participant of participants) {
+          await deps.reschedule(tx.wired, participant.inboxID);
+        }
+
+        return done(null);
+      },
     }),
     'conversation.list': kit.operation({
       toolName: 'threads_list',

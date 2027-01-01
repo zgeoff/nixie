@@ -46,6 +46,7 @@ import { useTurnWindows } from './turns/use-turn-windows.ts';
 import { useTurns } from './turns/use-turns.ts';
 import type { Message, ReplyPreview, RetryWait, ThreadID, TurnPreview } from './types.ts';
 import type { Outbox } from './use-outbox.ts';
+import { usePendingMessages } from './use-pending-messages.ts';
 import { useTurnRecords } from './use-turn-records.ts';
 
 const layout = css({
@@ -125,6 +126,9 @@ export interface ThreadConversationProps {
 
   // who takes part, with the controls that change it
   readonly participants?: ReactNode;
+
+  // what you set on the thread, in its options
+  readonly settings?: ReactNode;
 
   // what other modules show of the thread, in its top bar
   readonly panels?: ReactNode;
@@ -225,19 +229,11 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const hasTurn = turn !== null || retryWait !== null;
   const interrupt = useInterrupt(turn?.turnID ?? pickWaitIdentity(retryWait), inboxID);
   const inboxPreviews = props.previews ?? new Map<InboxID, InboxPreview>();
-
-  const hiddenPreviews = new Set([
-    ...(props.erasedMessageIDs ?? []),
-    ...conversation.messages.flatMap((message) =>
-      message.sourceMessageID === undefined
-        ? [message.messageID]
-        : [message.messageID, message.sourceMessageID],
-    ),
-  ]);
+  const pending = usePendingMessages(conversation.messages, props.erasedMessageIDs, outbox);
 
   const cutReplies = [...inboxPreviews.values()]
     .flatMap((preview) => preview.live.cutReplies)
-    .filter((reply) => !hiddenPreviews.has(reply.messageID));
+    .filter((reply) => !pending.savedIDs.has(reply.messageID));
 
   const turnPlacement = {
     messages: placed.messages,
@@ -272,7 +268,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const shownPreviews = isGroup
     ? participantActivity.flatMap((activity) =>
         [...activity.replies, ...collectTurnReply(activity.turn)]
-          .filter((draft) => draft.text.trim() !== '' && !hiddenPreviews.has(draft.messageID))
+          .filter((draft) => draft.text.trim() !== '' && !pending.savedIDs.has(draft.messageID))
           .map((draft) => ({
             text: draft.text,
             messageID: draft.messageID,
@@ -281,7 +277,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           })),
       )
     : [...replies, ...collectTurnReply(conversation.turn)].filter(
-        (draft) => !hiddenPreviews.has(draft.messageID),
+        (draft) => !pending.savedIDs.has(draft.messageID),
       );
 
   const isLinkMissing =
@@ -294,7 +290,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     messages: conversation.messages,
     turn,
     hasPendingSend: outbox.entries.some((entry) => entry.state === 'sending'),
-    sentMessageID: outbox.sentMessageID,
+    sentMessageID: pending.sentMessageID,
     youID: actors.youID,
   });
 
@@ -339,6 +335,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         {props.participants === undefined ? null : (
           <div className={participants}>{props.participants}</div>
         )}
+        {props.settings === undefined ? null : <div className={participants}>{props.settings}</div>}
         {threadID === CONVERSATION_THREAD_ID ? (
           <StartFreshControl
             hasTurn={hasTurn}
@@ -413,7 +410,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         anchor={linkedMessageID === undefined ? undefined : toMessageAnchor(linkedMessageID)}
         arrivals={
           conversation.messages.length +
-          outbox.entries.length +
+          pending.pendingEntries.length +
           shownPreviews.reduce((total, draft) => total + draft.text.length, 0)
         }
         onEarlierWanted={props.onEarlierWanted}
@@ -426,7 +423,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           showsRecords={transcript.isOn}
           agentLabel={props.agentLabel}
           actors={actors}
-          entries={outbox.entries}
+          entries={pending.pendingEntries}
           filesAfter={placed.filesAfter}
           isWorking={
             isGroup

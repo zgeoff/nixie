@@ -9,6 +9,7 @@ interface SummaryRow {
   readonly thread_id: string;
   readonly membership_version: number;
   readonly opening_id: string | null;
+  readonly heartbeat_minutes: number | null;
 }
 
 export async function readThreadSummary(
@@ -43,5 +44,6 @@ export async function readThreadSummary(
     membershipVersion: row.membership_version,
     participants,
     subject,
+    heartbeatMinutes: row.heartbeat_minutes,
   };
 }

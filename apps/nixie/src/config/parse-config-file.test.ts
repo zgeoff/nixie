@@ -70,6 +70,21 @@ test.each([
   });
 });
 
+test('it directs you to the thread heartbeat without logging the former wait', () => {
+  const read = parseConfigFile('wake_after: 27m\n');
+
+  expect(read).toStrictEqual({
+    given: {},
+    refusals: [],
+    unknownKeys: [
+      {
+        key: 'wake_after',
+        hint: 'each thread now has a heartbeat of its own: set Heartbeat under Options in the thread, then remove this setting',
+      },
+    ],
+  });
+});
+
 test.each([
   ['a number for text', 'owner_name: 1234', 'owner_name', 'must be text, so put quotes around it'],
   ['a boolean for text', 'owner_name: true', 'owner_name', 'must be text, so put quotes around it'],

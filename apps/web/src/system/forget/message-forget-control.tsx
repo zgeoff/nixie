@@ -1,15 +1,21 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
-import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
+import { useCatchingUp } from '../live/use-catching-up.ts';
+import type { ForgetCall } from '../modules/types.ts';
+import { MESSAGE_SUBJECT_TYPE } from '../subjects/constants.ts';
+import type { OperationName } from '../types.ts';
+import { ForgetConfirmation } from './forget-confirmation.tsx';
 
 export interface MessageForgetControlProps {
   readonly messageID: string;
 
   // what the question calls it
-  readonly noun: 'message' | 'reply';
+  readonly noun: 'message' | 'reply' | 'line';
+  readonly call: ForgetCall;
+
+  // the read that showed the message, which keeps the forget off while it may be old
+  readonly shownBy: OperationName;
   readonly onForgotten: () => void;
 }
 
@@ -28,7 +34,7 @@ const control = css({
 });
 
 export function MessageForgetControl(props: MessageForgetControlProps): ReactNode {
-  const isCatchingUp = useCatchingUp('conversation.read-thread');
+  const isCatchingUp = useCatchingUp(props.shownBy);
   const [isOpen, setOpen] = useState(false);
 
   if (!isOpen) {
@@ -48,14 +54,14 @@ export function MessageForgetControl(props: MessageForgetControlProps): ReactNod
 
   return (
     <ForgetConfirmation
-      call={{ operation: 'conversation.forget', input: { messageID: props.messageID } }}
+      call={props.call}
       label={`Forget this ${props.noun}`}
       onClosed={() => {
         setOpen(false);
       }}
       onForgotten={props.onForgotten}
       question={`Forget this ${props.noun} for good? nixie erases its text.`}
-      shownBy="conversation.read-thread"
+      shownBy={props.shownBy}
       subject={{ type: MESSAGE_SUBJECT_TYPE, id: props.messageID }}
     />
   );

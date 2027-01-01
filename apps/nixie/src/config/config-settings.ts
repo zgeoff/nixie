@@ -21,10 +21,6 @@ export const CONFIG_SETTINGS = {
       'The time zone nixie reads times in until a message of yours brings another, such as Europe/Lisbon. UTC by default.',
   },
   NIXIE_OWNER_NAME: { shape: 'text', about: 'The name the model calls you.' },
-  NIXIE_WAKE_AFTER: {
-    shape: 'text',
-    about: 'How long the conversation is idle before nixie wakes it, such as 15m.',
-  },
   NIXIE_LOG_LEVEL: { shape: 'text', about: 'debug, info, warn or error. info by default.' },
   NIXIE_PORT: { shape: 'integer', about: 'The port that serves the API and the web client.' },
   NIXIE_LISTEN: {

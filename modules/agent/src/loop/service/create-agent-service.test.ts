@@ -1358,17 +1358,20 @@ test('it interrupts the turn of a message that an interrupted step read and did 
   });
 });
 
-test('it opens the turn of an idle wake that was queued as the user interrupted', async () => {
-  const rendered = Promise.withResolvers<void>();
+test('it interrupts the turn of a heartbeat that opened as the user interrupted', async () => {
+  const read = Promise.withResolvers<void>();
+  const beat = { readsWhenDue: 0, isDue: false };
 
   const ctx = await setupTest({
-    idleWake: {
-      afterMs: 1000,
-      renderText: () => {
-        rendered.resolve();
+    readHeartbeatMs: () => {
+      beat.readsWhenDue += beat.isDue ? 1 : 0;
 
-        return 'It is quiet.';
-      },
+      // The second read is the one inside the transaction that opens the woken turn.
+      if (beat.readsWhenDue === 2) {
+        read.resolve();
+      }
+
+      return Promise.resolve(1000);
     },
   });
 
@@ -1377,20 +1380,24 @@ test('it opens the turn of an idle wake that was queued as the user interrupted'
   await ctx.say('Hi.');
   await ctx.settle();
 
+  beat.isDue = true;
+
   ctx.clock.advance(1000);
 
-  // The wake is still in its transaction, so the interrupt commits just after it.
-  await rendered.promise;
+  // The turn is still in its transaction, so the interrupt commits just after it.
+  await read.promise;
 
   await ctx.interrupt();
   await ctx.settle();
 
-  expect(ctx.readWords(1).at(-1)).toContain('\nIt is quiet.\n');
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['said: Hello.', 'turn finished', 'turn interrupted']);
 });
 
 test('it wakes a thread that sat idle since the user interrupted its turn', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 1000, renderText: () => 'It is quiet.' },
+    readHeartbeatMs: () => Promise.resolve(1000),
   });
 
   ctx.script(
@@ -1408,7 +1415,7 @@ test('it wakes a thread that sat idle since the user interrupted its turn', asyn
   await ctx.settle();
 
   expect({ last: ctx.readWords(1).at(-1), log: await ctx.readLog() }).toStrictEqual({
-    last: expect.stringContaining('\nIt is quiet.\n'),
+    last: expect.stringContaining('\n1 second has passed.'),
     log: ['turn interrupted', 'turn finished'],
   });
 });
@@ -1858,9 +1865,9 @@ test.each([
   },
 );
 
-test('it wakes an idle thread, which may end the turn with nothing said', async () => {
+test('it wakes an idle thread for its heartbeat, which may end the turn with nothing said', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 1000, renderText: () => 'It is quiet.' },
+    readHeartbeatMs: () => Promise.resolve(1000),
   });
 
   ctx.script({ text: 'Hello.' }, { toolUses: [{ name: 'turn_end_silently', input: {} }] });
@@ -1873,7 +1880,7 @@ test('it wakes an idle thread, which may end the turn with nothing said', async 
   await ctx.settle();
 
   expect({ last: ctx.readWords(1).at(-1), log: await ctx.readLog() }).toStrictEqual({
-    last: expect.stringContaining('\nIt is quiet.\n'),
+    last: expect.stringContaining('\n1 second has passed.'),
     log: ['said: Hello.', 'turn finished', 'turn finished'],
   });
 });

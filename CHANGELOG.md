@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.220.0](https://github.com/zgeoff/nixie/compare/v0.219.1...v0.220.0) (2027-01-01)
+
+
+### Features
+
+* **web:** forget one line of a call ([#3169](https://github.com/zgeoff/nixie/issues/3169)) ([570ea4c](https://github.com/zgeoff/nixie/commit/570ea4cd41dedbc54da5e72ee145d6c0f2bdbb36))
+
+## [0.219.1](https://github.com/zgeoff/nixie/compare/v0.219.0...v0.219.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** keep old chat messages from reappearing as pending ([#3159](https://github.com/zgeoff/nixie/issues/3159)) ([d9847ed](https://github.com/zgeoff/nixie/commit/d9847ed19aed8ca210230bc91d452eaf97f650ce))
+
+## [0.219.0](https://github.com/zgeoff/nixie/compare/v0.218.2...v0.219.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* call any thread, and send its report back there ([#3147](https://github.com/zgeoff/nixie/issues/3147))
+
+### Features
+
+* call any thread, and send its report back there ([#3147](https://github.com/zgeoff/nixie/issues/3147)) ([8085eda](https://github.com/zgeoff/nixie/commit/8085eda1adc49f1f4c978f63cc4fbad64741b0f0))
+
 ## [0.218.2](https://github.com/zgeoff/nixie/compare/v0.218.1...v0.218.2) (2027-01-01)
 
 

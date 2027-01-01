@@ -16,7 +16,8 @@ export const CONVERSATION_MIGRATION: Migration = {
       thread_id TEXT PRIMARY KEY,
       membership_version INTEGER NOT NULL,
       opening_id TEXT,
-      changed_seq INTEGER NOT NULL
+      changed_seq INTEGER NOT NULL,
+      heartbeat_minutes INTEGER
     ) STRICT`.execute(db);
 
     await sql`CREATE TABLE conversation_participants (

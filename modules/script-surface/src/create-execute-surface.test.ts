@@ -108,6 +108,7 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
 
   const gate: { decide: (operation: string) => GateDecision } = { decide: () => ({ kind: 'run' }) };
   const outcomes: ToolOutcome[] = [];
+  const firstOutcome = Promise.withResolvers<ToolOutcome>();
 
   const heard: {
     readonly threadID: string;
@@ -115,6 +116,7 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
     readonly value: unknown;
   }[] = [];
 
+  const firstMessage = Promise.withResolvers<(typeof heard)[number]>();
   const names = ['yard.plant', 'yard.fetch', 'yard.dig', 'yard.unlock', 'yard.forget'];
 
   const table = {
@@ -196,7 +198,10 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
 
         for (const message of unread) {
           if (message.type !== 'threads.text') {
-            heard.push({ threadID: step.thread.id, type: message.type, value: message.value });
+            const delivery = { threadID: step.thread.id, type: message.type, value: message.value };
+
+            heard.push(delivery);
+            firstMessage.resolve(delivery);
           }
         }
 
@@ -236,6 +241,10 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
             const outcome = await toolsFor(step).use(use);
 
             outcomes[index] = outcome;
+
+            if (index === 0) {
+              firstOutcome.resolve(outcome);
+            }
           }),
         );
 
@@ -475,22 +484,9 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
 
       bindWords();
     },
-    waitForOutcome: () =>
-      waitFor(() => {
-        const [outcome] = outcomes;
-
-        invariant(outcome !== undefined, 'the turn has no result yet');
-
-        return outcome;
-      }),
+    waitForOutcome: () => waitFor(() => firstOutcome.promise, { label: 'the first tool result' }),
     waitForMessage: () =>
-      waitFor(() => {
-        const [message] = heard;
-
-        invariant(message !== undefined, 'no message came yet');
-
-        return message;
-      }),
+      waitFor(() => firstMessage.promise, { label: 'the first script message' }),
 
     // Holds a script for good as it reaches the moment, as a copy taken then finds it.
     pauseAt: (moment: string): Promise<void> => {

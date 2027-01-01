@@ -7,7 +7,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_ROOT_KEY_PATH: '/keys/root.key',
     NIXIE_OWNER_ZONE: 'Australia/Sydney',
     NIXIE_OWNER_NAME: 'Robin Ashgrove',
-    NIXIE_WAKE_AFTER: '15m',
     NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
     NIXIE_LOG_LEVEL: 'warn',
     NIXIE_PORT: '8080',
@@ -73,7 +72,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
       NIXIE_OWNER_ZONE: 'Australia/Sydney',
       NIXIE_OWNER_NAME: 'Robin Ashgrove',
-      NIXIE_WAKE_AFTER: 900_000,
       NIXIE_NOTEBOOK_NOTE_CHARS: 20_000,
       NIXIE_LOG_LEVEL: 'warn',
       NIXIE_PORT: 8080,
@@ -217,6 +215,10 @@ test.each([
   ['NIXIE_BACKUP_EVERY', {}],
   ['NIXIE_BACKUP_DATA_PASSWORD', {}],
   ['NIXIE_BACKUP_KEY_PASSWORD', {}],
+  [
+    'NIXIE_WAKE_AFTER',
+    { hint: expect.stringMatching(/^each thread now has a heartbeat of its own: set Heartbeat /u) },
+  ],
 ])('it lists %s as unknown without its value', (name, hint) => {
   expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({
     kind: 'read',
@@ -227,8 +229,8 @@ test.each([
 
 test.each([
   ['NIXIE_OWNER_ZONE', 'Garden/Shed', 'must be an IANA time zone, such as Australia/Sydney'],
-  ['NIXIE_WAKE_AFTER', '15', 'must be a duration such as 500ms, 5s, 10m or 24h'],
-  ['NIXIE_WAKE_AFTER', '0m', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  ['NIXIE_GOOGLE_BREAK_NOTICE', '15', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  ['NIXIE_GOOGLE_BREAK_NOTICE', '0m', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_VAULT_PENDING_NOTICE_AFTER', '7', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_VAULT_DUMPS_KEPT', '0', 'must be a whole number from 1, such as 50'],
   ['NIXIE_VAULT_DUMPS_KEPT', '2.5', 'must be a whole number from 1, such as 50'],

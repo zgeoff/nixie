@@ -45,6 +45,7 @@ function setupTest(
       thread: {
         threadID: 'orchard',
         subject: 'Orchard layout',
+        heartbeatMinutes: null,
         membershipVersion: 3,
         participants: [
           {
@@ -244,6 +245,7 @@ test('it opens the latest reply by its public ID and lets you see an earlier req
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [
         {
@@ -396,6 +398,7 @@ test.each([
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 4,
       participants: [
         {
@@ -469,6 +472,7 @@ test('it adds an available agent with the earlier message you select', async () 
   const thread = {
     threadID: 'orchard',
     subject: 'Orchard layout',
+    heartbeatMinutes: null,
     membershipVersion: 3,
     participants: [
       {
@@ -544,6 +548,96 @@ test('it adds an available agent with the earlier message you select', async () 
       .filter((call) => call.operation === 'conversation.add-agent')
       .map((call) => call.input),
   ).toStrictEqual([{ threadID: 'orchard', agentID: 'agent-aspen', share: ['path-note'] }]);
+});
+
+test('it keeps a saved exchange out of the pending rows when newer messages push it off the page', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  const [stream] = ctx.streams.opened;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await ctx.user.type(ctx.rendered.getByRole('textbox', { name: 'Message' }), 'Which tree?{Enter}');
+  await ctx.rendered.findByText('Sent');
+
+  const turn = { threadID: 'orchard-inbox', turnID: 'tree-turn' };
+
+  stream?.push({
+    kind: 'preview',
+    preview: { ...turn, kind: 'text-delta', messageID: 'tree-source', text: 'The plum.' },
+  });
+
+  await ctx.rendered.findByLabelText('Larch is writing');
+
+  stream?.push({
+    kind: 'preview',
+    preview: { ...turn, kind: 'turn-ended', outcome: 'finished' },
+  });
+
+  const refresh = (seq: number) =>
+    stream?.push({
+      kind: 'event',
+      event: buildMockWireEvent({
+        seq,
+        eventKind: 'threads.said',
+        subject: { type: 'threads.message', id: `reply-${String(seq)}` },
+        clear: { threadID: 'orchard-inbox', sender: 'agent' },
+      }),
+    });
+
+  const thread = {
+    ...buildMockThreadRead().thread,
+    threadID: 'orchard',
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        agentID: 'agent-larch',
+        membershipID: 'orchard-member',
+        model: 'clear',
+      },
+    ],
+  };
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread,
+      messages: [
+        buildMockThreadMessage({ messageID: 'next-post', text: 'Which tree?' }),
+        buildMockThreadMessage({
+          messageID: 'reply-1',
+          sourceMessageID: 'tree-source',
+          author: { kind: 'agent', agentID: 'agent-larch' },
+          text: 'The plum.',
+        }),
+        buildMockThreadMessage({ messageID: 'marker', text: 'Check the soil.' }),
+      ],
+    }),
+  );
+
+  refresh(1);
+
+  await ctx.rendered.findByText('Check the soil.');
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread,
+      messages: [buildMockThreadMessage({ messageID: 'reply-2', text: 'Water tomorrow.' })],
+      next: 'reply-2',
+    }),
+  );
+
+  refresh(2);
+
+  await ctx.rendered.findByText('Water tomorrow.');
+
+  expect(ctx.rendered.queryByText('Which tree?')).toBeNull();
+  expect(ctx.rendered.queryByText('The plum.')).toBeNull();
+  expect(ctx.rendered.queryByRole('progressbar', { name: 'Larch is working' })).toBeNull();
 });
 
 test('it reads the thread again for a reply of its own agent and never for one in another thread', async () => {
@@ -627,6 +721,7 @@ test('it shows the new model of an agent that another device changed', async () 
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [
         {
@@ -661,6 +756,7 @@ test('it offers no model for a retired agent, and no removal of the only one tha
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [
         {
@@ -709,6 +805,7 @@ test('it leaves out of the messages you can share what nixie told only you', asy
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [
         {
@@ -755,6 +852,7 @@ test('it still loads the older messages you scrolled up for when the thread chan
   const thread = {
     threadID: 'orchard',
     subject: 'Orchard layout',
+    heartbeatMinutes: null,
     membershipVersion: 3,
     participants: [
       {
@@ -913,6 +1011,7 @@ test('it says that a thread already on the page did not load again, and loads it
     thread: {
       threadID: 'orchard',
       subject: 'Orchard map',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [
         {
@@ -993,6 +1092,7 @@ test('it shows changed pending work before removing the displayed membership', a
   const thread = {
     threadID: 'orchard',
     subject: 'Orchard layout',
+    heartbeatMinutes: null,
     membershipVersion: 3,
     participants: [
       larch,
@@ -1088,6 +1188,7 @@ test('it keeps the words of one of two agents while the stream opens again, and 
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [
         {
@@ -1159,6 +1260,7 @@ test('it keeps concurrent drafts separate when you interrupt one inbox', async (
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [
         {
@@ -1296,6 +1398,7 @@ test.each([
       thread: {
         threadID: 'orchard',
         subject: 'Orchard layout',
+        heartbeatMinutes: null,
         membershipVersion: 3,
         participants: row.participants,
       },
@@ -1410,6 +1513,7 @@ test.each([
       thread: {
         threadID: 'orchard',
         subject: 'Orchard layout',
+        heartbeatMinutes: null,
         membershipVersion: 3,
         participants: [],
       },
@@ -1446,6 +1550,7 @@ test('it keeps an older failed turn in chat history after a silent turn', async 
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [
         {
@@ -1523,6 +1628,7 @@ test('it replaces a streamed answer when the same reply arrives under its public
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [
         {
@@ -1572,6 +1678,7 @@ test('it asks the conversation to forget a message by its public ID', async () =
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [],
     },
@@ -1614,6 +1721,7 @@ test('it displays a fresh start as a marker even though it has no words', async 
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [],
     },
@@ -1661,6 +1769,7 @@ test('it shows the wake limit notice beside the saved post without a working ind
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: [],
     },
@@ -1715,6 +1824,7 @@ test('it clears repeated silent sends from the journal while keeping another age
   const thread = {
     threadID: 'orchard',
     subject: 'Orchard layout',
+    heartbeatMinutes: null,
     membershipVersion: 3,
     participants: [
       {
@@ -1954,6 +2064,7 @@ test('it keeps the audience of a draft through a live refresh until you send the
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 4,
       participants: [
         {
@@ -2140,6 +2251,7 @@ test('it shows what each agent of the thread changed, and nothing from another t
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 4,
       participants: [
         {
@@ -2229,6 +2341,7 @@ test.each(['retired', 'held'])(
       thread: {
         threadID: 'orchard',
         subject: 'Orchard layout',
+        heartbeatMinutes: null,
         membershipVersion: 3,
         participants: ['larch', 'birch'].map((name) => ({
           threadID: 'orchard',
@@ -2268,6 +2381,7 @@ test('it waits to hear which agents are active before it shows what another modu
     thread: {
       threadID: 'orchard',
       subject: 'Orchard layout',
+      heartbeatMinutes: null,
       membershipVersion: 3,
       participants: ['larch', 'birch'].map((name) => ({
         threadID: 'orchard',
@@ -2300,4 +2414,187 @@ test('it shows what another module has for the thread when the agents do not loa
   const panel = await ctx.rendered.findByText('Panel of orchard');
 
   expect(panel).toBeInTheDocument();
+});
+
+test.each([
+  { title: 'saves the minutes you write', saved: null, written: '15', minutes: 15 },
+  { title: 'turns the heartbeat off for a blank field', saved: 30, written: '', minutes: null },
+])('it $title for the thread, in its options', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        membershipVersion: 3,
+        participants: [],
+        heartbeatMinutes: row.saved,
+      },
+    }),
+  );
+
+  ctx.stub.updateResult('conversation.set-heartbeat', {
+    kind: 'done',
+    actionID: 'set-heartbeat',
+    value: null,
+  });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Minutes between heartbeats' });
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, `${row.written}{Enter}`);
+  await ctx.rendered.findByText('Saved.');
+
+  expect(
+    ctx.stub.calls
+      .filter((call) => call.operation === 'conversation.set-heartbeat')
+      .map((call) => call.input),
+  ).toStrictEqual([{ threadID: 'orchard', minutes: row.minutes }]);
+});
+
+test('it keeps showing the heartbeat you saved while the thread does not load again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.set-heartbeat', {
+    kind: 'done',
+    actionID: 'set-heartbeat',
+    value: null,
+  });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Minutes between heartbeats' });
+
+  ctx.stub.updateResult('conversation.read-thread', { kind: 'invalid', issues: [] });
+
+  await ctx.user.type(field, '15{Enter}');
+  await ctx.rendered.findByText('Saved.');
+
+  expect(field).toHaveValue('15');
+});
+
+test('it shows a later heartbeat in place of the one you saved while the thread did not load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.set-heartbeat', {
+    kind: 'done',
+    actionID: 'set-heartbeat',
+    value: null,
+  });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  ctx.stub.updateResult('conversation.read-thread', { kind: 'invalid', issues: [] });
+
+  await ctx.user.type(
+    ctx.rendered.getByRole('textbox', { name: 'Minutes between heartbeats' }),
+    '15{Enter}',
+  );
+
+  await ctx.rendered.findByText('Saved.');
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        membershipVersion: 3,
+        participants: [],
+        heartbeatMinutes: 45,
+      },
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.thread-heartbeat-changed',
+      subject: { type: 'conversation.thread', id: 'orchard' },
+      clear: { minutes: 45 },
+    }),
+  });
+
+  await ctx.rendered.findByDisplayValue('45');
+});
+
+test('it keeps what you wrote and says so when the heartbeat does not save', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.set-heartbeat', { kind: 'invalid', issues: [] });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Minutes between heartbeats' });
+
+  await ctx.user.type(field, '15{Enter}');
+
+  const alert = await ctx.rendered.findByRole('alert');
+
+  expect({ alert: alert.textContent, field }).toStrictEqual({
+    alert: expect.stringContaining('The heartbeat did not change.'),
+    field: expect.objectContaining({ value: '15' }),
+  });
+});
+
+test('it asks for whole minutes and sends nothing for any other entry', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Minutes between heartbeats' });
+
+  await ctx.user.type(field, '1.5{Enter}');
+
+  expect(
+    ctx.rendered.getByText('Write a whole number of minutes from 1, or leave it blank for off.'),
+  ).toBeVisible();
+
+  expect(
+    ctx.stub.calls.filter((call) => call.operation === 'conversation.set-heartbeat'),
+  ).toStrictEqual([]);
+});
+
+test('it shows a heartbeat that an agent set while the thread is open', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        membershipVersion: 3,
+        participants: [],
+        heartbeatMinutes: 45,
+      },
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.thread-heartbeat-changed',
+      subject: { type: 'conversation.thread', id: 'orchard' },
+      clear: { minutes: 45 },
+    }),
+  });
+
+  await ctx.rendered.findByDisplayValue('45');
 });

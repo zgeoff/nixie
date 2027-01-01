@@ -35,6 +35,12 @@ import type { Taking } from './write-taken.ts';
 export interface RunningStep {
   readonly over: AbortController;
   readonly interrupt: AbortController;
+
+  // Set while the step runs, so its end asks for one more step.
+  isRescheduleWanted: boolean;
+
+  // Set once the step's end is written, after which a reschedule writes its own.
+  hasEnded: boolean;
 }
 
 type MakeCapability = (
@@ -283,11 +289,14 @@ export async function runStep(
       const isWaiting = isTurnFull && !(await readHasUserWake(tx, threadID, readToSeq));
 
       await writeStepEnded(tx, threadID, {
-        nextAtMs,
+        // A turn still open reads what changed when it ends.
+        nextAtMs: running.isRescheduleWanted && !isTurnOpen ? tx.nowMs : nextAtMs,
         isTurnOpen,
         isTurnFull: isWaiting,
         heardInterrupt,
       });
+
+      running.hasEnded = true;
     });
 
     // The step went on with what an earlier one left. The next one has nothing of the kind to finish.

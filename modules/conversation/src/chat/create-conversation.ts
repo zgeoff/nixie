@@ -91,21 +91,14 @@ export function createConversation(options: CreateConversationOptions) {
           renderCompaction: (tx, threadID, summary) =>
             renderCompaction(tx.wired, threadID, summary),
         }),
-    ...(options.idleWake === undefined
-      ? {}
-      : {
-          idleWake: {
-            ...options.idleWake,
-            readIsFor: async (wired, inboxID) => {
-              const inboxIDs = await readTurnInboxIDs(wired);
-
-              return inboxIDs.includes(inboxID);
-            },
-          },
-        }),
     ...(ordinaryOptions === undefined
       ? {}
       : {
+          readHeartbeatMs: async (wired, inboxID): Promise<number | null> => {
+            const heartbeatMs = await ordinary?.readHeartbeatMs(wired, inboxID);
+
+            return heartbeatMs ?? null;
+          },
           readAudience: async (wired, inboxID): ReturnType<ReadAudience> => {
             const audience: ThreadAudience | null | undefined = await ordinary?.readAudience(
               wired,

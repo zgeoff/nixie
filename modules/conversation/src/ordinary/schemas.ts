@@ -79,7 +79,12 @@ const threadSchema = z.object({
   participants: z.array(participantSchema),
 });
 
-const summarySchema = threadSchema.extend({ subject: z.string() });
+const summarySchema = threadSchema.extend({
+  subject: z.string(),
+
+  // How long each agent sits idle before its heartbeat, or null for none.
+  heartbeatMinutes: z.int().positive().nullable(),
+});
 
 const historyMessage = messageMetadata.omit({ sourceInboxID: true, sourceActionID: true }).extend({
   messageID: z.string(),

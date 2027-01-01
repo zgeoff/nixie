@@ -18,7 +18,13 @@ function setupTest() {
 
   const updateSubject = (subject: string) => {
     stub.updateValue('conversation.read-thread', {
-      thread: { threadID: 'orchard', subject, membershipVersion: 1, participants: [] },
+      thread: {
+        threadID: 'orchard',
+        subject,
+        membershipVersion: 1,
+        participants: [],
+        heartbeatMinutes: null,
+      },
       messages: [],
       next: null,
     });

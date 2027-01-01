@@ -12,7 +12,6 @@ import type {
   ContextBlock,
   ContextQuery,
   ContextSource,
-  IdleWake,
   ModelChoice,
   PictureLimit,
   RequestEnded,
@@ -270,8 +269,9 @@ export interface LoopThread {
   readonly cause: readonly SubjectRef[];
   readonly step: ThreadStep;
 
-  // Wakes the thread once it has sat idle. The turn that a wake opens may end with nothing said.
-  readonly idleWake?: IdleWake;
+  // How long the thread sits idle before its heartbeat, as it is now, or null for none. The turn
+  // that a heartbeat opens may end with nothing said.
+  readonly readHeartbeatMs: (wired: WiredRead) => Promise<number | null>;
 
   readonly readAudience?: (wired: WiredRead) => Promise<TurnAudience | null>;
 

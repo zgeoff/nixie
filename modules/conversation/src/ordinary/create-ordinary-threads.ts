@@ -18,6 +18,7 @@ import { readAudience } from './read-audience.ts';
 import { readAuthor } from './read-author.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readForgetTarget } from './read-forget-target.ts';
+import { readHeartbeatMs } from './read-heartbeat-ms.ts';
 import { readHistory } from './read-history.ts';
 import { readInboxMessageSeq } from './read-inbox-message-seq.ts';
 import { readInboxMessage } from './read-inbox-message.ts';
@@ -323,6 +324,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
         writeOpening,
         writePost,
         readHistory: readHistoryPage,
+        reschedule: chat.reschedule,
       }),
       ...buildModelOperations(kit, options),
       ...buildMembershipOperations(kit, { chat, options, deliver, readHistory: readHistoryPage }),
@@ -395,6 +397,9 @@ export function createOrdinaryThreads(deps: Dependencies) {
 
       return readActiveInboxIDs(tx, CONVERSATION_THREAD_ID);
     }),
+    readHeartbeatMs: kit.readPort((tx, inboxID: string) =>
+      readHeartbeatMs(tx, inboxID, options.readAgentName),
+    ),
     readParticipants: kit.readPort(readParticipants),
     readAgentMemberships: kit.readPort((tx, agentID: string) => readAgentMemberships(tx, agentID)),
     readActiveInboxIDs: kit.readPort((tx, threadID: string) => readActiveInboxIDs(tx, threadID)),

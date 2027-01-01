@@ -3,7 +3,7 @@ import type { Message, Step } from '@heynixie/threads';
 import { findMessageType } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { actOnce } from '../../act-once.ts';
-import type { IdleWake, ThreadMessage, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
+import type { ThreadMessage, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
 import { CUT_ACTION_TEXT } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { KeyedUse, KnownTurn, LoopThread, ProcessStart } from '../turn/types.ts';
@@ -16,8 +16,6 @@ import type { ModelThreadsOptions } from './types.ts';
 type AskAction = (operation: string, input: unknown) => Promise<ActionResult>;
 
 export interface StepThreadParts {
-  // Left out for a thread that gets none now.
-  readonly idleWake?: IdleWake;
   readonly forStep: (step: ToolStep) => ToolSurface;
   readonly liveInputs?: ReadonlyMap<string, LiveToolInput>;
 
@@ -220,7 +218,7 @@ export function buildStepThread<S extends Scope>(
   const thread: LoopThread = {
     threadID,
     cause: step.capability.cause,
-    ...(parts.idleWake === undefined ? {} : { idleWake: parts.idleWake }),
+    readHeartbeatMs: (wired) => options.readHeartbeatMs?.(wired, threadID) ?? Promise.resolve(null),
     ...(readAudience === undefined
       ? {}
       : { readAudience: (wired) => readAudience(wired, threadID) }),

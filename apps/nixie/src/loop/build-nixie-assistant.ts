@@ -1,4 +1,4 @@
-import { agent, createModelWords, formatClockText, toSentenceStart } from '@heynixie/agent';
+import { agent, createModelWords, toSentenceStart } from '@heynixie/agent';
 import type { AgentService, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
 import type { CallsOptions } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
@@ -55,7 +55,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const reach = needs.reach;
   const ownerName = parts.ownerName ?? DEFAULT_OWNER_NAME;
   const owner = { name: ownerName };
-  const wakeAfterMs = parts.wakeAfterMs ?? null;
   const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
 
@@ -121,7 +120,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const prompts = buildNixiePromptPorts({
     actors,
-    hasIdleWake: wakeAfterMs !== null,
     renderPolicy: readPolicy,
     owner,
     openTools: (step) => running.openTools(step),
@@ -178,14 +176,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         : needs.readDeviceName(wired, session.id);
     },
     readToolUses: (wired, query) => running.readToolUses(wired, query),
-    ...(wakeAfterMs === null
-      ? {}
-      : {
-          idleWake: {
-            afterMs: wakeAfterMs,
-            renderText: formatClockText,
-          },
-        }),
   });
 
   const describeRecord = makeDescribeRecord({

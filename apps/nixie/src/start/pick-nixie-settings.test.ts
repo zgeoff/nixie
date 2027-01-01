@@ -455,49 +455,12 @@ test('it picks the package registry and the limits of projects for a start', () 
   });
 });
 
-test('it reads the idle wake of a start with a model as milliseconds', () => {
-  const picked = pickNixieSettings(
-    readNixieSettings({
-      NIXIE_DATA_PATH: '/data/nixie.db',
-      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_WAKE_AFTER: '15m',
-      NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
-      NIXIE_IMPD_TOKEN_PATH: '/keys/impd.token',
-      NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
-    }).settings,
-    'start',
-  );
-
-  expect(picked).toMatchObject({
-    kind: 'picked',
-    settings: { wakeAfterMs: 900_000, model: { impdURL: 'http://127.0.0.1:7070' } },
-  });
-});
-
-test('it answers usage for a start that sets an idle wake with no model to wake', () => {
-  const picked = pickNixieSettings(
-    readNixieSettings({
-      NIXIE_DATA_PATH: '/data/nixie.db',
-      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_WAKE_AFTER: '15m',
-    }).settings,
-    'start',
-  );
-
-  expect(picked).toStrictEqual({
-    kind: 'usage',
-    issue:
-      'NIXIE_WAKE_AFTER wakes the model, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE too, or unset NIXIE_WAKE_AFTER',
-  });
-});
-
-test('it installs with an owner name and an idle wake but no model, since install wakes nothing', () => {
+test('it installs with an owner name and no model, which an install needs none of', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
       NIXIE_OWNER_NAME: 'Robin Ashgrove',
-      NIXIE_WAKE_AFTER: '15m',
     }).settings,
     'install',
   );
@@ -620,7 +583,6 @@ test.each([
   'NIXIE_PORT',
   'NIXIE_WEB_DIR',
   'NIXIE_OWNER_NAME',
-  'NIXIE_WAKE_AFTER',
   'NIXIE_ENCODER_DIR',
   'NIXIE_IMPD_URL',
   'NIXIE_CODE_IMAGE',

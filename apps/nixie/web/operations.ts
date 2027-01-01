@@ -1575,6 +1575,7 @@ declare module '@heynixie/contract' {
             readonly model: string | null;
           }[];
           readonly subject: string;
+          readonly heartbeatMinutes: number | null;
           readonly messageID: string | null;
         }[];
         readonly next: string | null;
@@ -1621,6 +1622,7 @@ declare module '@heynixie/contract' {
             readonly model: string | null;
           }[];
           readonly subject: string;
+          readonly heartbeatMinutes: number | null;
           readonly messageID: string | null;
         }[];
         readonly next: string | null;
@@ -1915,6 +1917,7 @@ declare module '@heynixie/contract' {
             readonly model: string | null;
           }[];
           readonly subject: string;
+          readonly heartbeatMinutes: number | null;
         };
         readonly messages: readonly {
           readonly author:
@@ -2171,6 +2174,20 @@ declare module '@heynixie/contract' {
             readonly kind: 'too-many-files';
             readonly fileID: string;
           };
+    };
+
+    // Sets or turns off the heartbeat of a thread: a turn of its own that each agent there gets once it has been idle for that long, and again after each further wait. Use it when {{ owner.name }} wants a thread looked at or worked on from time to time, or wants that to stop. To act at a set time or on a schedule, set a trigger instead. threads_list shows the heartbeat each thread has. An agent that has had no turn in the thread gets none until it has one.
+    // effects: conversation.set-heartbeat
+    readonly 'conversation.set-heartbeat': {
+      readonly input: {
+        // field: id of conversation.thread
+        readonly threadID: string;
+        readonly minutes: number | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'unknown-thread';
+      };
     };
 
     // Sets how many times in a row agents may wake each other with messages. Use it when {{ owner.name }} wants to change the limit or set it again after damage. To check what is in effect, use threads_read_wake_limit.

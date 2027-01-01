@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { field } from '@heynixie/kernel';
 import { readSocketPath } from '@heynixie/local-server';
 import { parseLogLines } from '@heynixie/logger';
 import { readRecalled } from '@heynixie/memory/test-utils';
@@ -804,7 +805,7 @@ test('it tells the model how long nixie was off while a trigger came due', async
   expect(model.requests[0]).toContain('You were held from 12:00 to 14:00 (2 h).');
 });
 
-test("it shows the model the owner name and wakes the idle conversation with the owner's time, once NIXIE_WAKE_AFTER has passed", async () => {
+test("it shows the model the owner name and wakes the idle conversation with the owner's time, once the heartbeat you set has passed", async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -819,7 +820,6 @@ test("it shows the model the owner name and wakes the idle conversation with the
         ...model.env,
         NIXIE_OWNER_NAME: 'Robin Ashgrove',
         NIXIE_OWNER_ZONE: 'Australia/Sydney',
-        NIXIE_WAKE_AFTER: '15m',
       },
     },
   });
@@ -838,6 +838,13 @@ test("it shows the model the owner name and wakes the idle conversation with the
     expect(messages).toHaveLength(2);
   });
 
+  const set = await you.act('conversation.set-heartbeat', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    minutes: 15,
+  });
+
+  invariant(set.kind === 'done', 'the heartbeat was set');
+
   ctx.clock.advance(921_000);
 
   await waitFor(() => {
@@ -852,9 +859,6 @@ test("it shows the model the owner name and wakes the idle conversation with the
     heard: ctx.readTexts(model.requests[0] ?? '{"messages":[]}'),
     namesOwner: first.system.includes('Robin Ashgrove'),
     woke: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
-    isWakeExplained: woken.system.includes(
-      'A heartbeat gives you a turn of your own. You can use it however you like, including ending it silently.',
-    ),
     canEndSilently: woken.toolNames.includes('turn_end_silently'),
   }).toStrictEqual({
     heard: [
@@ -865,10 +869,9 @@ test("it shows the model the owner name and wakes the idle conversation with the
     namesOwner: true,
     woke: [
       expect.stringMatching(
-        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 23:15, Sydney">\n15 minutes have passed\.\n<\/system-message id="\k<id>">$/u,
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 23:15, Sydney">\n15 minutes have passed\. This turn is your own\. You can use it however you like, including ending it silently\.\n<\/system-message id="\k<id>">$/u,
       ),
     ],
-    isWakeExplained: true,
     canEndSilently: true,
   });
 });

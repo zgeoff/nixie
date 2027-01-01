@@ -5,6 +5,7 @@ import type { NixieEnv } from '../types.ts';
 import { CONFIG_SETTINGS } from './config-settings.ts';
 import type { ConfigSetting } from './config-settings.ts';
 import { formatConfigKey } from './format-config-key.ts';
+import { RETIRED_SETTINGS } from './retired-settings.ts';
 
 export interface ConfigFile {
   // Each setting the file gives, as the variable that would hold it.
@@ -83,7 +84,7 @@ export function parseConfigFile(text: string): ConfigFile {
   return {
     given,
     refusals,
-    unknownKeys: unknownKeys.toSorted().map((key) => ({ key })),
+    unknownKeys: unknownKeys.toSorted().map((key) => buildUnknownKey(key)),
   };
 }
 
@@ -102,4 +103,14 @@ function formatValue(value: unknown, shape: ConfigSetting['shape']): string | nu
     )
     .with('mapping', () => (isRecord(value) ? JSON.stringify(value) : null))
     .exhaustive();
+}
+
+const RETIRED_HINTS: ReadonlyMap<string, string> = new Map(
+  Object.entries(RETIRED_SETTINGS).map(([name, hint]) => [formatConfigKey(name), hint]),
+);
+
+function buildUnknownKey(key: string): UnknownKey {
+  const hint = RETIRED_HINTS.get(key);
+
+  return hint === undefined ? { key } : { key, hint };
 }
