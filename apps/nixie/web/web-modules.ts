@@ -51,11 +51,11 @@ const walletCards: WebModule<string> = {
 // The standard build groups the pages its modules contribute.
 export const webModules: readonly WebModule<string>[] = [
   { ...conversationModule, area: 'Yap' },
-  { ...threadsModule, area: 'Yap', settingsGroup: 'Assistant' },
-  scheduledThreadsModule,
+  { ...threadsModule, area: 'Yap', settingsGroup: 'Assistant', glanceOrder: 1 },
+  { ...scheduledThreadsModule, glanceOrder: 4 },
   { ...callsModule, settingsGroup: 'Assistant' },
   { ...devicesModule, area: 'Tinker', group: 'Devices and sign-in' },
-  { ...filesModule, area: 'Stuff' },
+  { ...filesModule, area: 'Stuff', glanceOrder: 3 },
   codeModule,
   { ...imagesModule, area: 'Stuff', settingsGroup: 'Assistant' },
   {
@@ -76,7 +76,7 @@ export const webModules: readonly WebModule<string>[] = [
   { ...triggersModule, area: 'Yap' },
   { ...codingModule, area: 'Stuff', settingsGroup: 'Connections' },
   timeModule,
-  { ...computerModule, area: 'Stuff' },
+  { ...computerModule, area: 'Stuff', glanceOrder: 2 },
   { ...memoryModule, area: 'Brain' },
   {
     area: 'Brain',

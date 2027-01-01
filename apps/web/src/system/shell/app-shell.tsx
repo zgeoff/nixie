@@ -296,7 +296,7 @@ export function AppShell(props: AppShellProps): ReactNode {
         )}
         {hasWindow && isStatusSettled ? <AgentWindow /> : null}
         <CatchUpNotice />
-        {holds === undefined ? null : (
+        {grouped || holds === undefined ? null : (
           <div className={css({ display: { base: 'none', lg: 'block' }, flexShrink: '0' })}>
             <PauseControl holds={holds} />
           </div>

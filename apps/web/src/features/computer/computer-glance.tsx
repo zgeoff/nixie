@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { STARTING, startLiveDesktop } from './start-live-desktop.ts';
@@ -37,20 +38,18 @@ export function ComputerGlance(props: ComputerGlanceProps): ReactNode {
 
   return (
     <section aria-label="Computer">
-      {watching ? <Preview readViewer={props.readViewer ?? readScreenViewer} /> : null}
       <div className={controls}>
-        <button
-          type="button"
+        <Pressable
+          kind={watching ? 'plain' : 'sky'}
+          size="small"
           aria-expanded={watching}
-          className={css({ fontFamily: 'name', fontWeight: 'semibold', paddingBlock: '2' })}
+          label={watching ? 'Hide computer' : 'Show computer'}
           onClick={() => {
             setWatching(!watching && page.isShown());
           }}
-        >
-          {watching ? 'Hide computer' : 'Show computer'}
-        </button>
+        />
         <Link
-          className={pageStyles.link}
+          className={pageStyles.sectionLink}
           to="/computer"
           onClick={() => {
             setWatching(false);
@@ -59,12 +58,14 @@ export function ComputerGlance(props: ComputerGlanceProps): ReactNode {
           Full view
         </Link>
       </div>
+      {watching ? <Preview readViewer={props.readViewer ?? readScreenViewer} /> : null}
     </section>
   );
 }
 
 const preview = css({
   aspectRatio: '16 / 10',
+  marginBlock: '2',
   backgroundColor: 'canvas',
   borderRadius: 'xl',
   overflow: 'hidden',
@@ -74,7 +75,7 @@ const preview = css({
 const descriptions = {
   connecting: 'Connecting…',
   waking: 'Waking the computer…',
-  watching: 'Live preview',
+  watching: 'Live preview · View only',
   moving: 'The computer is moving to a new version.',
   ended: 'The connection ended.',
   failed: 'The computer is unavailable.',
@@ -122,11 +123,33 @@ function Preview(props: Required<ComputerGlanceProps>): ReactNode {
         ref={screen}
         role="img"
       />
-      <p className={pageStyles.muted} role="status">
-        {viewer.isError
-          ? 'The viewer didn’t load. Reload the page to try again.'
-          : (desktop.refusal ?? descriptions[desktop.status])}
-      </p>
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '2',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          marginTop: '2',
+        })}
+      >
+        <p className={pageStyles.muted} role="status">
+          {viewer.isError
+            ? 'The viewer didn’t load.'
+            : (desktop.refusal ?? descriptions[desktop.status])}
+        </p>
+        {viewer.isError ? (
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Try again"
+            disabled={viewer.isFetching}
+            onClick={() => {
+              void viewer.refetch();
+            }}
+          />
+        ) : null}
+      </div>
     </>
   );
 }

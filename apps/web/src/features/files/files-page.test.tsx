@@ -848,6 +848,8 @@ test('it removes a forgotten file from the agent window before the next read ret
 
   await rendered.findByRole('button', { name: 'plan.csv' });
 
+  expect(rendered.getByRole('link', { name: 'All files' })).toHaveAttribute('href', '/files');
+
   act(() => {
     ctx.pushErases(1, 'plan');
   });

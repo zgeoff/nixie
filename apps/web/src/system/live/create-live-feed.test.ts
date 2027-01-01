@@ -1234,3 +1234,66 @@ test('it retries a failed background update only after the user returns', async 
     reads: 3,
   });
 });
+
+test('it reports a connected stream only from open until suspension, failure or release', async () => {
+  const ctx = setupTest();
+  const changes: boolean[] = [];
+
+  registerTestCleanup(
+    ctx.feed.subscribeToConnection(() => {
+      changes.push(ctx.feed.isConnected());
+    }),
+  );
+
+  const release = ctx.holdOpen();
+
+  expect(ctx.feed.isConnected()).toBeFalse();
+  expect(ctx.feed.isAvailable()).toBeTrue();
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'one' });
+
+  await waitFor(() => {
+    expect(ctx.feed.isConnected()).toBeTrue();
+  });
+
+  ctx.page.hide();
+
+  expect(ctx.feed.isConnected()).toBeFalse();
+  expect(ctx.feed.isAvailable()).toBeTrue();
+
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(2);
+  });
+
+  expect(ctx.feed.isConnected()).toBeFalse();
+  ctx.streams.opened[1]?.push({ kind: 'opened', headSeq: 2, feedID: 'two' });
+
+  await waitFor(() => {
+    expect(ctx.feed.isConnected()).toBeTrue();
+  });
+
+  ctx.streams.opened[1]?.fail(new Error('lost stream'));
+
+  await waitFor(() => {
+    expect(ctx.feed.isConnected()).toBeFalse();
+  });
+
+  expect(ctx.feed.isAvailable()).toBeTrue();
+
+  ctx.wake();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(3);
+  });
+
+  ctx.streams.opened[2]?.push({ kind: 'opened', headSeq: 3, feedID: 'three' });
+
+  await waitFor(() => {
+    expect(ctx.feed.isConnected()).toBeTrue();
+  });
+
+  release();
+
+  expect(changes).toStrictEqual([true, false, true, false, true, false]);
+});

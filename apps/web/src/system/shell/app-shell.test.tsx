@@ -165,6 +165,10 @@ test('it keeps session controls separate from the grouped navigation', async () 
 
   const session = within(rendered.getByRole('dialog', { name: 'Session controls' }));
 
+  const pause = await session.findByRole('button', { name: 'Pause nixie' });
+
+  expect(rendered.getByRole('button', { name: 'Pause nixie' })).toBe(pause);
+
   expect({
     menu: rendered.queryByRole('button', { name: 'Menu' }),
     destinations: session.queryAllByRole('link').length,

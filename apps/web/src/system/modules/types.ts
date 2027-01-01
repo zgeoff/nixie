@@ -276,6 +276,9 @@ export interface WebModule<Feature extends string> {
   readonly group?: string;
   readonly Sidebar?: ComponentType;
   readonly Glance?: ComponentType;
+
+  // Lower numbers appear first in the work window. Ties keep the module order.
+  readonly glanceOrder?: number;
   readonly nav?: readonly NavEntry[];
 
   // Left out of the bar and the routes when the session holds none of these operations.

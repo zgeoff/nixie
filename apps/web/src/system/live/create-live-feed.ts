@@ -50,6 +50,10 @@ export interface LiveFeed {
 
   // tells nixie that the page shows the thread, until the returned function runs
   readonly showThread: (threadID: InboxID) => () => void;
+
+  // Unlike availability, the connection drops immediately between streams. Previews have no fallback.
+  readonly isConnected: () => boolean;
+  readonly subscribeToConnection: (onChange: () => void) => () => void;
   readonly isAvailable: () => boolean;
   readonly subscribeToAvailability: (onChange: () => void) => () => void;
   readonly collectLateOperations: () => LateOperations;
@@ -75,6 +79,7 @@ const unavailableAfterFailures = 3;
 interface FeedState {
   retained: number;
   controller: AbortController | null;
+  isConnected: boolean;
   isAvailable: boolean;
   stopFallback: (() => void) | null;
   stopSender: () => void;
@@ -93,6 +98,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const state: FeedState = {
     retained: 0,
     controller: null,
+    isConnected: false,
     isAvailable: true,
     stopFallback: null,
     stopSender: () => {},
@@ -104,6 +110,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
 
   const listeners = new Set<(event: LiveEvent) => void>();
   const readers = new Set(options.readers);
+  const connectionListeners = new Set<() => void>();
   const availabilityListeners = new Set<() => void>();
   const lateListeners = new Set<(isGuarding: boolean) => void>();
 
@@ -238,6 +245,18 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     lateReaders.clear();
   };
 
+  const setConnected = (connected: boolean): void => {
+    if (state.isConnected === connected) {
+      return;
+    }
+
+    state.isConnected = connected;
+
+    for (const listener of connectionListeners) {
+      listener();
+    }
+  };
+
   const setAvailable = (isAvailable: boolean): void => {
     if (state.isAvailable === isAvailable) {
       return;
@@ -283,6 +302,8 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       startTimer: options.startTimer,
       page: options.page,
       onSuspended: () => {
+        setConnected(false);
+
         sender.updateFeed(null);
 
         stopReads();
@@ -301,7 +322,11 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
         startRound();
       },
       onEnded: () => {
-        sender.updateFeed(null);
+        if (state.controller === controller) {
+          setConnected(false);
+
+          sender.updateFeed(null);
+        }
       },
       onEvent: (event) => {
         if (event.kind === 'event' && !isRoutineEvent(event.event)) {
@@ -322,6 +347,10 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
         for (const listener of listeners) {
           listener(event);
         }
+
+        if (event.kind === 'opened' && state.controller === controller) {
+          setConnected(true);
+        }
       },
       onAttempt: (failures) => {
         if (failures >= unavailableAfterFailures) {
@@ -340,6 +369,8 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const close = (): void => {
     state.controller?.abort();
     state.controller = null;
+
+    setConnected(false);
 
     state.stopSender();
     sender.updateFeed(null);
@@ -395,6 +426,14 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       };
     },
     showThread: sender.addThread,
+    isConnected: () => state.isConnected,
+    subscribeToConnection: (onChange) => {
+      connectionListeners.add(onChange);
+
+      return () => {
+        connectionListeners.delete(onChange);
+      };
+    },
     isAvailable: () => state.isAvailable,
     subscribeToAvailability: (onChange) => {
       availabilityListeners.add(onChange);

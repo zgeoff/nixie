@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { act, fireEvent, waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../../system/test-utils/build-stub-page.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
@@ -126,4 +127,30 @@ test('it keeps the socket closed if the viewer fails to load', async () => {
     visible: true,
     opened: [],
   });
+});
+
+test('it tries the viewer again without reloading the conversation', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const load = mock(() => Promise.resolve(ctx.viewers.startViewer)).mockRejectedValueOnce(
+    new Error('unavailable'),
+  );
+
+  const rendered = ctx.renderGlance(load);
+
+  const show = await rendered.findByRole('button', { name: 'Show computer' });
+
+  await user.click(show);
+  await rendered.findByText(/The viewer didn’t load/u);
+
+  expect(ctx.sockets.opened).toHaveLength(0);
+
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(1);
+  });
+
+  expect(load).toHaveBeenCalledTimes(2);
 });

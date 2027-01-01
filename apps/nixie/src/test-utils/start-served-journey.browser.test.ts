@@ -70,6 +70,14 @@ async function setupTest() {
     clock,
     store,
     runtime,
+
+    // The closed drawer keeps its buttons mounted. Wait for the status read to enable Pause,
+    // then check what a person sees with the drawer closed.
+    waitForRunningPage: async (page: Awaited<ReturnType<typeof openBrowserPage>>) => {
+      await page.waitForButton('Pause nixie');
+
+      return page.waitForText('Yap');
+    },
     copiesFolder: join(folder, 'request-copies'),
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, running),
 
@@ -317,20 +325,27 @@ async function setupTest() {
   };
 }
 
-test('it pauses nixie from the banner, says who paused it, and resumes it', async () => {
+test('it pauses nixie from session controls and offers resume on the page', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
+
+  const running = await ctx.waitForRunningPage(page);
+
+  expect(running).not.toInclude('Pause nixie');
+
+  await page.view.click('button[aria-label="Session controls"]');
   await page.clickButton('Pause nixie');
+  await page.waitForSelector('button[aria-label="Session controls"][aria-expanded=false]');
 
   const paused = await page.waitForText('nixie is paused since');
 
   await page.clickButton('Resume nixie');
 
-  const resumed = await page.waitForText('Pause nixie');
+  const resumed = await ctx.waitForRunningPage(page);
 
   expect({
     paused: /nixie is paused since .+\./u.test(paused),
@@ -346,7 +361,7 @@ test('it shows a pause and a resume that another device makes while the window i
   const page = await ctx.openHTTP2Page(served);
 
   await page.signIn();
-  await page.waitForText('Pause nixie');
+  await page.waitForButton('Pause nixie');
 
   const enrolled = await served.enrol('Laptop');
 
@@ -359,7 +374,7 @@ test('it shows a pause and a resume that another device makes while the window i
 
   await laptop.act('kernel.resume', {});
 
-  const resumed = await page.waitForText('Pause nixie');
+  const resumed = await ctx.waitForRunningPage(page);
 
   await page.show();
 
@@ -384,7 +399,7 @@ test('it says a restore paused nixie, that approvals will be asked again, and re
 
   await page.clickButton('Resume nixie');
 
-  const resumed = await page.waitForText('Pause nixie');
+  const resumed = await ctx.waitForRunningPage(page);
 
   expect({
     paused: /nixie is paused by a restore since .+\./u.test(paused),
@@ -413,7 +428,7 @@ test('it offers only the resume of all of nixie in a restored store that was pau
 
   await page.clickButton('Resume nixie');
 
-  const resumed = await page.waitForText('Pause nixie');
+  const resumed = await ctx.waitForRunningPage(page);
 
   expect({
     resumes: shown.split('\n').filter((line) => line.startsWith('Resume')),
@@ -421,46 +436,44 @@ test('it offers only the resume of all of nixie in a restored store that was pau
   }).toStrictEqual({ resumes: ['Resume nixie'], isBannerGone: true });
 });
 
-test.each([
-  {
-    name: 'pause',
-    before: [],
-    button: 'Pause nixie',
-    after: 'Resume nixie',
-  },
-  {
-    name: 'resume',
-    before: ['kernel.pause'] as const,
-    button: 'Resume nixie',
-    after: 'Pause nixie',
-  },
-])(
-  'it keeps trying the $name while nixie is stopped, and finishes it once nixie is back',
-  async (row) => {
-    const ctx = await setupTest();
-    const model = await ctx.writeModel([]);
-    const served = await ctx.start(model);
-    const page = await openBrowserPage(served.url, served.issueCode);
-    const enrolled = await served.enrol('Laptop');
+test('it keeps trying the pause while nixie is stopped, and finishes it once nixie is back', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
-    const laptop = served.client(enrolled.token);
+  await page.signIn();
+  await page.view.click('button[aria-label="Session controls"]');
+  await page.waitForText('Pause nixie');
+  await served.stop();
+  await page.clickButton('Pause nixie');
+  await page.waitForText('nixie has not answered. Trying again…');
+  await ctx.restart(served);
 
-    for (const operation of row.before) {
-      await laptop.act(operation, {});
-    }
+  const shown = await page.waitForText('Resume nixie');
 
-    await page.signIn();
-    await page.waitForText(row.button);
-    await served.stop();
-    await page.clickButton(row.button);
-    await page.waitForText('nixie has not answered. Trying again…');
-    await ctx.restart(served);
+  expect(shown).not.toInclude('nixie has not answered.');
+});
 
-    const shown = await page.waitForText(row.after);
+test('it keeps trying the resume while nixie is stopped, and finishes it once nixie is back', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
 
-    expect(shown).not.toInclude('nixie has not answered.');
-  },
-);
+  await served.client(enrolled.token).act('kernel.pause', {});
+  await page.signIn();
+  await page.waitForText('Resume nixie');
+  await served.stop();
+  await page.clickButton('Resume nixie');
+  await page.waitForText('nixie has not answered. Trying again…');
+  await ctx.restart(served);
+
+  const shown = await ctx.waitForRunningPage(page);
+
+  expect(shown).not.toInclude('nixie has not answered.');
+});
 
 test('it shows you, in Chrome on the served web client, the reply the model gives after its tool call', async () => {
   const ctx = await setupTest();
@@ -883,7 +896,7 @@ test('it keeps the forget button of a note in place when the history loads', asy
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
-  await page.waitForText('Pause nixie');
+  await page.waitForButton('Pause nixie');
   await page.holdReplies('notebook.versions');
   await page.watchButton('Forget this note');
   await page.view.click('header nav a[href="/files"]');
@@ -912,7 +925,7 @@ test('it keeps the buttons of a page in place when the banner above them loads',
   await page.waitForSelector('button[aria-label="Session controls"]');
   await page.waitForPaint();
   await page.releaseReplies();
-  await page.waitForText('Pause nixie');
+  await page.waitForButton('Pause nixie');
   await page.waitForSelector('form[role="search"] button');
 
   const tops = await page.readButtonTops();
@@ -2864,7 +2877,7 @@ test('it locks and opens every tab of the browser together, and shows nothing of
 
   await first.signInWithPasskey();
   await second.view.navigate(`${served.url}/approvals`);
-  await second.waitForText('Pause nixie');
+  await ctx.waitForRunningPage(second);
   await first.view.click('button[aria-label="Session controls"]');
   await first.clickButton('Lock now');
 
@@ -2879,10 +2892,10 @@ test('it locks and opens every tab of the browser together, and shows nothing of
 
   await first.clickButton('Open with your passkey');
 
-  const opened = [await first.waitForText('Pause nixie'), await second.waitForText('Pause nixie')];
+  const opened = [await ctx.waitForRunningPage(first), await ctx.waitForRunningPage(second)];
 
   expect({
-    covered: [...covers, reloaded].filter((text) => text.includes('Pause nixie')),
+    covered: [...covers, reloaded].filter((text) => text.includes('Yap')),
     stillLocked: opened.filter((text) => text.includes('This browser is locked')),
   }).toStrictEqual({ covered: [], stillLocked: [] });
 });
@@ -2953,6 +2966,7 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   await page.setOffline(false);
   await page.waitForText('Open with your passkey');
 
+  expect(offline).not.toInclude('Yap');
   expect(offline).not.toInclude('Pause nixie');
 });
 
@@ -3241,6 +3255,7 @@ test('it sends from five visible windows beside one minimized window on HTTP/1',
 
   expect(states).toStrictEqual(['visible', 'visible', 'visible', 'visible', 'visible', 'hidden']);
 
+  await first.view.click('button[aria-label="Session controls"]');
   await first.clickButton('Pause nixie');
   await first.waitForText('nixie is paused since');
 });
