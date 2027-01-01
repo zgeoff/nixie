@@ -88,6 +88,7 @@ const notice = css({
 const overThread = css({
   height: '0',
   position: 'relative',
+  zIndex: '1',
   '& > p': { backgroundColor: 'canvas' },
 });
 

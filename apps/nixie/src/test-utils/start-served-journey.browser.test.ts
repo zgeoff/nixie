@@ -755,7 +755,15 @@ test.each([
       const scroller = document.querySelector('ol[aria-label="Conversation"]').parentElement;
       const box = message.getBoundingClientRect();
       const view = scroller.getBoundingClientRect();
+      let hasOuterScroll = document.documentElement.scrollHeight > innerHeight;
+      for (let ancestor = scroller.parentElement; ancestor; ancestor = ancestor.parentElement) {
+        const overflow = getComputedStyle(ancestor).overflowY;
+        if ((overflow === 'auto' || overflow === 'scroll') && ancestor.scrollHeight > ancestor.clientHeight) {
+          hasOuterScroll = true;
+        }
+      }
       return {
+        hasOuterScroll,
         isInView: box.top >= view.top && box.top < view.bottom,
         isScrollable: scroller.scrollHeight > scroller.clientHeight,
         isScrolledSideways: scroller.scrollWidth > scroller.clientWidth,
@@ -764,6 +772,7 @@ test.each([
     })()`);
 
     expect(layout).toStrictEqual({
+      hasOuterScroll: false,
       isInView: true,
       isScrollable: true,
       isScrolledSideways: false,

@@ -83,9 +83,10 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
 
   const lastHeight = useFollowOnResize(scrollerRef, isFollowing, lastStart, onEarlierWanted);
 
+  // Keep absolutely positioned speaker labels inside the scrolling history.
   return (
     <div
-      className={css({ flex: '1', minWidth: '0', overflowY: 'auto' })}
+      className={css({ flex: '1', minWidth: '0', overflowY: 'auto', position: 'relative' })}
       onScroll={(event) => {
         // A scroll from the last jump can arrive after pictures grew the list, before
         // ResizeObserver has moved the view to its new end.
