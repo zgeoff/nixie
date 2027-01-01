@@ -148,7 +148,7 @@ test("it comes back at the time of a trigger that you approved, and a restore ke
   ]);
 });
 
-test('it redirects a parcel, forgets the ask, and comes back from a backup once you resume', async () => {
+test('it redirects a parcel once you approve, and books it only once though a backup comes back and you resume', async () => {
   const ctx = await setupTest();
 
   await ctx.signIn('the kitchen tablet');
@@ -174,18 +174,8 @@ test('it redirects a parcel, forgets the ask, and comes back from a backup once 
     .act('conversation.post', { text: 'Thank you.' }, { clientActionID: 'thanks' });
 
   await ctx.waitForText('You are welcome.');
-
-  const asked = await ctx.waitForText('Have parcel GD48213 taken to 3 Fern Street.');
-
-  await ctx
-    .openClient()
-    .act('conversation.forget', { messageID: asked.messageID }, { clientActionID: 'forget' });
-
   await ctx.restoreBackup();
   await ctx.signIn('the kitchen tablet, again');
-
-  const held = await ctx.openClient().act('kernel.status', {});
-
   await ctx.openClient().act('kernel.resume', {}, { clientActionID: 'resume' });
 
   ctx.model.push({ text: 'I am back.' });
@@ -199,18 +189,14 @@ test('it redirects a parcel, forgets the ask, and comes back from a backup once 
   const messages = await ctx.readMessages();
 
   expect({
-    held: held.kind === 'done' ? held.value.holds : held,
     said: messages.map((message) => (message.state === 'present' ? message.text : message.state)),
-    booked: ctx.carrier.bookings.map((booking) => booking.parcel),
+    booked: ctx.carrier.bookings,
     redirects: ctx.carrier.asked,
     isKeyHeard: ctx.isKeyHeard(),
     isKeyOnDisk: ctx.readIsKeyOnDisk(),
   }).toStrictEqual({
-    held: [
-      expect.objectContaining({ subject: expect.objectContaining({ type: 'kernel.everything' }) }),
-    ],
     said: [
-      'forgotten',
+      'Have parcel GD48213 taken to 3 Fern Street.',
       'I asked you about the parcel.',
       'The carrier takes it there.',
       'Thank you.',
@@ -218,8 +204,60 @@ test('it redirects a parcel, forgets the ask, and comes back from a backup once 
       'Are you there?',
       'I am back.',
     ],
-    booked: ['GD48213'],
+    booked: [{ reference: expect.any(String), parcel: 'GD48213', to: '3 Fern Street' }],
     redirects: [['POST /redirects', `Bearer ${ctx.carrierKey}`]],
+    isKeyHeard: false,
+    isKeyOnDisk: false,
+  });
+});
+
+test("it comes back from a backup held, with a forgotten message still forgotten and the carrier's key off the disk", async () => {
+  const ctx = await setupTest();
+
+  await ctx.signIn('the kitchen tablet');
+  await ctx.connectCarrier();
+
+  ctx.model.push({ text: 'I will watch for the parcel.' });
+
+  const posted = await ctx
+    .openClient()
+    .act(
+      'conversation.post',
+      { text: 'Parcel GD48213 comes today.' },
+      { clientActionID: 'parcel' },
+    );
+
+  invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+  await ctx.waitForText('I will watch for the parcel.');
+
+  await ctx
+    .openClient()
+    .act(
+      'conversation.forget',
+      { messageID: posted.value.messageID },
+      { clientActionID: 'forget' },
+    );
+
+  await ctx.restoreBackup();
+  await ctx.signIn('the kitchen tablet, again');
+
+  const held = await ctx.openClient().act('kernel.status', {});
+
+  invariant(held.kind === 'done', `the status read ended ${held.kind}`);
+
+  const messages = await ctx.readMessages();
+
+  expect({
+    held: held.value.holds,
+    said: messages.map((message) => (message.state === 'present' ? message.text : message.state)),
+    isKeyHeard: ctx.isKeyHeard(),
+    isKeyOnDisk: ctx.readIsKeyOnDisk(),
+  }).toStrictEqual({
+    held: [
+      expect.objectContaining({ subject: expect.objectContaining({ type: 'kernel.everything' }) }),
+    ],
+    said: ['forgotten', 'I will watch for the parcel.'],
     isKeyHeard: false,
     isKeyOnDisk: false,
   });
