@@ -1,29 +1,31 @@
 import type { Shown } from './types.ts';
 
-// Dollars, with about how much that is in the second currency, such as "$14.10, about €13.01". With
-// no rate the dollars stand alone.
 export function formatAmount(dollars: number, shown: Shown): string {
-  const figure = formatFigure(dollars, 'USD');
+  const figure = formatFigure(dollars, 'USD', false);
+  const conversion = formatConversion(dollars, shown);
 
+  return conversion === null ? figure : `${figure}, ${conversion}`;
+}
+
+export function formatConversion(dollars: number, shown: Shown): string | null {
   if (shown === null || shown.rate === null) {
-    return figure;
+    return null;
   }
 
   const amount = dollars / Number(shown.rate.dollars);
-  const second = formatFigure(amount, shown.currency);
 
-  return isUnderCent(amount) ? `${figure}, ${second}` : `${figure}, about ${second}`;
+  return formatFigure(amount, shown.currency, true);
 }
 
-const CENT = 0.01;
-
-// An amount that would round to nothing still cost something.
-function formatFigure(amount: number, currency: string): string {
+// A conversion can be smaller than the smallest unit of that currency.
+function formatFigure(amount: number, currency: string, approximate: boolean): string {
   const format = new Intl.NumberFormat('en-US', { style: 'currency', currency });
 
-  return isUnderCent(amount) ? `under ${format.format(CENT)}` : format.format(amount);
-}
+  const unit = 10 ** -(format.resolvedOptions().maximumFractionDigits ?? 2);
 
-function isUnderCent(amount: number): boolean {
-  return amount > 0 && amount < CENT;
+  if (amount > 0 && amount < unit) {
+    return `under ${format.format(unit)}`;
+  }
+
+  return approximate ? `about ${format.format(amount)}` : format.format(amount);
 }

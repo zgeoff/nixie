@@ -329,6 +329,39 @@ test('it goes idle when a send receipt arrives after two devices have each start
   });
 });
 
+test('it checks weekly tool charges on a phone without using the tool', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/spending`);
+  await ctx.clickButton('Show the charges for Web search');
+  await ctx.clickButton('This week');
+  await ctx.waitForText('No charges.');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const charges = document.querySelector('li[aria-label="Web search"] section[aria-labelledby]');
+    const period = charges.querySelector('button[aria-pressed=true]');
+    if (period?.textContent !== 'This week') return false;
+    for (let ancestor = charges; ancestor; ancestor = ancestor.parentElement) {
+      if (getComputedStyle(ancestor).overflowX !== 'visible' &&
+          ancestor.scrollWidth > ancestor.clientWidth) return false;
+    }
+    const box = charges.getBoundingClientRect();
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth &&
+      document.documentElement.scrollWidth <= innerWidth;
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it adds and removes an agent in an ordinary thread and refreshes another tab when they rejoin', async () => {
   const ctx = await setupTest({
     conversation: [

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { formatCost } from './format-cost.ts';
+import { buildTotalDollars } from './build-total-dollars.ts';
+import { CostFigure } from './cost-figure.tsx';
+import { PeriodCosts } from './period-costs.tsx';
 import type { Shown, ShownModelCost } from './types.ts';
 
 export interface ModelCostsProps {
@@ -39,9 +41,29 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
         Models
       </h2>
       <p className={pageStyles.muted}>
-        These are list prices. On a plan, you pay for the plan and not for each request.
+        Estimates use list prices. If your plan covers a request, you pay for the plan instead.
       </p>
       {byProvider.size === 0 ? <p>No model has run this month.</p> : null}
+      {props.models.length > 1 ? (
+        <PeriodCosts
+          label="All models at list prices"
+          unit="request"
+          shown={props.shown}
+          total
+          costs={[
+            {
+              label: 'Today',
+              dollars: buildTotalDollars(props.models.map((model) => model.today)),
+              unpriced: props.models.reduce((sum, model) => sum + model.unpricedToday, 0),
+            },
+            {
+              label: 'This month',
+              dollars: buildTotalDollars(props.models.map((model) => model.thisMonth)),
+              unpriced: props.models.reduce((sum, model) => sum + model.unpricedThisMonth, 0),
+            },
+          ]}
+        />
+      ) : null}
       {[...byProvider].map(([provider, models]) => (
         <table className={table} key={provider}>
           <caption
@@ -60,8 +82,22 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
             {models.map((model) => (
               <tr key={model.model}>
                 <th scope="row">{model.model}</th>
-                <td>{formatCost(model.today, model.unpricedToday, props.shown)}</td>
-                <td>{formatCost(model.thisMonth, model.unpricedThisMonth, props.shown)}</td>
+                <td>
+                  <CostFigure
+                    dollars={model.today}
+                    unpriced={model.unpricedToday}
+                    shown={props.shown}
+                    unit="request"
+                  />
+                </td>
+                <td>
+                  <CostFigure
+                    dollars={model.thisMonth}
+                    unpriced={model.unpricedThisMonth}
+                    shown={props.shown}
+                    unit="request"
+                  />
+                </td>
               </tr>
             ))}
           </tbody>

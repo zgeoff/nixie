@@ -45,7 +45,7 @@ test('it shows what a paid tool cost in each period, and nothing to set', async 
     text: tool.textContent,
     fields: within(tool).queryAllByRole('textbox'),
   }).toStrictEqual({
-    text: 'Web searchToday: $1.25This week: $1.25This month: $14.10Show the charges',
+    text: 'Web searchShow the chargesToday$1.25This week$1.25This month$14.10',
     fields: [],
   });
 });
@@ -64,7 +64,9 @@ test('it says how much of the cost of a tool it knows', async () => {
 
   const tool = await ctx.page.findByRole('listitem', { name: 'Web search' });
 
-  expect(tool).toHaveTextContent('Today: $0.00This week: unknownThis month: at least $2.00');
+  expect(tool).toHaveTextContent(
+    'Today$0.00This weekunknown1 charge without a priceThis monthat least $2.003 charges without a price',
+  );
 });
 
 test('it says when no model has run this month', async () => {
@@ -78,7 +80,7 @@ test('it shows the charges of a tool once you load a failed read again, and says
 
   ctx.stub.updateResult('spending.list-charges', { kind: 'stopped', hasBegun: false });
 
-  const open = await ctx.page.findByRole('button', { name: 'Show the charges' });
+  const open = await ctx.page.findByRole('button', { name: 'Show the charges for Web search' });
 
   await ctx.user.click(open);
 
@@ -109,11 +111,11 @@ test('it opens the charges of a tool, for each period you press, and closes them
     isCut: true,
   });
 
-  const open = await ctx.page.findByRole('button', { name: 'Show the charges' });
+  const open = await ctx.page.findByRole('button', { name: 'Show the charges for Web search' });
 
   await ctx.user.click(open);
 
-  const charges = await ctx.page.findByRole('region', { name: 'Charges of Web search' });
+  const charges = await ctx.page.findByRole('region', { name: 'Charges for Web search' });
   const items = await within(charges).findAllByRole('listitem');
 
   await ctx.user.click(within(charges).getByRole('button', { name: 'This month' }));
@@ -121,19 +123,19 @@ test('it opens the charges of a tool, for each period you press, and closes them
   await within(charges).findByText('Only the newest charges are here.');
 
   await ctx.user.click(within(charges).getByRole('button', { name: 'This week' }));
-  await ctx.user.click(ctx.page.getByRole('button', { name: 'Hide the charges' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Hide the charges for Web search' }));
 
   expect({
     items: items.map((item) => item.textContent),
     asked: ctx.stub.calls
       .filter((call) => call.operation === 'spending.list-charges')
       .map((call) => call.input),
-    left: ctx.page.queryByRole('region', { name: 'Charges of Web search' }),
+    left: ctx.page.queryByRole('region', { name: 'Charges for Web search' }),
   }).toStrictEqual({
     items: [
-      expect.stringMatching(/: \$0\.25, given back$/u),
-      expect.stringMatching(/: \$1\.00$/u),
-      expect.stringMatching(/: unknown price$/u),
+      expect.stringMatching(/unknown price$/u),
+      expect.stringMatching(/\$1\.00$/u),
+      expect.stringMatching(/\$0\.25Credited back$/u),
     ],
     asked: [
       { tool: 'web.search', period: 'day' },
@@ -168,8 +170,12 @@ test('it shows each model under its provider, and says how much of a cost it kno
 
   const tables = await ctx.page.findAllByRole('table');
 
+  expect(ctx.page.getByLabelText('All models at list prices')).toHaveTextContent(
+    'Todayat least $0.501 request without a priceThis monthat least $5.201 request without a price',
+  );
+
   expect(tables.map((table) => table.textContent)).toStrictEqual([
-    'orchardModelTodayThis monthfern-4unknownat least $3.20',
+    'orchardModelTodayThis monthfern-4unknown1 request without a priceat least $3.201 request without a price',
     'shedModelTodayThis monthmoss$0.50$2.00',
   ]);
 });
@@ -179,12 +185,12 @@ test('it shows each figure in the second currency too, with the date of the rate
     shown: { currency: 'EUR', rate: { dollars: '1.084', date: '2026-11-03' } },
   });
 
-  const line = await ctx.page.findByText(/^This month:/u);
+  const line = await ctx.page.findByText('This month');
 
-  const rate = ctx.page.getByText('Amounts in EUR are at the rate of 3 November.');
+  const rate = ctx.page.getByText(/On 3 November, 1 EUR was worth \$1\.084/u);
 
-  expect([line.textContent, rate]).toStrictEqual([
-    'This month: $14.10, about €13.01',
+  expect([line.parentElement?.textContent, rate]).toStrictEqual([
+    'This month$14.10about €13.01',
     expect.anything(),
   ]);
 });
@@ -192,12 +198,12 @@ test('it shows each figure in the second currency too, with the date of the rate
 test('it shows dollars alone while the second currency has no rate yet', async () => {
   const ctx = setupTest({ shown: { currency: 'EUR', rate: null } });
 
-  const line = await ctx.page.findByText(/^This month:/u);
+  const line = await ctx.page.findByText('This month');
 
-  expect([line.textContent, ctx.page.queryByText(/at the rate of/u)]).toStrictEqual([
-    'This month: $14.10',
-    null,
-  ]);
+  expect([
+    line.parentElement?.textContent,
+    ctx.page.getByText(/no exchange rate for EUR yet/u),
+  ]).toStrictEqual(['This month$14.10', expect.anything()]);
 });
 
 test('it shows the new day once midnight passes, in the open charges of a tool too', async () => {
@@ -209,7 +215,7 @@ test('it shows the new day once midnight passes, in the open charges of a tool t
 
   const ctx = setupTest({ dayEndsInMs: 60_000 });
 
-  const open = await ctx.page.findByRole('button', { name: 'Show the charges' });
+  const open = await ctx.page.findByRole('button', { name: 'Show the charges for Web search' });
 
   fireEvent.click(open);
 
@@ -244,7 +250,7 @@ test('it shows the new day once midnight passes, in the open charges of a tool t
     jest.advanceTimersByTime(3000);
   });
 
-  await ctx.page.findByText(/^Today: \$0\.00/u);
+  await ctx.page.findByText('$0.00');
 
   await waitFor(() => {
     expect({ before, atMidnight, after: readDays() }).toStrictEqual({
@@ -278,4 +284,121 @@ test('it loads again when you press the button after a failed read', async () =>
   const heading = await ctx.page.findByRole('heading', { name: 'Paid tools' });
 
   expect(heading).toBeInTheDocument();
+});
+
+test('it counts missing tool prices in each period and leaves an unknown total unconverted', async () => {
+  const ctx = setupTest({
+    shown: { currency: 'EUR', rate: { dollars: '1.25', date: '2026-11-03' } },
+    tools: [
+      {
+        tool: 'web.search',
+        label: 'Web search',
+        used: { day: 0, week: 0, month: 1 },
+        unpriced: { day: 1, week: 1, month: 1 },
+      },
+      {
+        tool: 'voice',
+        label: 'Calls',
+        used: { day: 0, week: 2, month: 3 },
+        unpriced: { day: 0, week: 1, month: 1 },
+      },
+    ],
+  });
+
+  const total = await ctx.page.findByLabelText('All paid tools');
+
+  expect(total).toHaveTextContent(
+    'Todayunknown1 charge without a priceThis weekat least $2.00about €1.60 for the known part2 charges without a priceThis monthat least $4.00about €3.20 for the known part2 charges without a price',
+  );
+});
+
+test('it says when there are no paid tools', async () => {
+  const ctx = setupTest({ tools: [] });
+
+  await expect(ctx.page.findByText('You have no paid tools.')).resolves.toBeInTheDocument();
+});
+
+test('it keeps Activity available while the charges load', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('spending.list-charges');
+
+  const button = await ctx.page.findByRole('button', { name: 'Show the charges for Web search' });
+
+  button.focus();
+
+  await ctx.user.keyboard('{Enter}');
+
+  const status = await ctx.page.findByRole('status');
+
+  expect({
+    loading: status.textContent,
+    activity: ctx.page.getByRole('link', { name: 'Activity' }).getAttribute('href'),
+    open: button.getAttribute('aria-expanded'),
+  }).toStrictEqual({ loading: 'Loading the charges…', activity: '/activity', open: 'true' });
+
+  gate.resolve();
+});
+
+test('it adds microdollars before rounding tool totals and model estimates to cents', async () => {
+  const ctx = setupTest({
+    tools: [
+      {
+        tool: 'web.search',
+        label: 'Web search',
+        used: { day: 0.000001, week: 0.000002, month: 0.000002 },
+        unpriced: { day: 0, week: 0, month: 0 },
+      },
+      {
+        tool: 'voice',
+        label: 'Calls',
+        used: { day: 0.009999, week: 0.024998, month: 0.024998 },
+        unpriced: { day: 0, week: 0, month: 0 },
+      },
+    ],
+    models: [
+      {
+        model: 'fern',
+        provider: 'orchard',
+        today: 0.000001,
+        thisMonth: 0.000002,
+        unpricedToday: 0,
+        unpricedThisMonth: 0,
+      },
+      {
+        model: 'moss',
+        provider: 'grove',
+        today: 0.009999,
+        thisMonth: 0.024998,
+        unpricedToday: 0,
+        unpricedThisMonth: 0,
+      },
+    ],
+  });
+
+  const tools = await ctx.page.findByLabelText('All paid tools');
+
+  const models = ctx.page.getByLabelText('All models at list prices');
+
+  expect([tools.textContent, models.textContent]).toStrictEqual([
+    'Today$0.01This week$0.03This month$0.03',
+    'Today$0.01This month$0.03',
+  ]);
+});
+
+test('it limits a sub-cent conversion to the known part of an incomplete total', async () => {
+  const ctx = setupTest({
+    shown: { currency: 'EUR', rate: { dollars: '1.25', date: '2026-11-03' } },
+    tools: [
+      {
+        tool: 'web.search',
+        label: 'Web search',
+        used: { day: 0.002, week: 0.002, month: 0.002 },
+        unpriced: { day: 1, week: 1, month: 1 },
+      },
+    ],
+  });
+
+  const tool = await ctx.page.findByRole('listitem', { name: 'Web search' });
+
+  expect(tool).toHaveTextContent('at least $0.002under €0.01 for the known part');
 });
