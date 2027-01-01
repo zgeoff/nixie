@@ -865,6 +865,27 @@ test("it posts a trigger's note to the thread participants and keeps its due tim
 
   await ctx.host.write(ctx.feature, (tx) => ctx.ordinary.writeTriggerNote(tx.wired, note));
 
+  await ctx.host.write(ctx.feature, (tx) =>
+    ctx.ordinary.writeTimedNotice(tx.wired, { key: 'notice-1', text: 'A schedule stopped.' }),
+  );
+
+  const query = { threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID) };
+
+  const read = await ctx.owner.act('conversation.read-thread', query);
+
+  const page = pickDoneValue(read);
+
+  expect(page.messages[0]).toMatchObject({ visibility: 'transcript' });
+  expect(page.messages[1]).toMatchObject({ text: 'A schedule stopped.' });
+  expect(page.messages[1]).not.toHaveProperty('visibility');
+
+  const historyRead = await ctx.owner.act('conversation.history', query);
+
+  const history = pickDoneValue(historyRead);
+
+  expect(history.items[0]).not.toHaveProperty('visibility');
+  expect(history.items[0]?.text).toContain(note.note);
+
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toMatchObject([
@@ -1047,6 +1068,12 @@ test("it wakes nobody for a trigger's note that only a retired agent could read"
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([]);
+
+  const read = await ctx.owner.act('conversation.read-thread', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+  });
+
+  expect(pickDoneValue(read).messages[0]).toMatchObject({ visibility: 'transcript' });
 });
 
 test('it keeps the last agent that can take a turn beside a retired one, which can go', async () => {

@@ -71,6 +71,8 @@ test('it keeps the selected request as replies arrive and renders the full body 
 
   await pane.findByText(body);
 
+  expect(pane.queryByRole('combobox', { name: 'Request' })).toBeNull();
+
   view.rerender(
     <RequestInspection threadID="station" latestReplyID="new-reply" turns={[]} read={read}>
       {elements}
@@ -105,6 +107,11 @@ test('it closes the options it stands in, so you can reach the replies', async (
   await user.click(view.getByRole('button', { name: 'Show what the model was sent' }));
 
   expect(view.getByText('Options').closest('details')).not.toHaveAttribute('open');
+
+  await user.click(view.getByRole('button', { name: 'Close model input' }));
+
+  expect(view.queryByRole('complementary', { name: 'What the model was sent' })).toBeNull();
+  expect(view.getByText('Options')).toHaveFocus();
 });
 
 test('it discards a late authorized response after the selected reply is denied', async () => {

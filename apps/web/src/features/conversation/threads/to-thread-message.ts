@@ -24,6 +24,9 @@ export function toThreadMessage(
   const header = {
     messageID: message.messageID,
     atMs: message.atMs,
+    ...(message.visibility === 'transcript' || message.author.kind === 'reminder'
+      ? { visibility: 'transcript' as const }
+      : {}),
     ...(message.originThreadID === null ? {} : { originThreadID: message.originThreadID }),
     ...(message.scheduleID === null ? {} : { scheduleID: message.scheduleID }),
     ...(message.sourceMessageID === null ? {} : { sourceMessageID: message.sourceMessageID }),

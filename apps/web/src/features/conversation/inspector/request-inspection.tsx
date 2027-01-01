@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
+import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { Message, ThreadID } from '../types.ts';
 import { InspectionContext } from './inspection-context.ts';
 import { ReplyInspector } from './reply-inspector.tsx';
@@ -44,14 +46,20 @@ const pane = css({
   display: 'flex',
   flex: '1',
   flexDirection: 'column',
-  gap: '2',
+  gap: '4',
+  backgroundColor: 'bg.card',
+  overflowWrap: 'anywhere',
+  overscrollBehavior: 'contain',
   minHeight: '0',
   minWidth: '0',
   overflow: 'auto',
-  padding: '3',
+  paddingInline: '4',
+  paddingBottom: '4',
+  scrollbarWidth: 'thin',
 });
 
 function ThreadInspection(props: RequestInspectionProps): ReactNode {
+  const opener = useRef<HTMLElement | null>(null);
   const [isOn, setOn] = useState(false);
   const [selection, setSelection] = useState<InspectionSelection | null>(null);
   const [selectionCount, setSelectionCount] = useState(0);
@@ -80,15 +88,27 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
     setSelectionCount((count) => count + 1);
   };
 
+  const close = (): void => {
+    setSelection(null);
+    setOn(false);
+    opener.current?.focus({ preventScroll: true });
+  };
+
   return (
     <InspectionContext
       value={{
         isOn,
         replies,
         foldedTurns,
-        toggle: () => {
-          setSelection(null);
-          setOn(!isOn);
+        toggle: (button) => {
+          opener.current = button;
+
+          if (isOn) {
+            close();
+          } else {
+            setSelection(null);
+            setOn(true);
+          }
         },
         selectedMessageID: selection?.kind === 'reply' ? selection.messageID : null,
         closeReply: () => {
@@ -118,12 +138,50 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
           />
         ) : null}
         {isOn ? (
-          <aside aria-label="What the model was sent" className={pane}>
-            <h2>What the model was sent</h2>
+          <aside
+            aria-label="What the model was sent"
+            className={pane}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.stopPropagation();
+
+                close();
+              }
+            }}
+          >
+            <header
+              className={css({
+                alignItems: 'center',
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: '3',
+                position: 'sticky',
+                top: '0',
+                zIndex: '1',
+                paddingBlock: '3',
+                backgroundColor: 'bg.card',
+                borderBottomWidth: '1px',
+                borderColor: 'border',
+              })}
+            >
+              <h2 className={css({ textStyle: 'cardName' })}>What the model was sent</h2>
+              <Pressable
+                aria-label="Close model input"
+                icon="close"
+                type="button"
+                kind="plain"
+                shape="round"
+                size="small"
+                onClick={close}
+              />
+            </header>
             {props.turns.length === 0 ? null : (
-              <label>
-                Turn without a final reply{' '}
+              <label
+                className={css({ display: 'grid', gap: '1', fontSize: 'sm', color: 'textMuted' })}
+              >
+                Turn without a final reply
                 <select
+                  className={pageStyles.select}
                   value={selectedTurn?.turnID ?? ''}
                   onChange={(event) => {
                     const turn = props.turns.find((choice) => choice.turnID === event.target.value);

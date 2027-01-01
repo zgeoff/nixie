@@ -64,7 +64,16 @@ export async function readCanonical(
     const recordedAuthor =
       contents?.kind === 'present' ? contents.payload['replyAuthor'] : undefined;
 
+    // Trigger notes and notices share an author. Notices for the user never go to an inbox,
+    // but a note can also wake nobody, so the recipient count can't distinguish them.
+    const transcriptOnly =
+      metadata.author.kind === 'reminder' ||
+      (metadata.author.kind === 'feature' &&
+        metadata.author.feature === 'conversation' &&
+        row.is_user_only === 0);
+
     messages.push({
+      ...(transcriptOnly ? { visibility: 'transcript' as const } : {}),
       messageID: row.message_id,
       threadID: row.thread_id,
       seq: row.seq,

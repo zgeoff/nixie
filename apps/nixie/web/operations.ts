@@ -1923,6 +1923,7 @@ declare module '@heynixie/contract' {
             readonly name: string | null;
             readonly model: string;
           } | null;
+          readonly visibility?: 'transcript';
         }[];
         readonly next: string | null;
         readonly departedParticipants?: readonly {

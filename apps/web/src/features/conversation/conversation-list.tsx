@@ -16,6 +16,9 @@ import type { Message } from './types.ts';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];
+  readonly hasCompleteHistory: boolean;
+  readonly linkedMessageID: string | undefined;
+  readonly showsRecords: boolean;
   readonly threadID?: InboxID | undefined;
   readonly agentLabel?: string | undefined;
 
@@ -80,6 +83,18 @@ const preview = css({ color: 'textMuted' });
 export function ConversationList(props: ConversationListProps): ReactNode {
   const inspection = use(InspectionContext);
 
+  // Hide only the note itself. Its tool calls and the changes that followed it keep their place.
+  const isVisible = (message: Message): boolean =>
+    message.visibility !== 'transcript' ||
+    props.showsRecords ||
+    message.messageID === props.linkedMessageID;
+
+  const isEmpty =
+    props.hasCompleteHistory &&
+    props.entries.length === 0 &&
+    props.previews.length === 0 &&
+    !props.messages.some(isVisible);
+
   const shown = new Set(props.messages.map((message) => message.messageID));
 
   const unshown = props.entries.filter((entry) => {
@@ -107,11 +122,22 @@ export function ConversationList(props: ConversationListProps): ReactNode {
 
   return (
     <>
+      {isEmpty ? (
+        <p className={css(column, { color: 'textMuted', fontSize: 'sm', paddingBlock: '2' })}>
+          No messages yet. Write to nixie below.
+        </p>
+      ) : null}
       <ol aria-label="Conversation" className={css(column, list)}>
         {renderLines(null)}
         {props.messages.map((message) => (
           <Fragment key={message.messageID}>
-            <MessageItem actors={props.actors} message={message} onForgotten={props.onForgotten} />
+            {isVisible(message) ? (
+              <MessageItem
+                actors={props.actors}
+                message={message}
+                onForgotten={props.onForgotten}
+              />
+            ) : null}
             {(props.filesAfter.get(message.messageID) ?? []).map((sentFile) => (
               <MessageItem
                 actors={props.actors}

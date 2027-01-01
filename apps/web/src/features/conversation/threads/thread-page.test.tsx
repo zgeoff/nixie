@@ -30,6 +30,7 @@ function setupTest(
   onEvent: (event: LiveEvent) => void = () => {},
   modules: readonly WebModule<string>[] = [],
   threads: WebModule<string> = threadsModule,
+  linkedMessageID?: string,
 ) {
   const ObserveLiveEvents = () => {
     const feed = useLiveFeed();
@@ -116,7 +117,7 @@ function setupTest(
         <ThreadDraftsProvider>
           <PopupThreadsProvider>
             <QuestionPopup />
-            <ThreadPage threadID="orchard" />
+            <ThreadPage threadID="orchard" linkedMessageID={linkedMessageID} />
             <ObserveLiveEvents />
           </PopupThreadsProvider>
         </ThreadDraftsProvider>
@@ -138,6 +139,94 @@ function setupTest(
 
   return { stub, streams, act, rendered, readInspection, user: userEvent.setup() };
 }
+
+test('it shows trigger notes and old reminders only in the transcript while keeping notices for you', async () => {
+  const ctx = setupTest();
+  const author = { kind: 'feature', feature: 'conversation' } as const;
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [
+        buildMockThreadMessage({
+          author,
+          messageID: 'trigger',
+          atMs: 10,
+          visibility: 'transcript',
+          text: 'Inspect the orchard at dusk.',
+        }),
+        buildMockThreadMessage({
+          author: { kind: 'reminder', reminderID: 'winter' },
+          messageID: 'reminder',
+          text: 'Check the frost report.',
+        }),
+        buildMockThreadMessage({
+          author,
+          messageID: 'notice',
+          text: 'The agents reached the wake limit.',
+        }),
+      ],
+    }),
+  );
+
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({
+      startedAtMs: 11,
+      endedAtMs: 12,
+      replyID: null,
+      tools: [{ name: 'garden_soil', outcome: 'invalid', actionID: null }],
+    }),
+  ]);
+
+  await ctx.rendered.findByText('The agents reached the wake limit.');
+  await ctx.rendered.findByText(/garden soil/u);
+
+  expect(ctx.rendered.queryByText('Inspect the orchard at dusk.')).toBeNull();
+  expect(ctx.rendered.queryByText('Check the frost report.')).toBeNull();
+
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const toggle = ctx.rendered.getByRole('checkbox', { name: 'Show transcript records' });
+
+  await ctx.user.click(toggle);
+
+  expect(ctx.rendered.getByText('Inspect the orchard at dusk.')).toBeVisible();
+  expect(ctx.rendered.getByText('Check the frost report.')).toBeVisible();
+
+  await ctx.user.click(toggle);
+
+  expect(ctx.rendered.queryByText('Inspect the orchard at dusk.')).toBeNull();
+  expect(ctx.rendered.getByText('The agents reached the wake limit.')).toBeVisible();
+});
+
+test('it opens a direct link to one trigger note without showing other notes', async () => {
+  const ctx = setupTest(undefined, [], threadsModule, 'orchard-note');
+  const author = { kind: 'feature', feature: 'conversation' } as const;
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [
+        buildMockThreadMessage({
+          author,
+          messageID: 'orchard-note',
+          visibility: 'transcript',
+          text: 'Record the apple count.',
+        }),
+        buildMockThreadMessage({
+          author,
+          messageID: 'grove-note',
+          visibility: 'transcript',
+          text: 'Record the pear count.',
+        }),
+      ],
+    }),
+  );
+
+  await ctx.rendered.findByText('Record the apple count.');
+
+  expect(ctx.rendered.queryByText('Record the pear count.')).toBeNull();
+});
 
 test('it leaves thread navigation to the Yap sidebar when the distribution provides it', async () => {
   const ctx = setupTest(undefined, [], { ...threadsModule, area: 'Yap' });

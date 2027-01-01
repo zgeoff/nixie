@@ -545,6 +545,61 @@ test('it shows the exact saved model request beside the reply in a served ordina
   invariant(received !== undefined, 'the scripted provider received the request');
 
   expect(body).toBe(received);
+
+  await page.view.click('button[aria-label="Close model input"]');
+
+  const closed = await page.view.evaluate(
+    'document.querySelector(\'aside[aria-label="What the model was sent"]\') === null',
+  );
+
+  expect(closed).toBe(true);
+});
+
+test('it opens the work window without moving the conversation or its model input', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 1600,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await page.openSummary('Options');
+  await page.clickButton('Show what the model was sent');
+  await page.waitForText('Choose a reply or a turn.');
+
+  const readLayout = (): Promise<unknown> =>
+    page.view
+      .evaluate(`['textarea', 'aside[aria-label="What the model was sent"]'].map(selector => {
+      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+      return { x, y, width, height };
+    })`);
+
+  const before = await readLayout();
+
+  const open = '[aria-label="What nixie is doing"]:popover-open';
+
+  await page.view.click('button[aria-label="Show what nixie is doing"]');
+  await page.waitForSelector(open);
+
+  const during = await readLayout();
+
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Show what nixie is doing"][aria-expanded=false]');
+  await page.view.click('button[aria-label="Show what nixie is doing"]');
+  await page.waitForSelector(open);
+  await page.view.click('textarea');
+  await page.waitForSelector('button[aria-label="Show what nixie is doing"][aria-expanded=false]');
+  await page.view.click('button[aria-label="Show what nixie is doing"]');
+  await page.view.click('button[aria-label="Close what nixie is doing"]');
+  await page.waitForSelector('button[aria-label="Show what nixie is doing"][aria-expanded=false]');
+
+  expect([during, await readLayout()]).toStrictEqual([before, before]);
 });
 
 test('it marks pasted text for the model and sends a BMP as a file', async () => {

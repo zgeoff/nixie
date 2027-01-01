@@ -10,11 +10,13 @@ export function InspectionSwitch(): ReactNode {
     <Pressable
       aria-pressed={inspection.isOn}
       kind={inspection.isOn ? 'sky' : 'plain'}
-      label="Show what the model was sent"
+      label={inspection.isOn ? 'Hide what the model was sent' : 'Show what the model was sent'}
       size="small"
       onClick={(event) => {
-        inspection.toggle();
-        event.currentTarget.closest('details')?.removeAttribute('open');
+        const options = event.currentTarget.closest('details');
+
+        inspection.toggle(options?.querySelector('summary') ?? event.currentTarget);
+        options?.removeAttribute('open');
       }}
     />
   );
