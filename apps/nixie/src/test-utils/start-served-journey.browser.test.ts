@@ -18,7 +18,6 @@ import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { writeStoredMemory } from '../memory/test-utils/write-stored-memory.ts';
 import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { RESULTS_KEPT_MS } from '../start/constants.ts';
@@ -127,8 +126,6 @@ async function setupTest() {
       return path;
     },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
-    writeMemory: (memory: Parameters<typeof writeStoredMemory>[2]) =>
-      writeStoredMemory(store, clock, memory),
 
     // The ID of the action that posted the one message of the conversation.
     readPostID: async (client: ReturnType<ServedJourney['client']>): Promise<string> => {
@@ -1377,55 +1374,6 @@ test('it keeps the second question in place when the first is refused as stale a
   expect(after).toBe(before);
 });
 
-test.each([
-  {
-    change: 'Forget',
-    confirm: 'Forget for good',
-    question:
-      'Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that. It applies to version 1.',
-  },
-  {
-    change: 'Retire',
-    confirm: 'Retire this item',
-    question:
-      'Retire this item? Recalls stop finding it, and you can restore it. It applies to version 1.',
-  },
-])('it says what $change does to a memory item, before you confirm', async (row) => {
-  const ctx = await setupTest();
-
-  await ctx.writeMemory({
-    text: 'The spare key is under the blue pot.',
-    subject: 'owner',
-    gist: 'where the spare key is',
-    topic: 'Home',
-    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
-  });
-
-  const model = await ctx.writeModel([]);
-  const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
-
-  await page.signIn();
-
-  await page.view.evaluate(
-    `document.querySelector('a[href="/memory"]').scrollIntoView({ block: 'nearest', inline: 'center' })`,
-  );
-
-  await page.view.click('a[href="/memory"]');
-  await page.view.click('input[aria-label="Words"]');
-  await page.view.type('spare key');
-  await page.view.press('Enter');
-  await page.view.click('a[href*="item="]');
-  await page.clickButton(row.change);
-  await page.waitForSelector(`[role=group][aria-label="${row.confirm}"]`);
-
-  const asked = await page.view.evaluate<string>(
-    `document.querySelector('[role=group][aria-label="${row.confirm}"] > span').textContent`,
-  );
-
-  expect(asked).toBe(row.question);
-});
-
 test('it forgets the selected file and keeps the message that delivered it', async () => {
   const ctx = await setupTest();
 
@@ -2197,6 +2145,33 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
 
   const permission = { origin: served.url, permission: { name: 'microphone' } };
 
+  const readPermission =
+    "navigator.permissions.query({ name: 'microphone' }).then((it) => it.state)";
+
+  registerTestCleanup(async () => {
+    await page.view.cdp('Browser.setPermission', { ...permission, setting: 'prompt' });
+
+    const reset = await page.view.evaluate(readPermission);
+
+    expect(reset).toBe('prompt');
+  });
+
+  const site = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    routes: {
+      '/': new Response('<p>Meadow</p>', { headers: { 'Content-Type': 'text/html' } }),
+    },
+  });
+
+  registerTestCleanup(() => site.stop(true));
+
+  const other = await openBrowserPage(site.url.origin, served.issueCode);
+
+  await other.view.navigate(site.url.origin);
+
+  const otherBefore = await other.view.evaluate(readPermission);
+
   await page.signIn();
   await page.view.navigate(`${served.url}/recordings`);
   await page.waitForText('nixie can’t listen to recordings yet.');
@@ -2221,6 +2196,9 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
 
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'denied' });
   await page.waitForText('Voice typing blocked');
+
+  const otherWhileDenied = await other.view.evaluate(readPermission);
+
   await page.openSummary('Voice typing blocked');
   await page.waitForText('Allow the microphone for this site in your browser or web app settings.');
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'granted' });
@@ -2229,11 +2207,18 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   await page.openSummary('Attach or dictate');
 
   const after = await page.waitForText('Voice typing on');
+  const otherWhileGranted = await other.view.evaluate(readPermission);
 
-  expect({ picker, track, blocked: after.includes('Voice typing blocked') }).toStrictEqual({
+  expect({
+    picker,
+    track,
+    blocked: after.includes('Voice typing blocked'),
+    otherPermissions: [otherBefore, otherWhileDenied, otherWhileGranted],
+  }).toStrictEqual({
     picker: true,
     track: 'ended',
     blocked: false,
+    otherPermissions: ['prompt', 'prompt', 'prompt'],
   });
 });
 

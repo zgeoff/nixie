@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { sessionCookieName } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 
@@ -11,9 +12,8 @@ const clickTryMs = 1000;
 export async function openBrowserPage(url: string, readCode: () => Promise<string>) {
   const view = new Bun.WebView({ backend: 'chrome', width: 1280, height: 860 });
 
-  // A test run's tabs share one Chrome profile, and a later test can get this port. A tab of its own
-  // clears the storage, as the test may close this one. Cookies stay: Chrome keys them by host
-  // alone, so clearing them would sign out a tab of another port.
+  // A later test can get this host and port. Clear the signed-in session and the site's storage
+  // after the test has finished with its tabs. The test may have closed this tab itself.
   registerTestCleanup(async () => {
     const cleaner = new Bun.WebView({ backend: 'chrome', width: 400, height: 300 });
 
@@ -24,6 +24,8 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         origin: new URL(url).origin,
         storageTypes: 'local_storage,indexeddb,cache_storage,service_workers',
       });
+
+      await cleaner.cdp('Network.deleteCookies', { name: sessionCookieName, url });
     } finally {
       cleaner.close();
     }
@@ -123,7 +125,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
   // Clicks as a person does, so a button that is hidden, transparent or covered fails the test. Each
   // try finds the button again until a click by hand reaches it, because a late read can move it or
   // keep it off. The window hears the click before the page's own handlers can stop it.
-  const clickButton = async (label: string): Promise<void> => {
+  const clickButton = async (label: string, timeoutMs?: number): Promise<void> => {
     const script = `(() => {
       const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
       document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
@@ -140,6 +142,8 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       return button !== undefined;
     })()`;
 
+    const attemptMs = timeoutMs === undefined ? clickTryMs : Math.min(clickTryMs, timeoutMs / 2);
+
     try {
       await waitFor(
         async () => {
@@ -147,7 +151,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
 
           expect(isFound).toBe(true);
 
-          await view.click('[data-clicked-by-test]', { timeout: clickTryMs });
+          await view.click('[data-clicked-by-test]', { timeout: attemptMs });
 
           // A read that fails met a page that was leaving, so the click left it.
           const heard = await toSettledResult(
@@ -156,7 +160,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
 
           expect(heard.status === 'rejected' || heard.value === true).toBe(true);
         },
-        { label },
+        { label, ...(timeoutMs === undefined ? {} : { timeoutMs }) },
       );
     } finally {
       // A page that has gone holds nothing to clear, so a failed clear changes nothing.

@@ -1,7 +1,7 @@
-import { onTestFinished } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { $ } from 'bun';
 
 interface ArrivedRequest {
@@ -30,7 +30,7 @@ export type TestPages = Readonly<Record<string, string | TestPage>>;
 export async function startTestSite(pages: TestPages): Promise<TestSite> {
   const folder = await mkdtemp(join(tmpdir(), 'test-site-'));
 
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const key = join(folder, 'key.pem');
   const cert = join(folder, 'cert.pem');
@@ -71,11 +71,11 @@ export async function startTestSite(pages: TestPages): Promise<TestSite> {
     fetch: answer,
   });
 
+  registerTestCleanup(() => server.stop(true));
+
   const plain = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answer });
 
-  onTestFinished(async () => {
-    await Promise.all([server.stop(true), plain.stop(true)]);
-  });
+  registerTestCleanup(() => plain.stop(true));
 
   return {
     port: server.port ?? 0,

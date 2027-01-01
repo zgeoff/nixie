@@ -1,9 +1,9 @@
-import { onTestFinished } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GuestAsk, GuestPage, GuestReply } from '@heynixie/computer-wire';
 import { systemClock } from '@zgeoff/std';
+import { registerTestCleanup } from '@zgeoff/testing';
 import type { BrowserContext, Page } from 'playwright-core';
 import { launchBrowser } from '../browser/launch-browser.ts';
 import type { AskContext, Desk } from '../daemon/types.ts';
@@ -34,7 +34,7 @@ export interface TestDesk {
 export async function startTestDesk(pages: TestPages, firstTab = 1): Promise<TestDesk> {
   const home = await mkdtemp(join(tmpdir(), 'test-desk-'));
 
-  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  registerTestCleanup(() => rm(home, { recursive: true, force: true }));
 
   const files = join(home, 'files');
 
@@ -90,7 +90,7 @@ export async function startTestDesk(pages: TestPages, firstTab = 1): Promise<Tes
     clock: systemClock,
   });
 
-  onTestFinished(() => desk.stop());
+  registerTestCleanup(() => desk.stop());
 
   const shop = `https://shop.example:${String(site.port)}`;
 

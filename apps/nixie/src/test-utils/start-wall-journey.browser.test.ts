@@ -441,7 +441,10 @@ test('it counts two tabs of one browser as one screen', async () => {
   const instanceID = await ctx.fill("<script>nixie.send('loaded')</script>");
 
   await ctx.waitForSent('loaded');
-  await ctx.view.evaluate("void window.open('/screen')");
+
+  using second = new Bun.WebView({ backend: 'chrome' });
+
+  await second.navigate(`${ctx.url}/screen`);
 
   // each tab reports the page that it shows
   await waitFor(async () => {
