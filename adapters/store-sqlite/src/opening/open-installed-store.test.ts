@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -76,7 +76,7 @@ test('it refuses a database with no revision ledger without taking a lock or cre
   });
 });
 
-test('it sees an incompatible revision committed only in the log and keeps both files intact', async () => {
+test('it sees an incompatible revision in the log without writing a lock or shared memory', async () => {
   const ctx = setupTest();
 
   await ctx.install();
@@ -94,6 +94,7 @@ test('it sees an incompatible revision committed only in the log and keeps both 
 
   const before = readFileSync(stopped);
   const log = readFileSync(`${stopped}-wal`);
+  const files = ctx.listFiles();
 
   const result = await ctx.open(stopped);
 
@@ -101,7 +102,7 @@ test('it sees an incompatible revision committed only in the log and keeps both 
     result,
     storeKept: readFileSync(stopped).equals(before),
     logKept: readFileSync(`${stopped}-wal`).equals(log),
-    locked: existsSync(`${stopped}-lock`),
+    files: ctx.listFiles(),
   }).toStrictEqual({
     result: {
       kind: 'refused',
@@ -110,6 +111,6 @@ test('it sees an incompatible revision committed only in the log and keeps both 
     },
     storeKept: true,
     logKept: true,
-    locked: false,
+    files,
   });
 });

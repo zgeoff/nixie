@@ -809,17 +809,43 @@ test('it leaves an incompatible destination intact when the backup is current', 
     seedIncompatibleRevision(db);
   }
 
-  const before = ctx.readDataFile();
+  ctx.removeFile('nixie.db-lock');
+
+  const before = ctx.readFilesAtRest();
 
   const ended = await restoreBackup(ctx.buildRequest('saved', null));
 
-  expect({ ended, unchanged: ctx.readDataFile().equals(before) }).toStrictEqual({
+  expect({ ended, files: ctx.readFilesAtRest() }).toStrictEqual({
     ended: {
       kind: 'refused',
       reason: 'store-unreadable',
       detail: expect.stringMatching(/release .*copy/u),
     },
-    unchanged: true,
+    files: before,
+  });
+});
+
+test('it keeps a different store that takes the same path before the restore gets the lock', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const other = join(dirname(ctx.dataPath), 'other.db');
+
+  copyFileSync(ctx.dataPath, other);
+
+  const identity = statSync(other).ino;
+
+  const ended = await ctx.restore('saved', (path) => {
+    renameSync(other, path);
+
+    return openWriterLock(path);
+  });
+
+  expect({ ended, line: ctx.lines.at(-1), inode: statSync(ctx.dataPath).ino }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(/^refused store-changed: .*try again/u),
+    inode: identity,
   });
 });
 

@@ -3,6 +3,7 @@ import type { Clock, Log } from '@heynixie/kernel';
 import type { openSqliteStore } from '../open-sqlite-store.ts';
 import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
 import type { InstalledStoreOptions } from '../opening/open-installed-store.ts';
+import type { CheckedFile } from '../opening/types.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import type { BackupRequest } from './write-backup.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
@@ -71,5 +72,6 @@ export interface RestoreWork {
   readonly steps: RestoreSteps;
   readonly progress: RestoreProgress;
   readonly lock: HeldWriterLock;
+  readonly destination: CheckedFile | null;
   readonly files: BackupFiles;
 }

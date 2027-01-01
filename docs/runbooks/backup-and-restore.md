@@ -298,6 +298,10 @@ installation.
 
 ## Make room for an upgrade
 
+If a stop left a nonempty `-wal` file, leave room beside the store for a temporary copy of the
+database and its log. Before writing, nixie checks the copy for changes that reached only the log.
+Keep both originals together until nixie opens the store.
+
 While an upgrade rebuilds the store, it can write as much again as the store's data takes. Keep free
 space of 1.1 times the size of that data on the volume that holds the store. When SQLite's temporary
 folder is on that volume too, as in the Compose recipe, keep 2.1 times the size free. nixie doesn't

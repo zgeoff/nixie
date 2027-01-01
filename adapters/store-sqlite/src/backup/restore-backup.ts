@@ -4,9 +4,11 @@ import { readStoreRefusal } from '@heynixie/kernel';
 import { toErrorFields } from '@heynixie/logger';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
+import { readInstalledFile } from '../opening/read-installed-file.ts';
 import { readStoreFile } from '../opening/read-store-file.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
+import { buildLiveRefusal } from './build-live-refusal.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { formatStoreState } from './format-store-state.ts';
 import { isInside } from './is-inside.ts';
@@ -188,6 +190,22 @@ async function runRestoreSteps(
       : refusal;
   }
 
+  const checked = hasLive
+    ? await readInstalledFile(request.dataPath, {
+        features: request.features,
+        roles: request.roles,
+        isReplacing: true,
+      })
+    : null;
+
+  if (checked?.kind === 'refused') {
+    return checked;
+  }
+
+  if (checked?.kind === 'unreadable' || checked?.kind === 'locked') {
+    return buildLiveRefusal(checked);
+  }
+
   const lock = steps.openLock(request.dataPath);
 
   if (lock.kind !== 'held') {
@@ -209,7 +227,14 @@ async function runRestoreSteps(
       };
     }
 
-    return await writeRestoredStore({ request, steps, progress, lock, files });
+    return await writeRestoredStore({
+      request,
+      steps,
+      progress,
+      lock,
+      files,
+      destination: checked,
+    });
   } finally {
     lock.release();
   }

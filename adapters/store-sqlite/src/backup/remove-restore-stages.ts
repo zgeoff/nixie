@@ -8,8 +8,8 @@ import { resolveRealPath } from './resolve-real-path.ts';
 // What mkdtemp adds to the prefix.
 const STAGE_SUFFIX = /^[A-Za-z0-9]{6}$/u;
 
-// A killed restore can leave data and keys joined here, and nothing else. Call under the store's
-// writer lock. It keeps a folder that holds anything else, such as a backup, or a protected path.
+// A stopped restore or inspection can leave a store and its log here. Under the writer lock,
+// keep any folder that holds something else, such as a backup or a protected path.
 export function removeRestoreStages(
   storePath: string,
   protectedPaths: readonly (string | null)[],

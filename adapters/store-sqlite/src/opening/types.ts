@@ -1,6 +1,12 @@
 import type { KeyRing } from '@heynixie/events';
 import type { SqliteStore } from '../open-reported-store.ts';
 
+export interface CheckedFile {
+  readonly kind: 'checked';
+  readonly damage: string | null;
+  readonly probeUnchanged: (realPath: string) => boolean;
+}
+
 export interface StoreFiles {
   readonly dataPath: string;
 

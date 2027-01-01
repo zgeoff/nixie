@@ -39,7 +39,7 @@ export type OpenStore =
     };
 
 export interface ReportedStoreOptions {
-  readonly installation?: Parameters<typeof readStoreRefusal>[1];
+  readonly installation?: Omit<Parameters<typeof readStoreRefusal>[1], 'isReplacing'>;
 
   // Gets each error a commit hook threw. The write that queued the hook still returns its result.
   readonly onCommitHookError: (error: unknown) => void;
@@ -67,9 +67,7 @@ export async function openReportedStore(
   );
 
   const checked =
-    options.installation === undefined
-      ? null
-      : await readInstalledFile(path, options.installation, options.busyTimeoutMs);
+    options.installation === undefined ? null : await readInstalledFile(path, options.installation);
 
   if (checked !== null && checked.kind !== 'checked') {
     return checked;
