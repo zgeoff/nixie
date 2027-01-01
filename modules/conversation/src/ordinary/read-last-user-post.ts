@@ -5,6 +5,7 @@ import { schemas } from './schemas.ts';
 
 export interface LastUserPost {
   readonly seq: number;
+  readonly atMs: number;
   readonly actionID: string | null;
 }
 
@@ -12,7 +13,7 @@ export interface LastUserPost {
 export async function readLastUserPost(tx: ReadTx<ChatScope>): Promise<LastUserPost | null> {
   const row = await tx.db
     .selectFrom('conversation_messages')
-    .select(['seq', 'metadata'])
+    .select(['seq', 'at_ms', 'metadata'])
     .where(sql`json_extract(metadata, '$.author.kind')`, '=', 'user')
     .where(sql`json_extract(metadata, '$.scheduleID')`, 'is', null)
     .orderBy('seq', 'desc')
@@ -25,5 +26,5 @@ export async function readLastUserPost(tx: ReadTx<ChatScope>): Promise<LastUserP
 
   const metadata = schemas.storedMetadata.parse(JSON.parse(row.metadata));
 
-  return { seq: row.seq, actionID: metadata.sourceActionID };
+  return { seq: row.seq, atMs: row.at_ms, actionID: metadata.sourceActionID };
 }

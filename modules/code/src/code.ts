@@ -64,7 +64,7 @@ export function code(options: CodeOptions) {
       'code.send-file': kit.operation(
         buildSendFile({
           deliver: kit.uses.messages.deliver,
-          threadID: options.threadID,
+          readShownInboxID: options.readShownInboxID,
           files: kit.uses.files,
           hasCode: options.image !== null,
         }),

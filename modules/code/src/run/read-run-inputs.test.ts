@@ -31,7 +31,7 @@ async function setupTest(options: SetupOptions = {}) {
   const coding = code({
     image: 'code-test',
     clock,
-    threadID: 'conversation',
+    readShownInboxID: () => Promise.resolve('conversation'),
     onFailure: () => {},
     ...desk.ports,
   });

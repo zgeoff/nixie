@@ -1746,7 +1746,7 @@ test('it wakes every agent in the conversation once it goes quiet, whichever one
 
   expect(page.messages.map((message) => message.text)).toStrictEqual([
     'Sort the yarn tonight.',
-    expect.stringContaining('The conversation has been quiet since'),
+    expect.stringContaining('Every thread has been quiet since'),
   ]);
 });
 
@@ -1945,7 +1945,7 @@ test('it brings each agent one notice when two agents set the same quiet trigger
 
   const notices = woken.map(
     (request) =>
-      JSON.stringify(request.messages).match(/The conversation has been quiet since/gu)?.length,
+      JSON.stringify(request.messages).match(/Every thread has been quiet since/gu)?.length,
   );
 
   expect(notices).toStrictEqual([1, 1]);
@@ -1992,6 +1992,151 @@ test('it counts quiet from when you wrote a message, never from when you shared 
   });
 
   expect(notice.text).toContain('2027-03-02T23:00');
+});
+
+test('it stays silent while you write in another thread, and fires once every thread is quiet', async () => {
+  const ctx = await setupTest([], {
+    isClockStill: true,
+    startAtMs: Date.parse('2027-03-02T23:00:00Z'),
+  });
+
+  ctx.scripted.push(ctx.silent);
+
+  const opened = await ctx.you.act('conversation.create-thread', { message: 'Wind the wool.' });
+
+  invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  // The trigger records an event each time it looks and waits on.
+  const waitForLook = async (count: number) => {
+    let looks = 0;
+
+    for await (const event of ctx.you.follow(0, new AbortController().signal)) {
+      looks += event.kind === 'conversation.quiet-armed' ? 1 : 0;
+
+      if (looks === count) {
+        return;
+      }
+    }
+  };
+
+  const set = await ctx.you.act('threads.wait', { threadID: ctx.threadID, when: ctx.quietNight });
+
+  invariant(set.kind === 'done', () => JSON.stringify(set));
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(1);
+  });
+
+  ctx.advanceClock(110 * 60_000);
+
+  await waitForLook(2);
+
+  ctx.scripted.push(ctx.silent);
+
+  const sent = await ctx.you.act('conversation.send', {
+    threadID,
+    message: 'One skein left.',
+    membershipVersion: 1,
+  });
+
+  invariant(sent.kind === 'done', () => JSON.stringify(sent));
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(2);
+  });
+
+  ctx.scripted.push(ctx.silent);
+  ctx.advanceClock(25 * 60_000);
+
+  await waitForLook(3);
+
+  const early = await ctx.readThread();
+
+  ctx.advanceClock(5 * 60_000);
+
+  const late = await waitFor(async () => {
+    const page = await ctx.readThread();
+
+    expect(page.messages).toHaveLength(1);
+
+    return page;
+  });
+
+  expect({
+    early: early.messages,
+    late: late.messages.map((message) => message.text),
+  }).toStrictEqual({
+    early: [],
+    late: [expect.stringContaining('Every thread has been quiet since 2027-03-03T00:50')],
+  });
+});
+
+test('it shows a file that an agent sends in the thread the agent works in', async () => {
+  const ctx = await setupTest([]);
+
+  const nixie = ctx.readNixie();
+
+  const bytes = await encodeTestPicture({ width: 8, height: 8 }, 'png');
+
+  const upload = await nixie.you.act('files.upload', {
+    mediaType: 'image/png',
+    bytes: bytes.length,
+  });
+
+  invariant(upload.kind === 'done', 'the loom sketch was uploaded');
+
+  const fileID = upload.value.file;
+
+  await nixie.files.writeUpload(fileID, { name: 'loom.png', bytes });
+
+  ctx.scripted.push(ctx.silent);
+
+  const opened = await nixie.you.act('conversation.create-thread', {
+    message: 'Here is the loom sketch.',
+    files: [fileID],
+  });
+
+  invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const readShown = async (id: typeof threadID) => {
+    const read = await nixie.you.act('conversation.read-thread', { threadID: id });
+
+    invariant(read.kind === 'done', () => JSON.stringify(read));
+
+    return {
+      inboxID: read.value.thread.participants[0]?.inboxID,
+      shown: read.value.messages.map((message) => ({
+        text: message.text,
+        fileIDs: message.fileIDs,
+      })),
+    };
+  };
+
+  const before = await readShown(threadID);
+
+  invariant(before.inboxID !== undefined, 'an agent takes part');
+
+  const sent = await nixie.host
+    .capability(nixie.actors.assistant, ['code.send-file'], {
+      cause: [{ type: 'threads.thread', id: before.inboxID }],
+    })
+    .actByName('code.send-file', { fileID, caption: 'The loom, marked up' });
+
+  const there = await readShown(threadID);
+  const main = await readShown(ctx.threadID);
+
+  expect({ sent: sent.kind, there: there.shown, main: main.shown }).toStrictEqual({
+    sent: 'done',
+    there: [
+      { text: 'Here is the loom sketch.', fileIDs: [fileID] },
+      { text: 'The loom, marked up', fileIDs: [fileID] },
+    ],
+    main: [],
+  });
 });
 
 test('it gives the quiet trigger to the agent that joins after the only one is retired', async () => {

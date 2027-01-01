@@ -17,7 +17,9 @@ export const quietMatch = z.strictObject({
     .int()
     .min(1)
     .max(720)
-    .describe('How many minutes the conversation must have been quiet, from 1 to 720.'),
+    .describe(
+      'How many minutes must pass with nothing written by {{ owner.name }} in any thread, from 1 to 720.',
+    ),
   byDay: z
     .array(z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']))
     .min(1)

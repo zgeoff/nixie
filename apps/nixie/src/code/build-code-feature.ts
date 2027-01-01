@@ -12,8 +12,8 @@ export interface NixieCodeRunner {
 export interface CodeWiring extends CodeInputPorts {
   readonly runner: NixieCodeRunner | undefined;
 
-  // The thread that hears of each file the assistant sends.
-  readonly threadID: CodeOptions['threadID'];
+  // The inbox that hears of each file the assistant sends.
+  readonly readShownInboxID: CodeOptions['readShownInboxID'];
 
   // the host's clock, which times each run and stamps its records
   readonly clock: CodeOptions['clock'];

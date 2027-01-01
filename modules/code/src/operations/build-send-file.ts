@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { CODE_KINDS, KEEPS_RUN, SEND_SUBJECT_TYPE } from '../constants.ts';
 import { sendFileInput } from '../inputs/send-file-input.ts';
 import { describeUnreadable } from '../run/describe-unreadable.ts';
-import type { CodeScope } from '../types.ts';
+import type { CodeOptions, CodeScope } from '../types.ts';
 import { codeRefused } from './code-refused.ts';
 import type { fileSent } from './file-sent.ts';
 
@@ -22,8 +22,7 @@ const sendFileOutput = z.object({
 export interface SendFilePlan {
   readonly deliver: Threads<{ readonly sent: typeof fileSent }>['deliver'];
 
-  // The thread that shows the user the file.
-  readonly threadID: string;
+  readonly readShownInboxID: CodeOptions['readShownInboxID'];
   readonly files: Pick<Files, 'readBytes'>;
 
   // Whether a program can run here, which decides if the description names code_run.
@@ -107,7 +106,9 @@ export function buildSendFile(
         return refuse(prepared);
       }
 
-      const delivered = await plan.deliver(tx.wired, plan.threadID, 'sent', {
+      const inboxID = await plan.readShownInboxID(tx.wired, tx.action.cause);
+
+      const delivered = await plan.deliver(tx.wired, inboxID, 'sent', {
         key: `file-sent/${tx.newID()}`,
         value: { text: input.caption ?? '', fileIDs: [input.fileID] },
 

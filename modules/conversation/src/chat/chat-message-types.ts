@@ -56,8 +56,8 @@ const wentQuiet = threads.messages.type({
   }),
   formatWords: (shown) =>
     shown.lastMessageAtMs === undefined
-      ? 'The conversation is quiet.'
-      : `The conversation has been quiet since ${String(shown.lastMessageAtMs)}.`,
+      ? 'Every thread is quiet.'
+      : `Every thread has been quiet since ${String(shown.lastMessageAtMs)}.`,
 });
 
 // The conversation's own messages, by the name each is delivered under.

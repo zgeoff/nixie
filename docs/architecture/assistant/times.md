@@ -75,8 +75,7 @@ zone again when the timer comes due. One long silence can wake the waiting threa
 each day's window.
 
 The wait follows the [rules of any trigger](threads.md#which-news-wakes-the-thread), so by default
-it wakes every agent in its thread. A message to any agent in the main conversation breaks the
-silence.
+it wakes every agent in its thread. A message from the user in any thread breaks the silence.
 
 The heartbeat, which wakes an idle conversation, belongs to the main conversation. Every agent there
 gets one after its own last turn there has been over for the set time.

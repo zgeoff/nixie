@@ -34,7 +34,7 @@ async function setupTest() {
 
   const coding = buildCodeFeature({
     runner: { runtime: docker.runtime, image },
-    threadID: 'conversation',
+    readShownInboxID: () => Promise.resolve('conversation'),
     clock,
     onFailure: () => {},
     ...desk.ports,
