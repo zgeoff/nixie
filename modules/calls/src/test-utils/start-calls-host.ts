@@ -23,7 +23,7 @@ const listedCall = z.looseObject({ endedBy: z.string().nullable() });
 const callList = z.object({ calls: z.array(listedCall) });
 const START_MS = Date.parse('2031-03-05T12:00:00Z');
 
-export const CONVERSATION = 'conversation';
+export const GARDEN_CHAT = 'garden-chat';
 export const TASK = 'tasks/prune';
 
 interface World {
@@ -106,7 +106,7 @@ export async function startCallsHost() {
           agentInboxID: threadID,
         });
       },
-      linkThread: (threadID) => (threadID === CONVERSATION ? '/' : `/threads/${threadID}`),
+      linkThread: (threadID) => `/threads/${threadID}`,
       postReport: async (wired, report) => {
         reports.push(report);
 
@@ -198,7 +198,7 @@ export async function startCallsHost() {
           readModel: () => Promise.resolve(small),
           asks: { readModel: () => Promise.resolve(small) },
         },
-        watchedThreadID: CONVERSATION,
+        watchedThreadID: GARDEN_CHAT,
         scrubber: { scrubText: (words) => words, scanText: () => null },
         startsLoaded: 'all',
         surfaces: [],
@@ -247,7 +247,7 @@ export async function startCallsHost() {
   };
 
   await running.host.write(running.garden.feature, async (tx) => {
-    await running.garden.work.open(tx.wired, { id: CONVERSATION, cause: [] });
+    await running.garden.work.open(tx.wired, { id: GARDEN_CHAT, cause: [] });
     await running.garden.work.open(tx.wired, { id: TASK, cause: [] });
   });
 
@@ -309,7 +309,7 @@ export async function startCallsHost() {
     return session;
   };
 
-  const start = async (tabID = 'tab-one-1', threadID = CONVERSATION) => {
+  const start = async (tabID = 'tab-one-1', threadID = GARDEN_CHAT) => {
     const call = await act('calls.start', { tabID, threadID });
 
     return openedCall.parse(call).callID;
@@ -386,10 +386,10 @@ export async function startCallsHost() {
       return message.text;
     },
 
-    // What the conversation reads of the tool that rings.
+    // What the thread reads of the tool that rings.
     readRingDescription: async () => {
       const capability = running.host.capability(undefined, {
-        cause: [{ type: 'threads.thread', id: CONVERSATION }],
+        cause: [{ type: 'threads.thread', id: GARDEN_CHAT }],
       });
 
       const offered = await running.host.read(running.garden.feature, (tx) =>
@@ -415,7 +415,7 @@ export async function startCallsHost() {
 
       return { callID, browser, session: readSession() };
     },
-    ring: async (reason = 'The frost comes tonight.', threadID = CONVERSATION) => {
+    ring: async (reason = 'The frost comes tonight.', threadID = GARDEN_CHAT) => {
       const rung = await actAsThread(threadID, 'calls.ring', { reason });
 
       return openedCall.parse(rung).callID;

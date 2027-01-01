@@ -27,23 +27,25 @@ hold the whole text.
 
 ## Make a call
 
-1. Open "Calls" in Yap and press "Start a call". Allow microphone access and wait for "Connected".
-2. Talk. You can move to any other page of nixie during the call.
+1. Open the thread that you want to talk about, and press "Call". When several agents are in the
+   thread, pick one by name. Allow microphone access and wait for "Connected".
+2. Talk. You can move to any other page of nixie during the call, and press "Back to the call" to
+   return.
 
-When you start a call, you talk to your default agent. When you answer a ring, you talk to the agent
-that rang you.
+The call opens with the recent chat of its thread, and you talk to the agent that you picked. What
+you ask for on the call, such as a trigger or a file, stays with that thread.
 
-When the call ends, the conversation gets a report of it, with a summary when the model writes one.
-To read every word, press "Show the words" on the "Calls" page before you load the page again or
-start another call. nixie keeps no sound.
+When the call ends, the thread gets a report of it, with a summary when the model writes one. To
+read every word, press "Transcript" on the report. nixie keeps no sound.
 
 ## Let the assistant ring you
 
 A ring reaches you as a notice, also while nixie is open, so [turn on notices](notices.md) in the
-browser you want it on. Press the notice to answer. Under "Settings", choose how long a ring waits.
-Then press "Save".
+browser you want it on. Press the notice to open the thread that rang you, and press "Answer". Under
+"Settings", choose how long a ring waits. Then press "Save".
 
 You can still receive rings during [quiet hours](notices.md#set-quiet-hours). To stop every ring for
-a while, tick "Do not disturb". To try a ring, ask for one, such as "Ring me now, to test it."
+a while, tick "Do not disturb" in "Call settings". To try a ring, ask for one, such as "Ring me now,
+to test it."
 
 To change how the assistant talks on a call, edit "Calls" on the "Instructions" page.

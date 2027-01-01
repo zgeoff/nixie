@@ -53,7 +53,7 @@ export const webModules: readonly WebModule<string>[] = [
   { ...conversationModule, area: 'Yap' },
   { ...threadsModule, area: 'Yap', settingsGroup: 'Assistant' },
   scheduledThreadsModule,
-  { ...callsModule, area: 'Yap', settingsGroup: 'Assistant' },
+  { ...callsModule, settingsGroup: 'Assistant' },
   { ...devicesModule, area: 'Tinker', group: 'Devices and sign-in' },
   { ...filesModule, area: 'Stuff' },
   codeModule,

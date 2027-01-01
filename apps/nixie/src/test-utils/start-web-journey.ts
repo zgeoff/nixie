@@ -110,14 +110,14 @@ export async function startWebJourney(plan: WebJourneyPlan) {
         | 'Triggers'
         | 'Agents'
         | 'Memory'
-        | 'Calls'
+        | 'Call settings'
         | 'Notebook',
     ): Promise<void> => {
       const area = {
         Threads: 'Yap',
-        Calls: 'Yap',
         Triggers: 'Yap',
         Rules: 'Tinker',
+        'Call settings': 'Tinker',
         Approvals: 'Gossip',
         Activity: 'Gossip',
         Agents: 'Friends',

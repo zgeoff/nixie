@@ -1,7 +1,7 @@
 # calls
 
-The user talks with the assistant out loud from a browser, and the assistant can ring the user. The
-call goes on while the user changes pages. A summary of what was said goes into the conversation
+The user calls a thread and talks with an agent in it out loud from a browser, and an agent can ring
+the user. The call goes on while the user changes pages. A report of it goes into the thread
 afterwards.
 
 Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
@@ -12,18 +12,21 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - setup: `/call-settings` takes the key of the speech service, then the price of a minute, the voice
   and the other settings. No call starts before the key is saved. With no price, a call starts and
   its cost is unknown. Another model clears the price.
-- call: "Start a call" connects, and the page shows the time, "Mute", "Hang up" and "Show the
-  words".
-- bar: every other page shows the call's state, "Mute", "Hang up" and "Back to the call".
-- ring: the assistant rings, a notification comes, and its link opens a page with "Answer" and
-  "Decline".
+- call: "Call" on a thread's page connects, and the page shows the time, "Mute", "Hang up" and "Show
+  the words". With several agents in the thread, "Call" asks who. The button is off with no speech
+  key, and while a call runs, with a link to its thread.
+- bar: every page but the call's thread shows the call's state, "Mute", "Hang up" and "Back to the
+  call".
+- ring: an agent rings, a notification comes, and its link opens the ringing agent's thread with
+  "Answer" and "Decline".
+- transcript: the report in the thread links to "Transcript".
 - quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
   is in progress, or the speech key is missing.
-- opening: nixie sends recent chat to the speech model as background. For an agent with shared
-  memory, the instructions end with the memory index, unless there is no active memory or the index
-  is turned off.
-- brief: the conversation passes words to the call that goes on.
+- opening: nixie sends the recent chat of the call's thread to the speech model as background. For
+  an agent with shared memory, the instructions end with the memory index, unless there is no active
+  memory or the index is turned off.
+- brief: the call's thread passes words to the call that goes on.
 - tools: the assistant can search the shared tool catalogue on a call. A card it raises waits on
   `/approvals`, and pops up on every other page of each open browser.
 - reconnect: the call shows "Reconnecting" while nixie or the speech service is unavailable. When
@@ -35,16 +38,16 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   first, because it ends the call.
 - cost: `/spending` shows what the minutes of calls cost. A minute with no price set shows as an
   unknown price.
-- summary: nixie tells the conversation that the call ended. When somebody spoke on it, a summary
-  follows.
+- report: one message in the call's thread says how the call ended, with a summary when somebody
+  spoke. Only the agent on the call wakes for it.
 - sound: what the user hears. Can't be driven: the test browser's microphone is silent, and nothing
   listens to its speaker.
 
 ## How a user reaches it
 
 - Open "Call settings" in Tinker to connect the speech service and choose a voice.
-- Open "Calls" in Yap and press "Start a call".
-- Ask in the conversation to be rung, then open the notification.
+- Open a thread and press "Call".
+- Ask in a thread to be rung, then open the notification.
 
 ## How to drive it
 
@@ -61,14 +64,13 @@ bun verify browser type --label 'Dollars a minute' --value 0.08
 bun verify browser click --role button --name Save
 ```
 
-Queue the reply for the turn that a call starts in the conversation. Start the call, open another
-page from the main navigation, and speak. To raise a card, first save a rule that asks before the
-tool's effect, as the [rules map](feature-rules.md) says:
+Start a call from the conversation on `/`, open another page from the main navigation, and speak. To
+raise a card, first save a rule that asks before the tool's effect, as the
+[rules map](feature-rules.md) says:
 
 ```wringer
-bun verify action script-reply --text 'You started a call.'
-bun verify browser goto /calls
-bun verify browser click --role button --name 'Start a call'
+bun verify browser goto /
+bun verify browser click --role button --name 'Call'
 bun verify browser snapshot --until-text 'Connected'
 bun verify browser click --role link --name Stuff
 bun verify browser click --role link --name Notebook
@@ -132,12 +134,12 @@ call ended and how many minutes it was charged for, then press "Retire" on the r
 bun verify db query "select state, ended_by, minutes from calls_calls order by opened_seq desc limit 1"
 ```
 
-Before you press "Hang up", use `action script-reply --text` to queue a reply for the call end and
-one for the report. If somebody spoke, queue a reply for the summary too. The end and the summary
-can come in either order.
+Before you press "Hang up", use `action script-reply --text` to queue a reply for the report. If
+somebody spoke, queue a reply for the summary too, before the one for the report.
 
 To be rung, turn notices on as the [notifications map](feature-notifications.md) says. Queue the
-ring, and send a message. Then open `/calls?ring=<call_id>` with the ID of the newest call:
+ring, and send a message in the conversation. Then open `/?ring=<call_id>` with the ID of the newest
+call. A ring from another thread opens at `/threads/<thread_id>?ring=<call_id>`:
 
 ```wringer
 bun verify action script-reply --call-ring 'The frost comes tonight.' --text 'I rang you.'
@@ -145,7 +147,7 @@ bun verify db query "select call_id, state, ended_by from calls_calls order by o
 ```
 
 To miss a ring, run `bun verify action advance-clock --minutes 1`. The page at its link then shows
-"The call went unanswered." To have a ring refused, tick "Do not disturb" on `/calls` first.
+"The call went unanswered." To have a ring refused, tick "Do not disturb" on `/call-settings` first.
 
 Set quiet hours to cover the current time as the [notifications map](feature-notifications.md)
 describes. Request a ring four times as above. Open each ring's link and decline the call before
@@ -161,7 +163,7 @@ model input.
 - To check the locked browser during a call, set "Minutes without a touch" to 1 on `/passkeys`.
   Start a call and leave the page alone for over a minute. Keep the clock running at real speed
   because moving it without `--off` drops the browser's connection.
-- After a call, "Start another call" only brings back "Start a call". Press both to start the next.
+- After a call, press "Close" to bring back "Call".
 - If `action speak` fails because no call is open, start a fresh test build before checking again.
   The failed command leaves its replies queued for the next call.
 - Only `local` has the stand-in for the speech service.
