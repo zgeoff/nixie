@@ -5,6 +5,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -28,6 +29,7 @@ export interface PromptHistoryProps {
 export function PromptHistory(props: PromptHistoryProps): ReactNode {
   const nixie = useNixieClient();
   const actors = useActors();
+  const [showEarlier, setShowEarlier] = useState(false);
 
   const history = useQuery(
     buildOperationQuery(nixie, 'instructions.versions', {
@@ -37,19 +39,44 @@ export function PromptHistory(props: PromptHistoryProps): ReactNode {
   );
 
   const versions = history.data?.versions ?? [];
+  const visible = showEarlier ? versions : versions.slice(-2);
   const readable = versions.filter((version) => !version.isForgotten);
 
   return (
     <section aria-label="History">
-      <h3 className={pageStyles.subheading}>History</h3>
+      <div className={pageStyles.rowHeader}>
+        <h3 className={css({ textStyle: 'menuGroup' })}>History</h3>
+        {history.isPending ? <span className={pageStyles.muted}>Loading history…</span> : null}
+        {history.isSuccess && versions.length === 0 ? (
+          <span className={pageStyles.muted}>No change yet.</span>
+        ) : null}
+        {versions.length > 2 ? (
+          <Pressable
+            label={showEarlier ? 'Hide earlier versions' : 'Show earlier versions'}
+            size="small"
+            kind="plain"
+            aria-expanded={showEarlier}
+            onClick={() => {
+              setShowEarlier(!showEarlier);
+            }}
+          />
+        ) : null}
+      </div>
       {history.isError ? (
-        <p role="alert">The history did not load. {describeRequestError(history.error)}</p>
-      ) : null}
-      {history.isSuccess && versions.length === 0 ? (
-        <p className={pageStyles.muted}>No change yet.</p>
+        <p role="alert">
+          The history did not load. {describeRequestError(history.error)}{' '}
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Try again"
+            onClick={() => {
+              void history.refetch();
+            }}
+          />
+        </p>
       ) : null}
       <ol className={pageStyles.list}>
-        {versions.toReversed().map((version) => (
+        {visible.toReversed().map((version) => (
           <li className={pageStyles.row} key={version.version}>
             <span className={pageStyles.muted}>
               Version {version.version} by{' '}
@@ -95,16 +122,19 @@ function VersionDetails(props: VersionDetailsProps): ReactNode {
 
   return (
     <>
-      <button
-        aria-expanded={isOpen}
-        className={css({ cursor: 'pointer', fontSize: 'sm', justifySelf: 'start' })}
-        onClick={() => {
-          setOpen(!isOpen);
-        }}
-        type="button"
-      >
-        {isOpen ? 'Hide' : 'Show'} what version {props.version} changed
-      </button>
+      <div className={pageStyles.actions}>
+        <Pressable
+          aria-expanded={isOpen}
+          kind="plain"
+          size="small"
+          label={isOpen ? 'Hide changes' : 'Show changes'}
+          aria-label={`${isOpen ? 'Hide' : 'Show'} what version ${props.version} changed`}
+          onClick={() => {
+            setOpen(!isOpen);
+          }}
+          type="button"
+        />
+      </div>
       {isOpen ? (
         <VersionWords
           agentID={props.agentID}

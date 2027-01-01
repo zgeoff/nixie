@@ -329,6 +329,50 @@ test('it goes idle when a send receipt arrives after two devices have each start
   });
 });
 
+test('it returns from the phone preview to the agent instructions you were editing', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.navigate(`${origin}/instructions`);
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  const edit = 'button[aria-label="Edit Agent instructions"]';
+  const field = 'textarea[aria-label="New text of Agent instructions"]';
+
+  await ctx.waitForSelector(edit);
+  await ctx.view.evaluate(`document.querySelector('${edit}').focus()`);
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector(field);
+  await ctx.writeField(field, 'Prefer a short shopping list.');
+  await ctx.clickButton('Preview edit');
+  await ctx.waitForSelector('pre[aria-label="Full system prompt"]');
+  await ctx.clickButton('Back to edit');
+  await ctx.waitForSelector(`${field}:focus`);
+  await ctx.waitForPaint();
+
+  const editor: unknown = await ctx.view.evaluate(`(() => {
+    const active = document.activeElement;
+    const box = active.getBoundingClientRect();
+    return {
+      words: active.value,
+      visible: box.bottom > 0 && box.top < innerHeight,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    };
+  })()`);
+
+  expect(editor).toStrictEqual({
+    words: 'Prefer a short shopping list.',
+    visible: true,
+    fits: true,
+  });
+});
+
 test('it adds and removes an agent in an ordinary thread and refreshes another tab when they rejoin', async () => {
   const ctx = await setupTest({
     conversation: [
