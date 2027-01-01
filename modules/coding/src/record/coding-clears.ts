@@ -88,12 +88,13 @@ export const CODING_CLEARS = {
 
   // threadID is null for you, here and below.
   [CODING_KINDS.steered]: z.object({ threadID: z.string().nullable() }),
-  [CODING_KINDS.answerDue]: z.object({
-    actionID: z.string(),
-    threadID: z.string().nullable(),
 
-    wordsID: z.string(),
-  }),
+  // Your message needs its words for your history. A thread can still receive an answer
+  // when the service kept the receipt alone.
+  [CODING_KINDS.answerDue]: z.union([
+    z.object({ actionID: z.string(), threadID: z.null(), wordsID: z.string() }),
+    z.object({ actionID: z.string(), threadID: z.string(), wordsID: z.string().nullable() }),
+  ]),
   [CODING_KINDS.messageSent]: z.object({
     actionID: z.string(),
     threadID: z.string().nullable(),

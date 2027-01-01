@@ -1,4 +1,4 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
@@ -111,6 +111,7 @@ export function startCodingHost(options?: CodingHostOptions): Promise<CodingHost
 
 interface CodingHostWithRows extends CodingHost {
   readonly readCoding: <T>(work: (tx: ReadTx<CodingScope>) => Promise<T>) => Promise<T>;
+  readonly writeCoding: <T>(work: (tx: WriteTx<CodingScope>) => Promise<T>) => Promise<T>;
   readonly rebuild: () => Promise<void>;
 }
 
@@ -321,6 +322,7 @@ export async function startCodingHostWithRows(
         .map((message) => ({ value: message.value, isWaking: message.wakesAtMs !== null }));
     },
     readCoding: (work) => running.host.read(running.coding.feature, work),
+    writeCoding: (work) => running.host.write(running.coding.feature, work),
     rebuild: () => startNext('rebuild'),
     readLoggedText: async () => {
       const events = await running.host.readOpenedLog();
