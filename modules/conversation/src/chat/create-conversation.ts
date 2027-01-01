@@ -28,6 +28,7 @@ import { ORDINARY_SHARES_MIGRATION } from '../ordinary/ordinary-shares-migration
 import { readHeldLegacyStarts } from '../ordinary/read-held-legacy-starts.ts';
 import { readLastUserPost } from '../ordinary/read-last-user-post.ts';
 import { stopTurnsForAgent } from '../ordinary/stop-turns-for-agent.ts';
+import { THREAD_TITLE_MIGRATION } from '../ordinary/thread-title-migration.ts';
 import type { OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
 import { writeInboxDeliveries } from '../ordinary/write-inbox-deliveries.ts';
 import { buildSchedulePorts } from '../schedule/build-schedule-ports.ts';
@@ -165,6 +166,7 @@ export function createConversation(options: CreateConversationOptions) {
       HISTORY_IMPORT_MIGRATION,
       HELD_LEGACY_STARTS_MIGRATION,
       HEARTBEAT_MIGRATION,
+      THREAD_TITLE_MIGRATION,
     ],
     eventMigrations: [MESSAGE_SOURCES_EVENT_MIGRATION],
     uses: {

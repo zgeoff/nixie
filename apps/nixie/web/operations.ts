@@ -1576,6 +1576,7 @@ declare module '@heynixie/contract' {
           }[];
           readonly subject: string;
           readonly heartbeatMinutes: number | null;
+          readonly hasCustomTitle?: true;
           readonly messageID: string | null;
         }[];
         readonly next: string | null;
@@ -1623,6 +1624,7 @@ declare module '@heynixie/contract' {
           }[];
           readonly subject: string;
           readonly heartbeatMinutes: number | null;
+          readonly hasCustomTitle?: true;
           readonly messageID: string | null;
         }[];
         readonly next: string | null;
@@ -1918,6 +1920,7 @@ declare module '@heynixie/contract' {
           }[];
           readonly subject: string;
           readonly heartbeatMinutes: number | null;
+          readonly hasCustomTitle?: true;
         };
         readonly messages: readonly {
           readonly author:
@@ -2043,6 +2046,20 @@ declare module '@heynixie/contract' {
             readonly kind: 'too-many-files';
             readonly fileID: string;
           };
+    };
+
+    // Sets a thread title or restores its automatic title.
+    // effects: conversation.rename-thread
+    readonly 'conversation.rename-thread': {
+      readonly input: {
+        // field: id of conversation.thread
+        readonly threadID: string;
+        readonly title: string | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'unknown-thread';
+      };
     };
 
     // Tries again after a turn of the conversation failed, or while it waits to try again.

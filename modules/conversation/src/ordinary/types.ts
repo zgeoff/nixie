@@ -158,6 +158,7 @@ export interface OrdinaryTables {
     thread_id: string;
     membership_version: number;
     opening_id: string | null;
+    title_event_id: string | null;
     changed_seq: number;
     heartbeat_minutes: number | null;
   };

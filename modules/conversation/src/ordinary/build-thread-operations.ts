@@ -192,6 +192,49 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
       describe: (input) => describePost('Open a thread', input),
       apply: (tx, input) => writeCreation(tx, input, deps, true),
     }),
+    'conversation.rename-thread': kit.operation({
+      description: 'Sets a thread title or restores its automatic title.',
+      input: z.strictObject({
+        threadID: schemas.threadIDInput,
+        title: schemas.threadTitle
+          .nullable()
+          .describe('One line up to 120 characters, or null to restore the automatic title.'),
+      }),
+      output: z.null(),
+      refusal: unknownThread,
+      describeRefusal: () => 'Choose an existing thread.',
+      impact: (input) => ({ ...postImpact(input), undoable: true }),
+      describe: (input) => ({
+        sentence: input.title === null ? 'Restore a thread’s automatic title' : 'Rename a thread',
+        fields: [],
+      }),
+      apply: async (tx, input) => {
+        if (tx.action.actor.id !== deps.options.userID) {
+          return refuse({ kind: 'unknown-thread' } as const);
+        }
+
+        const row = await tx.db
+          .selectFrom('conversation_threads')
+          .select('title_event_id')
+          .where('thread_id', '=', input.threadID)
+          .executeTakeFirst();
+
+        if (row === undefined) {
+          return refuse({ kind: 'unknown-thread' } as const);
+        }
+
+        if (input.title !== null || row.title_event_id !== null) {
+          await tx.append({
+            kind: ORDINARY_KINDS.renamed,
+            subject: { type: 'conversation.thread', id: input.threadID },
+            clear: { reset: input.title === null },
+            payload: { title: input.title },
+          });
+        }
+
+        return done(null);
+      },
+    }),
     'conversation.post-thread': kit.operation({
       toolName: 'threads_send',
       description: 'Posts a message to a thread. The receipt shows whether anyone was woken.',

@@ -16,6 +16,7 @@ import { ThreadSearch } from './thread-search.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadList } from './use-thread-list.ts';
 import { useThreadPins } from './use-thread-pins.ts';
+import { useThreadSummary } from './use-thread-summary.ts';
 
 const header = css({
   display: 'flex',
@@ -64,10 +65,15 @@ export function ThreadsPage(): ReactNode {
 
   // The first row waits for the list, because a row that moves as the list loads loses your click.
   const showsOriginal = query === '' && !threads.isPending && !rows.has(CONVERSATION_THREAD_ID);
+  const olderHome = useThreadSummary(CONVERSATION_THREAD_ID, showsOriginal && threads.hasNextPage);
 
   const visible = showsOriginal
     ? [
-        { threadID: CONVERSATION_THREAD_ID, subject: 'Conversation', participants: [] },
+        olderHome.data ?? {
+          threadID: CONVERSATION_THREAD_ID,
+          subject: 'Conversation',
+          participants: [],
+        },
         ...rows.values(),
       ]
     : [...rows.values()];

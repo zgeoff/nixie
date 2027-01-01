@@ -8,6 +8,7 @@ import { schemas } from './schemas.ts';
 
 export const ORDINARY_KINDS = {
   opened: 'conversation.thread-opened',
+  renamed: 'conversation.thread-renamed',
   historyImported: 'conversation.history-imported',
   historyReferenced: 'conversation.history-referenced',
   membershipOpened: 'conversation.membership-opened',
@@ -84,6 +85,7 @@ async function writeEvent(db: Transaction<ChatTables>, event: EventEnvelope): Pr
         thread_id: event.subject.id,
         membership_version: 0,
         opening_id: null,
+        title_event_id: null,
         changed_seq: event.seq,
         heartbeat_minutes: null,
       })
@@ -97,6 +99,15 @@ async function writeEvent(db: Transaction<ChatTables>, event: EventEnvelope): Pr
     await db
       .updateTable('conversation_threads')
       .set({ heartbeat_minutes: changed.minutes })
+      .where('thread_id', '=', event.subject.id)
+      .execute();
+  }
+
+  if (event.kind === ORDINARY_KINDS.renamed) {
+    // Renaming a thread doesn't change its place among recent conversations.
+    await db
+      .updateTable('conversation_threads')
+      .set({ title_event_id: event.clear['reset'] === true ? null : event.eventID })
       .where('thread_id', '=', event.subject.id)
       .execute();
   }

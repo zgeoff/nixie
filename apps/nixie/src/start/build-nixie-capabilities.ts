@@ -401,6 +401,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.add-agent-to-thread': callers,
     'conversation.remove-agent-from-thread': callers,
     'conversation.create-thread': ['you'],
+    'conversation.rename-thread': ['you'],
     'conversation.send': ['you'],
     'conversation.read-thread': ['you'],
     'conversation.change-model': ['you'],

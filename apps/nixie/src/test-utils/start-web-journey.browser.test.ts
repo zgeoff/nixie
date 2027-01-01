@@ -130,6 +130,56 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
   expect(waiting).toInclude('next at');
 });
 
+test('it renames a thread, follows another device and restores the opening line', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({
+        blocks: [{ type: 'text', text: 'A shaded corner will work.' }],
+        stopReason: 'end_turn',
+      }),
+    ],
+  });
+
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('New thread');
+  await ctx.waitForText('New thread');
+  await ctx.send('Choose a spot for mint');
+  await ctx.waitForText('A shaded corner will work.');
+
+  const rename = 'button[aria-label="Rename thread"]';
+
+  await ctx.view.click(rename);
+  await ctx.writeLabelled('Thread title', 'Kitchen herbs');
+  await ctx.clickButton('Save');
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('Kitchen herbs');
+  await ctx.waitForText('A shaded corner will work.');
+
+  const threadID = await ctx.view.evaluate<string>(
+    'decodeURIComponent(location.pathname.split("/").at(-1))',
+  );
+
+  const other = await ctx.openDevice();
+  const changed = await other.act('conversation.rename-thread', { threadID, title: 'Herb pots' });
+
+  invariant(changed.kind === 'done', 'the other device can rename the thread');
+
+  await waitFor(async () => {
+    const title = await ctx.view.evaluate<string>('document.querySelector("main h1")?.textContent');
+
+    expect(title).toBe('Herb pots');
+  });
+
+  await ctx.view.click(rename);
+  await ctx.clickButton('Reset to automatic');
+
+  await waitFor(async () => {
+    const title = await ctx.view.evaluate<string>('document.querySelector("main h1")?.textContent');
+
+    expect(title).toBe('Choose a spot for mint');
+  });
+});
+
 test('it opens an ordinary thread from Threads and forgets its opening by message ID', async () => {
   const ctx = await setupTest({
     conversation: [

@@ -47,23 +47,36 @@ export function useThreadHistory(threadID: ThreadID, onErased: (messageID: strin
     () =>
       feed.addReader({
         operation: 'conversation.read-thread',
-        shouldRead: (event) =>
-          pickField(event.clear, 'threadID') === threadID ||
-          event.subject.id === threadID ||
-          event.eventKind === 'conversation.model-changed' ||
-          ((event.eventKind === 'threads.said' ||
-            (event.eventKind === 'threads.delivered' &&
-              pickField(event.clear, 'isForUser') === true)) &&
-            isInboxOf(
-              queryClient.getQueryData<InfiniteData<ThreadRead>>([
-                ...buildOperationKey('conversation.read-thread'),
-                threadID,
-              ]),
-              pickField(event.clear, 'threadID'),
-            )) ||
-          (event.eventKind === ERASED_EVENT_KIND &&
-            (event.subject.type === 'conversation.message' ||
-              event.subject.type === 'threads.message')),
+        shouldRead: (event) => {
+          const pickHistory = () =>
+            queryClient.getQueryData<InfiniteData<ThreadRead>>([
+              ...buildOperationKey('conversation.read-thread'),
+              threadID,
+            ]);
+
+          if (
+            event.eventKind === 'conversation.thread-renamed' ||
+            event.eventKind === 'conversation.thread-heartbeat-changed'
+          ) {
+            // An inbox link resolves to the public thread only after the first read.
+            const page = pickHistory()?.pages[0];
+
+            return page === undefined || event.subject.id === page.thread.threadID;
+          }
+
+          return (
+            pickField(event.clear, 'threadID') === threadID ||
+            event.subject.id === threadID ||
+            event.eventKind === 'conversation.model-changed' ||
+            ((event.eventKind === 'threads.said' ||
+              (event.eventKind === 'threads.delivered' &&
+                pickField(event.clear, 'isForUser') === true)) &&
+              isInboxOf(pickHistory(), pickField(event.clear, 'threadID'))) ||
+            (event.eventKind === ERASED_EVENT_KIND &&
+              (event.subject.type === 'conversation.message' ||
+                event.subject.type === 'threads.message'))
+          );
+        },
         dropErased: (event) => {
           if (
             event.subject.type === 'conversation.message' ||

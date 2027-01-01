@@ -68,6 +68,15 @@ export function ThreadSidebar(): ReactNode {
   const rows = list.rows;
   const pins = useThreadPins();
   const searching = query !== '';
+  const recentHome = rows.get(CONVERSATION_THREAD_ID);
+
+  const olderHome = useThreadSummary(
+    CONVERSATION_THREAD_ID,
+    hasConversation && !searching && recentHome === undefined && threads.hasNextPage,
+  );
+
+  const home = recentHome ?? olderHome.data;
+  const homeName = home?.hasCustomTitle ? home.subject : (original?.name ?? 'Main conversation');
 
   const visible = [...rows.values()].filter((row) =>
     row.threadID === CONVERSATION_THREAD_ID
@@ -102,7 +111,7 @@ export function ThreadSidebar(): ReactNode {
             >
               <path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z" />
             </svg>
-            <span className={subject}>{original?.name ?? 'Main conversation'}</span>
+            <span className={subject}>{homeName}</span>
           </Link>
         ) : null}
         {!searching && pins.ids.length > 0 && !threads.isPending ? (

@@ -4,11 +4,19 @@
 2. Pick an agent or leave **Default agent** selected.
 3. Write your first message and press **Start thread**. nixie opens the thread.
 
-Reopen a thread from **Threads**, or use **Find threads** to search by subject.
+Reopen a thread from **Threads**, or use **Find threads** to search by title.
 
 You can keep writing in the thread while an approval card waits. Answer the request on the card.
 While the agent is writing a reply, press **Interrupt** to stop its turn. If the thread has several
 participants, press the button that names the agent, such as **Interrupt Fern**.
+
+## Rename a thread
+
+Open the thread and press the pencil beside its title. Enter up to 120 characters on one line and
+press **Save**. You can use the new title on all your devices.
+
+Press the pencil and choose **Reset to automatic** to use the imported title or the first nonblank
+line of the opening message. Without either, the title is **Conversation** or **Thread**.
 
 ## Add or remove an agent
 

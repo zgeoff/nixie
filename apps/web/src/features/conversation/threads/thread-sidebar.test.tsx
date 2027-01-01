@@ -2,12 +2,16 @@ import { expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { YouContext } from '../../../system/actors/you-context.ts';
+import { LiveProvider } from '../../../system/live/live-provider.tsx';
+import { buildLiveStreams } from '../../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubDevice } from '../../../system/test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
 import { conversationModule } from '../conversation-module.tsx';
 import { scheduledThreadsModule } from '../schedule/scheduled-threads-module.ts';
 import { ThreadSidebar } from './thread-sidebar.tsx';
+import { threadsModule } from './threads-module.tsx';
 import { ThreadsPage } from './threads-page.tsx';
 
 test('it shows home once, alongside recent threads and scheduled openings', async () => {
@@ -49,6 +53,96 @@ test('it shows home once, alongside recent threads and scheduled openings', asyn
     '/threads',
     '/threads/scheduled',
   ]);
+});
+
+test('it shows a custom home title in the sidebar and archive even beyond the recent threads', async () => {
+  const stub = buildStubNixie({
+    'conversation.list': { items: [], next: 'earlier' },
+    'conversation.read-thread': {
+      thread: {
+        threadID: 'conversation',
+        subject: 'Morning plans',
+        heartbeatMinutes: null,
+        hasCustomTitle: true,
+        membershipVersion: 1,
+        participants: [],
+      },
+      messages: [],
+      next: null,
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <>
+      <ThreadSidebar />
+      <ThreadsPage />
+    </>,
+    { nixie: stub.nixie, modules: [conversationModule] },
+  );
+
+  const links = await rendered.findAllByRole('link', { name: 'Morning plans' });
+
+  expect(links.map((link) => link.getAttribute('href'))).toStrictEqual(['/', '/']);
+});
+
+test('it refreshes an older pin after another tab renames the thread', async () => {
+  const streams = buildLiveStreams();
+
+  const thread = {
+    threadID: 'clay',
+    subject: 'Clay types',
+    heartbeatMinutes: 20,
+    membershipVersion: 1,
+    participants: [],
+  };
+
+  const stub = buildStubNixie({
+    'conversation.list': { items: [], next: 'earlier' },
+    'conversation.read-thread': { thread, messages: [], next: null },
+  });
+
+  stub.nixie.storage.write('nixie:thread-pin:actor-you:clay', '1');
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ThreadSidebar />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [threadsModule],
+    },
+  );
+
+  await rendered.findByRole('link', { name: 'Clay types' });
+
+  stub.updateValue('conversation.read-thread', {
+    thread: { ...thread, subject: 'Clay for plates', hasCustomTitle: true },
+    messages: [],
+    next: null,
+  });
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'clay-feed' });
+
+  await rendered.findByRole('link', { name: 'Clay for plates' });
+
+  stub.updateValue('conversation.read-thread', {
+    thread: { ...thread, subject: 'Clay for bowls', hasCustomTitle: true },
+    messages: [],
+    next: null,
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.thread-renamed',
+      subject: { type: 'conversation.thread', id: 'clay' },
+      clear: { reset: false },
+    }),
+  });
+
+  const pin = await rendered.findByRole('link', { name: 'Clay for bowls' });
+
+  expect(pin).toHaveAttribute('href', '/threads/clay');
 });
 
 test('it pins a thread from the full list without writing the subject to storage', async () => {

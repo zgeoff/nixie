@@ -1079,6 +1079,34 @@ test('it opens a store from before heartbeats with none set on a thread', async 
   expect(found).toMatchObject([{ heartbeatMinutes: null }]);
 });
 
+test('it restores the imported title when you reset a renamed thread', async () => {
+  const ctx = await setupTest();
+  const reachable = await ctx.readReachable();
+  const imported = await ctx.copyImport('journey');
+  const journey = await ctx.startDirect(imported, createJourneyResponder([]));
+
+  const you = journey.you;
+
+  const [original] = await ctx.readThreads(you, reachable.tasks.open);
+
+  invariant(original);
+
+  const threadID = field.id('conversation.thread').parse(original.threadID);
+  const title = 'Store the seed trays';
+
+  await you.act('conversation.rename-thread', { threadID, title });
+
+  const renamed = await ctx.readThreads(you, title);
+
+  expect(renamed).toMatchObject([{ threadID, subject: title, hasCustomTitle: true }]);
+
+  await you.act('conversation.rename-thread', { threadID, title: null });
+
+  const restored = await ctx.readThreads(you, reachable.tasks.open);
+
+  expect(restored).toStrictEqual([original]);
+});
+
 test('it answers in the imported thread you write to and leaves the other thread alone', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();

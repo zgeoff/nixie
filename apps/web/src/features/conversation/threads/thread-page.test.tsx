@@ -80,6 +80,7 @@ function setupTest(
     'agent.interrupt': { kind: 'interrupted' },
     'kernel.actors': [],
     'kernel.questions': [],
+    'conversation.rename-thread': null,
     'conversation.send': {
       threadID: 'orchard',
       messageID: 'next-post',
@@ -140,6 +141,241 @@ function setupTest(
 
   return { stub, streams, act, rendered, readInspection, user: userEvent.setup() };
 }
+
+test('it drops the untouched title when another device forgets the opening', async () => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...buildMockThreadRead().thread, threadID: 'orchard', subject: 'Thread' },
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await ctx.rendered.findByRole('heading', { name: 'Thread' });
+  const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+  await ctx.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+  expect(
+    ctx.stub.calls
+      .filter((call) => call.operation === 'conversation.rename-thread')
+      .map((call) => call.input),
+  ).toStrictEqual([{ threadID: 'orchard', title: 'Thread' }]);
+});
+
+test('it keeps the title you are editing when another device changes the title', async () => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Thread title' });
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, 'Pear trees');
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...buildMockThreadRead().thread, threadID: 'orchard', subject: 'Fall harvest' },
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await ctx.rendered.findByRole('heading', { name: 'Fall harvest' });
+
+  expect(field).toHaveValue('Pear trees');
+});
+
+test('it follows changes to the public title and heartbeat when you opened an inbox link', async () => {
+  const ctx = setupTest();
+  const thread = { ...buildMockThreadRead().thread, threadID: 'fruit', subject: 'Stone fruit' };
+
+  ctx.stub.updateValue('conversation.read-thread', buildMockThreadRead({ thread }));
+
+  await ctx.rendered.findByRole('heading', { name: 'Stone fruit' });
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({ thread: { ...thread, subject: 'Apricots' } }),
+  );
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await ctx.rendered.findByRole('heading', { name: 'Apricots' });
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({ thread: { ...thread, subject: 'Peaches', hasCustomTitle: true } }),
+  );
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.thread-renamed',
+      subject: { type: 'conversation.thread', id: 'fruit' },
+      clear: { reset: false },
+    }),
+  });
+
+  const heading = await ctx.rendered.findByRole('heading', { name: 'Peaches' });
+
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...thread, subject: 'Peaches', hasCustomTitle: true, heartbeatMinutes: 25 },
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      seq: 2,
+      eventKind: 'conversation.thread-heartbeat-changed',
+      subject: { type: 'conversation.thread', id: 'fruit' },
+      clear: { minutes: 25 },
+    }),
+  });
+
+  await ctx.rendered.findByDisplayValue('25');
+  expect(heading).toBeVisible();
+});
+
+test('it saves a trimmed thread title with Enter and shows the title nixie kept', async () => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Thread title' });
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, '  Apple trees  ');
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        ...buildMockThreadRead().thread,
+        threadID: 'orchard',
+        subject: 'Apple trees',
+        hasCustomTitle: true,
+      },
+    }),
+  );
+
+  await ctx.user.keyboard('{Enter}');
+  await ctx.rendered.findByRole('heading', { name: 'Apple trees' });
+
+  expect(
+    ctx.stub.calls
+      .filter((call) => call.operation === 'conversation.rename-thread')
+      .map((call) => call.input),
+  ).toStrictEqual([{ threadID: 'orchard', title: 'Apple trees' }]);
+
+  expect(ctx.rendered.queryByRole('dialog', { name: 'Rename thread' })).toBeNull();
+});
+
+test('it restores the automatic title when you reset a custom title', async () => {
+  const ctx = setupTest();
+  const thread = { ...buildMockThreadRead().thread, threadID: 'orchard', subject: 'Plum trees' };
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...thread, hasCustomTitle: true },
+    }),
+  );
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: { ...thread, subject: 'Planting calendar' },
+    }),
+  );
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Reset to automatic' }));
+  await ctx.rendered.findByRole('heading', { name: 'Planting calendar' });
+
+  expect(
+    ctx.stub.calls
+      .filter((call) => call.operation === 'conversation.rename-thread')
+      .map((call) => call.input),
+  ).toStrictEqual([{ threadID: 'orchard', title: null }]);
+});
+
+test('it keeps your title to try again when nixie cannot rename the thread', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.rename-thread', { kind: 'stopped', hasBegun: false });
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Thread title' });
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, 'Peach varieties');
+  const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+  await ctx.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+  const alert = await ctx.rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The title did not change.');
+  expect(field).toHaveValue('Peach varieties');
+});
+
+test('it dismisses a rename without saving and returns focus to the pencil', async () => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Cancel' }));
+
+  expect(ctx.rendered.queryByRole('dialog', { name: 'Rename thread' })).toBeNull();
+  expect(rename).toHaveFocus();
+
+  expect(
+    ctx.stub.calls.filter((call) => call.operation === 'conversation.rename-thread'),
+  ).toStrictEqual([]);
+});
+
+test.each([
+  ['blank', '   '],
+  ['over 120 characters', 'a'.repeat(121)],
+  ['on two lines', 'Seed\u2028stock'],
+])('it stops you saving a thread title that is %s', async (_name, value) => {
+  const ctx = setupTest();
+
+  const rename = await ctx.rendered.findByRole('button', { name: 'Rename thread' });
+
+  await ctx.user.click(rename);
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Thread title' });
+
+  fireEvent.change(field, { target: { value } });
+
+  const dialog = within(ctx.rendered.getByRole('dialog', { name: 'Rename thread' }));
+  expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(ctx.rendered.queryByRole('button', { name: 'Reset to automatic' })).toBeNull();
+});
 
 test('it shows trigger notes and old reminders only in the transcript while keeping notices for you', async () => {
   const ctx = setupTest();
