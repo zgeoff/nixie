@@ -1,9 +1,11 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
+import { openWriterLock } from '../open-writer-lock.ts';
 import { seedIncompatibleRevision } from '../test-utils/seed-incompatible-revision.ts';
 import { BARN_ROOT_KEY, startBarnHost } from '../test-utils/start-barn-host.ts';
 import { throwHookFailure } from '../test-utils/throw-hook-failure.ts';
@@ -16,6 +18,7 @@ function setupTest() {
   return {
     files,
     listFiles: () => readdirSync(folder).toSorted(),
+    readFolderChange: () => statSync(folder, { bigint: true }).mtimeNs,
     install: async () => {
       const host = await startBarnHost({
         path: files.dataPath,
@@ -74,6 +77,28 @@ test('it refuses a database with no revision ledger without taking a lock or cre
     unchanged: true,
     files,
   });
+});
+
+test('it refuses a busy writer before staging a copy of its pending changes', async () => {
+  const ctx = setupTest();
+
+  await ctx.install();
+
+  const lock = openWriterLock(ctx.files.dataPath);
+
+  invariant(lock.kind === 'held', 'the writer took the lock');
+  registerTestCleanup(lock.release);
+
+  using db = new Database(ctx.files.dataPath);
+
+  seedIncompatibleRevision(db);
+
+  const before = ctx.readFolderChange();
+
+  const result = await ctx.open();
+
+  expect(result).toMatchObject({ kind: 'refused', reason: 'store-locked' });
+  expect(ctx.readFolderChange()).toBe(before);
 });
 
 test('it sees an incompatible revision in the log without writing a lock or shared memory', async () => {

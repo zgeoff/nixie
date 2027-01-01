@@ -26,14 +26,15 @@ export async function readReconstruction(
 
   const picked = pickReconstructionRecords(request, selection);
   const split = pickRequestRecords(picked.records);
-  const records = [...new Set([...split.shown, ...picked.recent, request.started])];
+  const records = [...new Set([...split.shown, ...picked.recent])];
   const sourceRecords = collectSourceRecords(request, records);
 
-  if (sourceRecords === null) {
-    return { kind: 'unavailable' };
-  }
+  // The request carries at most one summary. Without its sources, leave its words unopened.
+  // The ordinary missing-content marker still lets the user read the rest of the request.
+  const available =
+    sourceRecords === null ? records.filter((record) => record.kind !== 'compacted') : records;
 
-  const sources = sourceRecords
+  const sources = [...(sourceRecords ?? available), request.started]
     .filter((record) => record === request.started || MODEL_WORDED_KINDS.has(record.kind))
     .map((record) => buildSource(record));
 
@@ -41,7 +42,7 @@ export async function readReconstruction(
     return { kind: 'denied' };
   }
 
-  const payloads = await readPayloads(tx, [...split.shown, ...picked.recent], MODEL_WORDED_KINDS);
+  const payloads = await readPayloads(tx, available, MODEL_WORDED_KINDS);
   const opened = await tx.readPayloads([request.started.eventID]);
 
   const started = opened.get(request.started.eventID);
@@ -79,17 +80,11 @@ function collectSourceRecords(
 
     const started = starts.get(record.requestID);
 
-    if (started === undefined || started.seq >= record.seq) {
-      continue;
-    }
-
-    const selection = started.selection;
-
-    if (selection === undefined) {
+    if (started?.selection === undefined || started.seq >= record.seq) {
       return null;
     }
 
-    const selected = pickReconstructionRecords({ ...request, started }, selection);
+    const selected = pickReconstructionRecords({ ...request, started }, started.selection);
 
     for (const source of [...pickRequestRecords(selected.records).shown, ...selected.recent]) {
       recorded.add(source);

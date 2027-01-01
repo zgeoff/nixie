@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import { readStoreRefusal } from '@heynixie/kernel';
 import { sql } from 'kysely';
@@ -6,6 +6,8 @@ import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { isSystemError } from '../backup/is-system-error.ts';
 import type { OpenStore } from '../open-reported-store.ts';
+import { openWriterLock } from '../open-writer-lock.ts';
+import type { HeldWriterLock } from '../open-writer-lock.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isLockError } from '../sqlite/is-lock-error.ts';
 import { readStoreFile } from './read-store-file.ts';
@@ -21,10 +23,25 @@ const UNREADABLE =
 export async function readInstalledFile(
   path: string,
   installation: Parameters<typeof readStoreRefusal>[1],
+  held?: HeldWriterLock,
 ): Promise<Inspection> {
   try {
     const realPath = realpathSync(path);
     const before = readIdentity(realPath);
+    const logged = (before.log?.size ?? 0n) > 0n;
+
+    // Every running nixie holds this lock. Never stage its data or race its checkpoints.
+    // A stopped copy can lack the lock file. Inspect it before creating anything permanent.
+    const guard =
+      logged && held === undefined && existsSync(`${realPath}-lock`)
+        ? openWriterLock(realPath)
+        : null;
+
+    if (guard !== null && guard.kind !== 'held') {
+      return guard;
+    }
+
+    const source = logged ? 'logged' : 'installed';
 
     const issue = await readStoreFile(
       realPath,
@@ -39,14 +56,16 @@ export async function readInstalledFile(
 
         return readStoreRefusal(store, installation);
       },
-      'installed',
-    ).catch((error: unknown) => {
-      if (installation.isReplacing && isDamageError(error)) {
-        return { kind: 'damaged', reason: UNREADABLE } as const;
-      }
+      source,
+    )
+      .finally(() => guard?.release())
+      .catch((error: unknown) => {
+        if (installation.isReplacing && isDamageError(error)) {
+          return { kind: 'damaged', reason: UNREADABLE } as const;
+        }
 
-      throw error;
-    });
+        throw error;
+      });
 
     if (issue?.kind === 'refused') {
       return issue;
@@ -79,18 +98,31 @@ export async function readInstalledFile(
     return {
       kind: 'unreadable',
       path,
-      reason: UNREADABLE,
+      reason:
+        'code' in error &&
+        (error.code === 'ENOSPC' || error.code === 'SQLITE_FULL' || error.code === 'EDQUOT')
+          ? 'make room beside the store for a temporary copy of the database and its write-ahead log, then try again'
+          : UNREADABLE,
       ...(isDamageError(error) ? { isDamaged: true } : {}),
     };
   }
 }
 
 function readIdentity(realPath: string) {
-  return ['', '-wal', '-journal'].map((suffix) => {
+  const readFile = (suffix: string) => {
     const stats = statSync(realPath + suffix, { bigint: true, throwIfNoEntry: false });
 
-    return stats === undefined ? null : [stats.dev, stats.ino, stats.size, stats.ctimeNs];
-  });
+    return stats === undefined
+      ? null
+      : {
+          device: stats.dev,
+          inode: stats.ino,
+          size: stats.size,
+          changedAtNs: stats.ctimeNs,
+        };
+  };
+
+  return { data: readFile(''), log: readFile('-wal'), journal: readFile('-journal') };
 }
 
 const tableRows = z.array(z.object({ name: z.string() }));

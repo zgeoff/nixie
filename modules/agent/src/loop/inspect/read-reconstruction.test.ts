@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { LOOP_KINDS } from '../constants.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
+import { toJsonObject } from '../turn/to-json-object.ts';
 import { readReconstruction } from './read-reconstruction.ts';
 import { readRecordedRequest } from './read-recorded-request.ts';
 
@@ -10,13 +11,15 @@ async function setupTest() {
 
   return {
     garden,
-    inspect: (requestID: string) =>
+    inspect: (requestID: string, deniedMessageID: string | null = null) =>
       garden.readAgent(async (tx) => {
         const request = await readRecordedRequest(tx, requestID);
 
         invariant(request !== null, 'the request is still available for reports');
 
-        return readReconstruction(tx, request, '2.0.0', () => Promise.resolve(true));
+        return readReconstruction(tx, request, '2.0.0', (sources) =>
+          Promise.resolve(sources.every((source) => source.subject?.id !== deniedMessageID)),
+        );
       }),
   };
 }
@@ -46,7 +49,42 @@ test('it leaves the body unavailable when a request start lost its selection', a
   expect(result).toStrictEqual({ kind: 'unavailable' });
 });
 
-test('it leaves the body unavailable when a source summary lost its request selection', async () => {
+test.each([
+  {
+    name: 'shows the request with a gap when a source summary lost its request selection',
+    selection: 'missing',
+    permission: 'allowed',
+    result: {
+      kind: 'reconstructed',
+      body: expect.toSatisfy(
+        (body: string) =>
+          body.includes('When should I water the tray?') &&
+          !body.includes('The tray is ready for sowing.'),
+      ),
+      gaps: ['provider formatting unknown', 'forgotten or unreadable content'],
+    },
+  },
+  {
+    name: 'includes the source summary when its request selection is recorded',
+    selection: 'recorded',
+    permission: 'allowed',
+    result: {
+      kind: 'reconstructed',
+      body: expect.toSatisfy(
+        (body: string) =>
+          body.includes('When should I water the tray?') &&
+          body.includes('The tray is ready for sowing.'),
+      ),
+      gaps: ['provider formatting unknown'],
+    },
+  },
+  {
+    name: 'denies the body when the reader cannot see the question after a source summary',
+    selection: 'missing',
+    permission: 'denied',
+    result: { kind: 'denied' },
+  },
+] as const)('it $name', async (row) => {
   const ctx = await setupTest();
 
   ctx.garden.script({ text: 'The seed tray is ready.' });
@@ -56,11 +94,11 @@ test('it leaves the body unavailable when a source summary lost its request sele
 
   const before = await ctx.garden.readRecords();
 
-  const opening = before.find((record) => record.kind === 'opened');
+  const source = before.findLast((record) => record.kind === 'request-started');
 
-  invariant(opening !== undefined, 'the original prompt is recorded');
+  invariant(source?.selection !== undefined, 'the first request has a recorded selection');
 
-  const choice = { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' };
+  const selections = { missing: {}, recorded: { selection: toJsonObject(source.selection) } };
 
   await ctx.garden.appendRecord({
     kind: LOOP_KINDS.requestStarted,
@@ -69,38 +107,33 @@ test('it leaves the body unavailable when a source summary lost its request sele
       requestID: 'summarize-tray',
       purpose: 'compaction',
       contextWindow: 200_000,
-      choice,
+      choice: { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' },
+      ...selections[row.selection],
     },
     payload: {},
   });
 
-  const summary = await ctx.garden.appendRecord({
+  await ctx.garden.appendRecord({
     kind: LOOP_KINDS.compacted,
     clear: { turnID: 'summary-turn', requestID: 'summarize-tray', zone: 'UTC' },
     payload: { summary: 'The tray is ready for sowing.' },
   });
 
-  await ctx.garden.appendRecord({
-    kind: LOOP_KINDS.requestStarted,
-    clear: {
-      turnID: 'following-turn',
-      requestID: 'use-tray-summary',
-      purpose: 'turn',
-      contextWindow: 200_000,
-      choice,
-      selection: {
-        openingID: opening.eventID,
-        seenSeq: summary.seq,
-        recentFromSeq: null,
-        pictures: [],
-        files: null,
-        version: '2.0.0',
-      },
-    },
-    payload: { ownerName: 'Camille' },
-  });
+  ctx.garden.script({ text: 'Water the tray after sowing.' });
 
-  const result = await ctx.inspect('use-tray-summary');
+  const messageID = await ctx.garden.say('When should I water the tray?');
 
-  expect(result).toStrictEqual({ kind: 'unavailable' });
+  await ctx.garden.settle();
+
+  const records = await ctx.garden.readRecords();
+
+  const request = records.findLast((record) => record.kind === 'request-started');
+
+  invariant(request?.purpose === 'turn', 'the next turn sent a request');
+
+  const deniedMessageIDs = { allowed: null, denied: messageID };
+
+  const result = await ctx.inspect(request.requestID, deniedMessageIDs[row.permission]);
+
+  expect(result).toStrictEqual(row.result);
 });

@@ -825,6 +825,24 @@ test('it leaves an incompatible destination intact when the backup is current', 
   });
 });
 
+test('it refuses a running store before staging a copy of the destination', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const live = await ctx.start(3000);
+
+  await ctx.writeNote(live, 'Keep the last apple.');
+
+  const folder = dirname(ctx.dataPath);
+  const before = statSync(folder, { bigint: true }).mtimeNs;
+
+  const ended = await restoreBackup(ctx.buildRequest('saved', null));
+
+  expect(ended).toMatchObject({ kind: 'refused', reason: 'store-locked' });
+  expect(statSync(folder, { bigint: true }).mtimeNs).toBe(before);
+});
+
 test('it keeps a different store that takes the same path before the restore gets the lock', async () => {
   const ctx = setupTest();
 

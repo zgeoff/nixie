@@ -323,8 +323,6 @@ export type LoopRecord = RecordBase &
       }
     | { readonly kind: 'interrupt'; readonly turnID: string; readonly post?: SubjectRef }
 
-    // The thread's verdict on a request's end said its limit is reached.
-
     // Asks for the transcript to be rebuilt or started afresh, or for the model to be chosen again.
     | { readonly kind: 'cleared'; readonly reason: ClearReason }
 

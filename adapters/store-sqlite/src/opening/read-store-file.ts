@@ -1,4 +1,4 @@
-import { constants, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { constants, mkdtempSync, rmSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Store } from '@heynixie/storage';
@@ -16,13 +16,10 @@ type ReadFile<Result> = (store: Store, db: Kysely<unknown>) => Promise<Result>;
 export async function readStoreFile<Result>(
   path: string,
   read: ReadFile<Result>,
-  source: 'installed' | 'snapshot' = 'snapshot',
+  source: 'installed' | 'logged' | 'snapshot' = 'snapshot',
 ): Promise<Result> {
-  const installed = source === 'installed';
-  const log = installed ? statSync(`${path}-wal`, { throwIfNoEntry: false }) : undefined;
-
-  if (log === undefined || log.size === 0) {
-    const buildDialect = installed ? buildInlineDialect : buildSqliteWorkerDialect;
+  if (source !== 'logged') {
+    const buildDialect = source === 'installed' ? buildInlineDialect : buildSqliteWorkerDialect;
 
     return readDatabase(
       () => buildDialect(toSnapshotURL(path), { readonly: true, fileURLs: true }),

@@ -556,6 +556,10 @@ test('it erases private widget files after replay and keeps the screen preview a
     ),
   }));
 
+  const opened = await ctx.desk.act('files.open', { file: screenPreview });
+
+  expect(opened.kind).toBe('done');
+
   expect(retained).toStrictEqual({
     screen: 'present',
     original: 'present',

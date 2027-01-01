@@ -67,7 +67,9 @@ export async function openReportedStore(
   );
 
   const checked =
-    options.installation === undefined ? null : await readInstalledFile(path, options.installation);
+    options.installation === undefined
+      ? null
+      : await readInstalledFile(path, options.installation, options.writerLock);
 
   if (checked !== null && checked.kind !== 'checked') {
     return checked;

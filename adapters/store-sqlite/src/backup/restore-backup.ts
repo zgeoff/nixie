@@ -4,6 +4,7 @@ import { readStoreRefusal } from '@heynixie/kernel';
 import { toErrorFields } from '@heynixie/logger';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
+import type { WriterLock } from '../open-writer-lock.ts';
 import { readInstalledFile } from '../opening/read-installed-file.ts';
 import { readStoreFile } from '../opening/read-store-file.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
@@ -17,6 +18,7 @@ import { readBackupDamage } from './read-backup-damage.ts';
 import { resolveRealPath } from './resolve-real-path.ts';
 import type {
   BackupRestoreRequest,
+  RefusedRestore,
   RestoreProgress,
   RestoreSteps,
   RestoredBackup,
@@ -202,19 +204,18 @@ async function runRestoreSteps(
     return checked;
   }
 
-  if (checked?.kind === 'unreadable' || checked?.kind === 'locked') {
+  if (checked?.kind === 'unreadable') {
     return buildLiveRefusal(checked);
+  }
+
+  if (checked?.kind === 'locked') {
+    return buildWriterRefusal(request.dataPath, checked);
   }
 
   const lock = steps.openLock(request.dataPath);
 
   if (lock.kind !== 'held') {
-    const detail =
-      lock.kind === 'locked'
-        ? `nixie runs on ${request.dataPath}, or a backup or another restore holds it; stop nixie first`
-        : `${request.dataPath}: ${lock.reason}; nothing was changed. Put that right, such as by making room on a full disk or letting this user write to the store's folder, then run the restore again`;
-
-    return { kind: 'refused', reason: `store-${lock.kind}`, detail };
+    return buildWriterRefusal(request.dataPath, lock);
   }
 
   try {
@@ -243,4 +244,16 @@ async function runRestoreSteps(
 // A missing folder is fine: the restore makes it.
 function probeIsNotFolder(path: string): boolean {
   return existsSync(path) && !statSync(path).isDirectory();
+}
+
+function buildWriterRefusal(
+  path: string,
+  lock: Exclude<WriterLock, { kind: 'held' }>,
+): RefusedRestore {
+  const detail =
+    lock.kind === 'locked'
+      ? `nixie runs on ${path}, or a backup or another restore holds it; stop nixie first`
+      : `${path}: ${lock.reason}; nothing was changed. Put that right, such as by making room on a full disk or letting this user write to the store's folder, then run the restore again`;
+
+  return { kind: 'refused', reason: `store-${lock.kind}`, detail };
 }
