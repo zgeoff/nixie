@@ -1,36 +1,14 @@
 ---
 name: project-testing
 description:
-  "nixie's test facts: each test lane with its command, its limit and where CI runs it; what the
-  test preload does to requests and temp folders; which helper starts the code under test; how to
-  test a feature or core-tier code on a real SQLite store; when to crash, restart or really kill a
-  host; how to test a web client screen; how to start nixie from a copied installed store, and add a
-  feature or a row to it; how to wait on the model and on workers that wake on a commit; and where
-  to prove an import edge or a nixie lint rule. Load it beside testing before you design, write, run
-  or review a nixie test."
+  "Gives nixie's test commands, limits, cleanup rules and examples of feature, distribution, browser
+  and recovery tests. An agent loads it beside testing before designing, writing, running or
+  reviewing a nixie test."
 metadata:
   kind: rule-set
 ---
 
 # nixie testing
-
-## Which helper
-
-Take the first line that fits:
-
-1. A function works something out from its inputs: call it directly.
-2. The kernel or a core service does something: use
-   [`startTestHost`](../../../modules/kernel/src/test-utils/start-test-host.ts), beside that code.
-3. A feature does something, whichever distribution it is in: use
-   [`startTestDistribution`](../../../testing/distribution/src/start-test-distribution.ts), beside
-   the feature.
-4. The standard distribution does something, because of how it is wired or set up: use
-   [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts), in
-   `apps/nixie`.
-5. The real program survives being killed or restarted: write an e2e test, in `apps/nixie/e2e/`.
-
-To choose between 3 and 4, ask: "If someone built a different distribution with this feature, should
-this still be true?" When the answer is yes, take 3. When it is no, take 4.
 
 ## References
 
@@ -41,160 +19,173 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 
 ## Facts
 
-| Fact          | Where                                                                                                                              |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Test commands | the `test*` scripts in the root [`package.json`](../../../package.json), and `lanes` in [`rig.config.ts`](../../../rig.config.ts)  |
-| Test preload  | `preload` in the root [`bunfig.toml`](../../../bunfig.toml), which loads nixie's own from `scripts/test-run/`                      |
-| Test utils    | `src/test-utils/` in the package that owns what the helper starts, builds or fakes, exported as `./test-utils` when others need it |
+| Fact          | Where                                                                                                                                                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test commands | the `test*` scripts in the root [`package.json`](../../../package.json), and `lanes` in [`rig.config.ts`](../../../rig.config.ts)                                                                                 |
+| Test utils    | `src/test-utils/` in the package that owns what the helper starts, builds or fakes, such as [the kernel](../../../modules/kernel/src/test-utils/). Export helpers as `./test-utils` when other packages need them |
 
 ## Departures
 
-- Answer a request with a local server or a stand-in, as
-  [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
-  MSW, which nixie doesn't install.
+- [Answer requests](#requests-and-temp-folders) on a loopback host, a Unix socket or with a stand-in
+  for `fetch`. Skip the MSW setup in
+  [Boundaries in testing](https://github.com/zgeoff/skills/blob/main/skills/testing/SKILL.md#boundaries)
+  because nixie doesn't install MSW.
+- Use [a cleanup registry](#resource-lifetime) for fixtures. Bun keeps objects captured by
+  [direct cleanup callbacks](https://github.com/zgeoff/skills/blob/main/skills/testing/SKILL.md#cleanup)
+  until exit.
+- Leave timeouts to rig. Its [lane limits](#test-commands) apply to every test, including
+  [slower tests](https://github.com/zgeoff/skills/blob/main/skills/testing/SKILL.md#speed).
+- Keep
+  [behaviour checks](https://github.com/zgeoff/skills/blob/main/skills/testing/SKILL.md#principles)
+  until you [prove their replacements](#before-removing-a-case). A cheaper test can miss a fault.
+
+## Where to test behaviour
+
+- Name what must stay true. If the behaviour must hold in every distribution that ships the feature,
+  test it beside the feature through its declared ports. See how
+  [the agent tests](../../../modules/agents/src/agents.test.ts) distinguish omitting settings from
+  clearing them.
+- Keep behaviour that joins features in the distribution. Test each distribution's own wiring there.
+  Share helpers, never acceptance suites. Keep feature tests free of other features and
+  distributions.
+- Use the cheapest test that fails when the behaviour breaks.
+  - Call a decision directly. Check who can call a tool in
+    [the caller list](../../../apps/nixie/src/start/build-nixie-capabilities.test.ts). Granting a
+    test actor that tool yourself would hide a missing grant.
+  - Start only the parts you need. See how
+    [the thread tests](../../../apps/nixie/src/threads/test-utils/start-thread-files-host.test.ts)
+    deliver a file and check who can open it.
+  - Start the full distribution to test its startup, installed policy or effects that need the whole
+    setup. Keep a model exchange when the behaviour depends on what the model receives.
+  - Kill [a real process](../../../apps/nixie/e2e/recover-script.test.ts) to test recovery from
+    disk. Render [a screen](./references/web-screens.md) for wording and controls. Use Chrome for
+    layout or browser permissions. Serve nixie when the browser must cross the real server boundary.
+
+## Before removing a case
+
+- Trace each assertion about current behaviour to its writer. Find or write the replacement. Break
+  the behaviour and confirm the replacement fails for that reason. Restore the code and rerun the
+  replacement. Keep the old check if the replacement misses the fault.
+- Request a small page and add one extra record to test paging. Exercise a fixed limit only when the
+  limit itself matters.
+- Before 1.0, prefer a current writer for new behaviour. Keep older inputs for supported upgrades
+  and refusals, including the [old JSON migration tests](../../../AGENTS.md#database). Never assume
+  permission to drop data or edit a released migration. For any approved conversion, check the
+  agreed data and recovery requirements on disposable copies. Stop on unresolved work or references.
 
 ## Resource lifetime
 
-- Register cleanup as soon as you acquire a resource, so a later setup failure still releases it.
-  Check who owns shutdown before registering it. Leave a helper's cleanup to the helper.
-- Keep dependent cleanups on the same registry or stack. If a fixture uses
-  [`registerTestCleanup`](../../../apps/nixie/e2e/recover-ordinary-thread.test.ts) from
-  `@zgeoff/testing`, use it too. When you own both resources and have no registry, see how
-  [the Google test](../../../apps/nixie/src/google/build-nixie-google.test.ts) uses
-  [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts).
-- Within one registry or stack, register folder removal first, then host shutdown. Both run cleanup
-  in reverse order and release the callbacks afterward.
-- When a helper such as
-  [`startSecretProbeHost`](../../../apps/nixie/src/start/test-utils/start-secret-probe-host.ts)
-  registers shutdown, check its cleanup order so the host stops before you remove its folder.
+- Register cleanup as soon as you acquire a resource. Leave a helper's cleanup to the helper.
+- Use the same registry for dependent resources. When a helper uses
+  [`registerTestCleanup`](../../../apps/nixie/e2e/recover-ordinary-thread.test.ts), register your
+  dependent resources there too. When you own both resources, you can use
+  [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts) as
+  [the Google helper](../../../apps/nixie/src/google/test-utils/start-google-test-nixie.ts) does.
+- Within the same registry or stack, register folder removal before host shutdown. Both run
+  callbacks in reverse order and release them. Check which mechanism the helper uses when
+  [a helper registers shutdown](../../../apps/nixie/src/start/test-utils/start-secret-probe-host.ts).
 - Keep fixtures out of
   [`onTestFinished`](../../../apps/nixie/src/test-utils/create-test-stack.test.ts). Bun 1.5 runs
-  those callbacks in registration order and keeps everything they can reach, including model
-  requests, until exit.
+  those callbacks in registration order and holds their captured data until exit.
 
 ## Test commands
 
-| Files                                                   | Command                       | Limit | In CI                                       |
-| ------------------------------------------------------- | ----------------------------- | ----- | ------------------------------------------- |
-| `*.docker.test.ts`, which need Docker                   | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`                |
-| `apps/nixie/e2e/*.test.ts`                              | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`                   |
-| `*.browser.test.ts`, which need Chrome                  | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`               |
-| `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | `main.yml`, as `test-imp`, daily or by name |
-| every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml`              |
+Use `.test.ts` or `.test.tsx` for each row. Find the named CI jobs in
+[main.yml](../../../.github/workflows/main.yml).
 
-- Put a test that must kill nixie, or that only the real nixie can prove, in `apps/nixie/e2e/`.
-  Write a test that starts a whole nixie in the test's own process as a unit test, unless it needs
-  Docker, Chrome or impd.
-- Before you push, run each e2e, docker and browser file your change reaches, by name. No pull
-  request runs them, so yours stays green when you break one.
-- Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
-  the pull never counts against a test's limit.
-- When you change what an imp test covers, run `test-imp` on your branch, as
-  [the imp tests runbook](../../../docs/runbooks/imp-isolation-tests.md) says, because no pull
-  request or push runs it. Before you run an imp test from your own machine, set up an impd and the
-  variables as the same runbook says. Put a test of what a sandbox's guest runs or reaches in the
-  imp lane, because `startHostImpd` runs each guest command on the host.
-- To run every test in
-  [`build-code-feature.docker.test.ts`](../../../apps/nixie/src/code/build-code-feature.docker.test.ts)
-  on [the code image](../../../guests/code/Dockerfile), set `NIXIE_CODE_IMAGE` to your build.
-  Otherwise the pandas test skips. CI uses the release image.
-- Leave the related unit tests to the pre-push hook, which runs them for the files you push. When
-  the hook reports that `origin/main` is missing, run `git fetch origin main` and push again.
-- Run each test command from the repo root, because only the root
-  [`package.json`](../../../package.json) has the `test*` scripts.
-- Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
-  test preload refuses a bare `bun test` that names no test file, because the host may have little
-  memory. rig runs only files that git tracks, so `git add` a new test file first.
-- When a test starts a file as a child process by its path, add that file to the package's `entry`
-  in [`knip.json`](../../../knip.json), because knip can't follow a path in a string.
+| Files                                                                | Command                       | Limit | In CI                                                       |
+| -------------------------------------------------------------------- | ----------------------------- | ----- | ----------------------------------------------------------- |
+| Docker tests with `.docker` before the test suffix                   | `bun run test:docker <file>`  | 15 s  | `test-docker`                                               |
+| A package's `e2e/` tests, currently [here](../../../apps/nixie/e2e/) | `bun run test:e2e <file>`     | 15 s  | `test-e2e`                                                  |
+| Chrome tests with `.browser`                                         | `bun run test:browser <file>` | 10 s  | `test-browser`                                              |
+| Real impd tests with `.imp`                                          | `bun run test:imp <file>`     | 60 s  | `test-imp`, daily or by name                                |
+| Other tests                                                          | `bun run test <file>`         | 5 s   | [pull requests](../../../.github/workflows/pr.yml) and main |
+
+- Run commands at the repo root. Use `git add` first because rig sees only tracked files. Name each
+  file. To protect small hosts, rig and
+  [the preload](../../../scripts/test-run/read-wide-run-refusal.ts) refuse broad tests outside CI.
+- Run affected e2e, Docker and browser files before pushing. For tests using the fallback Docker
+  image, run `bun run ci:test-docker:pull-image` first so the pull doesn't count against the limit.
+  For [the pandas case](../../../apps/nixie/src/code/build-code-feature.docker.test.ts), set
+  `NIXIE_CODE_IMAGE` to a [code image](../../../guests/code/Dockerfile) available in Docker. In CI
+  the `images` job does this.
+- Run affected imp tests on your branch or set up impd locally following
+  [the runbook](../../../docs/runbooks/imp-isolation-tests.md). Use impd for guest isolation.
+  [`startHostImpd`](../../../adapters/sandbox-imp/src/test-utils/start-host-impd.ts) runs guest
+  commands on the host.
+- If [pre-push](../../../lefthook.yml) can't find `origin/main`, run `git fetch origin main`. Push
+  again.
+- Add files started by path in child processes to the package's `entry` in
+  [`knip.json`](../../../knip.json). knip can't follow path strings.
 
 ## Requests and temp folders
 
-- Answer a request from a server on a loopback host or a unix socket, or pass the code a stand-in
-  for `fetch`. The preload rejects every other `fetch`, and fails the test even when the code
-  catches the rejection. Find the hosts that pass in
-  [`make-guarded-fetch.ts`](../../../scripts/test-run/make-guarded-fetch.ts).
-- Check for yourself that a child process, a `WebSocket`, a raw socket or a redirect from your own
-  server reaches no outside host. The preload checks only the URL that the test process passes to
-  `fetch`.
-- Make each temp folder under `tmpdir()`, and remove it when the test ends. The preload points
-  `TMPDIR` at `/dev/shm` when [the host has room](../../../scripts/test-run/read-memory-tmpdir.ts),
-  because SQLite waits for the disk on every commit. A folder you leave there holds memory until the
-  host restarts.
-- Put a test's files in `/var/tmp` when they take hundreds of MB, such as an installed workspace, so
-  they don't fill the memory. Name the folder in the test, because the preload replaces a `TMPDIR`
-  that you set for the command.
+- Keep requests local. The [root preload](../../../bunfig.toml) checks
+  [the URL passed to each fetch](../../../scripts/test-run/make-guarded-fetch.ts) before redirects.
+  It [also guards DNS](../../../scripts/test-run/refuse-outside-request.ts) and fails tests even on
+  caught fetch refusals. [Imp tests](../../../bunfig.imp.toml) omit those guards. Check redirects,
+  child processes, WebSockets and raw sockets yourself.
+- Create a folder under `tmpdir()`. Remove that child folder after the test. The preload can replace
+  `TMPDIR` with [a memory filesystem](../../../scripts/test-run/read-memory-tmpdir.ts) for faster
+  SQLite commits. Put fixtures of hundreds of MB under `/var/tmp` explicitly to save memory.
 
 ## Tests on real SQLite
 
-- Run storage code against the real SQLite store, because a stand-in can't run the SQL that Kysely
-  builds.
-- Test a feature with `startTestDistribution` from `@heynixie/test-distribution`, in a test file
-  beside the code. Test the kernel or a core service with `startTestHost` from
-  `@heynixie/kernel/test-utils`. Both run the migrations on the test's own store, with a manual
-  clock and repeatable IDs.
-- With `startTestDistribution`, work that waits off the event loop, such as compressing bytes, can
-  still be running when `advanceTo`, `act` or `attempt` returns. Wait for its outcome with `waitFor`
-  from `@zgeoff/testing`. To test that nothing happened, first wait for an outcome that comes after
-  the work, then assert.
-- Test the rows a projection builds, live and after a rebuild, with `createProjectionStore` from
-  `@heynixie/kernel/test-utils`.
-- Test core-tier code on a store from `createTestStore` in `@heynixie/storage/test-utils`, beside
-  the code.
-- Never import `@heynixie/store-sqlite` in a core or feature package, because lint refuses it there
-  in tests too. Neither `startTestHost` nor `createTestStore` needs it.
-- Run the store contract suite from `@heynixie/storage/test-utils` in `adapters/store-sqlite`.
+- Use [`startTestHost`](../../../modules/kernel/src/test-utils/start-test-host.ts) for the kernel
+  and core services and
+  [`startTestDistribution`](../../../testing/distribution/src/start-test-distribution.ts) for a
+  feature. Both migrate a separate store and give you a manual clock and repeatable IDs.
+- Check rows live and after replay with
+  [`createProjectionStore`](../../../modules/kernel/src/test-utils/create-projection-store.ts). For
+  core storage use
+  [`createTestStore`](../../../modules/storage/src/test-utils/create-test-store.ts). Run the
+  [storage contract](../../../modules/storage/src/test-utils/store-contract-cases.ts) in
+  [the SQLite adapter](../../../adapters/store-sqlite/). Lint forbids that adapter in core and
+  feature tests.
+- Advance the clock for a deadline. Leave it still to prove a commit wakes a worker. With
+  `startTestDistribution`, off-thread work can outlast `advanceTo`, `act` or `attempt`. Use
+  `waitFor` on the outcome. Before asserting absence, observe something that follows the work.
 
 ## Restarts, crashes and kills
 
-- Call `restart` on a `startTestHost` host, or on what `startTestDistribution` returns, to test a
-  clean stop: a write in flight commits, and work under way hears the abort.
-- Call `crash` to test what a kill leaves at one point of a write, a send or a worker's round: the
-  write in flight rolls back, and nothing hears an abort. Pass it each feature from a new
-  `defineFeature` call, and each service built again, because the crashed host never releases its
-  own. `startTestDistribution` does both by calling your `build` again.
-- Expect code that already runs to go on until its next store call or clock sleep. So a test that
-  counts model requests can see one more.
-- Await the promise that `crash` returns to get the next host. Never await a call to the crashed
-  host, because that call stays unanswered. When a feature's code calls `crash` inside a write, hand
-  the promise to the test, as
-  [these tests](../../../modules/kernel/src/test-utils/create-crash-switch.test.ts) do.
-- End a crashed service's own timers, sockets and child processes in the test. `crash` leaves them
-  running.
-- Kill the real program in `apps/nixie/e2e/`, as [the e2e lane](./references/e2e-lane.md) says, to
-  prove that a store file on disk recovers. `crash` can't show that, because its store stays in
-  memory.
+- Use `restart` on either host for a clean stop. Writes finish and workers hear the abort.
+- Use `crash` to roll back a write without signalling the workers. Rebuild each feature and service.
+  `startTestDistribution` calls your `build` again.
+- Await the crash promise. Use the host it returns with `startTestHost`. `startTestDistribution`
+  replaces its host internally. Calls on the crashed host stay unanswered. From inside a write,
+  [pass the promise to the test](../../../modules/kernel/src/test-utils/create-crash-switch.test.ts).
+  Work can continue until the next store call or clock sleep, including another model request. Stop
+  the crashed service's timers, sockets and child processes yourself.
+- Kill the real program to check files on disk. Both test hosts keep the store in memory.
 
 ## Tests that start nixie
 
-- Use [`writeInstalledStore`](../../../apps/nixie/src/test-utils/write-installed-store.ts) for a
-  per-test copy of one install per process.
+- Use [`writeInstalledStore`](../../../apps/nixie/src/test-utils/write-installed-store.ts) to copy
+  the installed store for each test.
   [`startAssistantTestHost`](../../../apps/nixie/src/loop/test-utils/start-assistant-test-host.ts)
-  starts on a copy when you drive the assistant.
-- When [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts) resolves
-  with `kind: 'started'`, immediately [register the host's shutdown](#resource-lifetime). The helper
-  registers no cleanup.
-- To add a test feature, pass `add` to `startTestNixie`. Return the feature and a row per operation
-  listing allowed callers, such as `you` for the user's client. Missing rows prevent startup.
-- Call added operations with `actByName`. The client's `act` accepts only distribution operations.
-- For the plan alone, call `buildTestNixie` beside `startTestNixie`. Keep test options there,
-  outside production startup.
-- Install only to test installation or compare distinct installs. Copies share root key,
-  installation ID and actor IDs for the same install time.
-- Use `waitFor` on `scripted.requests.length` before polling storage. Store reads block the host's
-  thread.
-- When assertions end at a model request, hold the answer with its `gate`. Committing the answer can
-  start another turn.
+  copies the test installation by default. Install to check installation or compare distinct
+  installs. Copies share the key, installation ID and actor IDs.
+- Register shutdown as soon as
+  [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts) returns
+  `kind: 'started'`. It registers none. To inspect only the startup plan, use
+  [`buildTestNixie`](../../../apps/nixie/src/start/test-utils/build-test-nixie.ts). Keep test
+  options in the test helpers, outside production startup.
+- Pass [`add`](../../../apps/nixie/src/start/test-utils/types.ts) to return a test feature. Include
+  a row of allowed callers for each operation installed at startup. Missing rows prevent startup.
+  Call added operations through
+  [`actByName`](../../../apps/nixie/src/start/test-utils/start-test-nixie.test.ts). The client's
+  `act` accepts only distribution operations.
+- Use `waitFor` on
+  [`scripted.requests.length`](../../../modules/agent/src/loop/test-utils/build-scripted-provider.ts)
+  before polling storage because reads block the host thread. If the request proves the behaviour,
+  hold the reply with
+  [`gate`](../../../modules/agent/src/loop/test-utils/build-scripted-provider.ts) to prevent another
+  turn.
 
 ## Import edges and lint rules
 
 - When you add or change an edge in [`.oxlintrc.json`](../../../.oxlintrc.json), add an import it
-  refuses to [`import-edges.test.ts`](../../../import-edges.test.ts), and check that the test fails
-  with the edge loosened.
+  refuses to [`import-edges.test.ts`](../../../import-edges.test.ts). Confirm the test fails when
+  you loosen the edge.
 - When you add or change a `nixie/*` lint rule, add the code it refuses to
   [`nixie-plugin.test.ts`](../../../scripts/oxlint/nixie-plugin.test.ts).
-
-## Time limits
-
-- Never set a time limit in a test. rig gives each test its lane's limit, and the
-  `zgeoff/max-test-timeout` lint rule fails a limit above the lane's.
