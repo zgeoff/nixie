@@ -5,7 +5,6 @@ import { isReadCurrent } from '../../system/act/is-read-current.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
-import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { InboxID, WireEvent } from '../../system/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
@@ -36,7 +35,7 @@ const firstLimit = 200;
 export function useTurnRecords(
   showsRecords: boolean,
   pageStarts: readonly number[],
-  thread: InboxID | readonly InboxID[] = CONVERSATION_THREAD_ID,
+  thread: InboxID | readonly InboxID[],
 ): TurnRecords {
   const threadIDs = useMemo(() => (typeof thread === 'string' ? [thread] : thread), [thread]);
   const nixie = useNixieClient();

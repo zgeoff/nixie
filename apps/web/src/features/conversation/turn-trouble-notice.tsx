@@ -11,9 +11,12 @@ import type { RetryWait, TurnTrouble } from './types.ts';
 import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
 export interface TurnTroubleNoticeProps {
+  readonly threadID: string;
+
+  // the agent of a group whose turns these are, which a retry names
+  readonly agentID?: string | undefined;
   readonly trouble: TurnTrouble;
   readonly retryWait: RetryWait | null;
-  readonly canRetry?: boolean | undefined;
   readonly agentLabel?: string | undefined;
 }
 
@@ -48,8 +51,10 @@ export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
             {props.agentLabel === undefined ? null : <strong>{props.agentLabel} </strong>}
             {failure}
           </p>
-          {props.canRetry !== false && isRetryOffered(props.retryWait) ? (
+          {isRetryOffered(props.retryWait) ? (
             <RetryControl
+              agentID={props.agentID}
+              threadID={props.threadID}
               shown={pickWaitIdentity(props.retryWait) ?? props.trouble.failedTurnEventID}
             />
           ) : null}
@@ -68,9 +73,8 @@ function pickFailureText(props: TurnTroubleNoticeProps): string | null {
     return null;
   }
 
-  return props.canRetry === false
-    ? `${props.agentLabel === undefined ? 'nixie failed' : 'Failed'} to answer. Send a message to go on.`
-    : 'nixie failed to answer. It waits until you retry or send a message.';
+  // the agent's name stands before the words
+  return `${props.agentLabel === undefined ? 'nixie failed' : 'Failed'} to answer. It waits until you retry or send a message.`;
 }
 
 // A retry can't bring back what the model needs, and the turn goes on by itself once it is back.
@@ -87,6 +91,9 @@ const button = css({
 });
 
 interface RetryControlProps {
+  readonly threadID: string;
+  readonly agentID: string | undefined;
+
   // the wait or the failed turn that the page shows
   readonly shown: unknown;
 }
@@ -94,7 +101,14 @@ interface RetryControlProps {
 function RetryControl(props: RetryControlProps): ReactNode {
   const press = usePress('conversation.retry', props.shown);
   const isCatchingUp = useConversationCatchingUp();
-  const retry = useMutation({ mutationFn: () => runOperation(press, {}) });
+
+  const retry = useMutation({
+    mutationFn: () =>
+      runOperation(press, {
+        threadID: props.threadID,
+        ...(props.agentID === undefined ? {} : { agentID: props.agentID }),
+      }),
+  });
 
   return (
     <div>

@@ -58,15 +58,6 @@ const layout = css({
 
 const participants = css({ paddingInline: '4' });
 
-const switchRow = css({
-  alignItems: 'center',
-  display: 'flex',
-  flexWrap: 'wrap',
-  fontSize: 'sm',
-  gap: '3',
-  paddingInline: '4',
-});
-
 const composerBar = css({
   maxWidth: '720px',
   marginInline: 'auto',
@@ -184,6 +175,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const turns = useTurns(
     useTurnWindows(conversation.pageStarts, conversation.hasEarlier),
     conversation.status === 'ready',
+    threadID,
     historicalInboxes,
   );
 
@@ -336,22 +328,24 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           <div className={participants}>{props.participants}</div>
         )}
         {props.settings === undefined ? null : <div className={participants}>{props.settings}</div>}
-        {threadID === CONVERSATION_THREAD_ID ? (
-          <StartFreshControl
+        <StartFreshControl
+          hasTurn={hasTurn}
+          isShown={members !== undefined}
+          messages={conversation.messages}
+          onStarted={readFreshStart}
+          threadID={threadID}
+        >
+          {switches}
+        </StartFreshControl>
+        {members === undefined ? null : (
+          <ConversationControls
             hasTurn={hasTurn}
-            messages={conversation.messages}
-            onStarted={readFreshStart}
-          >
-            {switches}
-          </StartFreshControl>
-        ) : (
-          <div className={switchRow}>{switches}</div>
+            inboxIDs={historicalInboxes}
+            threadID={threadID}
+          />
         )}
-        {threadID === CONVERSATION_THREAD_ID ? (
-          <ConversationControls hasTurn={hasTurn} inboxIDs={historicalInboxes} />
-        ) : null}
       </ThreadTopBar>
-      {threadID === CONVERSATION_THREAD_ID ? <HeldLine hasTurn={hasTurn} /> : null}
+      {members === undefined ? null : <HeldLine hasTurn={hasTurn} threadID={threadID} />}
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…
@@ -473,19 +467,16 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           return trouble === undefined ? null : (
             <TurnTroubleNotice
               key={activity.member.membershipID}
+              agentID={activity.member.agentID}
               agentLabel={activity.label}
-              canRetry={false}
               retryWait={activity.wait}
+              threadID={threadID}
               trouble={trouble}
             />
           );
         })
       ) : (
-        <TurnTroubleNotice
-          canRetry={threadID === CONVERSATION_THREAD_ID}
-          retryWait={retryWait}
-          trouble={records.trouble}
-        />
+        <TurnTroubleNotice retryWait={retryWait} threadID={threadID} trouble={records.trouble} />
       )}
       <HeldCallsNotice />
       <PressWait press={interrupt.press} />

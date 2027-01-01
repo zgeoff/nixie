@@ -21,6 +21,7 @@ import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { buildMockThreadMessage } from '../test-utils/build-mock-thread-message.ts';
 import { buildMockThreadRead } from '../test-utils/build-mock-thread-read.ts';
+import { buildMockTranscriptRecord } from '../test-utils/build-mock-transcript-record.ts';
 import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
 import { ThreadDraftsProvider } from './thread-drafts-provider.tsx';
 import { ThreadPage } from './thread-page.tsx';
@@ -76,6 +77,13 @@ function setupTest(
     },
     'agent.transcript': [],
     'agent.turns': [],
+    'kernel.activity': {
+      records: [],
+      nextAfterSeq: 0,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
     'models.list': { models: [{ name: 'deep', about: 'Takes a closer look.' }] },
     'agent.interrupt': { kind: 'interrupted' },
     'kernel.actors': [],
@@ -2597,4 +2605,156 @@ test('it shows a heartbeat that an agent set while the thread is open', async ()
   });
 
   await ctx.rendered.findByDisplayValue('45');
+});
+
+test('it pauses an ordinary thread from its options by the ID of that thread', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  ctx.stub.updateValue('kernel.pause', null);
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const button = await ctx.rendered.findByRole('button', { name: 'Pause' });
+
+  await ctx.user.click(button);
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.filter((call) => call.operation === 'kernel.pause').map((call) => call.input),
+    ).toStrictEqual([{ only: { type: 'conversation.thread', id: 'orchard' } }]);
+  });
+});
+
+test.each([
+  { title: 'a stop of the thread on the page', threadID: 'orchard', notes: ['Stopped.'] },
+  { title: 'a stop of another thread', threadID: 'kitchen', notes: [] },
+])('it shows the note of $title once in a group', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        heartbeatMinutes: null,
+        membershipVersion: 4,
+        participants: [
+          {
+            threadID: 'orchard',
+            inboxID: 'orchard-inbox',
+            agentID: 'agent-larch',
+            membershipID: 'orchard-member',
+            model: null,
+          },
+          {
+            threadID: 'orchard',
+            inboxID: 'aspen-inbox',
+            agentID: 'agent-aspen',
+            membershipID: 'aspen-member',
+            model: null,
+          },
+        ],
+      },
+      messages: [
+        buildMockThreadMessage({
+          messageID: 'msg-1',
+          atMs: 1_800_000_000_000,
+          text: 'Prune the pear.',
+        }),
+      ],
+    }),
+  );
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'stop-1',
+        operation: 'conversation.stop',
+        atMs: 1_800_000_001_000,
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'stop-1', value: { stopped: [] }, sources: [] },
+    input: { kind: 'present', value: { threadID: row.threadID, sendIDs: [] } },
+  });
+
+  await ctx.rendered.findByText('Prune the pear.');
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toContain('kernel.result');
+  });
+
+  await waitFor(() => {
+    expect(ctx.rendered.queryAllByText('Stopped.').map((note) => note.textContent)).toStrictEqual(
+      row.notes,
+    );
+  });
+});
+
+test('it retries the failed agent of a group by its ID', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.retry', { kind: 'retrying' });
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        heartbeatMinutes: null,
+        membershipVersion: 4,
+        participants: [
+          {
+            threadID: 'orchard',
+            inboxID: 'orchard-inbox',
+            agentID: 'agent-larch',
+            membershipID: 'orchard-member',
+            model: null,
+          },
+          {
+            threadID: 'orchard',
+            inboxID: 'aspen-inbox',
+            agentID: 'agent-aspen',
+            membershipID: 'aspen-member',
+            model: null,
+          },
+        ],
+      },
+      messages: [],
+    }),
+  );
+
+  ctx.stub.updateValueByInput('agent.transcript', (input) =>
+    pickField(input, 'threadID') === 'aspen-inbox'
+      ? [buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } })]
+      : [],
+  );
+
+  const button = await ctx.rendered.findByRole('button', { name: 'Retry' });
+
+  await ctx.user.click(button);
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls
+        .filter((call) => call.operation === 'conversation.retry')
+        .map((call) => call.input),
+    ).toStrictEqual([{ threadID: 'orchard', agentID: 'agent-aspen' }]);
+  });
 });

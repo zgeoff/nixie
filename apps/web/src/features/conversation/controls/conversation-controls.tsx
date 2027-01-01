@@ -14,21 +14,22 @@ import { usePress } from '../../../system/act/use-press.ts';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
-import type { HoldState } from '../../../system/timeline/types.ts';
-import { useHoldState } from '../../../system/timeline/use-hold-state.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
+import { collectHoldSubjects } from './collect-hold-subjects.ts';
 import { collectOfferedControls } from './collect-offered-controls.ts';
 import { PendingConversationWork } from './pending-conversation-work.tsx';
-import type { ConversationControl } from './types.ts';
+import type { ConversationControl, HoldState } from './types.ts';
+import { useHoldState } from './use-hold-state.ts';
 
 export interface ConversationControlsProps {
+  readonly threadID: string;
+
   // a turn is open, which a pause waits for
   readonly hasTurn: boolean;
 
-  // the inbox of each agent of the conversation, those that left included
+  // the inbox of each agent of the thread, those that left included
   readonly inboxIDs: readonly InboxID[];
 }
 
@@ -51,22 +52,15 @@ const controlLabels: Readonly<Record<ConversationControl, string>> = {
   pause: 'Pause',
   resume: 'Resume',
   stop: 'Stop',
-  restart: 'Restart',
 };
 
-// Every agent of the conversation works for its thread, and the first agent's inbox may be older than
-// that. The hold the page shows comes last, so a press that ends between the two can be made again.
-const holdSubjects = [
-  { type: 'conversation.thread', id: CONVERSATION_THREAD_ID },
-  { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
-];
-
-// Pauses, resumes, stops and restarts the conversation.
+// Pauses, resumes and stops the thread.
 export function ConversationControls(props: ConversationControlsProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const holds = useQuery(buildOperationQuery(nixie, 'kernel.status', {})).data?.holds;
-  const state = useHoldState();
+  const state = useHoldState(props.threadID);
+  const holdSubjects = collectHoldSubjects(props.threadID);
   const isCatchingUp = useConversationCatchingUp();
   const [isConfirming, setConfirming] = useState(false);
   const pause = usePress('kernel.pause', holds);
@@ -89,10 +83,10 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
     mutationFn: async (control: ConversationControl): Promise<void> => {
       await match(control)
         .with('pause', runPause)
-        .with('resume', 'restart', runResume)
+        .with('resume', runResume)
         .with('stop', async () => {
           await runPause();
-          await runOperation(stop, { sendIDs: [] });
+          await runOperation(stop, { threadID: props.threadID, sendIDs: [] });
         })
         .exhaustive();
     },
@@ -100,7 +94,7 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
       setConfirming(false);
     },
 
-    // Also after a failure, because a stop that fails partway has held the conversation.
+    // Also after a failure, because a stop that fails partway has held the thread.
     onSettled: () =>
       Promise.all([
         readAgain(queryClient, buildOperationKey('kernel.status')),
@@ -161,7 +155,11 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
           />
         </div>
       ) : null}
-      <PendingConversationWork disabled={isCatchingUp} inboxIDs={props.inboxIDs} />
+      <PendingConversationWork
+        disabled={isCatchingUp}
+        inboxIDs={props.inboxIDs}
+        threadID={props.threadID}
+      />
       <PressWait press={pause} />
       <PressWait press={resume} />
       <PressWait press={stop} />
@@ -181,6 +179,5 @@ function pickStatusText(state: HoldState, hasTurn: boolean): string | null {
   return match(state)
     .with('none', 'paused-by-nixie', () => null)
     .with('paused', () => (hasTurn ? 'Pause requested' : 'Paused'))
-    .with('stopped', () => 'Stopped')
     .exhaustive();
 }

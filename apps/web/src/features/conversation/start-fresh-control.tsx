@@ -11,6 +11,10 @@ import type { Message } from './types.ts';
 import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
 export interface StartFreshControlProps {
+  readonly threadID: string;
+
+  // whether the thread's agents are known, which the button waits for
+  readonly isShown: boolean;
   readonly messages: readonly Message[];
 
   // a turn runs or waits for its model
@@ -40,7 +44,7 @@ const row = css({
   },
 });
 
-// Starts the conversation fresh, from a row of its own above the messages. After a press that went
+// Starts the thread fresh, from a row of its own above the messages. After a press that went
 // through, the button stays off until the page shows a newer message, even when the read that should
 // bring the line fails, so a second press can't leave another line.
 export function StartFreshControl(props: StartFreshControlProps): ReactNode {
@@ -50,7 +54,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   const [pressedBelowID, setPressedBelowID] = useState<string>();
 
   const start = useMutation({
-    mutationFn: () => runOperation(press, {}),
+    mutationFn: () => runOperation(press, { threadID: props.threadID }),
     onSuccess: props.onStarted,
   });
 
@@ -61,17 +65,19 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
     <div className={row}>
       <p>
         {props.children}
-        <Pressable
-          label="Start fresh"
-          kind="plain"
-          size="small"
-          disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.hasTurn}
-          onClick={() => {
-            setPressedBelowID(newest?.messageID);
+        {props.isShown ? (
+          <Pressable
+            label="Start fresh"
+            kind="plain"
+            size="small"
+            disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.hasTurn}
+            onClick={() => {
+              setPressedBelowID(newest?.messageID);
 
-            start.mutate();
-          }}
-        />
+              start.mutate();
+            }}
+          />
+        ) : null}
         {start.isError ? (
           <span role="status">
             {describePressError('The fresh start did not go through.', start.error)}

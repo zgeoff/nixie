@@ -22,7 +22,7 @@ test('it reads on until the last page', async () => {
 
   const nixie = { ...stub.nixie, client: { ...stub.nixie.client, act } };
 
-  const records = await readThreadActions(nixie, { state: 'open' });
+  const records = await readThreadActions(nixie, { state: 'open' }, 'conversation');
 
   expect(records.map((record) => record.id)).toStrictEqual(['action-1', 'action-201']);
 });
@@ -41,7 +41,7 @@ test('it reads the newest record of each action for the conversation', async () 
     },
   });
 
-  const records = await readThreadActions(stub.nixie, { fromMs: 1000, toMs: 2000 });
+  const records = await readThreadActions(stub.nixie, { fromMs: 1000, toMs: 2000 }, 'conversation');
 
   expect({ results: records.map((record) => record.result), calls: stub.calls }).toStrictEqual({
     results: ['done'],
