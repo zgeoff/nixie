@@ -81,8 +81,7 @@ it wakes every agent in its thread. A message from the user in any thread breaks
 
 The user or an agent can give any thread a heartbeat, a number of minutes. Each agent in the thread
 then gets a turn of its own once its last turn there has been over for that long. An agent with no
-turn there yet gets none until it has had one. After a heartbeat turn fails, the agent gets no other
-until a further turn there ends.
+turn there yet gets none until it has had one.
 
 A heartbeat differs from a repeating trigger. It waits for the agent to be quiet, so each turn an
 agent ends in the thread starts that agent's wait again, and it never interrupts a turn.

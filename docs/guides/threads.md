@@ -38,8 +38,7 @@ A heartbeat gives each agent in a thread a turn of its own once it has been idle
 the thread, open **Options**. Under **Heartbeat**, enter the number of minutes and press **Save**.
 To turn it off, clear the field and press **Save**. You can also ask an agent to set it.
 
-An agent that has had no turn in the thread gets no heartbeat until it has had one. Each heartbeat
-is a model request, and you can see what it costs under **Spending**.
+An agent that has had no turn in the thread gets no heartbeat until it has had one.
 
 ## Change how often agents wake each other
 

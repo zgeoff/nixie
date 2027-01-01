@@ -173,7 +173,7 @@ bun verify browser click --role button --name 'Start thread'
 bun verify browser snapshot --until-text 'I found the markers.'
 ```
 
-Queue the heartbeat's reply, set the wait under its "Options", and move the clock past it:
+Queue the heartbeat's reply, set the wait under the thread's "Options", and move the clock past it:
 
 ```wringer
 bun verify action script-reply --text 'Nothing new on the trail.'
