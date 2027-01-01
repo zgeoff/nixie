@@ -506,6 +506,42 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
   });
 });
 
+test('it searches the drawing catalogue on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/drawing-settings`);
+  await ctx.clickButton('Add model');
+
+  const search = 'main input[type=search]';
+
+  await ctx.waitForSelector(search);
+  await ctx.writeField(search, 'watercolour');
+  await ctx.view.press('Escape');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const element = document.querySelector('main input[type=search]');
+    const box = element.getBoundingClientRect();
+    for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor.scrollWidth > ancestor.clientWidth) return false;
+    }
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+  })()`);
+
+  await ctx.clickButton('Close catalogue');
+  await ctx.waitForText('Add model');
+
+  expect(fits).toBe(true);
+});
+
 test('it shows the fresh-start marker after returning to the original conversation', async () => {
   const ctx = await setupTest({
     conversation: [

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Ground } from '../../system/design/ground/ground.tsx';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
@@ -13,9 +15,11 @@ import type { ImagesSettings } from './types.ts';
 import { useImagesChange } from './use-images-change.ts';
 
 interface ModelPickerProps {
+  readonly blocked: boolean;
   readonly settings: ImagesSettings;
 }
 
+const MAX_PROFILES = 20;
 const list = css({ overflowY: 'auto', maxHeight: 'min(26rem, 60dvh)', paddingInline: '8px' });
 
 const row = css({
@@ -24,7 +28,8 @@ const row = css({
   justifyContent: 'space-between',
   gap: '3',
   '& > div': { minWidth: '0' },
-  _phone: { flexDirection: 'column', alignItems: 'flex-start' },
+  '& > button': { flexShrink: 0 },
+  borderColor: 'border.hairline',
   borderBottomWidth: '1px',
   paddingBlock: '3',
 });
@@ -36,9 +41,10 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
   const [filter, setFilter] = useState('');
   const [capability, setCapability] = useState('');
   const [manual, setManual] = useState(false);
+  const expanded = open && !props.blocked;
   const saving = useImagesChange('images.change-settings', settings);
   const profiles = Object.values(settings.profiles);
-  const full = profiles.length >= 20;
+  const full = profiles.length >= MAX_PROFILES;
 
   const matches = settings.providers.flatMap((provider) =>
     (provider.models ?? [])
@@ -58,19 +64,55 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
 
   return (
     <div className={pageStyles.stack}>
-      <button
-        className={pageStyles.button}
-        type="button"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        {open ? 'Close catalogue' : 'Add model'}
-      </button>
-      {open ? (
-        <>
-          <div className={pageStyles.form}>
+      <div className={pageStyles.rowHeader}>
+        <ListHeading
+          title="Models"
+          detail={`${String(profiles.length)} of ${String(MAX_PROFILES)}`}
+        />
+        {settings.providers.length > 0 ? (
+          <Pressable
+            kind={expanded ? 'plain' : 'sky'}
+            icon={expanded ? 'close' : 'add'}
+            size="medium"
+            disabled={props.blocked}
+            aria-expanded={expanded}
+            label={expanded ? 'Close catalogue' : 'Add model'}
+            onClick={() => {
+              setOpen(!open);
+            }}
+          />
+        ) : null}
+      </div>
+      <p className={pageStyles.muted}>
+        {props.blocked ? null : 'Star the model to use when you don’t specify one. '}Prices are
+        estimates per picture in US dollars. Pictures over 8 MiB are reduced to fit the library.
+      </p>
+      <Ground />
+      {expanded && settings.providers.length > 0 ? (
+        <div
+          className={css({
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '3',
+            backgroundColor: 'bg.card',
+            borderRadius: '2xl',
+            padding: { base: '2', md: '4' },
+            borderWidth: 'thin',
+            borderColor: 'border.card',
+          })}
+        >
+          <div
+            className={css({
+              display: 'grid',
+              gap: '2',
+              alignItems: 'center',
+              gridTemplateColumns: {
+                base: 'repeat(2, minmax(0,1fr))',
+                md: 'minmax(0, 1.6fr) repeat(2, minmax(0,1fr))',
+              },
+              '& > div:first-child': { gridColumn: { base: '1 / -1', md: 'auto' } },
+            })}
+          >
             <SearchField label="Search models" words={search} onSearch={setSearch} />
             <select
               className={pageStyles.select}
@@ -102,10 +144,55 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
             </select>
           </div>
           {full ? (
-            <p role="status">Remove a model before adding another. You can keep up to 20.</p>
+            <p role="status">
+              Remove a model before adding another. You can keep up to {MAX_PROFILES}.
+            </p>
           ) : null}
-          {matches.length === 0 ? <p>No matching models.</p> : null}
-          <ul className={list}>
+          <div className={pageStyles.rowHeader}>
+            <p role="status" className={pageStyles.muted}>
+              {matches.length === 0
+                ? 'No matching models.'
+                : `${String(matches.length)} ${matches.length === 1 ? 'model' : 'models'}`}
+            </p>
+            <button
+              className={pageStyles.button}
+              type="button"
+              disabled={full}
+              aria-expanded={manual && !full}
+              onClick={() => {
+                setManual(!manual);
+              }}
+            >
+              {manual && !full ? 'Close manual entry' : 'Add a model manually'}
+            </button>
+          </div>
+          {manual && !full ? (
+            <ProfileForm
+              key={profiles.length}
+              missingProfiles={0}
+              adding
+              name=""
+              settings={settings}
+              profile={{
+                provider: filter === '' ? (settings.providers[0]?.id ?? '') : filter,
+                model: '',
+              }}
+            />
+          ) : null}
+          {matches.length === 0 && (search || filter || capability) ? (
+            <button
+              className={pageStyles.button}
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setFilter('');
+                setCapability('');
+              }}
+            >
+              Clear search and filters
+            </button>
+          ) : null}
+          <ul aria-label="Model catalogue" className={list}>
             {matches.map((match) => {
               const provider = match.provider;
               const model = match.model;
@@ -122,9 +209,13 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
               }
 
               return (
-                <li key={`${provider.id}:${model.model}`} className={row}>
+                <li
+                  aria-label={`${model.name} from ${provider.name}`}
+                  key={`${provider.id}:${model.model}`}
+                  className={row}
+                >
                   <div>
-                    <strong>{model.name}</strong>
+                    <strong className={css({ textStyle: 'panelTitle' })}>{model.name}</strong>
                     <p>{model.description}</p>
                     <ModelFacts model={model} provider={provider.name} dollars={model.dollars} />
                     {provider.isConnected ? null : (
@@ -138,6 +229,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
                     disabled={saving.isPending || added || full}
                     onClick={() => {
                       saving.run({
+                        ...(profiles.length === 0 ? { defaultProfile: name } : {}),
                         profiles: {
                           ...buildUnpricedProfiles(settings.profiles),
                           [name]: {
@@ -156,30 +248,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
           {saving.error === null ? null : (
             <p role="alert">{describePressError('The model was not added.', saving.error)}</p>
           )}
-          <button
-            className={pageStyles.button}
-            type="button"
-            disabled={full}
-            aria-expanded={manual}
-            onClick={() => {
-              setManual(!manual);
-            }}
-          >
-            Add a model manually
-          </button>
-          {manual && !full ? (
-            <ProfileForm
-              key={profiles.length}
-              adding
-              name=""
-              settings={settings}
-              profile={{
-                provider: filter === '' ? (settings.providers[0]?.id ?? '') : filter,
-                model: '',
-              }}
-            />
-          ) : null}
-        </>
+        </div>
       ) : null}
     </div>
   );

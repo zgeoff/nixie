@@ -1035,6 +1035,7 @@ test('it filters the catalogue and adds the chosen model without copying prices 
           { ...ink, model: 'wash', name: 'Wash', description: 'Watercolour', edit: true },
         ],
       },
+      { id: 'meadow', name: 'Meadow', isConnected: false },
     ],
   });
 
