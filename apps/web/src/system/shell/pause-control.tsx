@@ -5,12 +5,12 @@ import { buildOperationKey } from '../act/build-operation-query.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
+import { Pressable } from '../design/pressable/pressable.tsx';
 import { describePressError } from '../errors/describe-press-error.ts';
 import { pickPause } from './pick-pause.ts';
 
 export interface PauseControlProps {
   readonly holds: OutputOf<'kernel.status'>['holds'];
-  readonly className: string;
   readonly onPaused?: () => void;
 }
 
@@ -35,16 +35,16 @@ export function PauseControl(props: PauseControlProps): ReactNode {
   return (
     <>
       <div>
-        <button
-          className={props.className}
+        <Pressable
+          kind="plain"
+          label="Pause nixie"
+          size="small"
           disabled={pause.isPending}
           onClick={() => {
             pause.mutate();
           }}
           type="button"
-        >
-          Pause nixie
-        </button>
+        />
       </div>
       <PressWait press={press} />
       {pause.isError ? (

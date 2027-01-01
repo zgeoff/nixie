@@ -8,7 +8,7 @@ const bar = css({
   gap: '3',
   justifyContent: 'flex-end',
   marginInline: 'auto',
-  maxWidth: '3xl',
+  maxWidth: '696px',
   minHeight: '14',
   paddingInline: '4',
   position: 'relative',
@@ -18,10 +18,11 @@ const bar = css({
 
 // Lies over the messages, so the conversation keeps its room while the options are open.
 const panel = css({
-  backgroundColor: 'surface',
-  borderRadius: '2xl',
-  borderWidth: '1px',
-  boxShadow: 'md',
+  backgroundColor: 'bg.card',
+  borderRadius: 'panel',
+  borderWidth: 'thin',
+  borderColor: 'border.slip',
+  boxShadow: 'inset 0 0 0 0.75px {colors.border.slip}, 5px 5px {colors.bg.slip}',
   display: 'flex',
   flexDirection: 'column',
   gap: '2',
@@ -40,10 +41,12 @@ const summary = css({
   borderRadius: 'full',
   color: 'text',
   cursor: 'pointer',
-  fontFamily: 'name',
+  textStyle: 'menuPlace',
+  minHeight: '44px',
   paddingBlock: '2',
   paddingInline: '3',
-  _hover: { backgroundColor: 'slip' },
+  _hover: { backgroundColor: 'bg.slip' },
+  'details[open] > &': { backgroundColor: 'bg.slip' },
   whiteSpace: 'nowrap',
 });
 

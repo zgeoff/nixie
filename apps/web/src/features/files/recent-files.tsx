@@ -2,9 +2,12 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
+import { css, cx } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { focusRingStyles } from '../../system/design/focus-ring/focus-ring-styles.ts';
+import { ListRow } from '../../system/design/list-row/list-row.tsx';
+import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatFileName } from '../../system/subjects/format-file-name.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -46,19 +49,13 @@ export function RecentFiles(): ReactNode {
           <button
             type="button"
             aria-expanded={opened === file.file}
-            className={css({
-              display: 'block',
-              maxWidth: 'full',
-              paddingBlock: '2',
-              truncate: true,
-              cursor: 'pointer',
-              _hover: { color: 'link' },
-            })}
+            aria-label={formatFileName(file.name)}
+            className={cx(focusRingStyles, css({ display: 'block', width: 'full' }))}
             onClick={() => {
               setOpened((current) => (current === file.file ? null : file.file));
             }}
           >
-            {formatFileName(file.name)}
+            <ListRow label={formatFileName(file.name)} detail={formatFileSize(file.bytes)} />
           </button>
           {opened === file.file ? <SentFile file={file.file} /> : null}
         </div>

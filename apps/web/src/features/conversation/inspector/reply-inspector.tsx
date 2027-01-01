@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { ToolItem } from '../turns/tool-item.tsx';
 import type { Message, ThreadID } from '../types.ts';
@@ -19,10 +20,12 @@ interface ReplyInspectorProps {
 }
 
 const dialog = css({
-  backgroundColor: 'surface',
+  backgroundColor: 'bg.card',
   borderRadius: { base: '24px 24px 0 0', md: '24px' },
-  borderWidth: '1px',
-  boxShadow: 'xl',
+  borderColor: 'border.card',
+  borderWidth: 'block',
+  boxShadow: 'inset 0 0 0 0.25px {colors.border.card}',
+  overflow: 'hidden',
   color: 'text',
   flexDirection: 'column',
   inset: { base: 'auto 0 0', md: '0 1rem 0 auto' },
@@ -38,7 +41,7 @@ const dialog = css({
 const bar = css({
   '& button': { flexShrink: '0', whiteSpace: 'nowrap' },
   alignItems: 'center',
-  backgroundColor: 'surface',
+  backgroundColor: 'bg.card',
   display: 'flex',
   flexShrink: '0',
   gap: '2',
@@ -52,6 +55,8 @@ const body = css({
   overflowY: 'auto',
   overscrollBehavior: 'contain',
   paddingInline: '5',
+  textStyle: 'listWords',
+  _phone: { textStyle: 'listWordsPhone' },
 });
 
 export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
@@ -93,47 +98,45 @@ export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
       }}
     >
       <header className={bar}>
-        <h2 className={pageStyles.subheading}>{name}</h2>
-        <button
+        <h2 className={css({ textStyle: 'openedTitle' })}>{name}</h2>
+        <Pressable
+          kind="plain"
+          size="small"
+          shape="round"
+          icon="close"
           aria-label="Close reply details"
-          className={pageStyles.button}
           onClick={props.onClose}
-          type="button"
-        >
-          Close
-        </button>
+        />
       </header>
       <div className={body} key={props.reply.messageID}>
         <ReplyBody {...props} />
       </div>
       <footer className={bar}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="plain"
+          size="small"
+          label="Earlier"
           disabled={earlier === undefined}
           onClick={() => {
             if (earlier !== undefined) {
               props.onMove(earlier.messageID);
             }
           }}
-          type="button"
-        >
-          Earlier
-        </button>
+        />
         <span className={pageStyles.muted}>
           {position + 1} of {props.replies.length}
         </span>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="plain"
+          size="small"
+          label="Later"
           disabled={later === undefined}
           onClick={() => {
             if (later !== undefined) {
               props.onMove(later.messageID);
             }
           }}
-          type="button"
-        >
-          Later
-        </button>
+        />
       </footer>
     </dialog>
   );
@@ -141,6 +144,7 @@ export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
 
 const section = css({
   borderTopWidth: '1px',
+  borderColor: 'border.hairline',
   paddingBlock: '3',
   '& summary': { fontFamily: 'name', fontWeight: 'semibold' },
   '& pre': { backgroundColor: 'canvas', borderRadius: 'xl', fontSize: 'sm', padding: '3' },
@@ -186,15 +190,14 @@ function ReplyBody(props: ReplyInspectorProps): ReactNode {
       )}
       <section className={section}>
         {selection === null ? (
-          <button
-            className={pageStyles.button}
-            type="button"
+          <Pressable
+            kind="sky"
+            size="medium"
+            label="Inspect model input"
             onClick={() => {
               setSelection({ kind: 'reply', messageID });
             }}
-          >
-            Inspect model input
-          </button>
+          />
         ) : (
           <RequestInputPane
             key={JSON.stringify([props.revision, selection])}

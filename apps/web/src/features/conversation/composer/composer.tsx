@@ -1,6 +1,8 @@
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
+import { MessageBox } from '../../../system/design/message-box/message-box.tsx';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { AttachedFiles } from './attached-files.tsx';
 import { buildSpanState } from './build-span-state.ts';
@@ -29,42 +31,6 @@ export interface ComposerProps {
 
 const composer = css({ display: 'flex', flexDirection: 'column', gap: '2' });
 
-const inputRow = css({
-  alignItems: 'flex-end',
-  backgroundColor: 'slip',
-  borderRadius: '30px',
-  display: 'flex',
-  gap: '1',
-  padding: '2',
-  position: 'relative',
-  _after: {
-    backgroundColor: 'borderStrong',
-    bottom: '-2px',
-    content: '""',
-    height: '1px',
-    insetInline: '-1',
-    position: 'absolute',
-  },
-  _focusWithin: { _after: { backgroundColor: 'link' } },
-});
-
-const attachments = css({ position: 'relative' });
-
-const attachButton = css({
-  alignContent: 'center',
-  borderRadius: 'full',
-  color: 'text',
-  cursor: 'pointer',
-  fontSize: '2xl',
-  height: '11',
-  lineHeight: '1',
-  listStyle: 'none',
-  textAlign: 'center',
-  width: '11',
-  _hover: { backgroundColor: 'raised' },
-  '&::-webkit-details-marker': { display: 'none' },
-});
-
 const attachPanel = css({
   backgroundColor: 'surface',
   borderColor: 'border',
@@ -86,50 +52,6 @@ const attachPanel = css({
 });
 
 const muted = css({ color: 'textMuted', fontSize: 'sm' });
-
-const messageBox = css({
-  backgroundColor: 'transparent',
-  borderWidth: '0',
-  borderRadius: 'md',
-  fieldSizing: 'content',
-  flex: '1',
-  fontSize: { base: 'md', md: '17px' },
-  lineHeight: '1.5',
-  maxHeight: '40dvh',
-  minHeight: '11',
-  minWidth: '0',
-  paddingBlock: '9px',
-  paddingInline: '1',
-  resize: 'none',
-  _placeholder: { color: 'textMuted' },
-});
-
-const button = css.raw({
-  backgroundColor: 'raised',
-  borderRadius: 'full',
-  boxShadow: '0 3px token(colors.lipPlain)',
-  cursor: 'pointer',
-  fontFamily: 'name',
-  fontWeight: 'semibold',
-  paddingBlock: '2',
-  paddingInline: '4',
-  _active: { transform: 'translateY(2px)' },
-  _disabled: { cursor: 'default', opacity: 0.5 },
-});
-
-const send = css(button, {
-  alignItems: 'center',
-  backgroundColor: 'pink',
-  boxShadow: 'inset 0 2px 0 #ffffff66, 0 3px token(colors.lipPink)',
-  color: 'onBright',
-  display: 'flex',
-  flexShrink: '0',
-  justifyContent: 'center',
-  minHeight: '11',
-  minWidth: '11',
-  paddingBlock: '0',
-  paddingInline: '0',
-});
 
 export function Composer(props: ComposerProps): ReactNode {
   const isCatchingUp = useConversationCatchingUp();
@@ -207,20 +129,21 @@ export function Composer(props: ComposerProps): ReactNode {
         </p>
       ))}
       {props.onInterrupt === undefined ? null : (
-        <button
-          className={css(button, { alignSelf: 'flex-end' })}
-          disabled={isCatchingUp}
-          onClick={props.onInterrupt}
-          type="button"
-        >
-          Interrupt
-        </button>
+        <div className={css({ alignSelf: 'flex-end' })}>
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Interrupt"
+            disabled={isCatchingUp}
+            onClick={props.onInterrupt}
+          />
+        </div>
       )}
-      <div className={inputRow}>
-        <details className={attachments} ref={attachMenu}>
-          <summary aria-label="Attach or dictate" className={attachButton}>
-            +
-          </summary>
+      <MessageBox
+        menuRef={attachMenu}
+        sendLabel={props.sendLabel}
+        isSendDisabled={isOpening || props.isSendDisabled === true}
+        menu={
           <div className={attachPanel}>
             <FilePickers
               onPick={(picked) => {
@@ -230,49 +153,28 @@ export function Composer(props: ComposerProps): ReactNode {
             />
             <VoiceTypingControl />
           </div>
-        </details>
-        <textarea
-          aria-label="Message"
-          className={messageBox}
-          placeholder="Write a message"
-          onChange={(event) => {
-            const pending = pendingInput.current;
-            const text = event.target.value;
+        }
+        aria-label="Message"
+        placeholder="Write a message"
+        onChange={(event) => {
+          const pending = pendingInput.current;
+          const text = event.target.value;
 
-            pendingInput.current = undefined;
+          pendingInput.current = undefined;
 
-            props.onDraftChange((draft) => ({
-              files: draft.files,
-              ...buildSpanState(draft, pending, text),
-            }));
-          }}
-          onKeyDown={handleKeyDown}
-          onPaste={(event) => {
-            startAttach(readPastedFiles(event));
-          }}
-          ref={textBox}
-          rows={1}
-          value={props.draft.text}
-        />
-        <button
-          aria-label={props.sendLabel ?? 'Send'}
-          className={props.sendLabel === undefined ? send : css(button)}
-          disabled={isOpening || props.isSendDisabled === true}
-          type="submit"
-        >
-          {props.sendLabel ?? (
-            <svg aria-hidden="true" fill="none" height="22" viewBox="0 0 24 24" width="22">
-              <path
-                d="M12 20V4m-7 7 7-7 7 7"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-              />
-            </svg>
-          )}
-        </button>
-      </div>
+          props.onDraftChange((draft) => ({
+            files: draft.files,
+            ...buildSpanState(draft, pending, text),
+          }));
+        }}
+        onKeyDown={handleKeyDown}
+        onPaste={(event) => {
+          startAttach(readPastedFiles(event));
+        }}
+        ref={textBox}
+        rows={1}
+        value={props.draft.text}
+      />
     </form>
   );
 }

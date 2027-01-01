@@ -3,19 +3,16 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useReadAct } from '../act/use-read-act.ts';
+import { Pressable } from '../design/pressable/pressable.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { readLockWarnings } from './read-lock-warnings.ts';
 import { useBrowserLock } from './use-browser-lock.ts';
 
-export interface LockNowProps {
-  readonly className: string;
-}
-
 // Locks this browser, and asks first when the lock would end something, such as a call. Only a passkey
 // opens the lock, so it shows only while the page knows of one.
-export function LockNow(props: LockNowProps): ReactNode {
+export function LockNow(): ReactNode {
   const nixie = useNixieClient();
   const lock = useBrowserLock();
   const modules = useWebModules();
@@ -51,16 +48,16 @@ export function LockNow(props: LockNowProps): ReactNode {
 
   return (
     <>
-      <button
-        className={props.className}
+      <Pressable
+        kind="plain"
+        label="Lock now"
+        size="small"
         disabled={isReading}
         onClick={() => {
           void start();
         }}
         type="button"
-      >
-        Lock now
-      </button>
+      />
       {warnings.length === 0 ? null : (
         <dialog
           aria-label="Lock this browser"

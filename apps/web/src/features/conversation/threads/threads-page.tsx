@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../../styled-system/css';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
@@ -9,8 +10,10 @@ import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
 import { ThreadSettings } from '../settings/thread-settings.tsx';
 import { buildThreadPath } from './build-thread-path.ts';
+import { NewThreadLink } from './new-thread-link.tsx';
 import { ThreadParticipants } from './thread-participants.tsx';
 import { ThreadPin } from './thread-pin.tsx';
+import { ThreadSearch } from './thread-search.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadList } from './use-thread-list.ts';
 import { useThreadPins } from './use-thread-pins.ts';
@@ -43,14 +46,11 @@ const information = css({
 });
 
 const subject = css({
-  fontFamily: 'name',
-  fontWeight: 'semibold',
-  fontSize: 'lg',
+  textStyle: 'panelTitle',
   _hover: { color: 'link' },
 });
 
 export function ThreadsPage(): ReactNode {
-  const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const agents = useThreadAgents().agents ?? [];
@@ -78,38 +78,21 @@ export function ThreadsPage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={header}>
         <h1 className={pageStyles.heading}>Threads</h1>
-        <div className={pageStyles.actions}>
+        <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3' })}>
           {hasSchedules ? (
             <Link className={pageStyles.link} to={SCHEDULED_THREADS_PATH}>
               Scheduled threads
             </Link>
           ) : null}
-          <Link className={pageStyles.button} to="/threads/new">
-            New thread
-          </Link>
+          <NewThreadLink />
         </div>
       </div>
-      <form
-        className={pageStyles.form}
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          setQuery(draft.trim());
-        }}
-      >
-        <input
-          aria-label="Thread subject"
-          placeholder="Find a thread by subject"
-          onChange={(event) => {
-            setDraft(event.currentTarget.value);
-          }}
-          value={draft}
-        />
-        <button className={pageStyles.button} type="submit">
-          Find threads
-        </button>
-      </form>
+      <ThreadSearch
+        label="Thread subject"
+        placeholder="Find a thread by subject"
+        submitLabel="Find threads"
+        onSearch={setQuery}
+      />
       {threads.isError ? (
         <p role="alert">
           The threads did not load. {describeRequestError(threads.error)}{' '}
@@ -148,16 +131,16 @@ export function ThreadsPage(): ReactNode {
         ))}
       </ul>
       {threads.hasNextPage ? (
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="plain"
+          label="Show more threads"
+          size="medium"
           disabled={threads.isFetchingNextPage}
           type="button"
           onClick={() => {
             void threads.fetchNextPage();
           }}
-        >
-          Show more threads
-        </button>
+        />
       ) : null}
       <details
         onToggle={(event) => {

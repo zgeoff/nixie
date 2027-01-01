@@ -688,3 +688,37 @@ test('it lists the models that the agent you edit can use, and goes back to the 
     });
   });
 });
+
+test('it distinguishes usual access from empty lists when you review an agent', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      {
+        agentID: 'agent-reed',
+        name: 'Reed',
+        state: 'active',
+        isOriginal: false,
+        memory: false,
+        model: null,
+        tools: ['files_read'],
+        accounts: [],
+        skills: ['sketch'],
+      },
+    ],
+    defaultAgentID: null,
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const summary = await rendered.findByText('Review access');
+
+  await ctx.user.click(summary);
+
+  const details = rendered.getByRole('listitem', { name: 'Reed' });
+
+  expect(details).toHaveTextContent('Toolsfiles_read');
+  expect(details).toHaveTextContent('Connected accountsNone');
+  expect(details).toHaveTextContent('Skillssketch');
+  expect(details).toHaveTextContent('PlacesUsual access');
+});

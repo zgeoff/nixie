@@ -242,15 +242,15 @@ test('it remembers Continue on a phone and lets you stop pushes from the menu', 
   await page.waitForSelector('textarea');
   await page.view.navigate(ctx.url);
   await page.waitForSelector('textarea');
-  await page.clickButton('Menu');
-  await page.waitForSelector('dialog[open] a[href="/permissions"]');
+  await page.view.click('nav[aria-label="Main"] a[href="/tinker"]');
+  await page.waitForSelector('main a[href="/permissions"]');
 
   await page.view.evaluate(
-    `document.querySelector('dialog a[href="/permissions"]').scrollIntoView({block:'center'})`,
+    `document.querySelector('main a[href="/permissions"]').scrollIntoView({block:'center'})`,
   );
 
   await page.waitForPaint();
-  await page.view.click('dialog a[href="/permissions"]');
+  await page.view.click('main a[href="/permissions"]');
   await page.waitForText('Notices are on for this browser.');
   await page.view.click('[role=switch][aria-label=Notifications]');
   await page.waitForSelector('[role=switch][aria-label=Notifications][aria-checked=false]:enabled');

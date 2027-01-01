@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ResetControl } from './reset-control.tsx';
 import { textBox } from './text-box.ts';
@@ -61,9 +62,11 @@ export function TextSection(props: TextSectionProps): ReactNode {
       {props.draft === null ? (
         <div className={pageStyles.actions}>
           {isGone ? null : (
-            <button
+            <Pressable
+              size="medium"
+              kind="plain"
+              label="Edit"
               aria-label={`Edit ${props.name}`}
-              className={pageStyles.button}
               onClick={() => {
                 props.onDraft({
                   text: shown,
@@ -73,9 +76,7 @@ export function TextSection(props: TextSectionProps): ReactNode {
                 });
               }}
               type="button"
-            >
-              Edit
-            </button>
+            />
           )}
           {!props.canReset || text.yours === null ? null : (
             <ResetControl

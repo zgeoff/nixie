@@ -2,10 +2,13 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { css } from '../../styled-system/css';
+import { PictureBlock } from '../design/picture-block/picture-block.tsx';
+import { Pressable } from '../design/pressable/pressable.tsx';
+import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 
 const card = css({
-  backgroundColor: 'surface',
+  maxHeight: 'min(80dvh, calc(100dvh - 10rem))',
   color: 'text',
   padding: '4',
   borderRadius: '2xl',
@@ -15,25 +18,6 @@ const card = css({
   scrollbarWidth: 'thin',
   '& > section': { borderTopWidth: '1px', borderColor: 'border', marginTop: '3', paddingTop: '3' },
   '& h3': { color: 'textMuted', fontSize: 'sm', fontWeight: 'medium', marginBottom: '1' },
-});
-
-const close = css({
-  cursor: 'pointer',
-  paddingInline: '2',
-  fontSize: 'xl',
-  color: 'textMuted',
-  borderRadius: 'lg',
-  _hover: { backgroundColor: 'slip' },
-});
-
-const stack = css({
-  display: 'flex',
-  alignItems: 'center',
-  flexDirection: 'column',
-  gap: '2px',
-  '& span': { backgroundColor: 'sky', borderRadius: 'full', height: '6px', width: '7' },
-  '& span:first-child': { width: '5', transform: 'rotate(-12deg)', marginBottom: '1px' },
-  '& span:last-child': { width: '9' },
 });
 
 const wide = '(min-width: 80rem)';
@@ -49,8 +33,12 @@ export function useAgentWindow(inConversation: boolean) {
     alongside,
     visible,
     setVisible: (value: boolean) => {
-      setHidden(!value);
-      setOpened(!alongside && value);
+      if (alongside) {
+        setHidden(!value);
+        setOpened(false);
+      } else {
+        setOpened(value);
+      }
     },
   };
 }
@@ -73,11 +61,7 @@ export function AgentButton(props: AgentButtonProps): ReactNode {
       })}
       onClick={props.onOpen}
     >
-      <span aria-hidden="true" className={stack}>
-        <span />
-        <span />
-        <span />
-      </span>
+      <Stack />
     </button>
   );
 }
@@ -95,32 +79,45 @@ export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode
   }, [alongside]);
 
   const panel = (
-    <div className={card}>
-      <div
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '3',
-        })}
-      >
-        <h2 className={css({ fontSize: 'xl', fontFamily: 'name' })}>nixie</h2>
-        <button
-          type="button"
-          aria-label="Close what nixie is doing"
-          className={close}
-          onClick={() => {
-            setVisible(false);
-          }}
+    <SlippedCard variant="panel">
+      <div className={card}>
+        <div
+          className={css({
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '3',
+          })}
         >
-          ×
-        </button>
+          <h2
+            className={css({
+              textStyle: 'cardName',
+              display: 'flex',
+              gap: '3',
+              alignItems: 'center',
+            })}
+          >
+            <Stack />
+            nixie
+          </h2>
+          <Pressable
+            type="button"
+            kind="plain"
+            size="small"
+            shape="round"
+            icon="close"
+            aria-label="Close what nixie is doing"
+            onClick={() => {
+              setVisible(false);
+            }}
+          />
+        </div>
+        {modules.map((module) => (module.Glance ? <module.Glance key={module.name} /> : null))}
+        <Link className={css({ display: 'block', paddingTop: '3', color: 'link' })} to="/activity">
+          See all activity →
+        </Link>
       </div>
-      {modules.map((module) => (module.Glance ? <module.Glance key={module.name} /> : null))}
-      <Link className={css({ display: 'block', paddingTop: '3', color: 'link' })} to="/activity">
-        See all activity →
-      </Link>
-    </div>
+    </SlippedCard>
   );
 
   if (alongside) {
@@ -134,6 +131,7 @@ export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode
           paddingRight: '5',
           paddingBlock: '4',
           minHeight: '0',
+          overflowY: 'auto',
           flexShrink: '0',
         })}
       >
@@ -147,7 +145,9 @@ export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode
       aria-label="What nixie is doing"
       ref={dialog}
       className={css({
-        borderRadius: '2xl',
+        backgroundColor: 'transparent',
+        paddingRight: 'slipX',
+        paddingBottom: 'slipY',
         width: 'min(24rem,92vw)',
         margin: 'auto',
         maxHeight: '85dvh',
@@ -167,6 +167,28 @@ export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode
     >
       {panel}
     </dialog>
+  );
+}
+
+const blocks = [
+  { dark: { height: 11, y: 35 }, width: 62, x: 202, y: 33 },
+  { dark: { height: 11, y: 22 }, width: 56, x: 210, y: 20 },
+  {
+    dark: { height: 11, transform: 'rotate(-4 203 9)', y: 9 },
+    transform: 'rotate(-4 203 4)',
+    width: 54,
+    x: 203,
+    y: 4,
+  },
+];
+
+function Stack(): ReactNode {
+  return (
+    <svg aria-hidden="true" width="36" height="28" viewBox="199 0 70 48">
+      {blocks.map((block) => (
+        <PictureBlock {...block} border={2} height={14} key={block.y} radius={5} tone="sky" />
+      ))}
+    </svg>
   );
 }
 

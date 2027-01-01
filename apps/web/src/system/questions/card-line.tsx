@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
+import { ApprovalBar } from '../design/approval-bar/approval-bar.tsx';
 
 interface CardSelection {
   readonly isSelected: boolean;
@@ -21,42 +21,6 @@ export interface CardLineProps {
   readonly fold: CardFold;
 }
 
-const line = css({ alignItems: 'center', display: 'flex', gap: '3', minWidth: '0' });
-
-const opener = css({
-  cursor: 'pointer',
-  flexGrow: '1',
-  fontWeight: 'semibold',
-  minHeight: '11',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-  textAlign: 'start',
-});
-
 export function CardLine(props: CardLineProps): ReactNode {
-  const selection = props.fold.selection;
-
-  return (
-    <div className={line}>
-      {selection === undefined ? null : (
-        <input
-          aria-label={`Select: ${props.sentence}`}
-          checked={selection.isSelected}
-          disabled={selection.isDisabled}
-          onChange={(event) => {
-            selection.onSelect(event.target.checked);
-          }}
-          type="checkbox"
-        />
-      )}
-      <button
-        aria-expanded={props.fold.isOpen}
-        className={opener}
-        onClick={props.fold.onToggle}
-        type="button"
-      >
-        {props.sentence}
-      </button>
-    </div>
-  );
+  return <ApprovalBar {...props.fold} title={props.sentence} />;
 }

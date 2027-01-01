@@ -1175,7 +1175,7 @@ test('it searches for the words you type, without the spaces around them', async
     nixie: buildStubNixie({}).nixie,
   });
 
-  const words = await rendered.findByRole('textbox', { name: 'Words' });
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await user.type(words, ' ferns {Enter}');
 
@@ -1195,7 +1195,7 @@ test('it goes back to the whole of memory when you empty the box and search', as
     { nixie: stub.nixie },
   );
 
-  const words = await rendered.findByRole('textbox', { name: 'Words' });
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await user.clear(words);
   await user.click(rendered.getByRole('button', { name: 'Search' }));

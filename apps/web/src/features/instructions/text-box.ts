@@ -1,11 +1,18 @@
 import { css } from '../../styled-system/css';
 
 export const textBox = css({
-  backgroundColor: 'surface',
+  backgroundColor: 'bg.card',
+  borderColor: 'border.hairline',
+  borderRadius: 'panelField',
+  borderWidth: '1px',
+  minWidth: '0',
+  lineHeight: '1.6',
+  overflowWrap: 'anywhere',
+  scrollbarWidth: 'thin',
   fontFamily: 'mono',
-  fontSize: 'xs',
+  fontSize: 'sm',
   maxHeight: '24rem',
   overflowY: 'auto',
-  padding: '2',
+  padding: '16px',
   whiteSpace: 'pre-wrap',
 });

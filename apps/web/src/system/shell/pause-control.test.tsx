@@ -10,7 +10,7 @@ test('it pauses nixie, then says so to the menu it stands in', async () => {
   const onPaused = mock(() => {});
   const user = userEvent.setup();
 
-  const rendered = render(<PauseControl className="" holds={[]} onPaused={onPaused} />, {
+  const rendered = render(<PauseControl holds={[]} onPaused={onPaused} />, {
     nixie: stub.nixie,
   });
 
@@ -26,7 +26,6 @@ test('it pauses nixie, then says so to the menu it stands in', async () => {
 test('it offers no pause while nixie is paused', () => {
   const rendered = render(
     <PauseControl
-      className=""
       holds={[
         {
           subject: { type: 'kernel.everything', id: 'everything' },

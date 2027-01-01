@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { isForgottenDraft } from './is-forgotten-draft.ts';
 import { PromptHistory } from './prompt-history.tsx';
@@ -46,8 +46,19 @@ export function PersonaSection(props: PersonaSectionProps): ReactNode {
   }
 
   return (
-    <article aria-label={name} className={pageStyles.stack}>
-      <h2 className={pageStyles.heading}>{name}</h2>
+    <article
+      aria-label={name}
+      className={css({
+        display: 'flex',
+        flexDirection: 'column',
+        minWidth: '0',
+        gap: '16px',
+        paddingBlock: '20px',
+        borderTopWidth: '1px',
+        borderColor: 'border.hairline',
+      })}
+    >
+      <h2 className={css({ textStyle: 'panelTitle' })}>{name}</h2>
       {read.isError ? (
         <p role="alert">
           {name} did not load. {describeRequestError(read.error)}

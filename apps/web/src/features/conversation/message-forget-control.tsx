@@ -17,12 +17,12 @@ const control = css({
   color: 'textMuted',
   cursor: 'pointer',
   display: 'inline-block',
-  fontSize: 'sm',
-  marginTop: '1',
+  textStyle: 'replySummary',
+  minHeight: { base: '24px', _touch: '44px' },
   marginInlineStart: '2',
   _hover: { textDecoration: 'underline' },
   '@media (hover: hover) and (pointer: fine)': {
-    'li:not(:hover, :focus-within) > &': { opacity: '0' },
+    'li:not(:hover, :focus-within) &': { opacity: '0' },
   },
   _disabled: { cursor: 'default', opacity: 0.5 },
 });

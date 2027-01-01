@@ -805,7 +805,7 @@ test('it keeps the buttons of a page in place when the banner above them loads',
   await page.holdReplies('kernel.status');
   await page.watchButton('Search');
   await page.view.navigate(`${served.url}/memory`);
-  await page.waitForSelector('button[aria-label="Menu"]');
+  await page.waitForSelector('button[aria-label="Session controls"]');
   await page.waitForPaint();
   await page.releaseReplies();
   await page.waitForText('Pause nixie');
@@ -1013,7 +1013,7 @@ test('it keeps all six areas within reach on a phone and finds a setting without
   });
 });
 
-test('it opens the menu over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
+test('it opens the thread list over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
@@ -1035,33 +1035,34 @@ test('it opens the menu over a phone, and gives the focus back on Escape, a tap 
 
   const readMenu = (): Promise<unknown> =>
     page.view.evaluate(`(() => {
-      const menu = document.querySelector('dialog[aria-label="Menu"]');
+      const menu = document.querySelector('dialog[aria-label="Browse threads"]');
       return {
         isOpen: menu.open,
         holdsFocus: menu.contains(document.activeElement),
-        isButtonFocused: document.activeElement.matches('button[aria-label="Menu"]'),
+        isButtonFocused: document.activeElement.matches('button[aria-label="Browse threads"]'),
       };
     })()`);
 
-  await page.view.click('button[aria-label="Menu"]');
+  await page.view.click('button[aria-label="Browse threads"]');
 
   const opened = await readMenu();
 
   await page.view.press('Escape');
-  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+  await page.waitForSelector('button[aria-label="Browse threads"][aria-expanded="false"]');
 
   const escaped = await readMenu();
 
-  await page.view.click('button[aria-label="Menu"]');
-  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="true"]');
+  await page.view.click('button[aria-label="Browse threads"]');
+  await page.waitForSelector('button[aria-label="Browse threads"][aria-expanded="true"]');
   await page.view.click(370, 400);
-  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+  await page.waitForSelector('button[aria-label="Browse threads"][aria-expanded="false"]');
 
   const tapped = await readMenu();
 
-  await page.view.click('button[aria-label="Menu"]');
-  await page.view.click('dialog[aria-label="Menu"] a[href="/activity"]');
-  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+  await page.view.click('button[aria-label="Browse threads"]');
+  await page.waitForSelector('dialog[open] a[href="/threads"]');
+  await page.view.click('dialog[aria-label="Browse threads"] a[href="/threads"]');
+  await page.waitForSelector('button[aria-label="Browse threads"][aria-expanded="false"]');
 
   const followed = await readMenu();
   const path: unknown = await page.view.evaluate('location.pathname');
@@ -1073,11 +1074,11 @@ test('it opens the menu over a phone, and gives the focus back on Escape, a tap 
     escaped: closed,
     tapped: closed,
     followed: closed,
-    path: '/activity',
+    path: '/threads',
   });
 });
 
-test('it leaves the menu free beside a card that pops up on a phone', async () => {
+test('it leaves session controls free beside a card that pops up on a phone', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -1119,12 +1120,12 @@ test('it leaves the menu free beside a card that pops up on a phone', async () =
   await page.waitForPaint();
 
   const top: unknown = await page.view.evaluate(`(() => {
-    const menu = document.querySelector('button[aria-label="Menu"]').getBoundingClientRect();
+    const menu = document.querySelector('button[aria-label="Session controls"]').getBoundingClientRect();
     const hit = document.elementFromPoint(menu.x + menu.width / 2, menu.y + menu.height / 2);
     return hit.closest('button, aside')?.getAttribute('aria-label');
   })()`);
 
-  expect(top).toBe('Menu');
+  expect(top).toBe('Session controls');
 });
 
 test('it keeps the place of a card that pops up, with room to grow, as you open what it remembers', async () => {
@@ -1444,8 +1445,9 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   const listed = await page.waitForText('No files yet.');
 
-  await page.view.click('button[aria-label="Menu"]');
-  await page.view.click('dialog[aria-label="Menu"] a[href="/threads"]');
+  await page.view.click('nav[aria-label="Main"] a[href="/"]');
+  await page.waitForSelector('aside nav a[href="/threads"]');
+  await page.view.click('aside nav a[href="/threads"]');
   await page.waitForSelector('main a[href="/"]');
   await page.view.click('main a[href="/"]');
   await page.waitForText('I sent you the plan.');
@@ -2773,6 +2775,7 @@ test('it locks and opens every tab of the browser together, and shows nothing of
   await first.signInWithPasskey();
   await second.view.navigate(`${served.url}/approvals`);
   await second.waitForText('Pause nixie');
+  await first.view.click('button[aria-label="Session controls"]');
   await first.clickButton('Lock now');
 
   const covers = [
@@ -2850,6 +2853,7 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
+  await page.view.click('button[aria-label="Session controls"]');
   await page.waitForText('Lock now');
   await page.setOffline(true);
   await page.clickButton('Lock now');
@@ -3051,13 +3055,15 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
   await waitForWatchers(1);
 
   // a move inside the page keeps its feed, and shows no thread
-  await first.view.click('button[aria-label="Menu"]');
-  await first.view.click('dialog[aria-label="Menu"] a[href="/approvals"]');
+  await first.view.click('nav[aria-label="Main"] a[href="/activity"]');
+  await first.waitForSelector('aside nav a[href="/approvals"]');
+  await first.view.click('aside nav a[href="/approvals"]');
 
   await waitForWatchers(0);
 
-  await first.view.click('button[aria-label="Menu"]');
-  await first.view.click('dialog[aria-label="Menu"] a[href="/threads"]');
+  await first.view.click('nav[aria-label="Main"] a[href="/"]');
+  await first.waitForSelector('aside nav a[href="/threads"]');
+  await first.view.click('aside nav a[href="/threads"]');
   await first.waitForSelector('main a[href="/"]');
   await first.view.click('main a[href="/"]');
 
@@ -3075,6 +3081,7 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
 
   await waitForWatchers(1);
 
+  await first.view.click('button[aria-label="Session controls"]');
   await first.clickButton('Sign out');
 
   await waitForWatchers(0);

@@ -1,19 +1,25 @@
+import { colors } from '../design/tokens/colors.ts';
+
 export const themePalette = {
-  border: { dark: '#34353c', light: '#d9dcea' },
+  border: toPair(colors.border.hairline),
   borderStrong: { dark: '#9c9eaa', light: '#636990' },
-  canvas: { dark: '#131418', light: '#ffffff' },
+  canvas: toPair(colors.bg.page),
   link: { dark: '#8fcbfa', light: '#21669b' },
-  lipPink: { dark: '#d3659a', light: '#ea6da1' },
-  lipPlain: { dark: '#292a30', light: '#dfe2f0' },
-  lipSky: { dark: '#5ba3d8', light: '#62b4f0' },
-  onBright: { dark: '#161a38', light: '#1d2140' },
-  pink: { dark: '#ff93c1', light: '#ff8fc0' },
-  raised: { dark: '#3a3b43', light: '#ffffff' },
+  lipPink: toPair(colors.lip.pink),
+  lipPlain: toPair(colors.lip.plain),
+  lipSky: toPair(colors.lip.sky),
+  onBright: toPair(colors.text.onBright),
+  pink: toPair(colors.bright.pink),
+  raised: toPair(colors.bg.raised),
   scrim: { dark: '#000000b3', light: '#00000080' },
-  sky: { dark: '#8fcbfa', light: '#9ad2ff' },
-  slip: { dark: '#292a30', light: '#eceff8' },
+  sky: toPair(colors.bright.sky),
+  slip: toPair(colors.bg.slip),
   surface: { dark: '#202125', light: '#f6f7fb' },
-  text: { dark: '#eceef6', light: '#1d2140' },
-  textMuted: { dark: '#a8aab5', light: '#555d7b' },
-  yellow: { dark: '#f7d964', light: '#ffe169' },
+  text: toPair(colors.text.DEFAULT),
+  textMuted: toPair(colors.text.muted),
+  yellow: toPair(colors.bright.yellow),
 } as const;
+
+function toPair(token: typeof colors.text.DEFAULT) {
+  return { light: token.value.base, dark: token.value['_dark'] };
+}

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Fragment, use } from 'react';
 import { css } from '../../styled-system/css';
 import type { Actors } from '../../system/actors/use-actors.ts';
+import { Reply } from '../../system/design/reply/reply.tsx';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import type { InboxID } from '../../system/types.ts';
 import type { UnsentEntry } from '../../system/unsent/types.ts';
@@ -46,7 +47,7 @@ export interface ConversationListProps {
 
 const column = {
   marginInline: 'auto',
-  maxWidth: '3xl',
+  maxWidth: '696px',
   paddingInline: '4',
   width: 'full',
 } as const;
@@ -54,7 +55,10 @@ const column = {
 const list = {
   display: 'flex',
   flexDirection: 'column',
-  gap: { base: '4', md: '6' },
+  gap: '24px',
+  _phone: { gap: '20px' },
+  justifyContent: 'flex-end',
+  '&:not(:empty)': { minHeight: 'calc(100% - 24px)' },
   paddingBlock: '5',
 } as const;
 
@@ -142,7 +146,9 @@ export function ConversationList(props: ConversationListProps): ReactNode {
                 <strong className={css({ display: 'block', fontWeight: 'semibold' })}>
                   {label}
                 </strong>
-                <ReplyText text={reply.text} />
+                <Reply>
+                  <ReplyText text={reply.text} />
+                </Reply>
               </li>
             );
           })}

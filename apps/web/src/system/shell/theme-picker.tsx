@@ -3,15 +3,22 @@ import { css } from '../../styled-system/css';
 import type { ThemeChoice } from '../theme/use-theme-choice.ts';
 import { useThemeChoice } from '../theme/use-theme-choice.ts';
 
-const picker = css({ color: 'textMuted', display: 'block', fontSize: 'sm', textAlign: 'end' });
+const picker = css({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '3',
+  fontWeight: 'medium',
+});
 
 const select = css({
   backgroundColor: 'canvas',
   borderColor: 'borderStrong',
-  borderRadius: 'sm',
+  borderRadius: 'xl',
+  minHeight: '44px',
   borderWidth: '1px',
   color: 'text',
-  paddingInline: '1',
+  paddingInline: '3',
 });
 
 export function ThemePicker(): ReactNode {

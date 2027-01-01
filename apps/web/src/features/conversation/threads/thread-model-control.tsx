@@ -6,6 +6,7 @@ import { PressWait } from '../../../system/act/press-wait.tsx';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { ThreadModelPicker } from '../../../system/modules/thread-model-picker.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
@@ -68,9 +69,13 @@ export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
         {isOpen ? (
           <ThreadModelPicker agentID={participant.agentID} model={model} onChange={setSelected} />
         ) : null}
-        <button className={pageStyles.button} disabled={!canSave || change.isPending} type="submit">
-          Use this model
-        </button>
+        <Pressable
+          kind="sky"
+          size="small"
+          label="Use this model"
+          disabled={!canSave || change.isPending}
+          type="submit"
+        />
         {change.isError ? (
           <p role="alert">{describePressError('The model did not change.', change.error)}</p>
         ) : null}

@@ -6,6 +6,8 @@ import { buildOperationKey } from '../act/build-operation-query.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
+import { ApprovalCard } from '../design/approval-card/approval-card.tsx';
+import { Pressable } from '../design/pressable/pressable.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
@@ -90,31 +92,7 @@ interface CardAnswer extends GivenAnswer {
   readonly offer?: RuleOffer;
 }
 
-const card = css({
-  backgroundColor: 'canvas',
-  borderRadius: 'lg',
-  borderWidth: '1px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '3',
-  lineHeight: 'normal',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-  padding: { base: '3', sm: '4' },
-  '& :is(button):focus-visible': {
-    outline: '2px solid',
-    outlineColor: 'link',
-    outlineOffset: '2px',
-  },
-});
-
-const title = css({
-  fontSize: 'lg',
-  fontWeight: 'semibold',
-  lineHeight: 'snug',
-  marginBottom: '1',
-});
-
+const title = css({ textStyle: 'openedTitle' });
 const meta = css({ color: 'textMuted', fontSize: 'sm' });
 
 const changed = css({
@@ -133,7 +111,7 @@ const controls = css({
   flexWrap: 'wrap',
   fontSize: 'sm',
   gap: '2',
-  '& button': {
+  '& button:not([data-choice])': {
     borderRadius: 'md',
     borderWidth: '1px',
     borderColor: 'borderStrong',
@@ -153,12 +131,6 @@ const controls = css({
     color: 'text',
     maxWidth: '100%',
     padding: '2',
-  },
-  '& button[name=approve]': {
-    backgroundColor: 'link',
-    borderColor: 'link',
-    color: 'canvas',
-    fontWeight: 'semibold',
   },
 });
 
@@ -334,7 +306,12 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   }
 
   return (
-    <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
+    <ApprovalCard
+      aria-label={`Question ${question.operation}`}
+      expanded={isWhole}
+      waiting={isWhole && outcome === null}
+      ref={cardRef}
+    >
       {props.fold === undefined ? null : <CardLine fold={props.fold} sentence={sentence} />}
       {outcome === null && isWhole && hasChanged && !isCatchingUp ? (
         <div aria-label="What changed" className={changed} ref={changedRef} role="alert">
@@ -454,7 +431,11 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       {props.outcome === null && isWhole && !isRejecting ? (
         <div className={controls}>
           {choices.map((choice) => (
-            <button
+            <Pressable
+              data-choice
+              size="medium"
+              kind={choice.choice === 'approve' ? 'sky' : 'plain'}
+              label={pickChoiceLabel(choice, description, isSuggestion)}
               disabled={areChoicesOff || (choice.choice === 'approve' && isUnsendable)}
               key={choice.choice}
               name={choice.choice}
@@ -467,9 +448,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                 }
               }}
               type="button"
-            >
-              {pickChoiceLabel(choice, description, isSuggestion)}
-            </button>
+            />
           ))}
           <OfferButtons
             isDisabled={areChoicesOff || isUnsendable}
@@ -532,6 +511,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       <PressWait press={answerPress} />
       <PressWait press={rulePress} />
-    </section>
+    </ApprovalCard>
   );
 }

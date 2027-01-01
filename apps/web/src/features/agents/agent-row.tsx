@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAction } from './agent-action.tsx';
 import { CloneAgent } from './clone-agent.tsx';
@@ -26,6 +28,7 @@ interface AgentRowProps {
 const rosterRow = css({
   alignItems: 'center',
   borderBottomWidth: '1px',
+  borderColor: 'border.hairline',
   display: 'flex',
   flexWrap: 'wrap',
   gap: '4',
@@ -35,12 +38,12 @@ const rosterRow = css({
 
 const initial = css({
   alignItems: 'center',
-  backgroundColor: 'slip',
+  backgroundColor: 'bg.slip',
   borderRadius: '2xl',
   display: 'flex',
   flexShrink: '0',
   fontFamily: 'name',
-  fontSize: 'xl',
+  textStyle: 'panelTitle',
   fontWeight: 'semibold',
   height: '12',
   justifyContent: 'center',
@@ -52,17 +55,7 @@ const actions = css({
   alignItems: 'center',
   display: 'flex',
   flexWrap: 'wrap',
-  gap: '2',
-});
-
-const secondaryAction = css({
-  borderRadius: 'full',
-  color: 'textMuted',
-  fontFamily: 'name',
-  fontWeight: 'semibold',
-  paddingBlock: '2',
-  paddingInline: '3',
-  _hover: { backgroundColor: 'slip', color: 'text' },
+  gap: '10px',
 });
 
 export function AgentRow(props: AgentRowProps): ReactNode {
@@ -90,31 +83,71 @@ export function AgentRow(props: AgentRowProps): ReactNode {
           <div className={actions}>
             <h2 className={css({ fontSize: 'xl' })}>{name}</h2>
             {isDefault ? (
-              <span className={css({ color: 'link', fontSize: 'sm' })}>Default</span>
+              <span
+                className={css({
+                  textStyle: 'noteStrong',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  _before: {
+                    content: "''",
+                    width: '17px',
+                    height: '11px',
+                    backgroundColor: 'bright.sky',
+                    borderRadius: 'block',
+                    borderWidth: 'picture',
+                    borderColor: 'border.block',
+                  },
+                })}
+              >
+                Default
+              </span>
             ) : null}
             {agent.state === 'retired' ? <span className={pageStyles.muted}>Retired</span> : null}
             {agent.state === 'held' ? <span className={pageStyles.muted}>Unavailable</span> : null}
           </div>
           {settings === null ? null : (
-            <p className={pageStyles.muted}>{formatAgentSummary(settings)}</p>
+            <p className={css({ color: 'text.muted', textStyle: 'listDetail', marginTop: '5px' })}>
+              {formatAgentSummary(settings)}
+            </p>
           )}
         </div>
       </div>
       {shown === null ? (
-        <div className={actions}>
-          {controls.map((control) => (
-            <button
-              aria-label={`${labels[control]} ${name}`}
-              className={control === 'edit' ? pageStyles.button : secondaryAction}
-              key={control}
-              onClick={() => {
-                setOpen(control);
-              }}
-              type="button"
-            >
-              {labels[control]}
-            </button>
-          ))}
+        <div
+          className={css({
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '22px',
+            paddingBlock: '8px',
+            _phone: { columnGap: '20px', rowGap: '24px' },
+          })}
+        >
+          {controls.map((control) => {
+            const label = labels[control];
+
+            const onClick = () => {
+              setOpen(control);
+            };
+
+            const accessible = `${label} ${name}`;
+
+            return control === 'edit' ? (
+              <Pressable
+                key={control}
+                aria-label={accessible}
+                kind="plain"
+                size="medium"
+                label={label}
+                onClick={onClick}
+              />
+            ) : (
+              <TextAction key={control} aria-label={accessible} size="quiet" onClick={onClick}>
+                {label}
+              </TextAction>
+            );
+          })}
         </div>
       ) : (
         <AgentControlForm
@@ -125,6 +158,35 @@ export function AgentRow(props: AgentRowProps): ReactNode {
           shown={shown}
         />
       )}
+      {shown === null && settings !== null && agent.state === 'active' ? (
+        <details className={css({ flexBasis: 'full', minWidth: '0' })}>
+          <summary
+            className={css({ color: 'link', textStyle: 'more', _touch: { minHeight: '44px' } })}
+          >
+            Review access
+          </summary>
+          <dl
+            className={css({
+              display: 'grid',
+              gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,2fr)' },
+              gap: '10px',
+              textStyle: 'listDetail',
+              marginTop: '10px',
+              '& dt': { color: 'text.muted' },
+              '& dd': { overflowWrap: 'anywhere' },
+            })}
+          >
+            <dt>Tools</dt>
+            <dd>{settings.usesDefaultTools ? 'All tools' : formatAccess(settings.tools)}</dd>
+            <dt>Connected accounts</dt>
+            <dd>{formatAccess(settings.accounts)}</dd>
+            <dt>Skills</dt>
+            <dd>{formatAccess(settings.skills)}</dd>
+            <dt>Places</dt>
+            <dd>{formatAccess(settings.places)}</dd>
+          </dl>
+        </details>
+      ) : null}
     </li>
   );
 }
@@ -192,4 +254,12 @@ function AgentControlForm(props: AgentControlFormProps): ReactNode {
       <AgentAction action={action} agent={agent} name={name} onClose={onClose} />
     ))
     .exhaustive();
+}
+
+function formatAccess(values: readonly string[] | undefined): string {
+  if (values === undefined) {
+    return 'Usual access';
+  }
+
+  return values.length === 0 ? 'None' : values.join(', ');
 }

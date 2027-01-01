@@ -7,6 +7,7 @@ import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { SelectionBar } from '../../system/design/selection-bar/selection-bar.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import {
@@ -157,79 +158,80 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
   ];
 
   return (
-    <div aria-label="Change the picked items" className={pageStyles.stack} role="group">
-      {rows.length === 0 ? null : <p>{formatCount(rows.length)} picked</p>}
-      {opened === null && rows.length > 0 ? (
-        <div className={pageStyles.actions}>
-          {changes.map((next) => (
+    <SelectionBar title={`${formatCount(rows.length)} picked`}>
+      <div aria-label="Change the picked items" className={pageStyles.stack} role="group">
+        {opened === null && rows.length > 0 ? (
+          <div className={pageStyles.actions}>
+            {changes.map((next) => (
+              <button
+                className={pageStyles.button}
+                disabled={isCatchingUp}
+                key={next}
+                onClick={() => {
+                  setEnded(null);
+                  setForgotten(0);
+                  setTarget({ topic: '', subject: pickSubject(rows) });
+                  setOpened({ change: next, picked: collectPicked(props.rows) });
+                }}
+                type="button"
+              >
+                {labels[next]}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {opened === null ? null : (
+          <div className={pageStyles.confirmation}>
+            {opened.change === 'forget' && change.isPending ? (
+              <ForgettingLine forgotten={forgotten} left={rows.length - forgotten} />
+            ) : (
+              <span>{describeChange(opened.change, picked)}</span>
+            )}
+            {opened.change === 'move' ? (
+              <MemoryTargetFields onChange={setTarget} target={target} />
+            ) : null}
+            {tooMany === null ? null : <span role="alert">{tooMany}</span>}
             <button
-              className={pageStyles.button}
-              disabled={isCatchingUp}
-              key={next}
+              disabled={isCatchingUp || change.isPending || isTargetMissing || tooMany !== null}
               onClick={() => {
-                setEnded(null);
-                setForgotten(0);
-                setTarget({ topic: '', subject: pickSubject(rows) });
-                setOpened({ change: next, picked: collectPicked(props.rows) });
+                change.mutate(opened.change);
               }}
               type="button"
             >
-              {labels[next]}
+              {describeButton(opened.change)}
             </button>
-          ))}
-        </div>
-      ) : null}
-      {opened === null ? null : (
-        <div className={pageStyles.confirmation}>
-          {opened.change === 'forget' && change.isPending ? (
-            <ForgettingLine forgotten={forgotten} left={rows.length - forgotten} />
-          ) : (
-            <span>{describeChange(opened.change, picked)}</span>
-          )}
-          {opened.change === 'move' ? (
-            <MemoryTargetFields onChange={setTarget} target={target} />
-          ) : null}
-          {tooMany === null ? null : <span role="alert">{tooMany}</span>}
-          <button
-            disabled={isCatchingUp || change.isPending || isTargetMissing || tooMany !== null}
-            onClick={() => {
-              change.mutate(opened.change);
-            }}
-            type="button"
-          >
-            {describeButton(opened.change)}
-          </button>
-          <button
-            disabled={change.isPending}
-            onClick={() => {
-              setOpened(null);
-            }}
-            type="button"
-          >
-            Keep them as they are
-          </button>
-        </div>
-      )}
-      {[move, retire, restore, mark, forget].map((press) => (
-        <PressWait key={press.name} press={press} />
-      ))}
-      {change.isError ? (
-        <p role="alert">{describePressError('Nothing changed.', change.error)}</p>
-      ) : null}
-      {ended === null || ended.failed.length === 0 ? null : (
-        <div role="alert">
-          <p>{describeLeft(ended)}</p>
-          <ul>
-            {ended.failed.map((one) => (
-              <li key={one.row.itemID}>
-                {one.row.shortID}
-                {one.error === null ? null : `: ${describeRequestError(one.error)}`}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+            <button
+              disabled={change.isPending}
+              onClick={() => {
+                setOpened(null);
+              }}
+              type="button"
+            >
+              Keep them as they are
+            </button>
+          </div>
+        )}
+        {[move, retire, restore, mark, forget].map((press) => (
+          <PressWait key={press.name} press={press} />
+        ))}
+        {change.isError ? (
+          <p role="alert">{describePressError('Nothing changed.', change.error)}</p>
+        ) : null}
+        {ended === null || ended.failed.length === 0 ? null : (
+          <div role="alert">
+            <p>{describeLeft(ended)}</p>
+            <ul>
+              {ended.failed.map((one) => (
+                <li key={one.row.itemID}>
+                  {one.row.shortID}
+                  {one.error === null ? null : `: ${describeRequestError(one.error)}`}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </SelectionBar>
   );
 }
 

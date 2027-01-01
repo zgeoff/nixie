@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { use, useEffect, useRef } from 'react';
 import { css } from '../../../styled-system/css';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
+import { ReplySummary } from '../../../system/design/reply-summary/reply-summary.tsx';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { formatToolsLine } from '../turns/format-tools-line.ts';
 import { InspectionContext } from './inspection-context.ts';
@@ -9,17 +10,6 @@ import { InspectionContext } from './inspection-context.ts';
 interface InspectReplyButtonProps {
   readonly messageID: string;
 }
-
-const blocks = css({
-  alignItems: 'flex-end',
-  borderBottomColor: 'borderStrong',
-  borderBottomWidth: '1px',
-  display: 'flex',
-  flexShrink: '0',
-  gap: '2px',
-  paddingBottom: '1px',
-  '& > span': { borderRadius: '4px', width: '10px' },
-});
 
 export function InspectReplyButton(props: InspectReplyButtonProps): ReactNode {
   const messageID = props.messageID;
@@ -50,37 +40,29 @@ export function InspectReplyButton(props: InspectReplyButtonProps): ReactNode {
         }}
         onClose={inspection.closeReply}
       >
-        <span className={blocks} aria-hidden="true">
-          {shown.length > 0 ? (
-            <span className={css({ backgroundColor: 'yellow', height: '14px' })} />
-          ) : null}
-          {reply.tools.slice(0, 5).map((tool, index) => (
-            <span
-              key={index}
-              className={css({
-                backgroundColor: tool.outcome === 'done' ? 'sky' : 'pink',
-                height: '10px',
-              })}
-            />
-          ))}
-          <span className={css({ backgroundColor: 'sky', height: '7px' })} />
-        </span>
-        {label}
+        <ReplySummary
+          items={[
+            ...shown.map(() => 'context' as const),
+            ...reply.tools.map((tool) =>
+              tool.outcome === 'done' ? ('action' as const) : ('failed' as const),
+            ),
+          ]}
+          words={label === '' ? 'How this reply was made' : label}
+        />
       </ReplyButton>
     );
   }
 
   return inspection?.isOn === true ? (
-    <button
+    <Pressable
+      label="Inspect model input"
+      size="small"
+      kind="plain"
       aria-pressed={inspection.selectedMessageID === messageID}
-      className={pageStyles.button}
       onClick={() => {
         inspection.selectReply(messageID);
       }}
-      type="button"
-    >
-      Inspect model input
-    </button>
+    />
   ) : null;
 }
 
@@ -96,12 +78,12 @@ const peekDelayMs = 400;
 
 const button = css({
   alignItems: 'center',
-  color: 'textMuted',
+  color: 'text.muted',
+  cursor: 'pointer',
   display: 'inline-flex',
-  fontSize: 'sm',
-  gap: '2',
-  marginTop: '1',
-  minHeight: '9',
+  minHeight: '32px',
+  minWidth: '0',
+  maxWidth: 'full',
   textAlign: 'start',
   userSelect: 'none',
   _expanded: { color: 'text', textDecoration: 'underline', textUnderlineOffset: '4px' },

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { css } from '../../../styled-system/css';
@@ -11,6 +11,7 @@ import { useUnsentMessages } from '../../../system/unsent/use-unsent-messages.ts
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { Composer } from '../composer/composer.tsx';
 import { buildThreadPath } from './build-thread-path.ts';
+import { ThreadsLink } from './threads-link.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 
@@ -63,9 +64,7 @@ export function NewThreadPage(): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <Link className={pageStyles.link} to="/threads">
-        Threads
-      </Link>
+      <ThreadsLink />
       <h1 className={pageStyles.heading}>New thread</h1>
       <div className={choices}>
         <label className={pageStyles.check}>

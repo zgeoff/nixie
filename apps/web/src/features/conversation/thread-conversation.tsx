@@ -6,6 +6,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { readAgain } from '../../system/act/read-again.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
+import { Ground } from '../../system/design/ground/ground.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
@@ -66,15 +67,18 @@ const switchRow = css({
 });
 
 const composerBar = css({
+  maxWidth: '720px',
+  marginInline: 'auto',
+  width: 'full',
   paddingBlock: { base: '3', md: '5' },
-  '& > form': { marginInline: 'auto', maxWidth: '3xl', paddingInline: '4', width: 'full' },
+  '& > form': { marginInline: 'auto', maxWidth: '696px', paddingInline: '4', width: 'full' },
 });
 
 const notice = css({
   color: 'textMuted',
   fontSize: 'sm',
   marginInline: 'auto',
-  maxWidth: '3xl',
+  maxWidth: '696px',
   paddingBlock: '2',
   paddingInline: '4',
   width: 'full',
@@ -504,6 +508,9 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           }}
           onInterrupt={hasTurn && !isGroup ? interrupt.interrupt : undefined}
         />
+        <div className={css({ marginTop: '-1px' })}>
+          <Ground />
+        </div>
       </div>
     </main>
   );

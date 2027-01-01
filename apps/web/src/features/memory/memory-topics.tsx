@@ -1,9 +1,9 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { TopicList } from '../../system/design/topic-list/topic-list.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -11,28 +11,6 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { useMemoryReadGate } from './use-memory-read-gate.ts';
 
 const firstPage: string | null = null;
-
-const topicList = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '2',
-  listStyleType: 'none',
-  '& li': {
-    backgroundColor: 'surface',
-    borderRadius: 'xl',
-    paddingBlock: '2',
-    paddingInline: '3',
-    position: 'relative',
-    maxWidth: 'full',
-    _hover: { backgroundColor: 'slip' },
-  },
-});
-
-const topicLink = css({
-  fontFamily: 'name',
-  fontWeight: 'semibold',
-  _after: { content: '""', position: 'absolute', inset: '0' },
-});
 
 export interface MemoryTopicsProps {
   readonly whose: string | undefined;
@@ -72,11 +50,12 @@ export function MemoryTopics(props: MemoryTopicsProps): ReactNode {
       {pages.isSuccess && topics.length === 0 ? (
         <p className={pageStyles.muted}>nixie remembers nothing about you yet.</p>
       ) : null}
-      <ul className={topicList}>
-        {topics.map((topic) => (
-          <li key={`${topic.subject}/${topic.topic}`}>
+      <TopicList
+        topics={topics.map((topic) => ({
+          id: `${topic.subject}/${topic.topic}`,
+          count: topic.subject === 'shared' ? `${topic.count} · about you both` : topic.count,
+          link: (
             <Link
-              className={topicLink}
               search={{
                 topic: topic.topic,
                 subject: topic.subject,
@@ -85,14 +64,10 @@ export function MemoryTopics(props: MemoryTopicsProps): ReactNode {
               to="/memory"
             >
               {topic.topic}
-            </Link>{' '}
-            <span className={pageStyles.muted}>
-              {topic.count}
-              {topic.subject === 'shared' ? ' · about you both' : ''}
-            </span>
-          </li>
-        ))}
-      </ul>
+            </Link>
+          ),
+        }))}
+      />
       {pages.hasNextPage ? (
         <button
           className={pageStyles.button}

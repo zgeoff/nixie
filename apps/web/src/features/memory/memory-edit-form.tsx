@@ -6,6 +6,7 @@ import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -26,7 +27,7 @@ const field = css({
   display: 'grid',
   fontSize: 'sm',
   gap: '1',
-  '& input, & textarea': {
+  '& input, & textarea:not([data-words])': {
     backgroundColor: 'surface',
     borderColor: 'borderStrong',
     borderWidth: '1px',
@@ -34,6 +35,50 @@ const field = css({
     padding: '2',
     width: 'full',
   },
+});
+
+const fieldStyles = css({
+  _focusVisible: { outline: '2px solid {colors.border.focus}', outlineOffset: '3px' },
+  _phone: { paddingBlock: '13px', paddingInline: '13px', textStyle: 'panelFieldPhone' },
+  backgroundColor: 'transparent',
+  borderColor: 'border.slip',
+  borderRadius: 'panelField',
+  borderStyle: 'solid',
+  borderWidth: 'thin',
+  boxShadow: 'inset 0 0 0 0.75px {colors.border.slip}',
+  color: 'text',
+  display: 'block',
+  fieldSizing: 'content',
+  overflowWrap: 'anywhere',
+  paddingBlock: '13.5px',
+  paddingInline: '17px',
+  resize: 'vertical',
+  textStyle: 'panelField',
+  width: 'full',
+});
+
+// the old words slide in under the new ones, and what is below moves with them
+const oldStyles = css({
+  '&[data-changed=true]': { gridTemplateRows: '1fr' },
+  display: 'grid',
+  gridTemplateRows: '0fr',
+  _calm: { transitionDuration: '0ms' },
+  transitionDuration: 'open',
+  transitionProperty: 'grid-template-rows',
+  transitionTimingFunction: 'open',
+});
+
+const oldInsideStyles = css({ overflow: 'hidden' });
+
+const oldWordsStyles = css({
+  _phone: { fontSize: '15.5px', lineHeight: '22px', paddingInline: '14px' },
+  color: 'text.muted',
+  display: 'block',
+  paddingInline: '18px',
+  paddingTop: '12px',
+  textDecorationLine: 'line-through',
+  textDecorationThickness: '2px',
+  textStyle: 'menuItem',
 });
 
 // The item's own words and labels, to type over.
@@ -98,6 +143,8 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
       <label className={field}>
         What nixie remembers
         <textarea
+          className={fieldStyles}
+          data-words
           onChange={(event) => {
             setDraft({ ...draft, text: event.target.value });
           }}
@@ -105,6 +152,15 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
           value={draft.text}
         />
       </label>
+      <div
+        className={oldStyles}
+        data-changed={item.text !== draft.text}
+        aria-hidden={item.text === draft.text}
+      >
+        <div className={oldInsideStyles}>
+          <del className={oldWordsStyles}>{item.text === draft.text ? null : item.text}</del>
+        </div>
+      </div>
       <label className={field}>
         In one line
         <input
@@ -151,15 +207,17 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
           </button>
         </p>
       ) : null}
-      <button
-        className={pageStyles.button}
-        disabled={
-          isStale || edit === null || draft.text.trim() === '' || isCatchingUp || save.isPending
-        }
-        type="submit"
-      >
-        Save
-      </button>
+      <div>
+        <Pressable
+          label="Save"
+          kind="sky"
+          size="medium"
+          disabled={
+            isStale || edit === null || draft.text.trim() === '' || isCatchingUp || save.isPending
+          }
+          type="submit"
+        />
+      </div>
       <PressWait press={press} />
       {save.isError ? (
         <p role="alert">{describePressError('Your change was not saved.', save.error)}</p>

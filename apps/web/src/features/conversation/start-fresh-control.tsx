@@ -5,6 +5,7 @@ import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import type { Message } from './types.ts';
 import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
@@ -39,17 +40,6 @@ const row = css({
   },
 });
 
-const button = css({
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
-  cursor: 'pointer',
-  flexShrink: '0',
-  paddingBlock: '1',
-  paddingInline: '3',
-  _disabled: { cursor: 'default', opacity: 0.5 },
-});
-
 // Starts the conversation fresh, from a row of its own above the messages. After a press that went
 // through, the button stays off until the page shows a newer message, even when the read that should
 // bring the line fails, so a second press can't leave another line.
@@ -71,18 +61,17 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
     <div className={row}>
       <p>
         {props.children}
-        <button
-          className={button}
+        <Pressable
+          label="Start fresh"
+          kind="plain"
+          size="small"
           disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.hasTurn}
           onClick={() => {
             setPressedBelowID(newest?.messageID);
 
             start.mutate();
           }}
-          type="button"
-        >
-          Start fresh
-        </button>
+        />
         {start.isError ? (
           <span role="status">
             {describePressError('The fresh start did not go through.', start.error)}

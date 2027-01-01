@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { WhoseFilter } from '../../system/owners/whose-filter.tsx';
@@ -37,7 +38,7 @@ const filters = css({
   paddingBlock: '2',
   position: 'sticky',
   top: '0',
-  zIndex: '1',
+  zIndex: '3',
   '& form': { flex: '1 1 17rem', minWidth: '0' },
   '& label': { maxWidth: '100%' },
   '& select': { minWidth: '0' },
@@ -109,7 +110,7 @@ function MemorySearchForm(props: MemorySearchFormProps): ReactNode {
   return (
     <form
       aria-label="Search memory"
-      className={pageStyles.form}
+      className={css({ display: 'flex', gap: '12px', alignItems: 'center' })}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -120,17 +121,13 @@ function MemorySearchForm(props: MemorySearchFormProps): ReactNode {
       }}
       role="search"
     >
-      <input
-        aria-label="Words"
-        onChange={(event) => {
-          setQuery(event.target.value);
-        }}
+      <SearchField
+        label="Words"
         placeholder="Search active memories"
-        value={query}
+        onSearch={setQuery}
+        words={query}
+        submitLabel="Search"
       />
-      <button className={pageStyles.button} type="submit">
-        Search
-      </button>
     </form>
   );
 }

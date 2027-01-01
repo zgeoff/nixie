@@ -2,15 +2,15 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { SearchField } from '../design/search-field/search-field.tsx';
+import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildNavigation } from './build-navigation.ts';
 import { pageStyles } from './page-styles.ts';
 
 const group = css({
-  backgroundColor: 'surface',
-  borderRadius: '2xl',
+  paddingBlock: '1',
   paddingInline: '4',
-  marginTop: '2',
 });
 
 const link = css({
@@ -21,16 +21,6 @@ const link = css({
   borderColor: 'border',
   '&:not(:last-child)': { borderBottomWidth: '1px' },
   _hover: { color: 'link' },
-});
-
-const search = css({
-  backgroundColor: 'surface',
-  color: 'text',
-  paddingInline: '4',
-  height: '12',
-  borderRadius: '2xl',
-  width: 'full',
-  _placeholder: { color: 'textMuted' },
 });
 
 export function TinkerPage(): ReactNode {
@@ -50,39 +40,53 @@ export function TinkerPage(): ReactNode {
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Tinker</h1>
-      <input
-        type="search"
-        className={search}
-        aria-label="Find a setting or service"
-        placeholder="Find a setting or service"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.currentTarget.value);
-        }}
-      />
+      <SearchField label="Find a setting or service" words={query} onSearch={setQuery} />
       {groups.length === 0 ? <p role="status">No settings match your search.</p> : null}
-      {groups.map(([name, entries]) => (
-        <section key={name}>
-          <h2
-            className={css({
-              fontFamily: 'name',
-              color: 'textMuted',
-              fontSize: 'md',
-              marginTop: '2',
-            })}
-          >
-            {name}
-          </h2>
-          <div className={group}>
-            {entries?.map((entry) => (
-              <Link key={entry.to} className={link} to={entry.to}>
-                {entry.label}
-                <span aria-hidden="true">›</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      ))}
+      <div
+        className={css({
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,18rem),1fr))',
+          gap: '6',
+          paddingInlineEnd: 'slipX',
+          paddingBottom: 'slipY',
+        })}
+      >
+        {groups.map(([name, entries]) => (
+          <section key={name}>
+            <h2
+              className={css({
+                textStyle: 'panelTitle',
+                paddingInlineStart: '2',
+                marginBlock: '2',
+              })}
+            >
+              {name}
+            </h2>
+            <SlippedCard variant="panel">
+              <div className={group}>
+                {entries?.map((entry) => (
+                  <Link key={entry.to} className={link} to={entry.to}>
+                    {entry.label}
+                    <svg
+                      aria-hidden="true"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m6 4 4 4-4 4" />
+                    </svg>
+                  </Link>
+                ))}
+              </div>
+            </SlippedCard>
+          </section>
+        ))}
+      </div>
     </main>
   );
 }

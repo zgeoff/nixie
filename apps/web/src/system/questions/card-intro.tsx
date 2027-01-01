@@ -26,7 +26,7 @@ export interface CardIntroProps {
   readonly isWaiting: boolean;
 }
 
-const meta = css({ color: 'textMuted', fontSize: 'sm' });
+const meta = css({ color: 'text.muted', textStyle: 'reason' });
 
 const mark = css({
   borderColor: 'borderStrong',

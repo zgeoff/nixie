@@ -9,7 +9,9 @@ import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
 import type { ThreadID } from '../types.ts';
 import { buildThreadPath } from './build-thread-path.ts';
+import { NewThreadLink } from './new-thread-link.tsx';
 import { ThreadPin } from './thread-pin.tsx';
+import { ThreadSearch } from './thread-search.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadList } from './use-thread-list.ts';
 import { useThreadPins } from './use-thread-pins.ts';
@@ -26,49 +28,14 @@ const sidebar = css({
 });
 
 const title = css({
-  color: 'textMuted',
-  fontFamily: 'name',
-  fontSize: 'sm',
-  fontWeight: 'semibold',
+  color: 'text.muted',
+  textStyle: 'menuGroup',
   paddingInline: '3',
   marginTop: '5',
   marginBottom: '2',
 });
 
-const toolbar = css({ display: 'flex', alignItems: 'center', gap: '2' });
-
-const search = css({
-  display: 'flex',
-  alignItems: 'center',
-  backgroundColor: 'surface',
-  borderRadius: '2xl',
-  flex: '1',
-  minWidth: '0',
-  _focusWithin: { outline: '2px solid {colors.link}', outlineOffset: '2px' },
-  '& input': {
-    background: 'transparent',
-    borderWidth: '0',
-    _focusVisible: { outline: 'none' },
-    minWidth: '0',
-    width: 'full',
-    paddingBlock: '2',
-    paddingRight: '2',
-  },
-});
-
-const icon = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  cursor: 'pointer',
-  borderRadius: '2xl',
-  color: 'textMuted',
-  width: '11',
-  minHeight: '11',
-  backgroundColor: 'surface',
-  flexShrink: '0',
-  _hover: { color: 'text', backgroundColor: 'raised' },
-});
+const toolbar = css({ display: 'flex', alignItems: 'center', gap: '2', padding: '6px' });
 
 const link = css({
   display: 'flex',
@@ -81,8 +48,9 @@ const link = css({
   minHeight: '11',
   minWidth: '0',
   flex: '1',
-  _currentPage: { fontFamily: 'name', fontWeight: 'semibold', backgroundColor: 'slip' },
-  _hover: { backgroundColor: 'surface' },
+  textStyle: 'listWords',
+  _currentPage: { textStyle: 'menuPlace', backgroundColor: 'bg.slip' },
+  _hover: { backgroundColor: 'bg.slip' },
 });
 
 const scroll = css({ flex: '1', overflowY: 'auto', minHeight: '12', scrollbarWidth: 'thin' });
@@ -94,7 +62,6 @@ export function ThreadSidebar(): ReactNode {
   const hasConversation = modules.some((module) => module.name === 'conversation');
   const hasSchedules = modules.some((module) => module.name === SCHEDULED_THREADS_MODULE);
   const original = useThreadAgents().agents?.find((agent) => agent.isOriginal);
-  const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
   const list = useThreadList(query, 'recent');
   const threads = list.threads;
@@ -111,59 +78,13 @@ export function ThreadSidebar(): ReactNode {
   return (
     <div className={sidebar}>
       <div className={toolbar}>
-        <form
-          aria-label="Find a thread"
-          role="search"
-          className={search}
-          onSubmit={(event) => {
-            event.preventDefault();
-
-            setQuery(draft.trim());
-          }}
-        >
-          <button className={icon} aria-label="Search threads" type="submit">
-            <svg
-              aria-hidden="true"
-              width="19"
-              height="19"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              fill="none"
-              strokeLinecap="round"
-            >
-              <circle cx="10" cy="10" r="7" />
-              <path d="M15 15l6 6" />
-            </svg>
-          </button>
-          <input
-            aria-label="Find a thread"
-            placeholder="Search"
-            type="search"
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.currentTarget.value);
-
-              if (event.currentTarget.value === '') {
-                setQuery('');
-              }
-            }}
-          />
-        </form>
-        <Link className={icon} to="/threads/new" aria-label="Start a new thread" title="New thread">
-          <svg
-            aria-hidden="true"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            fill="none"
-            strokeLinecap="round"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </Link>
+        <ThreadSearch
+          label="Find a thread"
+          placeholder="Search"
+          submitLabel="Search threads"
+          onSearch={setQuery}
+        />
+        <NewThreadLink compact />
       </div>
       {pins.error === null ? null : <p role="alert">{pins.error}</p>}
       <div className={scroll}>

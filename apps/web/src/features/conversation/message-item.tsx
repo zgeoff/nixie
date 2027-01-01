@@ -5,6 +5,8 @@ import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
+import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
+import { Reply } from '../../system/design/reply/reply.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -35,41 +37,24 @@ const speaker = css({
 });
 
 const reply = css({
-  fontSize: { base: 'md', md: 'lg' },
-  lineHeight: '1.6',
+  textStyle: 'reply',
+  _phone: { textStyle: 'replyPhone' },
   minWidth: '0',
   overflowWrap: 'anywhere',
 });
 
 const yours = css({
   alignSelf: 'flex-end',
-  marginBlockStart: '1',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-end',
+  '@media (hover: hover) and (pointer: fine)': {
+    '& > button': { marginBottom: '-18px' },
+  },
   marginInlineStart: 'auto',
   maxWidth: '90%',
   minWidth: '0',
   overflowWrap: 'anywhere',
-  '& > button': { marginInlineStart: 'auto' },
-});
-
-const bubble = css({
-  backgroundColor: 'slip',
-  borderRadius: '20px',
-  display: 'block',
-  fontSize: { base: 'md', md: '17px' },
-  lineHeight: '1.5',
-  paddingBlock: '3',
-  paddingInline: '4',
-  position: 'relative',
-  whiteSpace: 'pre-wrap',
-  _before: {
-    borderColor: 'borderStrong',
-    borderRadius: 'inherit',
-    borderWidth: '1px',
-    content: '""',
-    inset: '-4px 4px 4px -4px',
-    pointerEvents: 'none',
-    position: 'absolute',
-  },
 });
 
 const muted = css({ color: 'textMuted' });
@@ -138,25 +123,51 @@ export function MessageItem(props: MessageItemProps): ReactNode {
           // Words that the model didn't write show as they came, so a code keeps its stars and a link
           // shows its address.
           const words =
-            isModels && !isCaption ? (
-              <ReplyText text={text} />
+            isYours && text !== '' ? (
+              <MessageBubble>{text}</MessageBubble>
             ) : (
-              <span className={isYours && text !== '' ? bubble : plainText}>{text}</span>
+              <span className={plainText}>{text}</span>
             );
+
+          const forget = (
+            <MessageForgetControl
+              messageID={present.messageID}
+              noun={isModels ? 'reply' : 'message'}
+              onForgotten={() => {
+                setForgotten(true);
+
+                props.onForgotten(present.messageID);
+              }}
+            />
+          );
 
           return (
             <>
-              {isCaption ? null : words}
-              {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
-              <MessageForgetControl
-                messageID={present.messageID}
-                noun={isModels ? 'reply' : 'message'}
-                onForgotten={() => {
-                  setForgotten(true);
-
-                  props.onForgotten(present.messageID);
-                }}
-              />
+              {isModels && !isCaption ? (
+                <Reply
+                  summary={
+                    <div
+                      className={css({
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '2',
+                      })}
+                    >
+                      <InspectReplyButton messageID={present.messageID} />
+                      {forget}
+                    </div>
+                  }
+                >
+                  <ReplyText text={text} />
+                </Reply>
+              ) : (
+                <>
+                  {isCaption ? null : words}
+                  {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
+                  {forget}
+                </>
+              )}
               {(present.files ?? []).length === 0 ? null : (
                 <div
                   className={css({

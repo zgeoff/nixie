@@ -4,8 +4,15 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { focusRingStyles } from '../../system/design/focus-ring/focus-ring-styles.ts';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
+import { ListRow } from '../../system/design/list-row/list-row.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
@@ -34,10 +41,20 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Notebook</h1>
-      <Link className={pageStyles.link} to="/notebook/check">
-        Check
-      </Link>
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '3',
+        })}
+      >
+        <h1 className={pageStyles.heading}>Notebook</h1>
+        <Link className={pageStyles.link} to="/notebook/check">
+          Check
+        </Link>
+      </div>
       <NotebookSearchForm
         onSearch={(next) => {
           props.onSearch({
@@ -62,10 +79,7 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
             label="Notes"
             read={{ ...read, input: { ...read.input, isPrivate: false } }}
           />
-          <section aria-labelledby="assistant-notes-heading">
-            <h2 className={pageStyles.subheading} id="assistant-notes-heading">
-              {OWN_NOTES_LABEL}
-            </h2>
+          <section aria-label={OWN_NOTES_LABEL} className={pageStyles.stack}>
             <NotesResults
               empty={
                 search.whose === undefined
@@ -88,6 +102,27 @@ interface NotebookSearchFormProps {
   readonly search: NotebookSearch;
   readonly onSearch: (search: NotebookSearch) => void;
 }
+
+const filters = css({
+  alignItems: 'center',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '4',
+  '& > div': { flex: '1 1 17rem', minWidth: '0' },
+  '& > input': {
+    backgroundColor: 'canvas',
+    borderColor: 'border.slip',
+    borderRadius: 'round',
+    borderWidth: 'thin',
+    boxShadow: 'inset 0 0 0 0.75px {colors.border.slip}',
+    flex: '1 1 13rem',
+    height: '52px',
+    minWidth: '0',
+    paddingInline: '19px',
+    textStyle: 'field',
+    _phone: { height: '48px', paddingInline: '15px', textStyle: 'fieldPhone' },
+  },
+});
 
 function NotebookSearchForm(props: NotebookSearchFormProps): ReactNode {
   const [query, setQuery] = useState(props.search.query ?? '');
@@ -113,7 +148,7 @@ function NotebookSearchForm(props: NotebookSearchFormProps): ReactNode {
   return (
     <form
       aria-label="Search notes"
-      className={pageStyles.form}
+      className={filters}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -121,13 +156,11 @@ function NotebookSearchForm(props: NotebookSearchFormProps): ReactNode {
       }}
       role="search"
     >
-      <input
-        aria-label="Words"
-        onChange={(event) => {
-          setQuery(event.target.value);
-        }}
+      <SearchField
+        label="Words"
+        onSearch={setQuery}
         placeholder="Words, or what the note is about"
-        value={query}
+        words={query}
       />
       <input
         aria-label="Tags"
@@ -137,17 +170,9 @@ function NotebookSearchForm(props: NotebookSearchFormProps): ReactNode {
         placeholder="Tags, split by commas"
         value={tags}
       />
-      <button className={pageStyles.button} type="submit">
-        Search
-      </button>
+      <Pressable kind="sky" label="Search" size="medium" type="submit" />
       <label className={pageStyles.check}>
-        <input
-          checked={showsRetired}
-          onChange={(event) => {
-            openSearch(event.target.checked);
-          }}
-          type="checkbox"
-        />
+        <TickBox isTicked={showsRetired} label="Show retired" onTick={openSearch} />
         Show retired
       </label>
       {problem === null ? null : <p role="alert">{problem}</p>}
@@ -177,22 +202,23 @@ function NotesResults(props: NotesResultsProps): ReactNode {
 
   const pages = notes.data?.pages ?? [];
   const listed = pages.flatMap((page) => page.notes);
+  const count = notes.isSuccess ? `${String(listed.length)}${notes.hasNextPage ? '+' : ''}` : null;
 
   return (
     <>
+      <ListHeading title={props.label} detail={count} />
       {notes.isPending ? <p className={pageStyles.muted}>Loading notes…</p> : null}
       {notes.isError ? (
         <p role="alert">
           The notes did not load. {describeRequestError(notes.error)}{' '}
-          <button
-            className={pageStyles.button}
+          <Pressable
+            kind="plain"
+            label="Load them again"
             onClick={() => {
               void notes.refetch();
             }}
-            type="button"
-          >
-            Load them again
-          </button>
+            size="small"
+          />
         </p>
       ) : null}
       <SearchReach reach={pages[0]?.reach ?? 'whole'} />
@@ -205,16 +231,15 @@ function NotesResults(props: NotesResultsProps): ReactNode {
         ))}
       </ul>
       {notes.hasNextPage ? (
-        <button
-          className={pageStyles.button}
+        <Pressable
           disabled={notes.isFetchingNextPage}
+          kind="plain"
+          label={notes.isFetchingNextPage ? 'Loading…' : 'Load more'}
           onClick={() => {
             void notes.fetchNextPage();
           }}
-          type="button"
-        >
-          {notes.isFetchingNextPage ? 'Loading…' : 'Load more'}
-        </button>
+          size="medium"
+        />
       ) : null}
     </>
   );
@@ -297,9 +322,16 @@ function NoteRow(props: NoteRowProps): ReactNode {
   const passage = 'match' in note ? note.match : null;
 
   return (
-    <li className={pageStyles.row}>
-      <Link className={pageStyles.link} params={{ noteID: note.noteID }} to="/notebook/$noteID">
-        {note.title}
+    <li
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: '1',
+        paddingBottom: '3',
+      })}
+    >
+      <Link className={focusRingStyles} params={{ noteID: note.noteID }} to="/notebook/$noteID">
+        <ListRow label={note.title} />
       </Link>
       {passage === null ? null : <span>{passage}</span>}
       <span className={pageStyles.muted}>

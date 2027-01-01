@@ -22,7 +22,7 @@ function setupTest() {
     signOut,
     stub,
     user: userEvent.setup(),
-    render: () =>
+    render: (grouped = false) =>
       renderWithRouter(
         <LiveProvider onRefused={() => {}}>
           <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
@@ -32,7 +32,13 @@ function setupTest() {
           </UnsentProvider>
         </LiveProvider>,
         {
-          modules: [{ name: 'calls', describeLock: () => Promise.resolve('Your call ends.') }],
+          modules: [
+            {
+              ...(grouped ? { area: 'Yap' as const, nav: [{ to: '/', label: 'Home' }] } : {}),
+              name: 'calls',
+              describeLock: () => Promise.resolve('Your call ends.'),
+            },
+          ],
           nixie: {
             ...stub.nixie,
             client: { ...stub.nixie.client, follow: buildLiveStreams().clientFollow },
@@ -117,4 +123,22 @@ test('it still says the menu is open after you keep the browser unlocked', async
   });
 
   expect(menu).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('it keeps session controls separate from the grouped navigation', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render(true);
+
+  const controls = await rendered.findByRole('button', { name: 'Session controls' });
+
+  await ctx.user.click(controls);
+
+  const session = within(rendered.getByRole('dialog', { name: 'Session controls' }));
+
+  expect({
+    menu: rendered.queryByRole('button', { name: 'Menu' }),
+    destinations: session.queryAllByRole('link').length,
+    theme: session.getByRole('combobox', { name: 'Theme' }).tagName,
+    signOut: session.getByRole('button', { name: 'Sign out' }).tagName,
+  }).toStrictEqual({ menu: null, destinations: 0, theme: 'SELECT', signOut: 'BUTTON' });
 });

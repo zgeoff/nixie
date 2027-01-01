@@ -6,6 +6,7 @@ import { buildOperationQuery } from '../../../system/act/build-operation-query.t
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
@@ -116,22 +117,20 @@ export function RemoveThreadAgent(props: RemoveThreadAgentProps): ReactNode {
         <p role="status">Pending work changed. Review it before removing {props.name}.</p>
       ) : null}
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="pink"
+          size="medium"
+          label={`Remove ${props.name}`}
           disabled={preview.isError || preview.data === undefined || isChecking || remove.isPending}
           onClick={() => void confirm()}
-          type="button"
-        >
-          Remove {props.name}
-        </button>
-        <button
-          className={pageStyles.button}
+        />
+        <Pressable
+          kind="plain"
+          size="medium"
+          label={`Keep ${props.name}`}
           disabled={isChecking || remove.isPending}
           onClick={props.onClose}
-          type="button"
-        >
-          Keep {props.name}
-        </button>
+        />
       </div>
       {remove.isError ? (
         <p role="alert">{describePressError('The agent was not removed.', remove.error)}</p>

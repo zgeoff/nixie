@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { SlippedName } from '../design/slipped-name/slipped-name.tsx';
 import type { NavArea } from '../modules/types.ts';
 import type { Section } from './build-navigation.ts';
 
@@ -24,7 +25,8 @@ const tabs = css({
   minWidth: '0',
   paddingBottom: { base: 'env(safe-area-inset-bottom)', md: '0' },
   height: { base: 'calc(3.75rem + env(safe-area-inset-bottom))', md: 'full' },
-  gap: { md: '1', lg: '3' },
+  gap: { md: '1', xl: '3' },
+  paddingInlineEnd: '2',
   borderTopWidth: { base: '1px', md: '0' },
   borderColor: 'border',
   overflowX: 'auto',
@@ -35,14 +37,10 @@ const tab = css({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  flexDirection: { base: 'column', md: 'row' },
-  gap: { base: '1', md: '2' },
-  fontSize: { base: 'clamp(0.625rem,3vw,0.8125rem)', md: 'sm', lg: 'md' },
-  paddingInline: { md: '2', lg: '3' },
+  fontFamily: 'name',
+  fontWeight: 'semibold',
+  fontSize: 'clamp(0.625rem,3vw,0.8125rem)',
   color: 'text',
-  borderBottomWidth: '3px',
-  borderColor: 'transparent',
-  '&[data-selected]': { borderColor: 'link', fontWeight: 'semibold', fontFamily: 'name' },
   '& svg': { display: { base: 'block', md: 'none', lg: 'block' } },
   _hover: { color: 'link' },
 });
@@ -64,20 +62,22 @@ export function AreaTabs(props: AreaTabsProps): ReactNode {
           data-selected={props.active === section.label ? true : undefined}
           aria-current={props.active === section.label ? 'location' : undefined}
         >
-          <svg
-            aria-hidden="true"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d={symbols[section.label]} />
-          </svg>
-          {section.label}
+          <SlippedName active={props.active === section.label}>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={symbols[section.label]} />
+            </svg>
+            {section.label}
+          </SlippedName>
         </Link>
       ))}
     </nav>

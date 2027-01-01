@@ -5,13 +5,24 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 
 const field = css({
   backgroundColor: 'surface',
-  borderColor: 'borderStrong',
-  borderWidth: '1px',
-  padding: '2',
+  borderColor: 'border.slip',
+  borderWidth: 'thin',
+  borderRadius: 'panelField',
+  textStyle: 'field',
+  fontSize: '16px',
+  paddingBlock: '11px',
+  paddingInline: '14px',
+  minWidth: '0',
   width: 'full',
 });
 
-const label = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', gap: '1' });
+const label = css({
+  display: 'flex',
+  flexDirection: 'column',
+  textStyle: 'noteStrong',
+  gap: '7px',
+  minWidth: '0',
+});
 
 interface AgentAccessFieldProps {
   readonly instruction: string;

@@ -7,6 +7,7 @@ import { buildOperationKey } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { formatActor } from '../actors/format-actor.ts';
 import { useActors } from '../actors/use-actors.ts';
+import { SearchField } from '../design/search-field/search-field.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -195,21 +196,17 @@ function ActivitySearch(props: ActivitySearchProps): ReactNode {
 
   return (
     <form
-      className={pageStyles.form}
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
         props.onSearch(draft.trim());
       }}
     >
-      <input
-        aria-label="Search activity"
-        placeholder="Search activity"
-        type="search"
-        value={draft}
-        onChange={(event) => {
-          const text = event.currentTarget.value;
-
+      <SearchField
+        label="Search activity"
+        submitLabel="Search"
+        words={draft}
+        onSearch={(text) => {
           setDraft(text);
 
           if (text === '') {
@@ -217,9 +214,6 @@ function ActivitySearch(props: ActivitySearchProps): ReactNode {
           }
         }}
       />
-      <button type="submit" className={pageStyles.button}>
-        Search
-      </button>
     </form>
   );
 }

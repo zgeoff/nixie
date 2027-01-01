@@ -29,6 +29,7 @@ import { threadsModule } from './threads-module.tsx';
 function setupTest(
   onEvent: (event: LiveEvent) => void = () => {},
   modules: readonly WebModule<string>[] = [],
+  threads: WebModule<string> = threadsModule,
 ) {
   const ObserveLiveEvents = () => {
     const feed = useLiveFeed();
@@ -123,7 +124,7 @@ function setupTest(
     </LiveProvider>,
     {
       modules: [
-        threadsModule,
+        threads,
         agentsModule,
         {
           ...modelsModule,
@@ -137,6 +138,22 @@ function setupTest(
 
   return { stub, streams, act, rendered, readInspection, user: userEvent.setup() };
 }
+
+test('it leaves thread navigation to the Yap sidebar when the distribution provides it', async () => {
+  const ctx = setupTest(undefined, [], { ...threadsModule, area: 'Yap' });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  expect(ctx.rendered.queryByRole('link', { name: 'Threads' })).toBeNull();
+});
+
+test('it keeps a link to all threads without grouped navigation', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  expect(ctx.rendered.getByRole('link', { name: 'Threads' }).getAttribute('href')).toBe('/threads');
+});
 
 test('it opens the latest reply by its public ID and lets you see an earlier request', async () => {
   const ctx = setupTest();
