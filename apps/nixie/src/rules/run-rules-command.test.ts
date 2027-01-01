@@ -287,7 +287,7 @@ test('it lists a mandate you approved, ends it, and refuses to end it again', as
 
 test('it runs no action that is not among the few a command may name', async () => {
   const ctx = await setupTest().startNixie();
-  const refused = await ctx.runHostAction('tasks.create');
+  const refused = await ctx.runHostAction('conversation.create-thread');
 
   expect(refused).toBeNull();
 });

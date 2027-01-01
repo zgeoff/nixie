@@ -1,13 +1,6 @@
 import type { ThreadToolUse } from '@heynixie/agent';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
-import type {
-  ActionResult,
-  Actor,
-  JsonObject,
-  Policy,
-  Projection,
-  SubjectRef,
-} from '@heynixie/kernel';
+import type { ActionResult, Actor, Policy, Projection, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
@@ -74,8 +67,8 @@ interface ReadMore {
   readonly reader?: string;
 }
 
-// Moments on the real kernel, threads and search. home is the conversation and plan is a task's
-// thread, both run by the bench. What the agent would read back of a tool use comes from calls.
+// The bench runs both the home conversation and a second thread for planning. The host uses the
+// real kernel, threads and search. The agent reads tool uses from calls.
 export async function startMomentHost(options: MomentHostOptions = {}) {
   const calls: { threadID: string; call: ThreadToolUse }[] = [];
 
@@ -380,29 +373,6 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
 
       return parseFound(found);
     },
-
-    // A notice to the conversation, as an earlier release stored it.
-    seedLegacyNotice: (name: 'forgotten' | 'kept', value: JsonObject) =>
-      current.host.write(current.parts.service.owner, async (tx) => {
-        await tx.append({
-          kind: 'threads.delivered',
-          subject: tx.newSubject('threads.message'),
-          clear: {
-            threadID: 'home',
-            type: `moments.${name}`,
-            sender: 'moments',
-            keyDigest: `legacy-${name}-notice`,
-            from: { kind: 'feature', id: 'moments', actionID: null },
-            wakes: false,
-            wakesAtMs: 0,
-            wakesInRow: 0,
-            actionID: null,
-            isHeld: false,
-            isForUser: false,
-          },
-          payload: { type: `moments.${name}`, value },
-        });
-      }),
 
     // What the feature told the conversation, in words, or null for a message that was forgotten.
     readTold: async () => {

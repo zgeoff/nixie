@@ -9,6 +9,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import type { AssistantTestHostOptions } from '../loop/test-utils/start-assistant-test-host.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
 
 interface RulingRow {
@@ -27,12 +28,11 @@ interface RulingRow {
   readonly alsoReads?: readonly string[];
 }
 
-async function setupTest(replies: readonly ScriptedReply[] = []) {
-  const fake = createFakeCodeRuntime(runFakeLines);
-
-  const testHost = await startAssistantTestHost(replies, {
-    codeRunner: { runtime: fake.runtime, image: 'code-test' },
-  });
+async function setupTest(
+  replies: readonly ScriptedReply[] = [],
+  options: AssistantTestHostOptions = {},
+) {
+  const testHost = await startAssistantTestHost(replies, options);
 
   const nixie = testHost.nixie;
   const cause = [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }];
@@ -113,6 +113,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     ownerWriteSkill: (text: string) =>
       nixie.you.act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] }),
     post: (text: string) => nixie.you.act('conversation.post', { text }),
+    openThread: (message: string) => nixie.you.act('conversation.create-thread', { message }),
     remember: (text: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], { cause })
@@ -171,12 +172,6 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
           },
         },
       }),
-    runCode: (threadID: string, program: string) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['code.run'], {
-          cause: [{ type: 'threads.thread', id: threadID }],
-        })
-        .act('code.run', { language: 'bash', program }),
     readQuestions: (state: 'open' | 'answered') => nixie.you.act('kernel.questions', { state }),
     stop: () => nixie.stop({ graceMs: 0 }),
 
@@ -223,9 +218,9 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
 test.each([
   { ruling: 'allow', cause: 'threads.thread', result: 'done' },
-  { ruling: 'allow', cause: 'tasks.run', result: 'asked' },
+  { ruling: 'allow', cause: 'devices.session', result: 'asked' },
   { ruling: 'deny', cause: 'threads.thread', result: 'denied' },
-  { ruling: 'deny', cause: 'tasks.run', result: 'asked' },
+  { ruling: 'deny', cause: 'devices.session', result: 'asked' },
 ] as const)(
   'it answers $result to the assistant writing a skill from the conversation under your $ruling rule for $cause, once the starter rule that allows skills is retired',
   async (row) => {
@@ -329,18 +324,38 @@ test('it runs a call you approve after you wrote a deny rule for it while it wai
   });
 });
 
-test.each(['conversation', 'tasks/gardenrun1'])(
-  'it runs the code the assistant runs in the %s thread under the starter rule allow-undoable-changes',
-  async (threadID) => {
-    const ctx = await setupTest();
-    const ran = await ctx.runCode(threadID, 'echo sprouted');
+test.each([
+  { place: 'the conversation', start: 'post' },
+  { place: 'another thread', start: 'openThread' },
+] as const)('it lets the assistant run code in $place under the starter rules', async (row) => {
+  const fake = createFakeCodeRuntime(runFakeLines);
 
-    expect(ran).toMatchObject({
-      kind: 'done',
-      value: { kind: 'ran', stdout: { text: 'sprouted\n' } },
-    });
-  },
-);
+  const ctx = await setupTest(
+    [
+      {
+        toolUses: [{ name: 'code_run', input: { language: 'bash', program: 'echo sprouted' } }],
+        stop: 'tool_uses',
+      },
+      { text: 'The seedling is up.' },
+    ],
+    { codeRunner: { runtime: fake.runtime, image: 'code-test' }, isStoreInMemory: true },
+  );
+
+  const started = await ctx[row.start]('Run the seedling check.');
+
+  invariant(started.kind === 'done', `the message ended ${started.kind}`);
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(ctx.requests[1]?.messages.at(-1)).toMatchObject({
+    role: 'result',
+    name: 'code_run',
+    isError: false,
+    text: expect.stringContaining('\nsprouted\n'),
+  });
+});
 
 test('it keeps the words of the rule that held a call, and the card it drew, out of the data files while nixie runs', async () => {
   const ctx = await setupTest();

@@ -26,14 +26,6 @@ const failed = threads.messages.type({
   value: z.object({ text: z.string(), turnID: z.string() }),
 });
 
-// Nothing sends this. Installed stores hold it, from when a forget told the agent.
-const forgotten = threads.messages.type({
-  isForThread: true,
-  pickShownAs: () => 'events',
-  value: z.object({ messageID: field.id('threads.message'), ownerName: z.string() }),
-  formatWords: (shown) => `${shown.ownerName} forgot message ${shown.messageID}`,
-});
-
 // The user pressed Retry after a turn came to nothing. ownerName is their name at the start of a
 // sentence.
 const retried = threads.messages.type({
@@ -64,7 +56,6 @@ const wentQuiet = threads.messages.type({
 export const CHAT_MESSAGE_TYPES = {
   posted,
   failed,
-  forgotten,
   retried,
   startedFresh,
   wentQuiet,

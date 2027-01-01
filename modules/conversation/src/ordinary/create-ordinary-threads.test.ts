@@ -29,7 +29,7 @@ async function setupTest() {
   };
 
   const stopped: Participant[] = [];
-  const policy = { asksOnPost: false };
+  const policy: { askOn: string | null } = { askOn: null };
 
   const retired = new Set<string>();
 
@@ -94,7 +94,7 @@ async function setupTest() {
     actors: [{ id: 'owner', label: 'Owner' }, assistant, guest],
     policy: (_wired, input) =>
       Promise.resolve({
-        kind: policy.asksOnPost && input.operation === 'conversation.post-thread' ? 'ask' : 'allow',
+        kind: policy.askOn === input.operation && input.check.kind === 'new' ? 'ask' : 'allow',
         reason: { text: 'Test policy', credits: [] },
       }),
   });
@@ -124,6 +124,7 @@ async function setupTest() {
       assistant,
       [
         'conversation.post-thread',
+        'conversation.forget',
         'conversation.change-own-model',
         'conversation.add-agent-to-thread',
         'conversation.remove-agent-from-thread',
@@ -278,7 +279,34 @@ test('it reads a native conversation post after forgetting its text and attachme
   expect(items[0]).not.toHaveProperty('fileIDs');
 });
 
-test('it still shows where a forgotten opening message was after its projection is rebuilt', async () => {
+test('it shows the opening words on the card that asks to forget them', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Hang the herbs beside the window.');
+
+  ctx.policy.askOn = 'conversation.forget';
+
+  const asked = await ctx
+    .asAssistant(CONVERSATION_THREAD_ID)
+    .act('conversation.forget', { messageID: opening.messageID });
+
+  const questions = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  expect(asked.kind).toBe('asked');
+
+  expect(pickDoneValue(questions)).toMatchObject([
+    {
+      description: {
+        kind: 'drawn',
+        value: {
+          sentence: 'Forget this message',
+          fields: [{ label: 'Message', value: 'Hang the herbs beside the window.' }],
+        },
+      },
+    },
+  ]);
+});
+
+test('it keeps the place of a forgotten opening and refuses to forget it again after replay', async () => {
   const ctx = await setupTest();
   const opening = await ctx.open('Prune the quince.');
 
@@ -288,9 +316,18 @@ test('it still shows where a forgotten opening message was after its projection 
 
   const before = await ctx.owner.act('conversation.read-thread', query);
   const restarted = await ctx.restartRebuilt();
-  const after = await restarted.host.capability().act('conversation.read-thread', query);
 
-  expect(pickDoneValue(before).messages).toHaveLength(1);
+  const reader = restarted.host.capability();
+
+  const after = await reader.act('conversation.read-thread', query);
+  const again = await reader.act('conversation.forget', { messageID: opening.messageID });
+
+  expect(again).toMatchObject({ kind: 'refused', refusal: { kind: 'already-forgotten' } });
+
+  expect(pickDoneValue(before).messages).toMatchObject([
+    { messageID: opening.messageID, text: null },
+  ]);
+
   expect(pickDoneValue(after)).toStrictEqual(pickDoneValue(before));
 });
 
@@ -623,7 +660,7 @@ test('it previews pending actions and withdraws only the departing membership re
 
   invariant(guest !== null);
 
-  ctx.policy.asksOnPost = true;
+  ctx.policy.askOn = 'conversation.post-thread';
 
   await ctx
     .asGuest(guest)

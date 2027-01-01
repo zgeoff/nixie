@@ -1,9 +1,7 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, Actor, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
-import { threads } from '@heynixie/threads';
 import { MOMENT_TYPE, TOOL_USE_SHORT_ID_PREFIX } from './constants.ts';
-import { MOMENT_MESSAGE_TYPES } from './messages/moment-message-types.ts';
 import { buildChangeState } from './operations/build-change-state.ts';
 import { buildEdit } from './operations/build-edit.ts';
 import { buildFindItems } from './operations/build-find-items.ts';
@@ -40,10 +38,7 @@ export function createMoments(options: MomentOptions) {
       'tool-use': { shortIDPrefix: TOOL_USE_SHORT_ID_PREFIX, forget: 'plain' },
     },
     migrations: [...items.migrations, ...MOMENT_MIGRATIONS],
-    uses: {
-      search: search.use(MOMENT_TEXTS),
-      messages: threads.messages.use(MOMENT_MESSAGE_TYPES),
-    },
+    uses: { search: search.use(MOMENT_TEXTS) },
   });
 
   const parts: MomentParts = {
