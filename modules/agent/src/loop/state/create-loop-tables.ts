@@ -20,4 +20,10 @@ export async function createLoopTables(db: Kysely<unknown>): Promise<void> {
     .on('agent_records')
     .columns(['thread_id', 'seq'])
     .execute();
+
+  await db.schema
+    .createIndex('agent_records_thread_kind')
+    .on('agent_records')
+    .columns(['thread_id', 'kind', 'seq'])
+    .execute();
 }
