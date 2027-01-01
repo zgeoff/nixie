@@ -22,11 +22,12 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - ring: follow the notice to the ringing agent's thread. Look for the caller and time left to
   answer. Press "Answer" or "Decline".
 - transcript: open "Transcript" on the report. Use "Show more" for later lines or "Show earlier
-  words" during the call. For a shortened line, press "Read full line". Use "Forget" to erase one
-  line. Look for the marker in its place after a reload.
-- diagnostics: open "Call diagnostics" in the thread. Press "Mark interruption" during a live call.
-  Check that the count survives a trip to another page in the same tab. "Save call log" downloads
-  timings and volume levels without sound or transcripts.
+  words" during the call. For a shortened line, press "Read full line". Press "Forget" on a line.
+  Press "Forget for good" to confirm. Look for the marker in its place after a reload.
+- diagnostics: open "Call diagnostics" during a live call. Press "Mark interruption". Visit another
+  page in the same tab. Return to the call. Reopen "Call diagnostics" to check that the mark
+  remains. Press "Save call log". Check that the download starts. Can't be driven: the browser
+  reports the download name and URL but can't read the saved file.
 - quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
   is in progress, or the speech key is missing.
