@@ -35,6 +35,7 @@ export function AddCardForm(props: AddCardFormProps): ReactNode {
     >
       <TextField
         label="Card label"
+        hint="Choose a name you’ll recognise without the card number."
         placeholder="Everyday card"
         autoComplete="off"
         name="label"

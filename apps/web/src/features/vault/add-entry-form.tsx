@@ -42,6 +42,7 @@ export function AddEntryForm(props: AddEntryFormProps): ReactNode {
       />
       <TextField
         label="Site, such as https://forum.example.org"
+        hint="Use an HTTPS address. nixie drops the path after the site name."
         placeholder="https://forum.example.org"
         autoComplete="off"
         inputMode="url"

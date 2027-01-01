@@ -825,6 +825,80 @@ test('it keeps the message you read in place on a phone while older ones load ab
   expect(after).toBe(before);
 });
 
+test('it keeps the Vault sections in reach on a phone and lands below the links on a laptop', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  const nav = 'nav[aria-label="Vault sections"]';
+  const issues: string[] = [];
+
+  await page.signIn();
+
+  for (const width of [320, 1024]) {
+    await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 700,
+      deviceScaleFactor: 1,
+      mobile: width === 320,
+    });
+
+    await page.view.navigate(`${served.url}/vault`);
+    await page.waitForSelector(nav);
+    await page.waitForPaint();
+
+    const clipped = await page.view
+      .evaluate(`[...document.querySelectorAll('${nav} a')].filter(link => {
+      const box = link.getBoundingClientRect();
+      const ground = link.closest('nav').lastElementChild.getBoundingClientRect().top;
+      const floats = link.querySelector('svg') && Math.abs(box.bottom - ground) > 1;
+      return box.left < 0 || box.right > innerWidth || box.height < 44 || floats;
+    }).map(link => link.textContent).join(', ')`);
+
+    if (clipped !== '') {
+      issues.push(`${String(width)}px, clipped, short or floating links: ${String(clipped)}`);
+    }
+
+    for (const id of [
+      'vault-add-heading',
+      'vault-add-card-heading',
+      'vault-groups-heading',
+      'locked-secrets-heading',
+      'vault-entries-heading',
+    ]) {
+      const selector = `${nav} a[href="#${id}"]`;
+
+      await page.view.evaluate(
+        `document.querySelector('${selector}').scrollIntoView({block:'center'})`,
+      );
+
+      await page.waitForPaint();
+      await page.view.click(selector);
+      await page.waitForPaint();
+      await page.waitForSelector(`#${id}:focus`);
+      await page.waitForPaint();
+
+      const exposed = await page.view.evaluate(`(() => {
+        const heading = document.activeElement;
+        const box = heading.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x+5,box.y+box.height/2);
+        return heading.contains(hit) && location.hash === '#${id}';
+      })()`);
+
+      if (exposed !== true) {
+        issues.push(`${String(width)}px, hidden heading or wrong location: ${id}`);
+      }
+    }
+  }
+
+  await page.view.navigate(served.url);
+  await page.waitForSelector('textarea');
+  await page.view.navigate(`${served.url}/vault#vault-groups-heading`);
+  await page.waitForSelector('#vault-groups-heading:focus');
+
+  expect(issues).toStrictEqual([]);
+});
+
 test('it shows the password of a locked account after one tap of the passkey that locked it', async () => {
   const ctx = await setupTest();
   const served = await ctx.start(null);
