@@ -221,7 +221,7 @@ export interface CallsOptions {
 
 // A call the user starts names its thread, and its agent when several are there. A ring takes both
 // from the inbox that asks.
-export type CallParentAsk =
+type CallParentAsk =
   | { readonly startedBy: 'you'; readonly threadID: string; readonly agentID?: string }
   | { readonly startedBy: 'nixie'; readonly action: Pick<ActionOrigin, 'cause'> };
 
