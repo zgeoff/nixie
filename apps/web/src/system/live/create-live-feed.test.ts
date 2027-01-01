@@ -1,5 +1,6 @@
-import { expect, mock, onTestFinished, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
@@ -70,20 +71,14 @@ function setupTest(isShownFirst = true) {
         listener();
       }
     },
-    holdOpen: () => {
-      const release = feed.retain();
-
-      onTestFinished(release);
-
-      return release;
-    },
+    holdOpen: () => registerTestCleanup(feed.retain()),
   };
 }
 
 test('it opens one stream while a page retains it, and none after the release', async () => {
   const ctx = setupTest();
-  const release = ctx.feed.retain();
-  const second = ctx.feed.retain();
+  const release = ctx.holdOpen();
+  const second = ctx.holdOpen();
 
   await waitFor(() => {
     expect(ctx.streams.countOpen()).toBe(1);
@@ -172,7 +167,7 @@ test('it sends each event to a subscriber, in the order the stream sent them', a
   const ctx = setupTest();
   const received: LiveEvent[] = [];
 
-  onTestFinished(
+  registerTestCleanup(
     ctx.feed.subscribe((event) => {
       received.push(event);
     }),
@@ -562,7 +557,7 @@ test('it catches up from a hide until the stream has opened, and holds each oper
 
   ctx.invalidate.mockImplementation(() => questions.promise);
 
-  onTestFinished(
+  registerTestCleanup(
     ctx.feed.addReader({
       operation: 'threads.list-waits',
       shouldRead: () => false,
@@ -570,7 +565,7 @@ test('it catches up from a hide until the stream has opened, and holds each oper
     }),
   );
 
-  onTestFinished(
+  registerTestCleanup(
     ctx.feed.subscribeToLateOperations(() => {
       marks.push(ctx.feed.collectLateOperations());
     }),

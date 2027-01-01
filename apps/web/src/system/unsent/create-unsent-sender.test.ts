@@ -1,5 +1,6 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { buildStubDevice } from '../test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
@@ -72,9 +73,7 @@ function setupTest() {
       },
     });
 
-    const close = sender.start();
-
-    onTestFinished(close);
+    const close = registerTestCleanup(sender.start());
 
     return {
       ...sender,

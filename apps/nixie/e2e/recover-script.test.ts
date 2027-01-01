@@ -16,8 +16,8 @@ async function setupTest() {
       name: 'execute',
       input: {
         code: `let count = 0;
-          for (let round = 0; round < 3; round += 1) {
-            const read = await Promise.all(Array.from({ length: 4 }, () => nixie.time.now({})));
+          for (const length of [17, 2, 2]) {
+            const read = await Promise.all(Array.from({ length }, () => nixie.time.now({})));
             count += read.length;
           }
           return 'read ' + count + ' times';`,
@@ -58,8 +58,8 @@ async function setupTest() {
   };
 }
 
-test('it finishes a script killed between reads, keeping one activity record per call', async () => {
-  // the kill comes once nixie has kept the first answers
+test('it finishes queued reads after a kill, keeping one activity record per call', async () => {
+  // Of the first 17 calls, one waits while 16 can run. Kill nixie after it keeps the first answers.
   const faultPoint = 'after-commit:scripts.heard';
 
   const ctx = await setupTest();
@@ -83,7 +83,7 @@ test('it finishes a script killed between reads, keeping one activity record per
 
   expect({ turn, work, told: JSON.stringify(ctx.model.requests.at(-1)) }).toStrictEqual({
     turn: { texts: ['What time is it?', 'It is noon.'], toolUses: ['done'] },
-    work: { reads: 12, scripts: 1, hasSeveralPages: true },
-    told: expect.stringContaining('read 12 times'),
+    work: { reads: 21, scripts: 1, hasSeveralPages: true },
+    told: expect.stringContaining('read 21 times'),
   });
 });

@@ -2,7 +2,10 @@ import { expect, test } from 'bun:test';
 import { resolvePatternSet } from './resolve-pattern-set.ts';
 import type { ValueForm } from './types.ts';
 
-test('it keeps encoded patterns together at 300,000 source characters and splits when one more would exceed it', () => {
+test.each([
+  { length: 300_000, groups: [2] },
+  { length: 300_001, groups: [1, 1] },
+])('it groups encoded patterns with $length source characters', (row) => {
   const encoded = {
     parts: [],
     maxLength: 0,
@@ -12,14 +15,10 @@ test('it keeps encoded patterns together at 300,000 source characters and splits
 
   const forms: ValueForm[] = [
     { ...encoded, pattern: new RegExp('a'.repeat(150_000), 'gu') },
-    { ...encoded, pattern: new RegExp('b'.repeat(150_000), 'gu') },
+    { ...encoded, pattern: new RegExp('b'.repeat(row.length - 150_000), 'gu') },
   ];
 
-  const atLimit = resolvePatternSet(forms).groups.map((group) => group.forms.length);
+  const patterns = resolvePatternSet(forms);
 
-  forms.push({ ...encoded, pattern: /c/gu });
-
-  const aboveLimit = resolvePatternSet(forms).groups.map((group) => group.forms.length);
-
-  expect({ atLimit, aboveLimit }).toStrictEqual({ atLimit: [2], aboveLimit: [2, 1] });
+  expect(patterns.groups.map((group) => group.forms.length)).toStrictEqual([...row.groups]);
 });

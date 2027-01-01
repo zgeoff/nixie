@@ -42,17 +42,14 @@ test('it keeps scrubbing earlier escaped forms after long tokens are added', () 
   const escaped = String.raw`?p=low%26tide%20%22at%22%20dawn!9 {"p":"low&tide \"at\" dawn!9"}`;
 
   scrub.add('low&tide "at" dawn!9');
+  scrub.scrubText(escaped);
 
-  const before = scrub.scrubText(escaped);
   const long = 'turnip-marrow'.repeat(137);
 
   scrub.add(`0${long}`);
   scrub.add(`1${long}`);
 
-  expect({ before, after: scrub.scrubText(escaped) }).toStrictEqual({
-    before: '?p=[secret removed] {"p":"[secret removed]"}',
-    after: '?p=[secret removed] {"p":"[secret removed]"}',
-  });
+  expect(scrub.scrubText(escaped)).toBe('?p=[secret removed] {"p":"[secret removed]"}');
 });
 
 test('it leaves text alone before any value is added', () => {
