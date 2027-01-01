@@ -13,8 +13,8 @@ banner.
 
 ## How a user reaches it
 
-- Open "Session controls" and press "Pause nixie". On a wide screen you can also press it in the top
-  bar. Press "Resume nixie" on the banner to resume.
+- Open "Session controls" and press "Pause nixie". The banner stays in view when the user changes
+  pages. Press "Resume nixie" on the banner.
 
 ## How to drive it
 

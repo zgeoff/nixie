@@ -23,6 +23,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   partway through the turn shows it too. Press it, and the page shows "This turn was interrupted."
   below any words of the answer it had shown. Your next message starts a turn. In a thread with
   several agents, each agent that works has a button of its own, such as "Interrupt Wren".
+- live work: press "Show what nixie is doing" to check work without moving the conversation. Open an
+  active thread, expand a recent file or check the computer when available. Press Escape to return
+  to the conversation, or follow "See all activity" to Gossip.
 - options: open "Options" at the top of a thread for its agents and their models, "Start fresh",
   "Show what the model was sent", "Show transcript records", "Pause", "Stop" and "Queued sends and
   timers". Press "Options" again to close it.
