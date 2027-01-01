@@ -141,6 +141,8 @@ To be rung, turn notices on as the [notifications map](feature-notifications.md)
 ring, and send a message in the conversation. Then open `/?ring=<call_id>` with the ID of the newest
 call. A ring from another thread opens at `/threads/<thread_id>?ring=<call_id>`:
 
+Before you press "Answer", queue a reply, because the ringing thread hears of the answer.
+
 ```wringer
 bun verify action script-reply --call-ring 'The frost comes tonight.' --text 'I rang you.'
 bun verify db query "select call_id, state, ended_by from calls_calls order by opened_seq desc limit 1"
