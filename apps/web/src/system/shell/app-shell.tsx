@@ -13,6 +13,7 @@ import { LockNotice } from '../lock/lock-notice.tsx';
 import { LockNow } from '../lock/lock-now.tsx';
 import { ModuleNotices } from '../modules/module-notices.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
+import { AccessDialog } from '../session/access-dialog.tsx';
 import { RetryNotice } from '../session/retry-notice.tsx';
 import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 import { useUnsentMessages } from '../unsent/use-unsent-messages.ts';
@@ -21,6 +22,7 @@ import { AgentWindow } from './agent-window.tsx';
 import { AreaTabs } from './area-tabs.tsx';
 import { buildNavigation } from './build-navigation.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
+import { pageStyles } from './page-styles.ts';
 import { PauseBanner } from './pause-banner.tsx';
 import { PauseControl } from './pause-control.tsx';
 import { pickPause } from './pick-pause.ts';
@@ -239,6 +241,24 @@ export function AppShell(props: AppShellProps): ReactNode {
     }
   };
 
+  const staySignedIn = (): void => {
+    setAsking(false);
+  };
+
+  const isConfirming = isAsking && lost > 0;
+
+  // A retry or another tab can clear the queue while the warning is open.
+  if (isAsking && lost === 0) {
+    setAsking(false);
+  }
+
+  const failure = signOut.isError ? (
+    <p className={isConfirming ? undefined : alert} role="alert">
+      Sign-out did not finish, so this browser stays signed in.{' '}
+      {describeRequestError(signOut.error)}
+    </p>
+  ) : null;
+
   const handleOpen = (): void => {
     dialogRef.current?.showModal();
     setIsOpen(true);
@@ -413,36 +433,35 @@ export function AppShell(props: AppShellProps): ReactNode {
         <FailureNotice />
         <RetryNotice />
         <LockNotice className={alert} />
-        {isAsking && lost > 0 ? (
-          <div aria-label="Sign out" className={alert} role="group">
-            <p>{describeLostMessages(lost)}</p>
-            <button
-              className={menuButton}
-              disabled={signOut.isPending}
-              onClick={() => {
-                signOut.mutate();
-              }}
-              type="button"
-            >
-              Sign out and remove {lost === 1 ? 'it' : 'them'}
-            </button>{' '}
-            <button
-              className={menuButton}
-              onClick={() => {
-                setAsking(false);
-              }}
-              type="button"
-            >
-              Stay signed in
-            </button>
-          </div>
-        ) : null}
-        {signOut.isError ? (
-          <p className={alert} role="alert">
-            Sign-out did not finish, so this browser stays signed in.{' '}
-            {describeRequestError(signOut.error)}
-          </p>
-        ) : null}
+        {isConfirming ? (
+          <AccessDialog heading="Sign out" onDismiss={signOut.isPending ? null : staySignedIn}>
+            <div aria-label="Sign out" className={pageStyles.stack} role="group">
+              <p>{describeLostMessages(lost)}</p>
+              {failure}
+              <div className={pageStyles.actions}>
+                <Pressable
+                  data-dialog-focus=""
+                  disabled={signOut.isPending}
+                  kind="plain"
+                  label="Stay signed in"
+                  onClick={staySignedIn}
+                  size="medium"
+                />
+                <Pressable
+                  disabled={signOut.isPending}
+                  kind="pink"
+                  label={`Sign out and remove ${lost === 1 ? 'it' : 'them'}`}
+                  onClick={() => {
+                    signOut.mutate();
+                  }}
+                  size="medium"
+                />
+              </div>
+            </div>
+          </AccessDialog>
+        ) : (
+          failure
+        )}
       </div>
       {/* nothing written while you sign out could be asked about */}
       <div className={over} inert={signOut.isPending}>

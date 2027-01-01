@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { runRead } from '../../system/act/run-read.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { NixieClient } from '../../system/types.ts';
 
 // What to do next after this browser added a passkey with a code from the host, or null when you have
@@ -8,9 +9,13 @@ export async function readPasskeyNote(nixie: NixieClient): Promise<ReactNode> {
   const read = await runRead(nixie, 'vault.read-lock', {});
 
   return read.lock === null ? null : (
-    <p>
-      This passkey opens no locked secret yet. Give it a copy of the key with your recovery code on
-      the page <a href="/vault">Vault</a>.
-    </p>
+    <div className={pageStyles.stack}>
+      <p>Use your recovery code in Vault to open locked secrets with this passkey.</p>
+      <div>
+        <a className={pageStyles.sectionLink} href="/vault">
+          Open Vault
+        </a>
+      </div>
+    </div>
   );
 }

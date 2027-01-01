@@ -11,8 +11,9 @@ The user locks a browser. It then shows only a cover, until the user opens it wi
 
 ## How a user reaches it
 
-- Once you add a passkey, open "Session controls" on any page and press "Lock now".
-- Open "Passkeys" in the main navigation to set the minutes.
+- Once you add a passkey, open "Session controls" on any page and press "Lock now". During a call in
+  this browser, press "Keep it open" to stay on the call or "Lock it anyway" to end it and lock.
+- Open "Passkeys" in Tinker to set the minutes.
 
 ## How to drive it
 

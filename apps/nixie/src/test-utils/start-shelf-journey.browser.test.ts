@@ -53,11 +53,40 @@ test('it opens a locked password with the recovery code after every passkey was 
   await found.view.navigate(`${ctx.url}/`);
   await found.addAuthenticator();
   await found.waitForSelector('input[autocomplete=one-time-code]');
+
+  await found.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 640,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
   await found.enrol(hostCode);
-  await found.waitForSelector('[role=dialog] input[type=checkbox]');
-  await found.view.click('[role=dialog] input[type=checkbox]');
+  await found.waitForSelector('dialog[open] input[type=checkbox]');
+  await found.view.click('dialog[open] input[type=checkbox]');
+  await found.waitForButton('Remove them and add this one');
+  await found.waitForPaint();
+
+  const fits = await found.view.evaluate(`(() => {
+    const dialog = document.querySelector('dialog[open]');
+    return dialog.scrollWidth <= dialog.clientWidth &&
+      [...dialog.querySelectorAll('button')].every(button => {
+        const box = button.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth;
+      });
+  })()`);
+
+  expect(fits).toBe(true);
+
   await found.clickButton('Remove them and add this one');
-  await found.waitForText('This passkey opens no locked secret yet.');
+
+  await found.waitForText(
+    'Use your recovery code in Vault to open locked secrets with this passkey.',
+  );
+
+  await found.view.press('Escape');
+  await found.waitForSelector('body:not(:has(dialog[open]))');
+  await found.view.cdp('Emulation.clearDeviceMetricsOverride');
 
   // the lost passkey is over, so nothing but the recovery code opens the lock
   const left = await ctx.readPasskeysLeft();

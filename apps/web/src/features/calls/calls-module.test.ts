@@ -16,7 +16,7 @@ test.each([
   {
     title: 'a call of this browser',
     isHere: true,
-    text: 'It ends the call that this browser carries.',
+    text: 'Locking this browser will end your call.',
   },
   { title: 'a call of another device', isHere: false, text: null },
 ])('it warns of a lock during $title with $text', async (row) => {

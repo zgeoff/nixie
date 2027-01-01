@@ -2772,6 +2772,18 @@ test('it posts once a message you wrote while nixie was stopped, with two tabs o
   await served.stop();
   await page.send('I watered the ferns.');
   await page.waitForButton('Discard');
+  await page.view.click('button[aria-label="Session controls"]');
+  await page.clickButton('Sign out');
+  await page.waitForSelector('dialog[open][aria-label="Sign out"]');
+  await page.waitForPaint();
+
+  const choice = await page.view.evaluate('document.activeElement?.textContent');
+
+  expect(choice).toBe('Stay signed in');
+
+  await page.view.press('Escape');
+  await page.waitForSelector('body:not(:has(dialog[open]))');
+  await page.waitForButton('Discard');
 
   // the other tab hears of it through the browser's storage
   const heard = await other.waitForText('I watered the ferns.');
@@ -2823,7 +2835,7 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.waitForSelector('input[autocomplete=one-time-code]');
   await laptop.enrol(code);
   await laptop.clickButton('Add a passkey');
-  await laptop.waitForSelector('body:not(:has([role=dialog]))');
+  await laptop.waitForSelector('body:not(:has(dialog[open][aria-label="Add a passkey"]))');
   await laptop.clickButton('Continue');
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
   await laptop.waitForSelector('main textarea');
@@ -2928,6 +2940,20 @@ test('it keeps enrolment within reach on a narrow phone', async () => {
 
   await page.clickButton('Enrol');
   await page.waitForSelector('input[autocomplete=one-time-code]:focus');
+
+  const code = await served.issueCode();
+
+  await page.enrol(code);
+  await page.waitForSelector('dialog[open][aria-label="Add a passkey"]');
+  await page.waitForPaint();
+
+  const choice = await page.view.evaluate('document.activeElement?.textContent');
+
+  expect(choice).toBe('Not now');
+
+  await page.view.press('Escape');
+  await page.waitForSelector('body:not(:has(dialog[open]))');
+  await page.waitForButton('Continue');
 });
 
 test('it locks and opens every tab of the browser together, and shows nothing of a page while it is locked', async () => {
@@ -3043,6 +3069,15 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   await page.clickButton('Lock now');
 
   const offline = await page.waitForText('nixie has not heard of this lock yet.');
+
+  await page.view.press('Tab');
+  await page.waitForPaint();
+
+  const inCover = await page.view.evaluate(
+    "document.activeElement?.closest('main')?.querySelector('h1')?.textContent",
+  );
+
+  expect(inCover).toBe('This browser is locked');
 
   await page.setOffline(false);
   await page.waitForText('Open with your passkey');

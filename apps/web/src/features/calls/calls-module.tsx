@@ -50,5 +50,5 @@ export const callsModule: WebModule<'calls'> = {
 async function describeCallLock(read: ReadAct): Promise<string | null> {
   const calls = await read('calls.read', {});
 
-  return calls.call?.isHere === true ? 'It ends the call that this browser carries.' : null;
+  return calls.call?.isHere === true ? 'Locking this browser will end your call.' : null;
 }

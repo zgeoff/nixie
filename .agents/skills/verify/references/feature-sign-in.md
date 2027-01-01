@@ -23,9 +23,12 @@ conversation.
   to retry sooner. The preview can't simulate a lost connection.
 - When you return from signing in to a service, nixie finishes the sign-in and opens the page you
   came from. If nixie couldn't reach the service, press "Try again".
-- passkey: the user adds a passkey right after Enrol, on the Passkeys page, or at the first press
-  that needs one, and nixie asks for it again before later ones.
-- sign-out: "Sign out" ends the session, and the form comes back.
+- passkey: after enrolment or when an action needs a passkey, press "Add a passkey" or "Not now".
+  The user can also add one on the Passkeys page. If "Passkey added" offers a next step, follow it
+  or press "Later".
+- sign-out: "Sign out" ends the session and returns to the enrolment form. If this browser has
+  unsent messages, check how many it would remove before confirming. Press "Stay signed in" or
+  Escape to keep the messages.
 
 ## How a user reaches it
 

@@ -729,6 +729,30 @@ test('it takes your call once you save the key, writes the note that you ask for
   await ctx.clickButton('Call');
   await ctx.waitForText('Connected');
 
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 640,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await ctx.view.click('button[aria-label="Session controls"]');
+  await ctx.clickButton('Lock now');
+  await ctx.waitForText('Locking this browser will end your call.');
+  await ctx.waitForPaint();
+
+  const choice = await ctx.view.evaluate('document.activeElement?.textContent');
+
+  expect(choice).toBe('Keep it open');
+
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('body:not(:has(dialog[open][aria-label="Lock this browser"]))');
+  await ctx.waitForSelector('dialog[open][aria-label="Session controls"]');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('body:not(:has(dialog[open]))');
+  await ctx.view.cdp('Emulation.clearDeviceMetricsOverride');
+  await ctx.waitForPaint();
+
   speech.hear('Note the two beds.');
 
   await ctx.clickButton('Show the words');
