@@ -7,7 +7,9 @@ import { pageStyles } from '../../../system/shell/page-styles.ts';
 interface HeartbeatSettingProps {
   readonly minutes: number | null;
   readonly isCatchingUp: boolean;
-  readonly writeHeartbeat: (minutes: number | null) => Promise<void>;
+
+  // Saves the minutes, and answers whether the page now shows what nixie holds.
+  readonly writeHeartbeat: (minutes: number | null) => Promise<boolean>;
   readonly waitingForPress?: ReactNode;
 }
 
@@ -19,8 +21,12 @@ export function HeartbeatSetting(props: HeartbeatSettingProps): ReactNode {
 
   const write = useMutation({
     mutationFn: props.writeHeartbeat,
-    onSuccess: () => {
-      setDraft(null);
+
+    // A page that did not load again still holds the old minutes, so what you saved stays in the field.
+    onSuccess: (isCurrent) => {
+      if (isCurrent) {
+        setDraft(null);
+      }
     },
   });
 

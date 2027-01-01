@@ -2464,6 +2464,28 @@ test.each([
   ).toStrictEqual([{ threadID: 'orchard', minutes: row.minutes }]);
 });
 
+test('it keeps showing the heartbeat you saved while the thread does not load again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.set-heartbeat', {
+    kind: 'done',
+    actionID: 'set-heartbeat',
+    value: null,
+  });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const field = ctx.rendered.getByRole('textbox', { name: 'Minutes between heartbeats' });
+
+  ctx.stub.updateResult('conversation.read-thread', { kind: 'invalid', issues: [] });
+
+  await ctx.user.type(field, '15{Enter}');
+  await ctx.rendered.findByText('Saved.');
+
+  expect(field).toHaveValue('15');
+});
+
 test('it keeps what you wrote and says so when the heartbeat does not save', async () => {
   const ctx = setupTest();
 
