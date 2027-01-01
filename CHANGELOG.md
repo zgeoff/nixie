@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.218.2](https://github.com/zgeoff/nixie/compare/v0.218.1...v0.218.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** keep the thread beside reply details when wide ([6dd6127](https://github.com/zgeoff/nixie/commit/6dd6127aeb17470c5daf8f59c2e194681791c223))
+
 ## [0.218.1](https://github.com/zgeoff/nixie/compare/v0.218.0...v0.218.1) (2027-01-01)
 
 
