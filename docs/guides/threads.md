@@ -5,8 +5,8 @@
    **(default)** beside it.
 3. Write your first message and press **Start thread**. nixie opens the thread.
 
-If you visit another page before sending, return to **New thread** in the same tab. Your draft keeps
-the agent and model you chose. If either is unavailable, pick another before you send.
+If you visit another page in nixie before sending, return to **New thread** in the same tab. Your
+draft keeps the agent and model you chose. If either is unavailable, pick another before you send.
 
 Reopen a thread from **Threads**, or use **Find threads** to search by subject.
 
