@@ -4,7 +4,7 @@ Some features of nixie need something from outside before they work, such as a k
 or a machine. Find the feature in the table, open its page in Tinker, and follow its guide. A
 feature that isn't here works as soon as the assistant does.
 
-In Tinker, type a service or group name in "Find a setting or service". You can combine words. For
+In Tinker, type a page or group name in "Find a setting or service". You can combine words. For
 example, type `connections mail` to find "Mailbox settings" under "Connections".
 
 You can also ask the assistant to set up a connection. Approve the card when it asks. For a model
