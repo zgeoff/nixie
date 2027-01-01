@@ -12,7 +12,7 @@ export const listInput = z.strictObject({
     .boolean()
     .optional()
     .describe(
-      'Set true to list, count and fingerprint only the caller’s own items across all pages. The user owns every item. An agent owns only what it made. For a checked forget, request active and retired separately without whose.',
+      'Set true to list and count only items you can forget and get their inventory across all pages. For a checked forget, request active and retired separately without whose.',
     ),
   includeHistory: z.boolean().optional().describe('true adds every earlier version of each item.'),
   after: z
