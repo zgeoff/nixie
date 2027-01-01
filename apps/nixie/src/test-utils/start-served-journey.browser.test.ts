@@ -1002,6 +1002,16 @@ test('it keeps all six areas within reach on a phone and finds a setting without
     .filter(link => link.getBoundingClientRect().right <= innerWidth && link.offsetHeight > 0)
     .map(link => link.textContent)`);
 
+  await page.view.click(`${tabs} a[href="/files"]`);
+  await page.waitForSelector('nav[aria-label="Stuff"] a[href="/computer"]');
+
+  const stuffFits = await page.view
+    .evaluate<boolean>(`[...document.querySelectorAll('nav[aria-label="Stuff"] a')]
+    .filter(link => link.checkVisibility())
+    .some(link => link.pathname === '/computer' && link.getBoundingClientRect().right <= innerWidth)`);
+
+  expect(stuffFits).toBe(true);
+
   await page.view.click(`${tabs} a[href="/tinker"]`);
 
   const search = 'input[aria-label="Find a setting or service"]';

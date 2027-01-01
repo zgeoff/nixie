@@ -55,12 +55,12 @@ const content = css({ display: 'flex', flexDirection: 'column', minWidth: '0', f
 const desktop = css({
   display: { base: 'none', md: 'block' },
   width: 'clamp(14rem,22vw,19rem)',
-  padding: { base: '3', lg: '5' },
+  padding: { base: '3', xl: '5' },
   flexShrink: '0',
   overflowY: 'auto',
 });
 
-const logo = css({ flexShrink: '0', marginInlineEnd: { md: '2', lg: '5' } });
+const logo = css({ flexShrink: '0', marginInlineEnd: { md: '2', xl: '5' } });
 
 const session = css({
   position: 'fixed',

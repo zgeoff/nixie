@@ -37,12 +37,11 @@ const groupLabel = css({
 
 const mobileLinks = css({
   display: { base: 'flex', md: 'none' },
-  overflowX: 'auto',
+  flexWrap: 'wrap',
   flexShrink: '0',
   paddingInline: '2',
-  gap: '1',
-  whiteSpace: 'nowrap',
-  '& a': { flexShrink: '0' },
+  fontSize: 'sm',
+  '& a': { paddingInline: 'clamp(5px, 2vw, 12px)', overflowWrap: 'anywhere' },
 });
 
 const heading = css({
