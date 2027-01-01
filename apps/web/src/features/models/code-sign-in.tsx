@@ -5,6 +5,7 @@ import { buildOperationKey, buildOperationQuery } from '../../system/act/build-o
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -36,16 +37,16 @@ export function CodeSignIn(props: CodeSignInProps): ReactNode {
       {isWaiting ? (
         <WaitingCode provider={provider} reason={signIn.reason} />
       ) : (
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind={provider.state === 'connected' ? 'plain' : 'pink'}
+          size="small"
+          aria-description={provider.name}
+          label={connect.isPending ? 'Connecting…' : pickLabel(provider)}
           disabled={connect.isPending}
           onClick={() => {
             connect.mutate();
           }}
-          type="button"
-        >
-          {pickLabel(provider)}
-        </button>
+        />
       )}
       {signIn?.state === 'failed' ? (
         <p role="alert">The sign-in did not finish. {signIn.reason}</p>
@@ -65,7 +66,19 @@ interface WaitingCodeProps {
   readonly reason: string | null;
 }
 
-const shownCode = css({ fontFamily: 'mono', fontSize: '2xl', userSelect: 'all' });
+const shownCode = css({
+  fontFamily: 'mono',
+  fontSize: '2xl',
+  userSelect: 'all',
+  width: 'fit-content',
+  maxWidth: 'full',
+  letterSpacing: '0.08em',
+  paddingInline: '3',
+  paddingBlock: '1',
+  borderRadius: 'panelField',
+  backgroundColor: 'bright.yellow',
+  color: 'text.onBright',
+});
 
 function WaitingCode(props: WaitingCodeProps): ReactNode {
   const nixie = useNixieClient();
@@ -80,9 +93,10 @@ function WaitingCode(props: WaitingCodeProps): ReactNode {
 
   return (
     <div aria-label={`Sign in to ${props.provider.name}`} className={pageStyles.stack} role="group">
-      {waiting === null ? (
+      {waiting === null && !read.isError ? (
         <p role="status">Asking {props.provider.name} for a code…</p>
-      ) : (
+      ) : null}
+      {waiting === null ? null : (
         <>
           <p>
             Open{' '}
@@ -98,14 +112,25 @@ function WaitingCode(props: WaitingCodeProps): ReactNode {
           </p>
           <code className={shownCode}>{waiting.code}</code>
           <p className={pageStyles.muted}>
-            It runs out <ShownTime atMs={waiting.endsAtMs} />. nixie goes on by itself once you have
-            typed it.
+            This code expires <ShownTime atMs={waiting.endsAtMs} />. Once you sign in, nixie
+            connects automatically.
           </p>
         </>
       )}
       {props.reason === null ? null : <p role="alert">{props.reason}</p>}
       {read.isError ? (
-        <p role="alert">The code did not load. {describeRequestError(read.error)}</p>
+        <div className={pageStyles.actions}>
+          <p role="alert">The code did not load. {describeRequestError(read.error)}</p>
+          <Pressable
+            label="Load the code again"
+            kind="plain"
+            size="small"
+            disabled={read.isFetching}
+            onClick={() => {
+              void read.refetch();
+            }}
+          />
+        </div>
       ) : null}
     </div>
   );

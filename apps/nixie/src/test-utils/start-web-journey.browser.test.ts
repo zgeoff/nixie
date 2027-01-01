@@ -193,6 +193,38 @@ test('it opens an ordinary thread from Threads and forgets its opening by messag
   });
 });
 
+test('it opens the provider price table on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/model-providers`);
+
+  const disclosure = 'main li details summary';
+
+  await ctx.waitForText('Models and prices');
+  await ctx.view.click(disclosure);
+  await ctx.waitForSelector('main li details[open] table');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const element = document.querySelector('main li details[open] table');
+    const box = element.getBoundingClientRect();
+    for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor.scrollWidth > ancestor.clientWidth) return false;
+    }
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it goes idle when a send receipt arrives after two devices have each started a silent turn', async () => {
   const ctx = await setupTest({
     conversation: ['opening', 'first-device', 'second-device'].map((id) => () => ({

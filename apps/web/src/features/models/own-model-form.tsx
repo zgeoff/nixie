@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildEmptyModelDraft } from './build-empty-model-draft.ts';
@@ -28,7 +31,9 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
   const id = typedID.trim();
 
   // One that the user typed before may be typed again, which puts it right while it is in use.
-  const isTaken = provider.models.some((model) => model.id === id && !model.isYours);
+  const listed = provider.models.find((model) => model.id === id);
+  const saveLabel = listed?.isYours === true ? 'Replace model' : 'Save it';
+  const isTaken = listed?.isYours === false;
 
   const update = (fields: Partial<OwnModelDraft>): void => {
     setDraft({ ...draft, ...fields });
@@ -37,7 +42,14 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
   return (
     <form
       aria-label={`Add a model to ${provider.name}`}
-      className={pageStyles.stack}
+      className={css({
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4',
+        minWidth: '0',
+        paddingBlock: '3',
+        '& legend': { textStyle: 'menuGroup', marginBottom: '2' },
+      })}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -57,6 +69,7 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
       <h3 className={pageStyles.subheading}>Add a model to {provider.name}</h3>
       <div className={fieldStyles.pair}>
         <TextField
+          autoFocus
           label="ID, as the provider writes it"
           placeholder="example-2"
           {...(isTaken
@@ -84,46 +97,73 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
           value={draft.contextWindow}
         />
       </div>
-      <fieldset className={pageStyles.actions}>
-        <legend>Supported effort levels</legend>
-        {EFFORTS.map((effort) => (
-          <label className={pageStyles.check} key={effort}>
-            <input
-              checked={draft.efforts.includes(effort)}
-              onChange={(event) => {
-                const efforts = event.target.checked
-                  ? EFFORTS.filter((each) => each === effort || draft.efforts.includes(each))
-                  : draft.efforts.filter((each) => each !== effort);
-
-                update({
-                  efforts,
-                  usual: efforts.includes(draft.usual) ? draft.usual : (efforts[0] ?? draft.usual),
-                });
-              }}
-              type="checkbox"
-            />
-            {effort}
-          </label>
-        ))}
-      </fieldset>
-      <label className={pageStyles.field}>
-        Usual effort
-        <select
-          className={pageStyles.select}
-          onChange={(event) => {
-            update({
-              usual: EFFORTS.find((effort) => effort === event.target.value) ?? draft.usual,
-            });
-          }}
-          value={draft.usual}
+      {listed?.isYours === true ? (
+        <p role="status">
+          You already added {id}. Saving replaces all its settings, including any prices you leave
+          blank.
+        </p>
+      ) : null}
+      <div
+        className={css({
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'end',
+          gap: '3',
+          justifyContent: 'space-between',
+        })}
+      >
+        <fieldset
+          className={css({
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '4',
+            minWidth: '0',
+            '& label': { minHeight: '44px', cursor: 'pointer' },
+          })}
         >
-          {draft.efforts.map((effort) => (
-            <option key={effort} value={effort}>
+          <legend>Supported effort levels</legend>
+          {EFFORTS.map((effort) => (
+            <label className={pageStyles.check} key={effort}>
+              <TickBox
+                label={effort}
+                isTicked={draft.efforts.includes(effort)}
+                onTick={(isTicked) => {
+                  const efforts = isTicked
+                    ? EFFORTS.filter((each) => each === effort || draft.efforts.includes(each))
+                    : draft.efforts.filter((each) => each !== effort);
+
+                  update({
+                    efforts,
+                    usual: efforts.includes(draft.usual)
+                      ? draft.usual
+                      : (efforts[0] ?? draft.usual),
+                  });
+                }}
+              />
               {effort}
-            </option>
+            </label>
           ))}
-        </select>
-      </label>
+        </fieldset>
+        <label className={pageStyles.field}>
+          Usual effort
+          <select
+            className={pageStyles.select}
+            onChange={(event) => {
+              update({
+                usual: EFFORTS.find((effort) => effort === event.target.value) ?? draft.usual,
+              });
+            }}
+            disabled={draft.efforts.length === 0}
+            value={draft.usual}
+          >
+            {draft.efforts.map((effort) => (
+              <option key={effort} value={effort}>
+                {effort}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <RateFields
         legend="Price, in dollars for a million tokens"
         onChange={(rates) => {
@@ -148,7 +188,7 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
             value={draft.overTokens}
           />
           <RateFields
-            legend="Price of a request with a long prompt"
+            legend="Long prompts, in dollars for a million tokens"
             onChange={(longRates) => {
               update({ longRates });
             }}
@@ -208,13 +248,13 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
       </Disclosure>
       {issue === null ? null : <p role="alert">{issue}</p>}
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="pink"
+          size="medium"
+          label={saving.isPending ? 'Saving…' : saveLabel}
           disabled={id === '' || isTaken || saving.isPending}
           type="submit"
-        >
-          Save it
-        </button>
+        />
         <button
           className={pageStyles.button}
           disabled={saving.isPending}

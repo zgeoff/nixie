@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -17,8 +18,16 @@ export interface OfferedModelsProps {
 // What a provider offers and what it costs, with the form that adds a model the list lacks.
 export function OfferedModels(props: OfferedModelsProps): ReactNode {
   const provider = props.provider;
-  const [isAdding, setAdding] = useState(false);
+  const [form, setForm] = useState<'initial' | 'open' | 'closed'>('initial');
   const [query, setQuery] = useState('');
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    if (form === 'closed' && document.activeElement === document.body) {
+      trigger.current?.focus();
+    }
+  }, [form]);
+
   const filter = query.trim().toLowerCase();
 
   const models = provider.models.filter(
@@ -27,40 +36,54 @@ export function OfferedModels(props: OfferedModelsProps): ReactNode {
 
   const count = provider.models.length;
   const removing = useModelsChange('models.set-model', provider, () => {});
+  const unpriced = models.filter((model) => model.prices === null).length;
 
   return (
     <Disclosure label="Models and prices" detail={count === 1 ? '1 model' : `${count} models`}>
       <div className={pageStyles.stack}>
-        {isAdding ? (
+        {form === 'open' ? (
           <OwnModelForm
             onClose={() => {
-              setAdding(false);
+              setForm('closed');
             }}
             provider={provider}
           />
-        ) : (
-          <button
-            aria-label={`Add a model to ${provider.name}`}
-            className={pageStyles.button}
-            onClick={() => {
-              setAdding(true);
-            }}
-            type="button"
-          >
-            Add a model
-          </button>
-        )}
-        {count > 1 || query !== '' ? (
-          <SearchField
-            label={`Find a model at ${provider.name}`}
-            placeholder="Find by name or ID"
-            words={query}
-            onSearch={setQuery}
-          />
         ) : null}
+        <div
+          className={css({
+            display: 'flex',
+            '&:empty': { display: 'none' },
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '3',
+            '& > div': { flex: '1 1 16rem' },
+          })}
+        >
+          {count > 1 || query !== '' ? (
+            <SearchField
+              label={`Find a model at ${provider.name}`}
+              placeholder="Find by name or ID"
+              words={query}
+              onSearch={setQuery}
+            />
+          ) : null}
+          {form === 'open' ? null : (
+            <Pressable
+              ref={trigger}
+              aria-label={`Add a model to ${provider.name}`}
+              kind="plain"
+              size="small"
+              icon="add"
+              label="Add a model"
+              onClick={() => {
+                setForm('open');
+              }}
+            />
+          )}
+        </div>
         {provider.pricesFrom === null ? null : (
           <p className={pageStyles.muted}>
-            Prices as listed on {provider.pricesFrom}. The provider may have changed them since.
+            Prices listed on {provider.pricesFrom} may have changed.
           </p>
         )}
         {models.length === 0 ? (
@@ -76,15 +99,21 @@ export function OfferedModels(props: OfferedModelsProps): ReactNode {
               '& th, & td': {
                 paddingBlock: '2',
                 borderBottomWidth: '1px',
-                borderColor: 'border.slip',
+                borderColor: 'border.hairline',
                 verticalAlign: 'top',
                 textAlign: 'end',
               },
-              '& th:first-child': { textAlign: 'start', width: '46%', paddingInlineEnd: '2' },
+              '& th:first-child': { textAlign: 'start', width: '50%', paddingInlineEnd: '2' },
             })}
           >
             <caption className={css({ textAlign: 'start', textStyle: 'noteStrong' })}>
               Dollars per million tokens
+              {unpriced > 0 ? (
+                <span className={pageStyles.muted}>
+                  {' '}
+                  ({unpriced} {unpriced === 1 ? 'price' : 'prices'} unknown)
+                </span>
+              ) : null}
             </caption>
             <thead>
               <tr>
@@ -109,6 +138,10 @@ export function OfferedModels(props: OfferedModelsProps): ReactNode {
                       {model.name === model.id ? null : (
                         <span className={pageStyles.muted}>{model.id}</span>
                       )}
+                      <span className={pageStyles.muted}>
+                        Context window{' '}
+                        <span>{model.contextWindow.toLocaleString('en-US')} tokens</span>
+                      </span>
                       {model.isYours ? (
                         <>
                           <span className={pageStyles.muted}>Added by you</span>
@@ -128,7 +161,9 @@ export function OfferedModels(props: OfferedModelsProps): ReactNode {
                     </div>
                   </th>
                   {model.prices === null ? (
-                    <td colSpan={2}>Unknown</td>
+                    <td colSpan={2} className={pageStyles.muted}>
+                      Unknown
+                    </td>
                   ) : (
                     <>
                       <td>${model.prices.input}</td>
