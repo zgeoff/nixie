@@ -1599,6 +1599,11 @@ test('it forgets an action from the conversation and keeps the program’s files
   const reply = '[aria-label="Conversation"] button[aria-haspopup="dialog"][aria-label^="How "]';
 
   await page.waitForSelector(reply);
+
+  const before = await page.view.evaluate(
+    `document.querySelector('${reply}').getBoundingClientRect().toJSON()`,
+  );
+
   await page.view.click(reply);
   await page.waitForSelector('dialog[open] [aria-label="Tools"]');
 
@@ -1608,12 +1613,14 @@ test('it forgets an action from the conversation and keeps the program’s files
     const label = document.createRange();
     label.selectNodeContents(panel.querySelector('button[aria-label="Close reply details"]'));
     return {
-      beside: panel.getBoundingClientRect().left >= thread.getBoundingClientRect().right,
+      beside: panel.getBoundingClientRect().left >= thread.getBoundingClientRect().right ||
+        panel.getBoundingClientRect().right <= thread.getBoundingClientRect().left,
+      after: document.querySelector('${reply}').getBoundingClientRect().toJSON(),
       closeLines: label.getClientRects().length,
     };
   })()`);
 
-  expect(layout).toStrictEqual({ beside: true, closeLines: 1 });
+  expect(layout).toStrictEqual({ beside: true, closeLines: 1, after: before });
 
   await page.clickButton('Run a bash program in a sandbox with no network → done');
   await page.waitForText('exitCode');
