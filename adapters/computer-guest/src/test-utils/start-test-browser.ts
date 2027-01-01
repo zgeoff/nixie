@@ -1,8 +1,8 @@
-import { onTestFinished } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GuestPage } from '@heynixie/computer-wire';
+import { registerTestCleanup } from '@zgeoff/testing';
 import type { TabReply } from '../browser/build-stop.ts';
 import { hasTypedValue } from '../browser/has-typed-value.ts';
 import { launchBrowser } from '../browser/launch-browser.ts';
@@ -48,7 +48,7 @@ export interface TestBrowser {
 export async function startTestBrowser(options: TestBrowserOptions): Promise<TestBrowser> {
   const profile = await mkdtemp(join(tmpdir(), 'test-browser-'));
 
-  onTestFinished(() => rm(profile, { recursive: true, force: true }));
+  registerTestCleanup(() => rm(profile, { recursive: true, force: true }));
 
   const site = await startTestSite(options.pages);
   const proxy = await startTestProxy(options.readRule);
@@ -76,7 +76,7 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
     extraArgs: ['--ignore-certificate-errors'],
   });
 
-  onTestFinished(() => launched.context.close());
+  registerTestCleanup(() => launched.context.close());
 
   const state: BrowserState = {
     ...launched,

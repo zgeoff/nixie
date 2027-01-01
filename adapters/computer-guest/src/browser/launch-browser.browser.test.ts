@@ -1,7 +1,8 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, readlink, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { makeLeavingScan } from '../gate/make-leaving-scan.ts';
 import { OWN_ACCOUNT } from '../test-utils/own-account.ts';
 import { readProcessArgs } from '../test-utils/read-process-args.ts';
@@ -10,12 +11,11 @@ import { startTestProxy } from '../test-utils/start-test-proxy.ts';
 import { startTestSite } from '../test-utils/start-test-site.ts';
 import { startXvfb } from '../test-utils/start-xvfb.ts';
 import { launchBrowser } from './launch-browser.ts';
-import type { LaunchedBrowser } from './launch-browser.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'launch-browser-'));
 
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   return {
     folder,
@@ -32,16 +32,9 @@ async function setupTest() {
 
     // opens the site's first page in a browser on a display, where a person could answer a prompt
     openOnDisplay: async () => {
-      const opened: { browser?: LaunchedBrowser } = {};
-
       const xvfb = await startXvfb();
 
-      // the browser closes before its display goes
-      onTestFinished(async () => {
-        await opened.browser?.context.close();
-
-        xvfb.stop();
-      });
+      registerTestCleanup(xvfb.stop);
 
       const site = await startTestSite({ '/': '<p>ready</p>' });
       const proxy = await startTestProxy();
@@ -60,7 +53,7 @@ async function setupTest() {
         extraArgs: ['--ignore-certificate-errors'],
       });
 
-      opened.browser = launched;
+      registerTestCleanup(() => launched.context.close());
 
       const page = await launched.context.newPage();
 

@@ -1,6 +1,6 @@
-import { onTestFinished } from 'bun:test';
 import type { Socket } from 'node:net';
 import { connect, createServer } from 'node:net';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { z } from 'zod';
 
 const scannedSchema = z.object({ url: z.string(), headers: z.string(), body: z.string() });
@@ -84,7 +84,15 @@ export async function startTestProxy(
     joinEnds(socket, site);
   };
 
+  const sockets = new Set<Socket>();
+
   const server = createServer((socket) => {
+    sockets.add(socket);
+
+    socket.once('close', () => {
+      sockets.delete(socket);
+    });
+
     const chunks: Buffer[] = [];
 
     const readMore = (chunk: Buffer): void => {
@@ -130,13 +138,30 @@ export async function startTestProxy(
 
   const listening = Promise.withResolvers<void>();
 
+  server.once('error', listening.reject);
   server.listen(0, '127.0.0.1', listening.resolve);
+
+  registerTestCleanup(async () => {
+    for (const socket of sockets) {
+      socket.destroy();
+    }
+
+    if (server.listening) {
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => {
+          if (error === undefined) {
+            resolve();
+          } else {
+            reject(error);
+          }
+        });
+      });
+    }
+  });
 
   await listening.promise;
 
-  onTestFinished(() => {
-    server.close();
-  });
+  server.off('error', listening.reject);
 
   const address = server.address();
 

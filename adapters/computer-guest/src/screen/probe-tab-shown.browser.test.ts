@@ -1,9 +1,9 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ignoreRejection } from '@zgeoff/std';
-import type { BrowserContext } from 'playwright-core';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { launchBrowser } from '../browser/launch-browser.ts';
 import { makeLeavingScan } from '../gate/make-leaving-scan.ts';
 import { OWN_ACCOUNT } from '../test-utils/own-account.ts';
@@ -16,18 +16,11 @@ import { probeTabShown } from './probe-tab-shown.ts';
 async function setupTest() {
   const profile = await mkdtemp(join(tmpdir(), 'probe-tab-shown-'));
 
-  onTestFinished(() => rm(profile, { recursive: true, force: true }));
+  registerTestCleanup(() => rm(profile, { recursive: true, force: true }));
 
   const xvfb = await startXvfb();
 
-  const running: { context: BrowserContext | null } = { context: null };
-
-  // the browser ends by itself once its display is gone, and then fails to close
-  onTestFinished(async () => {
-    await running.context?.close();
-
-    xvfb.stop();
-  });
+  registerTestCleanup(xvfb.stop);
 
   const proxy = await startTestProxy();
 
@@ -44,7 +37,7 @@ async function setupTest() {
     log: () => {},
   });
 
-  running.context = launched.context;
+  registerTestCleanup(() => launched.context.close());
 
   const first = await launched.context.newPage();
   const second = await launched.context.newPage();

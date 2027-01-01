@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -6,21 +7,44 @@ import { render } from '../../system/test-utils/render.tsx';
 import { MemoryChangeConfirmation } from './memory-change-confirmation.tsx';
 import { buildMockMemoryItem } from './test-utils/build-mock-memory-item.ts';
 
-test('it says before a forget that the model provider keeps what nixie sent it', () => {
+test.each([
+  {
+    change: 'forget',
+    version: 2,
+    confirm: 'Forget for good',
+    question:
+      'Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that. It applies to version 2.',
+  },
+  {
+    change: 'retire',
+    version: 7,
+    confirm: 'Retire this item',
+    question:
+      'Retire this item? Recalls stop finding it, and you can restore it. It applies to version 7.',
+  },
+] as const)('it says what $change does before you confirm it', (row) => {
+  const stub = buildStubNixie({});
+
   const rendered = render(
     <MemoryChangeConfirmation
-      change="forget"
+      change={row.change}
       item={buildMockMemoryItem()}
       onClosed={() => {}}
       onForgotten={() => {}}
-      version={1}
+      version={row.version}
     />,
-    { nixie: buildStubNixie({}).nixie },
+    { nixie: stub.nixie },
   );
 
-  expect(rendered.getByText(/^Forget this item for good\?/u)).toHaveTextContent(
-    'The model provider keeps anything nixie already sent it.',
-  );
+  const group = within(rendered.getByRole('group', { name: row.confirm }));
+  const question = group.getByText(row.question);
+  const confirm = group.getByRole('button', { name: row.confirm });
+
+  expect({
+    question: question.textContent,
+    confirm: confirm.textContent,
+    calls: stub.calls,
+  }).toStrictEqual({ question: row.question, confirm: row.confirm, calls: [] });
 });
 
 test('it does not let you forget an item while the page catches up', () => {

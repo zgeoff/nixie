@@ -1,8 +1,8 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { $ } from 'bun';
 import { launchBrowser } from '../browser/launch-browser.ts';
 import { buildCallScript } from '../test-utils/build-call-script.ts';
@@ -22,7 +22,7 @@ interface SetupOptions extends Partial<GateOptions> {
 async function setupTest(options: SetupOptions) {
   const profile = await mkdtemp(join(tmpdir(), 'request-gate-'));
 
-  onTestFinished(() => rm(profile, { recursive: true, force: true }));
+  registerTestCleanup(() => rm(profile, { recursive: true, force: true }));
 
   const site = await startTestSite({ '/': '<p>ready', ...options.pages });
   const proxy = await startTestProxy(options.readRule);
@@ -41,7 +41,7 @@ async function setupTest(options: SetupOptions) {
     extraArgs: ['--ignore-certificate-errors'],
   });
 
-  onTestFinished(() => launched.context.close());
+  registerTestCleanup(() => launched.context.close());
 
   const page = await launched.context.newPage();
 
@@ -303,7 +303,7 @@ test('it answers no password prompt', async () => {
 test('it opens WebSockets from a page and a worker through the proxy', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'gate-websocket-'));
 
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const key = join(folder, 'key.pem');
   const cert = join(folder, 'cert.pem');
@@ -323,7 +323,7 @@ test('it opens WebSockets from a page and a worker through the proxy', async () 
     },
   });
 
-  onTestFinished(() => socketSite.stop(true));
+  registerTestCleanup(() => socketSite.stop(true));
 
   const ctx = await setupTest({ pages: {} });
 

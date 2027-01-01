@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { sessionCookieName } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -74,15 +75,45 @@ test('it leaves nothing in the storage of its site for a later test that gets th
         workers: (await navigator.serviceWorker.getRegistrations()).length,
       }))()`);
 
-      expect(left).toStrictEqual({ local: null, databases: [], caches: [], workers: 0 });
+      const stored = await later.cdp<{ cookies: { name: string }[] }>('Network.getCookies', {
+        urls: [server.url.origin],
+      });
+
+      expect({ left, cookies: stored.cookies.map((cookie) => cookie.name) }).toStrictEqual({
+        left: { local: null, databases: [], caches: [], workers: 0 },
+        cookies: [],
+      });
     } finally {
       later.close();
     }
   });
 
   const page = await ctx.openOn(server.url.origin);
+  const other = await ctx.openOn(server.url.origin);
 
-  await page.view.evaluate(`(async () => {
+  const set = await page.view.cdp<{ success: boolean }>('Network.setCookie', {
+    name: sessionCookieName,
+    value: 'garden-session',
+    url: server.url.origin,
+    httpOnly: true,
+    secure: true,
+    expires: Math.floor(Date.now() / 1000) + 3600,
+  });
+
+  invariant(set.success, 'the page has a session cookie to clear');
+
+  page.view.close();
+
+  const active = await other.view.cdp<{ cookies: { name: string }[] }>('Network.getCookies', {
+    urls: [server.url.origin],
+  });
+
+  invariant(
+    active.cookies.some((cookie) => cookie.name === sessionCookieName),
+    'the other tab still has its session',
+  );
+
+  await other.view.evaluate(`(async () => {
     localStorage.setItem('seed', 'peas');
     await new Promise((resolve, reject) => {
       const opening = indexedDB.open('shed');
@@ -154,13 +185,18 @@ test('it leaves no click listener on the page after a button that never turns on
   const ctx = setupTest();
 
   const page = await ctx.openPage(
-    "<button disabled>Sow</button><script>globalThis.clickListeners = new Set(); const add = globalThis.addEventListener.bind(globalThis); const remove = globalThis.removeEventListener.bind(globalThis); globalThis.addEventListener = (type, listener, options) => { if (type === 'click') globalThis.clickListeners.add(listener); add(type, listener, options); }; globalThis.removeEventListener = (type, listener, options) => { if (type === 'click') globalThis.clickListeners.delete(listener); remove(type, listener, options); }</script>",
+    "<button disabled>Sow</button><script>globalThis.clickListeners = new Set(); globalThis.clickListenerAdds = 0; const add = globalThis.addEventListener.bind(globalThis); const remove = globalThis.removeEventListener.bind(globalThis); globalThis.addEventListener = (type, listener, options) => { if (type === 'click') { globalThis.clickListenerAdds += 1; globalThis.clickListeners.add(listener); } add(type, listener, options); }; globalThis.removeEventListener = (type, listener, options) => { if (type === 'click') globalThis.clickListeners.delete(listener); remove(type, listener, options); }</script>",
   );
 
-  const clicked = await toSettledResult(page.clickButton('Sow'));
+  const clicked = await toSettledResult(page.clickButton('Sow', 400));
   const heldCount = await page.view.evaluate<number>('globalThis.clickListeners.size');
+  const addedCount = await page.view.evaluate<number>('globalThis.clickListenerAdds');
 
-  expect({ status: clicked.status, heldCount }).toStrictEqual({ status: 'rejected', heldCount: 0 });
+  expect({ status: clicked.status, heldCount, addedListener: addedCount > 0 }).toStrictEqual({
+    status: 'rejected',
+    heldCount: 0,
+    addedListener: true,
+  });
 });
 
 test('it clicks once a button that turns on late and leaves for a page with a button of the same label', async () => {
