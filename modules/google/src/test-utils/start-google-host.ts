@@ -30,6 +30,7 @@ import { DAY_MS } from '../constants.ts';
 import { createGoogle } from '../create-google.ts';
 import type { mailMatch } from '../gmail/arrivals/mail-match.ts';
 import { mailArrived } from '../gmail/arrivals/mail-offers.ts';
+import { readAccounts } from '../state/read-accounts.ts';
 import { toAccountAddress } from '../state/to-account-address.ts';
 import type { GoogleOptions, Permission } from '../types.ts';
 import { buildGmailOptions } from './gmail/build-gmail-options.ts';
@@ -293,9 +294,9 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   };
 
   const readAccountID = async (address: string) => {
-    const accounts = await listAccounts();
+    const accounts = await now.host.read(now.parts.feature.feature, readAccounts);
 
-    const account = accounts.accounts.find((one) => one.address === toAccountAddress(address));
+    const account = accounts.find((one) => one.address === toAccountAddress(address));
 
     invariant(account !== undefined, `${address} is connected`);
 

@@ -9,7 +9,10 @@ async function setupTest(changed: Partial<GoogleOptions> = {}) {
 
   await host.setClient();
 
-  const accountID = await host.connect({ subject: '1001', address: 'robin@library.example' });
+  const accountID = await host.connect(
+    { subject: '1001', address: 'robin@library.example' },
+    { leftOut: ['calendar', 'calendar-list', 'drive'] },
+  );
 
   const mailbox = host.google.gmail.open('robin@library.example');
   const message = z.object({ messageID: z.string() });

@@ -6,6 +6,7 @@ interface HeldText extends OutgoingText, SentText {}
 export interface TestProvider extends TextProvider {
   // The texts that the provider took, in order.
   readonly sent: HeldText[];
+  readonly sendAttempts: number;
 
   // Puts a text on the list of those that came to a number.
   readonly deliver: (text: ArrivedText & { readonly to: string }) => void;
@@ -36,6 +37,7 @@ export function createTestProvider(nowMs: () => number): TestProvider {
   const answers: TestProvider['answers'] = { sends: 'taken', findsSent: true };
   const listing: TestProvider['listing'] = { failure: null };
   const asked: number[] = [];
+  let sendAttempts = 0;
 
   return {
     origin: 'https://phone.example',
@@ -50,6 +52,8 @@ export function createTestProvider(nowMs: () => number): TestProvider {
       placement: { kind: 'basic', user: account.keyID },
     }),
     sendText: async (out, text) => {
+      sendAttempts += 1;
+
       if (answers.sends === 'refused') {
         throw new SendRefusedError('The number is not a mobile number.', { changed: 'nothing' });
       }
@@ -106,6 +110,9 @@ export function createTestProvider(nowMs: () => number): TestProvider {
       );
     },
     sent,
+    get sendAttempts() {
+      return sendAttempts;
+    },
     deliver: (text) => {
       arrived.push(text);
     },

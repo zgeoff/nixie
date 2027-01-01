@@ -47,12 +47,17 @@ test('it keeps in Activity the number that you disconnected', async () => {
 
 test.each([
   ['a number with no plus', { to: '15550100001', body: 'Hi' }],
+  ['a number with a 00 prefix', { to: '00447700900862', body: 'Hi' }],
   ['a number with a zero after the plus', { to: '+05550100001', body: 'Hi' }],
   ['a number with spaces', { to: '+1 555 010 0001', body: 'Hi' }],
   ['a number with dashes', { to: '+1-555-010-0001', body: 'Hi' }],
   ['a number with a line break at its end', { to: '+15550100001\n', body: 'Hi' }],
   ['a number in wide digits', { to: '+１５５５０１００００１', body: 'Hi' }],
   ['a number with a hidden sign', { to: '+1555010\u{200B}0001', body: 'Hi' }],
+  ['a number with a leading direction mark', { to: '\u{200E}+447700900862', body: 'Hi' }],
+  ['a country code in wide digits', { to: '+４４7700900862', body: 'Hi' }],
+  ['a number ending in a comma', { to: '+447700900862,', body: 'Hi' }],
+  ['a number with an extension', { to: '+447700900862;ext=1', body: 'Hi' }],
   ['a body of 641 characters', { to: '+15550100001', body: 'a'.repeat(641) }],
   ['an empty body', { to: '+15550100001', body: '' }],
 ])('it refuses %s before any card, and sends nothing', async (_name, input) => {
@@ -65,10 +70,10 @@ test.each([
   const refused = await ctx.act('texts.send', input);
   const cards = await ctx.readCards();
 
-  expect({ kind: refused.kind, cards, sent: ctx.provider.sent }).toStrictEqual({
+  expect({ kind: refused.kind, cards, submissions: ctx.provider.sendAttempts }).toStrictEqual({
     kind: 'invalid',
     cards: [],
-    sent: [],
+    submissions: 0,
   });
 });
 

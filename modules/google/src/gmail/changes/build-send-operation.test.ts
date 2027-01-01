@@ -11,7 +11,10 @@ async function setupTest() {
 
   await host.setClient();
 
-  const accountID = await host.connect({ subject: '1001', address: 'robin@library.example' });
+  const accountID = await host.connect(
+    { subject: '1001', address: 'robin@library.example' },
+    { leftOut: ['calendar', 'calendar-list', 'drive'] },
+  );
 
   const mailbox = host.google.gmail.open('robin@library.example');
   const message = z.object({ messageID: z.string() });
@@ -209,22 +212,19 @@ test('it sends a mail whose words you changed to spaces on its card', async () =
   expect(ctx.readSent()).toMatchObject([{ subject: '', text: '' }]);
 });
 
-test.each(['\n', '\r', '\r\n'])(
-  'it sends a line break %j in a subject as a space, in one header that adds nobody',
-  async (lineBreak) => {
-    const ctx = await setupTest();
+test('it sends a line break in a subject as a space, in one header that adds nobody', async () => {
+  const ctx = await setupTest();
 
-    const subject = `The ladder${lineBreak}Bcc: kim@example.org`;
+  const sent = await ctx.act('google.mail-send', {
+    ...ctx.mail,
+    subject: 'The ladder\r\nBcc: kim@example.org',
+  });
 
-    const sent = await ctx.act('google.mail-send', { ...ctx.mail, subject });
-
-    expect(sent.kind).toBe('done');
-
-    expect(ctx.listSentHeaders()).toStrictEqual([
-      ['To: sam@example.org', 'Subject: The ladder Bcc: kim@example.org'],
-    ]);
-  },
-);
+  expect({ kind: sent.kind, headers: ctx.listSentHeaders() }).toStrictEqual({
+    kind: 'done',
+    headers: [['To: sam@example.org', 'Subject: The ladder Bcc: kim@example.org']],
+  });
+});
 
 test('it sends a line break that you put in the subject on the card as a space, and adds nobody', async () => {
   const ctx = await setupTest();

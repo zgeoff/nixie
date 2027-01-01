@@ -406,8 +406,14 @@ test('it sets no wait for a mail whose sender wants no wake', async () => {
 test.each([
   ['an address with a name', { to: ['Sam <sam@example.org>'] }],
   ['an address with a comma', { to: ['sam@example.org,eve@example.org'] }],
+  ['two addresses with a space after the comma', { to: ['press@example.org, ink@example.org'] }],
   ['an address with a line break', { to: ['sam@example.org\r\nBcc: eve@example.org'] }],
   ['an address with a hidden sign', { to: ['sam@exam\u{200B}ple.org'] }],
+  ['an address with a leading direction mark', { to: ['\u{200E}press@example.org'] }],
+  ['an address with a leading space', { to: [' press@example.org'] }],
+  ['an address ending in a dot', { to: ['press@example.org.'] }],
+  ['a non-ASCII mail domain', { to: ['press@stüdio.example'] }],
+  ['an IP address in brackets', { to: ['press@[127.0.0.1]'] }],
   ['an address in wide letters', { to: ['ｓam@example.org'] }],
   ['a quoted address', { to: ['"sam"@example.org'] }],
   ['no address', { to: [] }],
@@ -431,10 +437,10 @@ test.each([
 
   const cards = await ctx.readCards();
 
-  expect({ kind: refused.kind, cards, sent: ctx.service.sent }).toStrictEqual({
+  expect({ kind: refused.kind, cards, submissions: ctx.service.sendAttempts }).toStrictEqual({
     kind: 'invalid',
     cards: [],
-    sent: [],
+    submissions: 0,
   });
 });
 

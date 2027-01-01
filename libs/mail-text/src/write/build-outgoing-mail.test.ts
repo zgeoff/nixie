@@ -49,6 +49,29 @@ test('#buildOutgoingMail builds a message that reads back as it was written', ()
   });
 });
 
+test.each(['\n', '\r', '\r\n'])(
+  '#buildOutgoingMail replaces %j in a subject with one space and adds no recipients',
+  (lineBreak) => {
+    const ctx = setupTest();
+
+    const raw = buildOutgoingMail({
+      ...ctx.draft,
+      subject: `Proof${lineBreak}Bcc: print@example.org`,
+    });
+
+    invariant(raw !== null, 'the draft is valid');
+
+    const [head = ''] = new TextDecoder().decode(raw).split('\r\n\r\n');
+
+    const lines = head.split(/\r\n|\r|\n/u);
+
+    expect(lines.filter((line) => /^(?:to|cc|bcc|subject):/iu.test(line))).toStrictEqual([
+      'To: hello@library.example.org',
+      'Subject: Proof Bcc: print@example.org',
+    ]);
+  },
+);
+
 test('#buildOutgoingMail names those who get a copy, and the hidden ones in a header of their own', () => {
   const ctx = setupTest();
 

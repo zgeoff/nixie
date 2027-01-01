@@ -6,7 +6,10 @@ async function setupTest() {
 
   await host.setClient();
 
-  const accountID = await host.connect({ subject: '1001', address: 'robin@library.example' });
+  const accountID = await host.connect(
+    { subject: '1001', address: 'robin@library.example' },
+    { leftOut: ['calendar', 'calendar-list', 'drive'] },
+  );
 
   return { ...host, accountID, mailbox: host.google.gmail.open('robin@library.example') };
 }
