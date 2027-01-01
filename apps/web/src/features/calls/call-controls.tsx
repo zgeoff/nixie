@@ -8,7 +8,7 @@ export interface CallControlsProps {
   readonly session: CallSession;
 }
 
-// Mute and hang up, for the Calls page, the bar and the lock's cover.
+// Mute and hang up, for the thread's page, the bar and the lock's cover.
 export function CallControls(props: CallControlsProps): ReactNode {
   const session = props.session;
   const snapshot = useCallSnapshot(session);

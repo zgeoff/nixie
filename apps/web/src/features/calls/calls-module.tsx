@@ -1,30 +1,28 @@
 import type { AnyRoute } from '@tanstack/react-router';
-import { createRoute, useSearch } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { createRoute } from '@tanstack/react-router';
 import type { ReadAct, WebModule } from '../../system/modules/types.ts';
 import { CallBar } from './call-bar.tsx';
 import { CallCover } from './call-cover.tsx';
-import { CallSettingsPage, CallsPage } from './calls-page.tsx';
-import { readCallsSearch } from './read-calls-search.ts';
+import { CallSettingsPage } from './call-settings-page.tsx';
+import { CallTranscriptPage } from './call-transcript-page.tsx';
+import { ThreadCalls } from './thread-calls.tsx';
 
-// The Calls page, and the call of this tab above every other page and on the lock's cover.
+// Calls on each thread's page, the transcript of each call, and the call of this tab above every
+// other page and on the lock's cover.
 export const callsModule: WebModule<'calls'> = {
   name: 'calls',
-  nav: [{ label: 'Calls', to: '/calls' }],
   settings: { label: 'Call settings', to: '/call-settings' },
   needs: ['calls.read'],
   routes: (root: AnyRoute) => [
     createRoute({
       getParentRoute: () => root,
       path: '/call-settings',
-      validateSearch: readCallsSearch,
       component: CallSettingsPage,
     }),
     createRoute({
       getParentRoute: () => root,
-      path: '/calls',
-      validateSearch: readCallsSearch,
-      component: CallsRoute,
+      path: '/call-transcript/$callID',
+      component: CallTranscriptPage,
     }),
   ],
   watches: [
@@ -38,17 +36,16 @@ export const callsModule: WebModule<'calls'> = {
     },
   ],
   subjects: { types: ['calls.call'], name: () => Promise.resolve('a call') },
+  linkSubject: (callID) => ({
+    to: `/call-transcript/${encodeURIComponent(callID)}`,
+    label: 'Transcript',
+  }),
   popsUpAnywhere: (threadID) => threadID.startsWith('calls/'),
+  ThreadPanel: ThreadCalls,
   Notice: CallBar,
   OnCover: CallCover,
   describeLock: describeCallLock,
 };
-
-function CallsRoute(): ReactNode {
-  const ring = readCallsSearch(useSearch({ strict: false })).ring ?? null;
-
-  return <CallsPage key={ring} ring={ring} />;
-}
 
 async function describeCallLock(read: ReadAct): Promise<string | null> {
   const calls = await read('calls.read', {});

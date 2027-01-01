@@ -8,6 +8,7 @@ import { formatCallStatus } from './format-call-status.ts';
 import { isCallShown } from './is-call-shown.ts';
 import { useCallSession } from './session/use-call-session.ts';
 import { useCallSnapshot } from './session/use-call-snapshot.ts';
+import { useThreadLink } from './use-thread-link.ts';
 
 const bar = css({
   alignItems: 'center',
@@ -25,13 +26,21 @@ const bar = css({
   zIndex: '20',
 });
 
-// The call of this tab, above every page but the Calls page, which shows the same itself.
+// The call of this tab, above every page but that of its thread, which shows the same itself.
 export function CallBar(): ReactNode {
   const session = useCallSession();
   const snapshot = useCallSnapshot(session);
   const path = useLocation({ select: (location) => location.pathname });
+  const linkThread = useThreadLink();
+  const parentThreadID = snapshot.parentThreadID;
 
-  if (!isCallShown(snapshot.phase) || path === '/calls') {
+  if (!isCallShown(snapshot.phase) || parentThreadID === null) {
+    return null;
+  }
+
+  const threadPath = linkThread(parentThreadID);
+
+  if (path === threadPath) {
     return null;
   }
 
@@ -40,7 +49,7 @@ export function CallBar(): ReactNode {
       <strong>On a call</strong>
       <span role="status">{formatCallStatus(snapshot)}</span>
       {snapshot.startedAtMs === null ? null : <CallTime startedAtMs={snapshot.startedAtMs} />}
-      <Link className={pageStyles.link} to="/calls">
+      <Link className={pageStyles.link} to={threadPath}>
         Back to the call
       </Link>
       <CallControls session={session} />

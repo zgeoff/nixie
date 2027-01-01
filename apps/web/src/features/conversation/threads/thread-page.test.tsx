@@ -2194,3 +2194,20 @@ test('it shows what each agent of the thread changed, and nothing from another t
 
   expect(lines.map((line) => line.textContent)).toStrictEqual(['Lowered pests.example to blocked']);
 });
+
+test('it shows what another module has for the thread, with the agents in it', async () => {
+  const ctx = setupTest(() => {}, [
+    {
+      name: 'calls',
+      ThreadPanel: (props) => (
+        <p>
+          Panel of {props.threadID} with {props.agents.map((agent) => agent.name).join(', ')}
+        </p>
+      ),
+    },
+  ]);
+
+  const panel = await ctx.rendered.findByText('Panel of orchard with Larch');
+
+  expect(panel).toBeInTheDocument();
+});

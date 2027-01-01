@@ -15,6 +15,9 @@ interface MessageHeader {
   readonly scheduleID?: string;
   readonly sourceMessageID?: string;
   readonly replyTo?: string;
+
+  // what the message reports on, such as a call
+  readonly about?: { readonly type: string; readonly id: string };
 }
 
 export type Message = MessageHeader &

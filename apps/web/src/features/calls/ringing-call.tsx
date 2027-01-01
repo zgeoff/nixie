@@ -99,7 +99,7 @@ function RingOver(props: RingOverProps): ReactNode {
     <section aria-label="Ring over" className={pageStyles.stack}>
       <p>{props.text}</p>
       <button className={pageStyles.button} onClick={props.onDismiss} type="button">
-        Start a call instead
+        Close
       </button>
     </section>
   );

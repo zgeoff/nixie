@@ -1,0 +1,685 @@
+import { expect, test } from 'bun:test';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import { act, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { MicrophoneContext } from '../../system/microphone/microphone-context.ts';
+import type { ThreadPanelProps } from '../../system/modules/types.ts';
+import { buildStubMicrophone } from '../../system/test-utils/build-stub-microphone.ts';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { render } from '../../system/test-utils/render.tsx';
+import { CallBrowserContext } from './call-browser-context.ts';
+import { buildMockCallsRead } from './test-utils/build-mock-calls-read.ts';
+import { buildStubCallBrowser } from './test-utils/build-stub-call-browser.ts';
+import { ThreadCalls } from './thread-calls.tsx';
+
+function setupTest() {
+  const stub = buildStubNixie({
+    'calls.read': buildMockCallsRead(),
+    'calls.start': { callID: 'call-1', threadID: 'calls/call-1', parentThreadID: 'garden' },
+    'calls.answer': { callID: 'call-7', threadID: 'calls/call-7', parentThreadID: 'garden' },
+    'calls.hang-up': { endedBy: 'you' },
+    'calls.decline': { endedBy: 'declined' },
+    'threads.read': { entries: [], next: null },
+  });
+
+  const timer = buildStubTimer();
+  const sockets = buildStubSockets<'calls.listen'>();
+  const sound = buildStubCallBrowser();
+  const microphone = buildStubMicrophone({ permission: 'granted', answer: 'allow' });
+
+  const nixie = {
+    ...stub.nixie,
+    now: () => 5000 + timer.now(),
+    startTimer: timer.startTimer,
+    startLastingTimer: timer.startTimer,
+    openSocket: sockets.openSocket,
+  };
+
+  return {
+    stub,
+    timer,
+    sockets,
+    microphone,
+    user: userEvent.setup(),
+    readInputs: (operation: string) =>
+      stub.calls.filter((call) => call.operation === operation).map((call) => call.input),
+
+    // The calls of a thread on its page, with the agents that take part in it.
+    renderThread: (
+      path: string,
+      agents: ThreadPanelProps['agents'] = [{ agentID: 'agent-fern', name: 'Fern' }],
+    ) => {
+      const root = createRootRoute();
+
+      const router = createRouter({
+        history: createMemoryHistory({ initialEntries: [path] }),
+        routeTree: root.addChildren([
+          createRoute({
+            getParentRoute: () => root,
+            path: '$',
+            component: () => <ThreadCalls agents={agents} threadID="garden" />,
+          }),
+        ]),
+      });
+
+      const view = render(
+        <MicrophoneContext value={microphone.microphone}>
+          <CallBrowserContext value={sound.browser}>
+            <RouterProvider router={router} />
+          </CallBrowserContext>
+        </MicrophoneContext>,
+        {
+          nixie,
+          modules: [{ name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` }],
+        },
+      );
+
+      return { ...view, router };
+    },
+  };
+}
+
+test('it starts a call, shows its state and time, and hangs up', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findByRole('button', { name: 'Call' });
+
+  await ctx.user.click(start);
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(1);
+  });
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+    ctx.sockets.opened[0]?.push('ready');
+  });
+
+  await rendered.findByText('Connected');
+
+  const time = rendered.getByRole('timer').textContent;
+  const saves = rendered.queryAllByText('Save call log').length;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
+
+  const ended = await rendered.findByText('You hung up.');
+
+  expect({
+    time,
+    saves,
+    ended: ended.textContent,
+    again: rendered.queryAllByRole('button', { name: 'Close' }).length,
+    hangUps: ctx.readInputs('calls.hang-up'),
+  }).toStrictEqual({
+    time: '0:00',
+    saves: 1,
+    ended: 'You hung up.',
+    again: 1,
+    hangUps: [{ callID: 'call-1' }],
+  });
+});
+
+test('it keeps the words of a call closed until you ask for them, and lists what was said, oldest first', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'line-3', who: 'user', atMs: 7000, text: null, isCut: false },
+      {
+        messageID: 'line-2',
+        who: 'assistant',
+        sentBy: { thread: 'calls/call-1' },
+        atMs: 6000,
+        text: 'Friday at nine.',
+        isCut: false,
+      },
+      { messageID: 'line-1', who: 'user', atMs: 5000, text: 'When is the plumber?', isCut: false },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findByRole('button', { name: 'Call' });
+
+  await ctx.user.click(start);
+
+  const show = await rendered.findByRole('button', { name: 'Show the words' });
+
+  const readsBefore = ctx.readInputs('threads.read');
+
+  await ctx.user.click(show);
+  await rendered.findByText('Friday at nine.');
+
+  const words = rendered.getByRole('region', { name: 'Words of the call' });
+
+  expect({
+    readsBefore,
+    count: within(words).getAllByRole('listitem').length,
+    lines: words.textContent?.match(/When is the plumber\?|Friday at nine\./gu),
+    reads: ctx.readInputs('threads.read'),
+  }).toStrictEqual({
+    readsBefore: [],
+    count: 2,
+    lines: ['When is the plumber?', 'Friday at nine.'],
+    reads: [{ threadID: 'calls/call-1', limit: 50, newestFirst: true }],
+  });
+});
+
+test('it says why a call did not start, and offers another try', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('calls.start', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'call-running' },
+  });
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findByRole('button', { name: 'Call' });
+
+  await ctx.user.click(start);
+
+  const alert = await rendered.findByRole('alert');
+
+  const text = alert.textContent;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+  await rendered.findByRole('button', { name: 'Call' });
+
+  expect(text).toBe('A call is already running.');
+});
+
+test('it declines a ring, and opens no microphone', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  const decline = await rendered.findByRole('button', { name: 'Decline' });
+
+  await ctx.user.click(decline);
+  await rendered.findByText('You declined the call.');
+
+  expect({
+    declined: ctx.readInputs('calls.decline'),
+    asked: ctx.microphone.readRequests(),
+  }).toStrictEqual({ declined: [{ callID: 'call-7' }], asked: [] });
+});
+
+test.each([
+  {
+    title: 'that another device answered',
+    state: 'live',
+    isHere: false,
+    text: 'Another device answered this call.',
+    answers: 0,
+  },
+  {
+    title: 'that this browser answered and could not connect',
+    state: 'connecting',
+    isHere: true,
+    text: 'The call did not connect. Answer again to connect it.',
+    answers: 1,
+  },
+] as const)('it shows a ring $title', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: row.state,
+        isHere: row.isHere,
+        startedAtMs: null,
+        ringEndsAtMs: null,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  await rendered.findByText(row.text);
+
+  expect(rendered.queryAllByRole('button', { name: 'Answer' })).toHaveLength(row.answers);
+});
+
+test('it hangs up a ring that this browser answered and could not connect, when you decline it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'connecting',
+        isHere: true,
+        startedAtMs: null,
+        ringEndsAtMs: null,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  const decline = await rendered.findByRole('button', { name: 'Decline' });
+
+  await ctx.user.click(decline);
+  await rendered.findByText('You hung up.');
+
+  expect([ctx.readInputs('calls.hang-up'), ctx.readInputs('calls.decline')]).toStrictEqual([
+    [{ callID: 'call-7' }],
+    [],
+  ]);
+});
+
+test('it stops ringing here once another device declines the call', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  await rendered.findByText('nixie is calling you.');
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead());
+
+  // The page reads again as you come back to it.
+  act(() => {
+    globalThis.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  await rendered.findByRole('button', { name: 'Close' });
+
+  expect(rendered.queryByRole('button', { name: 'Answer' })).toBeNull();
+});
+
+test('it times the call by the clock while it goes on', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findByRole('button', { name: 'Call' });
+
+  await ctx.user.click(start);
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(1);
+  });
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+    ctx.sockets.opened[0]?.push('ready');
+  });
+
+  act(() => {
+    ctx.timer.advance(65_000);
+  });
+
+  const time = await rendered.findByRole('timer', { name: 'Call time' });
+
+  expect(time.textContent).toBe('1:05');
+});
+
+test('it says how a ring that is over ended, and offers a call instead', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      asked: {
+        state: 'ended',
+        endedBy: 'missed',
+        isHere: false,
+        wasLive: false,
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  await rendered.findByText('The call went unanswered.');
+
+  const answers = rendered.queryAllByRole('button', { name: 'Answer' }).length;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Close' }));
+  await rendered.findByRole('button', { name: 'Call' });
+
+  expect({ answers, asked: ctx.readInputs('calls.read')[0] }).toStrictEqual({
+    answers: 0,
+    asked: { callID: 'call-7' },
+  });
+});
+
+test('it shows Answer again after a blocked microphone, while the call still rings', async () => {
+  const ctx = setupTest();
+
+  ctx.microphone.setPermission('denied');
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  await ctx.user.click(answer);
+
+  const again = await rendered.findByRole('button', { name: 'Try again' });
+
+  await ctx.user.click(again);
+  await rendered.findByRole('button', { name: 'Answer' });
+
+  expect(ctx.readInputs('calls.answer')).toStrictEqual([]);
+});
+
+test('it says that another tab carries the call, and hangs up from here', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-3',
+        threadID: 'calls/call-3',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'live',
+        isHere: true,
+        startedAtMs: 4000,
+        ringEndsAtMs: null,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  await rendered.findByText('The call is in another tab of this browser.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.hang-up')).toStrictEqual([{ callID: 'call-3' }]);
+  });
+});
+
+test('it offers a call of your own once you have read that your answer came too late', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  ctx.stub.updateResult('calls.answer', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'ring-over' },
+  });
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  await ctx.user.click(answer);
+
+  await rendered.findByText(
+    'This call is no longer ringing. Another device answered it, or it ended.',
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  const start = await rendered.findByRole('button', { name: 'Call' });
+
+  expect(start).toBeInTheDocument();
+  expect(rendered.queryByRole('button', { name: 'Answer' })).toBeNull();
+});
+
+test('it tells a screen reader whether the microphone is muted', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findByRole('button', { name: 'Call' });
+
+  await ctx.user.click(start);
+
+  const mute = await rendered.findByRole('button', { name: 'Mute', pressed: false });
+
+  await ctx.user.click(mute);
+
+  expect(rendered.getByRole('button', { name: 'Unmute', pressed: true })).toBeInTheDocument();
+});
+
+test('it hangs up on another press after it said that a hang-up did not finish', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findByRole('button', { name: 'Call' });
+
+  await ctx.user.click(start);
+  await rendered.findByRole('button', { name: 'Mute' });
+
+  ctx.stub.updateResult('calls.hang-up', { kind: 'invalid', issues: [] });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
+  await rendered.findByText('The hang up did not finish. Try again.');
+
+  ctx.stub.updateValue('calls.hang-up', { endedBy: 'you' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
+
+  const ended = await rendered.findByText('You hung up.');
+
+  expect(ended).toBeInTheDocument();
+});
+
+test('it says that your calls did not load, and loads them again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('calls.read', { kind: 'invalid', issues: [] });
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const again = await rendered.findByRole('button', { name: 'Load it again' });
+
+  const text = rendered.getByRole('alert').textContent;
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead());
+
+  await ctx.user.click(again);
+  await rendered.findByRole('button', { name: 'Call' });
+
+  expect(text).toStartWith('Your calls did not load.');
+});
+
+test('it starts a call of the thread with its only agent', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const button = await rendered.findByRole('button', { name: 'Call' });
+
+  await ctx.user.click(button);
+
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.start')).toStrictEqual([
+      { tabID: expect.toBeString(), threadID: 'garden', agentID: 'agent-fern' },
+    ]);
+  });
+});
+
+test('it asks who to call by name when several agents are in the thread', async () => {
+  const ctx = setupTest();
+
+  const rendered = ctx.renderThread('/threads/garden', [
+    { agentID: 'agent-fern', name: 'Fern' },
+    { agentID: 'agent-moss', name: 'Moss' },
+  ]);
+
+  const button = await rendered.findByRole('button', { name: 'Call' });
+
+  await ctx.user.click(button);
+
+  const before = ctx.readInputs('calls.start');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Call Moss' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.start')).toStrictEqual([
+      { tabID: expect.toBeString(), threadID: 'garden', agentID: 'agent-moss' },
+    ]);
+  });
+
+  expect(before).toStrictEqual([]);
+});
+
+test('it sends an unconnected caller to Call settings, and offers no call', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const link = await rendered.findByRole('link', { name: 'Call settings' });
+
+  expect({
+    to: link.getAttribute('href'),
+    isOff: rendered.getByRole('button', { name: 'Call' }).hasAttribute('disabled'),
+    keyFields: rendered.queryAllByLabelText('Key').length,
+  }).toStrictEqual({ to: '/call-settings', isOff: true, keyFields: 0 });
+});
+
+test('it offers no call while one runs for another thread, and links to that thread', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'kitchen',
+        agentID: 'agent-fern',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const link = await rendered.findByRole('link', { name: 'Go to that call' });
+
+  expect({
+    to: link.getAttribute('href'),
+    isOff: rendered.getByRole('button', { name: 'Call' }).hasAttribute('disabled'),
+    answers: rendered.queryAllByRole('button', { name: 'Answer' }).length,
+  }).toStrictEqual({ to: '/threads/kitchen', isOff: true, answers: 0 });
+});
+
+test('it shows a ring of the thread that no notice led to, and answers it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const button = await rendered.findByRole('button', { name: 'Answer' });
+
+  await ctx.user.click(button);
+  await rendered.findByRole('button', { name: 'Hang up' });
+
+  expect({
+    answered: ctx.sockets.opened[0]?.input,
+    started: ctx.readInputs('calls.start'),
+  }).toStrictEqual({
+    answered: { callID: 'call-7', tabID: expect.toBeString() },
+    started: [],
+  });
+});

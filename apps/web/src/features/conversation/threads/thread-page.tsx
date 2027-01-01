@@ -6,6 +6,7 @@ import { buildOperationKey } from '../../../system/act/build-operation-query.ts'
 import { readAgain } from '../../../system/act/read-again.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
 import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts';
+import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { mergeMessages } from '../merge-messages.ts';
@@ -46,6 +47,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const queryClient = useQueryClient();
   const actors = useActors();
   const agents = useThreadAgents();
+  const modules = useWebModules();
   const originalOutbox = use(OutboxContext);
   const isLiveUnavailable = useLiveUnavailable();
   const [wantedPages, setWantedPages] = useState(0);
@@ -198,9 +200,26 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const isFailed = history.isError && !isFetchNextPageError;
   const status = isFailed ? 'failed' : loadedStatus;
 
+  const panels =
+    thread === undefined
+      ? null
+      : modules.map((module) =>
+          module.ThreadPanel === undefined ? null : (
+            <module.ThreadPanel
+              agents={participants.map((each) => ({
+                agentID: each.agentID,
+                name: names.get(each.agentID) ?? 'Agent',
+              }))}
+              key={`${module.name}/${threadID}`}
+              threadID={threadID}
+            />
+          ),
+        );
+
   return (
     <ThreadConversation
       agentLabel={agentLabel}
+      panels={panels}
       conversation={{
         status,
         messages,

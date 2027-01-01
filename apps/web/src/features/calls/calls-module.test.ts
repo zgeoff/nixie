@@ -25,6 +25,8 @@ test.each([
       call: {
         callID: 'call-1',
         threadID: 'calls/call-1',
+        parentThreadID: 'conversation',
+        agentID: 'agent-fern',
         state: 'live',
         isHere: row.isHere,
         startedAtMs: 5000,
@@ -36,4 +38,11 @@ test.each([
   const read: ReadAct = (name, input) => runRead(stub.nixie, name, input);
 
   await expect(callsModule.describeLock?.(read)).resolves.toBe(row.text);
+});
+
+test('it links a report of a call to the transcript of that call', () => {
+  expect(callsModule.linkSubject?.('call-1')).toStrictEqual({
+    to: '/call-transcript/call-1',
+    label: 'Transcript',
+  });
 });

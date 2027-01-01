@@ -1,7 +1,7 @@
 import { match } from 'ts-pattern';
 import type { CallSnapshot } from './types.ts';
 
-// What the call is doing, for the Calls page and the bar.
+// What the call is doing, for the thread's page and the bar.
 export function formatCallStatus(
   snapshot: Pick<CallSnapshot, 'phase' | 'isUnstable' | 'isMissed'>,
 ): string {

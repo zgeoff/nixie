@@ -29,6 +29,9 @@ export interface CallSnapshot {
   readonly phase: CallPhase;
   readonly callID: string | null;
   readonly threadID: string | null;
+
+  // the thread that the call belongs to
+  readonly parentThreadID: string | null;
   readonly isMuted: boolean;
 
   // The microphone's sound waits to go out.

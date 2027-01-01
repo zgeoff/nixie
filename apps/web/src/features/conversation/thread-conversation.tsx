@@ -125,6 +125,9 @@ export interface ThreadConversationProps {
 
   // who takes part, with the controls that change it
   readonly participants?: ReactNode;
+
+  // what other modules show of the thread, above its messages
+  readonly panels?: ReactNode;
   readonly conversation: ConversationView;
   readonly outbox: Outbox;
 
@@ -351,6 +354,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           <ConversationControls hasTurn={hasTurn} inboxIDs={historicalInboxes} />
         ) : null}
       </ThreadTopBar>
+      {props.panels}
       {threadID === CONVERSATION_THREAD_ID ? <HeldLine hasTurn={hasTurn} /> : null}
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
