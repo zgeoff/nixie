@@ -300,6 +300,38 @@ test("it puts your message's forget above its files, which can grow as they load
   expect(rendered.getByRole('listitem')).toHaveTextContent(/The bed plan\..*Forget\s*plan\.png$/u);
 });
 
+test('it renders your own Markdown and lets you read the original exactly as sent', async () => {
+  const user = userEvent.setup();
+  const text = '**Paper**\nUse `linen` today.\n\n> Send two copies.';
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'print-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'actor', actorID: 'actor-you' },
+        state: 'present',
+        text,
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByText('Paper').tagName).toBe('STRONG');
+  expect(rendered.getByText('linen').tagName).toBe('CODE');
+
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+  await user.click(rendered.getByRole('button', { name: 'Show original' }));
+
+  expect(rendered.getByText(text, { normalizer: (value) => value })).toBeVisible();
+
+  await user.click(rendered.getByRole('button', { name: 'Show formatted' }));
+
+  expect(rendered.getByText('Paper').tagName).toBe('STRONG');
+});
+
 test('it reveals the sent time and Forget on the keyboard and closes on Escape', async () => {
   const user = userEvent.setup();
   const atMs = 1_800_000_000_000;
@@ -326,6 +358,10 @@ test('it reveals the sent time and Forget on the keyboard and closes on Escape',
   await user.keyboard('{Enter}');
 
   const time = rendered.getByRole('time').getAttribute('datetime');
+
+  await user.tab();
+
+  expect(rendered.getByRole('button', { name: 'Show original' })).toHaveFocus();
 
   await user.tab();
 

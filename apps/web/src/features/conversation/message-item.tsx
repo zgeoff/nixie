@@ -73,6 +73,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
 
   // set by a forget on this page, and kept past it, when the message has lost its words
   const [forgotten, setForgotten] = useState<true | null>(null);
+  const [isOriginal, setOriginal] = useState(false);
   const about = message.about;
 
   const aboutLink =
@@ -97,6 +98,11 @@ export function MessageItem(props: MessageItemProps): ReactNode {
             onForget={onForget}
             atMs={message.atMs}
             isYours={isYours}
+            original={
+              isYours && message.text !== ''
+                ? { isShown: isOriginal, onChange: setOriginal }
+                : undefined
+            }
           />
         )}
         messageID={message.messageID}
@@ -158,11 +164,12 @@ export function MessageItem(props: MessageItemProps): ReactNode {
           const isModels = isModelMessage(present);
           const text = isYours ? present.text : formatOutsideText(present.text);
 
-          // Words that the model didn't write show as they came, so a code keeps its stars and a link
-          // shows its address.
+          // Outside messages stay literal so a code keeps its stars and a link shows its address.
           const words =
             isYours && text !== '' ? (
-              <MessageBubble>{text}</MessageBubble>
+              <MessageBubble>
+                {isOriginal ? text : <ReplyText text={text} preserveLines />}
+              </MessageBubble>
             ) : (
               <span className={plainText}>{text}</span>
             );

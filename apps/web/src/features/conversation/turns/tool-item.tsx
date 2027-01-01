@@ -40,7 +40,14 @@ export function ToolItem(props: ToolItemProps): ReactNode {
       >
         {words}
       </button>
-      {isOpen ? <ActionContents actionID={actionID} offersForget shows="input-and-result" /> : null}
+      {isOpen ? (
+        <ActionContents
+          actionID={actionID}
+          operation={props.tool.record?.operation}
+          offersForget
+          shows="input-and-result"
+        />
+      ) : null}
     </li>
   );
 }

@@ -683,6 +683,94 @@ test('it shows the fresh-start marker after returning to the original conversati
   expect(shown).toInclude('I see three seedlings.');
 });
 
+test('it keeps wide tables and code inside both sides of a conversation on a phone', async () => {
+  const text = [
+    '## Print run',
+    '',
+    'Use **matte** for `proof.ts`.',
+    'Allow two days.',
+    '',
+    '> Check the trim first.',
+    '',
+    '```typescript',
+    'const counts = [4, 6, 8];',
+    'return counts.reduce((total, count) => total + count, 0);',
+    '```',
+    '',
+    '| Edition | Paper stock | Copies | Destination | Binding |',
+    '| --- | --- | ---: | --- | --- |',
+    '| Proof | Cotton | 4 | Bindery | Thread |',
+    '| Studio | Vellum | 6 | Workshop | Staple |',
+  ].join('\n');
+
+  const ctx = await setupTest({
+    conversation: [() => ({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' })],
+  });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.waitForSelector('form:has(textarea[aria-label="Message"]) button[type=submit]:enabled');
+  await ctx.view.click('textarea[aria-label="Message"]');
+  await ctx.view.cdp('Input.insertText', { text });
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector('ol[aria-label="Conversation"] li:has(table) ~ li:has(table)');
+  await ctx.waitForPaint();
+
+  const layout: unknown = await ctx.view.evaluate(`(() => {
+    const thread = document.querySelector('ol[aria-label="Conversation"]').parentElement;
+    const tables = [...thread.querySelectorAll('table')];
+    const own = tables[0].closest('li');
+    return {
+      count: tables.length,
+      lines: own.querySelector('p').innerText,
+      scrolls: tables.every(table => {
+        const wrapper = table.parentElement;
+        wrapper.scrollLeft = wrapper.scrollWidth;
+        return wrapper.scrollLeft > 0;
+      }),
+      fits: thread.scrollWidth <= thread.clientWidth && [...thread.querySelectorAll('pre')].every(
+        code => code.getBoundingClientRect().right <= innerWidth
+      ),
+      readable: [...thread.querySelectorAll('th')].every(cell =>
+        cell.scrollWidth <= cell.clientWidth && cell.getBoundingClientRect().height < 48
+      ),
+    };
+  })()`);
+
+  expect(layout).toStrictEqual({
+    count: 2,
+    lines: 'Use matte for proof.ts.\nAllow two days.',
+    scrolls: true,
+    fits: true,
+    readable: true,
+  });
+
+  await ctx.view.evaluate(
+    `document.querySelector('ol[aria-label="Conversation"]').parentElement.scrollTop = 0`,
+  );
+
+  await ctx.waitForText('Back to latest');
+  await ctx.view.click('li:has(table) button[aria-label="Message actions"]');
+  await ctx.clickButton('Show original');
+  await ctx.waitForText('Show formatted');
+  await ctx.waitForPaint();
+
+  const reachable = await ctx.view.evaluate(`(() => {
+    const button = [...document.querySelectorAll('button')].find(item => item.textContent === 'Show formatted');
+    const box = button.getBoundingClientRect();
+    return [box.left + 8, box.right - 8].every(x =>
+      button.contains(document.elementFromPoint(x, box.top + box.height / 2))
+    );
+  })()`);
+
+  expect(reachable).toBe(true);
+});
+
 test('it keeps the reply in the thread the agent opens when you ask', async () => {
   const answer = 'The copper kettle is quietest.';
   const subject = 'Compare kettles';

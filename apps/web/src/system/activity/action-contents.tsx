@@ -10,6 +10,7 @@ import { AfterForgetLines } from '../forget/after-forget-lines.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { CardFieldList } from '../questions/card-field-list.tsx';
 import { ClippedText } from '../text/clipped-text.tsx';
+import { ScriptText } from '../text/script-text.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionForgetControl } from './action-forget-control.tsx';
 import { collectUnshownFields } from './collect-unshown-fields.ts';
@@ -24,6 +25,7 @@ interface ActionSummary {
 
 export interface ActionContentsProps {
   readonly actionID: string;
+  readonly operation?: string | undefined;
 
   // An approval card shows the input alone, since the card says how the action ended.
   readonly shows: 'input' | 'input-and-result';
@@ -101,6 +103,11 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
 
   const standing = isAsked && !isWaiting ? { ...read.data, result: null } : read.data;
   const shown = formatActionContents(standing);
+
+  const scriptField = modules.find(
+    (module) => module.javascriptInput?.operation === props.operation,
+  )?.javascriptInput?.field;
+
   const done = standing.result?.kind === 'done' ? standing.result : null;
 
   // The page may hold the record a moment longer than a forgotten action keeps its words.
@@ -117,7 +124,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   return (
     <div className={contents}>
       <CardFieldList fields={fields} renderField={(field) => field.value} />
-      <ContentsSection contents={shown.input} title="Input" />
+      <ContentsSection contents={shown.input} title="Input" scriptField={scriptField} />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
       {props.shows === 'input-and-result' &&
         done?.sources?.map((subject) => {
@@ -163,6 +170,7 @@ function collectReadValues(read: ReadAction): readonly unknown[] {
 interface ContentsSectionProps {
   readonly title: string;
   readonly contents: Contents;
+  readonly scriptField?: string | undefined;
 }
 
 const title = css({ fontWeight: 'semibold' });
@@ -174,12 +182,16 @@ function ContentsSection(props: ContentsSectionProps): ReactNode {
       {props.contents.kind === 'sentence' ? (
         <p>{props.contents.text}</p>
       ) : (
-        props.contents.parts.map((part) => (
-          <div key={part.label ?? ''}>
-            {part.label === null ? null : <p className={muted}>{part.label}</p>}
-            {part.text === '' ? <p className={muted}>empty</p> : <ClippedText text={part.text} />}
-          </div>
-        ))
+        props.contents.parts.map((part) =>
+          part.label === props.scriptField ? (
+            <ScriptText key={part.label} text={part.text} />
+          ) : (
+            <div key={part.label ?? ''}>
+              {part.label === null ? null : <p className={muted}>{part.label}</p>}
+              {part.text === '' ? <p className={muted}>empty</p> : <ClippedText text={part.text} />}
+            </div>
+          ),
+        )
       )}
     </section>
   );

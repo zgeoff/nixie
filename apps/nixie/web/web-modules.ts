@@ -48,6 +48,11 @@ const walletCards: WebModule<string> = {
   ],
 };
 
+const scriptsModule: WebModule<'scripts'> = {
+  name: 'scripts',
+  javascriptInput: { operation: 'scripts.run', field: 'code' },
+};
+
 // The standard build groups the pages its modules contribute.
 export const webModules: readonly WebModule<string>[] = [
   { ...conversationModule, area: 'Yap' },
@@ -57,6 +62,7 @@ export const webModules: readonly WebModule<string>[] = [
   { ...devicesModule, area: 'Tinker', group: 'Devices and sign-in' },
   { ...filesModule, area: 'Stuff' },
   codeModule,
+  scriptsModule,
   { ...imagesModule, area: 'Stuff', settingsGroup: 'Assistant' },
   {
     area: 'Stuff',

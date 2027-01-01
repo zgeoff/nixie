@@ -349,6 +349,12 @@ export interface WebModule<Feature extends string> {
   // the program out of its fields and shows it in a closed part, "What nixie will run".
   readonly programOperations?: readonly OperationOf<Feature>[];
 
+  // A script may run only for an agent, so its operation need not be callable by the browser.
+  readonly javascriptInput?: {
+    readonly operation: `${Feature}.${string}`;
+    readonly field: string;
+  };
+
   // The line of a card that says what the words of its action do, which the user can change there.
   readonly followedLine?: FollowedLine<Feature>;
 

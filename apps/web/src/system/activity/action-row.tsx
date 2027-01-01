@@ -142,6 +142,7 @@ export function ActionRow(props: ActionRowProps): ReactNode {
           <div className={opened}>
             <ActionContents
               actionID={props.record.id}
+              operation={props.record.operation}
               shows="input-and-result"
               summary={props.record.summary}
             />

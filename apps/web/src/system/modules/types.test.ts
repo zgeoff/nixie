@@ -1,6 +1,16 @@
 import { expectTypeOf, test } from 'bun:test';
 import type { ForgetCall, WebModule } from './types.ts';
 
+test('it lets a module name a script that only its own feature runs', () => {
+  interface DisplaysScript<Name extends string> {
+    readonly name: 'garden';
+    readonly javascriptInput: { readonly operation: Name; readonly field: 'code' };
+  }
+
+  expectTypeOf<DisplaysScript<'garden.run'>>().toExtend<WebModule<'garden'>>();
+  expectTypeOf<DisplaysScript<'paper.run'>>().not.toExtend<WebModule<'garden'>>();
+});
+
 test('it takes only the operations of its own feature as those that erase or run a program', () => {
   interface NamesCode {
     readonly name: 'files';

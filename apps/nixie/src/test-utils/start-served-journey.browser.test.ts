@@ -504,6 +504,95 @@ test('it shows you, in Chrome on the served web client, the reply the model give
   });
 });
 
+test('it switches between the formatted script and its exact input without changing the result', async () => {
+  const ctx = await setupTest();
+
+  const code = 'const copies=await Promise.resolve(6);return copies*2';
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [{ type: 'tool_use', id: 'toolu_print', name: 'execute', input: { code } }],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'You need twelve sheets.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('How many sheets for six two-page proofs?');
+  await page.waitForText('You need twelve sheets.');
+  await page.view.click('[aria-label="Conversation"] button[aria-label^="How "]');
+  await page.waitForText('Run a script → done');
+
+  const input = 'dialog[open] section[aria-label="Input"]';
+
+  const readCode = (): Promise<unknown> =>
+    page.view.evaluate(`document.querySelector('${input} pre').textContent`);
+
+  const readResult = (): Promise<unknown> =>
+    page.view.evaluate(
+      `document.querySelector('dialog[open] section[aria-label="Result"]').innerText`,
+    );
+
+  // The formatter can load before the next browser call.
+  await page.view.evaluate(`(() => {
+    const observer = new MutationObserver(() => {
+      const shown = document.querySelector('${input} pre');
+      if (shown !== null) {
+        globalThis.firstScript = shown.textContent;
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.querySelector('dialog[open]'), { childList: true, subtree: true });
+  })()`);
+
+  await page.clickButton('Run a script → done');
+  await page.waitForSelector(`${input} pre`);
+
+  const result = await readResult();
+  const firstScript: unknown = await page.view.evaluate('globalThis.firstScript');
+
+  expect(firstScript).toBe(code);
+
+  await page.waitForText('Show original');
+
+  const words: unknown = await page.view.evaluate(`document.querySelector('${input}').innerText`);
+  const formatted = await readCode();
+
+  const fits = await page.view.evaluate(`(() => {
+    const source = document.querySelector('${input} pre');
+    return source.scrollWidth <= source.clientWidth;
+  })()`);
+
+  expect(words).toInclude('Show original');
+
+  expect(formatted).toMatch(
+    /const copies =\s+await Promise\.resolve\(\s*6,?\s*\);\nreturn copies \* 2;/u,
+  );
+
+  expect(fits).toBe(true);
+
+  await page.clickButton('Show original');
+  await page.waitForText('Show formatted');
+
+  const original = { code: await readCode(), result: await readResult() };
+
+  await page.clickButton('Show formatted');
+  await page.waitForText('Show original');
+
+  const restored = { code: await readCode(), result: await readResult() };
+
+  expect({ original, restored }).toStrictEqual({
+    original: { code, result },
+    restored: { code: formatted, result },
+  });
+});
+
 test('it shows the exact saved model request beside the reply in a served ordinary thread', async () => {
   const ctx = await setupTest();
 

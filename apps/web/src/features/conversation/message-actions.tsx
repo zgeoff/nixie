@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css, cx } from '../../styled-system/css';
 import { focusRingStyles } from '../../system/design/focus-ring/focus-ring-styles.ts';
 import { TextAction } from '../../system/design/text-action/text-action.tsx';
@@ -11,6 +11,9 @@ export interface MessageActionsProps {
   readonly isYours: boolean;
   readonly disabled: boolean;
   readonly onForget: () => void;
+  readonly original?:
+    | { readonly isShown: boolean; readonly onChange: (show: boolean) => void }
+    | undefined;
 }
 
 const control = css({
@@ -29,8 +32,11 @@ const panel = css({
   display: 'flex',
   alignItems: 'center',
   flexWrap: 'wrap',
-  gap: '4',
+  columnGap: '4',
+  rowGap: '1',
   paddingInline: '3',
+  paddingBlock: '2',
+  scrollMarginBottom: '4rem',
   minHeight: '44px',
   marginBlock: '2',
   backgroundColor: 'bg.card',
@@ -45,6 +51,12 @@ export function MessageActions(props: MessageActionsProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
   const group = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const menuPanel = useRef<HTMLDivElement>(null);
+
+  // The original can be taller than the formatted message. Keep both actions clear of Back to latest.
+  useLayoutEffect(() => {
+    menuPanel.current?.scrollIntoView({ block: 'nearest' });
+  }, [isOpen, props.original?.isShown]);
 
   useEffect(() => {
     const menu = isOpen ? group.current : null;
@@ -89,8 +101,18 @@ export function MessageActions(props: MessageActionsProps): ReactNode {
         </svg>
       </button>
       {isOpen ? (
-        <div className={panel}>
+        <div className={panel} ref={menuPanel}>
           <ShownTime atMs={props.atMs} />
+          {props.original === undefined ? null : (
+            <TextAction
+              size="quiet"
+              onClick={() => {
+                props.original?.onChange(!props.original.isShown);
+              }}
+            >
+              {props.original.isShown ? 'Show formatted' : 'Show original'}
+            </TextAction>
+          )}
           <TextAction size="quiet" disabled={props.disabled} onClick={props.onForget}>
             Forget
           </TextAction>
