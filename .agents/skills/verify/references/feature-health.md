@@ -4,15 +4,17 @@ The user opens `/health` to read how their plan sign-ins stand, and which part o
 
 ## Sub-features
 
-- plan sign-ins: under "Models", each plan that the user connected, with "signed in" or "needs a new
-  sign-in". With none, "No plan is signed in."
-- not ready: each part that isn't ready, with its reason, under the heading "Not ready". The heading
-  is gone while every part is ready. A model part puts its line after its reason.
+- status: read how nixie is doing and how many checks passed. The count alone doesn't tell the user
+  whether nixie is ready.
+- not ready: look under "Not ready" for each failed check and its reason. The heading goes away when
+  every check passes.
+- ready: read "Notes from ready checks" for reports such as plan sign-ins under "Models". Expand
+  "Other ready checks" for the rest. When no check has a note, expand "Ready checks".
 - addresses: `/health/ready` answers one word to whatever runs nixie, and never names a part.
 
 ## How a user reaches it
 
-- Press "Health" in the main navigation.
+- Open "Tinker" and press "Health" under "Costs and health".
 
 ## How to drive it
 
@@ -58,13 +60,12 @@ other command gives a whole store again.
 
 ## Gotchas
 
-- After a change, open the page again with `browser goto /health` until it shows the change, because
-  the page never reads on a timer. nixie checks each part about twice a minute.
+- Press "Reload" to read a fresh report. nixie checks each part about twice a minute. The page
+  doesn't refresh on a timer.
 - When nixie gives no answer, or says that it is stopping, the web client tries the read again for
   at least eight minutes. Meanwhile a banner says "nixie is out of reach." or "nixie is stopping or
-  restarting." A page that you just opened says "Reading the health…". A page that had loaded keeps
-  its old report when you return to the tab. Once the tries end, both say that the health did not
-  load.
+  restarting." On a first visit, look for the loading message. If a reload fails, read the warning
+  above the previous report. Press "Reload" to try again.
 - When nixie is still starting, or a proxy answers 502, the web client tries the read once more,
   after about a second. Then the page says that the health did not load. No banner shows.
 - Each part shows as not checked yet for a moment after nixie starts. The store and the models can
