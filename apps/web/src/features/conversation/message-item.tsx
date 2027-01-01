@@ -79,7 +79,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
     about === undefined
       ? undefined
       : modules
-          .find((module) => module.subjects?.types.includes(about.type))
+          .find((module) => module.subjects?.types.includes(about.type) === true)
           ?.linkSubject?.(about.id);
 
   if (message.state === 'fresh-start') {

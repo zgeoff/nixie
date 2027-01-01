@@ -1301,7 +1301,9 @@ test("it posts a feature's report once, to every agent in the thread, and wakes 
 
   expect({
     reports,
-    deliveries: deliveries.map((delivery) => [delivery.inboxID, delivery.wakes]).toSorted(),
+    deliveries: deliveries
+      .map((delivery) => ({ inboxID: delivery.inboxID, wakes: delivery.wakes }))
+      .toSorted((left, right) => left.inboxID.localeCompare(right.inboxID)),
   }).toStrictEqual({
     reports: [
       expect.objectContaining({
@@ -1311,8 +1313,8 @@ test("it posts a feature's report once, to every agent in the thread, and wakes 
       }),
     ],
     deliveries: after.thread.participants
-      .map((each) => [each.inboxID, each.inboxID === named.inboxID])
-      .toSorted(),
+      .map((each) => ({ inboxID: each.inboxID, wakes: each.inboxID === named.inboxID }))
+      .toSorted((left, right) => left.inboxID.localeCompare(right.inboxID)),
   });
 
   expect(reports[0]).not.toHaveProperty('visibility');

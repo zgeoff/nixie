@@ -1751,7 +1751,7 @@ test('it keeps everything of a call from a second thread in that thread', async 
   expect({
     waits: waits.value,
     sentFromCall: thread.value.messages.filter(
-      (message) => message.author.kind !== 'user' && message.fileIDs?.includes(fileID),
+      (message) => message.author.kind !== 'user' && message.fileIDs?.includes(fileID) === true,
     ).length,
     reports: thread.value.messages.flatMap((message) =>
       message.about === undefined ? [] : [[message.author, message.about]],
