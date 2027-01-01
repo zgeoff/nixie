@@ -8,7 +8,16 @@ export interface RuleWordsTextProps {
   readonly words: RuleWords;
 }
 
-const expression = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });
+const expression = css({
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+  padding: '14px',
+  borderRadius: 'panelField',
+  backgroundColor: 'bg.slip',
+  marginTop: '6px',
+});
 
 // A rule in words. A condition shows its note first, then what it says, then itself behind a control.
 export function RuleWordsText(props: RuleWordsTextProps): ReactNode {

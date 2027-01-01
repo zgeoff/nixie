@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import type { OpenPress } from '../../system/act/open-presses.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
@@ -68,13 +69,21 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
         presses.clear();
       }}
       aria-label={`Change ${entry.label ?? entry.entryID}`}
-      className={pageStyles.form}
+      className={css({
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '12px',
+        alignItems: 'flex-end',
+        '& label': { flex: '1 1 12rem' },
+        '& button': { alignSelf: 'flex-end' },
+        '& p': { flexBasis: 'full' },
+      })}
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate();
       }}
     >
-      <label>
+      <label className={pageStyles.field}>
         Group{' '}
         <select
           onChange={(event) => {
@@ -90,13 +99,16 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
         </select>
       </label>
       {entry.kind === 'card' ? null : (
-        <input
-          aria-label="New password"
-          autoComplete="new-password"
-          placeholder="New password"
-          ref={passwordInput}
-          type="password"
-        />
+        <label className={pageStyles.field}>
+          New password
+          <input
+            aria-label="New password"
+            autoComplete="new-password"
+            placeholder="New password"
+            ref={passwordInput}
+            type="password"
+          />
+        </label>
       )}
       <button className={pageStyles.button} disabled={save.isPending} type="submit">
         Save changes

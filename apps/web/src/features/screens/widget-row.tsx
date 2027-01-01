@@ -13,6 +13,10 @@ export interface WidgetRowProps {
 }
 
 const inputsStyle = css({
+  backgroundColor: 'surface',
+  borderRadius: 'block',
+  padding: '3',
+  maxWidth: 'full',
   fontFamily: 'mono',
   fontSize: 'sm',
   overflowWrap: 'anywhere',
@@ -36,13 +40,25 @@ export function WidgetRow(props: WidgetRowProps): ReactNode {
     <li className={pageStyles.row}>
       <button
         aria-expanded={isOpen}
-        className={pageStyles.button}
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '2',
+          textStyle: 'panelTitle',
+          textAlign: 'start',
+          minHeight: '44px',
+          _hover: { color: 'link' },
+        })}
         onClick={() => {
           setOpen(!isOpen);
         }}
         type="button"
       >
         {widget.name}
+        <span aria-hidden="true" className={css({ color: 'text.muted', fontSize: 'xl' })}>
+          {isOpen ? '−' : '+'}
+        </span>
       </button>
       <span className={pageStyles.muted}>{formatState(widget)}</span>
       {isOpen ? (

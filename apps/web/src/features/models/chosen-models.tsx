@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NamedModels } from './named-models.tsx';
 import { RoleForm } from './role-form.tsx';
@@ -18,8 +19,17 @@ export function ChosenModels(props: ChosenModelsProps): ReactNode {
         What runs on them
       </h2>
       <p className={pageStyles.muted}>A new choice counts from the next turn.</p>
-      <RoleForm label="Conversation" none={null} models={models} role="conversation" />
-      <RoleForm label="Small requests" none="Off" models={models} role="small" />
+      <div
+        className={css({
+          display: 'grid',
+          alignItems: 'start',
+          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,21rem),1fr))',
+          gap: '5',
+        })}
+      >
+        <RoleForm label="Conversation" none={null} models={models} role="conversation" />
+        <RoleForm label="Small requests" none="Off" models={models} role="small" />
+      </div>
       <NamedModels
         addLabel="Add a model for agents"
         heading="Models that agents can choose"

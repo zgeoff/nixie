@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
@@ -36,11 +37,17 @@ export function PurchaseRow(props: PurchaseRowProps): ReactNode {
 
   return (
     <li className={pageStyles.row}>
-      <span>
+      <span
+        className={css({
+          textStyle: 'listWords',
+          fontVariantNumeric: 'tabular-nums',
+          '& strong': { textStyle: 'panelTitle' },
+        })}
+      >
         <strong>{item ?? 'Something you forgot'}</strong> at {purchase.shop},{' '}
         {purchase.charged ?? 'no figure in dollars'}, <ShownTime atMs={purchase.atMs} />
       </span>
-      <span>
+      <span className={pageStyles.muted}>
         {pageTotal === null ? 'no total found' : `page total ${pageTotal}`}
         {' · '}
         <PurchaseAllowance
@@ -101,7 +108,19 @@ function NeverCharged(props: Pick<ShownPurchase, 'purchaseID'>): ReactNode {
 
   return (
     <>
-      <p role="status">
+      <p
+        role="status"
+        className={css({
+          backgroundColor: 'bg.needsYou',
+          borderRadius: 'panelField',
+          padding: '14px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+        })}
+      >
         nixie could not tell whether the money left. Check your bank’s app.{' '}
         <button
           className={pageStyles.button}

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -18,7 +19,7 @@ export function VaultPage(): ReactNode {
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Vault</h1>
-      <p>
+      <p className={pageStyles.muted}>
         The passwords of the accounts nixie signs in to, and the payment cards it may use. nixie
         holds each one sealed, and only a fresh tap of your passkey shows it to you.
       </p>
@@ -39,6 +40,30 @@ export function VaultPage(): ReactNode {
       ) : null}
       {vault.data === undefined ? null : (
         <>
+          <nav
+            aria-label="Vault sections"
+            className={css({
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px',
+              '& a': {
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: '44px',
+                backgroundColor: 'bg.slip',
+                color: 'text',
+                borderRadius: 'round',
+                textStyle: 'menuItem',
+                paddingInline: '14px',
+                _hover: { color: 'link' },
+              },
+            })}
+          >
+            <a href="#vault-add-heading">Add an entry</a>
+            {vault.data.takesCards ? <a href="#vault-add-card-heading">Add a card</a> : null}
+            <a href="#vault-groups-heading">Groups</a>
+            <a href="#locked-secrets-heading">Locked secrets</a>
+          </nav>
           <section aria-labelledby="vault-entries-heading" className={pageStyles.stack}>
             <h2 className={pageStyles.subheading} id="vault-entries-heading">
               Entries
@@ -59,14 +84,14 @@ export function VaultPage(): ReactNode {
             )}
           </section>
           <section aria-labelledby="vault-add-heading" className={pageStyles.stack}>
-            <h2 className={pageStyles.subheading} id="vault-add-heading">
+            <h2 tabIndex={-1} className={pageStyles.subheading} id="vault-add-heading">
               Add an entry
             </h2>
             <AddEntryForm groups={vault.data.groups} />
           </section>
           {vault.data.takesCards ? (
             <section aria-labelledby="vault-add-card-heading" className={pageStyles.stack}>
-              <h2 className={pageStyles.subheading} id="vault-add-card-heading">
+              <h2 tabIndex={-1} className={pageStyles.subheading} id="vault-add-card-heading">
                 Add a card
               </h2>
               <AddCardForm groups={vault.data.groups} />

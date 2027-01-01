@@ -90,10 +90,23 @@ export function MemoryPage(props: MemoryPageProps): ReactNode {
             whose={search.whose}
           />
         </div>
-        <MemoryViews whose={search.whose} />
+        <MemoryViews {...props} />
         <MemoryShown search={search} />
-        <MemoryExport />
-        <ForgetEverything />
+        <div
+          className={css({
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '3',
+            borderTopWidth: '1px',
+            paddingTop: '4',
+            marginTop: '3',
+            justifyContent: 'space-between',
+          })}
+        >
+          <MemoryExport />
+          <ForgetEverything />
+        </div>
       </main>
     </ForgottenItemsContext>
   );
@@ -144,24 +157,60 @@ const tab = css({
   '&[aria-current=page]': { backgroundColor: 'slip', color: 'text' },
 });
 
-interface MemoryViewsProps {
-  readonly whose: string | undefined;
-}
-
-function MemoryViews(props: MemoryViewsProps): ReactNode {
-  const kept = props.whose === undefined ? {} : { whose: props.whose };
+function MemoryViews(props: MemoryPageProps): ReactNode {
+  const search = props.search;
+  const kept = search.whose === undefined ? {} : { whose: search.whose };
+  const isFiltered = search.query !== undefined || search.topic !== undefined;
+  const current = isFiltered ? 'filtered' : (search.view ?? '');
 
   return (
-    <nav aria-label="Lists" className={pageStyles.actions}>
-      <Link activeOptions={{ exact: true }} className={tab} search={kept} to="/memory">
-        Overview
-      </Link>
-      {MEMORY_VIEWS.map((one) => (
-        <Link className={tab} key={one.view} search={{ view: one.view, ...kept }} to="/memory">
-          {one.label}
+    <>
+      <label
+        className={css({
+          display: { base: 'flex', md: 'none' },
+          alignItems: 'center',
+          gap: '3',
+          textStyle: 'menuGroup',
+        })}
+      >
+        Memory list
+        <select
+          className={css({ flex: '1' })}
+          value={current}
+          onChange={(event) => {
+            const next = MEMORY_VIEWS.find((entry) => entry.view === event.currentTarget.value);
+            const selection = next ? { ...kept, view: next.view } : kept;
+
+            props.onSearch(selection);
+          }}
+        >
+          {isFiltered ? (
+            <option disabled value="filtered">
+              {search.query === undefined ? 'Topic' : 'Search results'}
+            </option>
+          ) : null}
+          <option value="">Overview</option>
+          {MEMORY_VIEWS.map((entry) => (
+            <option key={entry.view} value={entry.view}>
+              {entry.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <nav
+        aria-label="Lists"
+        className={css({ display: { base: 'none', md: 'flex' }, flexWrap: 'wrap', gap: '1' })}
+      >
+        <Link activeOptions={{ exact: true }} className={tab} search={kept} to="/memory">
+          Overview
         </Link>
-      ))}
-    </nav>
+        {MEMORY_VIEWS.map((one) => (
+          <Link className={tab} key={one.view} search={{ view: one.view, ...kept }} to="/memory">
+            {one.label}
+          </Link>
+        ))}
+      </nav>
+    </>
   );
 }
 

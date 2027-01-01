@@ -24,6 +24,7 @@ export function CodingPage(): ReactNode {
         nixie.
       </p>
       <CodingSessions />
+      <h2 className={pageStyles.subheading}>Coding service</h2>
       {read.isPending ? <p className={pageStyles.muted}>Loading the coding service…</p> : null}
       {read.isError ? (
         <CodingLoadFailure
@@ -51,7 +52,7 @@ function ServiceState(props: ServiceStateProps): ReactNode {
   const service = props.service;
 
   return (
-    <section aria-label="The connected service">
+    <section className={pageStyles.stack} aria-label="The connected service">
       <p>
         Connected to {service.url} as {service.principal}. nixie may use{' '}
         {service.targets.join(', ')}.

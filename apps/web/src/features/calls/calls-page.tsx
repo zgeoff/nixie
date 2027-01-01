@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -66,8 +68,21 @@ function LoadedCalls(props: LoadedCallsProps): ReactNode {
 
   return (
     <>
-      <CallPanel read={read} ring={props.ring} session={session} />
-      <DoNotDisturbSwitch settings={read.settings} />
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '16px',
+          paddingBlock: '16px',
+          borderBlockWidth: '1px',
+          borderColor: 'border.hairline',
+        })}
+      >
+        <CallPanel read={read} ring={props.ring} session={session} />
+        <DoNotDisturbSwitch settings={read.settings} />
+      </div>
       <SettingsForm
         key={JSON.stringify({ ...read.settings, doNotDisturb: null })}
         settings={read.settings}
@@ -126,14 +141,14 @@ function CallPanel(props: CallPanelProps): ReactNode {
   }
 
   return (
-    <button
-      className={pageStyles.button}
+    <Pressable
+      kind="sky"
+      size="medium"
+      icon="call"
+      label="Start a call"
       onClick={() => {
         void session.start();
       }}
-      type="button"
-    >
-      Start a call
-    </button>
+    />
   );
 }

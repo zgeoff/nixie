@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
@@ -37,21 +37,6 @@ const REPLACE_WORDS = {
 } as const;
 
 const EMPTY = { number: '', accountID: '', keyID: '' };
-
-const field = css({
-  display: 'flex',
-  flexDirection: 'column',
-  fontSize: 'sm',
-  gap: '1',
-  '& input': {
-    backgroundColor: 'surface',
-    borderColor: 'borderStrong',
-    borderWidth: '1px',
-    maxWidth: 'md',
-    padding: '2',
-    width: 'full',
-  },
-});
 
 // Takes the number and an API key of it. The page drops the secret once nixie has it.
 export function ConnectForm(props: ConnectFormProps): ReactNode {
@@ -90,7 +75,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
     >
       <p>{words.asks}</p>
       {shown.map((one) => (
-        <label className={field} key={one.name}>
+        <label className={pageStyles.setting} key={one.name}>
           {one.label}
           <input
             autoCapitalize="none"
@@ -105,7 +90,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           />
         </label>
       ))}
-      <label className={field}>
+      <label className={pageStyles.setting}>
         API key secret
         <input
           autoCapitalize="none"
@@ -119,13 +104,13 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         />
       </label>
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
-          disabled={connect.isPending || !isWhole}
+        <Pressable
+          kind="sky"
+          size="medium"
           type="submit"
-        >
-          {connect.isPending ? words.pending : words.button}
-        </button>
+          disabled={connect.isPending || !isWhole}
+          label={connect.isPending ? words.pending : words.button}
+        />
         {props.onClosed === undefined ? null : (
           <button
             className={pageStyles.button}

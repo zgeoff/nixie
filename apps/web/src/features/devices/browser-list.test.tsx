@@ -40,7 +40,7 @@ test('it shows the kind of each browser, and on your own row what ends when you 
 
   expect(rows).toStrictEqual([
     'PhoneBrowserSign out',
-    'LaptopThis browserTo sign it out, press Sign out in the page header or its Menu. This also signs out “Porch tablet”, signed in from it. It may also sign out “Hall screen”, because the browser that signed it in is gone.',
+    'LaptopThis browserOpen the controls at the top of the page and press Sign out. This also signs out “Porch tablet”, signed in from it. It may also sign out “Hall screen”, because the browser that signed it in is gone.',
     'Porch tabletBrowserSign out',
     'Hall screenScreenSign out',
   ]);

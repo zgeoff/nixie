@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useBrowserLock } from '../../system/lock/use-browser-lock.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -46,16 +47,16 @@ export function MomentsExport(): ReactNode {
 
   return (
     <div className={pageStyles.stack}>
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind="plain"
+        size="medium"
+        icon="download"
+        label={save.isPending ? 'Exporting…' : 'Export'}
         disabled={save.isPending}
         onClick={() => {
           save.mutate();
         }}
-        type="button"
-      >
-        {save.isPending ? 'Exporting…' : 'Export'}
-      </button>
+      />
       {save.isSuccess ? (
         <p className={pageStyles.muted} role="status">
           Saved {save.data} {save.data === 1 ? 'moment' : 'moments'} as nixie-moments.json.

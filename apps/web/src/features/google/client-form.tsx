@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { GoogleSetup } from './types.ts';
@@ -26,7 +27,7 @@ export function ClientForm(props: ClientFormProps): ReactNode {
         save.mutate({ clientID: clientID.trim(), clientSecret: save.secret.trim() });
       }}
     >
-      <div className={pageStyles.form}>
+      <div className={pageStyles.setting}>
         <label htmlFor="google-client-id">Client ID</label>
         <input
           autoComplete="off"
@@ -37,7 +38,7 @@ export function ClientForm(props: ClientFormProps): ReactNode {
           value={clientID}
         />
       </div>
-      <div className={pageStyles.form}>
+      <div className={pageStyles.setting}>
         <label htmlFor="google-client-secret">Client secret</label>
         <input
           autoComplete="off"
@@ -49,13 +50,13 @@ export function ClientForm(props: ClientFormProps): ReactNode {
           value={save.secret}
         />
       </div>
-      <button
-        className={pageStyles.button}
-        disabled={save.isPending || clientID.trim() === '' || save.secret.trim() === ''}
+      <Pressable
+        kind="sky"
+        size="medium"
         type="submit"
-      >
-        {save.isPending ? 'Saving…' : 'Save the client'}
-      </button>
+        disabled={save.isPending || clientID.trim() === '' || save.secret.trim() === ''}
+        label={save.isPending ? 'Saving…' : 'Save the client'}
+      />
       <PressWait press={save.press} />
       {save.error === null ? null : (
         <p role="alert">{describePressError('The client was not saved.', save.error)}</p>

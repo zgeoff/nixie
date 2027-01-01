@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -56,7 +57,17 @@ export function RoleForm(props: RoleFormProps): ReactNode {
   return (
     <form
       aria-labelledby={headingID}
-      className={pageStyles.stack}
+      className={css({
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '3',
+        minWidth: '0',
+        borderRadius: 'panel',
+        borderWidth: '1px',
+        borderColor: 'border.hairline',
+        backgroundColor: 'surface',
+        padding: '4',
+      })}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -66,7 +77,9 @@ export function RoleForm(props: RoleFormProps): ReactNode {
         });
       }}
     >
-      <h3 id={headingID}>{props.label}</h3>
+      <h3 className={css({ textStyle: 'panelTitle' })} id={headingID}>
+        {props.label}
+      </h3>
       {waiting === null ? null : <p role="alert">{waiting}</p>}
       <ChoiceFields
         current={current}

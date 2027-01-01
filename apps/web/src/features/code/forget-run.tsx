@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import type { SourceControlProps } from '../../system/modules/types.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { FORGOTTEN_RUN_KEY } from './constants.ts';
 
@@ -61,15 +61,14 @@ export function ForgetRun(props: SourceControlProps): ReactNode {
   }
 
   return (
-    <button
-      type="button"
-      className={pageStyles.button}
+    <Pressable
+      kind="plain"
+      size="medium"
+      label="Forget run"
       disabled={isCatchingUp}
       onClick={() => {
         setState('asking');
       }}
-    >
-      Forget run
-    </button>
+    />
   );
 }

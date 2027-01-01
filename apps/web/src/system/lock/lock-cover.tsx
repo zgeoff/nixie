@@ -3,6 +3,7 @@ import { CatchBoundary } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Wordmark } from '../design/wordmark/wordmark.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import type { WebModule } from '../modules/types.ts';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
@@ -57,7 +58,19 @@ export function LockCover(props: LockCoverProps): ReactNode {
 
   return (
     <main className={cover}>
-      <div className={pageStyles.page}>
+      <div
+        className={css({
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0,1fr)',
+          maxWidth: '34rem',
+          paddingInline: '5',
+          paddingBlock: 'clamp(1rem,8dvh,6rem)',
+          marginInline: 'auto',
+          gap: '5',
+          overflowWrap: 'anywhere',
+        })}
+      >
+        <Wordmark size="small" />
         <h1 className={pageStyles.heading}>This browser is locked</h1>
         <LockProgress state={state} />
         <CoverActions

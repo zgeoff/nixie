@@ -28,10 +28,12 @@ export function RulesPage(): ReactNode {
       {standing.data === undefined ? null : (
         <MandatesSection groups={groups} isCurrent={standing.isSuccess} />
       )}
-      <h2 className={pageStyles.subheading}>Standing rules</h2>
-      <Link className={pageStyles.link} to="/rules/new">
-        New rule
-      </Link>
+      <div className={pageStyles.rowHeader}>
+        <h2 className={pageStyles.subheading}>Standing rules</h2>
+        <Link className={pageStyles.button} to="/rules/new">
+          New rule
+        </Link>
+      </div>
       <label className={pageStyles.check}>
         <input
           checked={isAll}

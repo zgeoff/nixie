@@ -8,7 +8,13 @@ export interface CopiedAddressProps {
   readonly address: string;
 }
 
-const shownAddress = css({ fontFamily: 'mono', userSelect: 'all' });
+const shownAddress = css({
+  fontFamily: 'mono',
+  userSelect: 'all',
+  display: 'block',
+  fontSize: 'sm',
+  overflowWrap: 'anywhere',
+});
 
 // An address to paste in Google's console. One press selects all of it, for a browser that lets no
 // page copy.
@@ -18,7 +24,20 @@ export function CopiedAddress(props: CopiedAddressProps): ReactNode {
   });
 
   return (
-    <div aria-label={props.label} role="group">
+    <div
+      className={css({
+        display: 'grid',
+        alignItems: 'center',
+        gridTemplateColumns: 'minmax(0,1fr) auto',
+        gap: '3',
+        padding: '3',
+        backgroundColor: 'surface',
+        borderRadius: 'block',
+        '& > [role]': { gridColumn: '1 / -1' },
+      })}
+      aria-label={props.label}
+      role="group"
+    >
       <p>
         {props.label}: <code className={shownAddress}>{props.address}</code>
       </p>

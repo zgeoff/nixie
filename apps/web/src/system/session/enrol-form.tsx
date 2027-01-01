@@ -2,7 +2,11 @@ import type { NixieClient } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../design/pressable/pressable.tsx';
+import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
+import { Wordmark } from '../design/wordmark/wordmark.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
+import { pageStyles } from '../shell/page-styles.ts';
 import { ThemePicker } from '../shell/theme-picker.tsx';
 
 export interface EnrolFormProps {
@@ -21,29 +25,14 @@ interface Attempt {
 
 const page = css({
   marginInline: 'auto',
-  maxWidth: 'md',
-  padding: '4',
-  '& > label': { marginBottom: '4' },
-});
-
-const heading = css({ fontSize: 'xl', fontWeight: 'bold', marginBottom: '4' });
-
-const fields = css({
+  maxWidth: '30rem',
+  paddingInline: '5',
+  paddingBlock: 'clamp(1rem, 8dvh, 6rem)',
   display: 'flex',
   flexDirection: 'column',
-  gap: '3',
-  '& input': {
-    backgroundColor: 'surface',
-    borderColor: 'borderStrong',
-    borderWidth: '1px',
-    display: 'block',
-    padding: '2',
-    width: 'full',
-  },
-  '& button': { borderColor: 'borderStrong', borderWidth: '1px', paddingBlock: '2' },
+  gap: '6',
+  overflowWrap: 'anywhere',
 });
-
-const hint = css({ color: 'textMuted', fontSize: 'sm' });
 
 // Enrols this browser with a code from nixie enrol-code. nixie answers with an HttpOnly session
 // cookie, so the tab never holds the token. A retry of the same code and name reuses its action ID,
@@ -71,48 +60,59 @@ export function EnrolForm(props: EnrolFormProps): ReactNode {
 
   return (
     <main className={page}>
-      <ThemePicker />
-      <h1 className={heading}>Enrol this browser</h1>
-      {props.notice === null ? null : <p role="status">{props.notice}</p>}
-      <form
-        className={fields}
-        onSubmit={(event) => {
-          event.preventDefault();
+      <div className={pageStyles.rowHeader}>
+        <Wordmark size="small" />
+        <ThemePicker />
+      </div>
+      <SlippedCard variant="panel">
+        <div className={css({ display: 'grid', gap: '4', padding: { base: '4', md: '6' } })}>
+          <h1 className={pageStyles.subheading}>Enrol this browser</h1>
+          {props.notice === null ? null : <p role="status">{props.notice}</p>}
+          <form
+            className={pageStyles.stack}
+            onSubmit={(event) => {
+              event.preventDefault();
 
-          lastAttempt.current = buildAttempt(lastAttempt.current, code.trim(), deviceName.trim());
-          void enrol(lastAttempt.current);
-        }}
-      >
-        <label>
-          Enrolment code
-          <input
-            autoComplete="one-time-code"
-            onChange={(event) => {
-              setCode(event.target.value);
+              lastAttempt.current = buildAttempt(
+                lastAttempt.current,
+                code.trim(),
+                deviceName.trim(),
+              );
+
+              void enrol(lastAttempt.current);
             }}
-            required
-            value={code}
-          />
-        </label>
-        <label>
-          Device name
-          <input
-            onChange={(event) => {
-              setDeviceName(event.target.value);
-            }}
-            required
-            value={deviceName}
-          />
-        </label>
-        <p className={hint}>
-          Run nixie enrol-code on the host for a code. It works once, for 15 minutes. For a screen
-          on a wall, press Get a code on the Screens page of a browser that is signed in to nixie.
-        </p>
-        <button disabled={isPending} type="submit">
-          Enrol
-        </button>
-      </form>
-      {error === null ? null : <p role="alert">{describeRequestError(error)}</p>}
+          >
+            <label className={pageStyles.field}>
+              Enrolment code
+              <input
+                autoComplete="one-time-code"
+                onChange={(event) => {
+                  setCode(event.target.value);
+                }}
+                required
+                value={code}
+              />
+            </label>
+            <label className={pageStyles.field}>
+              Device name
+              <input
+                onChange={(event) => {
+                  setDeviceName(event.target.value);
+                }}
+                required
+                value={deviceName}
+              />
+            </label>
+            <p className={pageStyles.muted}>
+              Run nixie enrol-code on the host for a code. It works once, for 15 minutes. For a
+              screen on a wall, press Get a code on the Screens page of a browser that is signed in
+              to nixie.
+            </p>
+            <Pressable type="submit" kind="sky" size="large" label="Enrol" disabled={isPending} />
+          </form>
+          {error === null ? null : <p role="alert">{describeRequestError(error)}</p>}
+        </div>
+      </SlippedCard>
     </main>
   );
 }

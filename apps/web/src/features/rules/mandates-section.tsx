@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieZone } from '../../system/utils/use-nixie-zone.ts';
@@ -26,7 +27,29 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
 
   return (
     <section aria-label="Mandates" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>Mandates</h2>
+      <div className={pageStyles.rowHeader}>
+        <h2 className={pageStyles.subheading}>Mandates</h2>{' '}
+        <Pressable
+          aria-expanded={isOpen}
+          kind="plain"
+          size="medium"
+          label={isOpen ? 'Close the form' : 'Start a mandate'}
+          onClick={() => {
+            setOpen(!isOpen);
+            setStarted(null);
+          }}
+          type="button"
+        />
+      </div>
+      {isOpen && zone !== null ? (
+        <MandateForm
+          onStarted={(mandate) => {
+            setOpen(false);
+            setStarted(mandate);
+          }}
+          zone={zone}
+        />
+      ) : null}
       {props.isCurrent && props.groups.inForce.length === 0 ? (
         <p className={pageStyles.muted}>No mandate is in force.</p>
       ) : null}
@@ -42,26 +65,6 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
           The mandate is in force until <ShownTime atMs={started.expiresAtMs} />.
         </p>
       )}
-      <button
-        aria-expanded={isOpen}
-        className={pageStyles.button}
-        onClick={() => {
-          setOpen(!isOpen);
-          setStarted(null);
-        }}
-        type="button"
-      >
-        {isOpen ? 'Close the form' : 'Start a mandate'}
-      </button>
-      {isOpen && zone !== null ? (
-        <MandateForm
-          onStarted={(mandate) => {
-            setOpen(false);
-            setStarted(mandate);
-          }}
-          zone={zone}
-        />
-      ) : null}
       {others.length === 0 ? null : (
         <details>
           <summary className={css({ cursor: 'pointer', fontSize: 'sm' })}>

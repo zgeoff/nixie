@@ -7,6 +7,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { isSameValue } from '../../system/utils/is-same-value.ts';
@@ -116,18 +117,20 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
       <RuleTester draft={built} names={props.names} rule={opened?.rule ?? null} />
       {built.kind === 'invalid' ? <p className={pageStyles.muted}>{built.message}</p> : null}
       {props.blockedBy === null ? null : <p role="alert">{props.blockedBy}</p>}
-      <button
-        className={pageStyles.button}
-        disabled={save.isPending || built.kind === 'invalid' || props.blockedBy !== null}
-        onClick={() => {
-          if (built.kind === 'built') {
-            save.mutate({ body: built.body, base });
-          }
-        }}
-        type="button"
-      >
-        {save.isPending ? 'Saving…' : 'Save'}
-      </button>
+      <div>
+        <Pressable
+          label={save.isPending ? 'Saving…' : 'Save'}
+          size="medium"
+          kind="sky"
+          disabled={save.isPending || built.kind === 'invalid' || props.blockedBy !== null}
+          onClick={() => {
+            if (built.kind === 'built') {
+              save.mutate({ body: built.body, base });
+            }
+          }}
+          type="button"
+        />
+      </div>
       <PressWait press={press} />
       {saved === null || save.isPending ? null : <p role="status">Saved as version {saved}.</p>}
       {outcome === null ? null : (

@@ -18,19 +18,6 @@ export interface ProfileFormProps {
   readonly settings: ImagesSettings;
 }
 
-const styles = {
-  fields: css({ alignItems: 'flex-end', display: 'flex', flexWrap: 'wrap', gap: '3' }),
-  label: css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', gap: '1' }),
-  field: css({
-    backgroundColor: 'surface',
-    borderColor: 'borderStrong',
-    borderWidth: '1px',
-    maxWidth: 'full',
-    minHeight: { base: '9', _touch: '11' },
-    padding: '1',
-  }),
-};
-
 // One profile: whom it draws with, which model, and what a picture of each size costs.
 export function ProfileForm(props: ProfileFormProps): ReactNode {
   const adding = props.adding === true;
@@ -86,10 +73,9 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
       }}
     >
       {adding ? (
-        <label className={styles.label}>
+        <label className={pageStyles.setting}>
           Profile name
           <input
-            className={styles.field}
             maxLength={64}
             required
             value={name}
@@ -99,9 +85,25 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
           />
         </label>
       ) : (
-        <div className={pageStyles.actions}>
+        <div
+          className={css({
+            display: 'flex',
+            gap: '14px',
+            alignItems: 'start',
+            '& > div': { minWidth: '0' },
+          })}
+        >
           <button
-            className={pageStyles.button}
+            className={css({
+              color: isDefault ? 'text.onBright' : 'text',
+              backgroundColor: isDefault ? 'bright.yellow' : 'bg.slip',
+              borderRadius: 'round',
+              flexShrink: 0,
+              width: '44px',
+              height: '44px',
+              fontSize: '20px',
+              _hover: { borderWidth: 'thin', borderColor: 'border.slip' },
+            })}
             type="button"
             aria-label={isDefault ? 'Default model' : 'Make it the default'}
             disabled={isDefault || saving.isPending}
@@ -127,14 +129,15 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
         </div>
       )}
       <details open={adding}>
-        <summary className={css({ cursor: 'pointer', fontSize: 'sm' })}>
+        <summary
+          className={css({ cursor: 'pointer', textStyle: 'menuPlace', paddingBlock: '8px' })}
+        >
           {adding ? 'Model details' : 'Edit settings'}
         </summary>
-        <div className={styles.fields}>
-          <label className={styles.label}>
+        <div className={css({ marginBottom: '12px' })}>
+          <label className={pageStyles.setting}>
             Provider
             <select
-              className={styles.field}
               onChange={(event) => {
                 setProvider(event.target.value);
                 setReferences('');
@@ -148,11 +151,10 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               ))}
             </select>
           </label>
-          <label className={styles.label}>
+          <label className={pageStyles.setting}>
             Model
             <input
               autoComplete="off"
-              className={styles.field}
               onChange={(event) => {
                 setModel(event.target.value);
               }}
@@ -160,10 +162,9 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
             />
           </label>
           {unlisted ? (
-            <label className={styles.label}>
+            <label className={pageStyles.setting}>
               Picture inputs
               <select
-                className={styles.field}
                 value={references}
                 onChange={(event) => {
                   setReferences(event.target.value);

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { use } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { TakeOverRequestContext } from './take-over-request-context.ts';
@@ -39,16 +39,15 @@ export function HandOverNotice(): ReactNode {
   return (
     <div className={notice} role="status">
       <span>nixie asks you to take over the computer: {formatOutsideText(ask.reason)}</span>
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind="sky"
+        size="medium"
+        label="Take over"
         onClick={() => {
           request.ask();
           void navigate({ to: '/computer' });
         }}
-        type="button"
-      >
-        Take over
-      </button>
+      />
     </div>
   );
 }

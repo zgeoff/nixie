@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -57,7 +58,7 @@ export function ScreensPage(): ReactNode {
         ))}
       </ul>
       <AddScreen />
-      <h2 className={pageStyles.subheading}>Widgets</h2>
+      <ListHeading title="Widgets" detail={widgets.data?.length} />
       {widgets.isError ? (
         <p role="alert">The widgets did not load. {describeRequestError(widgets.error)}</p>
       ) : null}

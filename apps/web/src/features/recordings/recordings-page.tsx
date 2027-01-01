@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -43,6 +44,7 @@ export function RecordingsPage(): ReactNode {
             When the assistant asks about a recording, nixie sends the recording to{' '}
             {recordings.listener}, at {new URL(recordings.origin).host}.
           </p>
+          <ListHeading title="Listening key" detail={recordings.listener} />
           <KeyForm recordings={recordings} />
           <DisconnectControl recordings={recordings} />
           <ListenerForm

@@ -2,6 +2,8 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
@@ -51,7 +53,7 @@ export function SessionHistory(props: SessionHistoryProps): ReactNode {
 
   return (
     <section aria-label="Its history">
-      <h2 className={pageStyles.subheading}>Its history</h2>
+      <ListHeading title="Its history" />
       {read.isPending ? <p className={pageStyles.muted}>Loading its history…</p> : null}
       {read.isError ? (
         <CodingLoadFailure
@@ -71,16 +73,15 @@ export function SessionHistory(props: SessionHistoryProps): ReactNode {
         ))}
       </ul>
       {read.hasNextPage ? (
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="plain"
+          size="medium"
+          label="Show earlier"
           disabled={read.isFetchingNextPage}
           onClick={() => {
             void read.fetchNextPage();
           }}
-          type="button"
-        >
-          Show earlier
-        </button>
+        />
       ) : null}
     </section>
   );
@@ -90,7 +91,7 @@ interface HistoryRowProps {
   readonly event: SessionEvent;
 }
 
-const words = css({ whiteSpace: 'pre-wrap' });
+const words = css({ whiteSpace: 'pre-wrap', textStyle: 'listWords', overflowWrap: 'anywhere' });
 
 function HistoryRow(props: HistoryRowProps): ReactNode {
   const event = props.event;

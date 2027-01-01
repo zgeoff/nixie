@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { DisconnectControl } from './disconnect-control.tsx';
@@ -20,7 +21,7 @@ export function ServerRow(props: ServerRowProps): ReactNode {
 
   return (
     <li aria-label={server.name} className={pageStyles.row}>
-      <span>{server.name}</span>
+      <strong className={css({ textStyle: 'panelTitle' })}>{server.name}</strong>
       {server.about === null ? null : <span>{server.about}</span>}
       <span className={pageStyles.muted}>
         {server.url}
@@ -45,7 +46,7 @@ export function ServerRow(props: ServerRowProps): ReactNode {
           server={server}
         />
       ) : (
-        <div className={pageStyles.stack}>
+        <div className={pageStyles.actions}>
           {server.access === 'key' ? null : (
             <SignInControl returnURL={props.returnURL} server={server} />
           )}
@@ -79,7 +80,22 @@ function ServerTools(props: ServerToolsProps): ReactNode {
   }
 
   return (
-    <ul aria-label={`Tools of ${server.name}`} className={pageStyles.list}>
+    <ul
+      aria-label={`Tools of ${server.name}`}
+      className={css({
+        display: 'grid',
+        listStyleType: 'none',
+        paddingBlock: '3',
+        '& li': {
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '2',
+          justifyContent: 'space-between',
+          borderTopWidth: '1px',
+          paddingBlock: '2',
+        },
+      })}
+    >
       {server.tools.length === 0 ? <li>It offers no tools.</li> : null}
       {server.tools.map((tool) => (
         <li key={`tool ${tool.name}`}>

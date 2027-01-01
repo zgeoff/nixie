@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { SETTINGS_CHANGE_KEY } from './constants.ts';
@@ -54,24 +55,23 @@ export function ProviderForm(props: ProviderFormProps): ReactNode {
           type="password"
           value={connect.secret}
         />
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="sky"
+          size="medium"
+          label="Save"
           disabled={isPending || connect.secret.trim() === ''}
           type="submit"
-        >
-          Save
-        </button>
+        />
         {provider.isConnected ? (
-          <button
-            className={pageStyles.button}
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Disconnect"
             disabled={isPending}
             onClick={() => {
               disconnect.run({ provider: provider.id });
             }}
-            type="button"
-          >
-            Disconnect
-          </button>
+          />
         ) : null}
       </div>
       {disconnect.isDone && !provider.isConnected ? (

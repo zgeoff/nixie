@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { describePlaceError } from './describe-place-error.ts';
@@ -25,8 +26,27 @@ export function PlaceRow(props: PlaceRowProps): ReactNode {
 
   return (
     <li aria-label={text} className={pageStyles.row}>
-      <span>{place.name === null ? text : `${place.name} · ${text}`}</span>
-      <span className={pageStyles.muted}>{formatPlaceFacts(place)}</span>
+      <div className={pageStyles.rowHeader}>
+        <span className={css({ textStyle: 'panelTitle' })}>
+          {place.name === null ? text : `${place.name} · ${text}`}
+        </span>
+        <span
+          className={css({
+            textStyle: 'listDetail',
+            color: 'text.muted',
+            '&[data-blocked=true]': {
+              backgroundColor: 'bg.needsYou',
+              color: 'text',
+              borderRadius: 'block',
+              paddingInline: '10px',
+              paddingBlock: '5px',
+            },
+          })}
+          data-blocked={place.level === 'blocked'}
+        >
+          {formatPlaceFacts(place)}
+        </span>
+      </div>
       {place.place === null ? (
         <span>Its record is damaged. It still counts until you remove it.</span>
       ) : null}

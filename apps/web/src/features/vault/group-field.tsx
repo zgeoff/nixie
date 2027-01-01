@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { VaultGroup } from './types.ts';
 
 export interface GroupFieldProps {
@@ -9,7 +10,7 @@ export interface GroupFieldProps {
 // Picks the group of a new entry. Its value is empty for the default one.
 export function GroupField(props: GroupFieldProps): ReactNode {
   return (
-    <label>
+    <label className={pageStyles.field}>
       {props.label}{' '}
       <select name="group">
         <option value="">The default group</option>

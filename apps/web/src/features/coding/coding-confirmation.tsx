@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
 export interface CodingConfirmationProps {
@@ -23,15 +24,14 @@ export function CodingConfirmation(props: CodingConfirmationProps): ReactNode {
 
   if (!isOpen) {
     return (
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind="plain"
+        size="medium"
+        label={props.label}
         onClick={() => {
           setOpen(true);
         }}
-        type="button"
-      >
-        {props.label}
-      </button>
+      />
     );
   }
 
@@ -40,12 +40,10 @@ export function CodingConfirmation(props: CodingConfirmationProps): ReactNode {
   };
 
   return (
-    <div aria-label={props.groupLabel} className={pageStyles.confirmation} role="group">
+    <div aria-label={props.groupLabel} className={pageStyles.actions} role="group">
       <span>{props.question}</span>
       {props.children(onClosed)}
-      <button onClick={onClosed} type="button">
-        {props.keepLabel}
-      </button>
+      <Pressable kind="plain" size="medium" label={props.keepLabel} onClick={onClosed} />
     </div>
   );
 }

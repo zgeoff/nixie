@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -34,7 +35,13 @@ export function WebSearchPage(): ReactNode {
       ) : null}
       {connection === undefined ? null : (
         <div className={pageStyles.stack}>
-          <p>{describeConnection(connection)}</p>
+          <ListHeading
+            title={connection.provider}
+            detail={
+              connection.isConnected && connection.fingerprint !== null ? 'Key saved' : undefined
+            }
+          />
+          <p className={pageStyles.muted}>{describeConnection(connection)}</p>
           <SearchKeyForm connection={connection} />
           {connection.isConnected ? <RemoveKeyControl connection={connection} /> : null}
         </div>

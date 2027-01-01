@@ -17,18 +17,22 @@ export function NamedModels(props: NamedModelsProps): ReactNode {
 
   return (
     <section aria-labelledby={headingID} className={pageStyles.stack}>
-      <h3 id={headingID}>{props.heading}</h3>
-      <ul aria-labelledby={headingID} className={pageStyles.list}>
-        {Object.entries(props.models.agentModels).map(([name, model]) => (
-          <NamedModelRow
-            key={name}
-            addLabel={props.addLabel}
-            model={model}
-            models={props.models}
-            name={name}
-          />
-        ))}
-      </ul>
+      <h3 className={pageStyles.subheading} id={headingID}>
+        {props.heading}
+      </h3>
+      {Object.keys(props.models.agentModels).length > 0 ? (
+        <ul aria-labelledby={headingID} className={pageStyles.list}>
+          {Object.entries(props.models.agentModels).map(([name, model]) => (
+            <NamedModelRow
+              key={name}
+              addLabel={props.addLabel}
+              model={model}
+              models={props.models}
+              name={name}
+            />
+          ))}
+        </ul>
+      ) : null}
       {isAdding ? (
         <NamedModelForm
           addLabel={props.addLabel}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { css } from '../../styled-system/css';
 import type { GoogleAccount } from './types.ts';
 
 export interface PermissionListProps {
@@ -21,9 +21,38 @@ const SHOWN_PERMISSIONS = [
 // back.
 export function PermissionList(props: PermissionListProps): ReactNode {
   return (
-    <ul aria-label="Permissions" className={pageStyles.list}>
+    <ul
+      aria-label="Permissions"
+      className={css({
+        listStyleType: 'none',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,16rem),1fr))',
+        gap: '2',
+        paddingBlock: '3',
+      })}
+    >
       {SHOWN_PERMISSIONS.map((shown) => (
-        <li className={pageStyles.muted} key={shown.key}>
+        <li
+          className={css({
+            textStyle: 'listDetail',
+            display: 'flex',
+            gap: '2',
+            alignItems: 'baseline',
+          })}
+          key={shown.key}
+        >
+          <span
+            aria-hidden="true"
+            className={css({
+              flexShrink: '0',
+              width: '12px',
+              height: '9px',
+              borderRadius: 'ground',
+              backgroundColor: 'bright.yellow',
+              '&[data-granted=true]': { backgroundColor: 'bright.sky' },
+            })}
+            data-granted={props.permissions[shown.key] === 'granted'}
+          />
           {shown.label}: {describePermission(props.permissions[shown.key], shown.tools)}
         </li>
       ))}

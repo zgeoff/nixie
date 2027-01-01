@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
@@ -31,8 +32,8 @@ export function ConnectForm(): ReactNode {
         an API token under Settings, Privacy &amp; Security, that can read and send mail. nixie then
         reads the mail that arrives from now on.
       </p>
-      <div className={pageStyles.form}>
-        <div className={pageStyles.form}>
+      <div className={pageStyles.stack}>
+        <div className={pageStyles.setting}>
           <label htmlFor="mailbox-address">Address</label>
           <input
             autoCapitalize="none"
@@ -47,7 +48,7 @@ export function ConnectForm(): ReactNode {
             value={address}
           />
         </div>
-        <div className={pageStyles.form}>
+        <div className={pageStyles.setting}>
           <label htmlFor="mailbox-token">API token</label>
           <input
             autoComplete="off"
@@ -59,13 +60,13 @@ export function ConnectForm(): ReactNode {
             value={connect.secret}
           />
         </div>
-        <button
-          className={pageStyles.button}
-          disabled={connect.isPending || address.trim() === '' || connect.secret.trim() === ''}
+        <Pressable
+          kind="sky"
+          size="medium"
           type="submit"
-        >
-          {connect.isPending ? 'Connecting…' : 'Connect'}
-        </button>
+          disabled={connect.isPending || address.trim() === '' || connect.secret.trim() === ''}
+          label={connect.isPending ? 'Connecting…' : 'Connect'}
+        />
       </div>
       <PressWait press={connect.press} />
       {connect.error === null ? null : (

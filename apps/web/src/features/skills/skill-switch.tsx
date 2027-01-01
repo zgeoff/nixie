@@ -24,21 +24,24 @@ export function SkillSwitch(props: SkillSwitchProps): ReactNode {
     onSettled: readAgain,
   });
 
+  const enabled = change.isPending ? change.variables : skill.isOn;
+
   return (
     <>
-      <label className={pageStyles.check}>
-        <input
-          aria-label={`Use ${skill.name}`}
-          checked={change.isPending ? change.variables : skill.isOn}
-          disabled={change.isPending || isCatchingUp}
-          onChange={(event) => {
-            change.mutate(event.target.checked);
-          }}
-          role="switch"
-          type="checkbox"
-        />
-        {skill.isOn ? 'On' : 'Off'}
-      </label>
+      <button
+        type="button"
+        role="switch"
+        className={pageStyles.toggle}
+        aria-label={`Use ${skill.name}`}
+        aria-checked={enabled}
+        disabled={change.isPending || isCatchingUp}
+        onClick={() => {
+          change.mutate(!enabled);
+        }}
+      >
+        {enabled ? 'On' : 'Off'}
+        <span />
+      </button>
       <PressWait press={press} />
       {change.isError ? (
         <p role="alert">{describePressError('The switch did not change.', change.error)}</p>

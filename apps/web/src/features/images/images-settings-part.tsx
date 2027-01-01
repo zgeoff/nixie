@@ -38,8 +38,21 @@ export function ImagesSettingsPart(): ReactNode {
   );
 }
 
-const summary = css({ cursor: 'pointer', fontSize: 'lg', fontWeight: 'semibold' });
-const body = css({ display: 'flex', flexDirection: 'column', gap: '4', paddingBlock: '3' });
+const summary = css({
+  cursor: 'pointer',
+  textStyle: 'listTitle',
+  _phone: { textStyle: 'listTitlePhone' },
+  paddingBlock: '12px',
+  borderTopWidth: '1px',
+  borderColor: 'border.hairline',
+});
+
+const body = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '12px',
+  '& > form': { borderBottomWidth: '1px', borderColor: 'border.hairline', paddingBlock: '12px' },
+});
 
 interface SettingsDetailsProps {
   readonly settings: ImagesSettings;

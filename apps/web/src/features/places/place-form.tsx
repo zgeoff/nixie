@@ -7,6 +7,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NAME_LIMIT } from './constants.ts';
 import { describePlaceError } from './describe-place-error.ts';
@@ -32,7 +33,17 @@ const LEVELS = [
   { level: 'blocked', label: 'Blocked' },
 ] as const;
 
-const form = css({ alignItems: 'flex-end', display: 'flex', flexWrap: 'wrap', gap: '3' });
+const form = css({
+  alignItems: 'flex-end',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '3',
+  padding: { base: '14px', md: '20px' },
+  backgroundColor: 'bg.card',
+  borderRadius: 'panel',
+  borderWidth: 'thin',
+  borderColor: 'border.slip',
+});
 
 const field = css({
   display: 'flex',
@@ -40,9 +51,9 @@ const field = css({
   flexDirection: 'column',
   fontSize: 'sm',
   gap: '1',
-  minWidth: '12rem',
+  minWidth: 'min(12rem,100%)',
   '& input': {
-    backgroundColor: 'surface',
+    backgroundColor: 'canvas',
     borderColor: 'borderStrong',
     borderWidth: '1px',
     padding: '2',
@@ -52,7 +63,7 @@ const field = css({
 
 // wide enough to show how to write each kind of place
 const wide = css({ flexBasis: 'full' });
-const levels = css({ display: 'flex', gap: '3', minHeight: '9' });
+const levels = css({ display: 'flex', gap: '3', minHeight: '11', flexWrap: 'wrap' });
 
 type Added = OutputOf<'places.block'> | OutputOf<'places.mark'>['marked'][number] | undefined;
 
@@ -138,13 +149,13 @@ export function PlaceForm(props: PlaceFormProps): ReactNode {
           </label>
         ))}
       </div>
-      <button
-        className={pageStyles.button}
+      <Pressable
+        label="Add place"
+        kind={level === 'blocked' ? 'pink' : 'sky'}
+        size="medium"
         disabled={props.isOff || add.isPending || place.trim() === ''}
         type="submit"
-      >
-        Add place
-      </button>
+      />
       <PressWait press={mark} />
       <PressWait press={block} />
       {add.isSuccess ? <p role="status">{formatAdded(add.variables, add.data)}</p> : null}

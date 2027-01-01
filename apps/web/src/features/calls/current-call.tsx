@@ -18,7 +18,7 @@ export interface CurrentCallProps {
   readonly onDismiss: () => void;
 }
 
-const status = css({ fontSize: 'lg' });
+const status = css({ textStyle: 'listTitle', _phone: { textStyle: 'listTitlePhone' } });
 
 // The call of this tab: what it does, the way out of it, and its words once you ask for them.
 export function CurrentCall(props: CurrentCallProps): ReactNode {

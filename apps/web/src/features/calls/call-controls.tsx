@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallSession } from './session/create-call-session.ts';
 import { useCallSnapshot } from './session/use-call-snapshot.ts';
@@ -16,25 +17,24 @@ export function CallControls(props: CallControlsProps): ReactNode {
   return (
     <div className={pageStyles.actions}>
       {isEnding ? null : (
-        <button
+        <Pressable
+          kind="plain"
+          size="medium"
+          icon="mic"
+          label={snapshot.isMuted ? 'Unmute' : 'Mute'}
           aria-pressed={snapshot.isMuted}
-          className={pageStyles.button}
           onClick={session.toggleMute}
-          type="button"
-        >
-          {snapshot.isMuted ? 'Unmute' : 'Mute'}
-        </button>
+        />
       )}
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind="pink"
+        size="medium"
+        label="Hang up"
         disabled={isEnding && !snapshot.hasHangUpFailed}
         onClick={() => {
           void session.hangUp();
         }}
-        type="button"
-      >
-        Hang up
-      </button>
+      />
       {snapshot.hasHangUpFailed ? (
         <span role="alert">The hang up did not finish. Try again.</span>
       ) : null}

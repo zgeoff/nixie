@@ -1,10 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -29,21 +31,43 @@ export function ScreenRow(props: ScreenRowProps): ReactNode {
   const kind = screen.kind === 'screen' ? 'Screen' : 'Browser';
 
   return (
-    <li className={pageStyles.row}>
-      <strong>{label}</strong>
-      <span className={pageStyles.muted}>{props.isOwn === true ? 'This browser' : kind}</span>
+    <li
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr) auto',
+        columnGap: '3',
+        rowGap: '1',
+        paddingBlock: '4',
+        borderBottomWidth: '1px',
+        alignItems: 'center',
+        '& > :is([role=group],p)': { gridColumn: '1 / -1' },
+      })}
+    >
+      <strong
+        className={css({
+          textStyle: 'panelTitle',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '3',
+          minWidth: '0',
+        })}
+      >
+        {label}
+      </strong>
+      <span className={css({ gridColumn: '1', textStyle: 'note', color: 'text.muted' })}>
+        {props.isOwn === true ? 'This browser' : kind}
+      </span>
       {props.isOwn === false && !isRemoving ? (
-        <div className={pageStyles.actions}>
-          <button
+        <div className={css({ gridColumn: '2', gridRow: '1 / 3' })}>
+          <Pressable
             aria-label={`Remove ${label}`}
-            className={pageStyles.button}
+            kind="plain"
+            size="small"
             onClick={() => {
               setRemoving(true);
             }}
-            type="button"
-          >
-            Remove
-          </button>
+            label="Remove"
+          />
         </div>
       ) : null}
       {isRemoving ? (

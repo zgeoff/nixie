@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MomentDraftConflict } from './moment-draft-conflict.tsx';
 import type { MomentRead } from './types.ts';
@@ -15,15 +16,6 @@ export interface MomentNoteFormProps {
 }
 
 const longestNote = 4000;
-const label = css({ display: 'flex', flexDirection: 'column', gap: '1' });
-
-const field = css({
-  backgroundColor: 'surface',
-  borderColor: 'borderStrong',
-  borderWidth: '1px',
-  minHeight: '20',
-  padding: '2',
-});
 
 export function MomentNoteForm(props: MomentNoteFormProps): ReactNode {
   const moment = props.moment;
@@ -40,10 +32,10 @@ export function MomentNoteForm(props: MomentNoteFormProps): ReactNode {
         change.send({ momentID: moment.momentID, version: moment.version, text });
       }}
     >
-      <label className={label}>
+      <label className={pageStyles.field}>
         Why this moment matters, in your words
         <textarea
-          className={field}
+          className={css({ minHeight: '7rem', resize: 'vertical' })}
           maxLength={longestNote}
           onChange={(event) => {
             draft.change(event.target.value);
@@ -57,21 +49,20 @@ export function MomentNoteForm(props: MomentNoteFormProps): ReactNode {
       {change.failure === null ? null : <p role="alert">{change.failure}</p>}
       <PressWait press={change.press} />
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="sky"
+          size="medium"
+          label="Save the note"
           disabled={text === '' || isOutdated || change.isOff}
           type="submit"
-        >
-          Save the note
-        </button>
-        <button
-          className={pageStyles.button}
+        />
+        <Pressable
+          kind="plain"
+          size="medium"
+          label={props.cancelLabel}
           disabled={change.isPending}
           onClick={props.onCancel}
-          type="button"
-        >
-          {props.cancelLabel}
-        </button>
+        />
       </div>
     </form>
   );

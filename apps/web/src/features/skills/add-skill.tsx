@@ -91,7 +91,7 @@ export function AddSkill(props: AddSkillProps): ReactNode {
   return (
     <section aria-label="Add a skill" className={pageStyles.stack}>
       <h2 className={pageStyles.subheading}>Add a skill</h2>
-      <label>
+      <label className={pageStyles.field}>
         Take it from a folder{' '}
         <input
           multiple
@@ -120,7 +120,7 @@ export function AddSkill(props: AddSkillProps): ReactNode {
         </p>
       )}
       <div className={pageStyles.form}>
-        <label>
+        <label className={pageStyles.field}>
           Name{' '}
           <input
             onChange={(event) => {

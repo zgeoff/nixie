@@ -2,6 +2,7 @@ import type { OutputOf } from '@heynixie/contract';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -13,6 +14,16 @@ import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatList } from './format-list.ts';
+
+const passkeyRow = css({
+  display: 'grid',
+  gap: '2',
+  borderBottomWidth: '1px',
+  paddingBlock: '4',
+  gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'minmax(0,1fr) auto' },
+  '& > :is(strong,span)': { gridColumn: '1' },
+  '& > [role]': { gridColumn: '1 / -1' },
+});
 
 export interface PasskeyRowProps {
   readonly passkey: OutputOf<'devices.list-passkeys'>[number];
@@ -70,8 +81,8 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
 
   if (passkey.endedAtMs !== null) {
     return (
-      <li aria-label={name} className={pageStyles.row}>
-        <strong>{name}</strong>
+      <li aria-label={name} className={passkeyRow}>
+        <strong className={css({ textStyle: 'panelTitle' })}>{name}</strong>
         {details}
         <span className={pageStyles.muted}>
           Removed <ShownTime atMs={passkey.endedAtMs} />
@@ -83,14 +94,20 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
   const canRemove = neededFor.length === 0;
 
   return (
-    <li aria-label={name} className={pageStyles.row}>
-      <strong>{name}</strong>
+    <li aria-label={name} className={passkeyRow}>
+      <strong className={css({ textStyle: 'panelTitle' })}>{name}</strong>
       {details}
       {neededFor.length === 0 ? null : (
         <span>Only this passkey opens {formatList(neededFor)}, so you can’t remove it yet.</span>
       )}
       {canRemove && !isOpen ? (
-        <div className={pageStyles.actions}>
+        <div
+          className={css({
+            gridColumn: { md: '2' },
+            gridRow: { md: '1 / 3' },
+            alignSelf: 'center',
+          })}
+        >
           <button
             aria-label={`Remove ${name}`}
             className={pageStyles.button}

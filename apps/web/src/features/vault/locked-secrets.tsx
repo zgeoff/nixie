@@ -39,7 +39,7 @@ export function LockedSecrets(): ReactNode {
 
   return (
     <section aria-labelledby="locked-secrets-heading" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading} id="locked-secrets-heading">
+      <h2 className={pageStyles.subheading} id="locked-secrets-heading" tabIndex={-1}>
         Locked secrets
       </h2>
       <p>
@@ -153,7 +153,7 @@ function SetUp(props: SetUpProps): ReactNode {
       }}
     >
       {props.passkeys.length > 1 ? (
-        <label>
+        <label className={pageStyles.field}>
           Passkey{' '}
           <select
             onChange={(event) => {
@@ -282,7 +282,7 @@ function CopyForm(props: CopyFormProps): ReactNode {
           Use a passkey that does
         </button>
       ) : null}
-      <label>
+      <label className={pageStyles.field}>
         Recovery code{' '}
         <input
           autoCapitalize="characters"

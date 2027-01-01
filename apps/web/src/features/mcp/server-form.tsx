@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildConnectInput } from './build-connect-input.ts';
@@ -113,9 +114,13 @@ export function ServerForm(props: ServerFormProps): ReactNode {
         value={draft.scopes}
       />
       <div className={pageStyles.actions}>
-        <button className={pageStyles.button} disabled={connect.isPending} type="submit">
-          {pickSaveLabel(server, connect.isPending)}
-        </button>
+        <Pressable
+          kind="sky"
+          size="medium"
+          type="submit"
+          disabled={connect.isPending}
+          label={pickSaveLabel(server, connect.isPending)}
+        />
         {onClose === null ? null : (
           <button
             className={pageStyles.button}
@@ -163,7 +168,7 @@ interface TextFieldProps {
 
 function TextField(props: TextFieldProps): ReactNode {
   return (
-    <label className={pageStyles.form}>
+    <label className={pageStyles.setting}>
       {props.label}
       <input
         autoComplete={props.isSecret === true ? 'new-password' : 'off'}

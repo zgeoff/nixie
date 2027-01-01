@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -34,8 +35,9 @@ const page = css({
 
 const grid = css({
   display: 'grid',
-  gap: '3',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(min(14rem, 100%), 1fr))',
+  gap: '16px',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(12rem, 100%), 1fr))',
+  _phone: { gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: '12px' },
   listStyleType: 'none',
 });
 
@@ -71,19 +73,21 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
 
   return (
     <main className={page}>
-      <h1 className={pageStyles.heading}>Images</h1>
-      <label className={pageStyles.check}>
-        <input
-          checked={isAll}
-          onChange={(event) => {
-            const next: ImagesSearch = event.target.checked ? { all: true } : {};
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Images</h1>
+        <label className={pageStyles.check}>
+          <TickBox
+            label="Show all"
+            isTicked={isAll}
+            onTick={(checked) => {
+              const next: ImagesSearch = checked ? { all: true } : {};
 
-            props.onSearch(next);
-          }}
-          type="checkbox"
-        />
-        Show all
-      </label>
+              props.onSearch(next);
+            }}
+          />
+          Show all
+        </label>
+      </div>
       {listed.isPending ? <p className={pageStyles.muted}>Loading the images…</p> : null}
       {isListFailed ? (
         <p role="alert">
