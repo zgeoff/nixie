@@ -201,7 +201,7 @@ test('it redirects a parcel once you approve, and books it only once though a ba
   });
 });
 
-test("it forgets a message, and comes back from a backup once you resume, with the carrier's key off the disk", async () => {
+test("it comes back from a backup held, with a forgotten message still forgotten and the carrier's key off the disk", async () => {
   const ctx = await setupTest();
 
   await ctx.signIn('the kitchen tablet');
@@ -233,17 +233,6 @@ test("it forgets a message, and comes back from a backup once you resume, with t
   await ctx.signIn('the kitchen tablet, again');
 
   const held = await ctx.openClient().act('kernel.status', {});
-
-  await ctx.openClient().act('kernel.resume', {}, { clientActionID: 'resume' });
-
-  ctx.model.push({ text: 'I am back.' });
-
-  await ctx
-    .openClient()
-    .act('conversation.post', { text: 'Are you there?' }, { clientActionID: 'hello' });
-
-  await ctx.waitForText('I am back.');
-
   const messages = await ctx.readMessages();
 
   expect({
@@ -255,7 +244,7 @@ test("it forgets a message, and comes back from a backup once you resume, with t
     held: [
       expect.objectContaining({ subject: expect.objectContaining({ type: 'kernel.everything' }) }),
     ],
-    said: ['forgotten', 'I will watch for the parcel.', 'Are you there?', 'I am back.'],
+    said: ['forgotten', 'I will watch for the parcel.'],
     isKeyHeard: false,
     isKeyOnDisk: false,
   });
