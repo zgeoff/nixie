@@ -103,7 +103,7 @@ test('it refuses an installation that was staged but never activated', async () 
 
   const before = ctx.store.readBytes();
 
-  const refusal = await readStoreRefusal(ctx.store, [], ctx.keyRing);
+  const refusal = await readStoreRefusal(ctx.store, [], { keyRing: ctx.keyRing });
 
   expect({ refusal, after: ctx.store.readBytes() }).toStrictEqual({
     refusal: {
@@ -126,7 +126,7 @@ test.each([false, true])(
 
     const before = ctx.store.readBytes();
 
-    const refusal = await readStoreRefusal(ctx.store, [buildTestPlot()], keyRing);
+    const refusal = await readStoreRefusal(ctx.store, [buildTestPlot()], { keyRing });
 
     expect({ refusal, after: ctx.store.readBytes() }).toStrictEqual({
       refusal: null,
@@ -142,11 +142,9 @@ test('it refuses another root key before a pending migration can run', async () 
 
   const before = ctx.store.readBytes();
 
-  const refusal = await readStoreRefusal(
-    ctx.store,
-    [buildTestPlot()],
-    openLocalKeyRing(new Uint8Array(32).fill(86)),
-  );
+  const refusal = await readStoreRefusal(ctx.store, [buildTestPlot()], {
+    keyRing: openLocalKeyRing(new Uint8Array(32).fill(86)),
+  });
 
   expect({ refusal, after: ctx.store.readBytes() }).toStrictEqual({
     refusal: {
@@ -172,6 +170,47 @@ test('it refuses a store without a key binding even when no root key is supplied
     reason: 'key',
     detail: expect.stringContaining("the store's record of its key ring is gone"),
   });
+});
+
+test('it identifies duplicate migrations declared by a feature', async () => {
+  const ctx = await setupTest();
+
+  const migration: Migration = {
+    name: 'plant-reeds',
+    up: (db) => db.schema.createTable('pond_reeds').addColumn('name', 'text').execute(),
+  };
+
+  await ctx.install([]);
+
+  const refusal = await readStoreRefusal(ctx.store, [ctx.buildPond([migration, migration])]);
+
+  expect(refusal).toStrictEqual({
+    kind: 'refused',
+    reason: 'migrate',
+    detail: 'pond duplicate-revision: the migration name plant-reeds appears twice',
+  });
+});
+
+test('it accepts an installed feature with a pending migration without running it', async () => {
+  const ctx = await setupTest();
+
+  const first: Migration = {
+    name: 'plant-reeds',
+    up: (db) => db.schema.createTable('pond_reeds').addColumn('name', 'text').execute(),
+  };
+
+  const next: Migration = {
+    name: 'add-height',
+    up: (db) => db.schema.alterTable('pond_reeds').addColumn('height', 'integer').execute(),
+  };
+
+  await ctx.install([ctx.buildPond([first])]);
+
+  const before = ctx.store.readBytes();
+
+  const refusal = await readStoreRefusal(ctx.store, [ctx.buildPond([first, next])]);
+
+  expect({ refusal, after: ctx.store.readBytes() }).toStrictEqual({ refusal: null, after: before });
 });
 
 test('it refuses a replaced first migration even when the old owner recorded more steps', async () => {

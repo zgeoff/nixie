@@ -1,6 +1,6 @@
 import { buildLogVersionReader, readKeyRingCheck } from '@heynixie/events';
 import type { KeyRing, ReadTransaction, Store } from '../core-tier/types.ts';
-import { KEY_REFUSAL } from '../installation/constants.ts';
+import { DAMAGED_DETAIL, KEY_REFUSAL } from '../installation/constants.ts';
 import { findStoredIssue } from '../installation/find-stored-issue.ts';
 import { pickInstallationGate } from '../installation/pick-installation-gate.ts';
 import { pickInstallationState } from '../installation/pick-installation-state.ts';
@@ -28,7 +28,7 @@ const UNREADABLE_STORE = {
 export async function readStoreRefusal(
   store: Store,
   features: readonly Feature[],
-  keyRing?: KeyRing,
+  options: { readonly keyRing?: KeyRing | undefined; readonly isReplacing?: true } = {},
 ): Promise<StoreRefusal | null> {
   const schemas = listOwnerSchemas(features);
   const projections = listOwnedProjections(features, buildFeatureOwners(features));
@@ -42,9 +42,10 @@ export async function readStoreRefusal(
     const ledger = await store.readMigrations(schemas);
 
     if (ledger.refusal !== null) {
-      return ledger.refusal.reason === 'database-ahead'
-        ? buildMigrateRefusal(ledger.refusal)
-        : UNREADABLE_STORE;
+      // An edited revision names what the database recorded. Only report names from the build.
+      return ledger.refusal.reason === 'edited-revision'
+        ? UNREADABLE_STORE
+        : buildMigrateRefusal(ledger.refusal);
     }
 
     if (ledger.ran === 0) {
@@ -58,11 +59,14 @@ export async function readStoreRefusal(
         return versions.reason === 'newer-store' ? versions : UNREADABLE_STORE;
       }
 
-      return readInstallationRefusal(tx, keyRing);
+      const issue = await readInstallationRefusal(tx, options.keyRing);
+
+      // A confirmed restore can repair a staged or damaged installation in a supported store.
+      return options.isReplacing === true ? null : issue;
     });
   } catch (error) {
-    // The fixed queries fail with SQLITE_ERROR when a required table or column is gone.
-    if (error instanceof Error && 'code' in error && error.code === 'SQLITE_ERROR') {
+    // SQLite also gives a damaged header SQLITE_ERROR. Leave that to the store's recovery path.
+    if (error instanceof Error && /^no such (?:table|column):/u.test(error.message)) {
       return UNREADABLE_STORE;
     }
 
@@ -83,7 +87,7 @@ async function readInstallationRefusal(
   const read = await readInstallationFacts(tx, check.kind !== 'unbound');
 
   if (read.kind === 'refused') {
-    return UNREADABLE_STORE;
+    return read;
   }
 
   const gate = pickInstallationGate('start', pickInstallationState(read.facts), null);
@@ -94,5 +98,5 @@ async function readInstallationRefusal(
 
   const issue = findStoredIssue({ recorded: read.facts.row?.actors ?? [], stored: read.stored });
 
-  return issue === null ? null : UNREADABLE_STORE;
+  return issue === null ? null : { ...issue, detail: DAMAGED_DETAIL };
 }

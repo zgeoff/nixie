@@ -34,7 +34,7 @@ export async function checkLiveStore(work: RestoreWork): Promise<LiveStore> {
   const opened = await work.steps.openStore(request.dataPath, {
     writerLock: work.lock,
     log: request.log,
-    installation: { features: request.features },
+    installation: { features: request.features, isReplacing: true },
   });
 
   if (opened.kind !== 'opened') {

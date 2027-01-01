@@ -818,6 +818,31 @@ test.each(['nixie.db', 'new.db'])(
   },
 );
 
+test('it leaves an incompatible destination intact when the backup is current', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  {
+    using db = new Database(ctx.dataPath);
+
+    seedIncompatibleRevision(db);
+  }
+
+  const before = ctx.readDataFile();
+
+  const ended = await restoreBackup(ctx.buildRequest('saved', null));
+
+  expect({ ended, unchanged: ctx.readDataFile().equals(before) }).toStrictEqual({
+    ended: {
+      kind: 'refused',
+      reason: 'store-unreadable',
+      detail: expect.stringMatching(/release .*copy/u),
+    },
+    unchanged: true,
+  });
+});
+
 test.each(['root.key', 'saved/nixie.db', 'saved/keys.db'])(
   'it keeps %s intact when the destination links to it',
   async (target) => {
@@ -1575,6 +1600,26 @@ test('it restores an inline backup with no configured root key', async () => {
   });
 });
 
+test('it restores a valid backup over a store that lost its key check', async () => {
+  const ctx = setupTest();
+
+  const notes = await ctx.writeBackupThenForget();
+  const live = await ctx.start(3000);
+
+  await seedLostKeyCheck(live.store);
+
+  await live.stop();
+
+  const ended = await ctx.restore('saved');
+  const restored = await ctx.start(4000);
+
+  expect({
+    ended,
+    forgotten: await ctx.readIsErased(restored, notes.gone),
+    holds: await restored.readHolds(),
+  }).toStrictEqual({ ended: 'restored', forgotten: false, holds: ['kernel.restored'] });
+});
+
 test.each([COPY_FILES.data, COPY_FILES.apart])(
   'it refuses a backup whose %s has a separate log and leaves both copies untouched',
   async (name) => {
@@ -1707,7 +1752,13 @@ test('it refuses a different attachment of the right size while file health repo
   await ctx.writeBackupThenForget();
   await ctx.backup('complete', ctx.dataPath, source, kept);
 
+  const live = await ctx.start(3000);
+
+  await ctx.stopWhileMovingLog(live);
+
   const before = ctx.readDataFile();
+  const log = `${ctx.dataPath}-wal`;
+  const logBefore = readFileSync(log);
 
   const fileHealth = await health.check(new AbortController().signal);
 
@@ -1720,6 +1771,7 @@ test('it refuses a different attachment of the right size while file health repo
     ended,
     reason: ctx.lines.at(-1),
     storeKept: ctx.readDataFile().equals(before),
+    logKept: existsSync(log) && readFileSync(log).equals(logBefore),
     destination: ctx.readTexts('kept-files'),
     backup: ctx.readTexts(join('complete', 'files')),
   }).toStrictEqual({
@@ -1729,8 +1781,33 @@ test('it refuses a different attachment of the right size while file health repo
       /^refused files-missing: .*beans.*Keep both copies.*verify the backup/u,
     ),
     storeKept: true,
+    logKept: true,
     destination: { beans: 'a drawing' },
     backup: { beans: 'a picture', rain: 'a recording' },
+  });
+});
+
+test('it keeps the root key when an interrupted attachment path points to it', async () => {
+  const ctx = setupTest();
+  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture' });
+  const destination = ctx.writeFilesFolder('kept-files', {});
+  const key = join(dirname(ctx.dataPath), 'root.key');
+  const kept = [{ name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 }];
+
+  await ctx.writeBackupThenForget();
+  await ctx.backup('complete', ctx.dataPath, source, kept);
+
+  symlinkSync(key, join(destination, 'beans.partial'));
+
+  const before = readFileSync(key);
+
+  const ended = await ctx.restore('complete', openWriterLock, destination, () =>
+    Promise.resolve(kept),
+  );
+
+  expect({ ended, keyKept: readFileSync(key).equals(before) }).toStrictEqual({
+    ended: 'refused',
+    keyKept: true,
   });
 });
 
@@ -1909,6 +1986,16 @@ test('it refuses keys from a different uncounted backup', async () => {
 });
 
 test.each([
+  {
+    problem: 'has an impossible schema format',
+    damage: (path: string) => {
+      const bytes = readFileSync(path);
+
+      bytes.writeUInt32BE(9, 44);
+
+      writeFileSync(path, bytes);
+    },
+  },
   {
     problem: 'holds no database',
     damage: (path: string) => {

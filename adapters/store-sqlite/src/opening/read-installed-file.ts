@@ -23,7 +23,7 @@ export async function readInstalledFile(
 
     const refusal = await readStoreFile(
       realPath,
-      (store) => readStoreRefusal(store, installation.features, installation.keyRing),
+      (store) => readStoreRefusal(store, installation.features, installation),
       { busyTimeoutMs },
     );
 

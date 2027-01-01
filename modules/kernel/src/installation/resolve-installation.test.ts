@@ -4,6 +4,7 @@ import { seedLostKeyCheck } from '@heynixie/events/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { Store } from '../core-tier/types.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
+import { readStoreRefusal } from '../host/read-store-refusal.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
@@ -70,6 +71,7 @@ async function setupTest() {
     closes,
     plantAsOwner,
     brokenOrchard,
+    readRefusal: () => readStoreRefusal(kept, [orchard]),
     start,
     startOrThrow,
     create: (roles: Record<string, string>, features: readonly Feature[] = [orchard]) =>
@@ -288,9 +290,11 @@ test.each([
     await ctx.create({ owner: 'Owner' });
     await ctx.seed.damagedRecord(row.text);
 
+    const refusal = await ctx.readRefusal();
     const started = await ctx.start({ owner: 'Owner' });
 
-    expect({ started, closes: ctx.closes }).toStrictEqual({
+    expect({ refusal, started, closes: ctx.closes }).toStrictEqual({
+      refusal: started,
       started: {
         kind: 'refused',
         reason: 'installation',

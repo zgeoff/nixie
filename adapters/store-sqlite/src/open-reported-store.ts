@@ -39,7 +39,11 @@ export type OpenStore =
     };
 
 export interface ReportedStoreOptions {
-  readonly installation?: { readonly features: readonly Feature[]; readonly keyRing?: KeyRing };
+  readonly installation?: {
+    readonly features: readonly Feature[];
+    readonly keyRing?: KeyRing;
+    readonly isReplacing?: true;
+  };
 
   // Gets each error a commit hook threw. The write that queued the hook still returns its result.
   readonly onCommitHookError: (error: unknown) => void;
