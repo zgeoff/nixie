@@ -150,3 +150,57 @@ test('it closes the offer on a skip that the browser cannot store, and says so',
 
   expect(rendered.queryByRole('button', { name: 'Add a note' })).toBeNull();
 });
+
+test('it keeps an inline note through an interrupted save and refresh', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  const box = await rendered.findByRole('textbox');
+
+  await ctx.user.type(box, 'Pack the red notebook.');
+
+  ctx.stub.updateResult('moments.note', { kind: 'unreachable', operation: 'moments.note' });
+  ctx.stub.updateResult('moments.read', { kind: 'unreachable', operation: 'moments.read' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ version: 3 }));
+
+  await ctx.user.click(retry);
+
+  const restored = await rendered.findByRole('textbox');
+
+  expect(restored).toHaveValue('Pack the red notebook.');
+});
+
+test('it clears the inline note if the moment disappears', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  const box = await rendered.findByRole('textbox');
+
+  await ctx.user.type(box, 'Pack the red notebook.');
+
+  ctx.stub.updateResult('moments.note', { kind: 'unreachable', operation: 'moments.note' });
+
+  ctx.stub.updateResult('moments.read', {
+    kind: 'refused',
+    actionID: 'ask-1',
+    refusal: { kind: 'not-found' },
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+  await rendered.findByRole('alert');
+
+  expect(rendered.queryByDisplayValue('Pack the red notebook.')).toBeNull();
+});

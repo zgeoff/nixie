@@ -637,6 +637,63 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   expect(item).toInclude('Waters before nine');
 });
 
+test('it keeps the phone search when you open a moment and return', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      buildSearchTurn(['moments_keep']),
+      (body) => {
+        const messageID = /id=\\"(?<id>msg_[a-z0-9]{4})\\"/u.exec(body)?.groups?.['id'];
+
+        invariant(messageID !== undefined, 'the request names no message');
+
+        return {
+          blocks: [
+            {
+              type: 'tool_use',
+              id: 'toolu_moment',
+              name: 'moments_keep',
+              input: { first: messageID, last: messageID, title: 'Painted pebbles' },
+            },
+          ],
+          stopReason: 'tool_use',
+        };
+      },
+      () => ({ blocks: [{ type: 'text', text: 'Saved the moment.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  await ctx.send('Keep the story about the painted pebbles.');
+  await ctx.waitForText('Saved the moment.');
+
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/moments`);
+
+  const search = 'main input[type=search]';
+
+  await ctx.waitForSelector(search);
+  await ctx.writeField(search, 'pebbles');
+  await ctx.waitForSelector('main a[href*="query=pebbles"]');
+  await ctx.openPageLink('Painted pebbles');
+  await ctx.waitForText('Move the edges');
+  await ctx.view.click('main a[href^="/moments?"]');
+  await ctx.waitForSelector(search);
+  await ctx.waitForText('Painted pebbles');
+
+  const returned: unknown = await ctx.view.evaluate(
+    "({ query: document.querySelector('main input[type=search]').value, fits: document.documentElement.scrollWidth <= innerWidth })",
+  );
+
+  expect(returned).toStrictEqual({ query: 'pebbles', fits: true });
+});
+
 test('it shows the picture that you sent from another device, and opens it in full size', async () => {
   const ctx = await setupTest({
     conversation: [

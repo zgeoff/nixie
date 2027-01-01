@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
@@ -21,6 +22,12 @@ export function MomentNoteForm(props: MomentNoteFormProps): ReactNode {
   const moment = props.moment;
   const draft = useMomentDraft(moment.note?.text ?? '');
   const change = useMomentChange('moments.note', moment, props.onSaved);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    box.current?.focus();
+  }, []);
+
   const text = draft.value.trim();
   const isOutdated = draft.isOutdated && !change.isPending;
 
@@ -29,13 +36,27 @@ export function MomentNoteForm(props: MomentNoteFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        change.send({ momentID: moment.momentID, version: moment.version, text });
+
+        if (text !== '' && !isOutdated && !change.isOff) {
+          change.send({ momentID: moment.momentID, version: moment.version, text });
+        }
       }}
     >
       <label className={pageStyles.field}>
         Why this moment matters, in your words
         <textarea
-          className={css({ minHeight: '7rem', resize: 'vertical' })}
+          ref={box}
+          readOnly={change.isPending}
+          placeholder="What do you want to remember about this?"
+          className={css({
+            minHeight: '8rem',
+            resize: 'vertical',
+            fontSize: '16px',
+            lineHeight: '1.5',
+            padding: '3',
+            borderRadius: 'panelField',
+            backgroundColor: 'bg.card',
+          })}
           maxLength={longestNote}
           onChange={(event) => {
             draft.change(event.target.value);

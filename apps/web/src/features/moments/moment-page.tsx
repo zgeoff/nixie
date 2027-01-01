@@ -1,16 +1,20 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MomentEdges } from './moment-edges.tsx';
 import { MomentEntries } from './moment-entries.tsx';
@@ -53,7 +57,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
       <main className={pageStyles.page}>
         <p role="status">The moment is forgotten.</p>
         <AfterForgetLines />
-        <BackLink to="/moments" label="Back to the moments" />
+        <BackLink search to="/moments" label="Back to the moments" />
       </main>
     );
   }
@@ -75,17 +79,48 @@ export function MomentPage(props: MomentPageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <BackLink to="/moments" label="Moments" />
+      <BackLink search to="/moments" label="Moments" />
       {read.isPending ? <p className={pageStyles.muted}>Loading the moment…</p> : null}
       {read.isError ? (
-        <p role="alert">The moment did not load. {describeRequestError(read.error)}</p>
+        <div className={pageStyles.actions} role="alert">
+          <p>The moment did not load. {describeRequestError(read.error)}</p>
+          {refusal === null ? (
+            <Pressable
+              kind="plain"
+              size="small"
+              label="Try again"
+              onClick={() => {
+                if (read.isFetchNextPageError) {
+                  void read.fetchNextPage();
+                } else {
+                  void read.refetch();
+                }
+              }}
+            />
+          ) : null}
+        </div>
       ) : null}
       {refusal === 'damaged' ? forget : null}
       {moment === undefined ? null : (
         <article aria-label={moment.title} className={pageStyles.stack}>
           <MomentTitle moment={moment} />
           <MomentDates moment={moment} />
-          <MomentSystemSwitch moment={moment} />
+          <div
+            className={css({
+              display: 'flex',
+              gap: '3',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              borderBottomWidth: '1px',
+              borderColor: 'border.hairline',
+              paddingBottom: '4',
+            })}
+          >
+            <MomentSystemSwitch moment={moment} />
+            <span className={pageStyles.muted}>
+              Mark this moment as system to share it with every agent.
+            </span>
+          </div>
           <MomentNote moment={moment} />
           <MomentReflections
             moment={moment}
@@ -93,26 +128,39 @@ export function MomentPage(props: MomentPageProps): ReactNode {
           />
           <MomentLinks memory={props.memory} moment={moment} />
           <section aria-label="The conversation" className={pageStyles.stack}>
-            <h2 className={pageStyles.subheading}>The conversation</h2>
+            <div className={pageStyles.rowHeader}>
+              <h2 className={pageStyles.subheading}>The conversation</h2>
+              <MomentOrigin moment={moment} />
+            </div>
             <MomentEntries
               entries={pages.flatMap((page) => page.entries)}
               threadID={moment.threadID}
             />
             {read.hasNextPage ? (
-              <button
-                className={pageStyles.button}
-                disabled={read.isFetchingNextPage}
-                onClick={() => {
-                  void read.fetchNextPage();
-                }}
-                type="button"
-              >
-                {read.isFetchingNextPage ? 'Loading…' : 'Show more'}
-              </button>
+              <div className={pageStyles.actions}>
+                <Pressable
+                  kind="plain"
+                  size="medium"
+                  label={read.isFetchingNextPage ? 'Loading…' : 'Show more'}
+                  disabled={read.isFetchingNextPage}
+                  onClick={() => {
+                    void read.fetchNextPage();
+                  }}
+                  type="button"
+                />
+              </div>
             ) : null}
           </section>
           <MomentEdges moment={moment} />
-          {forget}
+          <div
+            className={css({
+              borderTopWidth: '1px',
+              borderColor: 'border.hairline',
+              paddingTop: '4',
+            })}
+          >
+            {forget}
+          </div>
         </article>
       )}
     </main>
@@ -135,5 +183,15 @@ function MomentDates(props: MomentPartProps): ReactNode {
       {moment.state === 'retired' ? ' · retired' : null}
       {formatOwnerParts(moment, owners).map((part) => ` · ${part}`)}
     </p>
+  );
+}
+
+function MomentOrigin(props: MomentPartProps): ReactNode {
+  const origin = useThreadOrigin({ threadID: props.moment.threadID, atMs: null }).origin;
+
+  return origin === null ? null : (
+    <Link className={pageStyles.sectionLink} to={origin.to}>
+      {origin.label}
+    </Link>
   );
 }

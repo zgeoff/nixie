@@ -5,6 +5,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runRead } from '../../system/act/run-read.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import type { SubjectRef } from '../../system/modules/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -34,15 +35,18 @@ export function MomentEdges(props: MomentPartProps): ReactNode {
   }
 
   return (
-    <button
-      className={pageStyles.button}
-      onClick={() => {
-        setMoving(true);
-      }}
-      type="button"
-    >
-      Move the edges
-    </button>
+    <div className={pageStyles.actions}>
+      <Pressable
+        kind="plain"
+        size="small"
+        label="Move the edges"
+
+        onClick={() => {
+          setMoving(true);
+        }}
+        type="button"
+      />
+    </div>
   );
 }
 
@@ -51,11 +55,22 @@ interface EdgePickerProps extends MomentPartProps {
 }
 
 const rows = css({
-  borderColor: 'border',
+  borderColor: 'border.slip',
+  borderRadius: 'panelField',
+  '& label': {
+    minHeight: '44px',
+    cursor: 'pointer',
+    paddingInline: '3',
+    borderRadius: 'round',
+    textStyle: 'noteStrong',
+  },
+  '& label:has(input:checked)': { backgroundColor: 'bright.sky', color: 'text.onBright' },
   borderWidth: '1px',
   display: 'flex',
   flexDirection: 'column',
-  maxHeight: '96',
+  maxHeight: 'min(50dvh, 30rem)',
+  minWidth: '0',
+  '& > button': { alignSelf: 'flex-start', flexShrink: '0' },
   overflowY: 'auto',
   padding: '2',
 });
@@ -77,20 +92,27 @@ function EdgePicker(props: EdgePickerProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
-        if (first !== null && last !== null) {
+        if (first !== null && last !== null && !isOutdated && !change.isOff) {
           change.send({ momentID: moment.momentID, version: moment.version, first, last });
         }
       }}
     >
       <p className={pageStyles.muted}>Mark the first message to keep, and the last.</p>
       {around.failure === null ? null : (
-        <p role="alert">The conversation did not load. {around.failure}</p>
+        <p role="alert">
+          The conversation did not load. {around.failure}{' '}
+          <Pressable label="Try again" kind="plain" size="small" onClick={around.retry} />
+        </p>
       )}
-      <div className={rows}>
+      <fieldset disabled={change.isPending} className={rows}>
         {around.showEarlier === null ? null : (
-          <button className={pageStyles.button} onClick={around.showEarlier} type="button">
-            Show earlier messages
-          </button>
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Show earlier messages"
+            onClick={around.showEarlier}
+            type="button"
+          />
         )}
         <ol aria-label="Messages to pick from" className={pageStyles.list}>
           {around.messages.map((message) => (
@@ -110,32 +132,38 @@ function EdgePicker(props: EdgePickerProps): ReactNode {
           ))}
         </ol>
         {around.showLater === null ? null : (
-          <button className={pageStyles.button} onClick={around.showLater} type="button">
-            Show later messages
-          </button>
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Show later messages"
+            onClick={around.showLater}
+            type="button"
+          />
         )}
-      </div>
+      </fieldset>
       {isOutdated ? (
         <MomentDraftConflict onKeepDraft={draft.keepDraft} onTakeLatest={draft.takeLatest} />
       ) : null}
       {change.failure === null ? null : <p role="alert">{change.failure}</p>}
       <PressWait press={change.press} />
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="sky"
+          size="small"
+          label="Save the edges"
+
           disabled={first === null || last === null || isOutdated || change.isOff}
           type="submit"
-        >
-          Save the edges
-        </button>
-        <button
-          className={pageStyles.button}
+        />
+        <Pressable
+          kind="plain"
+          size="small"
+          label="Cancel"
+
           disabled={change.isPending}
           onClick={props.onClosed}
           type="button"
-        >
-          Cancel
-        </button>
+        />
       </div>
     </form>
   );
@@ -148,6 +176,7 @@ interface MessagesAround {
   readonly showEarlier: (() => void) | null;
   readonly showLater: (() => void) | null;
   readonly failure: string | null;
+  readonly retry: () => void;
 }
 
 const firstPage: string | null = null;
@@ -221,6 +250,19 @@ function useMessagesAround(moment: MomentRead): MessagesAround {
           void later.fetchNextPage();
         }
       : null,
+    retry: () => {
+      if (earlier.isFetchNextPageError) {
+        void earlier.fetchNextPage();
+      } else if (earlier.isError) {
+        void earlier.refetch();
+      }
+
+      if (later.isFetchNextPageError) {
+        void later.fetchNextPage();
+      } else if (later.isError) {
+        void later.refetch();
+      }
+    },
     failure: error === null ? null : describeRequestError(error),
   };
 }

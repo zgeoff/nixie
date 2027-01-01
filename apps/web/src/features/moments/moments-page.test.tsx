@@ -1,8 +1,9 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { MomentsPage } from './moments-page.tsx';
 import { buildMockMomentRead } from './test-utils/build-mock-moment-read.ts';
@@ -14,17 +15,19 @@ function setupTest() {
     'moments.find': { moments: [], next: null, isMeaningReady: true },
   });
 
+  const timer = buildStubTimer();
   const lock = buildStubLock();
   const onSearch = mock<(search: MomentsSearch) => void>();
 
   return {
     stub,
+    timer,
     lock,
     onSearch,
     user: userEvent.setup(),
     open: (search: MomentsSearch = {}) =>
       renderWithRouter(<MomentsPage onSearch={onSearch} search={search} />, {
-        nixie: stub.nixie,
+        nixie: { ...stub.nixie, startTimer: timer.startTimer },
         lock: lock.lock,
         modules: [
           {
@@ -308,4 +311,56 @@ test('it saves nothing when the browser locks before the export ends', async () 
   await rendered.findByText(/^The export did not finish, so nothing was saved\./u);
 
   expect(createURL).not.toHaveBeenCalled();
+});
+
+test('it searches while you type without dropping the agent or retired filter', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open({ whose: 'system', retired: true });
+
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
+
+  await ctx.user.type(words, 'marsh');
+
+  act(() => {
+    ctx.timer.advance(300);
+  });
+
+  expect(ctx.onSearch).toHaveBeenCalledExactlyOnceWith({
+    query: 'marsh',
+    whose: 'system',
+    retired: true,
+  });
+});
+
+test('it keeps the filters on a moment link', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary({ title: 'First light' })],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  const rendered = ctx.open({ query: 'light', whose: 'system', retired: true });
+
+  const link = await rendered.findByRole('link', { name: 'First light' });
+
+  const search = new URL(link.getAttribute('href') ?? '', 'https://app.example').searchParams;
+
+  expect(Object.fromEntries(search)).toStrictEqual({
+    query: 'light',
+    whose: 'system',
+    retired: 'true',
+  });
+});
+
+test('it clears every filter when there is no match for the selected agent', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open({ whose: 'system', retired: true });
+
+  const clear = await rendered.findByRole('button', { name: 'Clear filters' });
+
+  await ctx.user.click(clear);
+
+  expect(ctx.onSearch).toHaveBeenCalledExactlyOnceWith({});
 });
