@@ -50,17 +50,11 @@ export async function startWebJourney(plan: WebJourneyPlan) {
 
   await page.signInWithPasskey();
 
-  // Marks what the script gives, once it is on the page, so that MARKED selects it, and focuses it.
+  // Marks what the script gives, once it is on the page, and focuses it.
   const markElement = async (script: string, label: string): Promise<void> => {
     await waitFor(
       async () => {
-        const isMarked: unknown = await page.view.evaluate(`(() => {
-          const found = ${script};
-          document.querySelector('${MARKED}')?.removeAttribute('data-marked-by-test');
-          found?.setAttribute('data-marked-by-test', '');
-          found?.focus();
-          return found instanceof HTMLElement && document.activeElement === found;
-        })()`);
+        const isMarked: unknown = await page.view.evaluate(buildMarkScript(script));
 
         expect(isMarked).toBe(true);
       },
@@ -70,37 +64,40 @@ export async function startWebJourney(plan: WebJourneyPlan) {
 
   // Follows a link from the keyboard. A list that loads above a link moves it, and a click that lands
   // just then misses. A page that draws the link again, or moves the focus, between the mark and the
-  // press loses the press, so each try marks the link again until the link hears the press.
+  // press loses the press, so each try marks the link again until the link itself hears the press.
   const openLink = async (place: string, label: string): Promise<void> => {
-    const script = `[...document.querySelectorAll('${place} a')].find((link) => link.textContent.trim() === ${JSON.stringify(label)} && link.checkVisibility())`;
+    const listen = `
+      globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true });
+      globalThis.isLinkHeardByTest = false;
+      globalThis.hearLinkByTest = (event) => {
+        if (!event.isTrusted || event.target !== found || !found.isConnected) return;
+        globalThis.isLinkHeardByTest = true;
+        globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true });
+      };
+      globalThis.addEventListener('click', globalThis.hearLinkByTest, { capture: true });
+    `;
+
+    const script = buildMarkScript(
+      `[...document.querySelectorAll('${place} a')].find((link) => link.textContent.trim() === ${JSON.stringify(label)} && link.checkVisibility())`,
+      listen,
+    );
 
     try {
       await waitFor(
         async () => {
-          await markElement(script, label);
+          const isMarked: unknown = await page.view.evaluate(script);
 
-          await page.view.evaluate(`(() => {
-            const link = document.querySelector('${MARKED}');
-            globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true });
-            globalThis.isLinkHeardByTest = false;
-            globalThis.hearLinkByTest = (event) => {
-              if (!event.isTrusted || event.target !== link || !link.isConnected) return;
-              globalThis.isLinkHeardByTest = true;
-              globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true });
-            };
-            globalThis.addEventListener('click', globalThis.hearLinkByTest, { capture: true });
-          })()`);
+          expect(isMarked).toBe(true);
 
           await page.view.press('Enter');
 
-          // A read that fails met a page that was leaving, so the press left it.
-          const heard = await toSettledResult(
-            page.view.evaluate('globalThis.isLinkHeardByTest !== false'),
-          );
+          // Only the document that heard the press holds true: a page that left or loaded again
+          // before the read lost the press.
+          const heard = await toSettledResult(page.view.evaluate('globalThis.isLinkHeardByTest'));
 
-          expect(heard.status === 'rejected' || heard.value === true).toBe(true);
+          expect(heard.status === 'fulfilled' && heard.value === true).toBe(true);
         },
-        { label: `the press on the link ${label}` },
+        { label },
       );
     } finally {
       // A page that has gone holds nothing to clear, so a failed clear changes nothing.
@@ -218,4 +215,18 @@ export async function startWebJourney(plan: WebJourneyPlan) {
       return tab;
     },
   };
+}
+
+// Builds a page script that marks what the script gives, so that MARKED selects it, focuses it, and
+// then runs what follows with it as `found`. The page script returns whether the mark held.
+function buildMarkScript(script: string, then = ''): string {
+  return `(() => {
+    const found = ${script};
+    document.querySelector('${MARKED}')?.removeAttribute('data-marked-by-test');
+    found?.setAttribute('data-marked-by-test', '');
+    found?.focus();
+    const isMarked = found instanceof HTMLElement && document.activeElement === found;
+    if (isMarked) { ${then} }
+    return isMarked;
+  })()`;
 }
