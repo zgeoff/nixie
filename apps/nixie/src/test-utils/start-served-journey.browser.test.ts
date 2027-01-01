@@ -1073,6 +1073,54 @@ test('it leaves full screen for the conversation when you close the screen', asy
   expect(left).toStrictEqual(['/', true]);
 });
 
+test('it finds a setting by group after scrolling Tinker and gets home from a missing page', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  const search = 'main input[type=search]';
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/tinker`);
+  await page.waitForSelector(search);
+  await page.view.evaluate("[...document.querySelectorAll('main a')].at(-1).scrollIntoView()");
+  await page.waitForPaint();
+
+  const stayed = await page.view.evaluate(`(() => {
+    const field = document.querySelector('${search}');
+    const box = field.getBoundingClientRect();
+    return document.elementFromPoint(box.x + 16, box.y + box.height / 2) === field;
+  })()`);
+
+  expect(stayed).toBe(true);
+
+  await page.writeField(search, 'access vau');
+  await page.waitForText('1 match');
+  await page.waitForPaint();
+
+  const result = await page.view.evaluate(`[...document.querySelectorAll('main a')].map(link => {
+    const box = link.getBoundingClientRect();
+    return { path: link.pathname, visible: link.contains(document.elementFromPoint(box.x + 10, box.y + box.height / 2)) };
+  })`);
+
+  expect(result).toStrictEqual([{ path: '/vault', visible: true }]);
+
+  await page.clickButton('Clear the search');
+  await page.waitForSelector('main input[type=search]:focus');
+  await page.waitForSelector('main a[href="/passkeys"]');
+  await page.view.navigate(`${served.url}/lost-garden`);
+  await page.waitForText('Page not found');
+  await page.view.click('main a[href="/"]');
+  await page.waitForSelector('textarea');
+});
+
 test('it keeps all six areas within reach on a phone and finds a setting without scrolling sideways', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
@@ -2219,6 +2267,16 @@ test('it shows the pages a second distribution lists, and none that the session 
   await page.enrol(code);
 
   const garden = await page.waitForText('What grows now');
+
+  await page.clickButton('Not now');
+  await page.clickButton('Break this page');
+
+  const failed = await page.waitForText('This page stopped working');
+
+  await page.clickButton('Open it again');
+  await page.waitForText('What grows now');
+
+  expect(failed).toInclude('Go to the first page');
 
   await page.view.navigate(new URL('/shed', served.url).href);
   await page.waitForText('Every tool you own');

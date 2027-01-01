@@ -41,6 +41,7 @@ const tab = css({
   fontWeight: 'semibold',
   fontSize: 'clamp(0.625rem,3vw,0.8125rem)',
   color: 'text',
+  _focusVisible: { outlineOffset: '-3px', borderRadius: 'block' },
   '& svg': { display: { base: 'block', md: 'none', lg: 'block' } },
   _hover: { color: 'link' },
 });
