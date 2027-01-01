@@ -4,10 +4,13 @@ The user keeps a list of the sites, addresses and phone numbers that they know o
 starter rule `deny-blocked` stands, nixie never reaches a blocked place, however it is written.
 nixie treats a known place by the rule the user wrote for the places they know.
 
+Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
-- list: `/places` shows the known places, then the blocked ones, each with its kind, its name and
-  who added it.
+- On `/places`, search by name or destination. Results update as you type. Choose Known, Blocked or
+  Yours to narrow the results. Escape in Search places clears the words and keeps the filter.
 - form: the user adds a place as Known or Blocked, with a name when they want one. The page says
   when the list held it already.
 - change: on its row, the user blocks a known place, marks a blocked one known, names it or removes
@@ -30,17 +33,18 @@ nixie treats a known place by the rule the user wrote for the places they know.
 
 ## How a user reaches it
 
-- Open "Places" in the main navigation.
+- Open Tinker and choose Places.
 - Open "Approvals" to mark the places that the assistant asks to mark.
 - Ask the assistant in the conversation to mark a place known, block one or take one off.
 - Run `nixie places` on the machine that nixie runs on.
 
 ## How to drive it
 
-Add a known place and block another:
+Open the form, add a known address and block a site. The form stays open after each addition.
 
 ```wringer
 bun verify browser goto /places
+bun verify browser click --role button --name 'Add a place'
 bun verify browser type --role textbox --name 'Site, email address or phone number' --value 'Sam@Shop.example'
 bun verify browser click --role button --name 'Add place'
 bun verify browser check --role radio --name 'Blocked'
@@ -106,6 +110,7 @@ the folder of the store. Run the other two the same way, with these words in pla
 
 - Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you lift a block on its row
   or on the assistant's card, because both take one. A card that marks places known takes none.
-- A block of a site covers its subdomains, and a known site covers itself alone.
+- Blocking a site covers its subdomains unless the site is a public suffix. Marking `example.org`
+  known covers that site alone. Use `*.example.org` to include its subdomains.
 - Read the address, number or host of a place on the page. `db query` gives only its ID, kind and
   level, because the tables hold no address.
