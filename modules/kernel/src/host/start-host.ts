@@ -124,16 +124,13 @@ export interface KernelHostStart<
   readonly services: readonly NamedService[];
 }
 
-export interface KernelStartOptions extends StartOptions {
+interface KernelStartOptions extends StartOptions {
   // start opens an active installation. setup opens a staged one for starter actions, with no
   // worker, no send and no operation that declares one.
   readonly step: 'start' | 'setup';
 
   // The test kit starts no worker loop, and runs each worker's work when a test asks.
   readonly workers: 'running' | 'manual';
-
-  // held attempts no send, for a test that must leave a store as it found it; running by default.
-  readonly sends?: 'running' | 'held';
 }
 
 export async function startKernelHost<
@@ -418,7 +415,7 @@ async function runStart<
     scrubber,
     actors: store.installation.actors,
     directory,
-    sends: setup ? 'held' : (options.sends ?? 'running'),
+    sends: setup ? 'held' : 'running',
     gate,
   });
 

@@ -14,7 +14,6 @@ export { forgetAndReadTraces } from './forget-and-read-traces.ts';
 export { listOperations } from './list-operations.ts';
 export { manualClock } from './manual-clock.ts';
 export { readOutside } from './read-outside.ts';
-export { startManualHost } from './start-manual-host.ts';
 export { startTestHost, type TestHost, type TestHostOptions } from './start-test-host.ts';
 export { waitForQuiet } from './wait-for-quiet.ts';
 

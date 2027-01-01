@@ -131,7 +131,6 @@ export type {
 export type {
   EventEnvelope,
   EventID,
-  EventMigration,
   JsonObject,
   JsonValue,
   KeyRing,
