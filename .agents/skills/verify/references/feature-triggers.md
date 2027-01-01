@@ -27,20 +27,20 @@ and stops triggers on the Triggers page.
 
 ## How to drive it
 
-To post a note at a set time, use `action script-reply --tool-calls` to queue `triggers_set` with a
-`note` and a `when` of `time.at`. Send a message, then open `/triggers`. Queue a reply and move the
-clock past the time with `action advance-clock`. Open the thread and read the reply with transcript
-records off. Turn them on to read the note.
+Queue `triggers_set` with `action script-reply --tool-calls`. Supply a `note` and
+`"when":{"on":"time.at","match":{"at":"<future ISO 8601 time>"}}`. Send a message and wait for the
+trigger on `/triggers`. Queue a reply and move past the time with `action advance-clock --minutes`.
+Open the thread, read the reply and turn on transcript records to read the note.
 
 For an event, use the [mail map](feature-mail.md#how-to-drive-it) or the
 [texts map](feature-texts.md#how-to-drive-it) to set and fire an event trigger with a stand-in. Wait
 for the agent to set the trigger, then queue the reply and deliver the event. Open the trigger's
 thread to see the reply. Read `bun verify model input` before another turn takes its place.
 
-To stop a trigger, queue `triggers_stop` with `action script-reply --tool-calls`. Use the
-`triggerID` from `triggers_set` or `triggers_list` and send a message to make the call. You can also
-press "Stop" on the Triggers page. After you stop the trigger, deliver another matching event. Check
-that the earlier note stays in the transcript and no new note arrives.
+To check "Stop", let a `time.repeats` trigger with a note fire once. Press "Stop" on the Triggers
+page, or queue `triggers_stop` with the `triggerID` from `triggers_set` or `triggers_list` and send
+a message. Advance past the next occurrence. Check that only the earlier note remains in the
+transcript.
 
 ## Gotchas
 
