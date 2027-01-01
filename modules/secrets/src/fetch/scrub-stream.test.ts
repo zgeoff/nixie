@@ -31,15 +31,14 @@ function setupTest(value: string) {
       const splits: string[] = [];
 
       for (let at = 0; at <= bytes.length; at += 1) {
-        // Bun collects late in a process whose heap is large, and the splits of one text can leave
-        // 245 MiB of garbage there.
-        if (at % 64 === 0) {
-          Bun.gc(true);
-        }
-
         const split = await readChunks([bytes.subarray(0, at), bytes.subarray(at)]);
 
         splits.push(split);
+
+        // Bun can hold the buffers of many splits in a busy worker. Collect after each batch.
+        if (splits.length % 64 === 0) {
+          Bun.gc(true);
+        }
       }
 
       return splits;
@@ -107,7 +106,8 @@ test.each([
     write: (value: string) => Buffer.from(`u:${value}:`).toString('base64url'),
   },
 ])('it scrubs a value $form, wherever the stream splits it', async (row) => {
-  const value = String.raw`Fake/key "é" <&+1> \ end`;
+  // The three > and three ? give + and / in base64 and - and _ in base64url at every alignment.
+  const value = String.raw`Go>>>???/"é"<&+ \1`;
   const ctx = setupTest(value);
   const text = `before ${row.write(value)} after ${row.write(value)}`;
   const whole = ctx.scrubWhole(text);

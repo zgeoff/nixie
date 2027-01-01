@@ -1,7 +1,7 @@
 import type { Database } from 'bun:sqlite';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { Kysely, sql } from 'kysely';
-import type { CompiledQuery, DatabaseConnection, Dialect } from 'kysely';
+import type { CompiledQuery, DatabaseConnection, Dialect, QueryResult } from 'kysely';
 import { createStore } from '../create-store.ts';
 import { transactionStates } from '../transaction-states.ts';
 import type { Store, WriteTransaction } from '../types.ts';
@@ -21,6 +21,7 @@ interface CrashableStore {
 
 interface CrashState {
   hasCrashed: boolean;
+  readonly onStatement: CrashableStoreOptions['onStatement'];
 
   // The write that began last, whose commit hooks may still be running.
   write: WriteTransaction | null;
@@ -32,16 +33,11 @@ export function openCrashableStore(
   database: Database,
   options: CrashableStoreOptions,
 ): CrashableStore {
-  const state: CrashState = { hasCrashed: false, write: null };
+  const state: CrashState = { hasCrashed: false, write: null, onStatement: options.onStatement };
   const dialect = buildCrashableDialect(buildSQLiteDialect(database), state);
 
   const store = createStore({
-    db: new Kysely<unknown>({
-      dialect,
-      log: (event) => {
-        options.onStatement(event.query);
-      },
-    }),
+    db: new Kysely<unknown>({ dialect }),
     onCommitHookError: options.onCommitHookError,
     openReader: refuseCopy,
     openScratch: refuseCopy,
@@ -137,9 +133,25 @@ function buildCrashableConnection(
   state: CrashState,
 ): DatabaseConnection {
   return {
-    executeQuery: (compiledQuery) =>
-      state.hasCrashed ? waitForever() : connection.executeQuery(compiledQuery),
-    streamQuery: (compiledQuery, chunkSize) => connection.streamQuery(compiledQuery, chunkSize),
+    // Record at the connection so tests need no query timings or log events.
+    async executeQuery<R>(compiledQuery: CompiledQuery) {
+      if (state.hasCrashed) {
+        return waitForever<QueryResult<R>>();
+      }
+
+      try {
+        return await connection.executeQuery<R>(compiledQuery);
+      } finally {
+        state.onStatement(compiledQuery);
+      }
+    },
+    async *streamQuery<R>(compiledQuery: CompiledQuery, chunkSize: number) {
+      try {
+        yield* connection.streamQuery<R>(compiledQuery, chunkSize);
+      } finally {
+        state.onStatement(compiledQuery);
+      }
+    },
   };
 }
 
