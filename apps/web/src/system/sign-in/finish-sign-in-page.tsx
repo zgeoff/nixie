@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect } from 'react';
 import invariant from 'tiny-invariant';
+import { Pressable } from '../design/pressable/pressable.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { describeSignInRefusal } from './describe-sign-in-refusal.ts';
@@ -35,33 +36,41 @@ export function FinishSignInPage(): ReactNode {
 
   const refusal = finished?.kind === 'refused' ? finished.reason : null;
   const canTryAgain = finishing.isError || refusal === 'try-again';
+  const isFinishing = finishing.isPending || finishing.isFetching || to !== null;
 
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Finish signing in</h1>
-      {finishing.isPending || to !== null ? (
-        <p className={pageStyles.muted}>Finishing the sign-in…</p>
+      {isFinishing ? (
+        <p className={pageStyles.muted} role="status">
+          Finishing the sign-in…
+        </p>
       ) : null}
-      {refusal === null ? null : <p role="alert">{describeSignInRefusal(refusal)}</p>}
-      {finishing.isError ? (
+      {!isFinishing && !finishing.isError && refusal !== null ? (
+        <p role="alert">{describeSignInRefusal(refusal)}</p>
+      ) : null}
+      {!isFinishing && finishing.isError ? (
         <p role="alert">The sign-in did not finish. {describeRequestError(finishing.error)}</p>
       ) : null}
       {canTryAgain ? (
-        <button
-          className={pageStyles.button}
-          disabled={finishing.isFetching}
-          onClick={() => {
-            void finishing.refetch();
-          }}
-          type="button"
-        >
-          Try again
-        </button>
+        <div>
+          <Pressable
+            label="Try again"
+            kind="sky"
+            size="medium"
+            disabled={finishing.isFetching}
+            onClick={() => {
+              void finishing.refetch();
+            }}
+          />
+        </div>
       ) : null}
       {refusal === null || canTryAgain ? null : (
-        <Link className={pageStyles.link} to="/">
-          Go to the first page
-        </Link>
+        <div>
+          <Link className={pageStyles.sectionLink} to="/">
+            Go to the first page
+          </Link>
+        </div>
       )}
     </main>
   );

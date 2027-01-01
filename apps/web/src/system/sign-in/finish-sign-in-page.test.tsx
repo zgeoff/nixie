@@ -25,6 +25,26 @@ function setupTest() {
   };
 }
 
+test('it announces that sign-in is still in progress until the service answers', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('session.finishSignIn');
+
+  ctx.stub.updateFinishedSignIn({ kind: 'refused', reason: 'expired' });
+
+  const rendered = ctx.show();
+
+  const pending = await rendered.findByText('Finishing the sign-in…');
+
+  const status = rendered.queryByRole('status');
+
+  gate.resolve();
+
+  await rendered.findByRole('alert');
+
+  expect(status).toBe(pending);
+  expect(rendered.queryByRole('status')).toBeNull();
+});
+
 test('it opens the page that the sign-in started on, in place of this one', async () => {
   const ctx = setupTest();
 
@@ -75,6 +95,32 @@ test.each([
   expect(alert).toHaveTextContent(text);
   expect(rendered.getByRole('link', { name: 'Go to the first page' })).toBeInTheDocument();
   expect(rendered.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+test('it replaces a sign-in refusal with progress and then only the latest error', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateFinishedSignIn({ kind: 'refused', reason: 'try-again' });
+
+  const rendered = ctx.show();
+
+  const button = await rendered.findByRole('button', { name: 'Try again' });
+
+  const gate = ctx.stub.hold('session.finishSignIn');
+
+  await ctx.user.click(button);
+  await rendered.findByRole('status');
+
+  const previous = rendered.queryByRole('alert');
+
+  gate.reject(new TypeError('Failed to fetch'));
+
+  await rendered.findByText(/^The sign-in did not finish\./u);
+
+  expect(previous).toBeNull();
+  expect(rendered.getAllByRole('alert')).toHaveLength(1);
+  expect(rendered.queryByRole('status')).toBeNull();
+  expect(rendered.getByRole('button', { name: 'Try again' })).toBeEnabled();
 });
 
 test('it says so when nixie gave no answer, and tries again when you press the button', async () => {

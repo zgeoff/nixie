@@ -2855,6 +2855,81 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   });
 });
 
+test('it waits for a connection on a phone before it offers enrolment', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.cdp('Network.setBlockedURLs', { urls: ['*/rpc/*'] });
+
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: 'light' }],
+  });
+
+  await page.view.navigate(served.url);
+  await page.waitForButton('Try now');
+
+  const waiting = await page.waitForText('Waiting for nixie');
+  const before = await page.view.evaluate('document.documentElement.dataset.theme');
+
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+  });
+
+  await page.waitForPaint();
+
+  const theme = await page.view.evaluate('document.documentElement.dataset.theme');
+
+  expect([before, theme]).toStrictEqual(['light', 'dark']);
+
+  await page.view.cdp('Network.setBlockedURLs', { urls: [] });
+  await page.clickButton('Try now');
+  await page.waitForButton('Enrol');
+
+  expect(waiting).not.toContain('Enrolment code');
+});
+
+test('it keeps enrolment within reach on a narrow phone', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.navigate(served.url);
+  await page.waitForButton('Enrol');
+  await page.waitForPaint();
+
+  const fits = await page.view.evaluate(`(() => {
+    const fields = [...document.querySelectorAll('main input, main button')];
+    const confirm = document.querySelector('form button[type=submit]');
+    return {
+      clipped: fields.filter(field => {
+        const box = field.getBoundingClientRect();
+        return box.left < 0 || box.right > innerWidth;
+      }).length,
+      visible: confirm.getBoundingClientRect().bottom <= innerHeight,
+    };
+  })()`);
+
+  expect(fits).toStrictEqual({ clipped: 0, visible: true });
+
+  await page.clickButton('Enrol');
+  await page.waitForSelector('input[autocomplete=one-time-code]:focus');
+});
+
 test('it locks and opens every tab of the browser together, and shows nothing of a page while it is locked', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
@@ -2877,6 +2952,25 @@ test('it locks and opens every tab of the browser together, and shows nothing of
 
   const reloaded = await second.waitForText('Open with your passkey');
 
+  await first.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await first.waitForPaint();
+
+  const fits = await first.view
+    .evaluate(`[...document.querySelectorAll('main button')].every(button => {
+    const box = button.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+  })`);
+
+  expect(fits).toBe(true);
+
+  await first.view.cdp('Emulation.clearDeviceMetricsOverride');
+  await first.waitForPaint();
   await first.clickButton('Open with your passkey');
 
   const opened = [await first.waitForText('Pause nixie'), await second.waitForText('Pause nixie')];

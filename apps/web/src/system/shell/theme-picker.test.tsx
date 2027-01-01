@@ -1,6 +1,8 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { act, render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { PropsWithChildren } from 'react';
+import { useDocumentTheme } from '../theme/use-theme-choice.ts';
 import { ThemePicker } from './theme-picker.tsx';
 
 function setupTest() {
@@ -22,6 +24,11 @@ function setupTest() {
   });
 
   return {
+    Page: (props: PropsWithChildren) => {
+      useDocumentTheme();
+
+      return props.children;
+    },
     user: userEvent.setup(),
     updateSystem: (isDark: boolean) => {
       system.matches = isDark;
@@ -36,7 +43,7 @@ function setupTest() {
 
 test('it follows the theme of the system until you choose one', () => {
   const ctx = setupTest();
-  const rendered = render(<ThemePicker />);
+  const rendered = render(<ThemePicker />, { wrapper: ctx.Page });
   const before = ctx.readTheme();
 
   ctx.updateSystem(true);
@@ -54,7 +61,7 @@ test('it follows the theme of the system until you choose one', () => {
 
 test('it keeps the theme you chose when the system changes and when the page opens again', async () => {
   const ctx = setupTest();
-  const first = render(<ThemePicker />);
+  const first = render(<ThemePicker />, { wrapper: ctx.Page });
 
   await ctx.user.selectOptions(first.getByRole('combobox', { name: 'Theme' }), 'Dark');
 
@@ -62,7 +69,7 @@ test('it keeps the theme you chose when the system changes and when the page ope
 
   first.unmount();
   delete document.documentElement.dataset['theme'];
-  const again = render(<ThemePicker />);
+  const again = render(<ThemePicker />, { wrapper: ctx.Page });
 
   ctx.updateSystem(false);
 

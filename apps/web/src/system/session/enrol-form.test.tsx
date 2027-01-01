@@ -46,7 +46,29 @@ test('it says where a browser and where a wall screen get their codes', () => {
     <EnrolForm client={stub.nixie.client} notice={null} onEnrolled={() => {}} />,
   );
 
-  expect(rendered.getByRole('main')).toHaveTextContent(
-    /Run nixie enrol-code on the host for a code\..* For a screen on a wall, press Get a code on the Screens page of a browser that is signed in to nixie\./u,
+  const page = rendered.getByRole('main');
+
+  expect(page).toHaveTextContent('Run nixie enrol-code on the host for a code.');
+
+  expect(page).toHaveTextContent(
+    'For a screen on a wall, press Get a code on the Screens page of a browser that is signed in to nixie.',
+  );
+});
+
+test('it explains where to get the code and how to recognise the device while filling the form', () => {
+  const stub = buildStubNixie({});
+
+  const rendered = render(
+    <EnrolForm client={stub.nixie.client} notice="This session ended." onEnrolled={() => {}} />,
+  );
+
+  expect(rendered.getByRole('status')).toHaveTextContent('This session ended.');
+
+  expect(rendered.getByRole('textbox', { name: 'Enrolment code' })).toHaveAccessibleDescription(
+    /nixie enrol-code.*15 minutes/u,
+  );
+
+  expect(rendered.getByRole('textbox', { name: 'Device name' })).toHaveAccessibleDescription(
+    /Devices/u,
   );
 });
