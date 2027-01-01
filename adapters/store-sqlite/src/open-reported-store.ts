@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs';
-import type { PartReport } from '@heynixie/kernel';
+import type { Feature, KeyRing, PartReport } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { createStore } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
@@ -9,6 +9,7 @@ import invariant from 'tiny-invariant';
 import { readStoreDamage } from './checks/read-store-damage.ts';
 import { openWriterLock } from './open-writer-lock.ts';
 import type { HeldWriterLock } from './open-writer-lock.ts';
+import { readInstalledFile } from './opening/read-installed-file.ts';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
 import { isDamageError } from './sqlite/is-damage-error.ts';
 import { isLockError } from './sqlite/is-lock-error.ts';
@@ -25,6 +26,7 @@ export interface SqliteStore extends Store {
 
 export type OpenStore =
   | { readonly kind: 'opened'; readonly store: SqliteStore }
+  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string }
   | { readonly kind: 'locked'; readonly path: string }
   | { readonly kind: 'hard-linked'; readonly path: string }
   | {
@@ -37,6 +39,8 @@ export type OpenStore =
     };
 
 export interface ReportedStoreOptions {
+  readonly installation?: { readonly features: readonly Feature[]; readonly keyRing?: KeyRing };
+
   // Gets each error a commit hook threw. The write that queued the hook still returns its result.
   readonly onCommitHookError: (error: unknown) => void;
 
@@ -62,6 +66,15 @@ export async function openReportedStore(
     'the writer lock guards another path',
   );
 
+  const checked =
+    options.installation === undefined
+      ? null
+      : await readInstalledFile(path, options.installation, options.busyTimeoutMs);
+
+  if (checked !== null && checked.kind !== 'checked') {
+    return checked;
+  }
+
   const lock = options.writerLock ?? openWriterLock(path);
 
   if (lock.kind !== 'held') {
@@ -69,6 +82,17 @@ export async function openReportedStore(
   }
 
   const release = options.writerLock === undefined ? lock.release : () => {};
+
+  if (checked !== null && !checked.probeUnchanged(lock.realPath)) {
+    release();
+
+    return {
+      kind: 'refused',
+      reason: 'store-changed',
+      detail:
+        'The store changed before nixie acquired its lock. Stop other writers, then try again',
+    };
+  }
 
   // A second hard link is a second name for the same file whose lock file would differ.
   if (readLinkCount(lock.realPath) > 1) {

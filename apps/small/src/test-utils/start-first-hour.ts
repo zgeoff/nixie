@@ -15,6 +15,7 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { SmallModel } from '../build-small.ts';
 import { installSmall } from '../install-small.ts';
+import { listSmallFeatures } from '../list-small-features.ts';
 import { serveSmall } from '../serve-small.ts';
 import { startSmall } from '../start-small.ts';
 import { buildSmallClient } from './build-small-client.ts';
@@ -217,8 +218,9 @@ export async function startFirstHour(startMs: number) {
         await stop();
 
         const saved = join(folder, 'saved');
+        const features = listSmallFeatures(buildParts(null));
 
-        const opened = await openInstalledStore(files, io);
+        const opened = await openInstalledStore(files, { ...io, features });
 
         invariant(opened.kind === 'opened', 'the store of the hour did not open');
 
@@ -236,6 +238,7 @@ export async function startFirstHour(startMs: number) {
 
         const restored = await restoreBackup({
           ...io,
+          features,
           from: saved,
           dataPath: files.dataPath,
           filesDir: null,

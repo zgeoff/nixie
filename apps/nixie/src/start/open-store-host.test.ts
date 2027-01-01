@@ -6,6 +6,7 @@ import { openInstalledStore, restoreBackup, writeBackup } from '@heynixie/store-
 import { seedRestoreStage, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { listNixieFeatures } from '../schema/list-nixie-features.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openStoreHost } from './open-store-host.ts';
 import { startNixieHost } from './start-nixie-host.ts';
@@ -34,6 +35,7 @@ async function setupTest() {
   });
 
   const deps = {
+    features: listNixieFeatures(),
     clock: systemClock,
     ids: systemIDs,
     log: throwHookFailure,
@@ -108,6 +110,7 @@ async function setupTest() {
     // Restores a backup by its path in the test's folder.
     restore: (from: string, folder: string) =>
       restoreBackup({
+        features: deps.features,
         from: join(root, from),
         dataPath: buildConfig(folder).dataPath,
         filesDir: null,
@@ -117,7 +120,6 @@ async function setupTest() {
         warn: () => {},
         log: deps.log,
         clock: deps.clock,
-        ids: deps.ids,
       }),
   };
 }

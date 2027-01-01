@@ -4,6 +4,7 @@ import { openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sql
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { listNixieFeatures } from '../src/schema/list-nixie-features.ts';
 import { systemIDs } from '../src/start/system-ids.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 
@@ -36,6 +37,7 @@ async function setupTest() {
       await opened.store.close();
 
       const restored = await restoreBackup({
+        features: listNixieFeatures(),
         ...paths,
         ...io,
         from: join(folder, 'saved'),

@@ -7,6 +7,9 @@ export interface DatabaseOptions {
   readonly busyTimeoutMs?: number | undefined;
 
   readonly readonly?: boolean;
+
+  // A restore attaches its read-only snapshot by file URL. Other callers pass plain paths.
+  readonly fileURLs?: true;
 }
 
 export type WorkerRequest =

@@ -317,8 +317,8 @@ function setupTest() {
     },
 
     // records a version of the places projection that only a later release has
-    writeNewerVersion: async () => {
-      const opened = await openSqliteStore(dataPath, {
+    writeNewerVersion: async (path = dataPath) => {
+      const opened = await openSqliteStore(path, {
         log: throwHookFailure,
       });
 
@@ -571,10 +571,17 @@ test('it refuses a store that a newer release wrote, and changes nothing', async
   await ctx.writeInstalledStore();
   await ctx.writeNewerVersion();
 
-  const code = await ctx.run(['start']);
+  const before = ctx.readFolder();
 
-  expect({ code, lines: ctx.readLog() }).toStrictEqual({
+  const code = await ctx.run(['start'], { NIXIE_FILES_DIR: join(ctx.folder, 'attachments') });
+
+  expect({
+    code,
+    lines: ctx.readLog(),
+    intact: Bun.deepEquals(ctx.readFolder(), before),
+  }).toStrictEqual({
     code: 1,
+    intact: true,
     lines: [
       {
         event: 'nixie.start_refused',
@@ -1145,6 +1152,50 @@ test('it refuses to export the log of a stopped nixie, and says to start it firs
     code: 1,
     lines: [`refused not-running: no nixie answers at ${ctx.socketPath}; run nixie start first`],
     folder: before,
+  });
+});
+
+test('it refuses to back up a stopped store whose places projection is newer', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.writeNewerVersion();
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({
+    code,
+    lines: ctx.lines,
+    intact: Bun.deepEquals(ctx.readFolder(), before),
+  }).toStrictEqual({
+    code: 1,
+    lines: [expect.stringMatching(/^refused newer-store: .*version 900 of places\./u)],
+    intact: true,
+  });
+});
+
+test('it refuses to restore a newer places projection before replacing the installed store', async () => {
+  const ctx = setupTest();
+  const saved = join(ctx.folder, 'saved');
+
+  await ctx.writeInstalledStore();
+  await ctx.run(['backup', '--to', saved]);
+  await ctx.writeNewerVersion(join(saved, 'nixie.db'));
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['restore', '--from', saved, '--yes']);
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    intact: Bun.deepEquals(ctx.readFolder(), before),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^refused newer-store: .*version 900 of places\./u),
+    intact: true,
   });
 });
 

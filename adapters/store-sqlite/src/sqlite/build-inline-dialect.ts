@@ -1,10 +1,10 @@
 import type { Dialect } from 'kysely';
-import { buildSqliteDialect } from '../sqlite/build-sqlite-dialect.ts';
-import { DatabaseError } from '../sqlite/database-error.ts';
-import { makeWorkerAnswer } from '../sqlite/make-worker-answer.ts';
-import type { DatabaseOptions, SqliteWorker } from '../sqlite/types.ts';
+import { buildSqliteDialect } from './build-sqlite-dialect.ts';
+import { DatabaseError } from './database-error.ts';
+import { makeWorkerAnswer } from './make-worker-answer.ts';
+import type { DatabaseOptions, SqliteWorker } from './types.ts';
 
-// The dialect that a store runs on, with the test's own thread in place of the store's.
+// Inspecting a closed store needs only a few catalog reads before the writer starts.
 export function buildInlineDialect(path: string, options: DatabaseOptions = {}): Dialect {
   return buildSqliteDialect(path, options, createInlineWorker);
 }

@@ -99,15 +99,6 @@ function pickPendingSteps(
   const name = owner.owner;
   const revisions = owner.revisions;
 
-  if (recorded.length > revisions.length) {
-    return {
-      kind: 'refused',
-      reason: 'database-ahead',
-      owner: name,
-      detail: `a newer release wrote this store: it holds ${String(recorded.length)} migrations of ${name}, and this release has ${String(revisions.length)}`,
-    };
-  }
-
   // Objects with no recorded migration mean the ledger was lost, and replaying would duplicate work.
   if (recorded.length === 0 && objectNames.some((object) => object.startsWith(`${name}_`))) {
     return {
@@ -118,7 +109,7 @@ function pickPendingSteps(
     };
   }
 
-  for (const [position, row] of recorded.entries()) {
+  for (const [position, row] of recorded.slice(0, revisions.length).entries()) {
     const revision = revisions[position];
 
     if (
@@ -134,6 +125,15 @@ function pickPendingSteps(
         detail: `migration ${String(position)} was applied as ${row.name} and is now declared as ${revision?.migration.name ?? 'nothing'} with different content; never edit, reorder or remove an applied migration, add a new one`,
       };
     }
+  }
+
+  if (recorded.length > revisions.length) {
+    return {
+      kind: 'refused',
+      reason: 'database-ahead',
+      owner: name,
+      detail: `a newer release wrote this store: it holds ${String(recorded.length)} migrations of ${name}, and this release has ${String(revisions.length)}`,
+    };
   }
 
   const steps: MigrationStep[] = [];

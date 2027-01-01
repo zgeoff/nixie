@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { buildSmall } from './build-small.ts';
 import { ROLES } from './constants.ts';
 import { installSmall } from './install-small.ts';
+import { listSmallFeatures } from './list-small-features.ts';
 import { startOnStore, startSmall } from './start-small.ts';
 import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
 
@@ -159,7 +160,7 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
 
     // The name of every table in the store of the stopped distribution.
     readTableNames: async () => {
-      const opened = await openInstalledStore(files, io);
+      const opened = await openInstalledStore(files, { ...io, features: listSmallFeatures(parts) });
 
       invariant(opened.kind === 'opened', 'the installed store did not open');
 
@@ -177,7 +178,9 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
 
     // Backs up the store of the stopped distribution, and restores that backup over it.
     restoreStore: async () => {
-      const opened = await openInstalledStore(files, io);
+      const features = listSmallFeatures(parts);
+
+      const opened = await openInstalledStore(files, { ...io, features });
 
       invariant(opened.kind === 'opened', 'the installed store did not open');
 
@@ -193,6 +196,7 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
 
       await restoreBackup({
         ...io,
+        features,
         from: join(folder, 'saved'),
         dataPath: files.dataPath,
         filesDir: null,

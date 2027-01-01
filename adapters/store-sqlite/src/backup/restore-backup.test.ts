@@ -32,6 +32,7 @@ import { openWriterLock } from '../open-writer-lock.ts';
 import { DatabaseError } from '../sqlite/database-error.ts';
 import { openBusyReader } from '../test-utils/open-busy-reader.ts';
 import { openLockHolder } from '../test-utils/open-lock-holder.ts';
+import { seedIncompatibleRevision } from '../test-utils/seed-incompatible-revision.ts';
 import { seedLostCopyKey } from '../test-utils/seed-lost-copy-key.ts';
 import { BARN_ROOT_KEY, startBarnHost } from '../test-utils/start-barn-host.ts';
 import type { BarnPlan } from '../test-utils/start-barn-host.ts';
@@ -107,6 +108,7 @@ function setupTest() {
   };
 
   const buildRequest = (from: string, filesDir: string | null): BackupRestoreRequest => ({
+    features: [],
     from: join(folder, from),
     dataPath,
     filesDir,
@@ -118,7 +120,6 @@ function setupTest() {
     },
     log: () => {},
     clock,
-    ids,
   });
 
   // Restores, and keeps the refusal after the warnings, as the command prints them. Gives how it ended.
@@ -306,6 +307,12 @@ function setupTest() {
       readdirSync(folder).filter((name) => name.endsWith('-wal') || name.endsWith('-shm')),
     readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
     readDataFile: () => readFileSync(dataPath),
+    readFilesAtRest: () =>
+      readdirSync(folder, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+        .toSorted()
+        .map((path) => [path, Bun.hash(readFileSync(path))]),
 
     // Damages the first page of a table or an index in a file of the test's folder.
     damage: (file: string, name: string) => {
@@ -769,6 +776,78 @@ test('it lets no other user read the restored store when something opened the ba
     mode: 0o600,
   });
 });
+
+test.each(['nixie.db', 'new.db'])(
+  'it refuses an incompatible backup before restoring any file to %s',
+  async (name) => {
+    const ctx = setupTest();
+    const folder = dirname(ctx.dataPath);
+    const source = ctx.writeFilesFolder('source', { lamp: 'a paper lamp' });
+    const destination = ctx.writeFilesFolder('attachments', { book: 'a green cover' });
+    const kept = [{ name: 'lamp', sealedBytes: 12, mediaType: 'image/png', uploadedAtMs: 1000 }];
+
+    const original = await ctx.start(1000);
+
+    await original.stop();
+    await ctx.backup('saved', ctx.dataPath, source, kept);
+
+    {
+      using db = new Database(join(folder, 'saved', COPY_FILES.data));
+
+      seedIncompatibleRevision(db);
+    }
+
+    ctx.removeFile('nixie.db-lock');
+
+    const before = ctx.readFilesAtRest();
+
+    const ended = await restoreBackup({
+      ...ctx.buildRequest('saved', destination),
+      dataPath: join(folder, name),
+      listKeptFiles: () => Promise.resolve(kept),
+    });
+
+    expect({ ended, files: ctx.readFilesAtRest() }).toStrictEqual({
+      ended: {
+        kind: 'refused',
+        reason: 'store-unreadable',
+        detail: expect.stringMatching(/release .*copy/u),
+      },
+      files: before,
+    });
+  },
+);
+
+test.each(['root.key', 'saved/nixie.db', 'saved/keys.db'])(
+  'it keeps %s intact when the destination links to it',
+  async (target) => {
+    const ctx = setupTest();
+
+    await ctx.writeBackupThenForget();
+
+    ctx.moveFolder('nixie.db', 'working.db');
+    ctx.linkFolder('nixie.db', target);
+
+    const before = ctx.readDataFile();
+    const files = ctx.readFiles('saved');
+
+    const restored = await restoreBackup(ctx.buildRequest('saved', null));
+
+    expect({
+      restored,
+      unchanged: ctx.readDataFile().equals(before),
+      backup: ctx.readFiles('saved'),
+    }).toStrictEqual({
+      restored: {
+        kind: 'refused',
+        reason: 'restore-failed',
+        detail: expect.stringContaining('separate'),
+      },
+      unchanged: true,
+      backup: files,
+    });
+  },
+);
 
 test('it restores a complete backup without taking any keys from another installation', async () => {
   const ctx = setupTest();
@@ -1384,14 +1463,22 @@ test("it keeps the store when it may not look up the backup's attachments", asyn
   });
 });
 
-test('it refuses the wrong configured root key before replacing the store', async () => {
+test('it refuses the wrong root key before recovering the live log or clearing a cut restore', async () => {
   const ctx = setupTest();
 
   await ctx.writeBackupThenForget();
 
+  const live = await ctx.start(3000);
+
+  await ctx.stopWhileMovingLog(live);
+
   writeFileSync(join(dirname(ctx.dataPath), 'root.key'), new Uint8Array(32));
 
+  ctx.writeFilesFolder('nixie.db.restoring-k9hJ40', { 'nixie.db': 'a cut restore' });
+
   const before = ctx.readDataFile();
+  const log = `${ctx.dataPath}-wal`;
+  const logBefore = readFileSync(log);
 
   const ended = await ctx.restore('saved');
 
@@ -1399,10 +1486,14 @@ test('it refuses the wrong configured root key before replacing the store', asyn
     ended,
     reason: ctx.lines.at(-1),
     databaseKept: ctx.readDataFile().equals(before),
+    logKept: readFileSync(log).equals(logBefore),
+    stages: ctx.readLeftovers(),
   }).toStrictEqual({
     ended: 'refused',
     reason: expect.stringMatching(/^refused key: .*root key saved with this backup/u),
     databaseKept: true,
+    logKept: true,
+    stages: ['nixie.db.restoring-k9hJ40'],
   });
 });
 
@@ -1482,6 +1573,65 @@ test('it restores an inline backup with no configured root key', async () => {
     ended: { kind: 'restored', files: { kept: 0, missing: [] } },
     isForgotten: false,
   });
+});
+
+test.each([COPY_FILES.data, COPY_FILES.apart])(
+  'it refuses a backup whose %s has a separate log and leaves both copies untouched',
+  async (name) => {
+    const ctx = setupTest();
+
+    await ctx.writeBackupThenForget();
+
+    const folder = join(dirname(ctx.dataPath), 'saved');
+    const log = join(folder, `${name}-wal`);
+
+    writeFileSync(log, 'unfinished copy');
+
+    const before = ctx.readDataFile();
+    const files = ctx.readFiles('saved');
+
+    const ended = await ctx.restore('saved');
+
+    expect({
+      ended,
+      reason: ctx.lines.at(-1),
+      databaseKept: ctx.readDataFile().equals(before),
+      backup: ctx.readFiles('saved'),
+      log: readFileSync(log, 'utf8'),
+    }).toStrictEqual({
+      ended: 'refused',
+      reason: expect.stringMatching(/^refused backup-unreadable: .*log/u),
+      databaseKept: true,
+      backup: files,
+      log: 'unfinished copy',
+    });
+  },
+);
+
+test('it restores a closed backup without writing inside its read-only folder', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const folder = join(dirname(ctx.dataPath), 'saved');
+
+  for (const name of [COPY_FILES.data, COPY_FILES.apart]) {
+    using db = new Database(join(folder, name));
+
+    db.run('pragma journal_mode = wal');
+  }
+
+  const files = ctx.readFiles('saved');
+
+  chmodSync(folder, 0o500);
+
+  try {
+    const ended = await ctx.restore('saved');
+
+    expect({ ended, files: ctx.readFiles('saved') }).toStrictEqual({ ended: 'restored', files });
+  } finally {
+    chmodSync(folder, 0o700);
+  }
 });
 
 test('it restores with a root key reached through a mounted symlink', async () => {
@@ -2153,14 +2303,18 @@ test('it counts as restored when only the clean-up after the swap fails', async 
 
       staging = dirname(from);
 
-      // Nothing can leave a folder that refuses changes, so removing the stage fails.
+      // An empty stage can still be removed through its parent.
+      mkdirSync(join(staging, 'left-behind'));
       chmodSync(staging, 0o500);
     },
   });
 
   chmodSync(staging, 0o700);
 
-  expect(ended).toBe('restored');
+  expect({ ended, stages: ctx.readLeftovers() }).toStrictEqual({
+    ended: 'restored',
+    stages: [basename(staging)],
+  });
 });
 
 test('it says why a backup in a folder that this user may not enter cannot be read', async () => {

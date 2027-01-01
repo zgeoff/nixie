@@ -34,7 +34,7 @@ export async function resolveInstallation(
   request: InstallationRequest,
   keyBound: boolean,
 ): Promise<ResolvedInstallation | InstallationRefusal> {
-  const read = await readInstallationFacts(tx, log, keyBound);
+  const read = await readInstallationFacts(tx, keyBound);
 
   if (read.kind === 'refused') {
     return read;

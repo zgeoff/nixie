@@ -3,6 +3,7 @@ import { openEventLog } from '@heynixie/events';
 import { openInstalledStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
+import { listNixieFeatures } from '../schema/list-nixie-features.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 
@@ -22,7 +23,11 @@ export async function readStoredTexts(
   sealedKinds: readonly string[],
 ): Promise<readonly StoredText[]> {
   const bytes = await readFile(installed.dataPath);
-  const opened = await openInstalledStore(installed, { log: throwHookFailure });
+
+  const opened = await openInstalledStore(installed, {
+    log: throwHookFailure,
+    features: listNixieFeatures(),
+  });
 
   invariant(opened.kind === 'opened', 'the store of a stopped nixie opens');
 

@@ -1,12 +1,12 @@
 import { Database, constants } from 'bun:sqlite';
 import { existsSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isLockError } from '../sqlite/is-lock-error.ts';
+import { toSnapshotURL } from '../sqlite/to-snapshot-url.ts';
 import { isSystemError } from './is-system-error.ts';
 import type { RefusedRestore, RestoreWork } from './types.ts';
 
@@ -34,11 +34,13 @@ export async function checkLiveStore(work: RestoreWork): Promise<LiveStore> {
   const opened = await work.steps.openStore(request.dataPath, {
     writerLock: work.lock,
     log: request.log,
+    installation: { features: request.features },
   });
 
   if (opened.kind !== 'opened') {
     return match(opened)
       .returnType<LiveStore>()
+      .with({ kind: 'refused' }, (refusal) => refusal)
       .with({ kind: 'locked' }, () => buildLockRefusal(request.dataPath))
       .with({ kind: 'hard-linked' }, () => ({
         kind: 'refused',
@@ -109,7 +111,7 @@ function openUnchanged(storePath: string): Database {
   return existsSync(`${storePath}-wal`)
     ? new Database(storePath, { readonly: true })
     : new Database(
-        `${pathToFileURL(storePath).href}?immutable=1`,
+        toSnapshotURL(storePath),
         constants.SQLITE_OPEN_READONLY | constants.SQLITE_OPEN_URI,
       );
 }

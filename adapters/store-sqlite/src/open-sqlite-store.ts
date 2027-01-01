@@ -5,7 +5,7 @@ import type { OpenStore, ReportedStoreOptions } from './open-reported-store.ts';
 
 export interface SqliteStoreOptions extends Pick<
   ReportedStoreOptions,
-  'writerLock' | 'busyTimeoutMs'
+  'writerLock' | 'busyTimeoutMs' | 'installation'
 > {
   // Gets a line for each commit hook that threw, and one when the store's thread ends on its own. The
   // write that queued the hook still returns its result.

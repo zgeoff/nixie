@@ -99,6 +99,10 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
 
   const opened = await command.openStore(command.dataPath);
 
+  if (opened.kind === 'refused') {
+    return opened;
+  }
+
   if (opened.kind === 'opened') {
     try {
       return await command.writeBackup(opened.store, { ...command, folder });

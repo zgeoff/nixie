@@ -1219,6 +1219,10 @@
 @heynixie/kernel parseImpactPlaces.reason
 @heynixie/kernel parseStored
 @heynixie/kernel readRequestBody
+@heynixie/kernel readStoreRefusal
+@heynixie/kernel readStoreRefusal.detail
+@heynixie/kernel readStoreRefusal.kind
+@heynixie/kernel readStoreRefusal.reason
 @heynixie/kernel refuse
 @heynixie/kernel refuse.kind
 @heynixie/kernel refuse.refusal

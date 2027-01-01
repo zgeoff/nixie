@@ -1,5 +1,5 @@
 import type { SQLQueryBindings } from 'bun:sqlite';
-import { Database } from 'bun:sqlite';
+import { Database, constants } from 'bun:sqlite';
 import type {
   DatabaseOptions,
   WorkerError,
@@ -56,7 +56,13 @@ function startConnection(path: string, options: DatabaseOptions): Database {
 
   // Reads integers as numbers, so one above 2^53 loses precision. Every ID is a UUID and every time
   // is in milliseconds, so no stored integer comes near it.
-  const database = new Database(path, { readonly, create: !readonly, strict: true });
+  const database = options.fileURLs
+    ? new Database(
+        path,
+        constants.SQLITE_OPEN_URI |
+          (readonly ? constants.SQLITE_OPEN_READONLY : constants.SQLITE_OPEN_READWRITE),
+      )
+    : new Database(path, { readonly, create: !readonly, strict: true });
 
   const busyTimeoutMs = options.busyTimeoutMs ?? defaultBusyTimeoutMs;
 

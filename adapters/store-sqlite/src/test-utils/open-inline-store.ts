@@ -3,7 +3,7 @@ import type { Log } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { openReportedStore } from '../open-reported-store.ts';
 import type { SqliteStore } from '../open-reported-store.ts';
-import { buildInlineDialect } from './build-inline-dialect.ts';
+import { buildInlineDialect } from '../sqlite/build-inline-dialect.ts';
 
 interface InlineStoreOptions {
   readonly log: Log;

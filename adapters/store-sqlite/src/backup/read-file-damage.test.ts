@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readFileDamage } from './read-file-damage.ts';
@@ -51,7 +51,7 @@ test('it calls a file that this user may not read unreadable, and not damaged', 
   });
 });
 
-test('it calls a file unreadable when SQLite may not make the log that it needs beside it', async () => {
+test('it checks a closed snapshot in a read-only folder without creating a log', async () => {
   const ctx = setupTest();
 
   ctx.writeLoggedDatabase();
@@ -60,7 +60,10 @@ test('it calls a file unreadable when SQLite may not make the log that it needs 
 
   const damage = await readFileDamage(ctx.path);
 
-  expect(damage).toStrictEqual({ kind: 'unreadable', reason: expect.any(String) });
+  expect({ damage, files: readdirSync(dirname(ctx.path)) }).toStrictEqual({
+    damage: null,
+    files: ['keys.db'],
+  });
 });
 
 test('it calls a file damaged when it holds no database', async () => {

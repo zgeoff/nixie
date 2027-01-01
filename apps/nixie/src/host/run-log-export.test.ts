@@ -16,6 +16,7 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { listNixieFeatures } from '../schema/list-nixie-features.ts';
 import { buildNixie } from '../start/build-nixie.ts';
 import { openPublicNetwork } from '../start/open-nixie-host.ts';
 import type { NixieHost, OpenedHost } from '../start/open-nixie-host.ts';
@@ -41,6 +42,7 @@ async function setupTest() {
   const path = join(exports, 'log.db');
 
   const deps = {
+    features: listNixieFeatures(),
     clock: systemClock,
     ids: systemIDs,
     log: throwHookFailure,

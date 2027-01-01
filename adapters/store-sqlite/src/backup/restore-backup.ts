@@ -1,13 +1,18 @@
 import { existsSync, lstatSync, realpathSync, renameSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { readStoreRefusal } from '@heynixie/kernel';
 import { toErrorFields } from '@heynixie/logger';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
+import { readStoreFile } from '../opening/read-store-file.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { formatStoreState } from './format-store-state.ts';
+import { isInside } from './is-inside.ts';
 import { isSystemError } from './is-system-error.ts';
+import { readBackupDamage } from './read-backup-damage.ts';
+import { resolveRealPath } from './resolve-real-path.ts';
 import type {
   BackupRestoreRequest,
   RestoreProgress,
@@ -139,6 +144,50 @@ async function runRestoreSteps(
     };
   }
 
+  const destination = resolveRealPath(request.dataPath);
+  const source = realpathSync(from);
+  const rootKey = request.rootKeyPath === null ? null : resolveRealPath(request.rootKeyPath);
+  const attachments = filesCopy === null ? null : resolveRealPath(filesCopy.to);
+
+  const protectedFiles = new Set([rootKey, realpathSync(backupData), realpathSync(backupKeys)]);
+
+  if (
+    isInside(destination, source) ||
+    (attachments !== null && isInside(attachments, source)) ||
+    ['', '-wal', '-shm', '-journal', '-lock'].some((suffix) =>
+      protectedFiles.has(resolveRealPath(destination + suffix)),
+    )
+  ) {
+    return {
+      kind: 'refused',
+      reason: 'restore-failed',
+      detail:
+        'Keep the store and its files separate from the backup and the root key. Check the destination paths before restoring',
+    };
+  }
+
+  const files = { from, backupData, backupKeys, hasLive, filesCopy };
+
+  const damage = await readBackupDamage(files, request.dataPath);
+
+  if (damage !== null) {
+    return damage;
+  }
+
+  const refusal = await readStoreFile(backupData, (store) =>
+    readStoreRefusal(store, request.features),
+  );
+
+  if (refusal !== null) {
+    return refusal.reason === 'key'
+      ? {
+          kind: 'refused',
+          reason: 'key',
+          detail: 'the backup is missing its root key check. Restore another backup',
+        }
+      : refusal;
+  }
+
   const lock = steps.openLock(request.dataPath);
 
   if (lock.kind !== 'held') {
@@ -151,19 +200,16 @@ async function runRestoreSteps(
   }
 
   try {
-    return await writeRestoredStore({
-      request,
-      steps,
-      progress,
-      lock,
-      files: {
-        from,
-        backupData,
-        backupKeys,
-        hasLive,
-        filesCopy,
-      },
-    });
+    if (lock.realPath !== destination) {
+      return {
+        kind: 'refused',
+        reason: 'store-changed',
+        detail:
+          'The destination changed while the restore took the lock. Check the data path and try again',
+      };
+    }
+
+    return await writeRestoredStore({ request, steps, progress, lock, files });
   } finally {
     lock.release();
   }

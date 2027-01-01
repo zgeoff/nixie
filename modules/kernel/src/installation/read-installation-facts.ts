@@ -1,5 +1,6 @@
-import type { WriteTransaction } from '@heynixie/storage';
-import type { EventLog } from '../core-tier/types.ts';
+import { probeEvents } from '@heynixie/events';
+import type { ReadTransaction } from '@heynixie/storage';
+import { isOneOf } from '@zgeoff/std';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { DAMAGED_DETAIL } from './constants.ts';
 import { parseRecordedActors } from './parse-recorded-actors.ts';
@@ -12,8 +13,7 @@ export interface StoredInstallation {
 }
 
 export async function readInstallationFacts(
-  tx: WriteTransaction,
-  log: EventLog,
+  tx: ReadTransaction,
   keyBound: boolean,
 ): Promise<StoredInstallation | InstallationRefusal> {
   const db = KERNEL_OWNER.toTables(tx);
@@ -23,13 +23,21 @@ export async function readInstallationFacts(
     .select(['installation_id', 'state', 'actors'])
     .executeTakeFirst();
 
+  if (row !== undefined && !isOneOf(row.state, ['staged', 'active'])) {
+    return {
+      kind: 'refused',
+      reason: 'installation',
+      detail: 'the store holds an unknown installation state; restore the store from a backup',
+    };
+  }
+
   const actors = await db
     .selectFrom('kernel_actors')
     .select(['role', 'actor_id', 'label'])
     .orderBy('role')
     .execute();
 
-  const events = await log.read(tx, { limit: 1 });
+  const hasEvents = await probeEvents(tx);
 
   const recorded = row === undefined ? [] : parseRecordedActors(row.actors);
 
@@ -45,7 +53,7 @@ export async function readInstallationFacts(
           ? null
           : { installationID: row.installation_id, state: row.state, actors: recorded },
       actorCount: actors.length,
-      hasEvents: events.length > 0,
+      hasEvents,
       keyBound,
     },
     stored: actors.map((actor) => ({ role: actor.role, id: actor.actor_id, label: actor.label })),
