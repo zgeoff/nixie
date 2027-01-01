@@ -53,6 +53,10 @@ export const threadsModule: WebModule<'conversation' | 'threads'> = {
       operations: ['conversation.list', 'conversation.find'],
     },
     {
+      eventKindPrefix: 'conversation.thread-heartbeat-changed',
+      operations: ['conversation.read-thread'],
+    },
+    {
       eventKindPrefix: 'conversation.message-posted',
       operations: ['conversation.list', 'conversation.find'],
     },

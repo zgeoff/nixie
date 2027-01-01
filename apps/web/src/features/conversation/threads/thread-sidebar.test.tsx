@@ -17,6 +17,7 @@ test('it shows home once, alongside recent threads and scheduled openings', asyn
         {
           threadID: 'conversation',
           subject: 'Original',
+          heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
           messageID: null,
@@ -24,6 +25,7 @@ test('it shows home once, alongside recent threads and scheduled openings', asyn
         {
           threadID: 'bridge',
           subject: 'Bridge repairs',
+          heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
           messageID: null,
@@ -58,6 +60,7 @@ test('it pins a thread from the full list without writing the subject to storage
         {
           threadID: 'loft',
           subject: 'Loft drawings',
+          heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
           messageID: null,
@@ -102,6 +105,7 @@ test('it updates the desktop sidebar when you pin in the mobile drawer', async (
         {
           threadID: 'draft',
           subject: 'Postcard draft',
+          heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
           messageID: null,
@@ -147,6 +151,7 @@ test('it reads a pinned subject outside the first page and lets you unpin it', a
       thread: {
         threadID: 'arch',
         subject: 'Arch measurements',
+        heartbeatMinutes: null,
         participants: [],
         membershipVersion: 1,
       },
@@ -175,6 +180,7 @@ test('it keeps other actors’ pins private and leaves out destinations that are
         {
           threadID: 'plans',
           subject: 'Studio plans',
+          heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
           messageID: null,
@@ -207,6 +213,7 @@ test('it finds older threads by subject and returns to recent threads on clear',
         {
           threadID: 'latest',
           subject: 'Water colours',
+          heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
           messageID: null,
@@ -219,6 +226,7 @@ test('it finds older threads by subject and returns to recent threads on clear',
         {
           threadID: 'paint',
           subject: 'Oil paints',
+          heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
           messageID: null,
@@ -258,6 +266,7 @@ test('it reports a failed pin when the browser refuses storage', async () => {
         {
           threadID: 'boots',
           subject: 'Hiking boots',
+          heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
           messageID: null,

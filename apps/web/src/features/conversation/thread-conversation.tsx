@@ -127,6 +127,9 @@ export interface ThreadConversationProps {
   // who takes part, with the controls that change it
   readonly participants?: ReactNode;
 
+  // what you set on the thread, in its options
+  readonly settings?: ReactNode;
+
   // what other modules show of the thread, in its top bar
   readonly panels?: ReactNode;
   readonly conversation: ConversationView;
@@ -332,6 +335,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         {props.participants === undefined ? null : (
           <div className={participants}>{props.participants}</div>
         )}
+        {props.settings === undefined ? null : <div className={participants}>{props.settings}</div>}
         {threadID === CONVERSATION_THREAD_ID ? (
           <StartFreshControl
             hasTurn={hasTurn}
