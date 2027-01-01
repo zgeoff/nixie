@@ -2236,6 +2236,92 @@ test('it shows the pages a second distribution lists, and none that the session 
   }).toStrictEqual({ bar: ['Threads', 'Garden', 'Shed', 'Weather'], isOrchardShown: false });
 });
 
+test('it keeps the search key when you cancel replacement and removal by keyboard on a phone', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/web-search`);
+
+  const keyInput = 'main form input[type=password]';
+
+  await page.waitForSelector(keyInput);
+  await page.writeField(keyInput, 'dahlias-in-august');
+  await page.clickButton('Save the key');
+  await page.waitForText('Key fingerprint');
+  await page.clickButton('Replace the key');
+  await page.waitForSelector(`${keyInput}:focus`);
+  await page.view.press('Escape');
+  await page.waitForButton('Replace the key');
+  await page.clickButton('Remove the key');
+  await page.waitForButton('Keep');
+  await page.view.press('Escape');
+  await page.waitForButton('Remove the key');
+  await page.view.reload();
+  await page.waitForText('Key fingerprint');
+  await page.clickButton('Remove the key');
+  await page.clickButton('Remove it');
+  await page.waitForSelector(keyInput);
+
+  const after = await page.view.evaluate(`[
+    document.querySelector('${keyInput}').value,
+    document.querySelector('main form button[type=submit]').disabled,
+    document.querySelector('main').scrollWidth <= innerWidth
+  ]`);
+
+  expect(after).toStrictEqual(['', true, true]);
+});
+
+test('it fits the phone number setup on a narrow screen and waits for all four fields', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/texts`);
+
+  const number = 'main input[type=tel]';
+
+  await page.waitForSelector(number);
+  await page.writeField(number, '+15550100007');
+  await page.view.press('Tab');
+  await page.waitForPaint();
+
+  const form = await page.view.evaluate(`(() => {
+    const fields = [...document.querySelectorAll('main form input')];
+    return {
+      fields: fields.map(field => field.type),
+      next: document.activeElement === fields[1],
+      fits: fields.every(field => field.getBoundingClientRect().right <= innerWidth),
+      disabled: document.querySelector('main form button[type=submit]').disabled,
+    };
+  })()`);
+
+  expect(form).toStrictEqual({
+    fields: ['tel', 'text', 'text', 'password'],
+    next: true,
+    fits: true,
+    disabled: true,
+  });
+});
+
 test('it follows Chrome’s microphone permission for voice typing with no recording key', async () => {
   const ctx = await setupTest();
   const served = await ctx.start(null);
@@ -2322,8 +2408,16 @@ test('it sends a recording picked again after removal and keeps it after disconn
 
   await settings.view.click('main form input[type=password]');
   await settings.view.type('pear-pear-pear-pear');
-  await settings.clickButton('Save');
+  await settings.clickButton('Save the key');
   await Promise.all([settings.waitForText('nixie has the key.'), page.waitForSelector(picker)]);
+  await settings.clickButton('Replace the key');
+  await settings.waitForSelector('main form input[type=password]:focus');
+  await settings.view.press('Escape');
+  await settings.waitForButton('Replace the key');
+  await settings.clickButton('Disconnect');
+  await settings.waitForButton('Keep');
+  await settings.view.press('Escape');
+  await settings.waitForButton('Disconnect');
   await page.updateFileField(picker, robin);
   await page.waitForSelector('[aria-label="Take off robin.wav"]');
 
@@ -2394,7 +2488,7 @@ test.each([['robin.m4a'], ['robin.mp4']])(
     await page.waitForText('nixie can’t listen to recordings yet.');
     await page.view.click('main form input[type=password]');
     await page.view.type('pear-pear-pear-pear');
-    await page.clickButton('Save');
+    await page.clickButton('Save the key');
     await page.waitForText('nixie has the key.');
     await page.view.navigate(served.url);
     await page.waitForSelector(picker);

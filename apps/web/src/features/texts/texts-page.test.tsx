@@ -3,6 +3,7 @@ import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { ConnectedNumber } from './connected-number.tsx';
 import { textsModule } from './texts-module.ts';
 import { TextsPage } from './texts-page.tsx';
 
@@ -23,6 +24,22 @@ function setupTest() {
     renderPage: () => render(<TextsPage />, { nixie: stub.nixie, modules: [textsModule] }),
   };
 }
+
+test('it waits for a saved number before offering to connect another one', async () => {
+  const ctx = setupTest();
+  const gate = ctx.hold('texts.read-number');
+  const page = ctx.renderPage();
+
+  try {
+    await page.findByText('Loading the number…');
+
+    expect(page.queryByRole('form')).toBeNull();
+  } finally {
+    gate.resolve();
+  }
+
+  await page.findByLabelText('Phone number');
+});
 
 test('it says that the number did not load, and loads it on a press', async () => {
   const ctx = setupTest();
@@ -45,7 +62,7 @@ test('it says that the number did not load, and loads it on a press', async () =
   await ctx.user.click(again);
 
   await expect(
-    rendered.findByText("The assistant's number is +15550100002."),
+    rendered.findByRole('heading', { name: '+15550100002' }),
   ).resolves.toBeInTheDocument();
 });
 
@@ -71,7 +88,7 @@ test('it connects a number with the words you pasted trimmed, then shows the num
   await ctx.user.click(connect);
 
   await expect(
-    rendered.findByText("The assistant's number is +15550100002."),
+    rendered.findByRole('heading', { name: '+15550100002' }),
   ).resolves.toBeInTheDocument();
 
   expect(ctx.readChanges()).toStrictEqual([
@@ -197,4 +214,59 @@ test('it keeps the number when you press Keep', async () => {
     changes: ctx.readChanges(),
     group: rendered.queryByRole('group', { name: 'Disconnect the number' }),
   }).toStrictEqual({ changes: [], group: null });
+});
+
+test('it keeps the number in view and cancels a replacement with Escape', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('texts.read-number', { number: '+15550100002' });
+
+  const rendered = ctx.renderPage();
+
+  const replace = await rendered.findByRole('button', { name: 'Replace the key' });
+
+  await ctx.user.click(replace);
+
+  expect(rendered.getByText(/\+15550100002/u)).toBeVisible();
+
+  await ctx.user.type(rendered.getByLabelText('API key secret'), 'maple-leaf{Escape}');
+
+  expect(rendered.getByRole('button', { name: 'Replace the key' })).toHaveFocus();
+  expect(rendered.queryByLabelText('API key secret')).toBeNull();
+  expect(ctx.readChanges()).toStrictEqual([]);
+});
+
+test('it keeps a new secret typed while connecting the first number', async () => {
+  const ctx = setupTest();
+  const gate = ctx.hold('texts.connect');
+  const rendered = ctx.renderPage();
+
+  const number = await rendered.findByLabelText('Phone number');
+
+  await ctx.user.type(number, '+15550100002');
+  await ctx.user.type(rendered.getByLabelText('Account SID'), 'AC01');
+  await ctx.user.type(rendered.getByLabelText('API key SID'), 'SK01');
+  await ctx.user.type(rendered.getByLabelText('API key secret'), 'river-birch{Enter}');
+  await rendered.findByRole('button', { name: 'Connecting…' });
+  await ctx.user.type(rendered.getByLabelText('API key secret'), '-edited');
+
+  ctx.updateValue('texts.read-number', { number: '+15550100002' });
+  gate.resolve();
+
+  await rendered.findByRole('heading', { name: '+15550100002' });
+
+  expect(rendered.getByLabelText('API key secret')).toHaveValue('river-birch-edited');
+  expect(rendered.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+});
+
+test('it dismisses disconnect even when the same number comes back', async () => {
+  const ctx = setupTest();
+  const page = render(<ConnectedNumber number="+15550100009" />, { nixie: ctx.nixie });
+
+  await ctx.user.click(page.getByRole('button', { name: 'Disconnect' }));
+
+  page.rerender(<ConnectedNumber number={null} />);
+  page.rerender(<ConnectedNumber number="+15550100009" />);
+
+  expect(page.queryByRole('button', { name: 'Disconnect it' })).toBeNull();
 });

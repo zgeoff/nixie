@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
+import { ConnectionHeading } from '../../system/design/connection-heading/connection-heading.tsx';
+import { Icon } from '../../system/design/icon/icon.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { DisconnectControl } from './disconnect-control.tsx';
 import { KeyForm } from './key-form.tsx';
 import { ListenerForm } from './listener-form.tsx';
 
@@ -17,40 +19,52 @@ export function RecordingsPage(): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Recordings</h1>
-      {read.isPending ? <p className={pageStyles.muted}>Loading how nixie listens…</p> : null}
+      <ConnectionHeading
+        title="Recordings"
+        needsSetup={recordings === undefined ? undefined : !recordings.isConnected}
+      >
+        <Icon name="mic" size="26" />
+      </ConnectionHeading>
+      {read.isPending ? (
+        <p role="status" className={pageStyles.muted}>
+          Loading how nixie listens…
+        </p>
+      ) : null}
       {read.isError ? (
         <p role="alert">
           This page did not load. {describeRequestError(read.error)}{' '}
-          <button
-            className={pageStyles.button}
+          <Pressable
+            label="Load it again"
+            kind="plain"
+            size="medium"
             onClick={() => {
               void read.refetch();
             }}
-            type="button"
-          >
-            Load it again
-          </button>
+          />
         </p>
       ) : null}
       {recordings === undefined ? null : (
         <>
-          <p>
-            {recordings.isConnected
-              ? `nixie can listen to a recording that you attach in the conversation. ${recordings.listener} does the listening.`
-              : `nixie can’t listen to recordings yet. Save a key for ${recordings.listener}, and you can attach one in the conversation.`}
-          </p>
-          <p className={pageStyles.muted}>
-            When the assistant asks about a recording, nixie sends the recording to{' '}
-            {recordings.listener}, at {new URL(recordings.origin).host}.
-          </p>
-          <ListHeading title="Listening key" detail={recordings.listener} />
+          <div className={pageStyles.actions}>
+            <h2 className={pageStyles.subheading}>{recordings.listener}</h2>
+            {recordings.isConnected ? <span className={pageStyles.muted}>Key saved</span> : null}
+          </div>
+          <div className={css({ display: 'grid', gap: '2', maxWidth: '68ch' })}>
+            <p className={css({ textStyle: 'lead' })}>
+              {recordings.isConnected
+                ? 'The assistant can answer questions about recordings you attach.'
+                : 'nixie can’t listen to recordings yet. Save your API key so the assistant can answer questions about them.'}
+            </p>
+            <p className={pageStyles.muted}>
+              You can attach recordings and use voice typing without a key.
+            </p>
+            <p className={css({ textStyle: 'reason' })}>
+              When the assistant asks about a recording, nixie sends the recording to{' '}
+              {recordings.listener}, at {new URL(recordings.origin).host}.
+            </p>
+          </div>
           <KeyForm recordings={recordings} />
-          <DisconnectControl recordings={recordings} />
-          <ListenerForm
-            key={`${recordings.model} ${recordings.dollarsPerSecond} ${recordings.dollarsPerQuestion}`}
-            recordings={recordings}
-          />
+          <ListenerForm recordings={recordings} />
         </>
       )}
     </main>

@@ -31,3 +31,15 @@ test('it empties the field once nixie has the key', async () => {
     expect(field).toHaveValue('');
   });
 });
+
+test('it dismisses removal when another device replaces the key', async () => {
+  const ctx = setupTest();
+  const connection = { provider: 'Kagi', isConnected: true, fingerprint: '11223344' };
+  const page = render(<SearchKeyForm connection={connection} />, { nixie: ctx.stub.nixie });
+
+  await ctx.user.click(page.getByRole('button', { name: 'Remove the key' }));
+
+  page.rerender(<SearchKeyForm connection={{ ...connection, fingerprint: '99887766' }} />);
+
+  expect(page.queryByRole('button', { name: 'Remove it' })).toBeNull();
+});

@@ -6,15 +6,17 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ConnectForm } from './connect-form.tsx';
 
 export interface ConnectedNumberProps {
-  readonly number: string;
+  readonly number: string | null;
 }
 
-type OpenPart = 'none' | 'key' | 'disconnect';
+type OpenPart = 'none' | 'key' | { disconnect: string } | 'cancelled' | 'kept';
 
 // The number the assistant texts with, its new key, and its end.
 export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
@@ -23,75 +25,92 @@ export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
   const [open, setOpen] = useState<OpenPart>('none');
 
   const close = (): void => {
-    setOpen('none');
+    setOpen('cancelled');
   };
 
   const disconnect = useMutation({
     mutationFn: () => runOperation(press, {}),
-    onSuccess: close,
+    onSuccess: () => {
+      setOpen('none');
+    },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('texts.read-number') }),
   });
 
-  if (open === 'key') {
-    return <ConnectForm number={props.number} onClosed={close} />;
+  const number = props.number;
+  const isEditing = open === 'key' || number === null;
+  const isConfirming = typeof open === 'object';
+
+  if (isConfirming && number !== open.disconnect) {
+    setOpen('none');
   }
 
   return (
     <section aria-label="The assistant's number" className={pageStyles.stack}>
-      <p className={css({ textStyle: 'listTitle', fontVariantNumeric: 'tabular-nums' })}>
-        The assistant's number is {props.number}.
-      </p>
-      {open === 'disconnect' ? (
-        <div aria-label="Disconnect the number" className={pageStyles.confirmation} role="group">
-          <span>
-            Disconnect {props.number}? nixie erases its key, and a text that waits to go out is not
-            sent. The assistant can read the texts that arrived again once a number is connected.
-            The number and its key stay at Twilio until you end them there.
-          </span>
-          <button
+      {number === null ? null : (
+        <div className={pageStyles.actions}>
+          <h2 className={css({ textStyle: 'listTitle', fontVariantNumeric: 'tabular-nums' })}>
+            {props.number}
+          </h2>
+          <span className={pageStyles.muted}>Connected to Twilio</span>
+        </div>
+      )}
+      {isEditing ? (
+        <ConnectForm
+          {...(number === null ? {} : { number })}
+          onEdit={() => {
+            setOpen('key');
+          }}
+          onClosed={close}
+        />
+      ) : null}
+      {isConfirming ? (
+        <div aria-label="Disconnect the number" className={pageStyles.stack} role="group">
+          <p className={css({ textStyle: 'reason', maxWidth: '65ch' })}>
+            Disconnect {props.number}? nixie erases its key and won’t send waiting texts. The
+            assistant can read previous texts again once you connect a number. You’ll still have the
+            number and its key at Twilio until you cancel them there.
+          </p>
+          <ConfirmButtons
+            confirmLabel="Disconnect it"
+            cancelLabel="Keep"
             disabled={disconnect.isPending}
-            onClick={() => {
+            pending={disconnect.isPending}
+            onConfirm={() => {
               disconnect.mutate();
             }}
-            type="button"
-          >
-            Disconnect it
-          </button>
-          <button
-            disabled={disconnect.isPending}
-            onClick={() => {
-              close();
+            onCancel={() => {
+              setOpen('kept');
 
               disconnect.reset();
             }}
-            type="button"
-          >
-            Keep
-          </button>
+          />
         </div>
-      ) : (
+      ) : null}
+      {number !== null && !isEditing && !isConfirming ? (
         <div className={pageStyles.actions}>
-          <button
-            className={pageStyles.button}
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Replace the key"
+            autoFocus={open === 'cancelled'}
+            disabled={disconnect.isPending}
             onClick={() => {
               setOpen('key');
             }}
-            type="button"
-          >
-            Replace the key
-          </button>
-          <button
-            className={pageStyles.button}
+          />
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Disconnect"
+            autoFocus={open === 'kept'}
+            disabled={disconnect.isPending}
             onClick={() => {
-              setOpen('disconnect');
+              setOpen({ disconnect: number });
             }}
-            type="button"
-          >
-            Disconnect
-          </button>
+          />
         </div>
-      )}
+      ) : null}
       <PressWait press={press} />
       {disconnect.isError ? (
         <p role="alert">{describePressError('It did not disconnect.', disconnect.error)}</p>
