@@ -18,6 +18,23 @@ interface ThreadParticipantControlsProps {
   readonly onRetryAgents: () => void;
 }
 
+const badge = css({
+  width: '8',
+  height: '8',
+  display: 'grid',
+  placeItems: 'center',
+  flexShrink: '0',
+  borderRadius: '12px',
+  borderWidth: '1.5px',
+  borderColor: 'border.block',
+  backgroundColor: 'bright.sky',
+  color: 'text.onBright',
+  fontFamily: 'name',
+  fontWeight: 'bold',
+  'li:nth-child(3n+2) &': { backgroundColor: 'bright.yellow' },
+  'li:nth-child(3n) &': { backgroundColor: 'bright.pink' },
+});
+
 const row = css({
   alignItems: 'center',
   paddingBlock: '2',
@@ -29,6 +46,13 @@ const row = css({
   overflowWrap: 'anywhere',
   '& details, & select': { maxWidth: 'full', minWidth: '0' },
   '& details[open]': { width: 'full', order: '1' },
+  '& > details > summary': {
+    fontSize: 'sm',
+    minHeight: '40px',
+    paddingInline: '2',
+    backgroundColor: 'surface',
+  },
+  '& > details[open] > summary': { width: 'fit-content' },
 });
 
 const controls = css({ width: 'full' });
@@ -50,7 +74,7 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
       className={css({
         display: 'grid',
         gridTemplateColumns: 'minmax(0, 1fr)',
-        gap: '3',
+        gap: '2',
         justifyItems: 'start',
       })}
       aria-label="Participants"
@@ -64,7 +88,7 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
           justifyContent: 'space-between',
         })}
       >
-        <h2 className={css({ textStyle: 'menuPlace' })}>Participants</h2>
+        <h2 className={css({ textStyle: 'panelTitle' })}>Who’s here</h2>
         {isConfirming || adding ? null : (
           <Pressable
             kind="sky"
@@ -98,7 +122,13 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
 
           return (
             <li className={row} key={member.membershipID}>
-              <div className={css({ display: 'grid', minWidth: '0', flex: '1 1 130px' })}>
+              <span aria-hidden="true" className={badge}>
+                {new Intl.Segmenter()
+                  .segment(name.trim())
+                  .containing(0)
+                  ?.segment.toLocaleUpperCase()}
+              </span>
+              <div className={css({ display: 'grid', minWidth: '0', flex: '1 1 5rem', gap: '1' })}>
                 <strong>{name}</strong>
                 <span className={pageStyles.muted}>{isRetired(member) ? 'Retired' : model}</span>
               </div>
@@ -113,7 +143,15 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
               isConfirming ||
               adding ? null : (
                 <button
-                  className={pageStyles.link}
+                  className={css({
+                    fontSize: 'sm',
+                    color: 'textMuted',
+                    cursor: 'pointer',
+                    minHeight: '44px',
+                    maxWidth: 'full',
+                    overflowWrap: 'anywhere',
+                    _hover: { color: 'text', textDecoration: 'underline' },
+                  })}
                   onClick={() => {
                     setRemoving(member.membershipID);
                   }}

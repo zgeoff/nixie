@@ -130,6 +130,60 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
   expect(waiting).toInclude('next at');
 });
 
+test('it switches message actions with one press in a short conversation', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({ blocks: [{ type: 'text', text: 'Three pots.' }], stopReason: 'end_turn' }),
+      () => ({ blocks: [{ type: 'text', text: 'Four bags.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  await ctx.send('How many pots?');
+  await ctx.waitForText('Three pots.');
+  await ctx.send('How much soil?');
+  await ctx.waitForText('Four bags.');
+
+  const action = 'button[aria-label="Message actions"]';
+  const recent = `ol[aria-label="Conversation"] li:nth-child(3 of [id^="message-"]) ${action}`;
+  const first = `ol[aria-label="Conversation"] li:nth-child(1 of [id^="message-"]) ${action}`;
+
+  await ctx.view.click(recent);
+  await ctx.waitForSelector(`${recent}[aria-expanded="true"]`);
+  await ctx.waitForPaint();
+
+  // Hold the pointer still while the previous menu closes.
+  const point = await ctx.view.evaluate<{ x: number; y: number }>(`(() => {
+    const box = document.querySelector('${first}').getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  })()`);
+
+  await ctx.view.cdp('Input.dispatchMouseEvent', {
+    ...point,
+    type: 'mousePressed',
+    button: 'left',
+    buttons: 1,
+    clickCount: 1,
+  });
+
+  await ctx.waitForPaint();
+
+  await ctx.view.cdp('Input.dispatchMouseEvent', {
+    ...point,
+    type: 'mouseReleased',
+    button: 'left',
+    buttons: 0,
+    clickCount: 1,
+  });
+
+  await ctx.waitForPaint();
+
+  const states = await ctx.view.evaluate(
+    `[...document.querySelectorAll('${action}')].map(button => button.getAttribute('aria-expanded'))`,
+  );
+
+  expect(states).toStrictEqual(['true', 'false', 'false', 'false']);
+});
+
 test('it opens an ordinary thread from Threads and forgets its opening by message ID', async () => {
   const ctx = await setupTest({
     conversation: [
@@ -159,7 +213,7 @@ test('it opens an ordinary thread from Threads and forgets its opening by messag
   await ctx.openPage('Threads');
   await ctx.openPageLink('Repot the basil');
   await ctx.waitForText('Use the large pot.');
-  await ctx.view.click('button[aria-label^="Participants:"]');
+  await ctx.view.click('summary[aria-label^="Participants:"]');
   await ctx.waitForText('Add agent');
   await ctx.view.press('Escape');
 
@@ -379,7 +433,8 @@ test('it adds and removes an agent in an ordinary thread and refreshes another t
   await ctx.waitForText('New thread');
   await ctx.send('Plan the spring border');
   await ctx.waitForText('Plant the bulbs along the wall.');
-  await ctx.openSummary('Options');
+  await ctx.waitForSelector('summary[aria-label^="Participants:"]');
+  await ctx.view.click('summary[aria-label^="Participants:"]');
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', willow.agentID);
   await ctx.view.click('form[aria-label="Add agent"] summary');
@@ -409,7 +464,8 @@ test('it adds and removes an agent in an ordinary thread and refreshes another t
 
   const observer = await ctx.openThreadInAnotherTab(threadID);
 
-  await observer.openSummary('Options');
+  await observer.waitForSelector('summary[aria-label^="Participants:"]');
+  await observer.view.click('summary[aria-label^="Participants:"]');
   await observer.waitForText('Add agent');
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', willow.agentID);
@@ -460,7 +516,8 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
     (async () => {
       const tab = await ctx.openThreadInAnotherTab(threadID);
 
-      await tab.openSummary('Options');
+      await tab.waitForSelector('summary[aria-label^="Participants:"]');
+      await tab.view.click('summary[aria-label^="Participants:"]');
       await tab.waitForText('Add agent');
       await tab.writeField('main textarea', draft);
 
@@ -489,11 +546,12 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
     })(),
   ]);
 
-  await ctx.openSummary('Options');
+  await ctx.waitForSelector('summary[aria-label^="Participants:"]');
+  await ctx.view.click('summary[aria-label^="Participants:"]');
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', agentID);
   await ctx.clickButton('Add Alder');
-  await writer.waitForSelector('button[aria-label^="Participants:"][aria-label*="Alder"]');
+  await writer.waitForSelector('summary[aria-label^="Participants:"][aria-label*="Alder"]');
   await writer.view.press('Enter');
 
   const refusal = await writer.waitForText(

@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
@@ -10,6 +11,7 @@ import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
+import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
 import type { ThreadMessage, ThreadRead } from './types.ts';
@@ -26,6 +28,9 @@ const shareList = css({ maxHeight: '40', overflowY: 'auto' });
 const excerpt = css({ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
 
 export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
+  const directory = useWebModules().find((module) => module.useThreadAgents !== undefined)
+    ?.nav?.[0];
+
   const agentSelect = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
@@ -73,7 +78,15 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
   return (
     <form
       aria-label="Add agent"
-      className={pageStyles.stack}
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr)',
+        width: 'full',
+        gap: '3',
+        backgroundColor: 'surface',
+        padding: '3',
+        borderRadius: 'panelField',
+      })}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -83,10 +96,17 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
       }}
     >
       {available.length === 0 ? (
-        <p>Every available agent is already in this thread.</p>
+        <>
+          <p>Every available agent is already in this thread.</p>
+          {directory === undefined ? null : (
+            <Link className={pageStyles.sectionLink} to={directory.to}>
+              Manage agents
+            </Link>
+          )}
+        </>
       ) : (
         <>
-          <label className={pageStyles.check}>
+          <label className={pageStyles.field}>
             Agent
             <select
               ref={agentSelect}
@@ -104,8 +124,8 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
             </select>
           </label>
           <p className={pageStyles.muted}>
-            The agent receives future posts and any earlier messages you share here. Joining starts
-            no turn.
+            They’ll see new messages and only the earlier ones you choose. Joining won’t start a
+            reply.
           </p>
           {messages.length === 0 ? null : (
             <Disclosure label="Share earlier messages">
@@ -156,13 +176,15 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
         </>
       )}
       <div className={pageStyles.actions}>
-        <Pressable
-          kind="sky"
-          size="medium"
-          label={name === undefined || name === null ? 'Add agent' : `Add ${name}`}
-          disabled={agent === undefined || add.isPending}
-          type="submit"
-        />
+        {available.length === 0 ? null : (
+          <Pressable
+            kind="sky"
+            size="medium"
+            label={name === undefined || name === null ? 'Add agent' : `Add ${name}`}
+            disabled={agent === undefined || add.isPending}
+            type="submit"
+          />
+        )}
         <Pressable
           kind="plain"
           size="medium"

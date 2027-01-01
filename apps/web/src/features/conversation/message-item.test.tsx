@@ -222,7 +222,7 @@ test('it shows what a page on a wall screen sent without the marks for the model
   expect(rendered.getByText(/^The page/u).textContent).toBe('The page Harbour sent refresh.');
 });
 
-test('it keeps message actions above a file that nixie sent with a caption', async () => {
+test('it puts the message actions after the file and its caption', async () => {
   const user = userEvent.setup();
   const stub = buildStubNixie({});
 
@@ -244,7 +244,7 @@ test('it keeps message actions above a file that nixie sent with a caption', asy
 
   await user.click(rendered.getByRole('button', { name: 'Message actions' }));
 
-  expect(rendered.getByRole('listitem')).toHaveTextContent(/Forget\s*plan\.png\s*The bed plan\.$/u);
+  expect(rendered.getByRole('listitem')).toHaveTextContent(/plan\.png\s*The bed plan\..*Forget$/u);
 });
 
 test('it shows the caption of a file that nixie sent as plain text, with its line breaks', () => {
@@ -297,7 +297,7 @@ test("it puts your message's forget above its files, which can grow as they load
 
   await user.click(rendered.getByRole('button', { name: 'Message actions' }));
 
-  expect(rendered.getByRole('listitem')).toHaveTextContent(/Forget\s*The bed plan\.\s*plan\.png$/u);
+  expect(rendered.getByRole('listitem')).toHaveTextContent(/The bed plan\..*Forget\s*plan\.png$/u);
 });
 
 test('it reveals the sent time and Forget on the keyboard and closes on Escape', async () => {

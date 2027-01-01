@@ -239,7 +239,9 @@ test('it shows who is in the thread and lets you open and dismiss their controls
   await ctx.user.click(people);
 
   expect(people).toHaveAttribute('aria-expanded', 'true');
-  expect(ctx.rendered.getByText('Options').closest('details')).toHaveAttribute('open');
+  expect(ctx.rendered.getByRole('region', { name: 'Participants' })).toBeVisible();
+  expect(ctx.rendered.getByText('Options').closest('details')).not.toHaveAttribute('open');
+  expect(people.closest('details')).toHaveAttribute('open');
 
   await ctx.user.keyboard('{Escape}');
 
