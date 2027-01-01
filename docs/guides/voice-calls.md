@@ -27,8 +27,9 @@ hold the whole text.
 
 ## Make a call
 
-1. Open the thread that you want to talk about, and press "Call". When several agents are in the
-   thread, pick one by name. Allow microphone access and wait for "Connected".
+1. Open the thread that you want to talk about, and press "Call", the phone button at the top. When
+   several agents are in the thread, pick one by name. Allow microphone access and wait for
+   "Connected".
 2. Talk. You can move to any other page of nixie during the call, and press "Back to the call" to
    return.
 

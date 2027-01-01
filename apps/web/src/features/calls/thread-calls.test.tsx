@@ -82,7 +82,17 @@ function setupTest() {
         },
       );
 
-      return { ...view, router };
+      // The button waits for nixie to say how the calls stand.
+      const findCallButton = () =>
+        waitFor(() => {
+          const button = view.getByRole('button', { name: 'Call' });
+
+          expect(button).toBeEnabled();
+
+          return button;
+        });
+
+      return { ...view, router, findCallButton };
     },
   };
 }
@@ -91,7 +101,7 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderThread('/threads/garden');
 
-  const start = await rendered.findByRole('button', { name: 'Call' });
+  const start = await rendered.findCallButton();
 
   await ctx.user.click(start);
 
@@ -149,7 +159,7 @@ test('it keeps the words of a call closed until you ask for them, and lists what
 
   const rendered = ctx.renderThread('/threads/garden');
 
-  const start = await rendered.findByRole('button', { name: 'Call' });
+  const start = await rendered.findCallButton();
 
   await ctx.user.click(start);
 
@@ -186,7 +196,7 @@ test('it says why a call did not start, and offers another try', async () => {
 
   const rendered = ctx.renderThread('/threads/garden');
 
-  const start = await rendered.findByRole('button', { name: 'Call' });
+  const start = await rendered.findCallButton();
 
   await ctx.user.click(start);
 
@@ -195,7 +205,7 @@ test('it says why a call did not start, and offers another try', async () => {
   const text = alert.textContent;
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
-  await rendered.findByRole('button', { name: 'Call' });
+  await rendered.findCallButton();
 
   expect(text).toBe('A call is already running.');
 });
@@ -344,7 +354,7 @@ test('it times the call by the clock while it goes on', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderThread('/threads/garden');
 
-  const start = await rendered.findByRole('button', { name: 'Call' });
+  const start = await rendered.findCallButton();
 
   await ctx.user.click(start);
 
@@ -391,7 +401,7 @@ test('it says how a ring that is over ended, and offers a call instead', async (
   const answers = rendered.queryAllByRole('button', { name: 'Answer' }).length;
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Close' }));
-  await rendered.findByRole('button', { name: 'Call' });
+  await rendered.findCallButton();
 
   expect({ answers, asked: ctx.readInputs('calls.read')[0] }).toStrictEqual({
     answers: 0,
@@ -500,7 +510,7 @@ test('it offers a call of your own once you have read that your answer came too 
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
 
-  const start = await rendered.findByRole('button', { name: 'Call' });
+  const start = await rendered.findCallButton();
 
   expect(start).toBeInTheDocument();
   expect(rendered.queryByRole('button', { name: 'Answer' })).toBeNull();
@@ -510,7 +520,7 @@ test('it tells a screen reader whether the microphone is muted', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderThread('/threads/garden');
 
-  const start = await rendered.findByRole('button', { name: 'Call' });
+  const start = await rendered.findCallButton();
 
   await ctx.user.click(start);
 
@@ -525,7 +535,7 @@ test('it hangs up on another press after it said that a hang-up did not finish',
   const ctx = setupTest();
   const rendered = ctx.renderThread('/threads/garden');
 
-  const start = await rendered.findByRole('button', { name: 'Call' });
+  const start = await rendered.findCallButton();
 
   await ctx.user.click(start);
   await rendered.findByRole('button', { name: 'Mute' });
@@ -551,14 +561,20 @@ test('it says that your calls did not load, and loads them again', async () => {
 
   const rendered = ctx.renderThread('/threads/garden');
 
-  const again = await rendered.findByRole('button', { name: 'Load it again' });
+  const button = await rendered.findCallButton();
 
+  await ctx.user.click(button);
+
+  const again = rendered.getByRole('button', { name: 'Load it again' });
   const text = rendered.getByRole('alert').textContent;
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead());
 
   await ctx.user.click(again);
-  await rendered.findByRole('button', { name: 'Call' });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('alert')).toBeNull();
+  });
 
   expect(text).toStartWith('Your calls did not load.');
 });
@@ -567,7 +583,7 @@ test('it starts a call of the thread with its only agent', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderThread('/threads/garden');
 
-  const button = await rendered.findByRole('button', { name: 'Call' });
+  const button = await rendered.findCallButton();
 
   await ctx.user.click(button);
 
@@ -585,7 +601,7 @@ test('it starts a call with no price set', async () => {
 
   const rendered = ctx.renderThread('/threads/garden');
 
-  const start = await rendered.findByRole('button', { name: 'Call' });
+  const start = await rendered.findCallButton();
 
   await ctx.user.click(start);
 
@@ -602,7 +618,7 @@ test('it asks who to call by name when several agents are in the thread', async 
     { agentID: 'agent-moss', name: 'Moss' },
   ]);
 
-  const button = await rendered.findByRole('button', { name: 'Call' });
+  const button = await rendered.findCallButton();
 
   await ctx.user.click(button);
 
@@ -626,13 +642,17 @@ test('it sends an unconnected caller to Call settings, and offers no call', asyn
 
   const rendered = ctx.renderThread('/threads/garden');
 
-  const link = await rendered.findByRole('link', { name: 'Call settings' });
+  const button = await rendered.findCallButton();
+
+  await ctx.user.click(button);
+
+  const link = rendered.getByRole('link', { name: 'Call settings' });
 
   expect({
     to: link.getAttribute('href'),
-    isOff: rendered.getByRole('button', { name: 'Call' }).hasAttribute('disabled'),
+    started: ctx.readInputs('calls.start'),
     keyFields: rendered.queryAllByLabelText('Key').length,
-  }).toStrictEqual({ to: '/call-settings', isOff: true, keyFields: 0 });
+  }).toStrictEqual({ to: '/call-settings', started: [], keyFields: 0 });
 });
 
 test('it offers no call while one runs for another thread, and links to that thread', async () => {
@@ -656,13 +676,17 @@ test('it offers no call while one runs for another thread, and links to that thr
 
   const rendered = ctx.renderThread('/threads/garden');
 
-  const link = await rendered.findByRole('link', { name: 'Go to that call' });
+  const button = await rendered.findCallButton();
+
+  await ctx.user.click(button);
+
+  const link = rendered.getByRole('link', { name: 'Go to that call' });
 
   expect({
     to: link.getAttribute('href'),
-    isOff: rendered.getByRole('button', { name: 'Call' }).hasAttribute('disabled'),
+    started: ctx.readInputs('calls.start'),
     answers: rendered.queryAllByRole('button', { name: 'Answer' }).length,
-  }).toStrictEqual({ to: '/threads/kitchen', isOff: true, answers: 0 });
+  }).toStrictEqual({ to: '/threads/kitchen', started: [], answers: 0 });
 });
 
 test('it shows a ring of the thread that no notice led to, and answers it', async () => {
@@ -784,7 +808,7 @@ test('it says that you declined a newer ring, and never goes back to the old one
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Close' }));
 
-  const start = await rendered.findByRole('button', { name: 'Call' });
+  const start = await rendered.findCallButton();
 
   expect({
     canCall: !start.hasAttribute('disabled'),

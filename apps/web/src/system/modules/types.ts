@@ -306,7 +306,7 @@ export interface WebModule<Feature extends string> {
 
   readonly linkThread?: (threadID: string) => string;
 
-  // What this module shows on the page of any thread.
+  // What this module shows in the top bar of any thread: a control, or a row under the bar.
   readonly ThreadPanel?: ComponentType<ThreadPanelProps>;
 
   // The page that says more of a subject whose type its subjects name, which a message about the

@@ -12,9 +12,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - setup: `/call-settings` takes the key of the speech service, then the price of a minute, the voice
   and the other settings. No call starts before the key is saved. With no price, a call starts and
   its cost is unknown. Another model clears the price.
-- call: "Call" on a thread's page connects, and the page shows the time, "Mute", "Hang up" and "Show
-  the words". With several agents in the thread, "Call" asks who. The button is off with no speech
-  key, and while a call runs, with a link to its thread.
+- call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
+  "Mute", "Hang up" and "Show the words". With several agents in the thread, "Call" asks who. With
+  no speech key, or while a call runs for another thread, it starts nothing and opens a note that
+  says why, with a link.
 - bar: every page but the call's thread shows the call's state, "Mute", "Hang up" and "Back to the
   call".
 - ring: an agent rings, a notification comes, and its link opens the ringing agent's thread with
@@ -138,10 +139,9 @@ Before you press "Hang up", use `action script-reply --text` to queue a reply fo
 somebody spoke, queue a reply for the summary too, before the one for the report.
 
 To be rung, turn notices on as the [notifications map](feature-notifications.md) says. Queue the
-ring, and send a message in the conversation. Then open `/?ring=<call_id>` with the ID of the newest
-call. A ring from another thread opens at `/threads/<thread_id>?ring=<call_id>`:
-
-Before you press "Answer", queue a reply, because the ringing thread hears of the answer.
+ring, and send a message in the conversation. Read the ID of the newest call, and open
+`/?ring=<call_id>`, or `/threads/<thread_id>?ring=<call_id>` for a ring from another thread. Before
+you press "Answer", queue a reply, because the agent that rang hears of the answer:
 
 ```wringer
 bun verify action script-reply --call-ring 'The frost comes tonight.' --text 'I rang you.'
