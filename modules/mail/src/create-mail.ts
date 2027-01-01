@@ -142,7 +142,7 @@ async function readWaitRefusal(tx: ReadTx<MailScope>): Promise<string | null> {
 
   return hasMailbox
     ? null
-    : 'No mailbox is connected, so no mail arrives. The Mailbox page is where one is connected.';
+    : 'No mailbox is connected, so no mail arrives. Connect one in Mailbox settings.';
 }
 
 // The mails that a new wait opens at a time, because each can hold a million characters.

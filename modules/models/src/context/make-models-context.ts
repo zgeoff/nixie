@@ -28,7 +28,7 @@ export function makeModelsContext(options: ModelsContextOptions): ContextSource 
       : [
           {
             title: 'Status',
-            text: `${warning} The Models page, at /models, takes it. Tell ${options.ownerName} once, unprompted.`,
+            text: `${warning} Open Model providers at /model-providers to replace the key. Tell ${options.ownerName} once, unprompted.`,
             isStatus: true,
           },
         ];

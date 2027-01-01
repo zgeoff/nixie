@@ -90,7 +90,7 @@ test('it shows the call price and voice without showing setup controls', async (
   const ctx = setupTest();
   const view = renderWithRouter(<CallsPage ring={null} />, { nixie: ctx.nixie });
 
-  await view.findByText('wren · speaker-1 · $0.25 a minute');
+  await view.findByText('Next call · wren · speaker-1 · $0.25 a minute');
 
   expect(view.queryByLabelText('Key')).toBeNull();
   expect(view.queryByRole('combobox', { name: 'Voice' })).toBeNull();
@@ -231,7 +231,7 @@ test('it says why a call did not start, and offers another try', async () => {
   expect(text).toBe('A call is already running.');
 });
 
-test('it answers a ring from its link', async () => {
+test('it answers a ring after following its link to settings and back', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue(
@@ -248,16 +248,31 @@ test('it answers a ring from its link', async () => {
     }),
   );
 
-  const rendered = renderWithRouter(
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/calls?ring=call-7'] }),
+    routeTree: root.addChildren(callsModule.routes?.(root) ?? []),
+  });
+
+  const rendered = render(
     <MicrophoneContext value={ctx.microphone.microphone}>
       <CallBrowserContext value={ctx.sound.browser}>
-        <CallsPage ring="call-7" />
+        <RouterProvider router={router} />
       </CallBrowserContext>
     </MicrophoneContext>,
     { nixie: ctx.nixie },
   );
 
   await rendered.findByText('nixie is calling you.');
+  await ctx.user.click(rendered.getByRole('link', { name: 'Call settings' }));
+
+  const back = await rendered.findByRole('link', { name: 'Calls' });
+
+  await ctx.user.click(back);
+  await rendered.findByRole('heading', { name: 'Calls' });
+
+  expect(router.state.location.search).toStrictEqual({ ring: 'call-7' });
 
   const starts = rendered.queryAllByRole('button', { name: 'Start a call' }).length;
 

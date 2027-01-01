@@ -29,7 +29,11 @@ export function CallsPage(props: CallsPageProps): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Calls</h1>
-        <Link className={pageStyles.link} to="/call-settings">
+        <Link
+          className={pageStyles.link}
+          to="/call-settings"
+          search={props.ring === null ? {} : { ring: props.ring }}
+        >
           Call settings
         </Link>
       </div>
@@ -45,7 +49,7 @@ export function CallSettingsPage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Call settings</h1>
-        <Link className={pageStyles.link} to="/calls">
+        <Link className={pageStyles.link} to="/calls" search={true}>
           Calls
         </Link>
       </div>
@@ -118,7 +122,7 @@ function LoadedCalls(props: LoadedCallsProps): ReactNode {
         <DoNotDisturbSwitch settings={read.settings} />
       </div>
       <p className={pageStyles.muted}>
-        {read.settings.voice} · {read.settings.model}
+        Next call · {read.settings.voice} · {read.settings.model}
         {read.settings.dollarsPerMinute === null
           ? null
           : ` · $${String(read.settings.dollarsPerMinute)} a minute`}

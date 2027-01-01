@@ -3033,7 +3033,7 @@ test('it answers the message that waited once you connect the first model on the
   await page.view.navigate(`${fresh.url}/models`);
   await page.waitForSelector('main a[href="/model-providers"]');
   await page.view.click('main a[href="/model-providers"]');
-  await page.waitForText('The shed');
+  await page.waitForSelector('li[aria-label="The shed"] button');
   await page.view.scrollTo('li[aria-label="The shed"] button');
   await page.view.click('li[aria-label="The shed"] button');
   await page.waitForSelector('form[aria-label="Connect The shed"] input');
@@ -3042,6 +3042,7 @@ test('it answers the message that waited once you connect the first model on the
   await page.view.type('a-shed-key');
   await page.clickButton('Save the key');
   await page.waitForText('Replace the key');
+  await page.view.scrollTo('main a[href="/models"]');
   await page.view.click('main a[href="/models"]');
   await page.waitForSelector('optgroup[label="The shed"]');
   await page.updateChoice('select[aria-label=Model]', 'The shed');

@@ -67,7 +67,7 @@ test('it tells the model that the key it runs on ends soon, once the warning tim
   expect(blocks).toStrictEqual([
     {
       title: 'Status',
-      text: 'The key of The orchard works until 2027-03-04. Connect a new one before then. The Models page, at /models, takes it. Tell Wren once, unprompted.',
+      text: 'The key of The orchard works until 2027-03-04. Connect a new one before then. Open Model providers at /model-providers to replace the key. Tell Wren once, unprompted.',
       isStatus: true,
     },
   ]);

@@ -17,6 +17,7 @@ export const callsModule: WebModule<'calls'> = {
     createRoute({
       getParentRoute: () => root,
       path: '/call-settings',
+      validateSearch: readCallsSearch,
       component: CallSettingsPage,
     }),
     createRoute({
