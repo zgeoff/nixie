@@ -14,8 +14,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - tap: a page sends an event. An event sent with `wake: true` starts a turn, and any other waits for
   the next turn.
 - saved-layout: the assistant saves a layout under a name, and puts it back later.
-- widget-row: on `/screens`, the user can search by widget or instance name. Each widget opens to
-  its instances, their inputs, where they show and the widget's files.
+- widget-row: on `/screens`, the user can search by widget or instance name. The user can open a
+  widget to inspect its files and check each instance's inputs and where it appears.
 - forget: a retired widget has "Forget", then "Forget it for good".
 - site: by default, nixie asks for approval when the assistant publishes a widget that fetches from
   a site and again when it places the widget. Each card shows the address and, for a private source,

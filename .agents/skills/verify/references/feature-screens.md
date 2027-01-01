@@ -6,17 +6,17 @@ out. Each browser the user is signed in to is a screen too.
 
 ## Sub-features
 
-- screens-page: on `/screens`, the user sees the connection and content of each display. The user
-  can refresh the list after a display changes size. Before removing another display, the user sees
-  which saved layouts will go with it.
+- screens-page: on `/screens`, the user can check whether each display is connected and what it
+  shows. The user can refresh the list after a display changes size. Before removing another
+  display, the user can check which saved layouts they'll lose.
 - add: "Get a code" shows a code that signs a wall screen in, once.
 - wall: `/screen` in a browser signed in with that code fills the window. It starts off, with
   "Switch on screen". Every other address shows the same page there.
-- buttons: on an active display, the user can tap, move the pointer or press Tab to reach "Full
-  screen", "Switch off screen" and "Sign out". The controls stay visible while they have keyboard
-  focus. The user's own browser also has "Close".
-- own-screen: on `/my-screen`, the user sees what the browser displays or a hint about what to ask
-  for on an empty screen.
+- buttons: on an active display, the user can tap, move the pointer or press Tab to reach "Switch
+  off screen" and "Sign out". If the browser allows full screen, "Full screen" appears too. The
+  controls stay visible while they have keyboard focus. The user's own browser also has "Close".
+- own-screen: on `/my-screen`, the user can check what the browser displays. If the screen is empty,
+  nixie suggests what to ask for.
 - show: a text or a picture covers the screen for its minutes, then what was there comes back.
 - offline: when an enabled screen reconnects, nixie shows its pending layout changes and starts the
   timer for a timed placement.
@@ -26,7 +26,7 @@ out. Each browser the user is signed in to is a screen too.
 ## How a user reaches it
 
 - In Tinker, open "Screens". Press "Get a code" to add a wall display.
-- To see your own screen, press "Open my screen". To fill the window, press "Full window".
+- To see the user's screen, press "Open my screen". To fill the window, press "Full window".
 
 ## How to drive it
 
