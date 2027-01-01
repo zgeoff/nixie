@@ -5,7 +5,7 @@
 
 ### ⚠ BREAKING CHANGES
 
-* NIXIE_WAKE_AFTER and wake_after are refused at startup. Remove the setting, start nixie, then set Heartbeat under Options in the thread.
+* nixie no longer reads NIXIE_WAKE_AFTER or wake_after, and warns when one is set. Set Heartbeat under Options in the thread, then remove the setting.
 
 ### Features
 
