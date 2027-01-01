@@ -7,12 +7,11 @@ const isCI = process.env['CI'] !== undefined;
 // node. A host runs several commands at once, and CI runs whole lanes.
 const memory = isCI ? '6G' : '2G';
 
-// rig reads this once it has read this file. As many workers as a CI runner has cores make each test
-// slower and the whole run faster. A host runs other commands beside the tests, so it gets fewer. On
-// a host under 4 GB, rig picks one worker.
-if (totalmem() >= 4 * 1024 ** 3) {
-  process.env['TEST_WORKERS'] ??= isCI ? '4' : '2';
-}
+// The pre-push hook can put rig in a cgroup with less memory than the host.
+const workerBudgetBytes = Math.min(totalmem(), process.constrainedMemory() || Infinity);
+const largeHostWorkers = isCI ? '4' : '2';
+
+process.env['TEST_WORKERS'] ??= workerBudgetBytes < 4 * 1024 ** 3 ? '1' : largeHostWorkers;
 
 export default defineRig({
   lanes: {

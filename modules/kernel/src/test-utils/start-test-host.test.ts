@@ -8,6 +8,7 @@ import type { Host, LateNotice, OperationMap, WiredTx } from '../types.ts';
 import { buildTestService } from './build-test-service.ts';
 import { createTestIDs } from './create-test-ids.ts';
 import { startTestHost } from './start-test-host.ts';
+import { waitForQuiet } from './wait-for-quiet.ts';
 
 interface GardenTables {
   readonly garden_beds: { bed_id: string; watered_at_ms: number | null };
@@ -254,6 +255,43 @@ test('#restart starts a new host over the same store, keeping what the old one w
   const beds = await ctx.readBeds(restarted);
 
   expect(beds).toStrictEqual([{ watered_at_ms: null }]);
+});
+
+test('#restart keeps its clock live until final test cleanup', async () => {
+  const ctx = await setupTest();
+
+  const caller = new AbortController();
+
+  const wakes = { beforeRestart: false, afterRestart: false };
+
+  onTestFinished(async () => {
+    caller.abort();
+
+    await waitForQuiet();
+
+    expect(wakes.afterRestart).toBeFalse();
+  });
+
+  const recordWake = async (sleeping: Promise<void>, when: keyof typeof wakes) => {
+    await sleeping;
+
+    wakes[when] = true;
+  };
+
+  void recordWake(ctx.clock.sleep(100, caller.signal), 'beforeRestart');
+
+  const restarted = await ctx.restart();
+
+  restarted.clock.advance(100);
+
+  await waitForQuiet();
+
+  expect({ keptClock: restarted.clock === ctx.clock, woke: wakes.beforeRestart }).toStrictEqual({
+    keptClock: true,
+    woke: true,
+  });
+
+  void recordWake(restarted.clock.sleep(60_000, caller.signal), 'afterRestart');
 });
 
 test('#crash refuses a feature that is not defined again, and says to call defineFeature', async () => {

@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,13 +12,15 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
 // The standard distribution, and a stand-in for the mail, texts and pages that no feature reaches yet.
 async function setupTest() {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-places-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -79,7 +81,7 @@ async function setupTest() {
 
   const nixie = started.nixie;
 
-  onTestFinished(async () => {
+  stack.defer(async () => {
     await nixie.stop({ graceMs: 0 });
   });
 
