@@ -32,6 +32,9 @@ export interface MessageWords<V = unknown> {
   // user's, such as an opening message. Left out, it is message.
   readonly pickShownAs?: (value: V) => string;
 
+  // What the message is about, which the user's view can open. Left out, it is about nothing.
+  readonly pickAbout?: (value: V) => SubjectRef;
+
   // Only the user's own view shows it, such as a file the assistant sent them. No step reads it.
   readonly isForUser?: true;
 

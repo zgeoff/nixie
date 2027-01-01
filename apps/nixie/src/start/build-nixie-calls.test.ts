@@ -101,12 +101,56 @@ async function setupTest() {
     nixie,
     desk,
     speech,
+
+    // A second thread with an agent of its own, which a call can be made from.
+    createGardenThread: async () => {
+      const added = await desk.act('agents.create', { name: 'Fern' });
+
+      invariant(added.kind === 'done', 'the agent was added');
+
+      const created = await desk.act('conversation.create-thread', {
+        message: 'The quince needs a new stake.',
+        agentID: added.value.agentID,
+      });
+
+      invariant(created.kind === 'done', 'the thread was created');
+
+      const threadID = created.value.threadID;
+
+      const read = await desk.act('conversation.read-thread', {
+        threadID: field.id('conversation.thread').parse(threadID),
+      });
+
+      invariant(read.kind === 'done', 'the thread was read');
+
+      const [member] = read.value.thread.participants;
+
+      invariant(member !== undefined, 'the thread has its agent');
+
+      return { threadID, agentID: added.value.agentID, inboxID: member.inboxID };
+    },
     scripted,
     summaries,
     readSession,
 
     startCall: () => startTestCall(nixie, signedIn.sessionID),
-    answerRing: (callID: string) => startTestCall(nixie, signedIn.sessionID, callID),
+    answerRing: (callID: string) =>
+      startTestCall(nixie, signedIn.sessionID, { ringCallID: callID }),
+
+    startCallOn: (threadID: string, agentID: string) =>
+      startTestCall(nixie, signedIn.sessionID, { threadID, agentID }),
+
+    // Calls a thread of its own that the agent starts in.
+    startCallWith: async (agentID: string) => {
+      const thread = await desk.act('conversation.create-thread', {
+        message: 'Talk it over.',
+        agentID,
+      });
+
+      invariant(thread.kind === 'done', `the thread ended ${thread.kind}`);
+
+      return startTestCall(nixie, signedIn.sessionID, { threadID: thread.value.threadID });
+    },
     readLines: async (threadID: string) => {
       const read = await desk.actByName('threads.read', { threadID });
 
@@ -406,10 +450,6 @@ test('it keeps a restricted caller from discovering or invoking a tool outside i
 
   invariant(agent.kind === 'done');
 
-  const chosen = await ctx.desk.act('agents.choose-default', { agentID: agent.value.agentID });
-
-  invariant(chosen.kind === 'done');
-
   ctx.speech.script({
     use: [
       { name: 'tool_search', input: { query: 'threads_add_agent', limit: 1 } },
@@ -422,7 +462,7 @@ test('it keeps a restricted caller from discovering or invoking a tool outside i
     ],
   });
 
-  await ctx.startCall();
+  await ctx.startCallWith(agent.value.agentID);
 
   const session = ctx.readSession(0);
 
@@ -620,11 +660,15 @@ test('it keeps failed turns out of speech and attributes another agent’s cross
 
   invariant(added.kind === 'done');
 
-  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+  const joined = await ctx.desk.act('conversation.add-agent', {
+    threadID,
+    agentID: added.value.agentID,
+    share: [],
+  });
 
-  invariant(chosen.kind === 'done');
+  invariant(joined.kind === 'done', () => JSON.stringify(joined));
 
-  await ctx.startCall();
+  await ctx.startCallOn(threadID, added.value.agentID);
 
   const told = await waitFor(() => {
     const [background] = ctx.readSession(0).told;
@@ -653,7 +697,7 @@ test('it keeps failed turns out of speech and attributes another agent’s cross
   }).toStrictEqual({ includesFailure: false, includesPeerReply: true, includesPeer: true });
 });
 
-test('it gives a call the selected agent’s tools and prompt', async () => {
+test('it gives a call the called agent’s tools and prompt', async () => {
   const ctx = await setupTest();
 
   const original = await ctx.desk.act('instructions.edit', {
@@ -684,11 +728,7 @@ test('it gives a call the selected agent’s tools and prompt', async () => {
     () => `the scoped persona edit ended ${JSON.stringify(edited)}`,
   );
 
-  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
-
-  invariant(chosen.kind === 'done', 'the added agent is the default');
-
-  await ctx.startCall();
+  await ctx.startCallWith(added.value.agentID);
 
   const session = ctx.readSession(0);
 
@@ -759,11 +799,7 @@ test.each([
 
   invariant(remembered.kind === 'done' && added.kind === 'done', 'the agent was added');
 
-  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
-
-  invariant(chosen.kind === 'done', 'the added agent is the default');
-
-  await ctx.startCall();
+  await ctx.startCallWith(added.value.agentID);
 
   const session = ctx.readSession(0);
 
@@ -848,11 +884,18 @@ test('it starts a call with no price set, and asks nobody because of it', async 
 
   await ctx.desk.act('calls.change', { dollarsPerMinute: null });
 
-  const started = await ctx.desk.act('calls.start', { tabID: 'tab-one-1' });
+  const started = await ctx.desk.act('calls.start', {
+    tabID: 'tab-one-1',
+    threadID: CONVERSATION_THREAD_ID,
+  });
 
   expect(started).toStrictEqual({
     kind: 'done',
-    value: { callID: expect.any(String), threadID: expect.any(String) },
+    value: {
+      callID: expect.any(String),
+      threadID: expect.any(String),
+      parentThreadID: CONVERSATION_THREAD_ID,
+    },
     actionID: expect.any(String),
     changed: '',
     sources: expect.any(Array),
@@ -1067,10 +1110,6 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
 
   invariant(agent.kind === 'done');
 
-  const chosen = await ctx.desk.act('agents.choose-default', { agentID: agent.value.agentID });
-
-  invariant(chosen.kind === 'done');
-
   const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
 
   invariant(waiting.kind === 'done');
@@ -1107,7 +1146,7 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
     { say: 'The twine proposal is not mine.' },
   );
 
-  const peer = await ctx.startCall();
+  const peer = await ctx.startCallWith(agent.value.agentID);
 
   ctx.speech.hear('Make a supply note and try taking back the twine proposal.');
 
@@ -1129,12 +1168,6 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
   const ended = await ctx.desk.act('calls.hang-up', { callID: peer.callID });
 
   invariant(ended.kind === 'done');
-
-  const restored = await ctx.desk.act('agents.choose-default', {
-    agentID: field.id('agents.agent').parse(member.agentID),
-  });
-
-  invariant(restored.kind === 'done');
 
   ctx.speech.script({
     use: [
@@ -1373,7 +1406,11 @@ test('it marks no screen while a call still connects', async () => {
   const ctx = await setupTest();
 
   await ctx.openScreens();
-  await ctx.desk.act('calls.start', { tabID: 'tab-one-1' });
+
+  await ctx.desk.act('calls.start', {
+    tabID: 'tab-one-1',
+    threadID: CONVERSATION_THREAD_ID,
+  });
 
   const onCall = await ctx.readOnCall();
 
@@ -1499,7 +1536,7 @@ test('it ends a retired agent’s live call and keeps its transcript when anothe
   await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
 
   const retired = await ctx.desk.act('agents.retire', { agentID: listed.value.defaultAgentID });
-  const fresh = await ctx.startCall();
+  const fresh = await ctx.startCallWith(added.value.agentID);
   const read = await ctx.desk.act('calls.read', { callID: live.callID });
 
   invariant(retired.kind === 'done' && read.kind === 'done');
@@ -1513,7 +1550,15 @@ test('it ends a retired agent’s live call and keeps its transcript when anothe
     prompt,
     hasPreviousPersona: prompt.includes('Give directions by compass points.'),
   }).toStrictEqual({
-    previous: { state: 'ended', endedBy: 'nixie', isHere: true, wasLive: true },
+    previous: {
+      threadID: live.threadID,
+      parentThreadID: CONVERSATION_THREAD_ID,
+      agentID: listed.value.defaultAgentID,
+      state: 'ended',
+      endedBy: 'nixie',
+      isHere: true,
+      wasLive: true,
+    },
     transcript: expect.arrayContaining([['user', 'Meet by the fountain.']]),
     running: fresh.callID,
     prompt: expect.stringContaining('You are Sorrel.'),
@@ -1531,4 +1576,190 @@ test('it lets the conversation ring you, and says when no browser can', async ()
     .act('calls.ring', { reason: 'The frost comes tonight.' });
 
   expect(rung).toMatchObject({ kind: 'refused' });
+});
+
+test('it opens a call from a second thread with that thread’s chat, as its agent', async () => {
+  const ctx = await setupTest();
+
+  ctx.scripted.push({ text: 'I will bring the twine.' });
+
+  const garden = await ctx.createGardenThread();
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(garden.inboxID);
+
+    expect(lines).toContainEqual(['assistant', 'I will bring the twine.']);
+  });
+
+  await ctx.startCallOn(garden.threadID, garden.agentID);
+
+  const session = ctx.readSession(0);
+
+  const background = await waitFor(() => {
+    const [told] = session.told;
+
+    invariant(told !== undefined, 'the new session has no background yet');
+
+    return told;
+  });
+
+  expect({
+    isFern: session.instructions.includes('You are Fern.'),
+    hasRequest: background.includes('The quince needs a new stake.'),
+    hasReply: background.includes('I will bring the twine.'),
+  }).toStrictEqual({ isFern: true, hasRequest: true, hasReply: true });
+});
+
+test('it asks which agent to ring in a thread with several, by name', async () => {
+  const ctx = await setupTest();
+  const garden = await ctx.createGardenThread();
+  const added = await ctx.desk.act('agents.create', { name: 'Moss' });
+
+  invariant(added.kind === 'done', 'the agent was added');
+
+  const joined = await ctx.desk.act('conversation.add-agent', {
+    threadID: field.id('conversation.thread').parse(garden.threadID),
+    agentID: added.value.agentID,
+    share: [],
+  });
+
+  invariant(joined.kind === 'done', () => JSON.stringify(joined));
+
+  const started = await ctx.desk.act('calls.start', {
+    tabID: 'tab-one-1',
+    threadID: garden.threadID,
+  });
+
+  invariant(started.kind === 'refused', () => JSON.stringify(started));
+
+  expect(started.sentence).toStartWith('Several agents are in that thread.');
+  expect(started.sentence).toContain(`Fern (${garden.agentID})`);
+  expect(started.sentence).toContain(`Moss (${added.value.agentID})`);
+});
+
+test('it keeps everything of a call from a second thread in that thread', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  const garden = await ctx.createGardenThread();
+
+  const bytes = new TextEncoder().encode('Beds');
+
+  const upload = await ctx.desk.actByName('files.upload', {
+    mediaType: 'text/plain',
+    bytes: bytes.length,
+  });
+
+  invariant(upload.kind === 'done', 'the file was taken');
+
+  const fileID = z.object({ file: z.string() }).parse(upload.value).file;
+
+  await ctx.nixie.files.writeUpload(fileID, { name: 'beds.txt', bytes });
+
+  // The model names a file by the short ID that it reads on a message.
+  const posted = await ctx.desk.act('conversation.send', {
+    threadID: field.id('conversation.thread').parse(garden.threadID),
+    membershipVersion: 1,
+    message: 'Keep this list.',
+    files: [fileID],
+  });
+
+  invariant(posted.kind === 'done', () => JSON.stringify(posted));
+
+  const shortID = await waitFor(() => {
+    const [found] = /fle_\w+/u.exec(ctx.readLastRequest()) ?? [];
+
+    invariant(found !== undefined, 'the agent has not read the file yet');
+
+    return found;
+  });
+
+  ctx.speech.script(
+    {
+      use: [
+        {
+          name: 'triggers_set',
+          input: {
+            when: { on: 'time.at', match: { at: '2030-11-04T11:00' } },
+            note: 'Turn the compost.',
+          },
+        },
+      ],
+    },
+    { use: [{ name: 'notebook_write', input: { title: 'Beds', body: 'Two beds.' } }] },
+    { use: [{ name: 'tool_call', input: { name: 'files_send', input: { fileID: shortID } } }] },
+    { say: 'All are asked for.' },
+  );
+
+  const call = await ctx.startCallOn(garden.threadID, garden.agentID);
+
+  ctx.speech.hear('Remind us at eleven, and note the beds.');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(lines).toContainEqual(['assistant', 'All are asked for.']);
+  });
+
+  ctx.summaries.push({ text: 'A reminder was set.' });
+
+  await ctx.desk.act('calls.hang-up', { callID: call.callID });
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done', 'the questions were read');
+
+  const [question] = waiting.value;
+
+  invariant(question?.description.kind === 'drawn', 'the card waits after the call');
+
+  await ctx.desk.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'reject',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await waitFor(() => {
+    expect(ctx.readLastRequest()).toContain('declined your proposal');
+  });
+
+  const waits = await ctx.nixie.you.act('threads.list-waits', {});
+
+  const thread = await ctx.desk.act('conversation.read-thread', {
+    threadID: field.id('conversation.thread').parse(garden.threadID),
+  });
+
+  const original = await ctx.desk.act('conversation.read-thread', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
+
+  invariant(waits.kind === 'done', 'the waits were read');
+  invariant(thread.kind === 'done' && original.kind === 'done', 'the threads were read');
+
+  expect({
+    waits: waits.value,
+    sentFromCall: thread.value.messages.filter(
+      (message) => message.author.kind !== 'user' && message.fileIDs?.includes(fileID),
+    ).length,
+    reports: thread.value.messages.flatMap((message) =>
+      message.about === undefined ? [] : [[message.author, message.about]],
+    ),
+    original: original.value.messages,
+    originalInbox: await ctx.readLines(CONVERSATION_THREAD_ID),
+  }).toStrictEqual({
+    waits: [expect.objectContaining({ threadID: garden.threadID, agentID: garden.agentID })],
+    sentFromCall: 1,
+    reports: [
+      [
+        { kind: 'feature', feature: 'calls' },
+        { type: 'calls.call', id: call.callID },
+      ],
+    ],
+    original: [],
+    originalInbox: [],
+  });
 });

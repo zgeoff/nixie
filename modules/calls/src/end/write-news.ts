@@ -2,16 +2,18 @@ import type { WriteTx } from '@heynixie/kernel';
 import { CALL_SUBJECT_TYPE } from '../constants.ts';
 import type { ShownNews } from '../messages/render-news.ts';
 import { toSubjectID } from '../state/to-subject-id.ts';
-import type { CallParts, CallRow, CallsScope } from '../types.ts';
+import type { CallEnd, CallParts, CallRow, CallsScope } from '../types.ts';
 
-interface News extends Partial<Pick<ShownNews, 'endedBy' | 'hasSummary' | 'reason'>> {
-  readonly what: ShownNews['what'];
+interface News {
+  readonly what: Extract<ShownNews['what'], 'answered' | 'unreached' | 'ended'>;
   readonly to: string;
-  readonly wake: boolean;
-  readonly minutes?: number;
+
+  // How a ring ended, left out for an answered one.
+  readonly endedBy?: CallEnd;
 }
 
-// Tells a thread once what became of a call. One that has ended hears nothing.
+// Tells the inbox that rang once what became of its ring, and wakes it. One that has ended hears
+// nothing.
 export async function writeNews(
   tx: WriteTx<CallsScope>,
   parts: Pick<CallParts, 'options' | 'messages'>,
@@ -28,11 +30,13 @@ export async function writeNews(
       threadID: toSubjectID(call.thread_id, 'threads.thread'),
       ownerName: `${name.charAt(0).toUpperCase()}${name.slice(1)}`,
       endedBy: news.endedBy ?? null,
-      minutes: news.minutes ?? 0,
-      hasSummary: news.hasSummary ?? false,
-      reason: news.reason ?? null,
+
+      // A ring that ends was never live, so no minute was charged and nothing is summed up.
+      minutes: 0,
+      hasSummary: false,
+      reason: null,
     },
 
-    wake: news.wake,
+    wake: true,
   });
 }

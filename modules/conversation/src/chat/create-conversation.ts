@@ -286,12 +286,21 @@ export function createConversation(options: CreateConversationOptions) {
     return isOpen ? chat.readRecord(wired, CONVERSATION_THREAD_ID, query) : [];
   };
 
-  const readRecentChat = async (wired: WiredRead, limit: number, agentID: string | null) => {
+  const readRecentChat = async (
+    wired: WiredRead,
+    query: Parameters<NonNullable<typeof ordinary>['readRecentChat']>[1],
+  ) => {
     if (ordinary !== undefined) {
-      return ordinary.readRecentChat(wired, limit, agentID);
+      return ordinary.readRecentChat(wired, query);
     }
 
-    const messages = await readMessages(wired, { isNewest: true, limit });
+    const threadID = query.threadID;
+    const limit = query.limit;
+    const isOpen = (await kit.uses.messages.readThread(wired, threadID)) !== null;
+
+    const messages = isOpen
+      ? await chat.readRecord(wired, threadID, { isNewest: true, limit })
+      : [];
 
     return messages.flatMap<{ readonly who: 'user' | 'assistant'; readonly text: string }>(
       (message) => {
@@ -309,7 +318,7 @@ export function createConversation(options: CreateConversationOptions) {
 
         if (
           message.from.kind === 'thread' &&
-          message.from.threadID === CONVERSATION_THREAD_ID &&
+          message.from.threadID === threadID &&
           text.is(message) &&
           message.value !== null
         ) {

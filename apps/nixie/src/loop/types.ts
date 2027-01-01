@@ -21,6 +21,7 @@ import type { createRules } from '@heynixie/rules';
 import type { SandboxHost } from '@heynixie/sandboxes';
 import type { SecretsService } from '@heynixie/secrets';
 import type { CodeWiring } from '../code/build-code-feature.ts';
+import type { ReadCallParent } from '../types.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 
 type Ordinary = NonNullable<ReturnType<typeof createConversation>['ordinary']>;
@@ -48,6 +49,8 @@ export interface NixieReach {
 }
 
 export interface NixieAssistantNeeds {
+  readonly readCallParent: ReadCallParent;
+
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<

@@ -9,5 +9,5 @@ export const CALL_FIELDS = {
 
   // A random ID that a tab keeps in memory.
   tabID: z.string().min(8).max(100),
-  openedCall: z.object({ callID, threadID: z.string() }),
+  openedCall: z.object({ callID, threadID: z.string(), parentThreadID: z.string() }),
 } as const;

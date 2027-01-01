@@ -4,12 +4,12 @@ import { allowAll } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
-import { text, threads } from '@heynixie/threads';
+import { findAskingThread, text, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createCalls } from '../create-calls.ts';
 import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
-import type { ChatLine } from '../types.ts';
+import type { CallParent, CallsOptions, ChatLine } from '../types.ts';
 import { buildTestGarden } from './build-test-garden.ts';
 import { createScriptedSpeech } from './create-scripted-speech.ts';
 import { createTestPaid } from './create-test-paid.ts';
@@ -35,7 +35,12 @@ interface World {
 
   // How many browsers have notifications on.
   ringable: number;
-  callAgent: SubjectRef | null;
+
+  // The agent that a new call rings.
+  agentID: string;
+
+  // Why no call can belong to what is asked for, or null when one can.
+  parentRefusal: Exclude<CallParent, { readonly kind: 'found' }> | null;
   quietEndMs: number | null;
   chat: readonly ChatLine[];
   addedInstructions: string | null;
@@ -55,12 +60,15 @@ export async function startCallsHost() {
 
   const logged: string[] = [];
   const ends: string[] = [];
+  const reports: Parameters<CallsOptions['postReport']>[1][] = [];
+  const openings: Parameters<CallsOptions['readOpening']>[1][] = [];
 
   const world: World = {
     failsAtEnd: false,
     deniesSpeech: false,
     ringable: 1,
-    callAgent: null,
+    agentID: 'gardener',
+    parentRefusal: null,
     quietEndMs: null,
     chat: [],
     addedInstructions: null,
@@ -79,8 +87,37 @@ export async function startCallsHost() {
       log: (name) => {
         logged.push(name);
       },
-      conversationThreadID: CONVERSATION,
-      readAgentSubject: () => Promise.resolve(world.callAgent),
+      threadSubjectType: 'garden.thread',
+      agentSubjectType: 'garden.agent',
+
+      // Each garden thread is its own agent's inbox.
+      resolveCallParent: (_wired, ask) => {
+        const threadID =
+          ask.startedBy === 'you' ? ask.threadID : findAskingThread(ask.action.cause);
+
+        if (world.parentRefusal !== null || threadID === null) {
+          return Promise.resolve(world.parentRefusal ?? { kind: 'no-thread' });
+        }
+
+        return Promise.resolve({
+          kind: 'found',
+          threadID,
+          agentID: world.agentID,
+          agentInboxID: threadID,
+        });
+      },
+      linkThread: (threadID) => (threadID === CONVERSATION ? '/' : `/threads/${threadID}`),
+      postReport: async (wired, report) => {
+        reports.push(report);
+
+        await garden.messages.deliver(wired, report.threadID, 'text', {
+          key: report.key,
+          value: { text: report.text },
+
+          wake: report.wakeInboxIDs.includes(report.threadID),
+        });
+      },
+      readShortID: () => Promise.resolve(null),
       ownerName: 'robin',
       isOwner: (actor) => actor.id === 'owner',
       openTools: openTestTools,
@@ -94,8 +131,14 @@ export async function startCallsHost() {
         return Promise.resolve(words);
       },
       renderInstructions: () => Promise.resolve('Talk like a gardener.'),
-      readOpening: () =>
-        Promise.resolve({ addedInstructions: world.addedInstructions, chat: world.chat }),
+      readOpening: (_wired, query) => {
+        openings.push(query);
+
+        return Promise.resolve({
+          addedInstructions: world.addedInstructions,
+          chat: world.chat,
+        });
+      },
       pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
       isSessionOpen: (_wired, sessionID) => Promise.resolve(!world.lockedSessions.has(sessionID)),
       countRingable: () => Promise.resolve(world.ringable),
@@ -266,8 +309,8 @@ export async function startCallsHost() {
     return session;
   };
 
-  const start = async (tabID = 'tab-one-1') => {
-    const call = await act('calls.start', { tabID });
+  const start = async (tabID = 'tab-one-1', threadID = CONVERSATION) => {
+    const call = await act('calls.start', { tabID, threadID });
 
     return openedCall.parse(call).callID;
   };
@@ -295,6 +338,10 @@ export async function startCallsHost() {
 
     // Each call that others heard the end of, in order.
     ends,
+
+    // Each entry that calls posted to a thread, and each opening that a call read.
+    reports,
+    openings,
 
     // The name of each line that calls wrote to the log.
     logged,

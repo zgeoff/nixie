@@ -19,6 +19,8 @@ const input = z.strictObject({
 const runningCall = z.object({
   callID: CALL_FIELDS.callID,
   threadID: z.string(),
+  parentThreadID: z.string(),
+  agentID: z.string().nullable(),
   state: z.enum(['ringing', 'connecting', 'live']),
 
   // Whether a tab of the browser that asks carries it. False without a browser.
@@ -30,6 +32,10 @@ const runningCall = z.object({
 });
 
 const askedCall = z.object({
+  // Where the words of the call are.
+  threadID: z.string(),
+  parentThreadID: z.string(),
+  agentID: z.string().nullable(),
   state: z.enum(['ringing', 'connecting', 'live', 'ended']),
   endedBy: z.enum(CALL_ENDS).nullable(),
 
@@ -85,6 +91,9 @@ export function buildRead(
           asked === null
             ? null
             : {
+                threadID: asked.thread_id,
+                parentThreadID: asked.parent_thread_id,
+                agentID: asked.agent_id,
                 state: asked.state,
                 endedBy: asked.ended_by,
                 isHere: isCarriedBy(asked, sessionID),
@@ -99,6 +108,8 @@ function toRunningCall(call: CallRow, sessionID: string | null): z.infer<typeof 
   return {
     callID: toSubjectID(call.call_id, CALL_SUBJECT_TYPE),
     threadID: call.thread_id,
+    parentThreadID: call.parent_thread_id,
+    agentID: call.agent_id,
     state: call.state === 'ended' ? 'live' : call.state,
     isHere: isCarriedBy(call, sessionID),
     startedAtMs: call.live_at_ms,

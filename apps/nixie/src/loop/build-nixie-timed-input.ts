@@ -1,4 +1,3 @@
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { OrdinaryOptions, createOrdinaryThreads } from '@heynixie/conversation';
 import type { TriggerTargets } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
@@ -23,11 +22,6 @@ export function buildNixieTimedInput(
   };
 
   return {
-    triggerTargets: buildNixieTriggerTargets(
-      options.userID,
-      readOrdinary,
-      needs,
-      CONVERSATION_THREAD_ID,
-    ),
+    triggerTargets: buildNixieTriggerTargets(options.userID, readOrdinary, needs),
   };
 }

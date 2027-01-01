@@ -37,6 +37,8 @@ import type {
   RecordPlaceQuery,
 } from './types.ts';
 import { wireTimedDeliveries } from './wire-timed-deliveries.ts';
+import { writeFeatureMessage } from './write-feature-message.ts';
+import type { FeaturePost } from './write-feature-message.ts';
 import { writeMessage } from './write-message.ts';
 import { writePostInterruptions } from './write-post-interruptions.ts';
 import { writeThreadOpened } from './write-thread-opened.ts';
@@ -83,6 +85,14 @@ interface ThreadMessageQuery {
 interface AgentDestination {
   readonly threadID: string;
   readonly agentID: string;
+}
+
+interface RecentChatQuery {
+  readonly threadID: string;
+  readonly limit: number;
+
+  // The agent that reads, whose own replies read as the assistant's.
+  readonly agentID: string | null;
 }
 
 interface ScheduledOpening {
@@ -457,6 +467,9 @@ export function createOrdinaryThreads(deps: Dependencies) {
 
       return { kind: 'forgotten' } as const;
     }),
+    postFeatureMessage: kit.port((tx, post: FeaturePost) =>
+      writeFeatureMessage(tx, post, deliver, options.readAgentName),
+    ),
     writeScheduledOpening: kit.port((tx, input: ScheduledOpening) =>
       writeOpening(tx, {
         ...input,
@@ -539,15 +552,15 @@ export function createOrdinaryThreads(deps: Dependencies) {
       return written.receipt;
     }),
     writePost,
-    readRecentChat: kit.readPort(async (tx, limit: number, agentID: string | null) => {
+    readRecentChat: kit.readPort(async (tx, query: RecentChatQuery) => {
       const messages = await readHistoryPage(tx, {
-        threadID: CONVERSATION_THREAD_ID,
+        threadID: query.threadID,
         isNewest: true,
         isChatOnly: true,
-        limit,
+        limit: query.limit,
       });
 
-      return messages.flatMap((message) => collectChatLine(message, agentID));
+      return messages.flatMap((message) => collectChatLine(message, query.agentID));
     }),
   };
 }

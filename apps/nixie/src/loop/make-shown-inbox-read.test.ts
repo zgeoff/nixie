@@ -19,11 +19,21 @@ async function setupTest() {
     model: null,
   };
 
-  const readShownInbox = makeShownInboxRead((_wired, inboxID) => {
-    const found = inboxID === participant.inboxID ? participant : null;
+  const readShownInbox = makeShownInboxRead(
+    (_wired, inboxID) => {
+      const found = inboxID === participant.inboxID ? participant : null;
 
-    return Promise.resolve(found);
-  });
+      return Promise.resolve(found);
+    },
+    (_wired, threadID) => {
+      const found =
+        threadID === 'calls/evening'
+          ? { threadID: participant.threadID, agentInboxID: participant.inboxID }
+          : null;
+
+      return Promise.resolve(found);
+    },
+  );
 
   return {
     readShownInbox: (cause: readonly SubjectRef[]) =>
@@ -49,7 +59,7 @@ test.each([
   {
     from: 'a call',
     cause: [{ type: 'threads.thread', id: 'calls/evening' }],
-    shown: CONVERSATION_THREAD_ID,
+    shown: 'inbox-greenhouse',
   },
   { from: 'the user', cause: [], shown: CONVERSATION_THREAD_ID },
 ])('it shows what $from sends in $shown', async (row) => {

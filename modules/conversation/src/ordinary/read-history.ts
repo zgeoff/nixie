@@ -336,9 +336,12 @@ function toLegacyMessage(
     words = { ...typed.data, text, ...(files === undefined ? {} : { fileIDs: files }) };
   }
 
+  const about = value === null ? undefined : findMessageType(entry)?.pickAbout?.(value);
+
   return {
     threadID: query.threadID,
     messageID: entry.id,
+    ...(about === undefined ? {} : { about: { type: about.type, id: about.id } }),
     ...(entry.type === 'reminders.due' ? { visibility: 'transcript' as const } : {}),
     atMs: entry.atMs,
     seq: entry.seq,

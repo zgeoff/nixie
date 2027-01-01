@@ -35,6 +35,9 @@ export function createInboxMessageTypes(
 
   const dueWords = schemas.messageWords.extend({ text: field.modelText() });
 
+  // A feature's report can repeat what a model or anyone near a microphone said.
+  const featureWords = schemas.messageWords.extend({ text: field.outsideText() });
+
   const userOptions = {
     value: userWords,
     hasWords: true,
@@ -86,6 +89,11 @@ export function createInboxMessageTypes(
     'inbox-trigger': threads.messages.type({
       ...dueOptions,
       pickShownAs: () => 'trigger',
+    }),
+    'inbox-feature': threads.messages.type({
+      value: featureWords,
+      hasWords: true,
+      readValue: userOptions.readValue,
     }),
     'inbox-imported-brief': threads.messages.type({
       ...dueOptions,

@@ -88,6 +88,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       isUser: (actorID): boolean => actorID === actors.owner.id || actorID === actors.host.id,
       readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
       listColumn: reach.forKind,
+      readCallParent: needs.readCallParent,
     },
   );
 
@@ -245,6 +246,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       running.readThreadModel(wired, threadID),
     readTranscript: (wired, action): Promise<{ readonly openedSeq: number } | null> =>
       running.readTranscript(wired, action),
+    readCallParent: needs.readCallParent,
     readOrdinaryOwnNotes: async (wired, threadID) =>
       (await inboxes.readParticipation(wired, threadID)) !== null,
   });
@@ -263,7 +265,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const coding = buildCodeFeature({
     runner: parts.code,
-    readShownInboxID: makeShownInboxRead(inboxes.readParticipation),
+    readShownInboxID: makeShownInboxRead(inboxes.readParticipation, needs.readCallParent),
     clock: parts.clock,
     onFailure: needs.onCodeFailure,
     notes: { subjectType: 'notebook.note', read: keeping.readText },

@@ -61,6 +61,7 @@ export function buildTestGarden() {
   const kit = defineFeature<object>()({
     name: 'garden',
     subjects: {
+      agent: { shortIDPrefix: 'gag', forget: 'plain' },
       bed: { shortIDPrefix: 'bed', forget: 'plain' },
       session: { shortIDPrefix: 'gse', forget: 'plain' },
     },

@@ -62,11 +62,15 @@ export function buildAnswer(
         });
 
         if (call.rung_by !== null) {
-          await writeNews(tx, parts, call, { what: 'answered', to: call.rung_by, wake: true });
+          await writeNews(tx, parts, call, { what: 'answered', to: call.rung_by });
         }
       }
 
-      return done({ callID: given.callID, threadID: call.thread_id });
+      return done({
+        callID: given.callID,
+        threadID: call.thread_id,
+        parentThreadID: call.parent_thread_id,
+      });
     },
   };
 }

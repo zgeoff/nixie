@@ -1,4 +1,3 @@
-import { isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { createConversation } from '@heynixie/conversation';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
@@ -10,6 +9,7 @@ import { findAskingThread } from '@heynixie/threads';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import type { NixieMemorySettings } from '../start/types.ts';
+import type { ReadCallParent } from '../types.ts';
 import { isFromUser } from './is-from-user.ts';
 import { probeOwnTurn } from './probe-own-turn.ts';
 import type { OwnTurnReads } from './probe-own-turn.ts';
@@ -35,6 +35,8 @@ export interface NixieMemoryNeeds
   readonly countLinksTo: CountLinksTo;
   readonly readMomentsOf: ReadMomentsOf;
   readonly settings: NixieMemorySettings;
+
+  readonly readCallParent: ReadCallParent;
 
   // Whether this inbox belongs to an ordinary thread.
   readonly readOrdinaryOwnNotes: (wired: WiredRead, threadID: string) => Promise<boolean>;
@@ -113,10 +115,14 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
         .otherwise(() => Promise.resolve(false)),
     probeOwnTurn: (wired, action) => probeOwnTurn(needs, wired, action),
 
-    readOwnNotesGrant: (wired, threadID) =>
-      threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
-        ? Promise.resolve(true)
-        : needs.readOrdinaryOwnNotes(wired, threadID),
+    // A call has its own notes by the rule for the inbox of its agent.
+    readOwnNotesGrant: async (wired, threadID) => {
+      const call = await needs.readCallParent(wired, threadID);
+
+      const inboxID = call?.agentInboxID ?? threadID;
+
+      return inboxID === CONVERSATION_THREAD_ID ? true : needs.readOrdinaryOwnNotes(wired, inboxID);
+    },
   });
 }
 

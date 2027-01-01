@@ -1,5 +1,4 @@
 import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
-import { isCallThreadID } from '@heynixie/calls';
 import type { createOrdinaryThreads } from '@heynixie/conversation';
 import { isUseAllowed } from '@heynixie/kernel';
 import type { SubjectRef, WiredRead } from '@heynixie/kernel';
@@ -7,6 +6,7 @@ import type { AskedTarget, ResolvedTarget, TriggerTargets } from '@heynixie/thre
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { readInboxWorker } from '../agents/read-inbox-worker.ts';
 import { CONVERSATION_FEATURE } from '../start/constants.ts';
+import type { ReadCallParent } from '../types.ts';
 
 export interface TriggerNeeds {
   readonly ownerName: string;
@@ -18,6 +18,7 @@ export interface TriggerNeeds {
 
   // The operations in a kind's column of the capabilities table.
   readonly listColumn: (kind: string) => readonly string[];
+  readonly readCallParent: ReadCallParent;
 }
 
 type Ordinary = ReturnType<typeof createOrdinaryThreads>;
@@ -26,9 +27,8 @@ export function buildNixieTriggerTargets(
   userID: string,
   readOrdinary: () => Ordinary,
   needs: TriggerNeeds,
-  mainThreadID: string,
 ): TriggerTargets {
-  const parts = { readOrdinary, needs, mainThreadID };
+  const parts = { readOrdinary, needs };
 
   return {
     threadSubjectType: 'conversation.thread',
@@ -89,7 +89,6 @@ export function buildNixieTriggerTargets(
 interface Parts {
   readonly readOrdinary: () => Ordinary;
   readonly needs: TriggerNeeds;
-  readonly mainThreadID: string;
 }
 
 async function resolveTarget(
@@ -99,12 +98,21 @@ async function resolveTarget(
 ): Promise<ResolvedTarget> {
   const place = await readCallerPlace(wired, parts, asked);
 
+  // A call that names neither a thread nor an agent wakes the agent on it. To wake everyone, it
+  // names the thread.
+  const isCallsOwn =
+    asked.isForAsker || (asked.threadID === undefined && asked.agentID === undefined);
+
+  if (place?.kind === 'call' && isCallsOwn) {
+    return resolveCallTarget(wired, parts, place);
+  }
+
   if (asked.isForAsker) {
-    return resolveAskerTarget(wired, parts, asked, place);
+    return resolveAskerTarget(asked, place);
   }
 
   const threadID =
-    asked.threadID ?? (place?.kind === 'call' ? parts.mainThreadID : place?.participant.threadID);
+    asked.threadID ?? (place?.kind === 'call' ? place.threadID : place?.participant.threadID);
 
   if (threadID === undefined) {
     return asked.callerID === null || asked.agentID !== undefined
@@ -166,58 +174,62 @@ async function readCallerPlace(wired: WiredRead, parts: Parts, asked: AskedTarge
     if (participant !== null) {
       return { kind: 'participant', participant } as const;
     }
+
+    const call = await parts.needs.readCallParent(wired, inboxID);
+
+    if (call !== null) {
+      return { kind: 'call', ...call } as const;
+    }
   }
 
-  return inboxIDs.some((inboxID) => isCallThreadID(inboxID)) ? ({ kind: 'call' } as const) : null;
+  return null;
 }
 
 function isThreadSubject(subject: SubjectRef): boolean {
   return subject.type === 'threads.thread';
 }
 
-async function resolveAskerTarget(
+// The agent on the call, while it still takes part in the thread of the call, and the thread
+// otherwise.
+async function resolveCallTarget(
   wired: WiredRead,
   parts: Parts,
-  asked: AskedTarget,
-  place: Awaited<ReturnType<typeof readCallerPlace>>,
+  call: Awaited<ReturnType<ReadCallParent>> & object,
 ): Promise<ResolvedTarget> {
-  if (place?.kind === 'participant') {
-    const participant = place.participant;
-
-    return {
-      kind: 'found',
-      target: {
-        kind: 'agent',
-        threadID: participant.threadID,
-        agentID: participant.agentID,
-        inboxID: participant.inboxID,
-      },
-    };
-  }
-
-  if (place === null) {
-    return { kind: 'found', target: { kind: 'inbox', inboxID: asked.callerID ?? '' } };
-  }
-
-  const actor = await parts.needs.readRegistry().readByActor(wired, asked.actorID);
-  const present = await readPresentAgents(wired, parts, parts.mainThreadID);
-
-  const agent =
-    actor.kind === 'missing'
-      ? undefined
-      : present.find((one) => one.agentID === actor.identity.agentID);
+  const participant = await parts.readOrdinary().readParticipation(wired, call.agentInboxID);
 
   return {
     kind: 'found',
     target:
-      agent === undefined
-        ? { kind: 'thread', threadID: parts.mainThreadID }
+      participant === null
+        ? { kind: 'thread', threadID: call.threadID }
         : {
             kind: 'agent',
-            threadID: parts.mainThreadID,
-            agentID: agent.agentID,
-            inboxID: agent.inboxID,
+            threadID: participant.threadID,
+            agentID: participant.agentID,
+            inboxID: participant.inboxID,
           },
+  };
+}
+
+function resolveAskerTarget(
+  asked: AskedTarget,
+  place: Awaited<ReturnType<typeof readCallerPlace>>,
+): ResolvedTarget {
+  if (place?.kind !== 'participant') {
+    return { kind: 'found', target: { kind: 'inbox', inboxID: asked.callerID ?? '' } };
+  }
+
+  const participant = place.participant;
+
+  return {
+    kind: 'found',
+    target: {
+      kind: 'agent',
+      threadID: participant.threadID,
+      agentID: participant.agentID,
+      inboxID: participant.inboxID,
+    },
   };
 }
 
