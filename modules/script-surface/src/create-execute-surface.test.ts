@@ -484,8 +484,9 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
 
       bindWords();
     },
-    waitForOutcome: () => firstOutcome.promise,
-    waitForMessage: () => firstMessage.promise,
+    waitForOutcome: () => waitFor(() => firstOutcome.promise, { label: 'the first tool result' }),
+    waitForMessage: () =>
+      waitFor(() => firstMessage.promise, { label: 'the first script message' }),
 
     // Holds a script for good as it reaches the moment, as a copy taken then finds it.
     pauseAt: (moment: string): Promise<void> => {
