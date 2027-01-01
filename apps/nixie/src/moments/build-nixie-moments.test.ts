@@ -4,6 +4,7 @@ import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
 import type { OutputOf } from '@heynixie/contract';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
+import { readRecalled } from '@heynixie/memory/test-utils';
 import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -215,17 +216,19 @@ test('it keeps a stretch by the IDs that the model finds in the log, and still r
   const ctx = await setupTest();
   const source = await ctx.postSource();
 
+  const input = {
+    subject: 'owner',
+    text: 'The beans want shade.',
+    gist: 'bean shade',
+    topic: 'garden',
+    sourceIDs: [source],
+  };
+
   await ctx.turn(
     'The beans want shade.',
     {
       name: 'memory_remember',
-      input: {
-        subject: 'owner',
-        text: 'The beans want shade.',
-        gist: 'bean shade',
-        topic: 'garden',
-        sourceIDs: [source],
-      },
+      input,
     },
     'Noted.',
   );
@@ -242,17 +245,27 @@ test('it keeps a stretch by the IDs that the model finds in the log, and still r
   );
 
   const before = await ctx.readOnlyMoment();
+  const recalled = await ctx.you.act('memory.recall', {});
+
+  const [fact] = readRecalled(recalled).items;
 
   ctx.advanceClock(400 * 24 * 60 * 60 * 1000);
 
   const [, toolUse] = before.entries;
 
   invariant(
-    toolUse !== undefined && 'actionID' in toolUse && toolUse.actionID !== null,
-    'a tool use',
+    toolUse !== undefined &&
+      'actionID' in toolUse &&
+      toolUse.actionID !== null &&
+      toolUse.input !== null,
+    'the middle entry keeps the tool call and its input',
   );
 
+  invariant(fact !== undefined, 'the tool created the recalled item');
+
   const actionID = toolUse.actionID;
+  const keptInput: unknown = JSON.parse(toolUse.input);
+  const keptResult = ctx.parseResult(before, 'memory_remember');
 
   await waitFor(async () => {
     const result = await ctx.readResultState(actionID);
@@ -268,6 +281,8 @@ test('it keeps a stretch by the IDs that the model finds in the log, and still r
     { who: 'assistant', text: 'Noted.' },
   ]);
 
+  expect(keptInput).toStrictEqual(input);
+  expect(keptResult).toMatchObject({ itemID: fact.shortID, version: 1 });
   expect(after.entries).toStrictEqual(before.entries);
 });
 

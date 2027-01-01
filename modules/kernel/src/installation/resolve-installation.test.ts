@@ -71,7 +71,7 @@ async function setupTest() {
     closes,
     plantAsOwner,
     brokenOrchard,
-    readRefusal: () => readStoreRefusal(kept, [orchard]),
+    readRefusal: () => readStoreRefusal(kept, { features: [orchard], roles: { owner: 'Owner' } }),
     start,
     startOrThrow,
     create: (roles: Record<string, string>, features: readonly Feature[] = [orchard]) =>
@@ -222,7 +222,15 @@ test('#start refuses a store that lost only its owner actor, rather than minting
   await ctx.create(roles);
   await ctx.seed.lostActor('owner');
 
+  const refusal = await ctx.readRefusal();
   const started = await ctx.start(roles);
+
+  expect(refusal).toStrictEqual({
+    kind: 'refused',
+    reason: 'actors',
+    detail:
+      'the stored actors do not match the installation record. Restore the store from a backup',
+  });
 
   expect(started).toStrictEqual({
     kind: 'refused',
@@ -293,8 +301,13 @@ test.each([
     const refusal = await ctx.readRefusal();
     const started = await ctx.start({ owner: 'Owner' });
 
-    expect({ refusal, started, closes: ctx.closes }).toStrictEqual({
-      refusal: started,
+    expect(refusal).toStrictEqual({
+      kind: 'refused',
+      reason: 'installation',
+      detail: "the installation's record of its actors is damaged; restore the store from a backup",
+    });
+
+    expect({ started, closes: ctx.closes }).toStrictEqual({
       started: {
         kind: 'refused',
         reason: 'installation',
@@ -341,6 +354,10 @@ test('#start opens a store whose lost actor belongs to a role the plan no longer
 
   await first.host.stop({ graceMs: 0 });
   await ctx.seed.lostActor('helper');
+
+  const refusal = await ctx.readRefusal();
+
+  expect(refusal).toBeNull();
 
   const started = await ctx.startOrThrow({ owner: 'Owner' });
 

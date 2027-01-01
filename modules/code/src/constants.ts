@@ -53,7 +53,6 @@ export const CODE_KINDS = {
   ran: 'code.ran',
 
   // a run copied once from an earlier system's history, never run again
-  runImported: 'code.run-imported',
   fileSent: 'code.file-sent',
 } as const;
 

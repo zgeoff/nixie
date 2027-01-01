@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createMemoryLabels } from './create-memory-labels.ts';
 
-test('it goes by the first 80 characters of the text for an item with no gist, and counts an emoji as one', () => {
-  const labels = createMemoryLabels((text) => text);
+test('it keeps the topic and leaves a missing gist empty', () => {
+  const labels = createMemoryLabels();
 
   labels.projection.apply({
     eventID: 'event-1',
@@ -19,7 +19,7 @@ test('it goes by the first 80 characters of the text for an item with no gist, a
     attachments: [],
     data: {
       body: {
-        text: '🌧'.repeat(81),
+        text: 'The pond has overflowed.',
         gist: '',
         topic: 'Home',
         triggers: [],
@@ -30,5 +30,5 @@ test('it goes by the first 80 characters of the text for an item with no gist, a
     },
   });
 
-  expect(labels.find('item-1')).toMatchObject({ gist: '🌧'.repeat(80), topic: 'Home' });
+  expect(labels.find('item-1')).toStrictEqual({ gist: '', topic: 'Home' });
 });

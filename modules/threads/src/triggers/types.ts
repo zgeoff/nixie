@@ -272,7 +272,7 @@ export type Refused = Extract<SetWait, { readonly kind: 'refused' }>;
 
 // Under what a new wait is kept. Each kind of owner has keys of its own.
 export interface OwnedKey {
-  readonly owner: Exclude<WaitOwner, 'waiter'>;
+  readonly owner: WaitOwner;
   readonly feature: string;
   readonly key: string;
 }
@@ -408,17 +408,7 @@ export interface TriggerNote {
   readonly dueAtMs?: number;
 }
 
-interface ImportedTriggerBrief {
-  readonly waitID: string;
-  readonly inboxID: string;
-  readonly briefID: string;
-}
-
 export interface TriggerTargets {
-  readonly readHeldLegacyStarts?: (
-    wired: WiredRead,
-  ) => Promise<readonly { readonly waitID: string; readonly reason: string }[]>;
-  readonly writeImportedBrief?: (wired: WiredTx, input: ImportedTriggerBrief) => Promise<void>;
   readonly threadSubjectType: `${string}.${string}`;
   readonly agentSubjectType: `${string}.${string}`;
 

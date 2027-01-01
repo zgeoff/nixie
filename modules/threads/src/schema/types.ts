@@ -1,7 +1,7 @@
 import type { Generated } from 'kysely';
 import type { Sender, ThreadState, WaitBreak } from '../types.ts';
 
-export type WaitOwner = 'waiter' | 'asker' | 'thread';
+export type WaitOwner = 'asker' | 'thread';
 
 export interface ThreadsTables {
   threads_threads: {
@@ -30,9 +30,6 @@ export interface ThreadsTables {
 
     // JSON: the run's own onlyUses.
     only_uses: string;
-
-    // JSON: how often the run could act, by operation, which nothing reads now.
-    max_actions: string;
 
     // JSON: whose permissions the thread has in place of its own column's, or null for its own.
     followed: string | null;
@@ -120,15 +117,6 @@ export interface ThreadsTables {
   // The actions whose step kept that the answer is still to come.
   threads_awaited: { action_id: string };
 
-  // Each action that an older store counted toward a run's limit, under a digest of its key.
-  threads_counted: {
-    run_type: string;
-    run_id: string;
-    operation: string;
-    key_digest: string;
-    state: 'taken' | 'kept';
-  };
-
   // Each copy the store was restored from, with what was under way in it.
   threads_restored: {
     copy_id: string;
@@ -145,14 +133,12 @@ export interface ThreadsTables {
     wait_id: string;
     event_id: string;
 
-    // Whose key it is: asker for one that the feature offering the trigger set for the thread that
-    // asked it, thread for one a thread set, and waiter for a feature's own, from an older store.
+    // The feature offering the trigger can set it for the asking thread. A thread can set its own.
     owner: WaitOwner;
     feature: string;
     key: string;
 
-    // The one thread that hears it. Null for the trigger of a whole shared thread, which names that
-    // thread in target_id, and for a feature's own wait, which has neither.
+    // The one inbox that hears it. A trigger for a whole shared thread uses target_id.
     thread_id: string | null;
 
     // The shared thread it belongs to, or null where there is none.
@@ -191,7 +177,6 @@ export interface ThreadsTables {
     gone_since_ms: number | null;
     broken: WaitBreak | null;
     is_forgotten: 0 | 1;
-    imported_brief_id?: string | null;
   };
 
   // A digest of each message key a wait heard, since a key may hold words.

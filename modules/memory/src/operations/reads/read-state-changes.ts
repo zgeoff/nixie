@@ -1,8 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { MemoryScope, StateChange } from '../../types.ts';
 
-// Each time an item was retired, restored or ended by its end time, oldest first. An imported change
-// has no row of memory's own. An imported lapse belongs to the system actor.
+// Each time an item was retired, restored or ended by its end time, oldest first.
 export async function readStateChanges(
   tx: ReadTx<MemoryScope>,
   itemID: string,
@@ -29,10 +28,7 @@ export async function readStateChanges(
     .execute();
 
   return rows.map((row) => {
-    const isByEndTime =
-      row.made_by === 'end-time' || (row.made_by === null && row.actor_id.startsWith('system/'));
-
-    const kind = pickKind(row.kind === 'restore', isByEndTime);
+    const kind = pickKind(row.kind === 'restore', row.made_by === 'end-time');
 
     return {
       kind,

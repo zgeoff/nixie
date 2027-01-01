@@ -662,7 +662,7 @@ test('it serves the published copy of a photo after its message is forgotten and
 
   expect(picture).toStrictEqual({
     mediaType: 'image/png',
-    body: photo.bytes,
+    body: Uint8Array.from(photo.bytes),
   });
 });
 

@@ -91,6 +91,7 @@ export async function startOnStore<
   const opened = await openInstalledStore(files, {
     log: parts.log,
     features: listSmallFeatures(options),
+    roles,
   });
 
   if (opened.kind === 'refused') {

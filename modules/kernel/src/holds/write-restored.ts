@@ -1,8 +1,6 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { FORGOTTEN_REASON } from '../act/constants.ts';
 import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
-import { writeSettled } from '../act/write-settled.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { Closing } from '../questions/close-question.ts';
 import { closeQuestion } from '../questions/close-question.ts';
@@ -29,8 +27,6 @@ export async function writeRestored(
   deps: SendsDeps,
   copy: StoreCopy,
 ): Promise<void> {
-  await closeErasedActions(ktx, deps);
-
   const heldAnswers = await ktx.db
     .selectFrom('kernel_held_answers')
     .selectAll()
@@ -83,39 +79,6 @@ export async function writeRestored(
       await closeQuestion(ktx, deps.parts, question, closing);
     }
   }
-
-  await withdrawForgottenQuestions(ktx, deps);
-}
-
-// An earlier release could forget an action while its send was out and leave it unsettled. Replay
-// needs a terminal state, but no readable result or new notice.
-async function closeErasedActions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
-  const unfinished = await ktx.db
-    .selectFrom('kernel_actions')
-    .select('action_id')
-    .where('state', 'in', ['preparing', 'asked', 'sending'])
-    .orderBy('started_seq')
-    .execute();
-
-  for (const row of unfinished) {
-    const actionID = toTagged<ActionID>(row.action_id);
-    const subject = { type: 'kernel.action', id: actionID };
-
-    const erased = await deps.context.log.readIsErased(ktx.tx, subject);
-
-    if (erased) {
-      await writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: FORGOTTEN_REASON }, []);
-
-      await deps.context.log.erase(
-        ktx.tx,
-        { subject },
-        {
-          actorID: deps.context.yourActorID,
-          atMs: ktx.nowMs,
-        },
-      );
-    }
-  }
 }
 
 // Returns whether the restored action was already erased.
@@ -141,6 +104,7 @@ async function writeRestoredSend(
     toTagged<ActionID>(row.action_id),
   );
 
+  // A forget settles the action and erases its words, but an attempt can still be out.
   if (isForgotten) {
     await writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'forget' });
   } else if (row.state === 'working') {
@@ -150,35 +114,4 @@ async function writeRestoredSend(
   }
 
   return isForgotten;
-}
-
-// A store from an earlier release can hold an open question whose action or card was erased.
-async function withdrawForgottenQuestions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
-  const open = await ktx.db
-    .selectFrom('kernel_questions')
-    .selectAll()
-    .where('state', '=', 'open')
-    .orderBy('raised_at_ms')
-    .orderBy('question_id')
-    .execute();
-
-  for (const question of open) {
-    const subject = { type: 'kernel.action', id: question.action_id };
-
-    const card = await deps.context.log.readPayload(ktx.tx, question.raised_event_id);
-
-    const isForgotten = await readIsActionForgotten(
-      deps.context.log,
-      ktx,
-      toTagged<ActionID>(question.action_id),
-    );
-
-    if (isForgotten || card.kind === 'erased') {
-      await closeQuestion(ktx, deps.parts, question, {
-        kind: 'withdrawn',
-        by: { kind: 'forget', subject },
-        actionAlreadyErased: await deps.context.log.readIsErased(ktx.tx, subject),
-      });
-    }
-  }
 }

@@ -101,6 +101,7 @@ async function readForgotten(
     .select(['item.item_id', 'item.short_id'])
     .where('change.seq', '>', toldSeq)
     .where('item.is_forgotten', '=', 1)
+    .where((eb) => eb.or([eb('change.made_by', '!=', 'end-time'), eb('change.is_news', '=', 1)]))
     .distinct()
     .execute();
 

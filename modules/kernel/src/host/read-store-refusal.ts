@@ -1,7 +1,7 @@
 import { buildLogVersionReader, readKeyRingCheck } from '@heynixie/events';
 import type { KeyRing, ReadTransaction, Store } from '../core-tier/types.ts';
-import { DAMAGED_DETAIL, KEY_REFUSAL } from '../installation/constants.ts';
-import { findStoredIssue } from '../installation/find-stored-issue.ts';
+import { KEY_REFUSAL } from '../installation/constants.ts';
+import { pickActorChanges } from '../installation/pick-actor-changes.ts';
 import { pickInstallationGate } from '../installation/pick-installation-gate.ts';
 import { pickInstallationState } from '../installation/pick-installation-state.ts';
 import { readInstallationFacts } from '../installation/read-installation-facts.ts';
@@ -11,6 +11,13 @@ import { listEventMigrations } from './list-event-migrations.ts';
 import { listOwnedProjections } from './list-owned-projections.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
 import { readLogVersionRefusal } from './read-log-version-refusal.ts';
+
+interface StoreRequirements {
+  readonly features: readonly Feature[];
+  readonly roles: Readonly<Record<string, string>>;
+  readonly keyRing?: KeyRing | undefined;
+  readonly isReplacing?: true;
+}
 
 interface StoreRefusal {
   readonly kind: 'refused';
@@ -27,9 +34,9 @@ const UNREADABLE_STORE = {
 
 export async function readStoreRefusal(
   store: Store,
-  features: readonly Feature[],
-  options: { readonly keyRing?: KeyRing | undefined; readonly isReplacing?: true } = {},
+  options: StoreRequirements,
 ): Promise<StoreRefusal | null> {
+  const features = options.features;
   const schemas = listOwnerSchemas(features);
   const projections = listOwnedProjections(features, buildFeatureOwners(features));
 
@@ -59,7 +66,7 @@ export async function readStoreRefusal(
         return versions.reason === 'newer-store' ? versions : UNREADABLE_STORE;
       }
 
-      const issue = await readInstallationRefusal(tx, options.keyRing);
+      const issue = await readInstallationRefusal(tx, options);
 
       // A confirmed restore can repair a staged or damaged installation in a supported store.
       return options.isReplacing === true ? null : issue;
@@ -76,9 +83,9 @@ export async function readStoreRefusal(
 
 async function readInstallationRefusal(
   tx: ReadTransaction,
-  keyRing: KeyRing | undefined,
+  options: StoreRequirements,
 ): Promise<StoreRefusal | null> {
-  const check = await readKeyRingCheck(tx, keyRing);
+  const check = await readKeyRingCheck(tx, options.keyRing);
 
   if (check.kind === 'mismatched') {
     return KEY_REFUSAL;
@@ -96,7 +103,23 @@ async function readInstallationRefusal(
     return gate;
   }
 
-  const issue = findStoredIssue({ recorded: read.facts.row?.actors ?? [], stored: read.stored });
+  const changes = pickActorChanges({
+    declared: Object.entries(options.roles).map(([role, label]) => ({ role, label })),
+    stored: read.stored,
+    recorded: read.facts.row?.actors ?? [],
+  });
 
-  return issue === null ? null : { ...issue, detail: DAMAGED_DETAIL };
+  if (changes.kind === 'changes') {
+    return null;
+  }
+
+  // The stored role can be private. It needn't have come from the declared roles.
+  return changes.reason === 'actors'
+    ? {
+        kind: 'refused',
+        reason: 'actors',
+        detail:
+          'the stored actors do not match the installation record. Restore the store from a backup',
+      }
+    : changes;
 }

@@ -5,18 +5,8 @@ import { FILES_ISSUE, postInput } from '../chat/schema/post-input.ts';
 
 const userAuthor = z.object({ kind: z.literal('user') });
 const agentAuthor = z.object({ kind: z.literal('agent'), agentID: z.string() });
-
-// Nothing writes a reminder author or its message types any more. They stay so that posts already in
-// a thread still open.
-const reminderAuthor = z.object({ kind: z.literal('reminder'), reminderID: z.string() });
 const featureAuthor = z.object({ kind: z.literal('feature'), feature: z.string() });
-
-const authorSchema = z.discriminatedUnion('kind', [
-  userAuthor,
-  agentAuthor,
-  reminderAuthor,
-  featureAuthor,
-]);
+const authorSchema = z.discriminatedUnion('kind', [userAuthor, agentAuthor, featureAuthor]);
 
 const messageWords = z.object({
   text: z.string(),
@@ -45,13 +35,6 @@ const messageMetadata = z.object({
   sourceInboxID: z.string().nullable(),
   sourceActionID: z.string().nullable(),
 });
-
-const historySource = z.object({
-  eventID: z.string(),
-  field: z.enum(['brief', 'text']),
-});
-
-const storedMetadata = messageMetadata.extend({ historySource: historySource.optional() });
 
 const receiptSchema = z.object({
   threadID: z.string(),
@@ -132,7 +115,6 @@ const modelHistoryMessage = z.union([
     turnID: z.string(),
     text: field.outsideText().nullable(),
   }),
-  modelMessage.extend({ author: reminderAuthor, text: field.modelText().nullable() }),
   modelMessage.extend({ author: featureAuthor, text: field.outsideText().nullable() }),
 ]);
 
@@ -148,8 +130,6 @@ export const schemas = {
   messageWords,
   replyAuthor,
   messageMetadata,
-  historySource,
-  storedMetadata,
   receiptSchema,
   writeRefusal,
   messageInput,

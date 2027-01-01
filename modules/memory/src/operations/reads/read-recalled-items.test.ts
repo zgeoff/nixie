@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { openLocalKeyRing } from '@heynixie/events';
+import { seedHistory, seedStaleProjections } from '@heynixie/events/test-utils';
+import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { toItemID } from '../../items/to-item-id.ts';
 import { readAskedID, readDoneValue } from '../../test-utils/read-done.ts';
 import { readRecalled } from '../../test-utils/read-recalled.ts';
@@ -164,8 +167,80 @@ test('it gives when an item was retired, restored and ended by its end time, bes
     changes: [
       { kind: 'retired', version: 1, atMs: 1_001_000, actorID: 'owner' },
       { kind: 'restored', version: 1, atMs: 1_002_000, actorID: 'owner' },
-      { kind: 'lapsed', version: 1, atMs: 1_030_000, actorID: expect.any(String) },
+      { kind: 'lapsed', version: 1, atMs: 1_030_000, actorID: 'system/memory' },
     ],
+  });
+});
+
+test('it keeps an explicit historical lapse without giving news or guessing from the actor', async () => {
+  const ctx = await setupTest();
+  const ended = await ctx.remember('The shed is reserved.', 1_030_000);
+  const retired = await ctx.remember('The rain barrel needs a lid.');
+
+  const turn = {
+    threadID: 'thread-1',
+    opens: false,
+    text: 'Hello',
+    given: [],
+  };
+
+  const before = await readDoneValue(ctx.assistant.act('memory.context', turn));
+
+  const ids = createTestIDs();
+
+  const writer = {
+    keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
+    ids: { uuid: () => `import-${ids.uuid()}` },
+  };
+
+  await ctx.store.withWriteTransaction((tx) =>
+    seedHistory(tx, writer, [
+      {
+        eventID: 'shed-ended',
+        atMs: 1_060_000,
+        actorID: 'system/clock',
+        kind: 'memory.item-retired',
+        subject: { type: 'memory.item', id: ended.itemID },
+        clear: { versions: { change: 'retire', version: 1 }, memory: { lapse: true } },
+        content: { kind: 'present', payload: {} },
+      },
+      {
+        eventID: 'barrel-retired',
+        atMs: 1_070_000,
+        actorID: 'system/barrel',
+        kind: 'memory.item-retired',
+        subject: { type: 'memory.item', id: retired.itemID },
+        clear: { versions: { change: 'retire', version: 1 } },
+        content: { kind: 'present', payload: {} },
+      },
+    ]),
+  );
+
+  await seedStaleProjections(ctx.store);
+
+  const restarted = await ctx.restart();
+
+  const recalled = await restarted.owner.act('memory.recall', {
+    itemIDs: [ended.itemID, retired.itemID],
+    includeRetired: true,
+    includeHistory: true,
+  });
+
+  const context = await readDoneValue(
+    restarted.assistant.act('memory.context', { ...turn, toldSeq: before.seq }),
+  );
+
+  expect({
+    changes: readRecalled(recalled).items.map((item) => item.stateChanges),
+    news: context.news,
+    seq: context.seq,
+  }).toStrictEqual({
+    changes: [
+      [{ kind: 'lapsed', version: 1, atMs: 1_030_000, actorID: 'system/clock' }],
+      [{ kind: 'retired', version: 1, atMs: 1_070_000, actorID: 'system/barrel' }],
+    ],
+    news: [],
+    seq: before.seq,
   });
 });
 

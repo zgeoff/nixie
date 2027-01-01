@@ -67,6 +67,6 @@ export async function readInspection<Input>(
         ...facts,
         source: 'unavailable',
         body: null,
-        gaps: [...gaps, 'Original opening unavailable'],
+        gaps: [...gaps, 'Original request details unavailable'],
       };
 }

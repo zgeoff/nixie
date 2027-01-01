@@ -3,6 +3,7 @@ import type { StoreFiles } from '@heynixie/store-sqlite';
 import { listNixieFeatures } from '../schema/list-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import { buildStoreOpening } from './build-store-opening.ts';
+import { NIXIE_ROLES } from './constants.ts';
 import { openPublicNetwork, openWiredHost } from './open-nixie-host.ts';
 import type {
   NixieHostDeps,
@@ -35,7 +36,11 @@ export async function startWiredHost(
   deps: NixieStartDeps,
   wiring: Omit<NixieWiring, 'opening'>,
 ): Promise<OpenedHost> {
-  const opened = await openInstalledStore(config, { log: deps.log, features: listNixieFeatures() });
+  const opened = await openInstalledStore(config, {
+    log: deps.log,
+    features: listNixieFeatures(),
+    roles: NIXIE_ROLES,
+  });
 
   return opened.kind === 'refused' ? opened : startHeldHost(opened, config, deps, wiring);
 }

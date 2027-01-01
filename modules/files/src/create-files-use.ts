@@ -1,6 +1,6 @@
 import { serviceUseMark } from '@heynixie/kernel';
 import { attachKey } from './attach-key.ts';
-import type { Attachable, FilesPorts, ReadLegacyOwner } from './attach-key.ts';
+import type { Attachable, FilesPorts } from './attach-key.ts';
 import { FILES_SERVICE } from './constants.ts';
 import type { Files } from './types.ts';
 
@@ -15,7 +15,7 @@ export interface FilesUse extends Attachable {
 }
 
 // The files a feature stages, saves and opens. List the result in the feature's uses.
-export function createFilesUse(readLegacyOwner?: ReadLegacyOwner): Files & FilesUse {
+export function createFilesUse(): Files & FilesUse {
   const installed: { feature: string | null; ports: FilesPorts | null } = {
     feature: null,
     ports: null,
@@ -39,7 +39,6 @@ export function createFilesUse(readLegacyOwner?: ReadLegacyOwner): Files & Files
 
   return {
     service: FILES_SERVICE,
-    readLegacyOwner,
     stage: (file, asker) => readInstalled().ports.stage(file, asker),
     save: writeSavedFile,
     readInfo: (from, fileID) => readInstalled().ports.readInfo(from, fileID),

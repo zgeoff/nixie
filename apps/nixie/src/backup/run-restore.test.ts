@@ -10,6 +10,7 @@ function setupTest() {
     restore: (restored: RestoredBackup) =>
       runRestore({
         features: [],
+        roles: { owner: 'Owner' },
         from: '/backups/saved',
         dataPath: '/data/nixie.db',
         filesDir: null,

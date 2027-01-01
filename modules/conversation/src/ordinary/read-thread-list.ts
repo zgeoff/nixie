@@ -14,7 +14,7 @@ interface ThreadListQuery {
 export async function readThreadList(
   tx: ReadTx<ChatScope>,
   input: ThreadListQuery,
-  options: Pick<OrdinaryOptions, 'scrubText' | 'readImportedWords'>,
+  options: Pick<OrdinaryOptions, 'scrubText'>,
   readHistory: (tx: ReadTx<ChatScope>, query: HistoryQuery) => Promise<OrdinaryMessage[]>,
 ) {
   let before = input.cursor === undefined ? Number.MAX_SAFE_INTEGER : Number(input.cursor);

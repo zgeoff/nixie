@@ -10,13 +10,20 @@ import { COPY_MARK_TABLE } from './constants.ts';
 export async function readMarkRow(
   db: Kysely<unknown>,
   schema: 'main' | 'apart',
-): Promise<CopyMark | null> {
+): Promise<(CopyMark & { readonly apartRows: number }) | null> {
   const table = sql.id(schema, COPY_MARK_TABLE);
 
-  const marks = await sql`select copy_id, taken_at_ms from ${table}`.execute(db);
+  const marks = await sql`select * from ${table} limit 2`.execute(db);
+
+  if (marks.rows.length !== 1) {
+    return null;
+  }
 
   const copyID = readRowString(marks.rows[0], 'copy_id');
   const takenAtMs = readRowNumber(marks.rows[0], 'taken_at_ms');
+  const apartRows = readRowNumber(marks.rows[0], 'apart_rows');
 
-  return copyID === undefined || takenAtMs === undefined ? null : { copyID, takenAtMs };
+  return copyID === undefined || takenAtMs === undefined || apartRows === undefined
+    ? null
+    : { copyID, takenAtMs, apartRows };
 }

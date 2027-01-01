@@ -11,7 +11,7 @@ import { dropRepeatedNotices } from './drop-repeated-notices.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readParticipation } from './read-participation.ts';
 import { schemas } from './schemas.ts';
-import type { OrdinaryMessage, Participant, ReadImportedWords } from './types.ts';
+import type { OrdinaryMessage, Participant } from './types.ts';
 
 export const HISTORY_LIMIT = 50;
 
@@ -29,7 +29,6 @@ export interface HistoryQuery {
 interface HistoryReads {
   readonly readRecord: (inboxID: string, query: RecordQuery) => Promise<readonly RecordedMessage[]>;
   readonly wordForUser: CreateConversationOptions['wordForUser'];
-  readonly readImportedWords?: ReadImportedWords | undefined;
 }
 
 export async function readHistory(
@@ -44,7 +43,7 @@ export async function readHistory(
   }
 
   const [canonical, memberships] = await Promise.all([
-    readCanonicalHistory(tx, query, limit, reads.readImportedWords),
+    readCanonicalHistory(tx, query, limit),
     tx.db
       .selectFrom('conversation_participants')
       .select(['inbox_id', 'agent_id'])
@@ -81,12 +80,7 @@ export async function readHistory(
   return query.isNewest === true ? ordered.slice(-limit) : ordered.slice(0, limit);
 }
 
-async function readCanonicalHistory(
-  tx: ReadTx<ChatScope>,
-  query: HistoryQuery,
-  limit: number,
-  readImportedWords?: ReadImportedWords,
-) {
+async function readCanonicalHistory(tx: ReadTx<ChatScope>, query: HistoryQuery, limit: number) {
   const direction = query.isNewest === true ? 'desc' : 'asc';
 
   let select = tx.db
@@ -119,7 +113,7 @@ async function readCanonicalHistory(
   if (query.isChatOnly !== true) {
     const rows = await select.execute();
 
-    return readCanonical(tx, rows, readImportedWords);
+    return readCanonical(tx, rows);
   }
 
   select = select
@@ -135,7 +129,7 @@ async function readCanonicalHistory(
 
     const last = rows.at(-1);
 
-    const messages = await readCanonical(tx, rows, readImportedWords);
+    const messages = await readCanonical(tx, rows);
 
     visible.push(...messages.filter((message) => message.words !== null));
 
@@ -342,7 +336,6 @@ function toLegacyMessage(
     threadID: query.threadID,
     messageID: entry.id,
     ...(about === undefined ? {} : { about: { type: about.type, id: about.id } }),
-    ...(entry.type === 'reminders.due' ? { visibility: 'transcript' as const } : {}),
     atMs: entry.atMs,
     seq: entry.seq,
     author,

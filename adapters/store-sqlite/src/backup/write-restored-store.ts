@@ -169,7 +169,7 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
     .with(
       'no-mark',
       () =>
-        `The data and keys don't have matching backup IDs. Use both files from the same backup. The store at ${request.dataPath} stays as it was`,
+        `The data and keys lack complete, matching backup records. Use both files from one supported backup. The store at ${request.dataPath} stays as it was`,
     )
     .with(
       'apart-incomplete',
@@ -196,7 +196,11 @@ function readJoinedStore(
   }
 
   return readStoreFile(storePath, async (store) => {
-    const refusal = await readStoreRefusal(store, request.features, { keyRing: root?.keyRing });
+    const refusal = await readStoreRefusal(store, {
+      features: request.features,
+      roles: request.roles,
+      keyRing: root?.keyRing,
+    });
 
     if (refusal?.reason === 'key') {
       return {

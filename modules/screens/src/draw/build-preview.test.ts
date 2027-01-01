@@ -469,7 +469,14 @@ test.each([
 
     const subject = { type: 'screens.widget', id: widget.widgetID };
 
-    const preview = await ctx.writeOldPreview(subject);
+    const drawn = await ctx.conversation.run('screens.preview-widget', {
+      widgetID: widget.widgetID,
+    });
+
+    const preview = {
+      type: 'files.file',
+      id: z.object({ picture: z.string() }).parse(drawn).picture,
+    };
 
     await ctx.restart();
     await ctx.conversation.run('screens.retire', { instanceID: widget.instanceID });
@@ -479,11 +486,15 @@ test.each([
     const input = { widgetID: widget.widgetID, name: 'Tides', instanceIDs: [widget.instanceID] };
 
     const blocked = await ctx.desk.act('screens.forget-widget', input);
-    const before = await ctx.read((tx) => tx.readSubjectState(subject));
+
+    const before = await ctx.read(async (tx) => ({
+      widget: await tx.readSubjectState(subject),
+      preview: await tx.readSubjectState(preview),
+    }));
 
     expect({ result: blocked.kind, before }).toStrictEqual({
       result: row.result,
-      before: 'present',
+      before: { widget: 'present', preview: 'present' },
     });
 
     await ctx.restart();
@@ -497,40 +508,29 @@ test.each([
 
     expect({ result: removed.kind, after }).toStrictEqual({
       result: 'done',
-      after: { widget: 'erased', preview: 'present' },
+      after: { widget: 'erased', preview: 'erased' },
     });
   },
 );
 
-test('it keeps an older screen preview when its first reference names a covering picture', async () => {
-  const ctx = await setupTest();
-  const picture = await ctx.paint();
-  const preview = await ctx.writeOldPreview({ type: 'files.file', id: picture });
-
-  await ctx.restart();
-  await ctx.forgetFile(picture);
-  await ctx.restart();
-
-  const states = await ctx.read(async (tx) => ({
-    picture: await tx.readSubjectState({ type: 'files.file', id: picture }),
-    preview: await tx.readSubjectState(preview),
-  }));
-
-  expect(states).toStrictEqual({ picture: 'erased', preview: 'present' });
-});
-
-test('it keeps an older screen preview after rebuilding and forgetting its only widget', async () => {
+test('it erases private widget files after replay and keeps the screen preview and original image', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
-  const widget = await ctx.addWidget();
+
+  ctx.reportSize(tab);
+
+  const original = await ctx.paint();
+  const widget = await ctx.addWidget({ manifest: { images: [original] } });
 
   await ctx.fillScreen(tab.screenID, widget.instanceID);
 
-  const preview = await ctx.writeOldPreview({ type: 'screens.widget', id: widget.widgetID });
+  const screenPreview = await ctx.previewScreen(tab.screenID);
   const drawn = await ctx.conversation.run('screens.preview-widget', { widgetID: widget.widgetID });
 
   const widgetPreview = z.object({ picture: z.string() }).parse(drawn).picture;
 
+  await ctx.markIncomplete('files');
+  await ctx.markIncomplete('screens');
   await ctx.restart();
 
   const reopened = await ctx.openTab('ses-desk');
@@ -540,38 +540,28 @@ test('it keeps an older screen preview after rebuilding and forgetting its only 
       .selectFrom('screens_widget_files')
       .select('file_id')
       .where('widget_id', '=', widget.widgetID)
-      .executeTakeFirstOrThrow(),
+      .orderBy('file_id')
+      .execute(),
   );
 
   await ctx.forgetWidget(reopened.screenID, widget);
   await ctx.restart();
 
-  const states = await ctx.read(async (tx) => ({
-    screen: await tx.readSubjectState(preview),
+  const retained = await ctx.read(async (tx) => ({
+    screen: await tx.readSubjectState({ type: 'files.file', id: screenPreview }),
+    original: await tx.readSubjectState({ type: 'files.file', id: original }),
     widget: await tx.readSubjectState({ type: 'files.file', id: widgetPreview }),
-    project: await tx.readSubjectState({ type: 'files.file', id: project.file_id }),
+    project: await Promise.all(
+      project.map((file) => tx.readSubjectState({ type: 'files.file', id: file.file_id })),
+    ),
   }));
 
-  expect(states).toStrictEqual({ screen: 'present', widget: 'erased', project: 'erased' });
-});
-
-test('it keeps a screen preview after forgetting the widget it shows', async () => {
-  const ctx = await setupTest();
-  const tab = await ctx.openTab('ses-desk');
-
-  ctx.reportSize(tab);
-
-  const widget = await ctx.addWidget();
-
-  await ctx.fillScreen(tab.screenID, widget.instanceID);
-
-  const fileID = await ctx.previewScreen(tab.screenID);
-
-  await ctx.forgetWidget(tab.screenID, widget);
-
-  const opened = await ctx.desk.act('files.open', { file: fileID });
-
-  expect(opened).toMatchObject({ kind: 'done' });
+  expect(retained).toStrictEqual({
+    screen: 'present',
+    original: 'present',
+    widget: 'erased',
+    project: ['erased', 'erased'],
+  });
 });
 
 test('it keeps the screen preview after forgetting a widget image’s original', async () => {

@@ -23,7 +23,7 @@ import type {
   WaitDefaults,
   WordRecent,
 } from '../triggers/types.ts';
-import type { AnyMessageType, GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
+import type { GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
 
 export interface ThreadsOptions {
   readonly actorID: string;
@@ -59,7 +59,6 @@ export interface ThreadsOptions {
   readonly isRecordSearchable?: true;
 
   readonly recordLookup?: OrdinaryRecordLookup;
-  readonly recordedMessageTypes?: ReadonlyMap<string, AnyMessageType>;
 
   // Takes every known secret out of a text, for the reads that page or shorten one.
   readonly scrubText?: (text: string) => string;

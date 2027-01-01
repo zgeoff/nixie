@@ -8,6 +8,7 @@ import type { OpenedKeyedStore, StoreFiles } from './types.ts';
 export interface InstalledStoreOptions {
   readonly log: Log;
   readonly features: readonly Feature[];
+  readonly roles: Readonly<Record<string, string>>;
 }
 
 // Checks the data file and the root key, then opens the store and holds its writer lock, so a
@@ -30,6 +31,6 @@ export function openInstalledStore(
 
   return openKeyedStore(files.dataPath, key, {
     log: options.log,
-    installation: { features: options.features, keyRing: key.keyRing },
+    installation: { features: options.features, roles: options.roles, keyRing: key.keyRing },
   });
 }

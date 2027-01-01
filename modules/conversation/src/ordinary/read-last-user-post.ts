@@ -24,7 +24,7 @@ export async function readLastUserPost(tx: ReadTx<ChatScope>): Promise<LastUserP
     return null;
   }
 
-  const metadata = schemas.storedMetadata.parse(JSON.parse(row.metadata));
+  const metadata = schemas.messageMetadata.parse(JSON.parse(row.metadata));
 
   return { seq: row.seq, atMs: row.at_ms, actionID: metadata.sourceActionID };
 }

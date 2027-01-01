@@ -128,13 +128,13 @@ async function readPublishedWords(
   );
 }
 
-type AuthorKind = 'user' | 'agent' | 'reminder' | 'feature';
+type AuthorKind = 'user' | 'agent' | 'feature';
 
 function pickSender(author: AuthorKind): MessageSender {
   return match(author)
     .with('user', (): MessageSender => ({ kind: 'user' }))
     .with('agent', (): MessageSender => ({ kind: 'thread' }))
-    .with('reminder', 'feature', (): MessageSender => ({ kind: 'feature' }))
+    .with('feature', (): MessageSender => ({ kind: 'feature' }))
     .exhaustive();
 }
 

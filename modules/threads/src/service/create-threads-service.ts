@@ -207,7 +207,7 @@ export function createThreadsService(
   const ports: ThreadsPorts = {
     deliver: kit.port((tx, request) => writeDelivery(tx, facts, request)),
     fire: kit.port((tx, request) => writeFiring(tx, triggerDeps, request)),
-    readMayStop: kit.readPort((tx, query) => readMayStop(tx, triggerDeps, options.userID, query)),
+    readMayStop: kit.readPort((tx, query) => readMayStop(tx, triggerDeps, query)),
     setAskerWait: kit.port((tx, feature, action, wait) =>
       writeAskerWaitSet(tx, triggerDeps, { feature, action, wait }),
     ),
@@ -333,11 +333,7 @@ export function createThreadsService(
     }),
     access: 'feature-code',
     check: (uses) => {
-      known.types = new Map([
-        ...(options.recordedMessageTypes ?? []),
-        ...collectMessageTypes(uses),
-      ]);
-
+      known.types = collectMessageTypes(uses);
       known.fileTypes = collectFileTypes(known.types);
 
       const ungivenTypes = options.giveFiles === undefined ? [...known.fileTypes.keys()] : null;
@@ -373,7 +369,6 @@ export function createThreadsService(
           binding: runner.getBinding(),
           options: runner.options,
           types: known.types,
-          wakeLimit: options.wakeLimit,
           ...stepPorts,
           operationsFor: options.operationsFor,
           isTrigger,

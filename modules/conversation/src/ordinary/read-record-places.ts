@@ -9,7 +9,7 @@ import type { OrdinaryOptions, RecordPlaceQuery } from './types.ts';
 export async function readRecordPlaces(
   tx: ReadTx<ChatScope>,
   query: RecordPlaceQuery,
-  options: Pick<OrdinaryOptions, 'scrubText' | 'readImportedWords'>,
+  options: Pick<OrdinaryOptions, 'scrubText'>,
 ): ReturnType<OrdinaryRecordLookup['readPlaces']> {
   let select = tx.db.selectFrom('conversation_threads').select('thread_id');
 
@@ -74,28 +74,14 @@ export async function readRecordPlaces(
 
   const rows = await messages.orderBy('seq', 'asc').execute();
 
-  const byInbox = new Map(
-    memberships.map((membership) => [membership.inbox_id, membership.thread_id]),
-  );
-
   const named = rows
     .filter((row) => selected.has(row.thread_id))
-    .map((row) => {
-      const { historySource, ...metadata } = schemas.storedMetadata.parse(JSON.parse(row.metadata));
-
-      const origin =
-        historySource === undefined || metadata.originThreadID === null
-          ? metadata.originThreadID
-          : (byInbox.get(metadata.originThreadID) ?? null);
-
-      return { row, metadata: { ...metadata, originThreadID: origin } };
-    });
+    .map((row) => ({ row, metadata: schemas.messageMetadata.parse(JSON.parse(row.metadata)) }));
 
   const failures = query.includesFailures
     ? await readCanonical(
         tx,
         named.filter((one) => one.metadata.turnID !== null).map((one) => one.row),
-        options.readImportedWords,
       )
     : [];
 
@@ -133,7 +119,7 @@ export async function readRecordPlaces(
         seq: row.seq,
         atMs: row.at_ms,
         who,
-        ...(sentBy === undefined ? {} : { sentBy }),
+        ...(sentBy === null ? {} : { sentBy }),
         ...(metadata.sourceMessageID === null ? {} : { sourceMessageID: metadata.sourceMessageID }),
       },
     ];
@@ -176,5 +162,5 @@ function pickSender(metadata: z.infer<typeof schemas.messageMetadata>) {
     return { feature: author.feature };
   }
 
-  return author.kind === 'reminder' ? { reminderID: author.reminderID } : undefined;
+  return null;
 }

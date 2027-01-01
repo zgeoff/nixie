@@ -1221,8 +1221,12 @@
 @heynixie/kernel readRequestBody
 @heynixie/kernel readStoreRefusal
 @heynixie/kernel readStoreRefusal.detail
+@heynixie/kernel readStoreRefusal.features
+@heynixie/kernel readStoreRefusal.isReplacing
+@heynixie/kernel readStoreRefusal.keyRing
 @heynixie/kernel readStoreRefusal.kind
 @heynixie/kernel readStoreRefusal.reason
+@heynixie/kernel readStoreRefusal.roles
 @heynixie/kernel refuse
 @heynixie/kernel refuse.kind
 @heynixie/kernel refuse.refusal

@@ -246,6 +246,7 @@ test.each([
       schedule: {
         repeat: { frequency: 'weekly', byDay: ['sat'], at: ['09:00'] },
         zone: 'Europe/London',
+        catchUp: 'once',
       },
     },
   });

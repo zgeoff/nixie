@@ -32,7 +32,6 @@ export function buildSetWakeLimit(): Operation<ChatScope, z.infer<typeof input>,
 
       const changed = await wakeLimitSettings.change(tx, {
         times: request.times,
-        isImportedDamaged: false,
         isSetAgain: !isWhole,
       });
 

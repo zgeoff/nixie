@@ -16,6 +16,7 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
 import { listNixieFeatures } from '../schema/list-nixie-features.ts';
+import { NIXIE_ROLES } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -300,6 +301,7 @@ async function setupTest() {
 
       const restored = await restoreBackup({
         features: listNixieFeatures(),
+        roles: NIXIE_ROLES,
         ...paths,
         clock,
         from: saved,

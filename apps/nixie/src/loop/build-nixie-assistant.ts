@@ -1,11 +1,7 @@
 import { agent, createModelWords, formatClockText, toSentenceStart } from '@heynixie/agent';
 import type { AgentService, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
 import type { CallsOptions } from '@heynixie/calls';
-import {
-  CONVERSATION_THREAD_ID,
-  RECORDED_REMINDER_TYPES,
-  createConversation,
-} from '@heynixie/conversation';
+import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { DEFAULT_OWNER_NAME, renderAgentIdentity, renderSafetyText } from '@heynixie/instructions';
 import type { Actor, Policy, WiredRead } from '@heynixie/kernel';
@@ -17,7 +13,6 @@ import { sandboxes } from '@heynixie/sandboxes';
 import { WIDGET_SKILL } from '@heynixie/screens';
 import { createExecuteSurface } from '@heynixie/script-surface';
 import { skills } from '@heynixie/skills';
-import { createLegacyTasks } from '@heynixie/tasks';
 import { createTime } from '@heynixie/time';
 import invariant from 'tiny-invariant';
 import { buildNixieAgentLookup } from '../agents/build-nixie-agent-lookup.ts';
@@ -51,7 +46,6 @@ import { SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeReadCallOpening } from './make-read-call-opening.ts';
 import { makeShownInboxRead } from './make-shown-inbox-read.ts';
-import { readSpecialThreadName } from './read-special-thread-name.ts';
 import { TOOL_WORDING } from './tool-wording.ts';
 import type { MakePreviewCapability, NixieAssistantNeeds, StartedHost } from './types.ts';
 
@@ -77,8 +71,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       threading.readInboxTriggers(wired, participant.inboxID),
   });
 
-  const legacy = createLegacyTasks();
-
   const timed = buildNixieTimedInput(
     ordinary,
     (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
@@ -99,12 +91,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readOrdinary: (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
     readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
     readWakeLimit: (wired): Promise<number> => chatting.readWakeLimit(wired),
-    triggerTargets: {
-      ...timed.triggerTargets,
-      readHeldLegacyStarts: (...args) => chatting.readHeldLegacyStarts(...args),
-      writeImportedBrief: (...args) => chatting.writeImportedTriggerBrief(...args),
-    },
-    recordedMessageTypes: new Map([...legacy.historyMessageTypes, ...RECORDED_REMINDER_TYPES]),
+    triggerTargets: timed.triggerTargets,
     scrubText: needs.secretsService.scrubText,
     giveFiles: needs.files.give,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
@@ -177,7 +164,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
       return { ...rendered, persona: texts.persona ?? '' };
     },
-    ordinary: { ...ordinary, readImportedWords: legacy.readImportedWords },
+    ordinary,
     renderCompaction,
     ownerName,
     readZone,
@@ -421,7 +408,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.makeGate(hostReads.read),
-    readThreadNames: readSpecialThreadName,
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
     listShownItems: (operation, value) => [
@@ -442,7 +428,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readOrdinary: () => chatting.ordinary,
     registry,
     readRecordedMessage: threading.readRecordedMessage,
-    readCause: threading.readCause,
     policy,
     requestCopyPolicy: needs.ruling.policy,
     nowMs: () => parts.clock.now(),
@@ -529,7 +514,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       coding.feature,
       sessions.feature,
       execute.feature,
-      legacy.feature,
       workingLine.feature,
     ] as const,
   };

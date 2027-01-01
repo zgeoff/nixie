@@ -86,7 +86,6 @@ function buildFollowed(starter: ThreadRow) {
   return {
     kind: pickColumnKind(starter),
     operations: pickNarrower(followed?.operations ?? null, own),
-    limits: [],
   };
 }
 

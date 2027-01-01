@@ -8,7 +8,6 @@ export type Closing =
   | {
       readonly kind: 'withdrawn';
       readonly by: WithdrawnBy;
-      readonly actionAlreadyErased?: boolean;
     };
 
 // A held action settles as expired or withdrawn and its thread hears of it. A send's question goes
@@ -51,10 +50,6 @@ export async function closeQuestion(
       by,
     );
 
-    return;
-  }
-
-  if (closing.kind === 'withdrawn' && closing.actionAlreadyErased === true) {
     return;
   }
 

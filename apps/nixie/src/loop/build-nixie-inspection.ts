@@ -16,7 +16,6 @@ interface InspectionOptions {
   readonly readOrdinary: () => ReturnType<typeof createConversation>['ordinary'];
   readonly registry: ReturnType<typeof buildNixieAgents>;
   readonly readRecordedMessage: ThreadsService['readRecordedMessage'];
-  readonly readCause: ThreadsService['readCause'];
   readonly policy: Policy;
   readonly requestCopyPolicy: Policy;
   readonly nowMs: () => number;
@@ -93,12 +92,7 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
         })) === 'allow';
   };
 
-  const readTurn = async (
-    wired: WiredRead,
-    caller: ActionOrigin,
-    inboxID: string,
-    kind: 'inspection' | 'download' = 'inspection',
-  ) => {
+  const readTurn = async (wired: WiredRead, caller: ActionOrigin, inboxID: string) => {
     const ordinary = options.readOrdinary();
 
     const member = await ordinary?.readParticipation(wired, inboxID, 'historical');
@@ -106,15 +100,7 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
     const participant = member ?? null;
 
     if (participant === null && inboxID !== CONVERSATION_THREAD_ID) {
-      if (kind !== 'download' || !isOwner(caller) || !canReadOwnerTurn(caller, inboxID)) {
-        return null;
-      }
-
-      const [, openedFor] = await options.readCause(wired, inboxID);
-
-      return openedFor?.type === 'tasks.task'
-        ? { actorID: options.actors.assistant.id, agentID: null }
-        : null;
+      return null;
     }
 
     const threadID = participant?.threadID ?? inboxID;
@@ -207,9 +193,6 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
         return {
           inboxID: recorded.threadID,
           reference: { kind: 'message', messageID: recorded.id },
-          ...(recorded.sender === 'tasks'
-            ? { replyAuthorName: options.actors.assistant.label }
-            : {}),
         };
       }
 
@@ -270,7 +253,7 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
         : { ...selected, replyAuthorName };
     },
     readTurnAgent: async (wired, caller, origin, selection) => {
-      const turn = await readTurn(wired, caller, origin.inboxID, selection.kind);
+      const turn = await readTurn(wired, caller, origin.inboxID);
 
       if (turn === null) {
         return null;

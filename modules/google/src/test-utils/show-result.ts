@@ -24,7 +24,6 @@ export async function showResult(
     surfaceHost,
     {
       ownerName: 'Wren',
-      readThreadNames: (_wired: unknown, threadID: string) => Promise.resolve({ other: threadID }),
     },
     { listing, result, threadID: 'home', zone: 'UTC' },
   );

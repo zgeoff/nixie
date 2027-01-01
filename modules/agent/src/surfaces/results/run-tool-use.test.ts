@@ -48,7 +48,6 @@ function setupTest() {
         faults: createWordingFaults(() => {}),
         tools: createToolWords({ findListing: () => null, log: () => {} }, {}),
         options: {
-          readThreadNames: () => Promise.reject(new Error('a tool use names no thread')),
           ownerName: 'your human',
         },
       };

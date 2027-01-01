@@ -45,7 +45,6 @@ export async function writeInboxDeliveries(
   // A feature's own post, such as a trigger's note, is never read as the user's words. The
   // conversation's own posts are nixie's words, and another feature's post is text from outside.
   const kind = match(message.author)
-    .with({ kind: 'reminder' }, () => 'inbox-reminder' as const)
     .with({ kind: 'feature', feature: 'conversation' }, () => 'inbox-trigger' as const)
     .with({ kind: 'feature' }, () => 'inbox-feature' as const)
     .with({ kind: 'user' }, { kind: 'agent' }, () => 'inbox-user' as const)

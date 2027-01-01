@@ -1240,7 +1240,7 @@ test('it backs up the store itself when a crashed nixie left its socket behind',
   });
 });
 
-test('it starts with the backup settings of an earlier release, warns first that scheduled backups stopped, and backs up beside the old sets', async () => {
+test('it ignores unknown backup settings and writes a manual backup beside an existing set', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1253,19 +1253,15 @@ test('it starts with the backup settings of an earlier release, warns first that
 
   const code = await ctx.run(['backup', '--to', join(shared, 'nightly')]);
 
-  const hint = expect.stringMatching(
-    /^scheduled backups have stopped, .*: set up a job in your deployment that uses nixie backup --to <folder> /u,
-  );
-
   expect({
     code,
     warned: ctx.readLog().slice(0, 2),
     files: ctx.readFiles('shared').toSorted(),
-  }).toMatchObject({
+  }).toStrictEqual({
     code: 0,
     warned: [
-      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_DIR', hint },
-      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_EVERY', hint },
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_DIR' },
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_EVERY' },
     ],
     files: ['000000000041', 'nightly'],
   });
@@ -2154,7 +2150,7 @@ test('it refuses to start when NIXIE_FILES_DIR names a file, and leaves the stor
   });
 });
 
-test('it leaves the sets of an earlier release alone when it restores a backup', async () => {
+test('it leaves a separate backup folder alone when it restores a backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();

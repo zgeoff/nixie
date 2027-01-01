@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ModelRequest } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
@@ -47,12 +46,7 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
     connect: () => Promise.reject(new Error('a socket opened')),
   };
 
-  const taskOpening = 'You are "Ask Sam", a task';
-  const isTask = (request: ModelRequest) => request.system.includes(taskOpening);
-
-  const scripted = buildScriptedProvider([
-    { text: 'Sam wrote.', when: (request) => !isTask(request) },
-  ]);
+  const scripted = buildScriptedProvider([{ text: 'Sam wrote.' }]);
 
   const started = await startTestNixie({
     config: { ...installed, homeZone: 'UTC', ...options },

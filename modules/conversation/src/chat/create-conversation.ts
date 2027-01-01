@@ -4,13 +4,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SubjectRef, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
 import { text, threads } from '@heynixie/threads';
-import type {
-  RecordQuery,
-  RecordedMessage,
-  StoppedWait,
-  TriggerTargets,
-  Wait,
-} from '@heynixie/threads';
+import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
@@ -24,7 +18,6 @@ import { ORDINARY_MIGRATION } from '../ordinary/ordinary-migration.ts';
 import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
 import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
 import { ORDINARY_SHARES_MIGRATION } from '../ordinary/ordinary-shares-migration.ts';
-import { readHeldLegacyStarts } from '../ordinary/read-held-legacy-starts.ts';
 import { readLastUserPost } from '../ordinary/read-last-user-post.ts';
 import { stopTurnsForAgent } from '../ordinary/stop-turns-for-agent.ts';
 import type { OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
@@ -466,24 +459,6 @@ export function createConversation(options: CreateConversationOptions) {
   });
 
   return {
-    writeImportedTriggerBrief: kit.port(
-      async (tx, input: Parameters<NonNullable<TriggerTargets['writeImportedBrief']>>[1]) => {
-        const post = await ordinary?.readMessage(tx.wired, {
-          messageID: input.briefID,
-          inboxID: input.inboxID,
-        });
-
-        if (post?.words !== null && post?.words !== undefined) {
-          await kit.uses.messages.deliver(tx.wired, input.inboxID, 'inbox-imported-brief', {
-            key: `imported-trigger-brief/${input.waitID}`,
-            value: post.words,
-            reference: { type: 'conversation.message', id: post.messageID },
-            wake: false,
-          });
-        }
-      },
-    ),
-    readHeldLegacyStarts: kit.readPort(readHeldLegacyStarts),
     feature: {
       ...legacyFeature,
       operations: {

@@ -36,7 +36,7 @@ async function readAgentTriggers(read: ReadAct, agentID: string) {
   const triggers = await read('threads.list-waits', {});
 
   return triggers.flatMap((trigger) =>
-    trigger.on !== null && trigger.agentID === agentID
+    trigger.agentID === agentID
       ? [{ id: trigger.triggerID, text: trigger.note ?? trigger.waitsFor ?? trigger.on }]
       : [],
   );

@@ -1,17 +1,14 @@
 import { expect, test } from 'bun:test';
-import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
-import { seedHistory, seedStaleProjections } from '@heynixie/events/test-utils';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import type { NetworkPass } from '@heynixie/kernel';
-import { createNetworkPass, createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
+import { createNetworkPass, startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
-import { isRecord } from '@zgeoff/std';
-import { sql } from 'kysely';
+import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { PROVIDER_SUBJECT_TYPE } from '../constants.ts';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
-import { writeProviderEvent } from './write-provider-event.ts';
+import { parseProviderClear } from './parse-provider-clear.ts';
 
 async function setupTest(provider: string) {
   const options = { providers: [buildTestProvider({ id: provider })] };
@@ -27,12 +24,10 @@ async function setupTest(provider: string) {
   };
 
   let built = createParts();
-  const ids = createTestIDs();
 
   let host = await startTestHost({
     features: [built.feature],
     services: [built.service],
-    ids,
   });
 
   const sent: { url: string; authorization: string | null }[] = [];
@@ -49,8 +44,6 @@ async function setupTest(provider: string) {
 
   return {
     host,
-    feature: built.feature,
-    ids,
     sent,
     act: (operation: string, input: object) => host.capability().actByName(operation, input),
     readProvider: () =>
@@ -58,7 +51,6 @@ async function setupTest(provider: string) {
         tx.db
           .selectFrom('models_providers')
           .select(['action_id', 'fingerprint', 'origin'])
-          .select([sql`connected_by`.as('connected_by'), sql`taken_digest`.as('taken_digest')])
           .where('provider', '=', provider)
           .executeTakeFirstOrThrow(),
       ),
@@ -66,10 +58,8 @@ async function setupTest(provider: string) {
       built = createParts();
 
       host = await host.restart([built.feature], [built.service]);
-
-      return host;
     },
-    send: async () => {
+    send: async (destination: string, method = 'POST') => {
       const model = await host.host.writePorts((wired) =>
         built.models.readModel(wired, { role: 'conversation' }),
       );
@@ -90,102 +80,64 @@ async function setupTest(provider: string) {
           fetch: (url, init) => sealing.fetch(opened.pass, url, init),
           connect: (url) => sealing.connect(opened.pass, url),
         },
-        `${model.reaches[0]?.origin ?? ''}/v1`,
-        { method: 'POST' },
+        destination,
+        { method },
       );
     },
   };
 }
 
-test('it keeps the imported key and its history while clearing retired provider fields on rebuild', async () => {
-  const provider = 'openai-key';
+test('it rebuilds a connected provider and sends its credential only to its allowed destination', async () => {
+  const provider = 'orchard-model';
+  const url = 'https://orchard-model.test/v1';
 
   const ctx = await setupTest(provider);
-
-  await ctx.act('models.connect', { provider, key: 'file-key' });
+  const connected = await ctx.act('models.connect', { provider, key: 'orchard-provider-key' });
 
   await ctx.act('models.choose', {
     conversation: { provider, model: 'pear-1' },
   });
 
-  await ctx.host.write(ctx.feature, async (tx) => {
-    await writeProviderEvent(tx, {
-      kind: 'models.connected',
-      clear: {
-        provider,
-        by: 'deployment',
-        actionID: null,
-        fingerprint: '0a1b2c3d',
-        origin: 'https://openai-key.test',
-      },
-    });
-  });
+  invariant(connected.kind === 'done', 'the provider connected');
 
-  // The test host opens the store with this key on every restart.
-  const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1));
-
-  await ctx.host.store.withWriteTransaction(async (tx) => {
-    const updated = await sql`
-      update models_providers
-      set connected_by = 'deployment', taken_digest = 'digest-1'
-      where provider = ${provider}
-      returning subject_id
-    `.execute(EVENTS_OWNER.toTables(tx));
-
-    const [row] = updated.rows;
-
-    invariant(
-      isRecord(row) && typeof row['subject_id'] === 'string',
-      'the imported provider has a subject',
-    );
-
-    await seedHistory(tx, { keyRing, ids: ctx.ids }, [
-      {
-        eventID: ctx.ids.uuid(),
-        atMs: ctx.host.clock.now(),
-        actorID: 'owner',
-        kind: 'models.key-taken',
-        subject: { type: PROVIDER_SUBJECT_TYPE, id: row['subject_id'] },
-        clear: { provider, digest: 'digest-1' },
-        content: { kind: 'present', payload: {} },
-      },
-    ]);
-  });
+  const beforeRebuild = await ctx.readProvider();
 
   await seedStaleProjections(ctx.host.store, { owner: 'models', name: 'providers' });
 
-  const beforeRebuild = await ctx.readProvider();
-  const rebuilt = await ctx.restart();
+  await ctx.restart();
+
   const afterRebuild = await ctx.readProvider();
+  const outside = await toSettledResult(ctx.send('https://other-orchard.test/v1'));
+  const wrongMethod = await toSettledResult(ctx.send(url, 'GET'));
 
-  await ctx.send();
-  await ctx.act('models.connect', { provider, key: 'pasted-key' });
-  await ctx.send();
+  const diagnostics = [outside, wrongMethod].map((result) =>
+    result.status === 'rejected' ? String(result.reason) : '',
+  );
 
-  expect({
-    beforeRebuild,
-    afterRebuild,
-    keptHistory: await rebuilt.readKindPayloads('models.key-taken'),
-    sent: ctx.sent,
-  }).toStrictEqual({
-    beforeRebuild: {
-      action_id: null,
-      fingerprint: '0a1b2c3d',
-      origin: 'https://openai-key.test',
-      connected_by: 'deployment',
-      taken_digest: 'digest-1',
-    },
-    afterRebuild: {
-      action_id: null,
-      fingerprint: '0a1b2c3d',
-      origin: 'https://openai-key.test',
-      connected_by: null,
-      taken_digest: null,
-    },
-    keptHistory: [{ kind: 'present', payload: {} }],
-    sent: [
-      { url: 'https://openai-key.test/v1', authorization: 'Bearer file-key' },
-      { url: 'https://openai-key.test/v1', authorization: 'Bearer pasted-key' },
-    ],
+  await ctx.send(url);
+
+  expect(beforeRebuild).toStrictEqual({
+    action_id: connected.actionID,
+    fingerprint: expect.stringMatching(/^[a-f0-9]{8}$/u),
+    origin: null,
   });
+
+  expect(afterRebuild).toStrictEqual(beforeRebuild);
+  expect([outside.status, wrongMethod.status]).toStrictEqual(['rejected', 'rejected']);
+  expect(JSON.stringify({ connected, diagnostics })).not.toContain('orchard-provider-key');
+  expect(ctx.sent).toStrictEqual([{ url, authorization: 'Bearer orchard-provider-key' }]);
+});
+
+test.each([
+  { by: 'deployment', actionID: null },
+  { by: 'you', actionID: 'action-1' },
+])('it refuses a connection clear record that still names a file key origin ($by)', (record) => {
+  expect(() =>
+    parseProviderClear('models.connected', {
+      provider: 'orchard-model',
+      fingerprint: '00000000',
+      origin: 'https://orchard-model.test',
+      ...record,
+    }),
+  ).toThrow();
 });

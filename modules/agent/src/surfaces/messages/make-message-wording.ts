@@ -8,7 +8,6 @@ import { readShownZone } from '../read-shown-zone.ts';
 import type { MessageReader, OpenedSurfaces, PlacedReader, SurfaceParts } from '../types.ts';
 import { renderBrokenWait } from './render-broken-wait.ts';
 import { resolveLateWords } from './resolve-late-words.ts';
-import { resolveLimitedSummary } from './resolve-limited-summary.ts';
 import { resolveTypedWords } from './resolve-typed-words.ts';
 import type { MessageWords } from './types.ts';
 
@@ -16,7 +15,7 @@ const UNWORDED_TEXT = 'nixie could not show this message.';
 
 // Words each message of a thread as its model reads it: IDs as short IDs, times in the zone, text from
 // outside or by a model fenced, with the files it holds beside the words. Only the user's own words,
-// and those a feature sends in their place, such as a task's brief, read as the user's.
+// and those a feature sends in their place, such as a scheduled message, read as the user's.
 export function makeMessageWording(parts: SurfaceParts): OpenedSurfaces['wordMessage'] {
   return (wired, message, reader) => {
     const base = {
@@ -113,27 +112,8 @@ async function resolveSaid(
   }
 
   const words = await resolveWords(parts, message, reader);
-  const summary = await resolveLimitedSummary(parts, message, reader.wired);
 
-  if (summary === null) {
-    return { from: 'sender', ...words };
-  }
-
-  const lead = `${summary}\n\n`;
-
-  // The words now start after the summary, and so does each part of them that was pasted.
-  const pasted = words.pasted?.map((span) => ({
-    ...span,
-    start: span.start + lead.length,
-    end: span.end + lead.length,
-  }));
-
-  return {
-    from: 'sender',
-    ...words,
-    text: `${lead}${words.text ?? ''}`,
-    ...(pasted === undefined ? {} : { pasted }),
-  };
+  return { from: 'sender', ...words };
 }
 
 const OWNER_ELEMENT = 'owner';

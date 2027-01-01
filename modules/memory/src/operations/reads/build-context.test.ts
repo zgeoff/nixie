@@ -47,32 +47,53 @@ test('it brings each item whose phrase matches the turn closely', async () => {
   });
 });
 
-test.each([1, 11, 21])(
-  'it scrubs the text of an item without a gist before it cuts it for the index, %i characters into a secret',
-  async (shown) => {
-    const ctx = await setupTest();
-    const letter = await ctx.writeLetter();
+test('it scrubs a stored gist using the secrets known when the index is read', async () => {
+  const ctx = await setupTest();
 
-    const start = 'a'.repeat(80 - shown);
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      subject: 'owner',
+      text: 'The notebook is in the shed.',
+      gist: 'Shed entry tag brass-cress-24',
+    }),
+  );
 
-    await ctx.writeItemWithoutGist(`${start}marrow-bean-51-trellis by the old shed`, letter);
+  ctx.writeSecret('brass-cress-24');
 
-    ctx.writeSecret('marrow-bean-51-trellis');
+  const context = await readDoneValue(
+    ctx.assistant.act('memory.context', {
+      threadID: 'thread-1',
+      opens: true,
+      text: 'Hello',
+      given: [],
+    }),
+  );
 
-    const context = await readDoneValue(
-      ctx.assistant.act('memory.context', {
-        threadID: 'thread-1',
-        opens: true,
-        text: 'Hello',
-        given: [],
-      }),
-    );
+  expect(context.index.flatMap((topic) => topic.gists.map((item) => item.gist))).toStrictEqual([
+    'Shed entry tag [secret removed]',
+  ]);
+});
 
-    expect(context.index.flatMap((topic) => topic.gists.map((item) => item.gist))).toStrictEqual([
-      `${start}[secret removed] by the old shed`.slice(0, 80),
-    ]);
-  },
-);
+test('it shows an item with no gist in the index without quoting its body', async () => {
+  const ctx = await setupTest();
+  const letter = await ctx.writeLetter();
+
+  await ctx.writeItemWithoutGist('The copper pipe is in the shed.', letter);
+
+  const context = await readDoneValue(
+    ctx.assistant.act('memory.context', {
+      threadID: 'thread-1',
+      opens: true,
+      text: 'Hello',
+      given: [],
+    }),
+  );
+
+  expect(context.index.flatMap((topic) => topic.gists)).toStrictEqual([
+    { itemID: expect.any(String), shortID: expect.any(String), gist: '' },
+  ]);
+});
 
 test("it keeps none of the turn's text in the log, though an item matches it", async () => {
   const ctx = await setupTest();

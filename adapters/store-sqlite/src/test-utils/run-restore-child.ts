@@ -26,6 +26,7 @@ await restoreBackup(
   {
     ...paths,
     features: [],
+    roles: { owner: 'Owner' },
     listKeptFiles: () => Promise.resolve(inventory),
     isConfirmed: true,
     warn: () => {},

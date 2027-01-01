@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs';
-import type { Feature, KeyRing, PartReport } from '@heynixie/kernel';
+import type { PartReport, readStoreRefusal } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { createStore } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
@@ -39,11 +39,7 @@ export type OpenStore =
     };
 
 export interface ReportedStoreOptions {
-  readonly installation?: {
-    readonly features: readonly Feature[];
-    readonly keyRing?: KeyRing;
-    readonly isReplacing?: true;
-  };
+  readonly installation?: Parameters<typeof readStoreRefusal>[1];
 
   // Gets each error a commit hook threw. The write that queued the hook still returns its result.
   readonly onCommitHookError: (error: unknown) => void;

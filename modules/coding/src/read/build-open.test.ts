@@ -24,7 +24,7 @@ async function setupTest() {
   };
 }
 
-test('it shows your message in the history before the answer to it, newest first', async () => {
+test('it replays your message and its answer in the history, newest first', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -39,6 +39,7 @@ test('it shows your message in the history before the answer to it, newest first
   ctx.outside.say('session-1', { kind: 'answered', messageRef: 'message-1', text: 'Half way.' });
 
   await ctx.runWorker('coding.follow');
+  await ctx.rebuild();
 
   const page = await ctx.openHistory({ codingID });
 
@@ -126,6 +127,7 @@ test.each([
   await ctx.advance(480_000);
   await ctx.answerQuestion('coding.message', row.choice);
   await ctx.advance(0);
+  await ctx.rebuild();
 
   const page = await ctx.openHistory({ codingID });
 

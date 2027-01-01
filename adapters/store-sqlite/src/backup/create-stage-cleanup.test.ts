@@ -51,18 +51,6 @@ test('it clears the stage of a store that sits in the files folder', () => {
   expect(ctx.readStages()).toStrictEqual([]);
 });
 
-test('it clears the stage that an earlier release left with a marker file in it', () => {
-  const ctx = setupTest();
-
-  ctx.writeStoreWithStage('nixie.db');
-
-  writeFileSync(join(ctx.folder, 'nixie.db.restoring-a1B2c3', '.nixie-restore'), '1:2');
-
-  ctx.createCleanup('nixie.db')();
-
-  expect(ctx.readStages()).toStrictEqual([]);
-});
-
 test('it leaves a store that the configured path links to in a folder that is named as a stage', () => {
   const ctx = setupTest();
 

@@ -154,13 +154,20 @@ async function setupTest() {
         .filter((kind) => !kind.startsWith('kernel.'));
     },
 
-    // The host that a restart gives once it has rebuilt every projection from the log.
+    // The host and ports that a restart gives after rebuilding every projection from the log.
     restartRebuilt: async () => {
       const next = createParts();
 
       await seedStaleProjections(host.store);
 
-      return host.restart(next.conversation.features, next.services);
+      const restarted = await host.restart(next.conversation.features, next.services);
+
+      const [rebuiltFeature] = next.conversation.features;
+      const rebuiltOrdinary = next.conversation.ordinary;
+
+      invariant(rebuiltOrdinary !== undefined);
+
+      return { host: restarted, feature: rebuiltFeature, ordinary: rebuiltOrdinary };
     },
     reopen: () => host.write(feature, (tx) => built.open(tx.wired)),
     files,
@@ -281,7 +288,7 @@ test('it still shows where a forgotten opening message was after its projection 
 
   const before = await ctx.owner.act('conversation.read-thread', query);
   const restarted = await ctx.restartRebuilt();
-  const after = await restarted.capability().act('conversation.read-thread', query);
+  const after = await restarted.host.capability().act('conversation.read-thread', query);
 
   expect(pickDoneValue(before).messages).toHaveLength(1);
   expect(pickDoneValue(after)).toStrictEqual(pickDoneValue(before));
@@ -310,14 +317,16 @@ test('it keeps mixed thread history and erases only the selected inbox message a
   const before = await ctx.owner.act('conversation.read-thread', { threadID });
   const otherBefore = await ctx.owner.act('conversation.read-thread', other);
   const listed = await ctx.owner.act('conversation.list', {});
+  const matching = await ctx.owner.act('conversation.find', { query: 'spare wheels' });
   const forgotten = await ctx.owner.act('conversation.forget', { messageID: postedID });
   const restarted = await ctx.restartRebuilt();
 
-  const owner = restarted.capability();
+  const owner = restarted.host.capability();
 
   const rebuilt = await owner.act('conversation.read-thread', { threadID });
   const otherRebuilt = await owner.act('conversation.read-thread', other);
   const listedRebuilt = await owner.act('conversation.list', {});
+  const matchingRebuilt = await owner.act('conversation.find', { query: 'spare wheels' });
 
   expect(
     pickDoneValue(before).messages.map((message) => [message.messageID, message.text]),
@@ -331,6 +340,7 @@ test('it keeps mixed thread history and erases only the selected inbox message a
     history: pickDoneValue(rebuilt).messages.map((message) => [message.messageID, message.text]),
     sibling: pickDoneValue(otherRebuilt),
     listed: pickDoneValue(listedRebuilt),
+    matching: pickDoneValue(matchingRebuilt),
   }).toStrictEqual({
     forgotten: { kind: 'forgotten' },
     history: [
@@ -339,7 +349,12 @@ test('it keeps mixed thread history and erases only the selected inbox message a
     ],
     sibling: pickDoneValue(otherBefore),
     listed: pickDoneValue(listed),
+    matching: pickDoneValue(matching),
   });
+
+  expect(pickDoneValue(matching).items.map((thread) => thread.threadID)).toStrictEqual([
+    other.threadID,
+  ]);
 });
 
 test('it names peer posts delivered to the request inbox after the request began', async () => {
@@ -387,7 +402,7 @@ test('it names peer posts delivered to the request inbox after the request began
   expect(posts).toStrictEqual([later.messageID]);
 });
 
-test('it delivers a selected earlier post without waking or changing its original audience', async () => {
+test('it keeps access to a shared earlier post after replay without changing its original audience', async () => {
   const ctx = await setupTest();
 
   const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
@@ -430,6 +445,14 @@ test('it delivers a selected earlier post without waking or changing its origina
   );
 
   const deliveries = await ctx.readDeliveries();
+  const restarted = await ctx.restartRebuilt();
+
+  const rebuiltShare = await restarted.host.read(restarted.feature, (tx) =>
+    restarted.ordinary.readMessage(tx.wired, {
+      inboxID: guest.inboxID,
+      messageID: posted.messageID,
+    }),
+  );
 
   expect(deliveries.at(-1)).toMatchObject({
     inboxID: guest.inboxID,
@@ -438,6 +461,7 @@ test('it delivers a selected earlier post without waking or changing its origina
   });
 
   expect(shared?.recipientMembershipIDs).toStrictEqual(original.recipientMembershipIDs);
+  expect(rebuiltShare).toStrictEqual(shared);
 });
 
 test('it rolls back membership and its version when a shared attachment cannot be given', async () => {

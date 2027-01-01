@@ -3,7 +3,7 @@ import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { seedLostKeyCheck, seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
-import type { Migration } from '../core-tier/types.ts';
+import type { KeyRing, Migration } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { buildHeldInstallation } from '../installation/build-held-installation.ts';
 import { createInstallation } from '../installation/create-installation.ts';
@@ -33,6 +33,10 @@ async function setupTest() {
   return {
     store,
     keyRing,
+    readRefusal: (
+      features: readonly Feature[],
+      options: { readonly keyRing?: KeyRing | undefined } = {},
+    ) => readStoreRefusal(store, { features, roles: opening.roles, ...options }),
     install: async (features: readonly Feature[]) => {
       const created = await createInstallation(
         { ...store, close: () => Promise.resolve() },
@@ -56,7 +60,7 @@ async function setupTest() {
 
 test('it refuses an empty migration ledger', async () => {
   const ctx = await setupTest();
-  const refusal = await readStoreRefusal(ctx.store, []);
+  const refusal = await ctx.readRefusal([]);
 
   expect(refusal).toStrictEqual({
     kind: 'refused',
@@ -72,7 +76,7 @@ test.each([EVENTS_OWNER, KERNEL_OWNER])(
 
     await ctx.store.runMigrations([owner], 0);
 
-    const refusal = await readStoreRefusal(ctx.store, []);
+    const refusal = await ctx.readRefusal([]);
 
     expect(refusal).toStrictEqual({
       kind: 'refused',
@@ -87,7 +91,7 @@ test('it refuses a store whose schema is present but whose installation is absen
 
   await ctx.store.runMigrations(listOwnerSchemas([]), 0);
 
-  const refusal = await readStoreRefusal(ctx.store, []);
+  const refusal = await ctx.readRefusal([]);
 
   expect(refusal).toStrictEqual({
     kind: 'refused',
@@ -103,7 +107,7 @@ test('it refuses an installation that was staged but never activated', async () 
 
   const before = ctx.store.readBytes();
 
-  const refusal = await readStoreRefusal(ctx.store, [], { keyRing: ctx.keyRing });
+  const refusal = await ctx.readRefusal([], { keyRing: ctx.keyRing });
 
   expect({ refusal, after: ctx.store.readBytes() }).toStrictEqual({
     refusal: {
@@ -126,7 +130,7 @@ test.each([false, true])(
 
     const before = ctx.store.readBytes();
 
-    const refusal = await readStoreRefusal(ctx.store, [buildTestPlot()], { keyRing });
+    const refusal = await ctx.readRefusal([buildTestPlot()], { keyRing });
 
     expect({ refusal, after: ctx.store.readBytes() }).toStrictEqual({
       refusal: null,
@@ -142,7 +146,7 @@ test('it refuses another root key before a pending migration can run', async () 
 
   const before = ctx.store.readBytes();
 
-  const refusal = await readStoreRefusal(ctx.store, [buildTestPlot()], {
+  const refusal = await ctx.readRefusal([buildTestPlot()], {
     keyRing: openLocalKeyRing(new Uint8Array(32).fill(86)),
   });
 
@@ -163,7 +167,7 @@ test('it refuses a store without a key binding even when no root key is supplied
 
   await seedLostKeyCheck(ctx.store);
 
-  const refusal = await readStoreRefusal(ctx.store, []);
+  const refusal = await ctx.readRefusal([]);
 
   expect(refusal).toStrictEqual({
     kind: 'refused',
@@ -182,7 +186,7 @@ test('it identifies duplicate migrations declared by a feature', async () => {
 
   await ctx.install([]);
 
-  const refusal = await readStoreRefusal(ctx.store, [ctx.buildPond([migration, migration])]);
+  const refusal = await ctx.readRefusal([ctx.buildPond([migration, migration])]);
 
   expect(refusal).toStrictEqual({
     kind: 'refused',
@@ -208,7 +212,7 @@ test('it accepts an installed feature with a pending migration without running i
 
   const before = ctx.store.readBytes();
 
-  const refusal = await readStoreRefusal(ctx.store, [ctx.buildPond([first, next])]);
+  const refusal = await ctx.readRefusal([ctx.buildPond([first, next])]);
 
   expect({ refusal, after: ctx.store.readBytes() }).toStrictEqual({ refusal: null, after: before });
 });
@@ -229,7 +233,7 @@ test('it refuses a replaced first migration even when the old owner recorded mor
     ]),
   ]);
 
-  const refusal = await readStoreRefusal(ctx.store, [
+  const refusal = await ctx.readRefusal([
     ctx.buildPond([
       {
         name: 'create-pond',
@@ -254,7 +258,7 @@ test('it reports a newer version of a declared projection', async () => {
 
   await seedRecordedVersion(ctx.store, plot.name, 37);
 
-  const refusal = await readStoreRefusal(ctx.store, [plot]);
+  const refusal = await ctx.readRefusal([plot]);
 
   expect(refusal).toStrictEqual({
     kind: 'refused',
@@ -271,7 +275,7 @@ test('it reports newer event migrations of a declared feature', async () => {
     buildTestPlot([{ name: 'rename-ridge', kinds: ['plot.planted'], up: (event) => event }]),
   ]);
 
-  const refusal = await readStoreRefusal(ctx.store, [buildTestPlot()]);
+  const refusal = await ctx.readRefusal([buildTestPlot()]);
 
   expect(refusal).toStrictEqual({
     kind: 'refused',
@@ -288,7 +292,7 @@ test('it refuses a replaced event migration without repeating its recorded name'
     buildTestPlot([{ name: 'show-hillside', kinds: ['plot.planted'], up: (event) => event }]),
   ]);
 
-  const refusal = await readStoreRefusal(ctx.store, [
+  const refusal = await ctx.readRefusal([
     buildTestPlot([{ name: 'rename-ridge', kinds: ['plot.planted'], up: (event) => event }]),
   ]);
 
@@ -313,7 +317,7 @@ test('it leaves records for omitted features alone', async () => {
 
   const before = ctx.store.readBytes();
 
-  const refusal = await readStoreRefusal(ctx.store, []);
+  const refusal = await ctx.readRefusal([]);
 
   expect({ refusal, after: ctx.store.readBytes() }).toStrictEqual({ refusal: null, after: before });
 });

@@ -5,7 +5,6 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { timers } from '@heynixie/timers';
 import { z } from 'zod';
-import { UNTOLD_UNTIL_MS } from '../constants.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
 import { buildChores } from '../test-utils/build-chores.ts';
 import type { ChoresScope } from '../test-utils/build-chores.ts';
@@ -229,34 +228,6 @@ async function setupTest() {
         }),
       ),
 
-    // Keeps a wait as an older store did for a feature that waited itself, and that no thread hears.
-    writeFeatureWait: (when: When, untilMs: number | null = null) =>
-      running.host.write(current.parts.service.owner, async (tx) => {
-        const subject = tx.newSubject('threads.wait');
-
-        await tx.append({
-          kind: 'threads.wait-set',
-          subject,
-          clear: {
-            owner: 'waiter',
-            feature: 'chores',
-            key: subject.id,
-            threadID: null,
-            on: when.on,
-            kind: 'chores',
-            operations: null,
-            ceiling: null,
-            onlyUses: [],
-            cause: [],
-            sinceMs: tx.nowMs,
-            untilMs,
-            windowMs: 0,
-          },
-          payload: { match: z.json().parse(when.match) },
-        });
-
-        return subject.id;
-      }),
     finish: (threadID: string) =>
       inChores((tx) => current.parts.chores.work.finish(tx.wired, threadID)),
     stopCause: (cause: SubjectRef) =>
@@ -302,12 +273,12 @@ async function setupTest() {
       running.host.host.writePorts((wired) => current.parts.pond.come(wired, key, isLast)),
 
     // Whether the pond may let the actor change a wait for one of its triggers.
-    readMayStop: (waitID: string, actorID: string) =>
+    readMayStop: (waitID: string, mayStop: boolean) =>
       running.host.read(current.parts.pond.feature, (tx) =>
         current.parts.pond.mayStop(tx.wired, waitID, {
-          actor: { id: actorID, label: actorID },
+          actor: { id: 'user', label: 'User' },
           cause: [],
-          mayUse: () => true,
+          mayUse: (operation) => operation === 'threads.stop-wait' && mayStop,
         }),
       ),
     runPoll: () => running.host.runWorker('letters.poll'),
@@ -765,8 +736,8 @@ test("#mayStop lets nobody change a wait for another feature's trigger, or one n
   await ctx.open('chores/a');
 
   const waitID = await ctx.setWait('chores/a', { on: 'clock.daily', match: { at: '09:00' } });
-  const other = await ctx.readMayStop(waitID, 'user');
-  const unknown = await ctx.readMayStop('no-such-wait', 'user');
+  const other = await ctx.readMayStop(waitID, true);
+  const unknown = await ctx.readMayStop('no-such-wait', true);
 
   expect({ other, unknown }).toStrictEqual({ other: false, unknown: false });
 });
@@ -1176,92 +1147,14 @@ test('it marks a wait broken once its source has gone for an hour, and mends it 
   });
 });
 
-test("it wakes nobody for a feature's own wait from an older store, and hears the rest", async () => {
+test('#mayStop requires permission to stop a trigger of the offering feature', async () => {
   const ctx = await setupTest();
-  const oldID = await ctx.writeFeatureWait({ on: 'pond.frogs', match: {} });
 
   await ctx.open('chores/a');
 
   const waitID = await ctx.setWait('chores/a', { on: 'pond.frogs', match: {} });
+  const allowed = await ctx.readMayStop(waitID, true);
+  const denied = await ctx.readMayStop(waitID, false);
 
-  await ctx.firePond('dusk', (id) => id === oldID);
-  await ctx.runWaits();
-  await ctx.runChores();
-
-  const waits = await ctx.listWaits();
-  const stop = await ctx.act('threads.stop-wait', { triggerID: oldID });
-
-  expect({
-    steps: ctx.steps,
-    waits: waits.map((wait) => wait.triggerID),
-    stop: stop.kind,
-  }).toStrictEqual({
-    steps: [['pond.frogs {"count":3}']],
-    waits: [waitID],
-    stop: 'refused',
-  });
-});
-
-test("it checks a feature's own wait from an older store whose source went and whose match no longer fits", async () => {
-  const ctx = await setupTest();
-  const letterID = await ctx.writeFeatureWait({ on: 'letters.arrived', match: {} });
-  const pondID = await ctx.writeFeatureWait({ on: 'pond.frogs', match: {} });
-
-  await ctx.restart({ hasLetters: false, isPondStrict: true });
-  await ctx.runWaits();
-
-  ctx.clock.advance(3_600_000);
-
-  await ctx.runWaits();
-
-  const stored = await ctx.listStored();
-
-  expect({ steps: ctx.steps, waits: stored.waits.toSorted() }).toStrictEqual({
-    steps: [],
-    waits: [letterID, pondID].toSorted(),
-  });
-});
-
-test("#mayStop lets only the user change a feature's own wait from an older store", async () => {
-  const ctx = await setupTest();
-  const waitID = await ctx.writeFeatureWait({ on: 'pond.frogs', match: {} });
-  const byUser = await ctx.readMayStop(waitID, 'user');
-  const byAssistant = await ctx.readMayStop(waitID, 'assistant');
-
-  expect({ byUser, byAssistant }).toStrictEqual({ byUser: true, byAssistant: false });
-});
-
-test("it ends a feature's own wait from an older store that was forgotten, and tells its source once", async () => {
-  const ctx = await setupTest();
-  const waitID = await ctx.writeFeatureWait({ on: 'pond.frogs', match: { pond: 'east' } });
-
-  await ctx.act('kernel.forget', { subject: { type: 'threads.wait', id: waitID } });
-  await ctx.runWaits();
-  await ctx.runWaits();
-
-  const state = await ctx.readWaitState(waitID);
-  const stored = await ctx.listStored();
-
-  expect({ state, waits: stored.waits, stopped: ctx.stopped }).toStrictEqual({
-    state: 'erased',
-    waits: [],
-    stopped: [{ waitID, on: 'pond.frogs', match: undefined }],
-  });
-});
-
-test('it cleans up a forgotten wait whose source an older release told already, and tells nobody again', async () => {
-  const ctx = await setupTest();
-  const waitID = await ctx.writeFeatureWait({ on: 'pond.frogs', match: {} }, UNTOLD_UNTIL_MS);
-
-  await ctx.act('kernel.forget', { subject: { type: 'threads.wait', id: waitID } });
-  await ctx.runWaits();
-
-  const state = await ctx.readWaitState(waitID);
-  const stored = await ctx.listStored();
-
-  expect({ state, waits: stored.waits, stopped: ctx.stopped }).toStrictEqual({
-    state: 'erased',
-    waits: [],
-    stopped: [],
-  });
+  expect({ allowed, denied }).toStrictEqual({ allowed: true, denied: false });
 });

@@ -264,7 +264,6 @@ export interface FilesTables {
     made_with_id: string | null;
 
     // Older saves listed what they copied, which need not be the owner.
-    has_legacy_reference: number;
 
     // 0 when the list leaves it out
     is_listed: number;

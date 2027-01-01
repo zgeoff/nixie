@@ -71,20 +71,11 @@ async function setupTest() {
 
       return db.query(query).all();
     },
-    makeLegacy: (name: string) => {
+    dropCount: (name: string) => {
       for (const file of [COPY_FILES.data, COPY_FILES.apart]) {
-        const db = new Database(join(folder, name, file), { create: false, readwrite: true });
+        using db = new Database(join(folder, name, file), { create: false, readwrite: true });
 
-        try {
-          db.run('alter table storage_copy drop column apart_rows');
-          db.run('alter table storage_copy add column seq integer not null default 1');
-
-          db.run(
-            'alter table storage_copy add column lines text not null default \'[{"lineID":"line-1","fromSeq":0}]\'',
-          );
-        } finally {
-          db.close();
-        }
+        db.run('alter table storage_copy drop column apart_rows');
       }
     },
     restore: (data: string, keys: string, file = 'restored.db') =>
@@ -180,24 +171,34 @@ test('#writeStoreCopy lets only the store user open the copy under a umask that 
   expect(ctx.readCopyModes('copy')).toStrictEqual({ folder: '700', data: '600', apart: '600' });
 });
 
-test.each(['neither', 'before', 'after'])(
-  '#restoreStoreCopy refuses different copy IDs at the same time with %s legacy',
-  async (legacy) => {
-    const ctx = await setupTest();
+test('#restoreStoreCopy refuses different copy IDs at the same time', async () => {
+  const ctx = await setupTest();
 
-    await ctx.copy('before', 10_000);
-    await ctx.copy('after', 10_000);
+  await ctx.copy('before', 10_000);
+  await ctx.copy('after', 10_000);
 
-    if (legacy !== 'neither') {
-      ctx.makeLegacy(legacy);
-    }
+  const restored = await ctx.restore('before', 'after');
 
-    const restored = await ctx.restore('before', 'after');
+  expect({ restored, exists: ctx.probeRestored() }).toStrictEqual({
+    restored: { kind: 'refused', reason: 'no-mark' },
+    exists: false,
+  });
+});
 
-    expect(restored).toStrictEqual({ kind: 'refused', reason: 'no-mark' });
-    expect(ctx.probeRestored()).toBe(false);
-  },
-);
+test('#restoreStoreCopy refuses a matching pair without a recorded row count', async () => {
+  const ctx = await setupTest();
+
+  await ctx.copy('before', 10_000);
+
+  ctx.dropCount('before');
+
+  const restored = await ctx.restore('before', 'before');
+
+  expect({ restored, exists: ctx.probeRestored() }).toStrictEqual({
+    restored: { kind: 'refused', reason: 'no-mark' },
+    exists: false,
+  });
+});
 
 test.each([
   { name: 'the file it builds', file: 'restored.db.partial' },

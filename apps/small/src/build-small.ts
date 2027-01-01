@@ -1,10 +1,6 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import type { AgentSurface, ChosenModel, Harness, ModelWait, ReadTriggers } from '@heynixie/agent';
-import {
-  CONVERSATION_THREAD_ID,
-  RECORDED_REMINDER_TYPES,
-  createConversation,
-} from '@heynixie/conversation';
+import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import type { HealthOptions } from '@heynixie/health';
@@ -107,7 +103,6 @@ export function buildSmall(
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
     isKindNamed: (kind): boolean => capabilities.callers.some((caller) => caller === kind),
     wakeLimit: { times: WAKE_LIMIT },
-    recordedMessageTypes: RECORDED_REMINDER_TYPES,
     homeZone: options.homeZone,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
       running.wordMessage(wired, recent, threadID),
@@ -159,7 +154,6 @@ export function buildSmall(
     // Its operations are few, so the model has them all from the start.
     startsLoaded: 'all',
     surfaces: listSurfaces(execute),
-    readThreadNames: () => Promise.resolve({ other: 'the conversation' }),
     triggers: readTriggers,
     appVersion: APP_VERSION,
     outage: null,

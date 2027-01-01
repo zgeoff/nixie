@@ -3,12 +3,10 @@ import type { ReadRecord } from '@heynixie/threads';
 import type { ChatScope } from '../chat/types.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readKeptMessage } from './read-kept-message.ts';
-import type { ReadImportedWords } from './types.ts';
 
 interface ForgetTargetReads {
   readonly readRecord: ReadRecord;
   readonly scrubText: (text: string) => string;
-  readonly readImportedWords?: ReadImportedWords | undefined;
 }
 
 export async function readForgetTarget(
@@ -33,7 +31,7 @@ export async function readForgetTarget(
   }
 
   const payload = await tx.readPayload(row.event_id);
-  const [message] = await readCanonical(tx, [row], reads.readImportedWords);
+  const [message] = await readCanonical(tx, [row]);
 
   const words = message?.words;
 

@@ -31,7 +31,7 @@ function setupTest() {
     open: async (dataPath = files.dataPath) => {
       const opened = await openInstalledStore(
         { ...files, dataPath },
-        { log: throwHookFailure, features: [] },
+        { log: throwHookFailure, features: [], roles: { owner: 'Owner' } },
       );
 
       if (opened.kind === 'opened') {

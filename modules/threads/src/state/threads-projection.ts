@@ -17,13 +17,12 @@ const MESSAGE_KINDS: ReadonlySet<string> = new Set([
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: 9,
+  version: 10,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
     await db.deleteFrom('threads_messages').execute();
     await db.deleteFrom('threads_threads').execute();
-    await db.deleteFrom('threads_counted').execute();
     await db.deleteFrom('threads_restored').execute();
   },
   apply: (db, event) => writeThreadEvent(db, event),
@@ -50,46 +49,6 @@ async function writeThreadEvent(
   const id = event.subject.id;
 
   await match(parseThreadClear(event.kind, event.clear))
-    .with({ kind: THREAD_KINDS.imported }, async (parsed) => {
-      const clear = parsed.clear;
-
-      await db
-        .updateTable('threads_threads')
-        .set((eb) => ({
-          feature: clear.feature,
-          kind: clear.feature,
-          cause: JSON.stringify([clear.membership]),
-          state: 'open',
-          started_by: null,
-          withheld: '[]',
-          inherited_uses: '[]',
-          run_type: null,
-          run_id: null,
-          operations: null,
-          only_uses: '[]',
-          max_actions: '{}',
-          followed: null,
-          epoch: eb('epoch', '+', 1),
-          is_stepping: 0,
-          is_interrupted: 0,
-          next_at_ms: null,
-          is_turn_open: 0,
-          has_user_input: 0,
-          is_turn_full: 0,
-          wakes_in_row: 0,
-          wakes_in_row_from: null,
-          woken_by: null,
-        }))
-        .where('thread_id', '=', id)
-        .execute();
-
-      await db
-        .updateTable('threads_messages')
-        .set({ wakes: 0 })
-        .where('thread_id', '=', id)
-        .where('state', 'in', ['unread', 'held'])
-        .execute();
-    })
     .with({ kind: THREAD_KINDS.opened }, async (parsed) => {
       const clear = parsed.clear;
 
@@ -108,7 +67,6 @@ async function writeThreadEvent(
           run_id: null,
           operations: null,
           only_uses: '[]',
-          max_actions: '{}',
           followed: clear.followed === undefined ? null : JSON.stringify(clear.followed),
           epoch: 0,
           is_stepping: 0,
@@ -134,7 +92,6 @@ async function writeThreadEvent(
           run_id: clear.run.id,
           operations: clear.operations === null ? null : JSON.stringify(clear.operations),
           only_uses: JSON.stringify(clear.onlyUses),
-          max_actions: JSON.stringify(clear.maxActions ?? {}),
           epoch: eb('epoch', '+', 1),
           is_stepping: 0,
           is_interrupted: 0,
@@ -160,7 +117,6 @@ async function writeThreadEvent(
           run_id: null,
           operations: null,
           only_uses: '[]',
-          max_actions: '{}',
           epoch: eb('epoch', '+', 1),
           is_stepping: 0,
           is_interrupted: 0,
@@ -336,46 +292,6 @@ async function writeThreadEvent(
         .execute();
 
       await writeReleased(db, id);
-    })
-    .with({ kind: THREAD_KINDS.actionCounted }, async (parsed) => {
-      const clear = parsed.clear;
-
-      await db
-        .insertInto('threads_counted')
-        .values(
-          clear.runs.map((run) => ({
-            run_type: run.type,
-            run_id: run.id,
-            operation: clear.operation,
-            key_digest: clear.keyDigest,
-            state: 'taken' as const,
-          })),
-        )
-        .execute();
-    })
-    .with({ kind: THREAD_KINDS.actionSettled }, async (parsed) => {
-      const clear = parsed.clear;
-
-      for (const run of clear.runs) {
-        if (clear.isKept) {
-          await db
-            .updateTable('threads_counted')
-            .set({ state: 'kept' })
-            .where('run_type', '=', run.type)
-            .where('run_id', '=', run.id)
-            .where('operation', '=', clear.operation)
-            .where('key_digest', '=', clear.keyDigest)
-            .execute();
-        } else {
-          await db
-            .deleteFrom('threads_counted')
-            .where('run_type', '=', run.type)
-            .where('run_id', '=', run.id)
-            .where('operation', '=', clear.operation)
-            .where('key_digest', '=', clear.keyDigest)
-            .execute();
-        }
-      }
     })
     .with({ kind: THREAD_KINDS.restored }, async (parsed) => {
       const clear = parsed.clear;

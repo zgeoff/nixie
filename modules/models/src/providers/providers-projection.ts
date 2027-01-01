@@ -23,7 +23,7 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
         connected_seq: event.seq,
         action_id: connected.clear.actionID,
         last_day: connected.clear.lastDay ?? null,
-        origin: connected.clear.origin ?? null,
+        origin: null,
         fingerprint: connected.clear.fingerprint,
         refused_at_ms: null,
         account_event_id: event.eventID,

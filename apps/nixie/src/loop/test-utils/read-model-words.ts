@@ -1,9 +1,9 @@
 import type { ToolUse } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID, RECORDED_REMINDER_TYPES } from '@heynixie/conversation';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import type { ActionID, ActionResult, JsonObject, Listing, SubjectRef } from '@heynixie/kernel';
 import type { QuestionID, SendID } from '@heynixie/kernel/test-utils';
-import { lateResult, runStopped, text, threads, wakeLimitReached } from '@heynixie/threads';
+import { lateResult, text, threads } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
 import { buildMessage } from '@heynixie/threads/test-utils';
 import { toTagged } from '@zgeoff/std';
@@ -15,7 +15,6 @@ const ACTION = toTagged<ActionID>('action-1');
 const SEND = toTagged<SendID>('send-1');
 const QUESTION = toTagged<QuestionID>('question-1');
 const AT_MS = Date.parse('2027-06-01T08:30Z');
-const TASK_THREAD_ID = 'tasks/1';
 
 const DUG = z.object({
   bedID: field.id('garden.bed'),
@@ -194,25 +193,13 @@ const FACTS = threads.messages.type({
 
 const MANY_FILES = z.array(field.file());
 
-const BRIEF = threads.messages.type({
+const OWNER_MESSAGE = threads.messages.type({
   value: z.object({ text: z.string(), fileIDs: MANY_FILES }),
   hasWords: true,
   pickShownAs: () => 'owner',
 });
 
-const REPORT = threads.messages.type({
-  value: z.object({ name: z.string(), text: z.string() }),
-  hasWords: true,
-  pickShownAs: () => 'task-messages',
-});
-
 const FROM_USER = { kind: 'user', actorID: 'owner', actionID: 'action-9' } as const;
-
-const REPORTED = buildMessage({
-  declaredBy: REPORT,
-  value: { name: 'Water the beans', text: 'Done.' },
-  from: { kind: 'thread', threadID: TASK_THREAD_ID },
-});
 
 const MESSAGES: Readonly<Record<string, Message>> = {
   'words of the user, from a device, with a file': buildMessage({
@@ -231,8 +218,8 @@ const MESSAGES: Readonly<Record<string, Message>> = {
     from: { kind: 'thread', threadID: CONVERSATION_THREAD_ID },
   }),
   'words that were forgotten': buildMessage({ declaredBy: text, value: null, from: FROM_USER }),
-  'a brief': buildMessage({
-    declaredBy: BRIEF,
+  'a feature sends the user’s words': buildMessage({
+    declaredBy: OWNER_MESSAGE,
     value: { text: 'Dig the bed.', fileIDs: ['file-1'] },
   }),
   'a sentence of a feature': buildMessage({
@@ -255,59 +242,6 @@ const MESSAGES: Readonly<Record<string, Message>> = {
     declaredBy: null,
     value: { bed: 'north' },
   }),
-  'a stop of the run': buildMessage({
-    declaredBy: runStopped,
-    value: { run: { type: 'tasks.run', id: 'run-1' } },
-  }),
-  'the wake limit': buildMessage({
-    declaredBy: wakeLimitReached,
-    value: { from: TASK_THREAD_ID, to: 'tasks/2', times: 20 },
-  }),
-  'messages past the limit, after one of the user': {
-    ...REPORTED,
-    pastLimit: {
-      count: 1,
-      canReplyWake: false,
-      wokenBy: buildMessage({ declaredBy: text, value: { text: 'Hi' }, from: FROM_USER }),
-    },
-  },
-
-  // A post that an older release stored still counts as a timer.
-  'messages past the limit, after a timer of an older release': {
-    ...REPORTED,
-    pastLimit: {
-      count: 3,
-      canReplyWake: true,
-      wokenBy: buildMessage({
-        declaredBy: RECORDED_REMINDER_TYPES.get('reminders.due') ?? null,
-        value: { name: 'Peas', note: 'Net the peas', setFor: 'Monday at 07:00', late: null },
-      }),
-    },
-  },
-  'messages of the conversation past the limit, after one of a task': {
-    ...buildMessage({
-      declaredBy: text,
-      value: { text: 'How far are you?' },
-      from: { kind: 'thread', threadID: CONVERSATION_THREAD_ID },
-    }),
-    pastLimit: { count: 2, canReplyWake: true, wokenBy: REPORTED },
-  },
-  'messages of an unnamed thread past the limit, with no waker': {
-    ...buildMessage({
-      declaredBy: text,
-      value: { text: 'How far are you?' },
-      from: { kind: 'thread', threadID: 'tasks/2' },
-    }),
-    pastLimit: { count: 2, canReplyWake: true, wokenBy: null },
-  },
-  'messages past the limit, after an outside event': {
-    ...REPORTED,
-    pastLimit: {
-      count: 1,
-      canReplyWake: false,
-      wokenBy: buildMessage({ declaredBy: FACTS, value: { bedID: 'bed-1', dugAtMs: AT_MS } }),
-    },
-  },
 };
 
 const QUESTION_FACTS = { shortID: 'qst_w8d2', approvedAtMs: AT_MS };

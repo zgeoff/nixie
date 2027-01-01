@@ -14,6 +14,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { SmallModel } from '../build-small.ts';
+import { ROLES } from '../constants.ts';
 import { installSmall } from '../install-small.ts';
 import { listSmallFeatures } from '../list-small-features.ts';
 import { serveSmall } from '../serve-small.ts';
@@ -220,7 +221,7 @@ export async function startFirstHour(startMs: number) {
         const saved = join(folder, 'saved');
         const features = listSmallFeatures(buildParts(null));
 
-        const opened = await openInstalledStore(files, { ...io, features });
+        const opened = await openInstalledStore(files, { ...io, features, roles: ROLES });
 
         invariant(opened.kind === 'opened', 'the store of the hour did not open');
 
@@ -239,6 +240,7 @@ export async function startFirstHour(startMs: number) {
         const restored = await restoreBackup({
           ...io,
           features,
+          roles: ROLES,
           from: saved,
           dataPath: files.dataPath,
           filesDir: null,

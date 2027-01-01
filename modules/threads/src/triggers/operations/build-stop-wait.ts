@@ -72,12 +72,8 @@ export function buildStopWait(deps: Pick<TriggerDeps, 'getKnown'>): StopWaitOper
   };
 }
 
-// The wait as the list shows it. A feature's own wait is the feature's to stop.
 async function readListedWait(tx: ReadTx<ThreadsScope>, waitID: string): Promise<WaitRow | null> {
-  const row = await selectStandingWaits(tx)
-    .where('wait_id', '=', waitID)
-    .where('owner', '!=', 'waiter')
-    .executeTakeFirst();
+  const row = await selectStandingWaits(tx).where('wait_id', '=', waitID).executeTakeFirst();
 
   return row ?? null;
 }

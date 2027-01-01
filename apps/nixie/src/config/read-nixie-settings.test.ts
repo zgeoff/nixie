@@ -213,22 +213,10 @@ test.each([
   ['NIXIE_MODEL_KEY_PATH', {}],
   ['NIXIE_NOTEBOOK_MAX_NOTES', {}],
   ['NIXIE_TRIGGERS_MIN_GAP_MINUTES', {}],
-  [
-    'NIXIE_BACKUP_DIR',
-    { hint: expect.stringMatching(/^scheduled backups have stopped, .*nixie backup --to/u) },
-  ],
-  [
-    'NIXIE_BACKUP_EVERY',
-    { hint: expect.stringMatching(/^scheduled backups have stopped, .*nixie backup --to/u) },
-  ],
-  [
-    'NIXIE_BACKUP_DATA_PASSWORD',
-    { hint: 'it belongs to a backup job of an earlier release, and nixie must not hold it' },
-  ],
-  [
-    'NIXIE_BACKUP_KEY_PASSWORD',
-    { hint: 'it belongs to a backup job of an earlier release, and nixie must not hold it' },
-  ],
+  ['NIXIE_BACKUP_DIR', {}],
+  ['NIXIE_BACKUP_EVERY', {}],
+  ['NIXIE_BACKUP_DATA_PASSWORD', {}],
+  ['NIXIE_BACKUP_KEY_PASSWORD', {}],
 ])('it lists %s as unknown without its value', (name, hint) => {
   expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({
     kind: 'read',

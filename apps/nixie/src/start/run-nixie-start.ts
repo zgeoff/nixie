@@ -25,7 +25,7 @@ import type { CommandIO } from '../run-nixie-command.ts';
 import { listNixieFeatures } from '../schema/list-nixie-features.ts';
 import { readDrawingPage } from '../screens/read-drawing-page.ts';
 import { serveWeb } from '../serve/serve-web.ts';
-import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
+import { DISK_FULL_PERCENT, NIXIE_ROLES, NIXIE_STOP_GRACE_MS } from './constants.ts';
 import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
 import { openStoreHost } from './open-store-host.ts';
@@ -51,6 +51,7 @@ export async function runNixieStart(
   const opened = await openInstalledStore(settings, {
     log: deps.log,
     features: listNixieFeatures(),
+    roles: NIXIE_ROLES,
   });
 
   if (opened.kind === 'refused') {

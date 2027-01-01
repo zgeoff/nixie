@@ -51,17 +51,6 @@ export const lateResult = createMessageType({
   }),
 });
 
-const subjectRef = z.object({ type: z.string(), id: z.string() });
-
-// The thread's run was stopped, and the thread was left open to tidy up. Only an older store holds one.
-export const runStopped = createMessageType({ value: z.object({ run: subjectRef }) });
-
-// A message from one thread to another went past the wake limit, so it came without a wake. times
-// is the limit. Only an older store holds one.
-export const wakeLimitReached = createMessageType({
-  value: z.object({ from: z.string(), to: z.string(), times: z.int() }),
-});
-
 // A wait of the thread can no longer fire, and why. It stays, and goes on by itself when what broke it
 // is mended.
 export const waitBroken = createMessageType({
@@ -75,7 +64,5 @@ export const waitBroken = createMessageType({
 export const OWN_TYPES = {
   text,
   lateResult,
-  runStopped,
-  wakeLimitReached,
   'wait-broken': waitBroken,
 } as const;

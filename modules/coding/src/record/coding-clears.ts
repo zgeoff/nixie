@@ -22,11 +22,10 @@ export const CODING_CLEARS = {
   // Null once the service took the key again.
   [CODING_KINDS.keyRefused]: z.object({ reason: z.string().nullable() }),
 
-  // Only nixie's own place, which changes nothing the user sees, so clients ignore it as they ignore a
-  // routine read. An older event lacks the mark.
+  // Only nixie's own place, which changes nothing the user sees.
   [CODING_KINDS.trailRead]: z.object({
     cursor: z.string(),
-    routine: z.literal(true).exactOptional(),
+    routine: z.literal(true),
   }),
   [CODING_KINDS.found]: z.object({
     externalID: z.string(),
@@ -93,8 +92,7 @@ export const CODING_CLEARS = {
     actionID: z.string(),
     threadID: z.string().nullable(),
 
-    // The event that keeps the text. An older event names none, so the history can't show its text.
-    wordsID: z.string().exactOptional(),
+    wordsID: z.string(),
   }),
   [CODING_KINDS.messageSent]: z.object({
     actionID: z.string(),
@@ -106,7 +104,7 @@ export const CODING_CLEARS = {
   // so, and unsure when nobody knows.
   [CODING_KINDS.messageFailed]: z.object({
     actionID: z.string(),
-    state: z.enum(['sent', 'failed', 'unsure']).exactOptional(),
+    state: z.enum(['sent', 'failed', 'unsure']),
   }),
   [CODING_KINDS.stopWanted]: nothing,
   [CODING_KINDS.ended]: z.object({ reason: z.enum(['ended', 'stopped']) }),

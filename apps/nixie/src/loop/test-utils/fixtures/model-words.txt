@@ -296,7 +296,7 @@ I dug it.
 
 null
 
-## a message: a brief
+## a message: a feature sends the user’s words
 
 {"atMs":0,"files":[{"fileID":"file-1"}],"from":"owner","messageID":"message-1","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
@@ -333,58 +333,6 @@ nixie could not show this message.
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"message","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 This came from a feature that nixie no longer has.
-
-## a message: a stop of the run
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"message","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-Your run was stopped.
-
-## a message: the wake limit
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"task-limit","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-The exchange between thr_5n8v and tasks/2 reached 20 messages with no message from your human, timer or outside event, so the last one did not wake tasks/2. They will read it at their next wake.
-
-## a message: messages past the limit, after one of the user
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"task-messages","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-1 message from "Water the beans" arrived after the exchange reached its limit, so it did not wake you. You woke for a message from your human, so a reply from you will not wake "Water the beans".
-
-Done.
-
-## a message: messages past the limit, after a timer of an older release
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"task-messages","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-3 messages from "Water the beans" arrived after the exchange reached its limit, so they did not wake you. Oldest first. You woke for a timer, so a reply from you will wake "Water the beans".
-
-Done.
-
-## a message: messages of the conversation past the limit, after one of a task
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"message","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-2 messages from the conversation arrived after the exchange reached its limit, so they did not wake you. Oldest first. You woke for a message from "Water the beans", so a reply from you will wake the conversation.
-
-How far are you?
-
-## a message: messages of an unnamed thread past the limit, with no waker
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"message","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-2 messages from tasks/2 arrived after the exchange reached its limit, so they did not wake you. Oldest first. You woke for work you continued, so a reply from you will wake tasks/2.
-
-How far are you?
-
-## a message: messages past the limit, after an outside event
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"task-messages","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-1 message from "Water the beans" arrived after the exchange reached its limit, so it did not wake you. You woke for an outside event, so a reply from you will not wake "Water the beans".
-
-Done.
 
 ## a late result, approved, that is done
 

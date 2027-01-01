@@ -82,33 +82,10 @@ test.each<Extract<ThreadClear, { readonly clear: object }>>([
       followed: {
         kind: 'desk',
         operations: ['notes.dig'],
-        limits: [{ run: { type: 'desk.run', id: 'r-1' }, maxActions: { 'notes.dig': 3 } }],
       },
     },
   },
-  {
-    kind: 'threads.run-began',
-    clear: {
-      run: { type: 'desk.run', id: 'r-1' },
-      operations: null,
-      onlyUses: [],
-      maxActions: { 'notes.dig': 3 },
-    },
-  },
   { kind: 'threads.heard', clear: { threadID: 'home', sender: 'calls' } },
-  {
-    kind: 'threads.action-counted',
-    clear: { runs: [{ type: 'desk.run', id: 'r-1' }], operation: 'notes.dig', keyDigest: 'd-1' },
-  },
-  {
-    kind: 'threads.action-settled',
-    clear: {
-      runs: [{ type: 'desk.run', id: 'r-1' }],
-      operation: 'notes.dig',
-      keyDigest: 'd-1',
-      isKept: false,
-    },
-  },
   {
     kind: 'threads.restored',
     clear: {
@@ -180,8 +157,6 @@ test.each([
   ['threads.step-ended', { nextAtMs: null }, 'heardInterrupt'],
   ['threads.step-ended', { nextAtMs: null, heardInterrupt: false }, 'isTurnOpen'],
   ['threads.heard', { threadID: 'home' }, 'sender'],
-  ['threads.action-counted', { runs: [], operation: 'notes.dig' }, 'keyDigest'],
-  ['threads.action-settled', { runs: [], operation: 'notes.dig', keyDigest: 'd-1' }, 'isKept'],
   ['threads.restored', { copiedAtMs: 1000 }, 'threads'],
   ['threads.opened', null, 'content'],
 ])('it refuses %s with %o, and names the field', (kind, clear, field) => {

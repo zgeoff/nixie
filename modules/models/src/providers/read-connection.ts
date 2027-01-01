@@ -15,7 +15,7 @@ export interface Connection {
 // that takes none always is.
 export async function readConnection<Profile>(
   tx: Pick<ReadTx<ModelsScope>, 'db' | 'nowMs' | 'wired'>,
-  provider: Pick<Provider<Profile>, 'id' | 'connect' | 'reaches'>,
+  provider: Pick<Provider<Profile>, 'id' | 'connect'>,
   credentials: Credentials,
 ): Promise<Connection> {
   const row = await tx.db
@@ -27,19 +27,18 @@ export async function readConnection<Profile>(
   const list = await credentials[provider.id]?.list(tx);
 
   const kept = list?.kept.at(-1) ?? null;
-  const origin = row?.origin ?? null;
 
-  // A key that an earlier release took from a file goes to the server it was taken for and to no other.
-  const isForAnotherServer = origin !== null && origin !== provider.reaches.origin;
+  // A projected connection that still carries a file key's old origin cannot use the credential.
+  const isFileKey = (row?.origin ?? null) !== null;
 
   return {
     state: pickState({
       takesCredential: provider.connect.kind !== 'none',
-      kept: isForAnotherServer ? null : kept,
+      kept: isFileKey ? null : kept,
       row: row ?? null,
       nowMs: tx.nowMs,
     }),
-    ref: kept?.ref ?? null,
+    ref: isFileKey ? null : (kept?.ref ?? null),
     row: row ?? null,
   };
 }

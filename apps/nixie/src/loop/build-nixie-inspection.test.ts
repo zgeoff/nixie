@@ -128,7 +128,7 @@ test('it keeps each reply’s original name and model after a rename, model chan
   ]);
 });
 
-test('it uses the recorded reply name when inspecting its request after a rename', async () => {
+test('it inspects the exact turn and request behind a reply after a rename', async () => {
   const ctx = await startAssistantTestHost();
 
   const you = ctx.nixie.you;
@@ -163,25 +163,44 @@ test('it uses the recorded reply name when inspecting its request after a rename
     invariant(read.kind === 'done');
 
     const message = read.value.messages.find((entry) => entry.sourceMessageID !== null);
+    const [member] = read.value.thread.participants;
 
-    invariant(message !== undefined);
+    invariant(message !== undefined && member !== undefined);
 
-    return message;
+    return { message, member };
+  });
+
+  const turn = await waitFor(async () => {
+    const turns = await you.act('agent.turns', { threadID: reply.member.inboxID, sinceMs: 0 });
+
+    invariant(turns.kind === 'done', 'the turns are readable');
+
+    const found = turns.value.find((entry) => entry.replyID === reply.message.sourceMessageID);
+
+    invariant(found?.lastRequestID !== undefined, 'the reply has a completed request');
+
+    return { turnID: found.turnID, requestID: found.lastRequestID };
   });
 
   const renamed = await you.act('agents.edit', { agentID, name: 'Route planner' });
 
   invariant(renamed.kind === 'done');
 
-  const messageID = field.id('conversation.message').parse(reply.messageID);
+  const messageID = field.id('conversation.message').parse(reply.message.messageID);
 
   const inspected = await you.act('models.inspect-reply', { messageID });
 
   invariant(inspected.kind === 'done');
 
-  expect({ reply: reply.replyAuthor?.name, request: inspected.value.agent }).toStrictEqual({
+  expect({
+    reply: reply.message.replyAuthor?.name,
+    request: inspected.value.agent,
+    turnID: inspected.value.turnID,
+    requestID: inspected.value.requestID,
+  }).toStrictEqual({
     reply: 'Map reader',
     request: 'Map reader',
+    ...turn,
   });
 });
 

@@ -24,7 +24,7 @@ export const messagesProjection: Projection<CodingTables> = {
       .with(CODING_KINDS.answerDue, async (kind) => {
         const clear = parseStored(kind, CODING_CLEARS[kind], event.clear);
 
-        if (clear.threadID !== null || clear.wordsID === undefined) {
+        if (clear.threadID !== null) {
           return;
         }
 
@@ -54,7 +54,7 @@ export const messagesProjection: Projection<CodingTables> = {
 
         await db
           .updateTable('coding_messages')
-          .set({ state: clear.state ?? 'unsure' })
+          .set({ state: clear.state })
           .where('action_id', '=', clear.actionID)
           .execute();
       })

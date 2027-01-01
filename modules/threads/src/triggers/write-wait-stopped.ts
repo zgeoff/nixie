@@ -1,5 +1,5 @@
 import type { WriteTx } from '@heynixie/kernel';
-import { OVER_UNTIL_MS, UNTOLD_UNTIL_MS, WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
+import { OVER_UNTIL_MS, WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { ThreadsScope } from '../types.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import type { TriggerDeps, WaitRow } from './types.ts';
@@ -14,13 +14,6 @@ export async function writeWaitStopped(
 ): Promise<void> {
   const offering = deps.getKnown().offers.get(row.trigger_name)?.offering;
   const subject = { type: WAIT_SUBJECT_TYPE, id: row.wait_id } as const;
-
-  if (row.is_forgotten === 1 && row.until_ms === UNTOLD_UNTIL_MS) {
-    await tx.append({ kind: WAIT_KINDS.ended, subject });
-    await tx.forget(subject);
-
-    return;
-  }
 
   await tx.withdrawQuestions(subject);
 

@@ -175,7 +175,7 @@ async function runRestoreSteps(
   }
 
   const refusal = await readStoreFile(backupData, (store) =>
-    readStoreRefusal(store, request.features),
+    readStoreRefusal(store, { features: request.features, roles: request.roles }),
   );
 
   if (refusal !== null) {

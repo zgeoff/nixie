@@ -28,17 +28,12 @@ export const ENDED_WAIT_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 // before it, and nobody gives a wait this end.
 export const OVER_UNTIL_MS = Number.MIN_SAFE_INTEGER;
 
-// The end that an older release gave a forgotten wait whose source had heard so already. Nobody is
-// left to tell of it.
-export const UNTOLD_UNTIL_MS = Number.MIN_SAFE_INTEGER + 1;
-
 export const WAIT_KINDS = {
   set: 'threads.wait-set',
   heard: 'threads.wait-heard',
   gone: 'threads.wait-gone',
   broken: 'threads.wait-broken',
   untilSet: 'threads.wait-until-set',
-  imported: 'threads.wait-imported',
   ended: 'threads.wait-ended',
 } as const;
 
@@ -48,12 +43,8 @@ export const STOP_WAIT_OPERATION = 'threads.stop-wait';
 // The service's own notice that a wait of the thread can no longer fire.
 export const WAIT_BROKEN_TYPE = 'threads.wait-broken';
 
-// The service's own notice that threads woke each other more times in a row than the limit allows.
-export const WAKE_LIMIT_REACHED_TYPE = 'threads.wakeLimitReached';
-
 export const THREAD_KINDS = {
   opened: 'threads.opened',
-  imported: 'threads.inbox-imported',
   runBegan: 'threads.run-began',
   finished: 'threads.finished',
   delivered: 'threads.delivered',
@@ -65,7 +56,5 @@ export const THREAD_KINDS = {
   dropped: 'threads.dropped',
   stepEnded: 'threads.step-ended',
   interrupted: 'threads.interrupted',
-  actionCounted: 'threads.action-counted',
-  actionSettled: 'threads.action-settled',
   restored: 'threads.restored',
 } as const;

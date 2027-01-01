@@ -20,7 +20,6 @@ interface ThreadWiring extends Required<
   readonly readWakeLimit: ThreadsOptions['wakeLimit']['times'];
   readonly readOrdinary: () => Ordinary | undefined;
   readonly readRegistry: () => ReturnType<typeof buildNixieAgents>;
-  readonly recordedMessageTypes: NonNullable<ThreadsOptions['recordedMessageTypes']>;
   readonly triggerTargets: NonNullable<ThreadsOptions['triggerTargets']>;
 }
 
@@ -41,7 +40,6 @@ export function buildNixieThreads(wiring: ThreadWiring) {
   const threading = threads.create({
     actorID: wiring.actors.assistant.id,
     userID: wiring.actors.owner.id,
-    recordedMessageTypes: wiring.recordedMessageTypes,
     triggerTargets: wiring.triggerTargets,
     operationsFor: (kind) => [
       ...wiring.reach.forKind(kind),

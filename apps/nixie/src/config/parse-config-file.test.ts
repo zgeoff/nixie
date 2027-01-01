@@ -58,6 +58,10 @@ test.each([
   ["a variable's full name", 'NIXIE_OWNER_ZONE'],
   ['the key that would name another file', 'config_path'],
   ['the old model key file', 'model_key_path'],
+  ['the retired backup folder', 'backup_dir'],
+  ['the retired backup interval', 'backup_every'],
+  ['the retired data backup password', 'backup_data_password'],
+  ['the retired key backup password', 'backup_key_password'],
 ])('it lists %s as unknown, and reads the other settings', (_name, key) => {
   expect(parseConfigFile(`${key}: marker-larkspur\nport: 80\n`)).toStrictEqual({
     given: { NIXIE_PORT: '80' },
@@ -65,17 +69,6 @@ test.each([
     unknownKeys: [{ key }],
   });
 });
-
-test.each(['backup_dir', 'backup_every'])(
-  'it lists %s of an earlier release as unknown, and says that scheduled backups stopped',
-  (key) => {
-    expect(parseConfigFile(`${key}: marker-larkspur\nport: 80\n`)).toStrictEqual({
-      given: { NIXIE_PORT: '80' },
-      refusals: [],
-      unknownKeys: [{ key, hint: expect.stringMatching(/^scheduled backups have stopped, /u) }],
-    });
-  },
-);
 
 test.each([
   ['a number for text', 'owner_name: 1234', 'owner_name', 'must be text, so put quotes around it'],
