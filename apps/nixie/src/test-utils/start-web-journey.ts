@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import type { NixieClient } from '@heynixie/contract';
+import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
@@ -49,17 +50,10 @@ export async function startWebJourney(plan: WebJourneyPlan) {
 
   await page.signInWithPasskey();
 
-  // Marks what the script gives, once it is on the page, so that MARKED selects it, and focuses it.
   const markElement = async (script: string, label: string): Promise<void> => {
     await waitFor(
       async () => {
-        const isMarked: unknown = await page.view.evaluate(`(() => {
-          const found = ${script};
-          document.querySelector('${MARKED}')?.removeAttribute('data-marked-by-test');
-          found?.setAttribute('data-marked-by-test', '');
-          found?.focus();
-          return found instanceof HTMLElement && document.activeElement === found;
-        })()`);
+        const isMarked: unknown = await page.view.evaluate(buildMarkScript(script));
 
         expect(isMarked).toBe(true);
       },
@@ -68,14 +62,50 @@ export async function startWebJourney(plan: WebJourneyPlan) {
   };
 
   // Follows a link from the keyboard. A list that loads above a link moves it, and a click that lands
-  // just then misses.
+  // just then misses. A page that draws the link again, or moves the focus, between the mark and the
+  // press loses the press, so each try marks the link again until the link itself hears the press.
   const openLink = async (place: string, label: string): Promise<void> => {
-    await markElement(
+    const listen = `
+      globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true });
+      globalThis.isLinkHeardByTest = false;
+      globalThis.hearLinkByTest = (event) => {
+        if (!event.isTrusted || event.target !== found || !found.isConnected) return;
+        globalThis.isLinkHeardByTest = true;
+        globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true });
+      };
+      globalThis.addEventListener('click', globalThis.hearLinkByTest, { capture: true });
+    `;
+
+    const script = buildMarkScript(
       `[...document.querySelectorAll('${place} a')].find((link) => link.textContent.trim() === ${JSON.stringify(label)} && link.checkVisibility())`,
-      label,
+      listen,
     );
 
-    await page.view.press('Enter');
+    try {
+      await waitFor(
+        async () => {
+          const isMarked: unknown = await page.view.evaluate(script);
+
+          expect(isMarked).toBe(true);
+
+          await page.view.press('Enter');
+
+          // Only the document that heard the press holds true: a page that left or loaded again
+          // before the read lost the press.
+          const heard = await toSettledResult(page.view.evaluate('globalThis.isLinkHeardByTest'));
+
+          expect(heard.status === 'fulfilled' && heard.value === true).toBe(true);
+        },
+        { label },
+      );
+    } finally {
+      // A page that has gone holds nothing to clear, so a failed clear changes nothing.
+      await toSettledResult(
+        page.view.evaluate(
+          "(() => { globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true }); delete globalThis.hearLinkByTest; delete globalThis.isLinkHeardByTest; })()",
+        ),
+      );
+    }
   };
 
   const markField = (label: string): Promise<void> =>
@@ -184,4 +214,16 @@ export async function startWebJourney(plan: WebJourneyPlan) {
       return tab;
     },
   };
+}
+
+function buildMarkScript(script: string, then = ''): string {
+  return `(() => {
+    const found = ${script};
+    document.querySelector('${MARKED}')?.removeAttribute('data-marked-by-test');
+    found?.setAttribute('data-marked-by-test', '');
+    found?.focus();
+    const isMarked = found instanceof HTMLElement && document.activeElement === found;
+    if (isMarked) { ${then} }
+    return isMarked;
+  })()`;
 }
