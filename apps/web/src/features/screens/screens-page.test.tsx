@@ -665,3 +665,77 @@ test('it defers a hidden display refresh until the page returns', async () => {
 
   expect(reads).toBe(1);
 });
+
+test('it puts this browser first and distinguishes matching names beside the type', async () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    [
+      buildMockListedScreen({
+        screenID: 'a245110d-acb5-4089-a993-725807060045',
+        name: 'Studio',
+        kind: 'browser',
+      }),
+      buildMockListedScreen({
+        screenID: 'e45484ce-out',
+        name: 'Studio',
+        sessionID: null,
+        isSignedIn: false,
+      }),
+      buildMockListedScreen({
+        screenID: '8b7d04ce-16ac-41dc-a617-c3b9219057cf',
+        name: 'Studio',
+        kind: 'browser',
+        sessionID: 'session-1',
+      }),
+      buildMockListedScreen({ screenID: 'e45484ce-in', name: 'Studio' }),
+      buildMockListedScreen({ screenID: 'short', name: 'Studio' }),
+      buildMockListedScreen({ screenID: 'other', name: 'Desk' }),
+    ],
+    [],
+  );
+
+  await shown.rendered.findByText('This browser');
+
+  const list = shown.rendered.getByRole('list', { name: 'Screens' });
+
+  expect(
+    [...list.children].map((row) => [...row.children].slice(0, 2).map((part) => part.textContent)),
+  ).toStrictEqual([
+    ['Studio', 'This browser (8b7d04ce)'],
+    ['Studio', 'Browser (a245110d)'],
+    ['Studio', 'Screen (e45484ce-out)'],
+    ['Studio', 'Screen (e45484ce-in)'],
+    ['Studio', 'Screen (short)'],
+    ['Desk', 'Screen'],
+  ]);
+
+  expect(
+    shown.rendered.getByRole('button', {
+      name: 'Remove Studio (a245110d-acb5-4089-a993-725807060045)',
+    }),
+  ).toBeInTheDocument();
+
+  const toggle = shown.rendered.getByRole('button', { name: 'Show full ID for Studio (8b7d04ce)' });
+
+  toggle.focus();
+
+  await ctx.user.keyboard('{Enter}');
+
+  const full = shown.rendered.getByText('8b7d04ce-16ac-41dc-a617-c3b9219057cf');
+
+  expect(full).toBeVisible();
+
+  await ctx.user.click(toggle);
+
+  expect(full).not.toBeInTheDocument();
+  expect(toggle).toHaveFocus();
+
+  await ctx.user.click(
+    shown.rendered.getByRole('button', { name: 'Remove Studio (e45484ce-out)' }),
+  );
+
+  const confirmation = await shown.rendered.findByText(/Remove Studio \(e45484ce-out\)\?/u);
+
+  expect(confirmation).toBeVisible();
+});

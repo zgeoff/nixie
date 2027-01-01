@@ -12,6 +12,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { AddScreen } from './add-screen.tsx';
 import { ScreenRow } from './screen-row.tsx';
+import type { ListedScreen } from './types.ts';
 import { WidgetRow } from './widget-row.tsx';
 
 // Every screen by its name, the code that signs another one in, and every widget down to its files.
@@ -79,7 +80,13 @@ export function ScreensPage(): ReactNode {
     };
   }, [listed.data, listed.dataUpdatedAt, nixie, refresh]);
 
-  const screens = listed.data ?? [];
+  const sessionID = current.data?.sessionID;
+
+  const screens = (listed.data ?? []).toSorted(
+    (first, second) =>
+      Number(second.sessionID === sessionID) - Number(first.sessionID === sessionID),
+  );
+
   const [words, setWords] = useState('');
   const query = words.trim().toLowerCase();
 
@@ -153,8 +160,8 @@ export function ScreensPage(): ReactNode {
       <ul aria-label="Screens" className={pageStyles.list}>
         {screens.map((screen) => (
           <ScreenRow
-            hasTwin={screens.some((other) => other !== screen && other.name === screen.name)}
-            isOwn={current.data === undefined ? null : screen.sessionID === current.data.sessionID}
+            shownID={pickShownID(screen, screens)}
+            isOwn={sessionID === undefined ? null : screen.sessionID === sessionID}
             key={screen.screenID}
             screen={screen}
             widgets={widgets.data ?? []}
@@ -214,4 +221,22 @@ export function ScreensPage(): ReactNode {
       </ul>
     </main>
   );
+}
+
+const SHOWN_ID_LENGTH = 8;
+
+function pickShownID(screen: ListedScreen, screens: readonly ListedScreen[]): string | null {
+  const twins = screens.filter(
+    (other) => other.screenID !== screen.screenID && other.name === screen.name,
+  );
+
+  if (twins.length === 0) {
+    return null;
+  }
+
+  const prefix = screen.screenID.slice(0, SHOWN_ID_LENGTH);
+
+  return twins.some((other) => other.screenID.slice(0, SHOWN_ID_LENGTH) === prefix)
+    ? screen.screenID
+    : prefix;
 }

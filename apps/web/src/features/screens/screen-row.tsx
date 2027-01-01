@@ -9,6 +9,7 @@ import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -23,15 +24,14 @@ export interface ScreenRowProps {
   // whether it is the screen of this browser, or null while nobody knows yet
   readonly isOwn: boolean | null;
 
-  // whether another screen has the same name
-  readonly hasTwin: boolean;
+  readonly shownID: string | null;
 }
 
 // One screen by its name, and the way to take it away.
 export function ScreenRow(props: ScreenRowProps): ReactNode {
   const screen = props.screen;
   const [removal, setRemoval] = useState<'closed' | 'asking' | 'kept'>('closed');
-  const label = props.hasTwin ? `${screen.name} (${screen.screenID})` : screen.name;
+  const label = props.shownID === null ? screen.name : `${screen.name} (${screen.screenID})`;
   const kind = screen.kind === 'screen' ? 'Screen' : 'Browser';
 
   return (
@@ -59,7 +59,7 @@ export function ScreenRow(props: ScreenRowProps): ReactNode {
           alignSelf: 'end',
         })}
       >
-        {label}
+        {screen.name}
       </strong>
       <span
         className={css({
@@ -67,10 +67,21 @@ export function ScreenRow(props: ScreenRowProps): ReactNode {
           gridRow: '2',
           textStyle: 'note',
           color: 'text.muted',
+          overflowWrap: 'anywhere',
           alignSelf: 'start',
         })}
       >
-        {props.isOwn === true ? 'This browser' : kind}
+        <span>{props.isOwn === true ? 'This browser' : kind}</span>
+        {props.shownID === null ? null : (
+          <>
+            {' '}
+            {props.shownID === screen.screenID ? (
+              `(${screen.screenID})`
+            ) : (
+              <ScreenID prefix={props.shownID} screen={screen} />
+            )}
+          </>
+        )}
       </span>
       <div className={css({ gridColumn: '1', gridRow: '1 / 3' })}>
         <ScreenDrawing screen={screen} />
@@ -119,6 +130,36 @@ export function ScreenRow(props: ScreenRowProps): ReactNode {
         />
       ) : null}
     </li>
+  );
+}
+
+interface ScreenIDProps {
+  readonly prefix: string;
+  readonly screen: ListedScreen;
+}
+
+function ScreenID(props: ScreenIDProps): ReactNode {
+  const [expanded, setExpanded] = useState(false);
+  const label = `${props.screen.name} (${props.prefix})`;
+
+  return (
+    <>
+      <TextAction
+        aria-expanded={expanded}
+        aria-label={`${expanded ? 'Hide' : 'Show'} full ID for ${label}`}
+        onClick={() => {
+          setExpanded(!expanded);
+        }}
+        size="note"
+      >
+        ({props.prefix})
+      </TextAction>
+      {expanded ? (
+        <code className={css({ display: 'block', marginTop: '3', userSelect: 'all' })}>
+          {props.screen.screenID}
+        </code>
+      ) : null}
+    </>
   );
 }
 
@@ -222,7 +263,7 @@ function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
       role="group"
     >
       <span>
-        {screen.isSignedIn ? `This signs ${props.label} out. ` : null}
+        {screen.isSignedIn ? `This signs ${props.label} out. ` : `Remove ${props.label}? `}
         {ready ? formatLayouts(layouts.data.map((layout) => layout.name)) : null}
       </span>
       {layouts.isPaused ? (
