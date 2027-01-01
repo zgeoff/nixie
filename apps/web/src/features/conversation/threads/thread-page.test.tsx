@@ -553,6 +553,96 @@ test('it adds an available agent with the earlier message you select', async () 
   ).toStrictEqual([{ threadID: 'orchard', agentID: 'agent-aspen', share: ['path-note'] }]);
 });
 
+test('it keeps a saved exchange out of the pending rows when newer messages push it off the page', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  const [stream] = ctx.streams.opened;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await ctx.user.type(ctx.rendered.getByRole('textbox', { name: 'Message' }), 'Which tree?{Enter}');
+  await ctx.rendered.findByText('Sent');
+
+  const turn = { threadID: 'orchard-inbox', turnID: 'tree-turn' };
+
+  stream?.push({
+    kind: 'preview',
+    preview: { ...turn, kind: 'text-delta', messageID: 'tree-source', text: 'The plum.' },
+  });
+
+  await ctx.rendered.findByLabelText('Larch is writing');
+
+  stream?.push({
+    kind: 'preview',
+    preview: { ...turn, kind: 'turn-ended', outcome: 'finished' },
+  });
+
+  const refresh = (seq: number) =>
+    stream?.push({
+      kind: 'event',
+      event: buildMockWireEvent({
+        seq,
+        eventKind: 'threads.said',
+        subject: { type: 'threads.message', id: `reply-${String(seq)}` },
+        clear: { threadID: 'orchard-inbox', sender: 'agent' },
+      }),
+    });
+
+  const thread = {
+    ...buildMockThreadRead().thread,
+    threadID: 'orchard',
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        agentID: 'agent-larch',
+        membershipID: 'orchard-member',
+        model: 'clear',
+      },
+    ],
+  };
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread,
+      messages: [
+        buildMockThreadMessage({ messageID: 'next-post', text: 'Which tree?' }),
+        buildMockThreadMessage({
+          messageID: 'reply-1',
+          sourceMessageID: 'tree-source',
+          author: { kind: 'agent', agentID: 'agent-larch' },
+          text: 'The plum.',
+        }),
+        buildMockThreadMessage({ messageID: 'marker', text: 'Check the soil.' }),
+      ],
+    }),
+  );
+
+  refresh(1);
+
+  await ctx.rendered.findByText('Check the soil.');
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread,
+      messages: [buildMockThreadMessage({ messageID: 'reply-2', text: 'Water tomorrow.' })],
+      next: 'reply-2',
+    }),
+  );
+
+  refresh(2);
+
+  await ctx.rendered.findByText('Water tomorrow.');
+
+  expect(ctx.rendered.queryByText('Which tree?')).toBeNull();
+  expect(ctx.rendered.queryByText('The plum.')).toBeNull();
+  expect(ctx.rendered.queryByRole('progressbar', { name: 'Larch is working' })).toBeNull();
+});
+
 test('it reads the thread again for a reply of its own agent and never for one in another thread', async () => {
   const ctx = setupTest();
 
