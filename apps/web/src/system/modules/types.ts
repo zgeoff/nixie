@@ -115,6 +115,7 @@ export interface ThreadAgent {
 
 export interface ThreadAgentsRead {
   readonly agents: readonly ThreadAgent[] | undefined;
+  readonly defaultAgentID?: string | null | undefined;
   readonly isError: boolean;
   readonly refetch: () => void;
 }
@@ -128,6 +129,9 @@ export interface ThreadModelPickerProps {
   readonly agentID?: string | undefined;
   readonly model: string;
   readonly onChange: (model: string) => void;
+
+  // A new thread needs a current choice. An existing one can still show a retired model.
+  readonly onAvailabilityChange?: (available: boolean) => void;
 }
 
 export type OperationCall = {

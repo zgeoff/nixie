@@ -13,6 +13,8 @@ export function useThreadDraft(threadID: ThreadID, membershipVersion?: number) {
   const saved = kept.drafts.get(threadID);
 
   return {
+    newThreadChoices: kept.newThreadChoices,
+    updateNewThreadChoices: kept.updateNewThreadChoices,
     draft: saved?.draft ?? EMPTY_DRAFT,
     draftMembershipVersion: saved?.membershipVersion ?? membershipVersion,
     updateDraft: (change: (draft: Draft) => Draft) => {

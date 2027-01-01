@@ -130,6 +130,48 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
   expect(waiting).toInclude('next at');
 });
 
+test('it keeps the first message and attachments in reach on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/threads/new`);
+  await ctx.waitForText('Start thread');
+  await ctx.waitForSelector('main select option:not([value=""])');
+  await ctx.writeField('textarea[aria-label=Message]', 'Where do garden snails sleep?');
+  await ctx.view.click('summary[aria-label="Attach or dictate"]');
+  await ctx.waitForSelector('main form details[open] input[type=file]');
+  await ctx.waitForPaint();
+
+  const visible = await ctx.view
+    .evaluate(`[...document.querySelectorAll("main form details[open] label")].filter((label) => {
+    const rect = label.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth && label.contains(document.elementFromPoint(rect.x + rect.width / 2,rect.y + rect.height / 2));
+  }).map(label => label.textContent.trim())`);
+
+  expect(visible).toStrictEqual(['Photos', 'Camera', 'Recording', 'File']);
+
+  await ctx.view.click('summary[aria-label="Attach or dictate"]');
+  await ctx.waitForSelector('main form details:not([open])');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const controls = [...document.querySelectorAll('main, main form, main textarea, main select, main form button, main summary')].filter((node) => node.checkVisibility());
+    return controls.length > 0 && document.documentElement.scrollWidth <= innerWidth && controls.every((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    });
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it opens an ordinary thread from Threads and forgets its opening by message ID', async () => {
   const ctx = await setupTest({
     conversation: [

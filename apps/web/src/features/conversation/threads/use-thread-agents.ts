@@ -11,10 +11,14 @@ export function useThreadAgents(): ThreadAgentsRead {
     }
   }
 
+  // Only name the default when a single directory identifies it.
+  const defaults = reads.filter((read) => read.defaultAgentID !== undefined);
+
   return {
     agents: reads.some((read) => read.agents !== undefined)
       ? reads.flatMap((read) => read.agents ?? [])
       : undefined,
+    defaultAgentID: defaults.length === 1 ? defaults[0]?.defaultAgentID : undefined,
     isError: reads.some((read) => read.isError),
     refetch: () => {
       for (const read of reads) {
