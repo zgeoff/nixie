@@ -9,7 +9,6 @@ import type { UnsentEntry } from '../../system/unsent/types.ts';
 import { UnsentItem } from '../../system/unsent/unsent-item.tsx';
 import { InspectionContext } from './inspector/inspection-context.ts';
 import { MessageItem } from './message-item.tsx';
-import { pickPostedMessageID } from './pick-posted-message-id.ts';
 import { TurnLine } from './turns/turn-line.tsx';
 import type { TurnEntry } from './turns/types.ts';
 import type { Message } from './types.ts';
@@ -95,14 +94,6 @@ export function ConversationList(props: ConversationListProps): ReactNode {
     props.previews.length === 0 &&
     !props.messages.some(isVisible);
 
-  const shown = new Set(props.messages.map((message) => message.messageID));
-
-  const unshown = props.entries.filter((entry) => {
-    const messageID = pickPostedMessageID(entry);
-
-    return messageID === null || !shown.has(messageID);
-  });
-
   const renderLines = (messageID: string | null): ReactNode =>
     (props.lines.get(messageID) ?? []).map((entry) =>
       entry.kind === 'tools' &&
@@ -150,7 +141,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
             {props.renderNotesAfter(message.messageID)}
           </Fragment>
         ))}
-        {unshown.map((entry) => (
+        {props.entries.map((entry) => (
           <UnsentItem
             entry={entry}
             key={entry.message.clientActionID}
@@ -158,26 +149,22 @@ export function ConversationList(props: ConversationListProps): ReactNode {
             onSend={props.onSend}
           />
         ))}
-        {props.previews
-          .filter((reply) => !shown.has(reply.messageID))
-          .map((reply) => {
-            const label = reply.agentLabel ?? props.agentLabel ?? 'nixie';
+        {props.previews.map((reply) => {
+          const label = reply.agentLabel ?? props.agentLabel ?? 'nixie';
 
-            return (
-              <li
-                key={reply.key ?? reply.messageID}
-                aria-label={`${label} is writing`}
-                className={preview}
-              >
-                <strong className={css({ display: 'block', fontWeight: 'semibold' })}>
-                  {label}
-                </strong>
-                <Reply>
-                  <ReplyText text={reply.text} />
-                </Reply>
-              </li>
-            );
-          })}
+          return (
+            <li
+              key={reply.key ?? reply.messageID}
+              aria-label={`${label} is writing`}
+              className={preview}
+            >
+              <strong className={css({ display: 'block', fontWeight: 'semibold' })}>{label}</strong>
+              <Reply>
+                <ReplyText text={reply.text} />
+              </Reply>
+            </li>
+          );
+        })}
       </ol>
       {props.participantActivity}
       <div
