@@ -17,7 +17,7 @@ the locks, the passwords stay locked for good. Reset them on their sites.
    where nixie types the password. If the form sends the password to another site, the assistant can
    ask to add that site to the entry.
 5. Fill in "Username" if the account has one. Type the password in "Password". Choose a group or
-   leave "The default group" selected.
+   leave the default selected. Its name appears in the "Group" menu.
 6. Tick "The assistant made this account" only if it did. This affects which rules apply to password
    changes.
 7. Press "Add entry". When "The entry is added." appears, check the site and group beside the label.
@@ -113,8 +113,9 @@ You need a passkey that still opens the locks. Without one, nixie can't replace 
 
 ## Update the entry
 
-1. After changing the password on the site, type it in "New password" beside the entry.
-2. Press "Save changes". For a locked entry, use a passkey that opens the locks. The field clears.
+1. In "Entries", search by label, site, username or group. Press "Edit" beside the account.
+2. After changing the password on the site, type it in "New password".
+3. Press "Save changes". For a locked entry, use a passkey that opens the locks. The field clears.
    Only the saved copy changes. The entry keeps its lock.
 
 ## Forget the entry
@@ -123,6 +124,7 @@ When you forget an entry, you erase its label, username, password and sites. nix
 out of the sites but leaves the account there. Saved pages from failed attempts expire separately.
 [Older backups](../runbooks/backup-and-restore.md#after-a-forget) can still hold the password.
 
-1. Press "Forget" and read what stays.
-2. Press "Forget for good". For a locked entry, confirm with a passkey. The row says "Forgotten
+1. Press "Edit" beside the account.
+2. Press "Forget". Read what stays.
+3. Press "Forget for good". For a locked entry, confirm with a passkey. The row says "Forgotten
    entry".
