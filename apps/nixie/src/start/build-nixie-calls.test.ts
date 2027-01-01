@@ -229,7 +229,7 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
   });
 });
 
-test('it sets a trigger asked on a call in the main conversation', async () => {
+test('it sets a trigger asked on a call in the thread of the call', async () => {
   const ctx = await setupTest();
 
   ctx.speech.script(
@@ -973,7 +973,7 @@ test('it shows a skill on a call before the first use of a tool that the skill c
   expect(ctx.readSession(0).results[0]).toContain('Write each title in capitals.');
 });
 
-test('it does what you ask on a call, charges the minute, and sums the call up for the conversation', async () => {
+test('it does what you ask on a call, charges the minute, and sums the call up for its thread', async () => {
   const ctx = await setupTest();
 
   ctx.speech.script(
@@ -1246,7 +1246,7 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
   });
 });
 
-test('it tells the conversation once what you answered to a card, after the call that raised it', async () => {
+test('it tells the thread of the call once what you answered to a card, after the call that raised it', async () => {
   const ctx = await setupTest();
 
   await ctx.desk.act('rules.change', {
@@ -1441,7 +1441,7 @@ test('it marks no screen once the call has ended', async () => {
   expect(onCall).toStrictEqual({ Desk: false, Phone: false });
 });
 
-test('it lets the conversation ring you with no price set, and asks nobody because of it', async () => {
+test('it lets a thread’s agent ring you with no price set, and asks nobody because of it', async () => {
   const ctx = await setupTest();
 
   await ctx.desk.act('calls.change', { dollarsPerMinute: null });
@@ -1574,7 +1574,7 @@ test('it ends a retired agent’s live call and keeps its transcript when anothe
   });
 });
 
-test('it lets the conversation ring you, and says when no browser can', async () => {
+test('it lets a thread’s agent ring you, and says when no browser can', async () => {
   const ctx = await setupTest();
 
   const rung = await ctx.nixie.host
@@ -1846,7 +1846,7 @@ test('it gives every agent in the thread the report, and wakes only the one on t
   }).toStrictEqual({ readers: 2, woken: 1, isMoss: true, isMarkedOutside: true });
 });
 
-test('it lets a call of the conversation write a note about the assistant itself', async () => {
+test('it lets a call of the original thread write a note about the assistant itself', async () => {
   const ctx = await setupTest();
   const call = await ctx.startCall();
 
@@ -1863,4 +1863,61 @@ test('it lets a call of the conversation write a note about the assistant itself
     });
 
   expect(remembered).toMatchObject({ kind: 'done' });
+});
+
+test('it lets the second agent in a thread ring you, and the ring belongs to that thread', async () => {
+  const ctx = await setupTest();
+  const garden = await ctx.createGardenThread();
+  const added = await ctx.desk.act('agents.create', { name: 'Moss' });
+
+  invariant(added.kind === 'done', 'the agent was added');
+
+  const joined = await ctx.desk.act('conversation.add-agent', {
+    threadID: field.id('conversation.thread').parse(garden.threadID),
+    agentID: added.value.agentID,
+    share: [],
+  });
+
+  invariant(joined.kind === 'done', () => JSON.stringify(joined));
+
+  const read = await ctx.desk.act('conversation.read-thread', {
+    threadID: field.id('conversation.thread').parse(garden.threadID),
+  });
+
+  invariant(read.kind === 'done', 'the thread was read');
+
+  const moss = read.value.thread.participants.find((each) => each.agentID === added.value.agentID);
+
+  const actors = await ctx.nixie.you.act('kernel.actors', {});
+
+  invariant(moss !== undefined && actors.kind === 'done', 'Moss joined the thread');
+
+  const actor = actors.value.find((each) => each.label === 'Moss');
+
+  invariant(actor !== undefined, 'Moss has an actor');
+
+  await ctx.desk.act('notifications.turn-on', {
+    ...createTestBrowser('https://push.orchard.test').registration,
+    endpoint: 'https://push.orchard.test/takes',
+  });
+
+  const rung = await ctx.nixie.host
+    .capability(actor, ['calls.ring'], {
+      cause: [{ type: 'threads.thread', id: moss.inboxID }],
+    })
+    .act('calls.ring', { reason: 'The frost comes tonight.' });
+
+  invariant(rung.kind === 'done', () => JSON.stringify(rung));
+
+  const call = await ctx.desk.act('calls.read', {
+    callID: field.id('calls.call').parse(rung.value.callID),
+  });
+
+  invariant(call.kind === 'done', 'the call was read');
+
+  expect(call.value.asked).toMatchObject({
+    state: 'ringing',
+    parentThreadID: garden.threadID,
+    agentID: added.value.agentID,
+  });
 });

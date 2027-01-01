@@ -258,7 +258,7 @@ export interface ThreadPanelProps {
   readonly agents: readonly { readonly agentID: string; readonly name: string }[];
 }
 
-export interface SubjectLink {
+interface SubjectLink {
   readonly to: string;
 
   // The words of the link, such as "Transcript".
