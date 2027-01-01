@@ -1,5 +1,4 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { registerTestCleanup } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -263,35 +262,36 @@ test('#restart keeps its clock live until final test cleanup', async () => {
 
   const caller = new AbortController();
 
-  const woken: string[] = [];
+  const wakes = { beforeRestart: false, afterRestart: false };
 
-  void (async () => {
-    await ctx.clock.sleep(100, caller.signal);
+  onTestFinished(async () => {
+    caller.abort();
 
-    woken.push('before restart');
-  })();
+    await waitForQuiet();
+
+    expect(wakes.afterRestart).toBeFalse();
+  });
+
+  const recordWake = async (sleeping: Promise<void>, when: keyof typeof wakes) => {
+    await sleeping;
+
+    wakes[when] = true;
+  };
+
+  void recordWake(ctx.clock.sleep(100, caller.signal), 'beforeRestart');
 
   const restarted = await ctx.restart();
-
-  const keptClock = restarted.clock === ctx.clock;
 
   restarted.clock.advance(100);
 
   await waitForQuiet();
 
-  void (async () => {
-    await restarted.clock.sleep(60_000, caller.signal);
-
-    woken.push('after restart');
-  })();
-
-  registerTestCleanup(async () => {
-    caller.abort();
-
-    await waitForQuiet();
-
-    expect({ keptClock, woken }).toStrictEqual({ keptClock: true, woken: ['before restart'] });
+  expect({ keptClock: restarted.clock === ctx.clock, woke: wakes.beforeRestart }).toStrictEqual({
+    keptClock: true,
+    woke: true,
   });
+
+  void recordWake(restarted.clock.sleep(60_000, caller.signal), 'afterRestart');
 });
 
 test('#crash refuses a feature that is not defined again, and says to call defineFeature', async () => {

@@ -1,5 +1,4 @@
 import { expect, spyOn, test } from 'bun:test';
-import { registerTestCleanup } from '@zgeoff/testing';
 import { openManualClock } from './open-manual-clock.ts';
 import { waitForQuiet } from './wait-for-quiet.ts';
 
@@ -8,10 +7,9 @@ test('it discards pending and later waits without waking them when the clock is 
 
   const caller = new AbortController();
 
-  const removeListener = spyOn(caller.signal, 'removeEventListener');
-  const woken: string[] = [];
+  using removeListener = spyOn(caller.signal, 'removeEventListener');
 
-  registerTestCleanup(() => removeListener.mockRestore());
+  const woken: string[] = [];
 
   void (async () => {
     await opened.clock.sleep(60_000, caller.signal);

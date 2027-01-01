@@ -59,9 +59,8 @@ export function openManualClock(startMs: number) {
 
       await woken.promise;
 
-      if (sleepers.delete(sleeper)) {
-        signal.removeEventListener('abort', sleeper.wake);
-      }
+      sleepers.delete(sleeper);
+      signal.removeEventListener('abort', sleeper.wake);
     },
   };
 
