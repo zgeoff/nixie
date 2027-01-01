@@ -100,13 +100,38 @@ test('#createTestStore records the statements run since the newest recording sta
 
   await ctx.writeItem('item-3', 'rake');
 
-  const inserts = [first, second].map((statements) =>
-    statements
-      .filter((statement) => statement.sql.startsWith('insert'))
-      .map((statement) => statement.parameters),
+  const writes = [first, second].map((statements) =>
+    statements.map((statement) => [statement.sql, statement.parameters]),
   );
 
-  expect(inserts).toStrictEqual([[['item-2', 'spade']], [['item-3', 'rake']]]);
+  expect(writes).toStrictEqual([
+    [
+      ['begin', []],
+      [expect.stringMatching(/^insert into /u), ['item-2', 'spade']],
+      ['commit', []],
+    ],
+    [
+      ['begin', []],
+      [expect.stringMatching(/^insert into /u), ['item-3', 'rake']],
+      ['commit', []],
+    ],
+  ]);
+});
+
+test('#createTestStore records a failed insert before its rollback', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeItem('item-1', 'trowel');
+
+  const statements = ctx.store.recordStatements();
+
+  await expect(ctx.writeItem('item-1', 'fork')).rejects.toThrow();
+
+  expect(statements.map((statement) => [statement.sql, statement.parameters])).toStrictEqual([
+    ['begin', []],
+    [expect.stringMatching(/^insert into /u), ['item-1', 'fork']],
+    ['rollback', []],
+  ]);
 });
 
 test('#createTestStore returns the result of a write whose hook threw, and runs the later hooks', async () => {
