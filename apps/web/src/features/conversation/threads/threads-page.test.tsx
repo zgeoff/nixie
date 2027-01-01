@@ -49,7 +49,7 @@ test('it finds a subject and opens the public thread address', async () => {
   });
 });
 
-test('it saves the wake limit from thread settings', async () => {
+test('it saves the requested limit and shows if the limit has already changed again', async () => {
   const stub = buildStubNixie({
     'agents.list': { agents: [], defaultAgentID: null },
     'conversation.list': { items: [], next: null },
@@ -78,7 +78,9 @@ test('it saves the wake limit from thread settings', async () => {
   stub.updateValue('conversation.read-wake-limit', { times: 13, isDamaged: false });
 
   await user.click(rendered.getByRole('button', { name: 'Save' }));
-  await rendered.findByText('Saved.');
+  await rendered.findByText('The limit changed again. Check the current value above.');
+
+  expect(rendered.queryByText('Saved.')).toBeNull();
 
   expect({
     writes: stub.calls

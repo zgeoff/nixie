@@ -506,6 +506,58 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
   });
 });
 
+test('it saves the thread wake limit from the keyboard on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/thread-settings`);
+
+  const label = 'Times in a row agents may wake each other';
+
+  await ctx.waitForText(label);
+  await ctx.writeLabelled(label, '2.5');
+  await ctx.waitForText('Write a whole number');
+  await ctx.writeLabelled(label, '3');
+  await ctx.view.press('Enter');
+  await ctx.waitForText('up to 3 times in a row');
+  await ctx.waitForText('Saved.');
+
+  const other = await ctx.openDevice();
+  const changed = await other.act('conversation.set-wake-limit', { times: 4 });
+
+  invariant(changed.kind === 'done', 'the other browser changed the limit');
+
+  await ctx.waitForText('up to 4 times in a row');
+
+  const refreshed = await ctx.waitForText('The limit changed again.');
+
+  expect(refreshed).not.toInclude('Saved.');
+
+  await ctx.writeLabelled(label, '0');
+  await ctx.view.press('Enter');
+  await ctx.waitForText('without a limit');
+  await ctx.view.navigate(`${origin}/thread-settings`);
+  await ctx.waitForText('without a limit');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const controls = [...document.querySelectorAll('main, main input, main form, main button, main a, main label')].filter((node) => node.checkVisibility());
+    return controls.length > 0 && document.documentElement.scrollWidth <= innerWidth && controls.every((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    });
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it shows the fresh-start marker after returning to the original conversation', async () => {
   const ctx = await setupTest({
     conversation: [
