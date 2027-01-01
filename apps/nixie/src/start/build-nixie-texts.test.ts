@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
@@ -17,9 +18,10 @@ import { startTestNixie } from './test-utils/start-test-nixie.ts';
 
 // The standard distribution, whose requests to the provider of texts reach a stand-in on this machine.
 async function setupTest() {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-texts-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -27,7 +29,7 @@ async function setupTest() {
 
   const twilio = startStandInTwilio();
 
-  onTestFinished(() => twilio.stop());
+  stack.defer(() => twilio.stop());
 
   const nowhere = {
     localOrigins: new Set<string>(),
@@ -52,7 +54,7 @@ async function setupTest() {
 
   const nixie = started.nixie;
 
-  onTestFinished(async () => {
+  stack.defer(async () => {
     await nixie.stop({ graceMs: 0 });
   });
 
