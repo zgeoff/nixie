@@ -44,10 +44,13 @@ async function setupTest() {
     'rules.change',
     'rules.list',
     'rules.list-standing',
+    'rules.propose-mandate',
   ]);
 
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
     'rules.change',
+    'rules.end-mandate',
+    'rules.list',
     'rules.propose-mandate',
     'rules.list-standing',
   ]);
@@ -76,6 +79,7 @@ async function setupTest() {
   };
 
   return {
+    owner,
     clock: testHost.clock,
     runDue: () => testHost.runWorker('kernel.due'),
     answer,
@@ -184,6 +188,71 @@ test('it lists one mandate in each state, the newest first', async () => {
     ['Lapsed one', 'lapsed'],
     ['Expired one', 'expired'],
   ]);
+});
+
+test('it lists all 50 proposals at the limit, newest first', async () => {
+  const ctx = await setupTest();
+
+  const proposals = Array.from({ length: 50 }, (_, index) => `Update harvest record ${index + 1}`);
+
+  for (const title of proposals) {
+    const proposal = await ctx.propose(title);
+
+    invariant(proposal.kind === 'asked', `the proposal ended ${proposal.kind}`);
+  }
+
+  const listed = await ctx.listStanding();
+
+  expect(listed.mandates.map((mandate) => mandate.title)).toStrictEqual(proposals.toReversed());
+});
+
+test('it lets the assistant end the active mandate outside the newest 50 using the full rule list', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({
+    name: 'Manage harvest mandates',
+    ruling: 'allow',
+    effects: ['rules.list', 'rules.end-mandate'],
+  });
+
+  const startMandate = (title: string) =>
+    ctx.owner.act('rules.propose-mandate', {
+      title,
+      rules: [{ ruling: 'allow', effects: ['notebook.write'], note: title }],
+    });
+
+  const opened = await startMandate('Track the harvest');
+
+  invariant(opened.kind === 'done', `the first mandate ended ${opened.kind}`);
+
+  for (let index = 1; index <= 50; index += 1) {
+    const newer = await startMandate(`Record picking day ${index}`);
+
+    invariant(newer.kind === 'done', `the newer mandate ended ${newer.kind}`);
+  }
+
+  const standing = await ctx.listStanding();
+
+  const recent = new Set(standing.mandates.map((mandate) => mandate.mandate));
+
+  const rules = await ctx.assistant.act('rules.list', {});
+
+  invariant(rules.kind === 'done', `the full rule list ended ${rules.kind}`);
+
+  const old = rules.value.find(
+    (rule) => rule.mandateID === opened.value.mandate && !recent.has(rule.mandateID),
+  );
+
+  invariant(
+    typeof old?.mandateID === 'string',
+    'only the full rule list includes the older active mandate',
+  );
+
+  const ended = await ctx.assistant.act('rules.end-mandate', { mandate: old.mandateID });
+
+  invariant(ended.kind === 'done', `ending the older mandate ended ${ended.kind}`);
+
+  expect(ended.value).toStrictEqual({ retired: [old.rule], kept: [] });
 });
 
 test('it shows a mandate that waits with no ID yet, the proposal ID its card gave, title, state, expiry and rules in words', async () => {

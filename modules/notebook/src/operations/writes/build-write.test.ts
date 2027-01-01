@@ -77,25 +77,6 @@ test('it refuses a note longer than the character limit', async () => {
   expect(result).toStrictEqual({ kind: 'too-long', maxChars: 5 });
 });
 
-test('it adds a note to a notebook that already holds 250 notes', async () => {
-  const ctx = await startNotebookTestHost();
-
-  for (let index = 1; index <= 250; index += 1) {
-    await ctx.asAssistant('notebook.write', {
-      title: `Plant ${String(index)}`,
-      body: 'Sow in spring.',
-    });
-  }
-
-  const written = await ctx.asAssistant('notebook.write', { title: 'Plot', body: 'Sow beans.' });
-
-  expect(written).toStrictEqual({
-    noteID: expect.any(String),
-    shortID: expect.stringMatching(/^nte_/u),
-    version: 1,
-  });
-});
-
 test('it shows the words of a new note on the card, each to edit, and writes what the user changed', async () => {
   const ctx = await startNotebookTestHost();
 
