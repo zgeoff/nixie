@@ -24,7 +24,7 @@ export function CallTranscriptPage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Call transcript</h1>
-        {asked === undefined || asked === null ? null : (
+        {asked === undefined || asked === null || linkThread === undefined ? null : (
           <Link className={pageStyles.sectionLink} to={linkThread(asked.parentThreadID)}>
             Back to the thread
           </Link>

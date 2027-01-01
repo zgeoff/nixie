@@ -767,14 +767,12 @@ test('it removes a moment from recall and keeps the earlier answer', async () =>
   }).toStrictEqual({ holdsTitle: [true, true], linkedMoments: [undefined] });
 });
 
-test('it refuses a task a note about the assistant itself, and lets the conversation and a call write one', async () => {
+test('it refuses a task a note about the assistant itself, and lets the conversation write one', async () => {
   const ctx = await setupTest([]);
   const own = await ctx.remember(CONVERSATION_THREAD_ID, 'Answers too long', 'self', ctx.thread);
-  const onCall = await ctx.remember('calls/call-1', 'Speaks too fast', 'self', ctx.thread);
   const other = await ctx.remember('kettle-task', 'Answers too short', 'self', ctx.thread);
 
-  expect([own, onCall, other]).toMatchObject([
-    { kind: 'done' },
+  expect([own, other]).toMatchObject([
     { kind: 'done' },
     { kind: 'refused', refusal: { kind: 'own-notes-not-allowed' } },
   ]);

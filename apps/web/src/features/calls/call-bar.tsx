@@ -38,7 +38,7 @@ export function CallBar(): ReactNode {
     return null;
   }
 
-  const threadPath = linkThread(parentThreadID);
+  const threadPath = linkThread?.(parentThreadID);
 
   if (path === threadPath) {
     return null;
@@ -49,9 +49,11 @@ export function CallBar(): ReactNode {
       <strong>On a call</strong>
       <span role="status">{formatCallStatus(snapshot)}</span>
       {snapshot.startedAtMs === null ? null : <CallTime startedAtMs={snapshot.startedAtMs} />}
-      <Link className={pageStyles.link} to={threadPath}>
-        Back to the call
-      </Link>
+      {threadPath === undefined ? null : (
+        <Link className={pageStyles.link} to={threadPath}>
+          Back to the call
+        </Link>
+      )}
       <CallControls session={session} />
     </div>
   );

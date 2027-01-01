@@ -40,7 +40,7 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 
 - [Keeping a browser up to date](architecture/connections/web.md)
 - [When the browser alerts the user](architecture/connections/notifications.md)
-- [From a ring to the conversation](architecture/connections/calls.md)
+- [From a ring to a report](architecture/connections/calls.md)
 - [Signing in to an outside service](architecture/connections/connections.md)
 - [Mail and texts](architecture/connections/mail.md)
 - [Control of the assistant's desktop](architecture/connections/computer.md)

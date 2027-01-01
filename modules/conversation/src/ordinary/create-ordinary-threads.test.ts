@@ -1253,3 +1253,67 @@ test('it wakes the one agent left when you retry after the original left', async
     { clear: { threadID: left?.inboxID, wakes: true } },
   ]);
 });
+
+test("it posts a feature's report once, to every agent in the thread, and wakes only those named", async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.open('The gutter drips.');
+
+  const threadID = schemas.threadIDInput.parse(opened.threadID);
+
+  const added = await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'first-agent',
+    share: [],
+  });
+
+  pickDoneValue(added);
+
+  const readBefore = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const before = pickDoneValue(readBefore);
+
+  const earlier = await ctx.readDeliveries();
+
+  const named = before.thread.participants.find((each) => each.agentID === 'first-agent');
+
+  invariant(named !== undefined, 'the first agent joined');
+
+  const post = {
+    key: 'shed-1/report',
+    threadID: opened.threadID,
+    feature: 'shed',
+    text: 'The gutter is fixed.',
+    about: { type: 'shed.visit', id: 'visit-1' },
+    wakeInboxIDs: [named.inboxID],
+  };
+
+  await ctx.host.write(ctx.feature, (tx) => ctx.ordinary.postFeatureMessage(tx.wired, post));
+  await ctx.host.write(ctx.feature, (tx) => ctx.ordinary.postFeatureMessage(tx.wired, post));
+
+  const readAfter = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const after = pickDoneValue(readAfter);
+
+  const all = await ctx.readDeliveries();
+
+  const deliveries = all.slice(earlier.length);
+  const reports = after.messages.filter((message) => message.about !== undefined);
+
+  expect({
+    reports,
+    deliveries: deliveries.map((delivery) => [delivery.inboxID, delivery.wakes]).toSorted(),
+  }).toStrictEqual({
+    reports: [
+      expect.objectContaining({
+        author: { kind: 'feature', feature: 'shed' },
+        text: 'The gutter is fixed.',
+        about: { type: 'shed.visit', id: 'visit-1' },
+      }),
+    ],
+    deliveries: after.thread.participants
+      .map((each) => [each.inboxID, each.inboxID === named.inboxID])
+      .toSorted(),
+  });
+
+  expect(reports[0]).not.toHaveProperty('visibility');
+});

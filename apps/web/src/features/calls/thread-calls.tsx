@@ -206,9 +206,11 @@ function CallButton(props: IdleCallsProps): ReactNode {
         {busyThreadID === null ? null : (
           <p className={pageStyles.muted}>
             A call is running.{' '}
-            <Link className={pageStyles.link} to={linkThread(busyThreadID)}>
-              Go to that call
-            </Link>
+            {linkThread === undefined ? null : (
+              <Link className={pageStyles.link} to={linkThread(busyThreadID)}>
+                Go to that call
+              </Link>
+            )}
           </p>
         )}
         {busyThreadID === null && !read.isConnected ? (

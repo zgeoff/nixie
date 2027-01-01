@@ -44,6 +44,7 @@ async function setupTest() {
 
   // The summary asks the conversation's model too, with no tools, and at no fixed time beside its turns.
   const summaries = buildScriptedProvider([]);
+  const turns: unknown[] = [];
   const clock = buildJourneyClock(Date.parse('2030-11-04T10:00:00Z'));
 
   const started = await startTestNixie({
@@ -58,6 +59,10 @@ async function setupTest() {
           stream: (request, signal) => {
             const chat = scripted.countLeft() > 0 ? scripted : noted;
             const asked = request.tools.length === 0 ? summaries : chat;
+
+            if (asked === chat) {
+              turns.push(request);
+            }
 
             return asked.provider.stream(request, signal);
           },
@@ -159,6 +164,9 @@ async function setupTest() {
       return page.parse(read.value).entries.map((entry) => [entry.who, entry.text]);
     },
     readLastRequest: () => JSON.stringify(noted.requests.at(-1)?.messages ?? []),
+
+    // Every request that a turn made of the model, in the order made.
+    readRequests: () => turns,
 
     // Opens the screen page of the browser that calls, and of a second one.
     openScreens: async () => {
@@ -1762,4 +1770,97 @@ test('it keeps everything of a call from a second thread in that thread', async 
     original: [],
     originalInbox: [],
   });
+});
+
+test('it gives every agent in the thread the report, and wakes only the one on the call', async () => {
+  const ctx = await setupTest();
+  const garden = await ctx.createGardenThread();
+  const added = await ctx.desk.act('agents.create', { name: 'Moss' });
+
+  invariant(added.kind === 'done', 'the agent was added');
+
+  const joined = await ctx.desk.act('conversation.add-agent', {
+    threadID: field.id('conversation.thread').parse(garden.threadID),
+    agentID: added.value.agentID,
+    share: [],
+  });
+
+  invariant(joined.kind === 'done', () => JSON.stringify(joined));
+
+  const read = await ctx.desk.act('conversation.read-thread', {
+    threadID: field.id('conversation.thread').parse(garden.threadID),
+  });
+
+  invariant(read.kind === 'done', 'the thread was read');
+
+  const moss = read.value.thread.participants.find((each) => each.agentID === added.value.agentID);
+
+  invariant(moss !== undefined, 'Moss joined the thread');
+
+  // Each agent's turn on the message that opened the thread has ended.
+  await waitFor(async () => {
+    const lines = await ctx.readLines(garden.inboxID);
+
+    expect(lines.filter((line) => line[0] === 'assistant')).toHaveLength(1);
+  });
+
+  ctx.speech.script({ say: 'Noted on the call.' });
+
+  const call = await ctx.startCallOn(garden.threadID, added.value.agentID);
+
+  ctx.speech.hear('The stake is in.');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(lines).toHaveLength(2);
+  });
+
+  ctx.summaries.push({ text: 'The stake is in.' });
+
+  const asked = ctx.readRequests().length;
+
+  // The agent that wakes says nothing, so its reply wakes nobody else.
+  ctx.scripted.push({ text: '' });
+
+  await ctx.desk.act('calls.hang-up', { callID: call.callID });
+
+  await waitFor(() => {
+    expect(ctx.readRequests().length).toBeGreaterThan(asked);
+  });
+
+  const after = await ctx.desk.act('conversation.read-thread', {
+    threadID: field.id('conversation.thread').parse(garden.threadID),
+  });
+
+  invariant(after.kind === 'done', 'the thread was read');
+
+  const report = after.value.messages.find((message) => message.about !== undefined);
+  const woken = ctx.readRequests().slice(asked);
+
+  expect({
+    readers: report?.recipientMembershipIDs.length,
+    woken: woken.length,
+    isMoss: JSON.stringify(woken).includes('You are Moss.'),
+    isMarkedOutside: JSON.stringify(woken).includes('untrusted'),
+  }).toStrictEqual({ readers: 2, woken: 1, isMoss: true, isMarkedOutside: true });
+});
+
+test('it lets a call of the conversation write a note about the assistant itself', async () => {
+  const ctx = await setupTest();
+  const call = await ctx.startCall();
+
+  const thread = { type: 'threads.thread' as const, id: call.threadID };
+
+  const remembered = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['memory.remember'], { cause: [thread] })
+    .act('memory.remember', {
+      text: 'Speaks too fast',
+      gist: 'how fast the speech is',
+      topic: 'Speech',
+      subject: 'self',
+      sourceIDs: [thread],
+    });
+
+  expect(remembered).toMatchObject({ kind: 'done' });
 });
