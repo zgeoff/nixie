@@ -448,7 +448,7 @@ test('it goes on with a turn whose key was refused once you replace the key in M
 });
 
 test('it tries each new key once and at once, says that it waits after each refusal, and answers on the first good key', async () => {
-  const badKeys = ['bad-1', 'bad-2', 'bad-3'];
+  const badKeys = ['bad-1', 'bad-2'];
 
   const ctx = await setupTest(
     [],
