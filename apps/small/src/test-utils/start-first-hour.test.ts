@@ -148,10 +148,12 @@ test("it comes back at the time of a trigger that you approved, and a restore ke
   ]);
 });
 
-test('it redirects a parcel once you approve, with a key that the carrier gets and the model never does', async () => {
+test('it redirects a parcel once you approve, and books it only once though a backup comes back and you resume', async () => {
   const ctx = await setupTest();
 
   await ctx.signIn('the kitchen tablet');
+
+  // The carrier gets the key, and the model never does.
   await ctx.connectCarrier();
 
   await ctx.ask(
@@ -164,12 +166,23 @@ test('it redirects a parcel once you approve, with a key that the carrier gets a
 
   await ctx.approve();
   await ctx.waitForText('The carrier takes it there.');
+  await ctx.restoreBackup();
+  await ctx.signIn('the kitchen tablet, again');
+  await ctx.openClient().act('kernel.resume', {}, { clientActionID: 'resume' });
+
+  ctx.model.push({ text: 'I am back.' });
+
+  await ctx
+    .openClient()
+    .act('conversation.post', { text: 'Are you there?' }, { clientActionID: 'hello' });
+
+  await ctx.waitForText('I am back.');
 
   const messages = await ctx.readMessages();
 
   expect({
     said: messages.map((message) => (message.state === 'present' ? message.text : message.state)),
-    booked: ctx.carrier.bookings.map((booking) => booking.parcel),
+    booked: ctx.carrier.bookings,
     redirects: ctx.carrier.asked,
     isKeyHeard: ctx.isKeyHeard(),
     isKeyOnDisk: ctx.readIsKeyOnDisk(),
@@ -178,8 +191,10 @@ test('it redirects a parcel once you approve, with a key that the carrier gets a
       'Have parcel GD48213 taken to 3 Fern Street.',
       'I asked you about the parcel.',
       'The carrier takes it there.',
+      'Are you there?',
+      'I am back.',
     ],
-    booked: ['GD48213'],
+    booked: [{ reference: expect.any(String), parcel: 'GD48213', to: '3 Fern Street' }],
     redirects: [['POST /redirects', `Bearer ${ctx.carrierKey}`]],
     isKeyHeard: false,
     isKeyOnDisk: false,
@@ -194,7 +209,7 @@ test("it forgets a message, and comes back from a backup once you resume, with t
 
   ctx.model.push({ text: 'I will watch for the parcel.' });
 
-  await ctx
+  const posted = await ctx
     .openClient()
     .act(
       'conversation.post',
@@ -202,13 +217,17 @@ test("it forgets a message, and comes back from a backup once you resume, with t
       { clientActionID: 'parcel' },
     );
 
-  await ctx.waitForText('I will watch for the parcel.');
+  invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
-  const asked = await ctx.waitForText('Parcel GD48213 comes today.');
+  await ctx.waitForText('I will watch for the parcel.');
 
   await ctx
     .openClient()
-    .act('conversation.forget', { messageID: asked.messageID }, { clientActionID: 'forget' });
+    .act(
+      'conversation.forget',
+      { messageID: posted.value.messageID },
+      { clientActionID: 'forget' },
+    );
 
   await ctx.restoreBackup();
   await ctx.signIn('the kitchen tablet, again');
