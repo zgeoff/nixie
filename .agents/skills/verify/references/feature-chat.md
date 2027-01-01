@@ -11,9 +11,11 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
   assistant".
 - tool-calls: while the agent works, open a line of tools in the conversation. After a reply, press
-  the blocks below it to see how the agent answered. Open a tool to read its input and result. For
-  text over 600 characters, press "Show all" with the character count. Reload and open the same
-  reply again.
+  the blocks below it to see how the agent answered. Open a tool to read its input and result. Press
+  "Show all" to expand clipped text. Reload and open the same reply again.
+- scripts: open a JavaScript call and read the recorded input while the formatter loads. When the
+  formatting changes, press "Show original" and "Show formatted" above the code. Check that the
+  result stays the same. If the formatter fails or leaves the code unchanged, expect no button.
 - memories: when a turn was shown memories, its line counts them. Open the line to see the list.
 - cut-in: when you send a message while the assistant writes, that answer ends. The words it had
   stay under a name that ends in "· unfinished", until you reload or leave the page. "This turn was
@@ -42,18 +44,21 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   than a time, such as a mail.
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
-- plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
-  A code such as `12*34*56` keeps its stars, and a link shows its address. The page formats the
-  assistant's replies.
-- trigger-note: the note of a trigger that fired shows as plain text, as it came. To set a trigger,
-  follow the [triggers map](feature-triggers.md).
+- Markdown: send `**Proof**` followed by a second line. Check that "Proof" is bold and the line
+  break stays. Open "Message actions" below the sent message. Press "Show original" to read the
+  stars, then "Show formatted" to return. Check tables and fenced code in both messages and replies.
+- plain-words: read a message from an outside source, such as a mail. A code such as `12*34*56`
+  keeps its stars, and a link shows its address.
+- trigger-note: set a trigger as the [triggers map](feature-triggers.md) describes. After it fires,
+  check that its note stays out of the conversation. Turn on "Show transcript records" in "Options"
+  to read it.
 - from another thread: read who wrote the message and follow the link to its source thread.
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, read why in the message after "nixie · conversation".
   In the original conversation, at `/`, press "Retry" in the alert above the composer. When several
   agents take part, or in any other thread, there is no "Retry", so send a message to go on.
-- forget: each message and reply has a "Forget" button. When you press it, nixie says what text
+- forget: open "Message actions" below a message or reply and press "Forget". nixie says what text
   stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
   as "— forgotten". Open a tool to find its own "Forget" button, which erases the action's input and
   result. Check the transcript separately. It can still hold both.
