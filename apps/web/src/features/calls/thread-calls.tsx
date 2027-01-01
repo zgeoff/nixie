@@ -133,13 +133,17 @@ function IdleCalls(props: IdleCallsProps): ReactNode {
   const running = isOver ? null : read.call;
   const isHere = running?.parentThreadID === threadID;
   const ringing = isHere && running.state === 'ringing' ? running.callID : null;
-  const ring = props.ring ?? ringing;
+
+  // A notice can lead to an old ring, which gives way to what runs in this thread now.
+  const isOutdated = isHere && running.callID !== props.ring;
+  const ring = (isOutdated ? null : props.ring) ?? ringing;
 
   if (ring !== null) {
     return (
       <RingingCall
         asked={read.asked}
         callID={ring}
+        key={ring}
         onAnswer={() => {
           // A call of another thread that ended in this tab makes way for this one.
           props.onRingAnswer(ring);

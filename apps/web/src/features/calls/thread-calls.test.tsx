@@ -699,3 +699,41 @@ test('it shows a ring of the thread that no notice led to, and answers it', asyn
     started: [],
   });
 });
+
+test.each([
+  { title: 'a newer ring', state: 'ringing', isHere: false, button: 'Answer' },
+  { title: 'a call that another device carries', state: 'live', isHere: false, button: 'Hang up' },
+] as const)('it shows $title in place of the old ring that a notice led to', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-8',
+        threadID: 'calls/call-8',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: row.state,
+        isHere: row.isHere,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+      asked: {
+        state: 'ended',
+        endedBy: 'missed',
+        isHere: false,
+        wasLive: false,
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  const button = await rendered.findByRole('button', { name: row.button });
+
+  expect(button).toBeInTheDocument();
+});
