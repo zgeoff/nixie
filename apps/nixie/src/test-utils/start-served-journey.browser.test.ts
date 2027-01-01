@@ -1706,6 +1706,31 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
   await page.view.evaluate("document.querySelector('main').scrollIntoView({ block: 'end' })");
   await page.waitForText('row-32.csv');
 
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  const search = 'main input[type=search]';
+
+  await page.waitForSelector(search);
+  await page.writeField(search, 'row-32');
+  await page.waitForSelector('li[aria-label="row-32.csv"]');
+  await page.waitForPaint();
+
+  const filtered: unknown = await page.view.evaluate(`({
+    shown: [...document.querySelectorAll('ul[aria-label="Files"] > li')]
+      .filter((row) => row.checkVisibility()).map((row) => row.ariaLabel),
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  })`);
+
+  expect(filtered).toStrictEqual({ shown: ['row-32.csv'], fits: true });
+
+  await page.view.click('main button[aria-label="Clear the search"]');
+  await page.waitForText('row-01.csv');
+
   // Holds back the save, so the test leaves no file on the disk, and keeps what it would save. The
   // page's policy lets no script fetch a blob URL, so it keeps the blob itself.
   await page.view.evaluate(`(() => {

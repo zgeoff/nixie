@@ -23,6 +23,8 @@ import { useFileDownload } from './use-file-download.ts';
 import { useFileOrigins } from './use-file-origins.ts';
 
 export interface FileTileProps {
+  readonly matches: boolean;
+  readonly gallery: boolean;
   readonly file: OutputOf<'files.list'>['files'][number];
 
   // what a module says of the file, such as "Sent to you"
@@ -44,15 +46,74 @@ const tile = css({
   gap: '2',
   minWidth: '0',
   padding: '4',
-  '& > div:last-child': {
-    marginTop: 'auto',
-    paddingTop: '2',
-    alignItems: 'center',
-    columnGap: '5',
+  '&[hidden]': { display: 'none' },
+  '& [data-facts]': { flex: '1' },
+});
+
+const row = css({
+  display: 'grid',
+  alignItems: 'center',
+  gap: { base: '3', md: '4' },
+  gridTemplateColumns: { base: '3rem minmax(0,1fr)', md: '5rem minmax(0,1fr) auto' },
+  minWidth: '0',
+  borderBottomWidth: '1px',
+  borderColor: 'border.hairline',
+  paddingBlock: '4',
+  '&[hidden]': { display: 'none' },
+  '& [data-actions]': { gridColumn: { base: '1 / -1', md: 'auto' } },
+  '& [data-preview] > span:first-child': { height: { base: '3rem', md: '5rem' } },
+  '& [data-preview] > span:has(img)': { borderRadius: 'panelField', backgroundColor: 'bg.slip' },
+});
+
+const stamp = css({
+  display: 'grid',
+  placeItems: 'center',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  alignSelf: 'center',
+  borderRadius: 'panelField',
+  backgroundColor: 'bg.raised',
+  borderWidth: 'thin',
+  borderColor: 'border.slip',
+  boxShadow: '3px 3px 0 {colors.bg.slip}',
+  maxWidth: 'full',
+  width: { base: '11', md: '14' },
+  minHeight: { base: '12', md: '14' },
+  marginInline: 'auto',
+  padding: '1',
+  textStyle: 'noteStrong',
+  textTransform: 'uppercase',
+  '& > span': { maxWidth: 'full', minWidth: '0', truncate: true },
+  '&::before': {
+    content: "''",
+    width: '5',
+    height: '1.5',
+    borderRadius: 'round',
+    backgroundColor: 'bright.sky',
   },
 });
 
-const nameLine = css({ textStyle: 'panelTitle' });
+const nameLine = css({ textStyle: 'panelTitle', _phone: { textStyle: 'menuPlace' } });
+
+const facts = css({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: '1',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+});
+
+const actions = css({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '5',
+  rowGap: '2',
+  flexWrap: 'wrap',
+  maxWidth: 'full',
+  minWidth: '0',
+  paddingBlock: '1',
+  paddingInlineEnd: '2',
+});
 
 // One file of the list. Its bytes load only once you open or download it.
 export function FileTile(props: FileTileProps): ReactNode {
@@ -70,40 +131,87 @@ export function FileTile(props: FileTileProps): ReactNode {
   const [isForgetting, setForgetting] = useState(false);
 
   return (
-    <li aria-label={name} className={tile}>
-      {isInlineImage(file.mediaType) ? <ImagePreview file={named} /> : null}
-      <span className={nameLine}>{name}</span>
-      <span className={pageStyles.muted}>
-        {describeMediaType(file.mediaType)} · {formatFileSize(file.bytes)}
-      </span>
-      <span className={pageStyles.muted}>
-        Saved <ShownTime atMs={file.savedAtMs} />
-      </span>
-      <FileOrigins origins={origins} />
-      {SourceControl === undefined ||
-      madeWith === null ||
-      props.isOriginForgotten ||
-      isForgetting ? null : (
-        <SourceControl
-          subject={madeWith}
-          shownBy="files.list"
-          onForgotten={props.onOriginForgotten}
-        />
-      )}
-      {props.mark === null ? null : <span className={pageStyles.muted}>{props.mark}</span>}
+    <li aria-label={name} hidden={!props.matches} className={props.gallery ? tile : row}>
+      <div
+        data-preview=""
+        className={css({
+          minWidth: '0',
+          '&:empty': {
+            borderRadius: 'panelField',
+            backgroundColor: 'bg.slip',
+            padding: '1',
+            textAlign: 'center',
+            textStyle: 'note',
+            color: 'text.muted',
+            _before: { content: '"No preview"' },
+          },
+        })}
+      >
+        {isInlineImage(file.mediaType) ? (
+          <ImagePreview file={named} isVisible={props.matches} />
+        ) : (
+          <span aria-hidden="true" className={stamp}>
+            <span>{describeMediaType(file.mediaType)}</span>
+          </span>
+        )}
+      </div>
+      <div className={facts} data-facts="">
+        <div className={pageStyles.rowHeader}>
+          <h2 className={nameLine}>{name}</h2>
+          {props.mark === null ? null : (
+            <span
+              className={css({
+                backgroundColor: 'bg.slip',
+                paddingInline: '2',
+                paddingBlock: '1',
+                borderRadius: 'round',
+                textStyle: 'noteStrong',
+              })}
+            >
+              {props.mark}
+            </span>
+          )}
+        </div>
+        <span className={pageStyles.muted}>
+          {describeMediaType(file.mediaType)} · {formatFileSize(file.bytes)}
+        </span>
+        <span className={pageStyles.muted}>
+          Saved <ShownTime atMs={file.savedAtMs} />
+        </span>
+        <FileOrigins origins={origins} />
+        {SourceControl === undefined ||
+        madeWith === null ||
+        props.isOriginForgotten ||
+        isForgetting ? null : (
+          <SourceControl
+            subject={madeWith}
+            shownBy="files.list"
+            onForgotten={props.onOriginForgotten}
+          />
+        )}
+      </div>
       {isForgetting ? (
-        <ForgetConfirmation
-          label="Forget this file"
-          onClosed={() => {
-            setForgetting(false);
-          }}
-          onForgotten={props.onForgotten}
-          question="Forget this file for good? nixie erases its name and its bytes."
-          shownBy="files.list"
-          subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
-        />
+        <div
+          className={css({
+            gridColumn: '1 / -1',
+            padding: '3',
+            borderRadius: 'panelField',
+            backgroundColor: 'bg.slip',
+          })}
+        >
+          <ForgetConfirmation
+            label="Forget this file"
+            onClosed={() => {
+              setForgetting(false);
+            }}
+            onForgotten={props.onForgotten}
+            question="Forget this file for good? nixie erases its name and its bytes."
+            shownBy="files.list"
+            subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
+          />
+        </div>
       ) : (
-        <div className={pageStyles.actions}>
+        <div className={actions} data-actions="">
           <Download file={named} />
           <TextAction
             disabled={isCatchingUp}
@@ -124,9 +232,23 @@ interface NamedFileProps {
   readonly file: NamedFile;
 }
 
-const previewButton = css({ cursor: 'zoom-in', height: 'full', maxWidth: 'full' });
+const previewButton = css({
+  cursor: 'zoom-in',
+  height: 'full',
+  width: 'full',
+  maxWidth: 'full',
+  display: 'grid',
+  placeItems: 'center',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  gridTemplateRows: 'minmax(0,1fr)',
+  _focusVisible: { outlineOffset: '-3px' },
+});
 
-function ImagePreview(props: NamedFileProps): ReactNode {
+interface ImagePreviewProps extends NamedFileProps {
+  readonly isVisible: boolean;
+}
+
+function ImagePreview(props: ImagePreviewProps): ReactNode {
   // How many presses opened the image, or 0 while it is closed. A press after a failure reads the
   // image again.
   const [opening, setOpening] = useState(0);
@@ -152,6 +274,7 @@ function ImagePreview(props: NamedFileProps): ReactNode {
       {opening > 0 ? (
         <FullImage
           file={props.file}
+          isVisible={props.isVisible}
           key={opening}
           onClose={() => {
             setOpening(0);
@@ -172,7 +295,7 @@ function Download(props: NamedFileProps): ReactNode {
         disabled={download.isPending}
         icon="download"
         kind="plain"
-        label="Download"
+        label={download.isPending ? 'Saving…' : 'Download'}
         onClick={download.start}
         size="small"
       />

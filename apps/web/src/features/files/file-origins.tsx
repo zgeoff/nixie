@@ -17,7 +17,7 @@ export function FileOrigins(props: FileOriginsProps): ReactNode {
           {origin.to === undefined ? (
             origin.label
           ) : (
-            <Link className={pageStyles.link} to={origin.to}>
+            <Link className={pageStyles.sectionLink} to={origin.to}>
               {origin.label}
             </Link>
           )}

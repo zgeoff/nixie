@@ -701,6 +701,17 @@ test('it shows the picture that you sent from another device, and opens it in fu
   );
 
   expect(width).toBe(640);
+
+  await ctx.clickButton('Actual size');
+  await ctx.waitForSelector('dialog[open] [aria-label="Image at actual size"]');
+  await ctx.clickButton('Fit image');
+  await ctx.waitForSelector('dialog[open] [aria-label="Fitted image"]');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector(`${openPicture}:focus`);
+
+  const closed = await ctx.view.evaluate("document.querySelector('dialog[open]') === null");
+
+  expect(closed).toBe(true);
 });
 
 test('it takes your call once you save the key, writes the note that you ask for, and keeps the words', async () => {

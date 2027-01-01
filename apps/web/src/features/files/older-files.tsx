@@ -8,6 +8,7 @@ import { useIsSeen } from '../../system/utils/use-is-seen.ts';
 export interface OlderFilesProps {
   // whether the list reads anything now, which a load of the next page would cut off
   readonly isReading: boolean;
+  readonly autoLoad: boolean;
 
   // why the last load of the next page failed, or null
   readonly error: Error | null;
@@ -19,7 +20,7 @@ export interface OlderFilesProps {
 export function OlderFiles(props: OlderFilesProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
   const isSeen = useIsSeen(ref);
-  const isDue = isSeen && !props.isReading && props.error === null;
+  const isDue = props.autoLoad && isSeen && !props.isReading && props.error === null;
   const onLoad = props.onLoad;
 
   useEffect(() => {

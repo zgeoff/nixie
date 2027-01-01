@@ -6,10 +6,13 @@ import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { dropListedFile } from '../../system/files/omit-forgotten-files.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { formatFileName } from '../../system/subjects/format-file-name.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFilter } from './file-filter.tsx';
 import { FileTile } from './file-tile.tsx';
@@ -34,7 +37,8 @@ const page = css({
   maxWidth: '5xl',
   minWidth: '0',
   overflowWrap: 'anywhere',
-  padding: '4',
+  padding: { base: '4', md: '6' },
+  width: 'full',
 });
 
 const grid = css({
@@ -44,11 +48,24 @@ const grid = css({
   listStyleType: 'none',
 });
 
-// The files that nixie's features saved, the last saved first, or only the images or the rest.
+const sorter = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+const filters = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '3',
+  '& > div:first-child': { flex: '1 1 16rem', minWidth: '0' },
+  '& select': { minHeight: '44px', maxWidth: 'full', fontSize: 'sm' },
+});
+
 export function FilesPage(props: FilesPageProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const kind = props.kind;
+  const [words, setWords] = useState('');
+  const [order, setOrder] = useState('newest');
+  const query = words.trim().toLowerCase();
   const [forgottenOrigins, setForgottenOrigins] = useState<ReadonlySet<string>>(new Set());
   const [forgotten, setForgotten] = useState<true | null>(null);
 
@@ -90,36 +107,89 @@ export function FilesPage(props: FilesPageProps): ReactNode {
   const pages = listed.data?.pages.map((part) => part.files) ?? [];
   const files = pages.flat();
   const marks = useFileMarks(pages);
+
+  const shown = new Set(
+    files.filter(
+      (file) =>
+        formatFileName(file.name).toLowerCase().includes(query) ||
+        file.mediaType.toLowerCase().includes(query),
+    ),
+  );
+
+  const ordered = match(order)
+    .with('largest', () => files.toSorted((left, right) => right.bytes - left.bytes))
+    .with('name', () =>
+      files.toSorted((left, right) =>
+        sorter.compare(formatFileName(left.name), formatFileName(right.name)),
+      ),
+    )
+    .otherwise(() => files);
+
+  const browsing = query === '' && order === 'newest';
   const isListFailed = listed.isError && !listed.isFetchNextPageError;
 
   return (
     <main className={page}>
       <h1 className={pageStyles.heading}>Files</h1>
-      <FileFilter kind={kind} onKind={props.onKind} />
+      <div className={filters}>
+        <SearchField
+          label="Find a file"
+          placeholder="Search names and file types"
+          words={words}
+          onSearch={setWords}
+        />
+        <FileFilter kind={kind} onKind={props.onKind} />
+        <select
+          aria-label="Sort files"
+          value={order}
+          onChange={(event) => {
+            setOrder(event.target.value);
+          }}
+        >
+          <option value="newest">Newest first</option>
+          <option value="name">Name A–Z</option>
+          <option value="largest">Largest first</option>
+        </select>
+      </div>
+      {listed.hasNextPage ? (
+        <p className={pageStyles.muted}>
+          Search and sort cover the {files.length} files loaded so far. Show older files to include
+          more.
+        </p>
+      ) : null}
 
       {forgotten === null ? null : <AfterForgetLines />}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the files…</p> : null}
       {isListFailed ? (
         <p role="alert">
           The files did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
+          <Pressable
+            label="Load them again"
+            kind="plain"
+            size="small"
             onClick={() => {
               void listed.refetch();
             }}
             type="button"
-          >
-            Load them again
-          </button>
+          />
         </p>
       ) : null}
       {listed.isSuccess && !listed.hasNextPage && files.length === 0 ? (
         <p className={pageStyles.muted}>{describeEmpty(kind)}</p>
       ) : null}
-      <ul aria-label="Files" className={grid}>
-        {files.map((file) => (
+      {query !== '' && listed.isSuccess && files.length > 0 && shown.size === 0 ? (
+        <p role="status" className={pageStyles.muted}>
+          {listed.hasNextPage
+            ? 'No matches in the files loaded so far.'
+            : 'No files match your search.'}
+        </p>
+      ) : null}
+      <ul aria-label="Files" className={kind === 'image' ? grid : pageStyles.list}>
+        {ordered.map((file) => (
           <FileTile
             file={file}
+            gallery={kind === 'image'}
+            matches={shown.has(file)}
             key={file.file}
             isOriginForgotten={file.madeWith !== null && forgottenOrigins.has(file.madeWith.id)}
             onOriginForgotten={(id) => {
@@ -138,7 +208,8 @@ export function FilesPage(props: FilesPageProps): ReactNode {
         <OlderFiles
           error={listed.isFetchNextPageError ? listed.error : null}
           isReading={listed.isFetching}
-          key={`${kind ?? 'all'}-${String(pages.length)}`}
+          autoLoad={browsing}
+          key={`${kind ?? 'all'}-${String(pages.length)}-${browsing ? 'scroll' : 'manual'}`}
           onLoad={loadOlder}
         />
       ) : null}
