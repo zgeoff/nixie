@@ -1,19 +1,14 @@
-import { constants, mkdtempSync, rmSync } from 'node:fs';
-import { copyFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { Store } from '@heynixie/storage';
 import { createStore } from '@heynixie/storage';
 import { Kysely } from 'kysely';
 import type { Dialect } from 'kysely';
-import { RESTORE_STAGE_PREFIX } from '../backup/constants.ts';
 import { buildInlineDialect } from '../sqlite/build-inline-dialect.ts';
 import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect.ts';
 import { toSnapshotURL } from '../sqlite/to-snapshot-url.ts';
-import { COPY_FILES } from '../write-store-copy.ts';
 
 type ReadFile<Result> = (store: Store, db: Kysely<unknown>) => Promise<Result>;
 
-export async function readStoreFile<Result>(
+export function readStoreFile<Result>(
   path: string,
   read: ReadFile<Result>,
   source: 'installed' | 'logged' | 'snapshot' = 'snapshot',
@@ -27,20 +22,7 @@ export async function readStoreFile<Result>(
     );
   }
 
-  // An immutable connection misses committed WAL pages. A normal read-only connection writes
-  // shared memory. Inspect the pair in a private restore folder so a refusal leaves both alone.
-  const folder = mkdtempSync(`${path}${RESTORE_STAGE_PREFIX}`);
-
-  try {
-    const copy = join(folder, COPY_FILES.data);
-
-    await copyFile(path, copy, constants.COPYFILE_FICLONE);
-    await copyFile(`${path}-wal`, `${copy}-wal`, constants.COPYFILE_FICLONE);
-
-    return await readDatabase(() => buildInlineDialect(copy, { readonly: true }), read);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  return readDatabase(() => buildInlineDialect(path, { readonly: true }), read);
 }
 
 async function readDatabase<Result>(

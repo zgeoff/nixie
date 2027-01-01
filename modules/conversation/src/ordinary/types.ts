@@ -14,7 +14,7 @@ export type ReplyAuthor = z.infer<typeof schemas.replyAuthor>;
 
 export type OrdinaryWords = z.infer<typeof schemas.messageWords>;
 
-export type MessageAbout = NonNullable<z.infer<typeof schemas.storedMetadata>['about']>;
+export type MessageAbout = NonNullable<z.infer<typeof schemas.messageMetadata>['about']>;
 
 export type OrdinaryReceipt = z.infer<typeof schemas.receiptSchema>;
 

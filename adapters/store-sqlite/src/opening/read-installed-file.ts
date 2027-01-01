@@ -1,4 +1,4 @@
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { realpathSync, statSync } from 'node:fs';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import { readStoreRefusal } from '@heynixie/kernel';
 import { sql } from 'kysely';
@@ -6,10 +6,10 @@ import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { isSystemError } from '../backup/is-system-error.ts';
 import type { OpenStore } from '../open-reported-store.ts';
-import { openWriterLock } from '../open-writer-lock.ts';
 import type { HeldWriterLock } from '../open-writer-lock.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isLockError } from '../sqlite/is-lock-error.ts';
+import { readLoggedFile } from './read-logged-file.ts';
 import { readStoreFile } from './read-store-file.ts';
 import type { CheckedFile } from './types.ts';
 
@@ -29,45 +29,36 @@ export async function readInstalledFile(
     const realPath = realpathSync(path);
     const before = readIdentity(realPath);
     const logged = (before.log?.size ?? 0n) > 0n;
-
-    // Every running nixie holds this lock. Never stage its data or race its checkpoints.
-    // A stopped copy can lack the lock file. Inspect it before creating anything permanent.
-    const guard =
-      logged && held === undefined && existsSync(`${realPath}-lock`)
-        ? openWriterLock(realPath)
-        : null;
-
-    if (guard !== null && guard.kind !== 'held') {
-      return guard;
-    }
-
     const source = logged ? 'logged' : 'installed';
 
-    const issue = await readStoreFile(
-      realPath,
-      async (store, db) => {
-        if (installation.isReplacing) {
-          const other = await readForeignStore(db, path);
+    const inspect = (file: string) =>
+      readStoreFile(
+        file,
+        async (store, db) => {
+          if (installation.isReplacing) {
+            const other = await readForeignStore(db, path);
 
-          if (other !== null) {
-            return other;
+            if (other !== null) {
+              return other;
+            }
           }
-        }
 
-        return readStoreRefusal(store, installation);
-      },
-      source,
-    )
-      .finally(() => guard?.release())
-      .catch((error: unknown) => {
-        if (installation.isReplacing && isDamageError(error)) {
-          return { kind: 'damaged', reason: UNREADABLE } as const;
-        }
+          return readStoreRefusal(store, installation);
+        },
+        source,
+      );
 
-        throw error;
-      });
+    const inspection = logged ? readLoggedFile(realPath, held, inspect) : inspect(realPath);
 
-    if (issue?.kind === 'refused') {
+    const issue = await inspection.catch((error: unknown) => {
+      if (installation.isReplacing && isDamageError(error)) {
+        return { kind: 'damaged', reason: UNREADABLE } as const;
+      }
+
+      throw error;
+    });
+
+    if (issue !== null && issue.kind !== 'damaged') {
       return issue;
     }
 
