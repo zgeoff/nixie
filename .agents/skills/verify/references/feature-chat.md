@@ -91,9 +91,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   by title.
 - In a thread, press "Rename thread" beside the title. Enter a single line of up to 120 characters
   in "Thread title". Press "Save" in the dialog. Find the same thread by its new title.
-- To restore the imported title or opening line, open "Rename thread" again. Press "Reset to
-  automatic". Only a thread with a custom title offers this choice. The reset keeps earlier titles
-  in the action history.
+- To restore the automatic title, open "Rename thread" again. Press "Reset to automatic". You get
+  this option only for threads with a custom title.
 
 ## How to drive it
 
