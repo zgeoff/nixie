@@ -142,15 +142,6 @@ export interface PricedRequest
   readonly turnID: string | null;
 }
 
-export interface IdleWake {
-  readonly afterMs: number;
-
-  // Whether the thread gets the wake now, as each of its steps begins. Left out, every thread does.
-  readonly readIsFor?: (wired: WiredRead, threadID: string) => Promise<boolean>;
-
-  readonly renderText: (afterMs: number) => string;
-}
-
 // What a tool surface needs of a thread's step. It acts through act, under a key that acts once.
 export type ToolStep = Pick<Step, 'thread' | 'capability' | 'act' | 'findAction' | 'stopped'>;
 

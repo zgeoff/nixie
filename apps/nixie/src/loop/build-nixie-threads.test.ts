@@ -19,10 +19,7 @@ import type { AssistantTestHostOptions } from './test-utils/start-assistant-test
 
 async function setupTest(
   tools: readonly string[],
-  options: Pick<
-    AssistantTestHostOptions,
-    'isClockStill' | 'scripts' | 'startAtMs' | 'wakeAfterMs'
-  > = {},
+  options: Pick<AssistantTestHostOptions, 'isClockStill' | 'scripts' | 'startAtMs'> = {},
 ) {
   const silent = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
   const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
@@ -86,6 +83,52 @@ async function setupTest(
       threadID,
       membershipID: membershipIDField.parse(membershipID),
     });
+
+  const setHeartbeat = async (heartbeatThreadID: string, minutes: number | null) => {
+    const set = await nixie.you.act('conversation.set-heartbeat', {
+      threadID: field.id('conversation.thread').parse(heartbeatThreadID),
+      minutes,
+    });
+
+    invariant(set.kind === 'done', () => `setting the heartbeat returned ${JSON.stringify(set)}`);
+
+    await waitForQuiet();
+  };
+
+  // Opens a thread whose agent has had one turn there.
+  const openThread = async (message: string) => {
+    const opened = await nixie.you.act('conversation.create-thread', { message });
+
+    invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+    await waitForQuiet();
+
+    return opened.value.threadID;
+  };
+
+  const readHeartbeatMinutes = async (heartbeatThreadID: string) => {
+    const read = await nixie.you.act('conversation.read-thread', {
+      threadID: field.id('conversation.thread').parse(heartbeatThreadID),
+    });
+
+    invariant(read.kind === 'done', () => JSON.stringify(read));
+
+    return read.value.thread.heartbeatMinutes;
+  };
+
+  const pass = async (minutes: number) => {
+    host.advanceClock(minutes * 60_000);
+
+    await waitForQuiet();
+  };
+
+  // The requests that a heartbeat opened in the thread that began with these words.
+  const readBeats = (words: string): readonly ModelRequest[] =>
+    scripted.requests.filter(
+      (request) =>
+        JSON.stringify(request.messages).includes(words) &&
+        JSON.stringify(request.messages.at(-1)).includes(String.raw`type=\"heartbeat`),
+    );
 
   const send = (message: string, membershipVersion: number) =>
     nixie.you.act('conversation.send', { threadID, message, membershipVersion });
@@ -219,6 +262,11 @@ async function setupTest(
     removeGuest,
     readRemovalPreview,
     send,
+    setHeartbeat,
+    openThread,
+    readHeartbeatMinutes,
+    pass,
+    readBeats,
     readThread,
     readTurns,
     readTimeCall,
@@ -1622,7 +1670,7 @@ test('it tells an agent with memory and no memory tool that it can read memory',
 });
 
 test('it gives a heartbeat to every agent in the conversation', async () => {
-  const ctx = await setupTest([], { isClockStill: true, wakeAfterMs: 3_600_000 });
+  const ctx = await setupTest([], { isClockStill: true });
   const joined = await ctx.addGuest();
 
   ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
@@ -1642,6 +1690,9 @@ test('it gives a heartbeat to every agent in the conversation', async () => {
   });
 
   ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+
+  await ctx.setHeartbeat(ctx.threadID, 60);
+
   ctx.advanceClock(3_600_000);
 
   const woken = await waitFor(() => {
@@ -1656,20 +1707,15 @@ test('it gives a heartbeat to every agent in the conversation', async () => {
     guests: woken.filter((request) => ctx.isGuest(request)).length,
     originals: woken.filter((request) => ctx.isOriginal(request)).length,
     words: woken.map((request) => JSON.stringify(request.messages.at(-1))),
-    prompts: woken.map((request) => request.system),
   }).toStrictEqual({
     guests: 1,
     originals: 1,
     words: [expect.stringContaining('heartbeat'), expect.stringContaining('heartbeat')],
-    prompts: [
-      expect.stringContaining('A heartbeat gives you a turn of your own.'),
-      expect.stringContaining('A heartbeat gives you a turn of your own.'),
-    ],
   });
 });
 
 test('it gives the heartbeat to the agent that stays once the first one leaves', async () => {
-  const ctx = await setupTest([], { isClockStill: true, wakeAfterMs: 3_600_000 });
+  const ctx = await setupTest([], { isClockStill: true });
   const joined = await ctx.addGuest();
   const removed = await ctx.removeGuest(ctx.original.membershipID);
 
@@ -1686,6 +1732,9 @@ test('it gives the heartbeat to the agent that stays once the first one leaves',
   });
 
   ctx.scripted.push(ctx.silent);
+
+  await ctx.setHeartbeat(ctx.threadID, 60);
+
   ctx.advanceClock(3_600_000);
 
   await waitFor(async () => {
@@ -2372,4 +2421,212 @@ test('it leaves the failing turn of the first agent in the conversation out of h
 
     expect(report).toStrictEqual({ part: 'turns', isReady: true });
   });
+});
+
+test('it wakes the agent of a thread with a heartbeat after each wait, and no other thread', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 5 }, () => ctx.silent));
+
+  await ctx.you.act('conversation.post', { text: 'Sort the yarn.' });
+
+  await waitForQuiet();
+
+  const loom = await ctx.openThread('Check the loom.');
+
+  await ctx.openThread('Weigh the wool.');
+  await ctx.setHeartbeat(loom, 15);
+  await ctx.pass(15);
+
+  await waitFor(() => {
+    expect(ctx.readBeats('Check the loom.')).toHaveLength(1);
+  });
+
+  await ctx.pass(15);
+
+  await waitFor(() => {
+    expect(ctx.readBeats('Check the loom.')).toHaveLength(2);
+  });
+
+  expect({
+    original: ctx.readBeats('Sort the yarn.'),
+    other: ctx.readBeats('Weigh the wool.'),
+    words: JSON.stringify(ctx.readBeats('Check the loom.')[0]?.messages.at(-1)),
+  }).toStrictEqual({
+    original: [],
+    other: [],
+    words: expect.stringContaining(
+      '15 minutes have passed. This turn is your own. You can use it however you like, including ending it silently.',
+    ),
+  });
+});
+
+test('it gives the original conversation a heartbeat once you set one', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 2 }, () => ctx.silent));
+
+  await ctx.you.act('conversation.post', { text: 'Sort the yarn.' });
+
+  await waitForQuiet();
+
+  await ctx.setHeartbeat(ctx.threadID, 15);
+  await ctx.pass(15);
+
+  await waitFor(() => {
+    expect(ctx.readBeats('Sort the yarn.')).toHaveLength(1);
+  });
+});
+
+test('it keeps each thread on its own interval', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 6 }, () => ctx.silent));
+
+  const loom = await ctx.openThread('Check the loom.');
+  const wool = await ctx.openThread('Weigh the wool.');
+
+  await ctx.setHeartbeat(loom, 15);
+  await ctx.setHeartbeat(wool, 40);
+  await ctx.pass(15);
+  await ctx.pass(15);
+
+  const early = [ctx.readBeats('Check the loom.').length, ctx.readBeats('Weigh the wool.').length];
+
+  await ctx.pass(10);
+
+  expect({
+    early,
+    wool: ctx.readBeats('Weigh the wool.').length,
+    minutes: [await ctx.readHeartbeatMinutes(loom), await ctx.readHeartbeatMinutes(wool)],
+  }).toStrictEqual({ early: [2, 0], wool: 1, minutes: [15, 40] });
+});
+
+test('it beats at once in a thread that has already sat idle for longer than the heartbeat you set', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 2 }, () => ctx.silent));
+
+  const loom = await ctx.openThread('Check the loom.');
+
+  await ctx.pass(120);
+  await ctx.setHeartbeat(loom, 15);
+
+  await waitFor(() => {
+    expect(ctx.readBeats('Check the loom.')).toHaveLength(1);
+  });
+});
+
+test('it wakes nobody once you turn the heartbeat off before it falls due', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 1 }, () => ctx.silent));
+
+  const loom = await ctx.openThread('Check the loom.');
+
+  await ctx.setHeartbeat(loom, 15);
+  await ctx.pass(10);
+  await ctx.setHeartbeat(loom, null);
+  await ctx.pass(60);
+
+  expect(ctx.scripted.requests).toHaveLength(1);
+});
+
+test('it waits the longer time when you lengthen a heartbeat before it falls due', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 2 }, () => ctx.silent));
+
+  const loom = await ctx.openThread('Check the loom.');
+
+  await ctx.setHeartbeat(loom, 15);
+  await ctx.pass(10);
+  await ctx.setHeartbeat(loom, 60);
+  await ctx.pass(10);
+
+  const atOldTime = ctx.scripted.requests.length;
+
+  await ctx.pass(40);
+
+  await waitFor(() => {
+    expect(ctx.readBeats('Check the loom.')).toHaveLength(1);
+  });
+
+  expect(atOldTime).toBe(1);
+});
+
+test('it schedules the heartbeat that an agent sets during its own turn', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 1 }, () => ctx.silent));
+
+  const loom = await ctx.openThread('Check the loom.');
+
+  ctx.scripted.push(
+    { toolUses: [{ name: 'threads_set_heartbeat', input: { threadID: loom, minutes: 15 } }] },
+    ctx.silent,
+    ctx.silent,
+  );
+
+  await ctx.you.act('conversation.send', {
+    threadID: field.id('conversation.thread').parse(loom),
+    membershipVersion: 1,
+    message: 'Look in on the loom often.',
+  });
+
+  await waitForQuiet();
+
+  await ctx.pass(15);
+
+  await waitFor(() => {
+    expect(ctx.readBeats('Check the loom.')).toHaveLength(1);
+  });
+});
+
+test('it opens no new transcript when a heartbeat is set', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 2 }, () => ctx.silent));
+
+  const loom = await ctx.openThread('Check the loom.');
+
+  await ctx.setHeartbeat(loom, 15);
+  await ctx.pass(15);
+
+  await waitFor(() => {
+    expect(ctx.readBeats('Check the loom.')).toHaveLength(1);
+  });
+
+  const [first, beat] = ctx.scripted.requests;
+
+  expect({ system: beat?.system, tools: beat?.tools, cacheKey: beat?.cacheKey }).toStrictEqual({
+    system: first?.system,
+    tools: first?.tools,
+    cacheKey: first?.cacheKey,
+  });
+});
+
+test('it stops giving a heartbeat to an agent that left the thread', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 5 }, () => ctx.silent));
+
+  const joined = await ctx.addGuest();
+
+  await ctx.send('Both of you, look at the loom.', joined.membershipVersion);
+
+  await waitForQuiet();
+
+  await ctx.setHeartbeat(ctx.threadID, 15);
+  await ctx.removeGuest(joined.guest.membershipID);
+
+  await waitForQuiet();
+
+  await ctx.pass(15);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(3);
+  });
+
+  expect(ctx.scripted.requests.filter((request) => ctx.isGuest(request))).toHaveLength(1);
 });

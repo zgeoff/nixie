@@ -5,7 +5,7 @@ import type { NixieEnv } from '../types.ts';
 import { CONFIG_SETTINGS } from './config-settings.ts';
 import type { ConfigSetting } from './config-settings.ts';
 import { formatConfigKey } from './format-config-key.ts';
-import { RETIRED_SETTINGS } from './retired-settings.ts';
+import { REFUSED_SETTINGS, RETIRED_SETTINGS } from './retired-settings.ts';
 
 export interface ConfigFile {
   // Each setting the file gives, as the variable that would hold it.
@@ -32,6 +32,12 @@ const EXPECTED: Readonly<Record<ConfigSetting['shape'], string>> = {
   list: 'must be a list of texts',
   mapping: 'must be a mapping',
 };
+
+const REFUSED_HINTS: ReadonlyMap<string, string> = new Map(
+  Object.entries(RETIRED_SETTINGS).flatMap(([name, hint]) =>
+    REFUSED_SETTINGS.has(name) ? [[formatConfigKey(name), hint]] : [],
+  ),
+);
 
 // Reads the settings file into the variables that its keys stand for, so one schema checks a setting
 // wherever it comes from.
@@ -62,7 +68,14 @@ export function parseConfigFile(text: string): ConfigFile {
     const setting = SETTINGS.get(key);
 
     if (setting === undefined) {
-      unknownKeys.push(key);
+      const stop = value === null ? undefined : REFUSED_HINTS.get(key);
+
+      if (stop === undefined) {
+        unknownKeys.push(key);
+      } else {
+        refusals.push(`refused bad-setting: ${key} in the settings file ${stop}`);
+      }
+
       continue;
     }
 

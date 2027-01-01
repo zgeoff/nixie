@@ -1,7 +1,6 @@
 import type { AgentService, ToolSpec, ToolStep } from '@heynixie/agent';
 import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
 import type { AgentRead } from '@heynixie/agents';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Participant } from '@heynixie/conversation';
 import { collectFeatureNames } from '@heynixie/instructions';
 import type { PromptProfile, ThreadPromptFacts, ThreadPromptPorts } from '@heynixie/instructions';
@@ -10,12 +9,10 @@ import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import type { Actors } from '../start/types.ts';
-import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import type { MakePreviewCapability, OrdinaryPromptPorts } from './types.ts';
 
 interface PromptPortsOptions {
   readonly actors: Actors;
-  readonly hasIdleWake: boolean;
   readonly renderPolicy: ThreadPromptPorts['renderPolicy'];
   readonly owner: ThreadPromptFacts['owner'];
   readonly openTools: AgentService['openTools'];
@@ -74,7 +71,6 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
     const offered = await context.capability.listOffered(wired);
 
     const operations = offered.map((listing) => listing.operation);
-    const explainsIdle = options.hasIdleWake && thread?.threadID === CONVERSATION_THREAD_ID;
 
     return {
       owner: options.owner,
@@ -83,7 +79,6 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
       memory: pickMemory(binding.hasMemory, new Set(operations)),
       canSend: names.has('threads_send'),
       canEndSilently: true,
-      ...(explainsIdle ? { idleWakeGuidance: IDLE_WAKE_SENTENCE } : {}),
       features: collectFeatureNames(operations),
       tools: context.tools.map((tool) => ({ name: tool.name, description: tool.description })),
     };

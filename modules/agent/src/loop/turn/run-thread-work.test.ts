@@ -8,7 +8,6 @@ import { buildNoteTool } from '../test-utils/build-scripted-surface.ts';
 import type { ScriptedTool } from '../test-utils/build-scripted-surface.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
-import { formatClockText } from '../time/format-clock-text.ts';
 
 async function setupTest(options: GardenOptions = {}) {
   const warnings: unknown[] = [];
@@ -1035,9 +1034,9 @@ test('it offers each thread the tools its surface gives it, and the silent end',
   ]);
 });
 
-test("it opens a woken turn with the wake's words alone, and reads no context", async () => {
+test("it opens a woken turn with the heartbeat's words alone, and reads no context", async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 5000, renderText: formatClockText },
+    readHeartbeatMs: () => Promise.resolve(5000),
     readContext: () => [() => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.' }])],
   });
 
@@ -1055,7 +1054,7 @@ test("it opens a woken turn with the wake's words alone, and reads no context", 
     {
       role: 'user',
       text: expect.stringMatching(
-        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 00:00, UTC">\n5 seconds have passed\.\n<\/system-message id="\k<id>">$/u,
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 00:00, UTC">\n5 seconds have passed\. This turn is your own\. You can use it however you like, including ending it silently\.\n<\/system-message id="\k<id>">$/u,
       ),
     },
   ]);
@@ -1063,7 +1062,7 @@ test("it opens a woken turn with the wake's words alone, and reads no context", 
 
 test('it adds nothing to the thread for woken turns the model ends silently, and keeps them in the stored transcript', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: formatClockText },
+    readHeartbeatMs: () => Promise.resolve(900_000),
   });
 
   ctx.script(
@@ -1107,7 +1106,7 @@ test('it adds nothing to the thread for woken turns the model ends silently, and
   });
 });
 
-test("it ends a turn silently that only a feature's message opened, on a thread that no clock wakes", async () => {
+test("it ends a turn silently that only a feature's message opened, on a thread that has no heartbeat", async () => {
   const ctx = await setupTest();
 
   ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] });
@@ -1149,7 +1148,7 @@ test('it ends a turn silently after a message from the owner and keeps their mes
 
 test('it keeps a summary made in a woken turn that ends silently, and sends the next turn the same conversation', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: formatClockText },
+    readHeartbeatMs: () => Promise.resolve(900_000),
   });
 
   ctx.script(
@@ -1181,7 +1180,7 @@ test('it keeps a summary made in a woken turn that ends silently, and sends the 
     heartbeat: {
       role: 'user',
       text: expect.stringMatching(
-        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 00:15, UTC">\n15 minutes have passed\.\n<\/system-message id="\k<id>">$/u,
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 00:15, UTC">\n15 minutes have passed\. This turn is your own\. You can use it however you like, including ending it silently\.\n<\/system-message id="\k<id>">$/u,
       ),
     },
     summary: { role: 'user', text: expect.stringContaining('We settled on pancakes for Sunday.') },
@@ -1189,9 +1188,9 @@ test('it keeps a summary made in a woken turn that ends silently, and sends the 
   });
 });
 
-test('it counts the idle wait again from the end of a later turn', async () => {
+test('it counts the heartbeat wait again from the end of a later turn', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: formatClockText },
+    readHeartbeatMs: () => Promise.resolve(900_000),
   });
 
   ctx.script({ text: 'Hello.' }, { text: 'Yes, tea.' }, { text: 'Still here.' });
@@ -1219,15 +1218,15 @@ test('it counts the idle wait again from the end of a later turn', async () => {
     woke: {
       role: 'user',
       text: expect.stringMatching(
-        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 00:25, UTC">\n15 minutes have passed\.\n<\/system-message id="\k<id>">$/u,
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 00:25, UTC">\n15 minutes have passed\. This turn is your own\. You can use it however you like, including ending it silently\.\n<\/system-message id="\k<id>">$/u,
       ),
     },
   });
 });
 
-test('it tells the feature once when a woken turn fails, and wakes again only after the owner writes', async () => {
+test('it tells the feature once when a heartbeat turn fails, and wakes again only after the owner writes', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: formatClockText },
+    readHeartbeatMs: () => Promise.resolve(900_000),
   });
 
   ctx.script({ text: 'Hello.' }, { fail: { error: 'invalid_request', detail: 'bad' } });
@@ -1269,7 +1268,7 @@ test('it tells the feature once when a woken turn fails, and wakes again only af
     woke: {
       role: 'user',
       text: expect.stringMatching(
-        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 01:00, UTC">\n15 minutes have passed\.\n<\/system-message id="\k<id>">$/u,
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 01:00, UTC">\n15 minutes have passed\. This turn is your own\. You can use it however you like, including ending it silently\.\n<\/system-message id="\k<id>">$/u,
       ),
     },
     log: [

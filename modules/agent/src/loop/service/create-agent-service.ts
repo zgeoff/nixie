@@ -33,7 +33,6 @@ import { createGuestHolder } from './create-guest-holder.ts';
 import { createHooks } from './create-hooks.ts';
 import { createWaitingThreads } from './create-waiting-threads.ts';
 import { openChosenProvider } from './open-chosen-provider.ts';
-import { readIdleWake } from './read-idle-wake.ts';
 import { runUntilHeard } from './run-until-heard.ts';
 import { stopAgentUses } from './stop-agent-uses.ts';
 import { toMessage } from './to-message.ts';
@@ -227,7 +226,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         const started = await read(async (wired) => ({
           sources: await options.readContext(wired, feature, threadID),
           zone: await words.readZone(wired),
-          idleWake: await readIdleWake(wired, running.options.idleWake, threadID),
         }));
 
         const guests = createGuestHolder(guest);
@@ -236,7 +234,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         const live = options.pickLiveToolResults?.();
 
         const built = buildStepThread(step, running.options, {
-          ...(started.idleWake === undefined ? {} : { idleWake: started.idleWake }),
           ...(live?.inputs === undefined ? {} : { liveInputs: live.inputs }),
           forStep: surface.forStep,
           hiddenOperations: listContextOperations(),

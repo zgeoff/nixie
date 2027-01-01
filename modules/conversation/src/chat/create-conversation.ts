@@ -17,6 +17,7 @@ import invariant from 'tiny-invariant';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { createInboxMessageTypes } from '../ordinary/create-inbox-message-types.ts';
 import { createOrdinaryThreads } from '../ordinary/create-ordinary-threads.ts';
+import { HEARTBEAT_MIGRATION } from '../ordinary/heartbeat-migration.ts';
 import { HELD_LEGACY_STARTS_MIGRATION } from '../ordinary/held-legacy-starts-migration.ts';
 import { HISTORY_IMPORT_MIGRATION } from '../ordinary/history-import-migration.ts';
 import { MESSAGE_SOURCES_EVENT_MIGRATION } from '../ordinary/message-sources-event-migration.ts';
@@ -103,21 +104,14 @@ export function createConversation(options: CreateConversationOptions) {
           renderCompaction: (tx, threadID, summary) =>
             renderCompaction(tx.wired, threadID, summary),
         }),
-    ...(options.idleWake === undefined
-      ? {}
-      : {
-          idleWake: {
-            ...options.idleWake,
-            readIsFor: async (wired, inboxID) => {
-              const inboxIDs = await readTurnInboxIDs(wired);
-
-              return inboxIDs.includes(inboxID);
-            },
-          },
-        }),
     ...(ordinaryOptions === undefined
       ? {}
       : {
+          readHeartbeatMs: async (wired, inboxID): Promise<number | null> => {
+            const heartbeatMs = await ordinary?.readHeartbeatMs(wired, inboxID);
+
+            return heartbeatMs ?? null;
+          },
           readAudience: async (wired, inboxID): ReturnType<ReadAudience> => {
             const audience: ThreadAudience | null | undefined = await ordinary?.readAudience(
               wired,
@@ -170,6 +164,7 @@ export function createConversation(options: CreateConversationOptions) {
       ORDINARY_SHARES_MIGRATION,
       HISTORY_IMPORT_MIGRATION,
       HELD_LEGACY_STARTS_MIGRATION,
+      HEARTBEAT_MIGRATION,
     ],
     eventMigrations: [MESSAGE_SOURCES_EVENT_MIGRATION],
     uses: {

@@ -79,7 +79,6 @@ export type {
 } from './loop/reads/types.ts';
 
 export type { Outage } from './loop/turn/types.ts';
-export { formatClockText } from './loop/time/format-clock-text.ts';
 export { formatMessageTime } from './loop/time/format-message-time.ts';
 
 export type {

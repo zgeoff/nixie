@@ -409,6 +409,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.read-removal-preview': ['you'],
     'conversation.read-wake-limit': ['you', ...callers],
     'conversation.set-wake-limit': ['you', ...callers],
+    'conversation.set-heartbeat': ['you', ...callers],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you', ...callers],

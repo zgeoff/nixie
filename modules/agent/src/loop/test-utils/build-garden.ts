@@ -73,7 +73,7 @@ export function buildGarden(parts: GardenParts) {
               ],
             }),
       }),
-    ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
+    ...(options.readHeartbeatMs === undefined ? {} : { readHeartbeatMs: options.readHeartbeatMs }),
     ...(renderCompaction === undefined
       ? {}
       : {

@@ -647,41 +647,17 @@ test('it refuses a start whose sandbox settings are incomplete, before it opens 
   });
 });
 
-test('it refuses NIXIE_WAKE_AFTER without a model, with the usage line', async () => {
-  const ctx = setupTest();
-
-  const code = await ctx.run(['start'], { NIXIE_WAKE_AFTER: '15m' });
-
-  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
-    code: 2,
-    line: expect.stringMatching(
-      /^usage: .*; NIXIE_WAKE_AFTER wakes the model, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE too, or unset NIXIE_WAKE_AFTER$/u,
-    ),
-  });
-});
-
-test('it installs with NIXIE_WAKE_AFTER and no model, since install wakes nothing', async () => {
-  const ctx = setupTest();
-
-  const code = await ctx.run(['install'], { NIXIE_WAKE_AFTER: '15m' });
-
-  expect({ code, lines: ctx.lines }).toStrictEqual({
-    code: 0,
-    lines: [`installed ${ctx.dataPath}`],
-  });
-});
-
-test.each(['15', '0m', '1.5h', 'soon'])(
-  'it refuses to start with NIXIE_WAKE_AFTER set to %p, and says how to write it',
-  async (wakeAfter) => {
+test.each(['start', 'install'])(
+  'it refuses to %s with the retired NIXIE_WAKE_AFTER set, and says what to do',
+  async (command) => {
     const ctx = setupTest();
 
-    const code = await ctx.run(['start'], { NIXIE_WAKE_AFTER: wakeAfter });
+    const code = await ctx.run([command], { NIXIE_WAKE_AFTER: '15m' });
 
     expect({ code, lines: ctx.lines }).toStrictEqual({
       code: 1,
       lines: [
-        'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
+        'refused bad-setting: NIXIE_WAKE_AFTER has been replaced by a heartbeat on each thread: remove this setting, start nixie, then set Heartbeat under Options in the thread',
       ],
     });
   },
@@ -702,18 +678,14 @@ test("it names the notebook's character limit and its default in the usage line"
   });
 });
 
-test('it names NIXIE_OWNER_NAME and NIXIE_WAKE_AFTER in the usage line', async () => {
+test('it names NIXIE_OWNER_NAME in the usage line', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['grow']);
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 2,
-    lines: [
-      expect.stringMatching(
-        /; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation/u,
-      ),
-    ],
+    lines: [expect.stringMatching(/; NIXIE_OWNER_NAME is the name the model calls you;/u)],
   });
 });
 
@@ -2433,14 +2405,12 @@ test('it asks for an operator code past every setting it refuses, and names each
   const code = await ctx.run(['enrol-code'], {
     NIXIE_OWNER_ZONE: 'Garden/Shed',
     NIXIE_PORT: 'eighty',
-    NIXIE_WAKE_AFTER: 'soon',
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [
       'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
-      'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
       'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
       `refused not-running: no nixie answers at ${ctx.dataPath}.host.sock; run nixie start first`,
     ],
@@ -2522,10 +2492,10 @@ test.each([
     /^refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port$/u,
   ],
   [
-    'NIXIE_WAKE_AFTER',
-    { NIXIE_WAKE_AFTER: 'Secret-Marker-91' },
+    'NIXIE_GOOGLE_BREAK_NOTICE',
+    { NIXIE_GOOGLE_BREAK_NOTICE: 'Secret-Marker-91' },
     1,
-    /^refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h$/u,
+    /^refused bad-setting: NIXIE_GOOGLE_BREAK_NOTICE must be a duration such as 500ms, 5s, 10m or 24h$/u,
   ],
   [
     'NIXIE_EGRESS_DENY',

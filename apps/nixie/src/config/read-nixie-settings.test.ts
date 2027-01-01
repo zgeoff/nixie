@@ -7,7 +7,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_ROOT_KEY_PATH: '/keys/root.key',
     NIXIE_OWNER_ZONE: 'Australia/Sydney',
     NIXIE_OWNER_NAME: 'Robin Ashgrove',
-    NIXIE_WAKE_AFTER: '15m',
     NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
     NIXIE_LOG_LEVEL: 'warn',
     NIXIE_PORT: '8080',
@@ -73,7 +72,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
       NIXIE_OWNER_ZONE: 'Australia/Sydney',
       NIXIE_OWNER_NAME: 'Robin Ashgrove',
-      NIXIE_WAKE_AFTER: 900_000,
       NIXIE_NOTEBOOK_NOTE_CHARS: 20_000,
       NIXIE_LOG_LEVEL: 'warn',
       NIXIE_PORT: 8080,
@@ -239,8 +237,8 @@ test.each([
 
 test.each([
   ['NIXIE_OWNER_ZONE', 'Garden/Shed', 'must be an IANA time zone, such as Australia/Sydney'],
-  ['NIXIE_WAKE_AFTER', '15', 'must be a duration such as 500ms, 5s, 10m or 24h'],
-  ['NIXIE_WAKE_AFTER', '0m', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  ['NIXIE_GOOGLE_BREAK_NOTICE', '15', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  ['NIXIE_GOOGLE_BREAK_NOTICE', '0m', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_VAULT_PENDING_NOTICE_AFTER', '7', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_VAULT_DUMPS_KEPT', '0', 'must be a whole number from 1, such as 50'],
   ['NIXIE_VAULT_DUMPS_KEPT', '2.5', 'must be a whole number from 1, such as 50'],
@@ -376,6 +374,17 @@ test.each([
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
     settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
+  });
+});
+
+test('it refuses the retired NIXIE_WAKE_AFTER with its hint, and warns of no unknown key for it', () => {
+  expect(readNixieSettings({ NIXIE_WAKE_AFTER: '15m' })).toStrictEqual({
+    kind: 'refused',
+    lines: [
+      'refused bad-setting: NIXIE_WAKE_AFTER has been replaced by a heartbeat on each thread: remove this setting, start nixie, then set Heartbeat under Options in the thread',
+    ],
+    settings: { NIXIE_OWNER_ZONE: 'UTC' },
     unknownKeys: [],
   });
 });

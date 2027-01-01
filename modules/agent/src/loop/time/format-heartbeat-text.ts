@@ -6,7 +6,8 @@ const units = [
   ['millisecond', 1],
 ] as const;
 
-export function formatClockText(afterMs: number): string {
+// The words of a heartbeat. They say what the turn is for, because the system prompt doesn't.
+export function formatHeartbeatText(afterMs: number): string {
   const parts: string[] = [];
   let remainingMs = afterMs;
 
@@ -23,6 +24,7 @@ export function formatClockText(afterMs: number): string {
   const duration = new Intl.ListFormat('en').format(parts);
 
   const singular = units.some(([, sizeMs]) => afterMs === sizeMs);
+  const passed = `${duration} ${singular ? 'has' : 'have'} passed.`;
 
-  return `${duration} ${singular ? 'has' : 'have'} passed.`;
+  return `${passed} This turn is your own. You can use it however you like, including ending it silently.`;
 }

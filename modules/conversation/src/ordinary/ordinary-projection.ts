@@ -16,6 +16,7 @@ export const ORDINARY_KINDS = {
   posted: 'conversation.message-posted',
   delivered: 'conversation.message-delivered',
   modelChanged: 'conversation.model-changed',
+  heartbeatChanged: 'conversation.thread-heartbeat-changed',
 } as const;
 
 const posted = schemas.messageMetadata.extend({
@@ -46,7 +47,7 @@ const converted = z.object({ held: z.array(heldStart).default([]) });
 
 export const ORDINARY_PROJECTION: Projection<ChatTables> = {
   name: 'ordinary-threads',
-  version: 3,
+  version: 4,
   kinds: [...Object.values(ORDINARY_KINDS), LEGACY_THREADS_CONVERTED],
   reset: async (db) => {
     await db.deleteFrom('conversation_shares').execute();
@@ -84,7 +85,19 @@ async function writeEvent(db: Transaction<ChatTables>, event: EventEnvelope): Pr
         membership_version: 0,
         opening_id: null,
         changed_seq: event.seq,
+        heartbeat_minutes: null,
       })
+      .execute();
+  }
+
+  if (event.kind === ORDINARY_KINDS.heartbeatChanged) {
+    const changed = z.object({ minutes: z.number().nullable() }).parse(event.clear);
+
+    // A setting is no activity, so the thread keeps its place in the list.
+    await db
+      .updateTable('conversation_threads')
+      .set({ heartbeat_minutes: changed.minutes })
+      .where('thread_id', '=', event.subject.id)
       .execute();
   }
 

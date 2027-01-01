@@ -232,9 +232,9 @@ test('it says that a fresh start opened the transcript', async () => {
   ]);
 });
 
-test('it keeps the opening of a transcript that a quiet wake opened, and gives the next turn its context again', async () => {
+test('it keeps the opening of a transcript that a heartbeat opened, and gives the next turn its context again', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 5000, renderText: () => 'The clock.' },
+    readHeartbeatMs: () => Promise.resolve(5000),
     readContext: () => [
       (query) => {
         const isGiven = query.givenItems.includes('beds:north@1');

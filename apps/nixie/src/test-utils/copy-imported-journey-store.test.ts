@@ -1069,6 +1069,16 @@ test('it uses the normal Gmail account access of the agent in an imported thread
   });
 });
 
+test('it opens a store from before heartbeats with none set on a thread', async () => {
+  const ctx = await setupTest();
+  const reachable = await ctx.readReachable();
+  const imported = await ctx.copyImport('journey');
+  const journey = await ctx.startDirect(imported, createJourneyResponder([]));
+  const found = await ctx.readThreads(journey.you, reachable.tasks.open);
+
+  expect(found).toMatchObject([{ heartbeatMinutes: null }]);
+});
+
 test('it answers in the imported thread you write to and leaves the other thread alone', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();

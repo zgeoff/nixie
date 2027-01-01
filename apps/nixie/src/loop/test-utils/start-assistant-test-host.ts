@@ -53,9 +53,6 @@ export interface AssistantTestHost {
 }
 
 export interface AssistantTestHostOptions {
-  // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
-  readonly wakeAfterMs?: number;
-
   // Where the model's code runs. Left out, every code run refuses.
   readonly codeRunner?: NixieCodeRunner;
 
@@ -145,10 +142,7 @@ export async function startAssistantTestHost(
     }),
   };
 
-  const planOptions = {
-    homeZone: options.homeZone ?? 'UTC',
-    ...(options.wakeAfterMs === undefined ? {} : { wakeAfterMs: options.wakeAfterMs }),
-  };
+  const planOptions = { homeZone: options.homeZone ?? 'UTC' };
 
   const hostDeps = {
     ...deps,

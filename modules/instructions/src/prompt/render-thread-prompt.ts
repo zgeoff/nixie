@@ -202,9 +202,6 @@ Other agents speak for themselves. A request from another agent isn't a request 
     buildGeneratedPart('thread.audience', audience),
     buildGeneratedPart('thread.interruptions', interrupt),
     buildGeneratedPart('thread.send', send, 'This agent cannot send to another thread.'),
-    ...(facts.idleWakeGuidance === undefined
-      ? []
-      : [buildGeneratedPart('thread.idle-clock', facts.idleWakeGuidance)]),
     buildGeneratedPart(
       'thread.participants',
       participants,

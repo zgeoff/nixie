@@ -49,6 +49,7 @@ export function createModelThreadsUse<S extends Scope>(
       });
     },
     readRecord: running.readRecord,
+    reschedule: running.reschedule,
     forgetMessage: running.forgetMessage,
     startFresh: (wired, threadID) => attachment.getPorts().startFresh(wired, threadID),
     service: AGENT_SERVICE,

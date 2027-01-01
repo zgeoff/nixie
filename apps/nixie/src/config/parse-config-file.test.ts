@@ -92,3 +92,13 @@ test.each([
     unknownKeys: [],
   });
 });
+
+test('it refuses the retired wake_after key with its hint', () => {
+  expect(parseConfigFile('wake_after: 15m\n')).toStrictEqual({
+    given: {},
+    refusals: [
+      'refused bad-setting: wake_after in the settings file has been replaced by a heartbeat on each thread: remove this setting, start nixie, then set Heartbeat under Options in the thread',
+    ],
+    unknownKeys: [],
+  });
+});
