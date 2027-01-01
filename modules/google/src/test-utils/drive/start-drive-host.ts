@@ -15,7 +15,10 @@ export async function startDriveHost(changed: Partial<GoogleOptions> = {}) {
 
   await host.setClient();
 
-  const accountID = await host.connect({ subject: '1001', address });
+  const accountID = await host.connect(
+    { subject: '1001', address },
+    { leftOut: ['gmail', 'calendar', 'calendar-list'] },
+  );
 
   const drive = host.google.drive;
 

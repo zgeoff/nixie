@@ -218,6 +218,45 @@ test('it answers for a blocked public suffix alone, and for no site under it', a
   expect(answers.map((answer) => answer !== null)).toStrictEqual([true, false]);
 });
 
+test.each([
+  ['an address blocked with capitals', 'INK@PRINT.example', 'ink@print.example'],
+  [
+    'an address blocked with a trailing dot and spaces',
+    ' ink@print.example. ',
+    'ink@print.example',
+  ],
+  ['a domain blocked in its own letters', '@BÜCHER.example', 'ink@xn--bcher-kva.example'],
+  ['a domain blocked in the xn-- form', '@xn--bcher-kva.example', 'ink@bücher.example'],
+  [
+    'an address reached in the uppercase xn-- form',
+    'ink@bücher.example',
+    'Ink@XN--BCHER-KVA.example',
+  ],
+] as const)('it finds %s on the blocked list', async (_name, entry, reached) => {
+  const ctx = await startPlacesHost();
+
+  await ctx.block(entry);
+
+  const block = await ctx.readKept('isBlocked', 'address', reached);
+
+  expect(block).toStrictEqual({ sinceSeq: expect.any(Number) });
+});
+
+test.each([
+  ['capitals', 'press.example', 'PRESS.EXAMPLE'],
+  ['a final dot', 'press.example', 'press.example.'],
+  ['the xn-- form', 'bücher.example', 'xn--bcher-kva.example'],
+  ['the domain in its own letters', 'xn--bcher-kva.example', 'bücher.example'],
+] as const)('it finds a blocked host written with %s', async (_name, entry, reached) => {
+  const ctx = await startPlacesHost();
+
+  await ctx.block(entry);
+
+  const block = await ctx.readKept('isBlocked', 'host', reached);
+
+  expect(block).toStrictEqual({ sinceSeq: expect.any(Number) });
+});
+
 test('it answers with the newest event that set the level', async () => {
   const ctx = await startPlacesHost();
   const placeID = await ctx.mark('shop.example');

@@ -381,22 +381,21 @@ test('it never reaches a site that a rule denies, asked for or redirected to', a
 
   const asked = await ctx.waitForResult(2);
   const redirected = await ctx.waitForResult(3);
+  const cards = await ctx.act('kernel.questions', { state: 'open' });
 
-  expect({ asked, redirected, requests: ctx.requests }).toStrictEqual({
+  expect({ asked, redirected, cards, requests: ctx.requests }).toStrictEqual({
     asked: expect.stringContaining('never the quay'),
     redirected: expect.stringContaining('tides.test redirected to quay.test'),
+    cards: [],
     requests: ['tides.test/spring'],
   });
 });
 
 test.each([
-  ['the site itself', 'quay.test', 'quay.test'],
-  ['the site in capitals', 'quay.test', 'QUAY.test'],
+  ['the site in capitals with a final dot', 'quay.test', 'QUAY.test.'],
   ['the site with www', 'quay.test', 'www.quay.test'],
   ['a subdomain of the site', 'https://www.quay.test/in', 'cdn.quay.test'],
-  ['the xn-- form of the site', 'bücher.test', 'xn--bcher-kva.test'],
   ['the site in its own letters', 'xn--bcher-kva.test', 'bücher.test'],
-  ['the site with a dot at its end', 'quay.test', 'quay.test.'],
   ['the site after another as a user name', 'quay.test', 'tides.test@quay.test'],
 ])(
   'it never reaches a place you blocked, asked for or redirected to, written as %s',
@@ -416,10 +415,12 @@ test.each([
 
     const asked = await ctx.waitForResult(2);
     const redirected = await ctx.waitForResult(3);
+    const cards = await ctx.act('kernel.questions', { state: 'open' });
 
-    expect({ asked, redirected, requests: ctx.requests }).toStrictEqual({
+    expect({ asked, redirected, cards, requests: ctx.requests }).toStrictEqual({
       asked: expect.stringContaining('deny-blocked'),
       redirected: expect.stringMatching(/tides\.test redirected to .*deny-blocked/u),
+      cards: [],
       requests: ['tides.test/spring'],
     });
   },
@@ -446,9 +447,11 @@ test.each([
   await ctx.ask('Read the page of the tides.');
 
   const result = await ctx.waitForResult(2);
+  const cards = await ctx.act('kernel.questions', { state: 'open' });
 
-  expect({ result, requests: ctx.requests }).toStrictEqual({
+  expect({ result, cards, requests: ctx.requests }).toStrictEqual({
     result: expect.stringContaining('nixie did not contact http://router.test'),
+    cards: [],
     requests: ['tides.test/spring'],
   });
 });

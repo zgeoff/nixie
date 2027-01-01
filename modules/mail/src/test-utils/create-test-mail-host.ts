@@ -13,6 +13,7 @@ export interface TestMailHost {
 
   // The mails that the service took, in order.
   readonly sent: TakenMail[];
+  readonly sendAttempts: number;
 
   // Puts a mail in the inbox.
   readonly deliver: (mail: HostMail) => void;
@@ -55,6 +56,7 @@ export function createTestMailHost(): TestMailHost {
   const polls: TestMailHost['polls'] = { failure: null };
   const region: TestMailHost['region'] = { origin: null, isNamedByAnswer: false };
   const life = { era: 1 };
+  let sendAttempts = 0;
 
   const visit = async (out: Outside, method: 'GET' | 'POST') => {
     if (region.isNamedByAnswer) {
@@ -105,6 +107,8 @@ export function createTestMailHost(): TestMailHost {
       };
     },
     send: async (out, mail) => {
+      sendAttempts += 1;
+
       if (answers.sends === 'refused') {
         throw new SendRefusedError('The mail service does not take this mail.', {
           changed: 'nothing',
@@ -152,6 +156,9 @@ export function createTestMailHost(): TestMailHost {
   return {
     host,
     sent,
+    get sendAttempts() {
+      return sendAttempts;
+    },
     deliver: (mail) => {
       inbox.push(mail);
     },
