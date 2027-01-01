@@ -7,6 +7,28 @@ import { MemoryNotice } from './memory-notice.tsx';
 import { buildMockMemoryNotice } from './test-utils/build-mock-memory-notice.ts';
 import { buildMockMovedNotice } from './test-utils/build-mock-moved-notice.ts';
 
+test('it identifies the change on the keyboard toggle and closes it without losing focus', async () => {
+  const user = userEvent.setup();
+
+  const rendered = renderWithRouter(<MemoryNotice notices={[buildMockMemoryNotice()]} />, {
+    nixie: buildStubNixie({}).nixie,
+  });
+
+  const toggle = await rendered.findByRole('button', { name: 'View', expanded: false });
+
+  await user.tab();
+  await user.keyboard('{Enter}');
+
+  rendered.getByRole('button', { name: 'Hide', expanded: true });
+
+  await user.keyboard(' ');
+
+  expect(toggle).toHaveAccessibleDescription('Remembered 1 fact');
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(rendered.queryByRole('list', { name: 'Memory changes' })).toBeNull();
+});
+
 test('it shows a move of many facts, with no undo', async () => {
   const user = userEvent.setup();
 

@@ -2304,7 +2304,7 @@ test('it shows what each agent of the thread changed, and nothing from another t
     return placed;
   });
 
-  expect(lines.map((line) => line.textContent)).toStrictEqual(['Lowered pests.example to blocked']);
+  expect(lines.map((line) => line.textContent)).toStrictEqual(['Blocked pests.example']);
 });
 
 test('it shows what another module has for the thread, with the agents in it', async () => {

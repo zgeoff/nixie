@@ -70,7 +70,7 @@ test('it shows the skills saved in one turn in the order they were saved', async
   const lines = await rendered.findAllByRole('note');
 
   expect(lines.map((line) => line.textContent)).toStrictEqual([
-    expect.stringContaining('skill kites'),
-    expect.stringContaining('skill tides'),
+    expect.stringContaining('skill “kites”'),
+    expect.stringContaining('skill “tides”'),
   ]);
 });

@@ -294,7 +294,7 @@ test('it says in the conversation which places the assistant blocked and took of
 
   expect(list.getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual([
     expect.stringContaining('No more from the shop.'),
-    'Lowered shop.example to blocked',
+    'Blocked shop.example',
     'Removed sam@example.org',
   ]);
 });

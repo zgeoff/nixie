@@ -628,6 +628,19 @@ test('it remembers what you tell it, and shows on the Memory page which words of
 
   await ctx.send('The sun is too strong after nine.');
   await ctx.waitForText('I will keep that.');
+
+  const view = 'li[aria-label="Remembered 1 fact"] button[aria-expanded=false]';
+
+  await ctx.waitForSelector(view);
+  await ctx.view.click(view);
+  await ctx.waitForSelector('ul[aria-label="Memory changes"] a[href^="/memory"]');
+
+  const remembered = await ctx.waitForText('Waters before nine');
+
+  expect(remembered).toInclude('Open in memory');
+
+  await ctx.clickButton('Hide');
+  await ctx.waitForSelector(view);
   await ctx.openPage('Memory');
   await ctx.openPageLink('morning watering');
   await ctx.waitForSelector('ul[aria-label=Sources]');
@@ -635,6 +648,84 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   const item = await ctx.waitForText('The sun is too strong after nine.');
 
   expect(item).toInclude('Waters before nine');
+});
+
+test('it keeps the place and the changed skill in the conversation on a narrow phone', async () => {
+  const place = 'catalogue-of-wildflowers-for-the-school-garden.example';
+
+  const ctx = await setupTest({
+    conversation: [
+      () => ({
+        blocks: [
+          {
+            type: 'tool_use',
+            id: 'toolu_find_skill',
+            name: 'tool_search',
+            input: { query: 'skills_write' },
+          },
+          {
+            type: 'tool_use',
+            id: 'toolu_find_place',
+            name: 'tool_search',
+            input: { query: 'places_block' },
+          },
+        ],
+        stopReason: 'tool_use',
+      }),
+      () => ({
+        blocks: [
+          {
+            type: 'tool_use',
+            id: 'toolu_skill',
+            name: 'skills_write',
+            input: {
+              name: 'seed-sorting',
+              files: [
+                {
+                  path: 'SKILL.md',
+                  text: '---\nname: seed-sorting\ndescription: Sorts seeds.\n---\nSort by sowing month.',
+                },
+              ],
+            },
+          },
+          { type: 'tool_use', id: 'toolu_place', name: 'places_block', input: { place } },
+        ],
+        stopReason: 'tool_use',
+      }),
+      () => ({ blocks: [{ type: 'text', text: 'Both changes are in.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await ctx.send('Save how to sort the seeds and block the old catalogue.');
+  await ctx.waitForText('Both changes are in.');
+  await ctx.waitForText(`Blocked ${place}`);
+  await ctx.waitForSelector('li[role=note] button[aria-expanded=false]');
+  await ctx.view.click('li[role=note] button[aria-expanded=false]');
+  await ctx.waitForText('Sort by sowing month.');
+  await ctx.waitForPaint();
+
+  const layout = await ctx.view.evaluate(`(() => {
+    const list = document.querySelector('ol[aria-label="Conversation"]');
+    const toggle = list.querySelector('li[role=note] button[aria-expanded=true]');
+    const description = document.getElementById(toggle.getAttribute('aria-describedby'));
+    return {
+      fits: list.scrollWidth <= list.clientWidth,
+      named: description?.textContent.includes('seed-sorting'),
+      target: toggle.getBoundingClientRect().height >= 44,
+    };
+  })()`);
+
+  expect(layout).toStrictEqual({ fits: true, named: true, target: true });
+
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector('li[role=note] button[aria-expanded=false]');
 });
 
 test('it shows the picture that you sent from another device, and opens it in full size', async () => {

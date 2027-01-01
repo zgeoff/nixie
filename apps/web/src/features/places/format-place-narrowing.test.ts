@@ -5,7 +5,7 @@ test.each([
   {
     title: 'a blocked place',
     narrowing: { place: 'tickets.example.com', isRemoved: false },
-    expected: 'Lowered tickets.example.com to blocked',
+    expected: 'Blocked tickets.example.com',
   },
   {
     title: 'a removed place',

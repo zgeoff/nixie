@@ -35,10 +35,10 @@ preceding text:
 ```wringer
 bun verify action script-reply --skill-write '{"name":"kites","description":"Picks a kite for the wind.","text":"Check the wind before you pick a kite."}' --text 'I saved how to pick a kite.'
 bun verify action script-reply --skill-edit '{"name":"kites","find":"the wind before","replace":"the gusts before"}' --text 'I changed the kite skill.'
-bun verify browser snapshot --until-text 'a new version of the skill kites'
+bun verify browser snapshot --until-text 'Updated skill “kites”'
 ```
 
-To undo the first version of a skill, press "Undo" on its first notice before editing it. Find the
+To undo the first version before editing it, press "View" on its notice, then "Undo". Find the
 retired skill under "Show retired skills".
 
 To check the shared history, open the skill the assistant wrote. Press "Edit", change the text and
