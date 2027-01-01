@@ -4,10 +4,14 @@ The assistant has a mailbox of its own. It sends mail from it, reads the mail th
 hears of an answer to a mail it sent. nixie asks the user before a mail goes to somebody they don't
 know. On `local`, a stand-in answers in place of the mail service, so no real mail goes out.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
-- connect: the user types the mailbox's address and a token of the mail service on `/mailbox`, and
-  confirms with a passkey. The page then shows the address, with "Disconnect".
+- connect: the user types the mailbox's address and a token of the mail service on
+  `/mailbox-settings`, and confirms with a passkey. The page then shows the address, with
+  "Disconnect".
 - list: the page lists the mail under "Received" and "Sent", each with its person, its subject, its
   time and "Forget". The page never shows the text of a mail.
 - send: a mail to an unknown address waits on a card, which shows each file with its size. The user
@@ -24,7 +28,8 @@ know. On `local`, a stand-in answers in place of the mail service, so no real ma
 
 ## How a user reaches it
 
-- Open "Mailbox" in the main navigation.
+- Open "Mailbox settings" in Tinker to connect or disconnect a mailbox.
+- Open "Mailbox" in Stuff to read mail.
 - Ask in the conversation for a mail to somebody, or to hear when a mail arrives.
 
 ## How to drive it
@@ -37,7 +42,7 @@ them. The values below are the ones that it prints. On a browser with no passkey
 opens, so press its button too:
 
 ```wringer
-bun verify browser goto /mailbox
+bun verify browser goto /mailbox-settings
 bun verify browser type --role textbox --name Address --value nixie@mail.example
 bun verify browser type --label 'API token' --value pearTreeOrchardGateLanternQuartz
 bun verify browser click --role button --name Connect

@@ -9,8 +9,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- connect: `/coding` takes the address, the key and the machines, then shows what is connected. It
-  asks for a new key once the service refuses the old one, and disconnects.
+- connect: `/coding-service` takes the address, the key and the machines, then shows what is
+  connected. It asks for a new key once the service refuses the old one, and disconnects.
 - start: the assistant starts a session from a repository. A start from a known host runs at once,
   and any other start asks on a card, which also offers to mark the host known.
 - join: the assistant finds a session that nixie did not start, and joins it after a card.
@@ -22,9 +22,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open "Coding" in the main navigation.
+- Open "Coding service" in Tinker to connect or disconnect the service.
+- Open "Coding" in Stuff to browse sessions.
 - Ask the assistant in the conversation to start, join, steer or stop a session.
-- Open "Approvals" for a start from an unknown host, or a join.
+- Open "Approvals" in Gossip for a start from an unknown host, or a join.
 
 ## How to drive it
 
@@ -33,7 +34,7 @@ Then connect the stand-in, with any key of 8 characters or more, because nixie r
 one:
 
 ```wringer
-bun verify browser goto /coding
+bun verify browser goto /coding-service
 bun verify browser type --role textbox --name 'Address' --value 'https://coding.example'
 bun verify browser type --label 'Key' --value 'pear-pear-pear'
 bun verify browser type --role textbox --name 'Machines, the usual one first' --value 'studio/default'

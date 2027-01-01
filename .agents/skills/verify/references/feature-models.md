@@ -1,6 +1,6 @@
 # models
 
-The user connects model providers and chooses models on `/models`.
+Connect providers on `/model-providers`. Choose models on `/models`.
 
 Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
 [How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
@@ -30,7 +30,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open "Models" in the main navigation.
+- Open "Model providers" in Tinker to connect a provider or edit its prices.
+- Open "Models" in Friends to choose which models to use.
 
 ## How to drive it
 
@@ -39,8 +40,8 @@ key, because nixie sends it nowhere until a turn runs on that provider. "Save th
 passkey, so add one first, as the [sign-in map](feature-sign-in.md) says:
 
 ```wringer
-bun verify browser goto /models
-bun verify browser snapshot --until-text Providers
+bun verify browser goto /model-providers
+bun verify browser snapshot --until-text 'Model providers'
 bun verify browser type --label Key --value a-made-up-key
 bun verify browser click --role button --name 'Save the key'
 bun verify browser snapshot --until-text 'Replace the key'
@@ -50,28 +51,30 @@ bun verify db query "select provider, is_connected, fingerprint, last_day from m
 Read that the row of the provider you chose is connected, with the fingerprint that the page shows.
 Then press its "Disconnect", and "Disconnect it", so no turn runs on the made-up key.
 
-To choose a model, press `ArrowUp` or `ArrowDown` on the "Model" field in "Conversation" by its ref,
-then press "Use it". If the provider is disconnected, read the wait message on the same form.
+To choose a model, open `/models`. Press `ArrowUp` or `ArrowDown` on the "Model" field in
+"Conversation" by its ref, then press "Use it". If the provider is disconnected, read the wait
+message on the same form.
 
 ### Add a model for scripted replies
 
-On `local` or on `preview` in scripted mode, open `/models`. Open "Models and prices" under "Test
-model" by ref and press "Add a model". Enter an unused ID and a context window in tokens. To check a
-displayed cost, enter 1000 for "Input" and 2000 for "Output" under "Price, in dollars for a million
-tokens" so even a short scripted reply shows a cost. Press "Save it".
+On `local` or on `preview` in scripted mode, open `/model-providers`. Open "Models and prices" under
+"Test model" by ref and press "Add a model". Enter an unused ID and a context window in tokens. To
+check a displayed cost, enter 1000 for "Input" and 2000 for "Output" under "Price, in dollars for a
+million tokens" so even a short scripted reply shows a cost. Press "Save it".
 
 ### Check the request and remove the model
 
-Choose the added model in "Conversation". Set "Most tokens in one request" below its context window
-and press "Use it". Queue a reply with `action script-reply`, send a message and read the model and
-token limit on the request.
+On `/models`, choose the added model in "Conversation". Set "Most tokens in one request" below its
+context window and press "Use it". Queue a reply with `action script-reply`, send a message and read
+the model and token limit on the request.
 
 ```wringer
 bun verify db query "select clear from events_log where kind = 'agent.request-started' order by seq desc limit 1"
 ```
 
-Press "Remove it" on the added model while the conversation uses it. Read why nixie keeps it. Switch
-the conversation back to the default under "Test model", then remove the added model.
+On `/model-providers`, press "Remove it" on the added model while the conversation uses it. Read why
+nixie keeps it. Switch the conversation back to the default under "Test model", then remove the
+added model.
 
 To check a thread's choice, set `model` in the `threads_create` call from the
 [chat map](feature-chat.md#how-to-drive-it). Read the model used on the opening turn in the request
@@ -115,7 +118,7 @@ bun verify model received --text 'The key of OpenRouter works until'
 To check a sign-in with a code, add a passkey and press "Connect" on the ChatGPT plan. While the
 stand-in sign-in waits for its code, queue `models_read_sign_in` with the provider ID in
 `action script-reply --tool-calls`. Send a message and read `model input`. Match the result's
-pairing code to the one on "Models". Then complete the sign-in:
+pairing code to the one on "Model providers". Then complete the sign-in:
 
 ```wringer
 bun verify action plan-sign-in --state approved
@@ -128,8 +131,8 @@ Choose one of the plan's models for the conversation and end the sign-in.
 bun verify action plan-sign-in --state ended
 ```
 
-Send a message and read why the turn waits. Check the plan's sign-in state on "Models". Choose a
-model under "Test model" in "Conversation". The waiting turn goes on.
+Send a message and read why the turn waits. Check the plan's sign-in state on "Model providers".
+Choose a model under "Test model" in "Conversation". The waiting turn goes on.
 
 ## Gotchas
 
