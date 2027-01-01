@@ -628,7 +628,10 @@ test('it stops the turn of every agent in the conversation, and wakes none until
     await you.act('kernel.pause', { only });
   }
 
-  await you.act('conversation.stop', { sendIDs: [] });
+  await you.act('conversation.stop', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    sendIDs: [],
+  });
 
   await waitFor(async () => {
     const turns = await Promise.all([
@@ -2703,4 +2706,78 @@ test('it stops giving a heartbeat to an agent that left the thread', async () =>
   await ctx.waitForEndedTurns(ctx.original.inboxID, 3);
 
   expect(ctx.scripted.requests.filter((request) => ctx.isGuest(request))).toHaveLength(1);
+});
+
+test('it starts the thread of the agent that calls the start-fresh tool fresh, and no other', async () => {
+  const ctx = await setupTest([]);
+
+  ctx.scripted.push(ctx.silent);
+
+  const threadID = await ctx.openThread('Wind the wool.');
+
+  ctx.scripted.push(
+    { toolUses: [{ name: 'conversation_start_fresh', input: { threadID } }] },
+    ctx.silent,
+  );
+
+  await ctx.readNixie().you.act('conversation.send', {
+    threadID: field.id('conversation.thread').parse(threadID),
+    message: 'Clear your head.',
+    membershipVersion: 1,
+  });
+
+  await waitFor(async () => {
+    const read = await ctx.readNixie().you.act('conversation.read-thread', {
+      threadID: field.id('conversation.thread').parse(threadID),
+    });
+
+    invariant(read.kind === 'done', () => JSON.stringify(read));
+
+    expect(read.value.messages.map((message) => message.state)).toContain('fresh-start');
+  });
+
+  const original = await ctx.readThread();
+
+  expect(original.messages).toStrictEqual([]);
+});
+
+test('it holds a paused thread alone, and wakes it when you resume it', async () => {
+  const ctx = await setupTest([]);
+
+  ctx.scripted.push(ctx.silent);
+
+  const threadID = await ctx.openThread('Wind the wool.');
+
+  const you = ctx.readNixie().you;
+  const only = { type: 'conversation.thread', id: threadID };
+
+  const countRequests = (words: string) =>
+    ctx.scripted.requests.filter((request) => JSON.stringify(request.messages).includes(words))
+      .length;
+
+  await you.act('kernel.pause', { only });
+
+  ctx.scripted.push(ctx.silent, ctx.silent);
+
+  await you.act('conversation.send', {
+    threadID: field.id('conversation.thread').parse(threadID),
+    message: 'Count the skeins.',
+    membershipVersion: 1,
+  });
+
+  await ctx.send('Weigh the seed trays.', 1);
+
+  await waitFor(() => {
+    expect(countRequests('Weigh the seed trays.')).toBe(1);
+  });
+
+  const whilePaused = countRequests('Count the skeins.');
+
+  await you.act('kernel.resume', { only });
+
+  await waitFor(() => {
+    expect(countRequests('Count the skeins.')).toBe(1);
+  });
+
+  expect(whilePaused).toBe(0);
 });

@@ -9,22 +9,21 @@ const MOST_CALLS = 200;
 // Ends the turn that the assistant is writing, so the message starts a new one. While a tool is at work
 // the turn goes on, and the message waits for its next request.
 interface Draft {
-  readonly interrupt: (wired: WiredTx) => Promise<unknown>;
+  readonly interrupt: (wired: WiredTx, inboxID: string) => Promise<unknown>;
 }
 
 export async function writeCutIn(
   wired: WiredTx,
   chat: Draft,
   options: Pick<CreateConversationOptions, 'readToolUses'>,
-  threadID = CONVERSATION_THREAD_ID,
 ): Promise<void> {
   const open = await options.readToolUses(wired, {
-    threadID,
+    threadID: CONVERSATION_THREAD_ID,
     turn: 'open',
     limit: MOST_CALLS,
   });
 
   if (open.turn !== null && !open.calls.some(isAtWork)) {
-    await chat.interrupt(wired);
+    await chat.interrupt(wired, CONVERSATION_THREAD_ID);
   }
 }

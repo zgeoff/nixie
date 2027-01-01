@@ -2041,16 +2041,29 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Tries again after a turn of the conversation failed, or while it waits to try again.
+    // Tries again after a turn in a thread failed, or while it waits to try again.
     // effects: conversation.retry
     readonly 'conversation.retry': {
-      readonly input: Readonly<Record<string, never>>;
+      readonly input: {
+        // field: id of conversation.thread
+        readonly threadID: string;
+
+        // field: id of agents.agent
+        readonly agentID?: string;
+      };
       readonly output: {
         readonly kind: 'retrying';
       };
-      readonly refusal: {
-        readonly kind: 'agent-left';
-      };
+      readonly refusal:
+        | {
+            readonly kind: 'unknown-thread';
+          }
+        | {
+            readonly kind: 'agent-left';
+          }
+        | {
+            readonly kind: 'several-agents';
+          };
     };
 
     // Schedules a fresh thread with this message at one time or on a repeat, and returns its ID, timing and up to its next three times. Include the facts the agent needs, because each opening starts a fresh thread.
@@ -2200,28 +2213,39 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Starts the conversation fresh: the next turn has the memories and none of the messages before it. A tool call from before that ends later still brings its result. Every message stays, and nothing is erased.
+    // Starts a thread fresh: the next turn of each agent there has the memories and none of the messages before it. A tool call from before that ends later still brings its result. Every message stays, and nothing is erased.
     // effects: conversation.start-fresh
     readonly 'conversation.start-fresh': {
-      readonly input: Readonly<Record<string, never>>;
+      readonly input: {
+        // field: id of conversation.thread
+        readonly threadID: string;
+      };
       readonly output: {
         readonly kind: 'started';
       };
-      readonly refusal: {
-        readonly kind: 'agent-left';
-      };
+      readonly refusal:
+        | {
+            readonly kind: 'unknown-thread';
+          }
+        | {
+            readonly kind: 'agent-left';
+          };
     };
 
-    // Stops the conversation when no send IDs are given, or cancels only the queued sends it names. A send that has begun finishes.
+    // Stops the turns of a thread when no send IDs are given, or cancels only the queued sends it names. A send that has begun finishes.
     // effects: conversation.stop
     readonly 'conversation.stop': {
       readonly input: {
+        // field: id of conversation.thread
+        readonly threadID: string;
         readonly sendIDs: readonly string[];
       };
       readonly output: {
         readonly stopped: readonly string[];
       };
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'unknown-thread';
+      };
     };
 
     // Issues a code that enrols one more device within 15 minutes. Ask {{ owner.name }} to approve the card. The code appears on that card and stays hidden from you.

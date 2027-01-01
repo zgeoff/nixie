@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { field } from '@heynixie/kernel';
 import { buildKey } from '@heynixie/secrets/test-utils';
 import { pickWebSettings } from '../start/pick-web-settings.ts';
 import { startWebJourney } from './test-utils/start-web-journey.ts';
@@ -135,7 +137,9 @@ test('it tells the assistant why the ID of a page opens nothing', async () => {
 
   const pageID = await ctx.waitForPageID();
 
-  await ctx.act('conversation.start-fresh', {});
+  await ctx.act('conversation.start-fresh', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
 
   ctx.script(
     { toolUses: [{ name: 'web_fetch', input: { pageID, part: 1 } }] },
@@ -482,7 +486,9 @@ test('it opens no link that a page showed before the conversation started afresh
 
   await asked.promise;
 
-  await ctx.act('conversation.start-fresh', {});
+  await ctx.act('conversation.start-fresh', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
 
   gate.resolve(
     new Response('<p><a href="/neap">Neap</a></p>', { headers: { 'content-type': 'text/html' } }),
@@ -586,7 +592,9 @@ test('it gives a code run no page that the conversation fetched before it starte
 
   const pageID = await ctx.waitForPageID();
 
-  await ctx.act('conversation.start-fresh', {});
+  await ctx.act('conversation.start-fresh', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
 
   ctx.script(
     {
@@ -624,7 +632,10 @@ test('it offers web search to the assistant only while it has a key', async () =
 
   ctx.script({ text: 'Hello again.' });
 
-  await ctx.act('conversation.start-fresh', {});
+  await ctx.act('conversation.start-fresh', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
+
   await ctx.ask('And now?');
 
   const after = await ctx.waitForTools(2);

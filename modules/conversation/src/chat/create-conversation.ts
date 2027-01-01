@@ -37,7 +37,6 @@ import { wakeLimitSettings } from '../settings/wake-limit-settings.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
 import { CONVERSATION_MIGRATION } from './conversation-migration.ts';
-import { makeInterruptEveryone } from './make-interrupt-everyone.ts';
 import { buildChatForget } from './operations/build-chat-forget.ts';
 import { buildChatPost } from './operations/build-chat-post.ts';
 import { buildChatRead } from './operations/build-chat-read.ts';
@@ -128,9 +127,6 @@ export function createConversation(options: CreateConversationOptions) {
     },
     onTurnEnded: (tx, end) => writeFailure(tx, end),
   });
-
-  const readTurnInboxIDs = (wired: WiredRead): Promise<readonly string[]> =>
-    ordinary?.readTurnInboxIDs(wired) ?? Promise.resolve([CONVERSATION_THREAD_ID]);
 
   const kit = defineFeature<ChatTables>()({
     name: 'conversation',
@@ -401,13 +397,23 @@ export function createConversation(options: CreateConversationOptions) {
   const parts: ChatThread = {
     open,
     readIsAgentGone: (wired) => ordinary?.readIsOriginalGone(wired) ?? Promise.resolve(false),
-    readTurnInboxIDs,
+    readHasThread: async (wired, threadID) => {
+      if (threadID === CONVERSATION_THREAD_ID) {
+        return true;
+      }
+
+      const hasThread = await ordinary?.readHasThread(wired, threadID);
+
+      return hasThread ?? false;
+    },
+    readTurnInboxIDs: (wired, threadID) =>
+      ordinary?.readTurnInboxIDs(wired, threadID) ?? Promise.resolve([threadID]),
+    readParticipants: (wired, threadID) =>
+      ordinary?.readParticipants(wired, threadID) ?? Promise.resolve([]),
     readMessages,
     deliver: kit.uses.messages.deliver,
     startFresh: chat.startFresh,
-    interrupt: async (wired, interrupt) => {
-      await chat.interrupt(wired, CONVERSATION_THREAD_ID, interrupt);
-    },
+    interrupt: chat.interrupt,
     readRecord: chat.readRecord,
     forgetMessage: chat.forgetMessage,
   };
@@ -422,11 +428,7 @@ export function createConversation(options: CreateConversationOptions) {
       'conversation.forget': buildChatForget(kit, parts, options, ordinary),
       'conversation.retry': buildChatRetry(kit, parts, options),
       'conversation.start-fresh': buildChatStartFresh(kit, parts),
-      'conversation.stop': buildChatStop(
-        kit,
-        { ...parts, interrupt: makeInterruptEveryone(chat.interrupt, ordinary) },
-        ordinary !== undefined,
-      ),
+      'conversation.stop': buildChatStop(kit, parts, ordinary !== undefined),
     },
     projections: [
       kit.projection(QUIET_PROJECTION),

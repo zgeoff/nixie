@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { field } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import { schemas } from '../../ordinary/schemas.ts';
 import { LETTER_WAIT_MS } from '../../test-utils/build-yard.ts';
 import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { startTalkHost } from '../../test-utils/start-talk-host.ts';
@@ -98,7 +99,10 @@ test('it stops an ordinary turn independently of a queued send and a waiting app
 
   invariant(held.kind === 'done');
 
-  const stopped = await ctx.you().act('conversation.stop', { sendIDs: [] });
+  const stopped = await ctx.you().act('conversation.stop', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    sendIDs: [],
+  });
 
   await ctx.settle();
 
@@ -109,7 +113,10 @@ test('it stops an ordinary turn independently of a queued send and a waiting app
     .flatMap((record) => record.sends)
     .find((send) => send.sendID === queued.sendID);
 
-  const cancelled = await ctx.you().act('conversation.stop', { sendIDs: [queued.sendID] });
+  const cancelled = await ctx.you().act('conversation.stop', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    sendIDs: [queued.sendID],
+  });
 
   invariant(cancelled.kind === 'done');
 
@@ -187,7 +194,10 @@ test('it calls off a queued letter that another agent of the conversation asked 
     record.sends.map((send) => send.sendID),
   );
 
-  await ctx.you().act('conversation.stop', { sendIDs });
+  await ctx.you().act('conversation.stop', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    sendIDs,
+  });
 
   ctx.jobs.get('Sam').finish.resolve();
   ctx.jobs.get('Ana').finish.resolve();
@@ -513,7 +523,10 @@ test('it calls off a queued letter that comes after five hundred others in one p
     queued.sendID,
   ];
 
-  const stopped = await ctx.you().act('conversation.stop', { sendIDs });
+  const stopped = await ctx.you().act('conversation.stop', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    sendIDs,
+  });
 
   ctx.jobs.get('Sam').finish.resolve();
 
@@ -540,7 +553,10 @@ test('it leaves a letter that has begun alone when a press names it', async () =
 
   invariant(record !== undefined && send !== undefined, 'the letter is under way');
 
-  await ctx.you().act('conversation.stop', { sendIDs: [send.sendID] });
+  await ctx.you().act('conversation.stop', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    sendIDs: [send.sendID],
+  });
 
   ctx.jobs.get('Sam').finish.resolve();
 
@@ -615,7 +631,10 @@ test('it cancels an approval given between the last read and Stop, even across a
 
   invariant(approved.kind === 'done' && approved.value.kind === 'held', 'the approval waits');
 
-  const stopped = await ctx.you().act('conversation.stop', { sendIDs: [] });
+  const stopped = await ctx.you().act('conversation.stop', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    sendIDs: [],
+  });
 
   await ctx.settle();
   await ctx.restart();
@@ -689,7 +708,10 @@ test('it shows every approval it cancelled from its first live event, and a late
   // The feed has caught up, and waits for the next event.
   await ctx.settle();
 
-  const stopped = await ctx.you().act('conversation.stop', { sendIDs: [] });
+  const stopped = await ctx.you().act('conversation.stop', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    sendIDs: [],
+  });
 
   ctx.advanceClock(1000);
 
@@ -802,5 +824,183 @@ test('it ends the turn alone when you interrupt it, and the queued letter goes',
   expect({ posted: ctx.jobs.posted, first: turns[0]?.outcome }).toStrictEqual({
     posted: ['Sam', 'Ana'],
     first: 'interrupted',
+  });
+});
+
+test('it never sends a letter that you cancel in a thread of its own', async () => {
+  const ctx = await setupTest({
+    ordinary: {
+      userID: 'owner',
+      originalAgentID: 'shed-agent',
+      readAgentID: () => Promise.resolve('shed-agent'),
+      readAgentName: () => Promise.resolve('Forest'),
+      resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
+      scrubText: (text) => text,
+      giveWithoutRecipients: () => Promise.resolve(null),
+      stopMembershipTriggers: () => Promise.resolve([]),
+      readMembershipTriggers: () => Promise.resolve([]),
+      slots: 4,
+    },
+  });
+
+  ctx.script({ text: 'Noted.' });
+
+  const opened = await ctx.you().act('conversation.create-thread', {
+    message: 'The gutter drips.',
+    agentID: 'shed-agent',
+  });
+
+  const threadID = schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
+
+  await ctx.settle();
+
+  const read = await ctx.you().act('conversation.read-thread', { threadID });
+
+  const [participant] = pickDoneValue(read).thread.participants;
+
+  invariant(participant !== undefined, 'the thread has its agent');
+
+  const first = ctx.askInConversation('Sam');
+
+  await ctx.jobs.get('Sam').begun.promise;
+
+  const queued = ctx.askInConversation('Ana', participant.inboxID);
+
+  await ctx.settle();
+
+  const open = await ctx.you().act('kernel.activity', {
+    about: { type: 'threads.thread', id: participant.inboxID },
+    state: 'open',
+  });
+
+  const sendIDs = pickDoneValue(open).records.flatMap((record) =>
+    record.sends.map((send) => send.sendID),
+  );
+
+  await ctx.you().act('conversation.stop', { threadID, sendIDs });
+
+  ctx.jobs.get('Sam').finish.resolve();
+  ctx.jobs.get('Ana').finish.resolve();
+
+  await Promise.all([first, queued]);
+  await ctx.settle();
+
+  expect({ sends: sendIDs.length, posted: ctx.jobs.posted }).toStrictEqual({
+    sends: 1,
+    posted: ['Sam'],
+  });
+});
+
+test('it holds the turns of a paused thread alone until you resume it', async () => {
+  const ctx = await setupTest({
+    ordinary: {
+      userID: 'owner',
+      originalAgentID: 'shed-agent',
+      readAgentID: () => Promise.resolve('shed-agent'),
+      readAgentName: () => Promise.resolve('Forest'),
+      resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
+      scrubText: (text) => text,
+      giveWithoutRecipients: () => Promise.resolve(null),
+      stopMembershipTriggers: () => Promise.resolve([]),
+      readMembershipTriggers: () => Promise.resolve([]),
+      slots: 4,
+    },
+  });
+
+  ctx.script({ text: 'Noted.' });
+
+  const opened = await ctx.you().act('conversation.create-thread', {
+    message: 'The gutter drips.',
+    agentID: 'shed-agent',
+  });
+
+  const threadID = schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
+  const only = { type: 'conversation.thread', id: threadID };
+
+  await ctx.settle();
+  await ctx.you().act('kernel.pause', { only });
+
+  ctx.script({ text: 'The gate is by the shed.' }, { text: 'It is the joint.' });
+
+  await ctx.you().act('conversation.post-thread', { threadID, message: 'Which part drips?' });
+  await ctx.post('Where is the gate?');
+  await ctx.settle();
+
+  const requestsWhilePaused = ctx.requests.length;
+
+  await ctx.you().act('kernel.resume', { only });
+  await ctx.settle();
+
+  expect({
+    requestsWhilePaused,
+    requests: ctx.requests.length,
+    original: await ctx.readTexts(),
+  }).toStrictEqual({
+    requestsWhilePaused: 2,
+    requests: 3,
+    original: ['Where is the gate?', 'The gate is by the shed.'],
+  });
+});
+
+test('it interrupts the agents of the named thread alone', async () => {
+  const ctx = await setupTest({
+    ordinary: {
+      userID: 'owner',
+      originalAgentID: 'shed-agent',
+      readAgentID: () => Promise.resolve('shed-agent'),
+      readAgentName: () => Promise.resolve('Forest'),
+      resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
+      scrubText: (text) => text,
+      giveWithoutRecipients: () => Promise.resolve(null),
+      stopMembershipTriggers: () => Promise.resolve([]),
+      readMembershipTriggers: () => Promise.resolve([]),
+      slots: 4,
+    },
+  });
+
+  const other = ctx.scriptHeld({ text: 'The drip is from the joint.' });
+
+  const opened = await ctx.you().act('conversation.create-thread', {
+    message: 'The gutter drips.',
+    agentID: 'shed-agent',
+  });
+
+  const threadID = schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
+
+  await other.entered;
+
+  const original = ctx.scriptHeld({ text: 'The gate is by the shed.' });
+
+  await ctx.post('Where is the gate?');
+
+  await original.entered;
+
+  await ctx.you().act('kernel.pause', { only: { type: 'conversation.thread', id: threadID } });
+
+  const stopped = await ctx.you().act('conversation.stop', { threadID, sendIDs: [] });
+
+  original.release();
+
+  await ctx.settle();
+
+  const read = await ctx.you().act('conversation.read-thread', { threadID });
+
+  const [participant] = pickDoneValue(read).thread.participants;
+
+  invariant(participant !== undefined, 'the thread has its agent');
+
+  const interrupted = await ctx.you().actByName('agent.turns', {
+    threadID: participant.inboxID,
+    sinceMs: 0,
+  });
+
+  expect({
+    stopped: stopped.kind,
+    interrupted: pickDoneValue(interrupted),
+    original: await ctx.readTurns(),
+  }).toMatchObject({
+    stopped: 'done',
+    interrupted: [{ outcome: 'interrupted' }],
+    original: [{ outcome: 'finished' }],
   });
 });

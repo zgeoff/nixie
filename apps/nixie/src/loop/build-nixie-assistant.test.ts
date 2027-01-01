@@ -370,7 +370,9 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(placed.kind === 'done', `the placing ended ${placed.kind}`);
     },
     startFresh: async () => {
-      const started = await readYou().act('conversation.start-fresh', {});
+      const started = await readYou().act('conversation.start-fresh', {
+        threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+      });
 
       invariant(started.kind === 'done', `the fresh start ended ${started.kind}`);
     },

@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -265,7 +267,11 @@ test('it calls off a parcel that a script queued when you stop the turn, through
     return sends;
   });
 
-  await ctx.act('conversation.stop', { sendIDs: queued });
+  await ctx.act('conversation.stop', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    sendIDs: queued,
+  });
+
   await ctx.restart();
 
   // the lane is free from here on, so only the stop holds the second parcel back

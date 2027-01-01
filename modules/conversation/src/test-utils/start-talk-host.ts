@@ -7,6 +7,7 @@ import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { schemas } from '../ordinary/schemas.ts';
 import { buildPlainSurface } from './build-plain-surface.ts';
 import { buildYard, createYardJobs } from './build-yard.ts';
 import { createTestConversation } from './create-test-conversation.ts';
@@ -216,7 +217,10 @@ export async function startTalkHost(
 
       pickDoneValue(held);
 
-      const ended = await you().act('conversation.stop', { sendIDs });
+      const ended = await you().act('conversation.stop', {
+        threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+        sendIDs,
+      });
 
       return pickDoneValue(ended).stopped;
     },
