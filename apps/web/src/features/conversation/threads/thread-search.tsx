@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { SearchField } from '../../../system/design/search-field/search-field.tsx';
+import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
+
+const searchDelayMs = 200;
 
 interface ThreadSearchProps {
   readonly label: string;
@@ -12,6 +15,10 @@ interface ThreadSearchProps {
 
 export function ThreadSearch(props: ThreadSearchProps): ReactNode {
   const [draft, setDraft] = useState('');
+  const nixie = useNixieClient();
+  const cancel = useRef<(() => void) | undefined>(undefined);
+
+  useEffect(() => () => cancel.current?.(), []);
 
   return (
     <form
@@ -20,6 +27,7 @@ export function ThreadSearch(props: ThreadSearchProps): ReactNode {
       className={css({ minWidth: '0', width: 'full' })}
       onSubmit={(event) => {
         event.preventDefault();
+        cancel.current?.();
         props.onSearch(draft.trim());
       }}
     >
@@ -31,10 +39,18 @@ export function ThreadSearch(props: ThreadSearchProps): ReactNode {
         words={draft}
         onSearch={(words) => {
           setDraft(words);
+          cancel.current?.();
+          const query = words.trim();
 
-          if (words.trim() === '') {
+          if (query === '') {
             props.onSearch('');
+
+            return;
           }
+
+          cancel.current = nixie.startTimer(() => {
+            props.onSearch(query);
+          }, searchDelayMs);
         }}
       />
     </form>

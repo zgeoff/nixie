@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { act, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { YouContext } from '../../../system/actors/you-context.ts';
 import { buildStubDevice } from '../../../system/test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
 import { conversationModule } from '../conversation-module.tsx';
 import { scheduledThreadsModule } from '../schedule/scheduled-threads-module.ts';
@@ -237,14 +238,29 @@ test('it finds older threads by subject and returns to recent threads on clear',
   });
 
   const user = userEvent.setup();
-  const rendered = renderWithRouter(<ThreadSidebar />, { nixie: stub.nixie });
+  const timer = buildStubTimer();
+
+  const rendered = renderWithRouter(<ThreadSidebar />, {
+    nixie: { ...stub.nixie, startTimer: timer.startTimer },
+  });
 
   const search = await rendered.findByRole('searchbox', { name: 'Find a thread' });
 
   await user.type(search, ' oil ');
-  await user.click(rendered.getByRole('button', { name: 'Search threads' }));
+
+  expect(stub.calls.filter((call) => call.operation === 'conversation.find')).toHaveLength(0);
+
+  act(() => {
+    timer.advance(500);
+  });
+
   await rendered.findByRole('link', { name: 'Oil paints' });
+  await user.type(search, 'pastels');
   await user.clear(search);
+
+  act(() => {
+    timer.advance(1000);
+  });
 
   const recent = await rendered.findByRole('link', { name: 'Water colours' });
 

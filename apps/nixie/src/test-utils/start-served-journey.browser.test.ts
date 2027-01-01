@@ -1180,7 +1180,6 @@ test('it finds and pins an older thread on a phone and can reopen it after a rel
   expect(hidden).toBe(true);
 
   await page.writeField('main input[aria-label="Thread subject"]', 'orchard');
-  await page.view.press('Enter');
   await page.waitForSelector(oldest);
   await page.view.click('main button[aria-label="Pin Plan the orchard"]');
   await page.waitForSelector('main button[aria-label="Unpin Plan the orchard"]');
