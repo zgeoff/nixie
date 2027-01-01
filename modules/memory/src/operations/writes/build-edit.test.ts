@@ -437,6 +437,42 @@ test('it adds the sources an edit cites after the kept ones, each once, in the o
   ]);
 });
 
+test('it keeps the old citation when an edit gives a new source and the version', async () => {
+  const ctx = await setupTest();
+  const original = await ctx.writeLetter();
+  const added = await ctx.writeLetter();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Makes spare pots on Fridays',
+      subject: 'owner',
+      sourceIDs: [original],
+    }),
+  );
+
+  const edited = await readDoneValue(
+    ctx.owner.act('memory.edit', { itemID: written.itemID, version: 1, sourceIDs: [added] }),
+  );
+
+  const found = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+
+  const recalled = readRecalled(found);
+
+  expect({
+    version: edited.version,
+    sources: recalled.items.map((item) => item.sources),
+  }).toStrictEqual({
+    version: 2,
+    sources: [
+      [
+        { source: original, isForgotten: false, words: 'the letters.letter' },
+        { source: added, isForgotten: false, words: 'the letters.letter' },
+      ],
+    ],
+  });
+});
+
 test('it refuses an edit that cites only sources the item already keeps', async () => {
   const ctx = await setupTest();
   const letter = await ctx.writeLetter();

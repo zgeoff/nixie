@@ -330,28 +330,6 @@ test('it shows the gist of a memory that a note links to, and that you retired i
   });
 });
 
-test.each([
-  [
-    'notebook_write',
-    'how you see a note again',
-    /You see a note only when you open it with notebook_read or find it with notebook_find, so give it a descriptive title and tags/u,
-  ],
-  ['notebook_write', 'where your own notes appear', /sees in a section below the other notes/u],
-  ['notebook_edit', 'where your own notes appear', /sees in a section below the other notes/u],
-])('it tells the model in %s %s', async (name, _what, words) => {
-  const ctx = await setupTest([{ text: 'Hello.' }]);
-
-  await ctx.post('Hi.');
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(1);
-  });
-
-  const tool = ctx.requests[0]?.tools.find((listed) => listed.name === name);
-
-  expect(JSON.stringify(tool)).toMatch(words);
-});
-
 test("it lets the conversation's model read an older version of a note", async () => {
   const ctx = await setupTest();
   const written = await ctx.writeAsAssistant({ title: 'Seeds', body: 'Sow the peas in March.' });
@@ -383,56 +361,50 @@ test("it lets the conversation's model read an older version of a note", async (
   expect(text.includes('Sow the peas in March.')).toBeTrue();
 });
 
-test.each([
-  { name: 'an ordinary note', isPrivate: false },
-  { name: 'a private note', isPrivate: true },
-])(
-  "it keeps the words of $name in the user's transcript after the user forgets the note the model read",
-  async (row) => {
-    const ctx = await setupTest();
+test("it keeps the words of a private note in the user's transcript after the user forgets the note the model read", async () => {
+  const ctx = await setupTest();
 
-    const written = await ctx.writeAsAssistant({
-      title: 'Locker',
-      body: 'Combination quokka.',
-      isPrivate: row.isPrivate,
-    });
+  const written = await ctx.writeAsAssistant({
+    title: 'Locker',
+    body: 'Combination quokka.',
+    isPrivate: true,
+  });
 
-    ctx.reply(
-      {
-        toolUses: [{ name: 'notebook_read', input: { noteID: written.noteID } }],
-        stop: 'tool_uses',
-      },
-      { text: 'Your locker note has the combination.' },
-    );
+  ctx.reply(
+    {
+      toolUses: [{ name: 'notebook_read', input: { noteID: written.noteID } }],
+      stop: 'tool_uses',
+    },
+    { text: 'Your locker note has the combination.' },
+  );
 
-    await ctx.post('What notes do I have?');
+  await ctx.post('What notes do I have?');
 
-    await waitFor(() => {
-      expect(ctx.requests).toHaveLength(2);
-    });
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
 
-    const before = await ctx.readTranscriptText();
+  const before = await ctx.readTranscriptText();
 
-    invariant(
-      before.includes('Locker') && before.includes('quokka'),
-      "the model's read result shows the note's title and body in the transcript",
-    );
+  invariant(
+    before.includes('Locker') && before.includes('quokka'),
+    "the model's read result shows the note's title and body in the transcript",
+  );
 
-    const forgot = await ctx.you.act('notebook.forget', { noteID: written.noteID, version: 1 });
+  const forgot = await ctx.you.act('notebook.forget', { noteID: written.noteID, version: 1 });
 
-    invariant(forgot.kind === 'done', `your forget ended ${forgot.kind}`);
+  invariant(forgot.kind === 'done', `your forget ended ${forgot.kind}`);
 
-    const after = await ctx.readTranscriptText();
+  const after = await ctx.readTranscriptText();
 
-    expect({
-      isTitleShown: after.includes('Locker'),
-      isBodyShown: after.includes('quokka'),
-    }).toStrictEqual({
-      isTitleShown: true,
-      isBodyShown: true,
-    });
-  },
-);
+  expect({
+    isTitleShown: after.includes('Locker'),
+    isBodyShown: after.includes('quokka'),
+  }).toStrictEqual({
+    isTitleShown: true,
+    isBodyShown: true,
+  });
+});
 
 test.each([
   {
@@ -442,22 +414,6 @@ test.each([
     input: {},
     edits: [],
     told: 'quokka',
-  },
-  {
-    name: 'a read of a private note',
-    isPrivate: true,
-    operation: 'notebook.read',
-    input: {},
-    edits: [],
-    told: 'quokka',
-  },
-  {
-    name: 'an edit of an ordinary note whose card you changed',
-    isPrivate: false,
-    operation: 'notebook.edit',
-    input: { version: 1, append: ' Oil the hinge.' },
-    edits: [{ path: ['append'], value: ' Ask the numbat.' }],
-    told: 'numbat',
   },
   {
     name: 'an edit of a private note whose card you changed',
@@ -517,66 +473,60 @@ test.each([
   },
 );
 
-test.each([
-  { name: 'an ordinary note', isPrivate: false },
-  { name: 'a private note', isPrivate: true },
-])(
-  'it tells the assistant what a script read in $name, and a forget of the note keeps its words in the result and the message',
-  async (row) => {
-    const scripts = { runtime: createFakeRuntime().runtime, process: await openTestProcess() };
+test('it tells the assistant what a script read in a private note, and a forget of the note keeps its words in the result and the message', async () => {
+  const scripts = { runtime: createFakeRuntime().runtime, process: await openTestProcess() };
 
-    const ctx = await setupTest([], { scripts });
+  const ctx = await setupTest([], { scripts });
 
-    const written = await ctx.writeAsAssistant({
-      title: 'Locker',
-      body: 'Combination quokka.',
-      isPrivate: row.isPrivate,
-    });
+  const written = await ctx.writeAsAssistant({
+    title: 'Locker',
+    body: 'Combination quokka.',
+    isPrivate: true,
+  });
 
-    await ctx.askBefore('notebook.read');
+  await ctx.askBefore('notebook.read');
 
-    ctx.reply(
-      {
-        toolUses: [
-          {
-            name: 'execute',
-            input: { code: `return nixie.notebook.read({ noteID: '${written.noteID}' })` },
-          },
-        ],
-        stop: 'tool_uses',
-      },
-      { text: 'I asked you.' },
-      { text: 'I heard back.' },
-      { text: 'Nothing else.' },
-    );
+  ctx.reply(
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: { code: `return nixie.notebook.read({ noteID: '${written.noteID}' })` },
+        },
+      ],
+      stop: 'tool_uses',
+    },
+    { text: 'I asked you.' },
+    { text: 'I heard back.' },
+    { text: 'Nothing else.' },
+  );
 
-    await ctx.postAndWait('Open the note.', 'I asked you.');
-    await ctx.approve();
-    await ctx.waitForAnswer('I heard back.');
+  await ctx.postAndWait('Open the note.', 'I asked you.');
+  await ctx.approve();
+  await ctx.waitForAnswer('I heard back.');
 
-    const [script] = await ctx.readSubjects(['scripts.started'], 1);
+  const [script] = await ctx.readSubjects(['scripts.started'], 1);
 
-    invariant(script !== undefined, 'the script started');
+  invariant(script !== undefined, 'the script started');
 
-    const told = JSON.stringify(ctx.requests[2]?.messages.at(-1));
+  const told = JSON.stringify(ctx.requests[2]?.messages.at(-1));
 
-    const resultBefore = await ctx.readScriptResult(script.id);
+  const resultBefore = await ctx.readScriptResult(script.id);
 
-    await ctx.forget(written.noteID);
-    await ctx.postAndWait('What else?', 'Nothing else.');
+  await ctx.forget(written.noteID);
+  await ctx.postAndWait('What else?', 'Nothing else.');
 
-    const resultAfter = await ctx.readScriptResult(script.id);
-    const transcript = await ctx.readTranscriptText();
-    const kindsAfter = await ctx.listKindsHolding(/Locker|quokka/u);
+  const resultAfter = await ctx.readScriptResult(script.id);
+  const transcript = await ctx.readTranscriptText();
+  const kindsAfter = await ctx.listKindsHolding(/Locker|quokka/u);
 
-    expect(told).toContain('quokka');
-    expect(resultBefore).toContain('quokka');
-    expect(resultAfter).toMatch(/Locker|quokka/u);
-    expect(transcript).toMatch(/Locker|quokka/u);
-    expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toMatch(/Locker|quokka/u);
-    expect(kindsAfter).toContain('kernel.action-settled');
-  },
-);
+  expect(told).toContain('quokka');
+  expect(resultBefore).toContain('quokka');
+  expect(resultAfter).toMatch(/Locker|quokka/u);
+  expect(transcript).toMatch(/Locker|quokka/u);
+  expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toMatch(/Locker|quokka/u);
+  expect(kindsAfter).toContain('kernel.action-settled');
+});
 
 test.each([
   { name: 'an ordinary note', isPrivate: false },

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
+import type { ReadOutput } from './schema/constants.ts';
 import { skills } from './skills.ts';
 import { openThread } from './test-utils/open-thread.ts';
 import type { ThreadSkills } from './types.ts';
@@ -31,6 +32,17 @@ async function setupTest() {
 
   return Object.assign(ctx, {
     assistantIn: (threadID: string) => openThread(ctx, threadID),
+    writeKilnSkill: () =>
+      ctx.owner.act('skills.write', {
+        name: 'kiln',
+        files: [
+          {
+            path: 'SKILL.md',
+            text: '---\nname: kiln\ndescription: Records a firing.\n---\nMeasure each shelf.\n',
+          },
+          { path: 'shelves.md', text: 'Measure each shelf.\n' },
+        ],
+      }),
     lists,
     readSkills: () => {
       invariant(current.value, 'skills started');
@@ -500,6 +512,97 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
     afterInstructions: { kind: 'run' },
   });
 });
+
+test.each<{
+  readonly name: string;
+  readonly pickReturn: (read: Extract<ReadOutput, { kind: 'skill' }>) => unknown;
+}>([
+  { name: 'the whole read', pickReturn: (read) => read },
+  { name: 'a read inside an array in a wrapper', pickReturn: (read) => ({ results: [read] }) },
+  {
+    name: 'a read inside a wrapper named skill',
+    pickReturn: (read) => ({ kind: 'skill', results: [read] }),
+  },
+  { name: 'the exact text', pickReturn: (read) => read.text },
+])('it credits returned skill instructions from $name', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.writeKilnSkill();
+
+  const listed = await ctx.owner.act('skills.list', {});
+
+  const skill = listed.skills.find((item) => item.name === 'kiln');
+
+  invariant(
+    typeof skill?.skillID === 'string' && skill.number !== null,
+    'the stored skill has an ID and version',
+  );
+
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'kiln' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the instructions were read');
+
+  expect(
+    ctx.readSkills().listShownItems('skills.read', read.value, row.pickReturn(read.value)),
+  ).toStrictEqual([`skills:${skill.skillID}@${skill.number}`]);
+});
+
+test.each<{
+  readonly name: string;
+  readonly operation: string;
+  readonly pickReturn: (read: Extract<ReadOutput, { kind: 'skill' }>) => unknown;
+}>([
+  { name: 'a discarded read', operation: 'skills.read', pickReturn: () => null },
+  {
+    name: 'shortened text',
+    operation: 'skills.read',
+    pickReturn: (read) => ({ ...read, text: 'Measure' }),
+  },
+  {
+    name: 'another skill',
+    operation: 'skills.read',
+    pickReturn: (read) => ({ ...read, skill: 'glaze' }),
+  },
+  {
+    name: 'another version',
+    operation: 'skills.read',
+    pickReturn: (read) => ({ ...read, version: 'older' }),
+  },
+  { name: 'another operation', operation: 'skills.list', pickReturn: (read) => read },
+])('it gives no credit for returned skill instructions from $name', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.writeKilnSkill();
+
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'kiln' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the instructions were read');
+
+  expect(
+    ctx.readSkills().listShownItems(row.operation, read.value, row.pickReturn(read.value)),
+  ).toStrictEqual([]);
+});
+
+test.each([
+  ['a file with the same text', { name: 'kiln', path: 'shelves.md' }, 'file'],
+  ['a missing skill', { name: 'glaze' }, 'not-listed'],
+] as const)(
+  'it gives no credit for returned skill instructions from %s',
+  async (_name, input, kind) => {
+    const ctx = await setupTest();
+
+    await ctx.writeKilnSkill();
+
+    const read = await ctx.assistantIn('conversation').act('skills.read', input);
+
+    invariant(
+      read.kind === 'done' && read.value.kind === kind,
+      'the read produced the expected result',
+    );
+
+    expect(ctx.readSkills().listShownItems('skills.read', read.value)).toStrictEqual([]);
+  },
+);
 
 test("it lets a covered call run once the model holds the gate's own showing of the skill", async () => {
   const ctx = await setupTest();

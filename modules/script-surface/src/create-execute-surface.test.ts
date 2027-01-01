@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
 import type {
   GateDecision,
@@ -28,8 +28,9 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { createExecuteSurface } from './create-execute-surface.ts';
 import { buildShed } from './test-utils/build-shed.ts';
+import type { CreateExecuteSurfaceOptions } from './types.ts';
 
-async function setupTest() {
+async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShownItems']) {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
@@ -145,6 +146,7 @@ async function setupTest() {
     };
 
     const execute = createExecuteSurface({
+      ...(listShownItems === undefined ? {} : { listShownItems }),
       process: { ...engine, replay },
       words: heardWords,
       ownerName: 'your human',
@@ -1221,6 +1223,75 @@ test('it gives the instructions of what the script names, and does nothing until
       shownItems: ['skills:plant@1'],
     },
     scripts: [],
+  });
+});
+
+test('it passes only trusted heard calls and the returned value to the shown-items port', async () => {
+  const listShownItems = mock<NonNullable<CreateExecuteSurfaceOptions['listShownItems']>>(() => [
+    'verified-item',
+  ]);
+
+  const ctx = await setupTest(listShownItems);
+
+  await ctx.run([
+    `const invalid = await nixie.shed.look({ at: 'soon' }).catch((error) => error.kind);
+     const sent = await nixie.yard.fetch({ page: 'forecast' });
+     const planted = await nixie.yard.plant({ seed: 'marigold' });
+     return { invalid, sent, planted };`,
+  ]);
+
+  const outcome = await ctx.waitForOutcome();
+  const heard = await ctx.readPayloads('scripts.heard');
+
+  const returned = { invalid: 'invalid', sent: 'the page forecast', planted: 'planted marigold' };
+
+  expect({
+    kind: outcome.kind,
+    heard: heard.map((entry) => (entry.kind === 'present' ? entry.payload['answer'] : null)),
+    credited: listShownItems.mock.calls,
+    text: outcome.text,
+    shownItems: outcome.shownItems,
+  }).toStrictEqual({
+    kind: 'done',
+    heard: [
+      expect.objectContaining({ ok: false, kind: 'invalid' }),
+      { ok: true, value: 'the page forecast' },
+      { ok: true, value: 'planted marigold' },
+    ],
+    credited: [
+      ['yard.fetch', 'the page forecast', returned],
+      ['yard.plant', 'planted marigold', returned],
+    ],
+    text: expect.stringContaining(JSON.stringify(returned)),
+    shownItems: ['verified-item'],
+  });
+});
+
+test('it shows the exact words without a read and gives no shown items', async () => {
+  const listShownItems = mock<NonNullable<CreateExecuteSurfaceOptions['listShownItems']>>(() => [
+    'verified-item',
+  ]);
+
+  const ctx = await setupTest(listShownItems);
+
+  await ctx.run(["return 'Water each pot before sunrise.'"]);
+
+  const outcome = await ctx.waitForOutcome();
+
+  expect({
+    kind: outcome.kind,
+    heard: await ctx.readPayloads('scripts.heard'),
+    credited: listShownItems.mock.calls,
+    showsWords: outcome.text.includes('Water each pot before sunrise.'),
+    returned: outcome.text.includes('"state":"returned"'),
+    shownItems: outcome.shownItems,
+  }).toStrictEqual({
+    kind: 'done',
+    heard: [],
+    credited: [],
+    showsWords: true,
+    returned: true,
+    shownItems: undefined,
   });
 });
 

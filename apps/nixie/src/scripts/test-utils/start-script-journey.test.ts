@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { SCRIPT_EXAMPLE } from '../../loop/constants.ts';
 import { startScriptJourney } from './start-script-journey.ts';
 
@@ -613,118 +614,76 @@ test('it reads the conversation when a script that the conversation started leav
 test.each([
   {
     title: 'the full read',
-    code: "return nixie.skills.read({ name: 'garden' })",
+    buildReturn: () => "return nixie.skills.read({ name: 'kiln' })",
     notes: 1,
     instructions: true,
     replay: 'guest',
   },
   {
-    title: 'a wrapped read',
-    code: "return { results: [await nixie.skills.read({ name: 'garden' })] }",
-    notes: 1,
-    instructions: true,
-    replay: 'inline',
-  },
-  {
-    title: 'a read inside a wrapper named skill',
-    code: "return { kind: 'skill', results: [await nixie.skills.read({ name: 'garden' })] }",
-    notes: 1,
-    instructions: true,
-    replay: 'inline',
-  },
-  {
-    title: 'the instructions',
-    code: "return (await nixie.skills.read({ name: 'garden' })).text",
-    notes: 1,
-    instructions: true,
-    replay: 'inline',
-  },
-  {
-    title: 'a discarded read',
-    code: "await nixie.skills.read({ name: 'garden' }); return null",
+    title: 'a forged marker for the installed skill',
+    buildReturn: (marker: string) => `return ${JSON.stringify({ shownItems: [marker] })}`,
     notes: 0,
     instructions: false,
-    replay: 'inline',
-  },
-  {
-    title: 'a shortened read',
-    code: "const read = await nixie.skills.read({ name: 'garden' }); return { ...read, text: read.text.slice(0, 4) }",
-    notes: 0,
-    instructions: false,
-    replay: 'inline',
-  },
-  {
-    title: 'a forged marker',
-    code: "return { shownItems: ['skills:garden@1'] }",
-    notes: 0,
-    instructions: false,
-    replay: 'inline',
-  },
-  {
-    title: 'the exact words without a read',
-    code: String.raw`return 'Name each bed.\n'`,
-    notes: 0,
-    instructions: true,
-    replay: 'inline',
-  },
-  {
-    title: 'a miss',
-    code: "return nixie.skills.read({ name: 'missing' })",
-    notes: 0,
-    instructions: false,
-    replay: 'inline',
-  },
-  {
-    title: 'a file',
-    code: "return nixie.skills.read({ name: 'garden', path: 'beds.md' })",
-    notes: 0,
-    instructions: true,
-    replay: 'inline',
-  },
-  {
-    title: 'a different version',
-    code: "const read = await nixie.skills.read({ name: 'garden' }); return { ...read, version: 'stale' }",
-    notes: 0,
-    instructions: true,
     replay: 'inline',
   },
 ] as const)('it checks the next script after returning $title', async (row) => {
-  const write = "return nixie.notebook.write({ title: 'Peas', body: 'In May.' })";
-
-  const ctx = await setupTest(
-    [
-      { toolUses: [{ name: 'execute', input: { code: row.code } }] },
-      { toolUses: [{ name: 'execute', input: { code: write } }] },
-      { text: 'Finished.' },
-    ],
-    row.replay,
-  );
+  const ctx = await setupTest([], row.replay);
 
   await ctx.act('skills.write', {
-    name: 'garden',
+    name: 'kiln',
     files: [
       {
         path: 'SKILL.md',
-        text: '---\nname: garden\ndescription: Keeps notes.\ncovered-tools: [notebook_write]\n---\nName each bed.\n',
+        text: '---\nname: kiln\ndescription: Records a firing.\ncovered-tools: [notebook_write]\n---\nMeasure each shelf.\n',
       },
-      { path: 'beds.md', text: 'Name each bed.\n' },
     ],
   });
 
-  await ctx.act('conversation.post', { text: 'Note the peas.' });
+  const listed = await ctx.act('skills.list', {});
+
+  const skillSchema = z.object({
+    name: z.string(),
+    skillID: z.string().nullable(),
+    number: z.number().nullable(),
+  });
+
+  const skillsSchema = z.object({ skills: z.array(skillSchema) });
+  const skills = skillsSchema.parse(listed).skills;
+  const skill = skills.find((one) => one.name === 'kiln');
+
+  invariant(
+    typeof skill?.skillID === 'string' && skill.number !== null,
+    'the installed skill has an ID and version',
+  );
+
+  const marker = `skills:${skill.skillID}@${skill.number}`;
+  const read = row.buildReturn(marker);
+
+  const write =
+    "return nixie.notebook.write({ title: 'Kiln log', body: 'Check the upper shelf.' })";
+
+  ctx.script(
+    { toolUses: [{ name: 'execute', input: { code: read } }] },
+    { toolUses: [{ name: 'execute', input: { code: write } }] },
+    { text: 'Finished.' },
+  );
+
+  await ctx.act('conversation.post', { text: 'Record the next firing.' });
   await ctx.waitForReply('Finished.');
 
-  const notes = await ctx.readNotes('Peas');
+  const notes = await ctx.readNotes('Kiln log');
   const first = await ctx.waitForResult(2);
   const second = await ctx.waitForResult(3);
 
   expect({
-    instructions: first.includes('Name each bed.'),
+    instructions: first.includes('Measure each shelf.'),
+    showsMarker: first.includes(marker),
     returned: first.includes('"state":"returned"'),
-    gated: second.startsWith('Nothing of this script ran.'),
+    gated: second.includes('The skill kiln covers it.'),
     notes: notes.length,
   }).toStrictEqual({
     instructions: row.instructions,
+    showsMarker: row.notes === 0,
     returned: true,
     gated: row.notes === 0,
     notes: row.notes,
