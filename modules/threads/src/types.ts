@@ -323,6 +323,11 @@ export interface OwnThreads {
   // ask again.
   readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
 
+  // Has a thread with no turn open step once more, so its runner works out afresh when to look again,
+  // even for a thread that waits for nothing. Call it when something the runner reads at the end of a
+  // step changes. A step that runs now is followed by another.
+  readonly reschedule: (wired: WiredTx, threadID: string) => Promise<void>;
+
   // How many messages that wake the thread no step has taken yet. Work that would end asks first.
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
 

@@ -88,7 +88,7 @@ interface StepActOptions extends Pick<
 }
 
 // When a step asks to look again. isTurnOpen: the time belongs to a turn that isn't finished, such as
-// a retry, where an idle wake has a time of its own.
+// a retry, where a heartbeat has a time of its own.
 export interface StepEnd {
   readonly nextAtMs: number;
   readonly isTurnOpen?: boolean;
