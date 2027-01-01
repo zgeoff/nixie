@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { AgentAccess } from './agent-access.tsx';
 import { AgentAction } from './agent-action.tsx';
 import { CloneAgent } from './clone-agent.tsx';
 import { EditAgent } from './edit-agent.tsx';
@@ -21,34 +22,43 @@ const labels: Readonly<Record<AgentControl, string>> = {
 };
 
 interface AgentRowProps {
+  readonly matches: boolean;
   readonly agent: ListedAgent;
   readonly defaultAgentID: string | null;
   readonly availableTools: readonly string[];
 }
 
 const rosterRow = css({
-  alignItems: 'center',
+  '&[hidden]': { display: 'none' },
   borderBottomWidth: '1px',
   borderColor: 'border.hairline',
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '4',
-  justifyContent: 'space-between',
-  paddingBlock: '5',
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  gap: '2',
+  paddingBlock: '4',
+  overflowWrap: 'anywhere',
 });
 
 const initial = css({
   alignItems: 'center',
-  backgroundColor: 'bg.slip',
-  borderRadius: '2xl',
+  backgroundColor: 'bg.raised',
+  borderColor: 'border.slip',
+  borderWidth: 'thin',
+  borderRadius: 'panelField',
+  boxShadow: '3px 3px 0 {colors.bg.slip}',
+  '&[data-default]': {
+    backgroundColor: 'bright.sky',
+    color: 'text.onBright',
+    borderColor: 'border.block',
+  },
   display: 'flex',
   flexShrink: '0',
   fontFamily: 'name',
   textStyle: 'panelTitle',
   fontWeight: 'semibold',
-  height: '12',
+  height: '11',
   justifyContent: 'center',
-  width: '12',
+  width: '11',
   _before: { content: 'attr(data-initial)' },
 });
 
@@ -61,6 +71,8 @@ const actions = css({
 
 export function AgentRow(props: AgentRowProps): ReactNode {
   const [open, setOpen] = useState<AgentControl | null>(null);
+  const row = useRef<HTMLLIElement>(null);
+  const previous = useRef<AgentControl | null>(null);
   const agent = props.agent;
   const name = agent.name ?? 'Unnamed agent';
   const isDefault = agent.agentID === props.defaultAgentID;
@@ -68,89 +80,125 @@ export function AgentRow(props: AgentRowProps): ReactNode {
   const shown = open !== null && controls.includes(open) ? open : null;
   const settings = pickSettings(agent);
 
+  useLayoutEffect(() => {
+    const lostMatch = !props.matches && row.current?.contains(document.activeElement) === true;
+
+    if (lostMatch || (previous.current !== null && shown === null)) {
+      const opener = row.current?.querySelector<HTMLButtonElement>(
+        `button[data-control="${previous.current}"]`,
+      );
+
+      if (!props.matches) {
+        row.current
+          ?.closest('main')
+          ?.querySelector<HTMLInputElement>('input[type="search"]')
+          ?.focus();
+      } else if (previous.current === 'retire' || previous.current === 'set-default') {
+        // The updated roster may arrive after the form closes and remove the opener.
+        row.current?.focus();
+      } else {
+        (opener ?? row.current)?.focus();
+      }
+    }
+
+    previous.current = shown;
+  }, [shown, props.matches]);
+
   const close = (): void => {
     setOpen(null);
   };
 
   return (
-    <li aria-label={name} className={rosterRow}>
-      <div className={css({ alignItems: 'center', display: 'flex', gap: '4', minWidth: '0' })}>
-        <span
-          aria-hidden="true"
-          className={initial}
-          data-initial={new Intl.Segmenter().segment(name).containing(0)?.segment}
-        />
-        <div className={css({ minWidth: '0' })}>
-          <div className={actions}>
-            <h2 className={css({ fontSize: 'xl' })}>{name}</h2>
-            {isDefault ? (
-              <span
-                className={css({
-                  textStyle: 'noteStrong',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  _before: {
-                    content: "''",
-                    width: '17px',
-                    height: '11px',
-                    backgroundColor: 'bright.sky',
-                    borderRadius: 'block',
-                    borderWidth: 'picture',
-                    borderColor: 'border.block',
-                  },
-                })}
-              >
-                Default
-              </span>
-            ) : null}
-            {agent.state === 'retired' ? <span className={pageStyles.muted}>Retired</span> : null}
-            {agent.state === 'held' ? <span className={pageStyles.muted}>Unavailable</span> : null}
-          </div>
-          {settings === null ? null : (
-            <p className={css({ color: 'text.muted', textStyle: 'listDetail', marginTop: '5px' })}>
-              {formatAgentSummary(settings)}
-            </p>
-          )}
-        </div>
-      </div>
-      {shown === null ? (
+    <li aria-label={name} className={rosterRow} ref={row} tabIndex={-1} hidden={!props.matches}>
+      <div className={pageStyles.rowHeader}>
         <div
           className={css({
-            display: 'flex',
-            flexWrap: 'wrap',
             alignItems: 'center',
-            gap: '22px',
-            paddingBlock: '8px',
-            _phone: { columnGap: '20px', rowGap: '24px' },
+            display: 'flex',
+            gap: '3',
+            minWidth: '0',
+            flex: '1 1 17rem',
           })}
         >
-          {controls.map((control) => {
-            const label = labels[control];
-
-            const onClick = () => {
-              setOpen(control);
-            };
-
-            const accessible = `${label} ${name}`;
-
-            return control === 'edit' ? (
-              <Pressable
-                key={control}
-                aria-label={accessible}
-                kind="plain"
-                size="medium"
-                label={label}
-                onClick={onClick}
-              />
-            ) : (
-              <TextAction key={control} aria-label={accessible} size="quiet" onClick={onClick}>
-                {label}
-              </TextAction>
-            );
-          })}
+          <span
+            aria-hidden="true"
+            className={initial}
+            data-default={isDefault || undefined}
+            data-initial={new Intl.Segmenter().segment(name).containing(0)?.segment}
+          />
+          <div className={css({ minWidth: '0' })}>
+            <div className={actions}>
+              <h2
+                className={css({ textStyle: 'listTitle', _phone: { textStyle: 'listTitlePhone' } })}
+              >
+                {name}
+              </h2>
+              {isDefault ? (
+                <span className={css({ textStyle: 'noteStrong', color: 'text.muted' })}>
+                  Default
+                </span>
+              ) : null}
+              {agent.state === 'retired' ? <span className={pageStyles.muted}>Retired</span> : null}
+              {agent.state === 'held' ? (
+                <span className={pageStyles.muted}>Unavailable</span>
+              ) : null}
+            </div>
+            {settings === null ? null : (
+              <p
+                className={css({ color: 'text.muted', textStyle: 'listDetail', marginTop: '5px' })}
+              >
+                {formatAgentSummary(settings)}
+              </p>
+            )}
+          </div>
         </div>
-      ) : (
+        {shown === null && controls.length > 0 ? (
+          <div
+            className={css({
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: '5',
+              rowGap: '1',
+              paddingBlock: '1',
+              '& button': { minHeight: '44px', marginBlock: '0' },
+            })}
+          >
+            {controls.map((control) => {
+              const label = labels[control];
+
+              const onClick = () => {
+                setOpen(control);
+              };
+
+              const accessible = `${label} ${name}`;
+
+              return control === 'edit' ? (
+                <Pressable
+                  key={control}
+                  data-control={control}
+                  aria-label={accessible}
+                  kind="plain"
+                  size="medium"
+                  label={label}
+                  onClick={onClick}
+                />
+              ) : (
+                <TextAction
+                  key={control}
+                  data-control={control}
+                  aria-label={accessible}
+                  size="quiet"
+                  onClick={onClick}
+                >
+                  {label}
+                </TextAction>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+      {shown === null ? null : (
         <AgentControlForm
           agent={agent}
           availableTools={props.availableTools}
@@ -160,27 +208,8 @@ export function AgentRow(props: AgentRowProps): ReactNode {
         />
       )}
       {shown === null && settings !== null && agent.state === 'active' ? (
-        <Disclosure label="Review access" className={css({ flexBasis: 'full', minWidth: '0' })}>
-          <dl
-            className={css({
-              display: 'grid',
-              gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,2fr)' },
-              gap: '10px',
-              textStyle: 'listDetail',
-              marginTop: '10px',
-              '& dt': { color: 'text.muted' },
-              '& dd': { overflowWrap: 'anywhere' },
-            })}
-          >
-            <dt>Tools</dt>
-            <dd>{settings.usesDefaultTools ? 'All tools' : formatAccess(settings.tools)}</dd>
-            <dt>Connected accounts</dt>
-            <dd>{formatAccess(settings.accounts)}</dd>
-            <dt>Skills</dt>
-            <dd>{formatAccess(settings.skills)}</dd>
-            <dt>Places</dt>
-            <dd>{formatAccess(settings.places)}</dd>
-          </dl>
+        <Disclosure label="Review access">
+          <AgentAccess settings={settings} />
         </Disclosure>
       ) : null}
     </li>
@@ -250,12 +279,4 @@ function AgentControlForm(props: AgentControlFormProps): ReactNode {
       <AgentAction action={action} agent={agent} name={name} onClose={onClose} />
     ))
     .exhaustive();
-}
-
-function formatAccess(values: readonly string[] | undefined): string {
-  if (values === undefined) {
-    return 'Usual access';
-  }
-
-  return values.length === 0 ? 'None' : values.join(', ');
 }

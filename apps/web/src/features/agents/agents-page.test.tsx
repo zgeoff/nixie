@@ -593,13 +593,22 @@ test('it follows the saved default and keeps the default agent from being retire
     rendered.getByRole('group', { name: 'Make Plover the default agent' }),
   );
 
+  const refresh = ctx.stub.hold('agents.list');
+
   await ctx.user.click(confirmation.getByRole('button', { name: 'Make default' }));
+
+  await waitFor(() => {
+    expect(ctx.collectPresses()).toHaveLength(1);
+  });
+
+  refresh.resolve();
 
   const agent = within(rendered.getByRole('listitem', { name: 'Plover' }));
 
   const markedDefault = await agent.findByText('Default', { exact: true });
 
   expect(markedDefault).toBeInTheDocument();
+  expect(rendered.getByRole('listitem', { name: 'Plover' })).toHaveFocus();
   expect(agent.queryByRole('button', { name: 'Retire Plover' })).toBeNull();
 
   expect(ctx.collectPresses()).toStrictEqual([
@@ -721,4 +730,273 @@ test('it distinguishes usual access from empty lists when you review an agent', 
   expect(details).toHaveTextContent('Connected accountsNone');
   expect(details).toHaveTextContent('Skillssketch');
   expect(details).toHaveTextContent('PlacesUsual access');
+});
+
+test('it puts the default first and keeps unavailable and retired agents after active agents', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      { agentID: 'previous', name: 'Fern', state: 'retired', isOriginal: false },
+      { agentID: 'one', name: 'Wren', state: 'active', isOriginal: true },
+      { agentID: 'unknown', name: null, state: 'held', isOriginal: false },
+      { agentID: 'two', name: 'Brook', state: 'active', isOriginal: false },
+    ],
+    defaultAgentID: 'two',
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const list = await rendered.findByRole('list', { name: 'Agents' });
+
+  expect(
+    within(list)
+      .getAllByRole('heading')
+      .map((heading) => heading.textContent),
+  ).toStrictEqual(['Brook', 'Wren', 'Unnamed agent', 'Fern']);
+});
+
+test('it finds an agent by preferred model while you type', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      { agentID: 'one', name: 'Finch', state: 'active', isOriginal: true, model: 'Orchard' },
+      { agentID: 'two', name: 'Wren', state: 'active', isOriginal: false, model: null },
+    ],
+    defaultAgentID: 'two',
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const search = await rendered.findByRole('searchbox', { name: 'Find an agent' });
+
+  await ctx.user.type(search, 'orch');
+
+  expect(rendered.getByRole('listitem', { name: 'Finch' })).toBeVisible();
+  expect(rendered.queryByRole('listitem', { name: 'Wren' })).toBeNull();
+});
+
+test('it puts the cursor in the name when you open the agent form', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', { agents: [], defaultAgentID: null });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add an agent' });
+
+  await ctx.user.click(add);
+
+  expect(rendered.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+});
+
+test('it returns focus to Clone when you cancel', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      {
+        agentID: 'one',
+        name: 'Finch',
+        state: 'active',
+        isOriginal: true,
+        memory: false,
+        model: null,
+        tools: [],
+      },
+    ],
+    defaultAgentID: 'one',
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const clone = await rendered.findByRole('button', { name: 'Clone Finch' });
+
+  await ctx.user.click(clone);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel' }));
+
+  expect(rendered.getByRole('button', { name: 'Clone Finch' })).toHaveFocus();
+});
+
+test('it keeps a draft access list when you switch to usual access and back', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', { agents: [], defaultAgentID: null });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add an agent' });
+
+  await ctx.user.click(add);
+
+  const choose = rendered.getByRole('checkbox', { name: 'Choose skills' });
+
+  await ctx.user.click(choose);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Skills' }), 'stencils');
+  await ctx.user.click(choose);
+  await ctx.user.click(choose);
+
+  expect(rendered.getByRole('textbox', { name: 'Skills' })).toHaveValue('stencils');
+});
+
+test('it adds a tool from the first agent without losing a tool you typed', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      {
+        agentID: 'one',
+        name: 'Finch',
+        state: 'active',
+        isOriginal: true,
+        memory: false,
+        model: null,
+        tools: ['calendar_list', 'notebook_read'],
+      },
+    ],
+    defaultAgentID: 'one',
+  });
+
+  ctx.stub.updateValue('agents.create', { agentID: 'new', version: 1 });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add an agent' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), 'Cove');
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Choose tools' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Tools' }), 'upload_file');
+  await ctx.user.click(rendered.getByText('Tools on the first agent'));
+  await ctx.user.type(rendered.getByRole('searchbox', { name: 'Find a tool' }), 'NOTE');
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'notebook_read' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add agent' }));
+
+  await waitFor(() => {
+    expect(ctx.collectPresses()).toStrictEqual([
+      {
+        operation: 'agents.create',
+        input: { name: 'Cove', tools: ['upload_file', 'notebook_read'] },
+      },
+    ]);
+  });
+});
+
+test.each([
+  {
+    button: 'Make default Wren',
+    heading: 'Make Wren the default agent?',
+    detail: 'Existing threads keep their agents.',
+  },
+  {
+    button: 'Retire Wren',
+    heading: 'Retire Wren?',
+    detail: 'You can’t undo this.',
+  },
+])('it moves focus to the consequences before you confirm $button', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      {
+        agentID: 'two',
+        name: 'Wren',
+        state: 'active',
+        isOriginal: false,
+        memory: true,
+        model: null,
+        tools: [],
+      },
+    ],
+    defaultAgentID: null,
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const button = await rendered.findByRole('button', { name: row.button });
+
+  await ctx.user.click(button);
+
+  expect(rendered.getByRole('heading', { name: row.heading })).toHaveFocus();
+  expect(rendered.getByText(row.detail, { exact: false })).toBeInTheDocument();
+  expect(ctx.collectPresses()).toStrictEqual([]);
+});
+
+test('it allows entering a tool search without submitting a new agent', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      {
+        agentID: 'one',
+        name: 'Finch',
+        state: 'active',
+        isOriginal: true,
+        memory: true,
+        model: null,
+        tools: ['calendar_list'],
+      },
+    ],
+    defaultAgentID: 'one',
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add an agent' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), 'Wren');
+  await ctx.user.click(rendered.getByText('Tools on the first agent'));
+  await ctx.user.type(rendered.getByRole('searchbox', { name: 'Find a tool' }), 'mint{Enter}');
+
+  expect(rendered.getByText('No matching tools on the first agent.')).toBeInTheDocument();
+  expect(ctx.collectPresses()).toStrictEqual([]);
+});
+
+test('it returns to search when the name you saved no longer matches', async () => {
+  const ctx = setupTest();
+
+  const first = {
+    agentID: 'one',
+    name: 'Nightingale',
+    state: 'active',
+    isOriginal: true,
+    model: null,
+    tools: [],
+    memory: false,
+  } as const;
+
+  const other = { ...first, isOriginal: false, name: 'Finch', agentID: 'two' };
+
+  ctx.stub.updateValue('agents.list', { agents: [first, other], defaultAgentID: 'one' });
+
+  ctx.stub.updateValueByInput('agents.edit', () => {
+    ctx.stub.updateValue('agents.list', {
+      agents: [first, { ...other, name: 'Moorhen' }],
+      defaultAgentID: 'one',
+    });
+
+    return { version: 2 };
+  });
+
+  const page = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const search = await page.findByRole('searchbox', { name: 'Find an agent' });
+
+  await ctx.user.type(search, 'Finch');
+  await ctx.user.click(page.getByRole('button', { name: 'Edit Finch' }));
+
+  const name = page.getByRole('textbox', { name: 'Name' });
+
+  await ctx.user.clear(name);
+  await ctx.user.type(name, 'Moorhen');
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+  await page.findByText('No agents match your search.');
+
+  await waitFor(() => {
+    expect(page.queryByRole('form', { hidden: true })).toBeNull();
+  });
+
+  expect(search).toHaveFocus();
 });

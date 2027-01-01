@@ -329,6 +329,43 @@ test('it goes idle when a send receipt arrives after two devices have each start
   });
 });
 
+test('it gives the name field focus on a phone and returns to Add an agent on cancel', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  await ctx.openPage('Agents');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.clickButton('Add an agent');
+  await ctx.waitForSelector('form[aria-label="Add an agent"] input:focus');
+  await ctx.waitForPaint();
+
+  const form = await ctx.view.evaluate(`(() => {
+    const field = document.activeElement;
+    const box = field.getBoundingClientRect();
+    return {
+      label: field.labels[0].textContent.trim(),
+      visible: box.top >= 0 && box.bottom <= innerHeight,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    };
+  })()`);
+
+  await ctx.clickButton('Cancel');
+  await ctx.waitForSelector('main button:focus');
+
+  const focused = await ctx.view.evaluate('document.activeElement.textContent.trim()');
+
+  expect({ form, focused }).toStrictEqual({
+    form: { label: 'Name', visible: true, fits: true },
+    focused: 'Add an agent',
+  });
+});
+
 test('it adds and removes an agent in an ordinary thread and refreshes another tab when they rejoin', async () => {
   const ctx = await setupTest({
     conversation: [

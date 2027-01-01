@@ -50,7 +50,9 @@ export function AgentForm(props: AgentFormProps): ReactNode {
           padding: { base: '4', md: '6' },
           width: 'full',
           '& fieldset': { gap: '16px', minWidth: '0' },
-          '& input:not([type=checkbox]), & textarea, & select': { backgroundColor: 'canvas' },
+          '& input:not([type=checkbox]):not([type=search]), & textarea, & select': {
+            backgroundColor: 'canvas',
+          },
         })}
         onSubmit={(event) => {
           event.preventDefault();
@@ -68,7 +70,6 @@ export function AgentForm(props: AgentFormProps): ReactNode {
           <AgentFields
             agentID={props.agentID}
             availableTools={props.availableTools ?? []}
-            base={props.base}
             fields={props.fields}
             onChange={(change) => {
               setTyped((current) => ({ ...current, ...change }));
@@ -77,7 +78,17 @@ export function AgentForm(props: AgentFormProps): ReactNode {
           />
           {props.children}
         </fieldset>
-        <div className={pageStyles.actions}>
+        <div
+          className={css({
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '2',
+            paddingTop: '3',
+            borderTopWidth: '1px',
+            borderColor: 'border.hairline',
+          })}
+        >
           <Pressable
             kind="sky"
             size="medium"
