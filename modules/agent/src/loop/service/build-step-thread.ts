@@ -243,19 +243,15 @@ export function buildStepThread<S extends Scope>(
     ...(onTurnEnded === undefined
       ? {}
       : {
-          // A stored turn can still belong to a run of an earlier release, which has had its say.
-          turnEnded: async (wired, end) => {
-            if (end.scopeID === undefined) {
-              await step.within(wired, (tx) =>
-                onTurnEnded(tx, {
-                  threadID,
-                  turnID: end.turnID,
-                  outcome: end.outcome,
-                  failure: end.failure ?? null,
-                }),
-              );
-            }
-          },
+          turnEnded: (wired, end) =>
+            step.within(wired, (tx) =>
+              onTurnEnded(tx, {
+                threadID,
+                turnID: end.turnID,
+                outcome: end.outcome,
+                failure: end.failure ?? null,
+              }),
+            ),
         }),
     step: {
       start: parts.start,

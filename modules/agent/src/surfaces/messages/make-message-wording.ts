@@ -1,12 +1,5 @@
 import type { SubjectRef } from '@heynixie/kernel';
-import {
-  findMessageType,
-  lateResult,
-  runStopped,
-  text,
-  waitBroken,
-  wakeLimitReached,
-} from '@heynixie/threads';
+import { findMessageType, lateResult, text, waitBroken } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
 import { isRecord } from '@zgeoff/std';
 import type { ThreadMessage } from '../../types.ts';
@@ -195,20 +188,6 @@ async function resolveWords(
     });
   }
 
-  if (runStopped.is(message)) {
-    return { text: 'Your run was stopped.', messageType: 'message' };
-  }
-
-  if (wakeLimitReached.is(message) && message.value !== null) {
-    const sender = await readShownID(parts, toThread(message.value.from), reader);
-    const reading = await readShownID(parts, toThread(message.value.to), reader);
-
-    return {
-      text: `The exchange between ${sender} and ${reading} reached ${String(message.value.times)} messages with no message from ${parts.options.ownerName}, timer or outside event, so the last one did not wake ${reading}. They will read it at their next wake.`,
-      messageType: 'task-limit',
-    };
-  }
-
   if (waitBroken.is(message) && message.value !== null) {
     const broken = message.value;
 
@@ -232,8 +211,4 @@ async function readShownID(
   const shortID = await parts.host.shortIDs.readShortID(subject, reader.wired);
 
   return shortID ?? subject.id;
-}
-
-function toThread(id: string): SubjectRef {
-  return { type: 'threads.thread', id };
 }

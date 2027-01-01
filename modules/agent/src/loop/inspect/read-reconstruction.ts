@@ -18,11 +18,22 @@ export async function readReconstruction(
   version: string,
   mayInspect: (sources: readonly ReconstructionSource[]) => Promise<boolean>,
 ): Promise<ReconstructionRead> {
-  const picked = pickReconstructionRecords(request);
+  const selection = request.started.selection;
+
+  if (selection === undefined) {
+    return { kind: 'unavailable' };
+  }
+
+  const picked = pickReconstructionRecords(request, selection);
   const split = pickRequestRecords(picked.records);
   const records = [...new Set([...split.shown, ...picked.recent, request.started])];
+  const sourceRecords = collectSourceRecords(request, records);
 
-  const sources = collectSourceRecords(request, records)
+  if (sourceRecords === null) {
+    return { kind: 'unavailable' };
+  }
+
+  const sources = sourceRecords
     .filter((record) => record === request.started || MODEL_WORDED_KINDS.has(record.kind))
     .map((record) => buildSource(record));
 
@@ -39,6 +50,7 @@ export async function readReconstruction(
 
   const built = buildReconstruction({
     request,
+    selection,
     picked,
     payloads,
     ownerName: kept.data?.ownerName ?? null,
@@ -51,7 +63,7 @@ export async function readReconstruction(
 function collectSourceRecords(
   request: RecordedRequest,
   records: readonly LoopRecord[],
-): readonly LoopRecord[] {
+): readonly LoopRecord[] | null {
   const recorded = new Set(records);
 
   const starts = new Map(
@@ -71,7 +83,13 @@ function collectSourceRecords(
       continue;
     }
 
-    const selected = pickReconstructionRecords({ ...request, started });
+    const selection = started.selection;
+
+    if (selection === undefined) {
+      return null;
+    }
+
+    const selected = pickReconstructionRecords({ ...request, started }, selection);
 
     for (const source of [...pickRequestRecords(selected.records).shown, ...selected.recent]) {
       recorded.add(source);

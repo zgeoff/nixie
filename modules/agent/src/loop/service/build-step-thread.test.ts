@@ -135,15 +135,7 @@ test('it reads what became of a use by the name that the surface gives the tool'
   expect([kept?.tool, kept?.result.kind, unknown]).toStrictEqual(['spade', 'asked', null]);
 });
 
-test('it enters no write of the feature for the end of a turn that an earlier release opened for a run', async () => {
-  const ctx = await setupTest(buildScriptedSurface([]).forStep);
-
-  const stored = ctx.endTurn({ turnID: 't-1', outcome: 'interrupted', scopeID: 'run-1' });
-
-  await expect(stored).resolves.toBeUndefined();
-});
-
-test('it enters a write of the feature for the end of any other turn', async () => {
+test('it enters a write of the feature for the end of a turn', async () => {
   const ctx = await setupTest(buildScriptedSurface([]).forStep);
 
   await expect(ctx.endTurn({ turnID: 't-1', outcome: 'finished' })).rejects.toThrow(

@@ -19,7 +19,6 @@ export const LOOP_KINDS = {
   turnEnded: 'agent.turn-ended',
   compacted: 'agent.compacted',
   interrupt: 'agent.interrupt',
-  limited: 'agent.limited',
   cleared: 'agent.cleared',
   renewed: 'agent.renewed',
   wake: 'agent.wake',

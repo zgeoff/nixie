@@ -1,7 +1,6 @@
-import type { LoopRecord } from '../state/types.ts';
+import type { LoopRecord, RequestSelection } from '../state/types.ts';
 import { collectCompactionRecords } from '../turn/collect-compaction-records.ts';
 import { dropOmittedTurns } from '../turn/drop-omitted-turns.ts';
-import { findOpened } from '../turn/find-opened.ts';
 import { pickCurrentTranscript } from '../turn/pick-current-transcript.ts';
 import type { RecordedRequest } from './types.ts';
 
@@ -13,36 +12,31 @@ export interface ReconstructionRecords {
   readonly recent: readonly LoopRecord[];
 }
 
-// The records that the request was built from, and which messages from before a summary it kept: none
-// when nixie didn't record which.
-export function pickReconstructionRecords(request: RecordedRequest): ReconstructionRecords {
+export function pickReconstructionRecords(
+  request: RecordedRequest,
+  selection: RequestSelection,
+): ReconstructionRecords {
   const started = request.started;
-  const selection = started.selection;
-  const upToSeq = selection?.seenSeq ?? started.seq - 1;
-  const seen = pickCurrentTranscript(request.records.filter((record) => record.seq <= upToSeq));
+
+  const seen = pickCurrentTranscript(
+    request.records.filter((record) => record.seq <= selection.seenSeq),
+  );
 
   const read =
     started.purpose === 'compaction' ? collectCompactionRecords(seen, started.turnID) : seen;
 
   const records = dropOmittedTurns(read);
 
-  if (selection === undefined) {
-    const opened = findOpened(records);
-
-    return { records: opened === undefined ? [] : [opened], recent: [] };
-  }
-
   const openingIndex = records.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
   );
 
   const opening = records[openingIndex];
+  const fromSeq = selection.recentFromSeq;
 
-  if (opening?.kind !== 'compacted') {
+  if (opening?.kind !== 'compacted' || fromSeq === null) {
     return { records, recent: [] };
   }
-
-  const fromSeq = selection?.recentFromSeq ?? opening.seq;
 
   const recent = records
     .slice(0, openingIndex)
