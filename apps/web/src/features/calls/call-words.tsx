@@ -1,11 +1,11 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { CallLine } from './call-line.tsx';
+import { CALL_WORDS_KEY } from './constants.ts';
 
 export interface CallWordsProps {
   readonly threadID: string;
@@ -24,7 +24,7 @@ export function CallWords(props: CallWordsProps): ReactNode {
   const isNewestFirst = props.isNewestFirst;
 
   const words = useInfiniteQuery({
-    queryKey: [...buildOperationKey('threads.read'), 'call', threadID, isNewestFirst],
+    queryKey: [...CALL_WORDS_KEY, threadID, isNewestFirst],
     queryFn: (context) =>
       runRead(nixie, 'threads.read', {
         threadID,
@@ -36,10 +36,9 @@ export function CallWords(props: CallWordsProps): ReactNode {
     getNextPageParam: (last) => last.next ?? undefined,
   });
 
-  // A forgotten line leaves nothing to read.
-  const loaded = (words.data?.pages.flatMap((page) => page.entries) ?? [])
-    .filter((entry) => 'messageID' in entry)
-    .filter((entry) => entry.text !== null);
+  const loaded = (words.data?.pages.flatMap((page) => page.entries) ?? []).filter(
+    (entry) => 'messageID' in entry,
+  );
 
   const lines = isNewestFirst ? loaded.toReversed() : loaded;
 
@@ -68,12 +67,13 @@ export function CallWords(props: CallWordsProps): ReactNode {
       {isNewestFirst ? more : null}
       <ol className={pageStyles.list}>
         {lines.map((line) => (
-          <li className={pageStyles.row} key={line.messageID}>
-            <span className={pageStyles.muted}>
-              {line.who === 'user' ? 'You' : 'nixie'} · <ShownTime atMs={line.atMs} />
-            </span>
-            <span>{line.text}</span>
-          </li>
+          <CallLine
+            atMs={line.atMs}
+            isYours={line.who === 'user'}
+            key={line.messageID}
+            messageID={line.messageID}
+            text={line.text}
+          />
         ))}
       </ol>
       {isNewestFirst ? null : more}

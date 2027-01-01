@@ -20,7 +20,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   call".
 - ring: an agent rings, a notification comes, and its link opens the ringing agent's thread with
   "Answer" and "Decline".
-- transcript: the report in the thread links to "Transcript".
+- transcript: the report in the thread links to "Transcript". Each line there has a "Forget", and a
+  forgotten line shows "— forgotten" in its place.
 - quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
   is in progress, or the speech key is missing.
