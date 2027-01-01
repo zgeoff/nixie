@@ -28,12 +28,14 @@ export function LinkedActionPage(props: LinkedActionPageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
+      <BackLink to="/activity" label="Show everything nixie did" />
       <h1 className={pageStyles.heading}>Activity</h1>
       {activity.isPending ? <p className={pageStyles.muted}>Loading the action…</p> : null}
       {activity.isError ? (
         <p role="alert">
           The action did not load. {describeRequestError(activity.error)}{' '}
           <button
+            className={pageStyles.button}
             onClick={() => {
               void activity.refetch();
             }}
@@ -51,7 +53,6 @@ export function LinkedActionPage(props: LinkedActionPageProps): ReactNode {
           <ActionRow actors={actors} isOpenAtFirst key={record.id} record={record} />
         </ol>
       )}
-      <BackLink to="/activity" label="Show everything nixie did" />
     </main>
   );
 }

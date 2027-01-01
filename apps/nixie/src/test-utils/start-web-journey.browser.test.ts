@@ -77,6 +77,23 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   );
 
   expect(activity).toInclude('Add this rule: Ask before notebook.write.');
+
+  const link = await ctx.view.evaluate<string>(
+    `document.querySelector('main a[target="_blank"][href^="/activity?action="]').href`,
+  );
+
+  await ctx.view.navigate(link);
+  await ctx.waitForSelector('main a[href="/activity"]');
+
+  const linked = await ctx.waitForText('They grow by the fence.');
+
+  expect(linked).toInclude('Write a note → done');
+
+  await ctx.openPageLink('Show everything nixie did');
+  await ctx.waitForSelector('main input[aria-label="Search activity"]');
+  await ctx.clickButton('Still open');
+  await ctx.clickButton('Clear filters');
+  await ctx.waitForText('Write a note → done');
 });
 
 test('it sets the trigger that you ask for, and brings its note to the conversation when it fires', async () => {
