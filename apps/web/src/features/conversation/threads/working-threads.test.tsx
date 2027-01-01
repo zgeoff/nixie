@@ -199,6 +199,7 @@ test('it shows the first two active conversations and lets you reach the rest', 
   const items = subjects.map((subject) => ({
     subject,
     threadID: subject,
+    heartbeatMinutes: null,
     membershipVersion: 1,
     messageID: null,
     participants: [
@@ -302,6 +303,7 @@ test('it keeps focus when a turn waits and when a shorter list loses its toggle'
   const items = subjects.map((subject) => ({
     subject,
     threadID: subject,
+    heartbeatMinutes: null,
     membershipVersion: 1,
     messageID: null,
     participants: [
