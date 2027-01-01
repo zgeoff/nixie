@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { pickIdleWakeAtMs } from './pick-idle-wake-at-ms.ts';
+import { pickHeartbeatAtMs } from './pick-heartbeat-at-ms.ts';
 import type { LoopRecord } from './types.ts';
 
 function setupTest() {
@@ -15,23 +15,23 @@ function setupTest() {
     omitted: false,
   };
 
-  return { ended, idleWake: { afterMs: 5000, renderText: () => 'Still here?' } };
+  return { ended, afterMs: 5000 };
 }
 
 test('it gives the end of the wait after the last turn ended', () => {
   const ctx = setupTest();
 
-  expect(pickIdleWakeAtMs([ctx.ended], ctx.idleWake)).toBe(6000);
+  expect(pickHeartbeatAtMs([ctx.ended], ctx.afterMs)).toBe(6000);
 });
 
 test('it gives no time before the first turn', () => {
   const ctx = setupTest();
 
-  expect(pickIdleWakeAtMs([], ctx.idleWake)).toBeNull();
+  expect(pickHeartbeatAtMs([], ctx.afterMs)).toBeNull();
 });
 
-test('it gives no time for a thread that sets no idle wake', () => {
+test('it gives no time for a thread that has no heartbeat', () => {
   const ctx = setupTest();
 
-  expect(pickIdleWakeAtMs([ctx.ended], undefined)).toBeNull();
+  expect(pickHeartbeatAtMs([ctx.ended], null)).toBeNull();
 });

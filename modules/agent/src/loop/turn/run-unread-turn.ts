@@ -4,13 +4,14 @@ import { pickTurnGaps } from './pick-turn-gaps.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickUnread } from './pick-unread.ts';
 import { readFittingFiles } from './read-fitting-files.ts';
+import { readIsHeartbeatDue } from './read-is-heartbeat-due.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeInputs } from './write-inputs.ts';
 import { writeNews } from './write-news.ts';
 import { writeWakeTurn } from './write-wake-turn.ts';
 
-// Open the turn with the messages the step read or the queued wakes.
+// Open the turn with the messages the step read, the queued wakes or a heartbeat that is due.
 export async function runUnreadTurn(run: StepRun): Promise<Moved> {
   const step = run.thread.step;
 
@@ -32,9 +33,12 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       return { kind: 'none' } as const;
     }
 
+    // A due heartbeat wakes the thread to read what waits, so the turn opens with those messages.
+    const isBeatDue = await readIsHeartbeatDue(tx, run.thread, run.allRecords);
+
     const plan = pickUnread(unread, {
       nowMs: run.ctx.atMs,
-      hasPendingWake: collectPendingWakes(run.allRecords).length > 0,
+      hasPendingWake: isBeatDue || collectPendingWakes(run.allRecords).length > 0,
       leftBeforeSeq: pickTurnRoom(run.allRecords).leftBeforeSeq,
       fittingIDs: files.fittingIDs,
     });

@@ -26,6 +26,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - options: open "Options" at the top of a thread for its agents and their models, "Start fresh",
   "Show what the model was sent", "Show transcript records", "Pause", "Stop" and "Queued sends and
   timers". Press "Options" again to close it.
+- heartbeat: under "Heartbeat" in "Options", enter minutes and press "Save". Each agent in the
+  thread then gets a turn of its own once it has been idle that long. Clear the field and press
+  "Save" to turn it off.
 - pause: open "Options" and press "Pause", and your messages wait until you press "Resume". The
   pause holds every agent in the conversation. When all of nixie is paused, you can also press
   "Resume" here to let the conversation through. After a restore, press "Resume nixie" on the
@@ -159,6 +162,31 @@ bun verify browser click --role button --name Interrupt
 bun verify browser snapshot --until-text 'This turn was interrupted.'
 bun verify conversation turn
 ```
+
+To check a heartbeat, start a second thread, so its agent has had a turn there:
+
+```wringer
+bun verify action script-reply --text 'I found the markers.'
+bun verify browser goto /threads/new
+bun verify browser type --role textbox --name Message --value 'Find the trail markers.'
+bun verify browser click --role button --name 'Start thread'
+bun verify browser snapshot --until-text 'I found the markers.'
+```
+
+Queue the heartbeat's reply, set the wait under the thread's "Options", and move the clock past it:
+
+```wringer
+bun verify action script-reply --text 'Nothing new on the trail.'
+bun verify browser click --text Options
+bun verify browser type --role textbox --name 'Minutes between heartbeats' --value 15
+bun verify browser click --role button --name Save
+bun verify action advance-clock --minutes 16
+bun verify browser snapshot --until-text 'Nothing new on the trail.'
+```
+
+Check that the original conversation has no new turn. An agent that has already been idle for the
+wait gets its heartbeat as soon as you save. To check that it is off, clear the field, save, move
+the clock on with no reply queued, and check that the thread gets no new turn.
 
 To stop the conversation, open "Options", press "Stop", then "Stop the conversation", and read the
 event that nixie stored:

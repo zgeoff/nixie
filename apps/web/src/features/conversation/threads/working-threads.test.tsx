@@ -29,6 +29,7 @@ test('it links a named participant’s live work to the public thread, not the i
       {
         threadID: 'house',
         subject: 'House plans',
+        heartbeatMinutes: null,
         membershipVersion: 1,
         messageID: null,
         participants: [
@@ -140,6 +141,7 @@ test('it looks up a live inbox outside the first page by its public thread', asy
     thread: {
       threadID: 'stencils',
       subject: 'Stencils for the mural',
+      heartbeatMinutes: null,
       membershipVersion: 1,
       participants: [
         {

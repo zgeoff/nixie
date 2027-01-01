@@ -13,78 +13,10 @@ function setupTest() {
   return startAssistantTestHost([], {
     isClockStill: true,
     isStoreInMemory: true,
-    wakeAfterMs: 60_000,
   });
 }
 
-test('it wakes only the original Conversation and explains the clock only there', async () => {
-  const ctx = await setupTest();
-
-  ctx.scripted.push(
-    { text: 'The trail opens tomorrow.' },
-    { text: 'I have the map.' },
-    { text: 'Nothing is due.' },
-  );
-
-  const opened = await ctx.nixie.you.act('conversation.create-thread', {
-    message: 'Trail conditions',
-  });
-
-  invariant(opened.kind === 'done', 'the ordinary thread opened');
-
-  const read = await ctx.nixie.you.act('conversation.read-thread', {
-    threadID: field.id('conversation.thread').parse(opened.value.threadID),
-  });
-
-  invariant(read.kind === 'done', 'the ordinary thread was read');
-
-  const [inbox] = read.value.thread.participants;
-
-  invariant(inbox, 'the ordinary thread has a participant');
-
-  const waitForTurns = (threadID: string, count: number) =>
-    waitFor(async () => {
-      const turns = await ctx.nixie.you.act('agent.turns', { threadID, sinceMs: 0 });
-
-      invariant(turns.kind === 'done', 'the turns were read');
-
-      expect(turns.value.map((turn) => turn.outcome)).toStrictEqual(
-        Array.from({ length: count }, () => 'finished'),
-      );
-    });
-
-  await waitForTurns(inbox.inboxID, 1);
-
-  ctx.advanceClock(30_000);
-
-  const sent = await ctx.nixie.you.act('conversation.post', { text: 'Bring the map.' });
-
-  invariant(sent.kind === 'done', 'the Conversation message was posted');
-
-  await waitForTurns(CONVERSATION_THREAD_ID, 1);
-
-  ctx.advanceClock(60_000);
-
-  await waitForTurns(CONVERSATION_THREAD_ID, 2);
-  await waitForTurns(inbox.inboxID, 1);
-
-  expect(
-    ctx.scripted.requests.map((request) =>
-      request.system.includes(
-        'A heartbeat gives you a turn of your own. You can use it however you like, including ending it silently.',
-      ),
-    ),
-  ).toStrictEqual([false, true, true]);
-
-  expect(ctx.scripted.requests[2]?.messages.at(-1)).toStrictEqual({
-    role: 'user',
-    text: expect.stringMatching(
-      /^<system-message type="heartbeat" [^>]+>\n1 minute has passed\.\n<\/system-message [^>]+>$/u,
-    ),
-  });
-});
-
-test('it previews the same original conversation prompt the model receives with the idle clock on', async () => {
+test('it previews the same original conversation prompt the model receives', async () => {
   const ctx = await setupTest();
 
   const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
@@ -116,12 +48,7 @@ test('it previews the same original conversation prompt the model receives with 
     return request.system;
   });
 
-  expect({
-    actual: system,
-    explainsClock: preview.value.system.includes(
-      'A heartbeat gives you a turn of your own. You can use it however you like, including ending it silently.',
-    ),
-  }).toStrictEqual({ actual: preview.value.system, explainsClock: true });
+  expect(system).toBe(preview.value.system);
 });
 
 test('it starts ordinary chat with thread list, find and send and returns the signed pages to the model', async () => {
@@ -246,7 +173,6 @@ test('it lets the assistant end a heartbeat without a reply or notification', as
     {
       isClockStill: true,
       isStoreInMemory: true,
-      wakeAfterMs: 60_000,
     },
   );
 
@@ -264,6 +190,13 @@ test('it lets the assistant end a heartbeat without a reply or notification', as
   }
 
   expect(testHost.scripted.requests).toHaveLength(1);
+
+  const set = await testHost.nixie.you.act('conversation.set-heartbeat', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    minutes: 1,
+  });
+
+  invariant(set.kind === 'done', 'the heartbeat could not be set');
 
   const session = await signInDevice(testHost.nixie, 'Kitchen tablet');
 
@@ -311,7 +244,7 @@ test('it lets the assistant end a heartbeat without a reply or notification', as
   expect(testHost.scripted.requests[1]?.messages.at(-1)).toStrictEqual({
     role: 'user',
     text: expect.stringMatching(
-      /^<system-message type="heartbeat" [^>]+>\n1 minute has passed\.\n<\/system-message [^>]+>$/u,
+      /^<system-message type="heartbeat" [^>]+>\n1 minute has passed\. This turn is your own\. You can use it however you like, including ending it silently\.\n<\/system-message [^>]+>$/u,
     ),
   });
 });

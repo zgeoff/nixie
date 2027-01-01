@@ -15,6 +15,7 @@ import { pickPostedMessageID } from '../pick-posted-message-id.ts';
 import { ThreadConversation } from '../thread-conversation.tsx';
 import type { ThreadID } from '../types.ts';
 import { useOutbox } from '../use-outbox.ts';
+import { ThreadHeartbeat } from './thread-heartbeat.tsx';
 import { ThreadParticipantControls } from './thread-participant-controls.tsx';
 import { ThreadsLink } from './threads-link.tsx';
 import { toThreadMessage } from './to-thread-message.ts';
@@ -271,6 +272,9 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
             thread={thread}
           />
         )
+      }
+      settings={
+        thread === undefined ? undefined : <ThreadHeartbeat key={threadID} thread={thread} />
       }
       inboxID={inboxID}
       isSendDisabled={membershipVersion === undefined}

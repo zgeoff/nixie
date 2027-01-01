@@ -35,6 +35,7 @@ export interface ThreadsPorts {
     options?: InterruptOptions,
   ) => Promise<boolean>;
   readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
+  readonly reschedule: (wired: WiredTx, threadID: string) => Promise<void>;
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
 
   // Refuses a thread that the feature didn't open.

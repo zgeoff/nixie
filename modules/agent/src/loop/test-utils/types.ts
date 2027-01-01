@@ -1,16 +1,15 @@
-import type { Feature, JsonObject, Log, Service, SubjectRef } from '@heynixie/kernel';
+import type { Feature, JsonObject, Log, Scope, Service, SubjectRef } from '@heynixie/kernel';
 import type { MessageReader } from '../../surfaces/types.ts';
 import type {
   Changed,
   ContextSource,
-  IdleWake,
   ModelProvider,
   PictureLimit,
   PricedRequest,
   ThreadMessage,
 } from '../../types.ts';
 import type { LOOP_KINDS } from '../constants.ts';
-import type { AgentService, ModelReply } from '../service/types.ts';
+import type { AgentService, ModelReply, ModelThreadsOptions } from '../service/types.ts';
 import type { Outage, TurnAudience } from '../turn/types.ts';
 import type {
   HookTransactions,
@@ -58,7 +57,7 @@ export interface GardenOptions extends Partial<GardenStart> {
 
   // Hears each request's end as whoever prices it does, beside the garden's own list of them.
   readonly onRequestPriced?: (end: PricedRequest) => void;
-  readonly idleWake?: IdleWake;
+  readonly readHeartbeatMs?: ModelThreadsOptions<Scope>['readHeartbeatMs'];
 
   // Whether the garden has the operation that orders seeds from outside nixie.
   readonly hasOrdering?: boolean;
@@ -113,6 +112,9 @@ export interface GardenHooks {
   acted?: (actionID: string) => Promise<void>;
   looking?: (signal: AbortSignal) => Promise<void>;
   digging?: (signal: AbortSignal) => Promise<void>;
+
+  // As the prompt is read, before the turn that takes it is written.
+  prompting?: () => void;
 
   // As the model of an open turn is read.
   choosing?: () => Promise<void>;

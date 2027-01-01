@@ -17,6 +17,7 @@ test('it finds a subject and opens the public thread address', async () => {
         {
           threadID: 'river-plants',
           subject: 'River plants',
+          heartbeatMinutes: null,
           messageID: 'first-message',
           membershipVersion: 1,
           participants: [],

@@ -226,9 +226,6 @@ export interface NixiePlanOptions {
   // The name the owner's messages show the model. Left out, it is "your human".
   readonly ownerName?: string;
 
-  // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
-  readonly wakeAfterMs?: number;
-
   // What web search and fetch run with. Left out, each limit keeps its usual value.
   readonly web?: NixieWebSettings;
 

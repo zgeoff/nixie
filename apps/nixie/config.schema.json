@@ -20,10 +20,6 @@
       "description": "The name the model calls you.",
       "type": ["string", "null"]
     },
-    "wake_after": {
-      "description": "How long the conversation is idle before nixie wakes it, such as 15m.",
-      "type": ["string", "null"]
-    },
     "log_level": {
       "description": "debug, info, warn or error. info by default.",
       "type": ["string", "null"]

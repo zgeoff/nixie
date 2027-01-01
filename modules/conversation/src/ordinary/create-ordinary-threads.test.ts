@@ -1319,3 +1319,52 @@ test("it posts a feature's report once, to every agent in the thread, and wakes 
 
   expect(reports[0]).not.toHaveProperty('visibility');
 });
+
+test('it keeps the heartbeat of a thread through a rebuild without moving it in the list', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Mark the row.');
+  const later = await ctx.open('Weigh the crop.');
+
+  const threadID = schemas.threadIDInput.parse(opening.threadID);
+
+  const set = await ctx.owner.act('conversation.set-heartbeat', { threadID, minutes: 15 });
+  const page = await ctx.owner.act('conversation.list', {});
+  const restarted = await ctx.restartRebuilt();
+  const rebuilt = await restarted.capability().act('conversation.read-thread', { threadID });
+
+  expect(set.kind).toBe('done');
+
+  expect(pickDoneValue(page).items.slice(0, 2)).toMatchObject([
+    { threadID: later.threadID, heartbeatMinutes: null },
+    { threadID, heartbeatMinutes: 15 },
+  ]);
+
+  expect(pickDoneValue(rebuilt).thread.heartbeatMinutes).toBe(15);
+});
+
+test('it records a heartbeat once, however often you set the same one', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Mark the row.');
+
+  const threadID = schemas.threadIDInput.parse(opening.threadID);
+
+  await ctx.owner.act('conversation.set-heartbeat', { threadID, minutes: null });
+  await ctx.owner.act('conversation.set-heartbeat', { threadID, minutes: 15 });
+  await ctx.owner.act('conversation.set-heartbeat', { threadID, minutes: 15 });
+  await ctx.owner.act('conversation.set-heartbeat', { threadID, minutes: null });
+
+  const written = await ctx.readWritten();
+
+  expect(written.filter((kind) => kind === ORDINARY_KINDS.heartbeatChanged)).toHaveLength(2);
+});
+
+test('it refuses a heartbeat for a thread that does not exist', async () => {
+  const ctx = await setupTest();
+
+  const set = await ctx.owner.act('conversation.set-heartbeat', {
+    threadID: field.id('conversation.thread').parse('missing-thread'),
+    minutes: 15,
+  });
+
+  expect(set).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-thread' } });
+});

@@ -655,6 +655,7 @@ test('it still says why any thread waits for its model once you come back to its
       thread: {
         threadID: 'orchard',
         subject: 'Orchard',
+        heartbeatMinutes: null,
         membershipVersion: 1,
         participants: [
           {

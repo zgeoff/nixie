@@ -32,6 +32,7 @@ import { isRunnable, runnerKey } from '../runners/runner-key.ts';
 import { readThreadsThatMay } from '../runs/read-threads-that-may.ts';
 import { writeInterrupted } from '../runs/write-interrupted.ts';
 import { writeLookDue } from '../runs/write-look-due.ts';
+import { writeReschedule } from '../runs/write-reschedule.ts';
 import { writeRunBegan } from '../runs/write-run-began.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
 import { readCause } from '../state/read-cause.ts';
@@ -268,6 +269,18 @@ export function createThreadsService(
 
       return true;
     }),
+    reschedule: kit.port(async (tx, threadID) => {
+      const step = steps.get(threadID);
+
+      // A running step may have read what changed already, so it asks for the next step itself.
+      if (step !== undefined && !step.hasEnded) {
+        step.isRescheduleWanted = true;
+
+        return;
+      }
+
+      await writeReschedule(tx, threadID);
+    }),
     readRecord: kit.readPort(async (tx, feature, read) => {
       await readOwnThread(tx, feature, read.threadID);
 
@@ -424,7 +437,12 @@ export function createThreadsService(
                   return { nextAtMs: threadID === undefined ? next.nextAtMs : ctx.atMs };
                 }
 
-                const running = { over: new AbortController(), interrupt: new AbortController() };
+                const running: RunningStep = {
+                  over: new AbortController(),
+                  interrupt: new AbortController(),
+                  isRescheduleWanted: false,
+                  hasEnded: false,
+                };
 
                 steps.set(threadID, running);
 

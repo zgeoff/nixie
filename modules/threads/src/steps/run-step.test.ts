@@ -155,6 +155,8 @@ async function setupTest() {
 
     // Begins a run of the thread that may dig once.
     lookAgain: () => testHost.write(bench.feature, (tx) => bench.work.lookAgain(tx.wired, 'call')),
+    reschedule: () =>
+      testHost.write(bench.feature, (tx) => bench.work.reschedule(tx.wired, 'call')),
     stopJob: () =>
       testHost.write(bench.feature, (tx) => tx.stopCause({ type: 'bench.job', id: 'job-1' })),
   };
@@ -560,4 +562,59 @@ test('it says that an action may have gone out only when it was asked for before
 
   // A send, a prepare, a change inside the store, one that began, and one asked for after the restore.
   expect(found).toStrictEqual([[false], [true, true, false, false, false]]);
+});
+
+test('it steps a thread that waits for nothing once it is rescheduled, which a look again leaves alone', async () => {
+  const ctx = await setupTest();
+
+  let stepCount = 0;
+
+  ctx.script.runStep = () => {
+    stepCount += 1;
+
+    return Promise.resolve();
+  };
+
+  await ctx.openQuiet('ring');
+
+  await waitForQuiet();
+
+  await ctx.lookAgain();
+
+  await waitForQuiet();
+
+  const afterLook = stepCount;
+
+  await ctx.reschedule();
+
+  await waitForQuiet();
+
+  expect({ afterLook, afterReschedule: stepCount }).toStrictEqual({
+    afterLook: 0,
+    afterReschedule: 1,
+  });
+});
+
+test('it steps once more a thread that is rescheduled while its step runs', async () => {
+  const ctx = await setupTest();
+
+  let stepCount = 0;
+
+  ctx.script.runStep = async (step) => {
+    stepCount += 1;
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    if (stepCount === 1) {
+      await ctx.reschedule();
+    }
+  };
+
+  await ctx.call();
+
+  await waitForQuiet();
+
+  expect(stepCount).toBe(2);
 });

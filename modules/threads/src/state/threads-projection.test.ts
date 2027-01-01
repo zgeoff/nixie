@@ -227,7 +227,7 @@ test.each([
   ['open', 'a time of its open turn', { nextAtMs: 9000, isTurnOpen: true }, 1 as const],
   [
     'closed',
-    'a time of its own, such as an idle wake',
+    'a time of its own, such as a heartbeat',
     { nextAtMs: 9000, isTurnOpen: false },
     0 as const,
   ],

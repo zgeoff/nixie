@@ -159,6 +159,7 @@ export interface OrdinaryTables {
     membership_version: number;
     opening_id: string | null;
     changed_seq: number;
+    heartbeat_minutes: number | null;
   };
   conversation_participants: {
     membership_id: string;

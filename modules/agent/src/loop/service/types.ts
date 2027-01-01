@@ -24,7 +24,6 @@ import type {
   ContextSource,
   GuestUse,
   Harness,
-  IdleWake,
   ModelChoice,
   PictureLimit,
   PricedRequest,
@@ -282,8 +281,9 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
     summary: SummaryTarget,
   ) => Promise<string>;
 
-  // Wakes a thread that sat idle, whose turn may then end with nothing said.
-  readonly idleWake?: IdleWake;
+  // How long the thread sits idle before its heartbeat, a turn of its own that may end with nothing
+  // said, or null for none. Read as each step ends. Left out, no thread gets one.
+  readonly readHeartbeatMs?: (wired: WiredRead, threadID: string) => Promise<number | null>;
 
   // Reads the membership IDs shown to a turn as it opens.
   readonly readAudience?: (wired: WiredRead, inboxID: string) => Promise<TurnAudience | null>;
@@ -295,7 +295,7 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
 // What a feature does with the threads a model runs for it.
 export interface ModelThreads extends Pick<
   OwnThreads,
-  'open' | 'interrupt' | 'readRecord' | 'forgetMessage'
+  'open' | 'interrupt' | 'readRecord' | 'forgetMessage' | 'reschedule'
 > {
   // Ends an open draft after a waking post while leaving any tool in progress.
   readonly interruptDraft: (wired: WiredTx, inboxID: string, post: SubjectRef) => Promise<void>;

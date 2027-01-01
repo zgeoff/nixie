@@ -7,6 +7,7 @@ export function buildMockThreadRead(overrides: Partial<ThreadRead> = {}): Thread
     thread: {
       threadID: 'conversation',
       subject: 'Conversation',
+      heartbeatMinutes: null,
       membershipVersion: 1,
       participants: [
         {

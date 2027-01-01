@@ -1,17 +1,21 @@
 import { LOOP_KINDS } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
+import { readThreadRecords } from '../state/read-thread-records.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickAudienceClear } from './pick-audience-clear.ts';
 import { pickWords } from './pick-words.ts';
+import { readIsHeartbeatDue } from './read-is-heartbeat-due.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
+import { writeDueHeartbeat } from './write-due-heartbeat.ts';
 import { writeNews } from './write-news.ts';
 
-// No message to answer: a queued wake opens the turn.
+// No message to answer: a queued wake or a due heartbeat opens the turn.
 export async function writeWakeTurn(run: StepRun): Promise<Moved> {
-  const wakes = collectPendingWakes(run.allRecords);
+  // A read first, so a thread that nothing wakes opens no write.
+  const isBeatDue = await run.ctx.read((tx) => readIsHeartbeatDue(tx, run.thread, run.allRecords));
 
-  if (wakes.length === 0) {
+  if (collectPendingWakes(run.allRecords).length === 0 && !isBeatDue) {
     return 'wait';
   }
 
@@ -19,6 +23,18 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
 
   const turnID = await run.ctx.write(async (tx) => {
     if (run.thread.step.isInterrupted()) {
+      return null;
+    }
+
+    if (isBeatDue) {
+      await writeDueHeartbeat(tx, run);
+    }
+
+    const records = await readThreadRecords(tx, run.thread.threadID, run.allRecords);
+
+    const wakes = collectPendingWakes(records);
+
+    if (wakes.length === 0) {
       return null;
     }
 
