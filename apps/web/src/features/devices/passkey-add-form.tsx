@@ -96,6 +96,7 @@ export function PasskeyAddForm(props: PasskeyAddFormProps): ReactNode {
       >
         <TextField
           label="Name (optional)"
+          name="passkey-name"
           placeholder="My laptop"
           maxLength={64}
           onChange={(event) => {
@@ -105,6 +106,7 @@ export function PasskeyAddForm(props: PasskeyAddFormProps): ReactNode {
         />
         <TextField
           label="Code from nixie enrol-code"
+          name="enrolment-code"
           placeholder="Paste the enrolment code"
           hint={
             props.hasLivePasskey ? 'Leave blank to approve with an existing passkey.' : undefined

@@ -98,7 +98,7 @@ export function PlaceForm(props: PlaceFormProps): ReactNode {
       <div className={wide}>
         <TextField
           label="Site, email address or phone number"
-          hint="Use *.example.org for subdomains or @example.org for mail from a domain."
+          hint="Use *.example.org for the site and all its subdomains or @example.org for every address at that domain."
           autoCapitalize="none"
           autoComplete="off"
           onChange={(event) => {

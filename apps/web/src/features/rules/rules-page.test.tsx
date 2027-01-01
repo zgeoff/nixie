@@ -80,6 +80,10 @@ test('it names the thing that a rule is about, and keeps the ID of one that no f
 
   const row = await rendered.findByRole('listitem', { name: 'tools of the bed “Bed 1”' });
 
+  await ctx.user.type(rendered.getByRole('searchbox', { name: 'Search standing rules' }), 'bed 1');
+
+  expect(row).toBeInTheDocument();
+
   expect(row.textContent).toBe(
     'tools of the bed “Bed 1”AllowsAllow when its cause is the bed “Bed 1” or desk.account acc-1.',
   );
@@ -175,6 +179,19 @@ test("it shows a condition's note as yours, its words, and the expression behind
     control: 'SUMMARY',
     isOpen: false,
   });
+});
+
+test('it distinguishes an empty standing list from the rules in an active mandate', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list-standing', { mandates: [buildMockListedMandate({})], rules: [] });
+  ctx.updateValue('rules.list', [buildMockListedRule({ mandateID: 'man_4k2' })]);
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByText('Garden invites today');
+
+  expect(rendered.getByText('No active standing rules.')).toBeInTheDocument();
 });
 
 test('it puts the rules of a mandate under the mandate, and a rule of one it does not list in the list', async () => {
@@ -355,14 +372,14 @@ test('it says that no rule is in force, and lists the retired ones once you ask'
 
   const rendered = ctx.renderPage();
 
-  await rendered.findByText('No rule is in force.');
+  await rendered.findByText('No active standing rules.');
   await ctx.user.click(rendered.getByRole('checkbox', { name: 'Show retired rules' }));
 
   const row = await rendered.findByRole('listitem', { name: 'seed orders' });
 
   expect({
     row: row.textContent,
-    empty: rendered.queryByText('No rule is in force.'),
+    empty: rendered.queryByText('No active standing rules.'),
   }).toStrictEqual({
     row: 'seed ordersRetired · Asks you firstAsk before wallet.pay.',
     empty: null,
@@ -379,7 +396,7 @@ test('it says when the rules did not load, and loads them again on a press', asy
   const again = await rendered.findByRole('button', { name: 'Load them again' });
 
   const alert = rendered.getByRole('alert').textContent;
-  const empty = rendered.queryByText('No rule is in force.');
+  const empty = rendered.queryByText('No active standing rules.');
 
   ctx.updateValue('rules.list', [buildMockListedRule()]);
 

@@ -104,7 +104,7 @@ test('it shows how to write each kind of place, and says that unblocking one tak
   expect(place).toHaveAttribute('placeholder', 'example.org or sam@example.org');
 
   expect(place).toHaveAccessibleDescription(
-    'Use *.example.org for subdomains or @example.org for mail from a domain.',
+    'Use *.example.org for the site and all its subdomains or @example.org for every address at that domain.',
   );
 
   expect(rendered.getByText(/Unblocking a place asks for your passkey\./u)).toBeInTheDocument();

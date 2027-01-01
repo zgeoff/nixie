@@ -12,6 +12,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectMandateViews } from './collect-mandate-views.ts';
 import { MandatesSection } from './mandates-section.tsx';
 import { RuleSummary } from './rule-summary.tsx';
+import { useNamedRules } from './use-rule-name.ts';
 
 // The rules that decide which actions run, ask or are refused, with the mandates above them.
 export function RulesPage(): ReactNode {
@@ -23,16 +24,21 @@ export function RulesPage(): ReactNode {
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state }));
   const standing = useQuery(buildOperationQuery(nixie, 'rules.list-standing', {}));
   const groups = collectMandateViews(standing.data?.mandates ?? [], listed.data ?? []);
+  const rules = useNamedRules(groups.rest);
 
-  const matching = groups.rest.filter((rule) =>
-    [
+  const matching = rules.filter((item) => {
+    const rule = item.rule;
+
+    return [
+      item.name,
       rule.rule,
       rule.body?.name,
       rule.words?.words,
+      rule.words?.condition?.words,
       rule.words?.condition?.note,
       ...(rule.body?.effects ?? []),
-    ].some((part) => part?.toLowerCase().includes(query) === true),
-  );
+    ].some((part) => part?.toLowerCase().includes(query) === true);
+  });
 
   return (
     <main className={pageStyles.page}>
@@ -88,13 +94,13 @@ export function RulesPage(): ReactNode {
         <div
           className={css({ backgroundColor: 'bg.slip', borderRadius: 'panel', padding: '16px' })}
         >
-          <p>No rule is in force.</p>
+          <p>{isAll ? 'No standing rules.' : 'No active standing rules.'}</p>
           <p className={pageStyles.muted}>Write a rule and try a sample action before you save.</p>
         </div>
       ) : null}
       <ul aria-label="Rules" className={pageStyles.list}>
-        {matching.map((rule) => (
-          <RuleSummary key={rule.rule} rule={rule} />
+        {matching.map((item) => (
+          <RuleSummary key={item.rule.rule} {...item} />
         ))}
       </ul>
     </main>
