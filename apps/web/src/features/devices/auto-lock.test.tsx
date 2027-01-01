@@ -36,7 +36,7 @@ test('it sets after how many minutes the browser locks itself', async () => {
 
   const rendered = ctx.show();
 
-  const minutes = await rendered.findByRole('spinbutton', { name: /Minutes without a touch/u });
+  const minutes = await rendered.findByRole('spinbutton', { name: /Minutes of inactivity/u });
 
   await ctx.user.clear(minutes);
   await ctx.user.type(minutes, '25');
@@ -98,6 +98,8 @@ test('it still shows a time that is set once you have no passkey left', async ()
   await expect(
     rendered.findByText('It locks once nobody has touched it for 5 minutes.'),
   ).resolves.toBeInTheDocument();
+
+  expect(rendered.getByRole('alert')).toHaveTextContent('Add a passkey before this browser locks.');
 });
 
 test.each([
@@ -117,7 +119,7 @@ test.each([
   const rendered = ctx.show();
 
   await expect(
-    rendered.findByRole('spinbutton', { name: /Minutes without a touch/u }),
+    rendered.findByRole('spinbutton', { name: /Minutes of inactivity/u }),
   ).resolves.toHaveValue(shown);
 });
 
@@ -134,7 +136,7 @@ test('it keeps the minutes you typed when it can no longer read the setting', as
 
   const rendered = ctx.show();
 
-  const minutes = await rendered.findByRole('spinbutton', { name: /Minutes without a touch/u });
+  const minutes = await rendered.findByRole('spinbutton', { name: /Minutes of inactivity/u });
 
   await ctx.user.clear(minutes);
   await ctx.user.type(minutes, '25');
@@ -175,4 +177,53 @@ test('it says nothing of when the browser locks once the setting fails to load a
   await rendered.findByText('The setting did not load.', { exact: false });
 
   expect(rendered.queryByText(/^It locks once/u)).toBeNull();
+});
+
+test('it offers another read when the lock setting fails to load', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show();
+
+  await rendered.findByRole('alert');
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes: 5,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Load the setting again' }));
+
+  await expect(rendered.findByRole('spinbutton')).resolves.toHaveValue(5);
+});
+
+test('it enables Save only for a valid change to the current delay', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes: 5,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const rendered = ctx.show();
+
+  const minutes = await rendered.findByRole('spinbutton');
+
+  const save = rendered.getByRole('button', { name: 'Save' });
+
+  expect(save).toBeDisabled();
+
+  await ctx.user.clear(minutes);
+  await ctx.user.type(minutes, '1441');
+
+  expect(save).toBeDisabled();
+
+  await ctx.user.clear(minutes);
+  await ctx.user.type(minutes, '1440');
+
+  expect(save).toBeEnabled();
 });

@@ -18,6 +18,8 @@ export type PasskeyAddEnd =
   | { readonly kind: 'needs-replace' }
   | { readonly kind: 'not-added'; readonly sentence: string };
 
+export type PressChoice = 'continue' | 'cancel';
+
 type AllowedBy = ContractInputs['session']['beginPasskey']['by'];
 
 // Adds a passkey that a code from the host allows, or a tap of one you have. The browser may want
@@ -25,7 +27,7 @@ type AllowedBy = ContractInputs['session']['beginPasskey']['by'];
 export async function writePasskeyAdd(
   nixie: NixieClient,
   input: PasskeyAddInput,
-  waitForPress: () => Promise<void>,
+  waitForPress: () => Promise<PressChoice>,
 ): Promise<PasskeyAddEnd> {
   const session = nixie.client.session;
 
@@ -51,9 +53,9 @@ export async function writePasskeyAdd(
 
   if (made.kind !== 'answered') {
     const sentence =
-      made.kind === 'cancelled'
-        ? 'No passkey was added.'
-        : 'This browser could not make a passkey here, so nothing was added.';
+      made.kind === 'failed'
+        ? 'This browser could not make a passkey here. Try another browser or device.'
+        : 'No passkey was added.';
 
     return { kind: 'not-added', sentence };
   }
@@ -69,7 +71,7 @@ export async function writePasskeyAdd(
 
 async function readTap(
   nixie: NixieClient,
-  waitForPress: () => Promise<void>,
+  waitForPress: () => Promise<PressChoice>,
 ): Promise<Extract<AllowedBy, { kind: 'tap' }> | PasskeyAddEnd> {
   const asked = await nixie.client.session.askTap({ purpose: { kind: 'add-passkey' } });
 
@@ -78,7 +80,10 @@ async function readTap(
   }
 
   if (asked.kind === 'invalid') {
-    return { kind: 'not-added', sentence: 'nixie refused it, so nothing was added.' };
+    return {
+      kind: 'not-added',
+      sentence: 'nixie could not check the passkey. Reload the page and try again.',
+    };
   }
 
   const tapped = await readPrompt(() => nixie.passkeys.prompts.tap(asked.options), waitForPress);
@@ -88,28 +93,35 @@ async function readTap(
       kind: 'tap' as const,
       evidence: answered.response,
     }))
+    .with({ kind: 'skipped' }, () => ({
+      kind: 'not-added' as const,
+      sentence: 'No passkey was added.',
+    }))
     .with({ kind: 'cancelled' }, () => ({
       kind: 'not-added' as const,
       sentence: 'You closed the passkey sheet, so nothing changed.',
     }))
     .with({ kind: 'failed' }, () => ({
       kind: 'not-added' as const,
-      sentence: 'This browser could not use a passkey here, so nothing changed.',
+      sentence:
+        'This browser could not use a passkey here. Try a code from nixie enrol-code on the host.',
     }))
     .exhaustive();
 }
 
 async function readPrompt(
   open: () => Promise<PromptEnd>,
-  waitForPress: () => Promise<void>,
-): Promise<Exclude<PromptEnd, { kind: 'needs-press' }>> {
+  waitForPress: () => Promise<PressChoice>,
+): Promise<Exclude<PromptEnd, { kind: 'needs-press' }> | { readonly kind: 'skipped' }> {
   const end = await open();
 
   if (end.kind !== 'needs-press') {
     return end;
   }
 
-  await waitForPress();
+  if ((await waitForPress()) === 'cancel') {
+    return { kind: 'skipped' };
+  }
 
   return readPrompt(open, waitForPress);
 }

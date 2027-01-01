@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Ground } from '../../system/design/ground/ground.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
@@ -22,32 +24,49 @@ export function AutoLock(): ReactNode {
   const hasPasskey = passkeys.data?.some((passkey) => passkey.endedAtMs === null) === true;
   const isSet = lock.data !== undefined && lock.data.afterMinutes !== null;
 
-  if (!hasPasskey && !isSet) {
+  if (!hasPasskey && !isSet && !lock.isError) {
     return null;
   }
 
   return (
     <>
-      <h2 className={pageStyles.subheading}>Lock by itself</h2>
-      <p>
-        A locked browser shows nothing of nixie, in any of its tabs, until you open it with your
-        passkey. You can still read notices on the lock screen unless your device hides them. A call
-        keeps playing when the browser locks by itself.
-      </p>
+      <Ground />
+      <h2 className={pageStyles.subheading}>Auto-lock this browser</h2>
       {lock.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {lock.isError ? (
-        <p role="alert">The setting did not load. {describeRequestError(lock.error)}</p>
+        <p role="alert">
+          The setting did not load. {describeRequestError(lock.error)}{' '}
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Load the setting again"
+            disabled={lock.isFetching}
+            onClick={() => {
+              void lock.refetch();
+            }}
+          />
+        </p>
       ) : null}
       {lock.isSuccess ? (
-        <p>
+        <p role="status">
           {lock.data.afterMinutes === null
             ? 'It never locks by itself.'
             : `It locks once nobody has touched it for ${formatMinutes(lock.data.afterMinutes)}.`}
         </p>
       ) : null}
+      {isSet && passkeys.isSuccess && !hasPasskey ? (
+        <p role="alert">
+          Add a passkey before this browser locks. Otherwise you’ll need to sign out and enrol it
+          again.
+        </p>
+      ) : null}
       {lock.data === undefined ? null : (
         <AutoLockForm afterMinutes={lock.data.afterMinutes} key={lock.data.lockNumber} />
       )}
+      <p className={css({ maxWidth: '70ch', textStyle: 'note', color: 'text.muted' })}>
+        Use a passkey to unlock all nixie tabs in this browser. Calls keep playing when it locks
+        automatically. You can still read notices on the lock screen unless your device hides them.
+      </p>
     </>
   );
 }
@@ -65,6 +84,13 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
   const queryClient = useQueryClient();
   const press = usePress('devices.set-auto-lock', props.afterMinutes);
   const [minutes, setMinutes] = useState(String(props.afterMinutes ?? 5));
+  const duration = Number(minutes);
+
+  const canSave =
+    Number.isInteger(duration) &&
+    duration >= 1 &&
+    duration <= 1440 &&
+    duration !== props.afterMinutes;
 
   const save = useMutation({
     mutationFn: (afterMinutes: number | null) => runOperation(press, { afterMinutes }),
@@ -78,16 +104,20 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
   return (
     <>
       <form
-        aria-label="Lock by itself"
+        aria-label="Auto-lock this browser"
         className={pageStyles.form}
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate(Number(minutes));
+
+          if (canSave && !save.isPending) {
+            save.mutate(duration);
+          }
         }}
       >
         <TextField
-          label="Minutes without a touch"
-          hint="Choose between 1 and 1,440 minutes."
+          label="Minutes of inactivity"
+          disabled={save.isPending}
+          hint="Choose a whole number from 1 to 1,440."
           max={1440}
           min={1}
           onChange={(event) => {
@@ -98,18 +128,23 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
           type="number"
           value={minutes}
         />
-        <Pressable kind="sky" size="medium" type="submit" disabled={save.isPending} label="Save" />
+        <Pressable
+          kind="sky"
+          size="medium"
+          type="submit"
+          disabled={!canSave || save.isPending}
+          label="Save"
+        />
         {props.afterMinutes === null ? null : (
-          <button
-            className={pageStyles.button}
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Never lock by itself"
             disabled={save.isPending}
             onClick={() => {
               save.mutate(null);
             }}
-            type="button"
-          >
-            Never lock by itself
-          </button>
+          />
         )}
       </form>
       <PressWait press={press} />

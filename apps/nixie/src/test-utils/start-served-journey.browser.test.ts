@@ -2913,7 +2913,9 @@ test('it closes the live updates of an idle browser on time, and keeps it locked
   await page.clickButton('Open with your passkey');
   await page.waitForText('It locks once nobody has touched it for 1 minute.');
 
-  expect([locked, restarted].filter((text) => text.includes('Lock by itself'))).toStrictEqual([]);
+  expect(
+    [locked, restarted].filter((text) => text.includes('Auto-lock this browser')),
+  ).toStrictEqual([]);
 });
 
 test('it wakes covered from a sleep past its deadline, before nixie can be reached', async () => {
@@ -2933,7 +2935,7 @@ test('it wakes covered from a sleep past its deadline, before nixie can be reach
 
   const woken = await page.waitForText('This browser is locked');
 
-  expect(woken).not.toInclude('Lock by itself');
+  expect(woken).not.toInclude('Auto-lock this browser');
 });
 
 test('it covers a browser that is offline at once, and tells nixie of the lock when it is back', async () => {
@@ -2977,6 +2979,27 @@ test('it adds a passkey with a code from the host on the Passkeys page, and list
   const shown = await page.waitForText('The passkey was added.');
 
   expect(shown).toInclude('with a code from the host');
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.waitForText('Auto-lock this browser');
+  await page.clickButton('Remove Phone');
+  await page.waitForButton('Keep it');
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Remove Phone"]:focus');
+
+  const fits = await page.view
+    .evaluate(`[...document.querySelectorAll('main input, main form, main li, main button')].every(node => {
+    const box = node.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth;
+  })`);
+
+  expect(fits).toBe(true);
 });
 
 test('it says that a code from the host is wrong, and adds no passkey', async () => {
@@ -3013,6 +3036,30 @@ test('it brings a browser to the enrolment form once another browser signs it ou
   await page.waitForText('This browser');
 
   const device = await served.enrol('Potting shed');
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.reload();
+  await page.waitForText('Potting shed');
+  await page.clickButton('Sign out Potting shed');
+  await page.waitForButton('Keep it signed in');
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Sign out Potting shed"]:focus');
+
+  const devices = await page.view.evaluate(`(() => {
+    const list = document.querySelector('main ul[aria-label="Browsers"]');
+    return {
+      first: list.firstElementChild.textContent.includes('This browser'),
+      fits: list.scrollWidth <= list.clientWidth && list.getBoundingClientRect().right <= innerWidth,
+    };
+  })()`);
+
+  expect(devices).toStrictEqual({ first: true, fits: true });
 
   const shed = served.client(device.token);
 
