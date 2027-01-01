@@ -647,22 +647,6 @@ test('it refuses a start whose sandbox settings are incomplete, before it opens 
   });
 });
 
-test.each(['start', 'install'])(
-  'it refuses to %s with the retired NIXIE_WAKE_AFTER set, and says what to do',
-  async (command) => {
-    const ctx = setupTest();
-
-    const code = await ctx.run([command], { NIXIE_WAKE_AFTER: '15m' });
-
-    expect({ code, lines: ctx.lines }).toStrictEqual({
-      code: 1,
-      lines: [
-        'refused bad-setting: NIXIE_WAKE_AFTER has been replaced by a heartbeat on each thread: remove this setting, start nixie, then set Heartbeat under Options in the thread',
-      ],
-    });
-  },
-);
-
 test("it names the notebook's character limit and its default in the usage line", async () => {
   const ctx = setupTest();
 

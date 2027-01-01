@@ -2486,6 +2486,54 @@ test('it keeps showing the heartbeat you saved while the thread does not load ag
   expect(field).toHaveValue('15');
 });
 
+test('it shows a later heartbeat in place of the one you saved while the thread did not load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.set-heartbeat', {
+    kind: 'done',
+    actionID: 'set-heartbeat',
+    value: null,
+  });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  ctx.stub.updateResult('conversation.read-thread', { kind: 'invalid', issues: [] });
+
+  await ctx.user.type(
+    ctx.rendered.getByRole('textbox', { name: 'Minutes between heartbeats' }),
+    '15{Enter}',
+  );
+
+  await ctx.rendered.findByText('Saved.');
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        membershipVersion: 3,
+        participants: [],
+        heartbeatMinutes: 45,
+      },
+    }),
+  );
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.thread-heartbeat-changed',
+      subject: { type: 'conversation.thread', id: 'orchard' },
+      clear: { minutes: 45 },
+    }),
+  });
+
+  await ctx.rendered.findByDisplayValue('45');
+});
+
 test('it keeps what you wrote and says so when the heartbeat does not save', async () => {
   const ctx = setupTest();
 

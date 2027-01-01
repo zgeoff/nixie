@@ -7,29 +7,27 @@ import { pageStyles } from '../../../system/shell/page-styles.ts';
 interface HeartbeatSettingProps {
   readonly minutes: number | null;
   readonly isCatchingUp: boolean;
-
-  // Saves the minutes, and answers whether the page now shows what nixie holds.
-  readonly writeHeartbeat: (minutes: number | null) => Promise<boolean>;
+  readonly writeHeartbeat: (minutes: number | null) => Promise<void>;
   readonly waitingForPress?: ReactNode;
+}
+
+interface Draft {
+  readonly text: string;
+  readonly over: number | null;
 }
 
 export function HeartbeatSetting(props: HeartbeatSettingProps): ReactNode {
   const headingID = useId();
-  const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? String(props.minutes ?? '');
+  const [draft, setDraft] = useState<Draft | null>(null);
+
+  // What you wrote stands only over the minutes you saw as you wrote it.
+  if (draft !== null && draft.over !== props.minutes) {
+    setDraft(null);
+  }
+
+  const text = draft?.text ?? String(props.minutes ?? '');
   const heartbeat = parseHeartbeat(text);
-
-  const write = useMutation({
-    mutationFn: props.writeHeartbeat,
-
-    // A page that did not load again still holds the old minutes, so what you saved stays in the field.
-    onSuccess: (isCurrent) => {
-      if (isCurrent) {
-        setDraft(null);
-      }
-    },
-  });
-
+  const write = useMutation({ mutationFn: props.writeHeartbeat });
   const canWrite = heartbeat !== null && !props.isCatchingUp && !write.isPending;
 
   return (
@@ -58,7 +56,7 @@ export function HeartbeatSetting(props: HeartbeatSettingProps): ReactNode {
             disabled={write.isPending}
             inputMode="numeric"
             onChange={(event) => {
-              setDraft(event.target.value);
+              setDraft({ text: event.target.value, over: props.minutes });
 
               write.reset();
             }}

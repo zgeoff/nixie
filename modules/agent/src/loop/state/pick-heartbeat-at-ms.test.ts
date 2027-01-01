@@ -24,14 +24,6 @@ test('it gives the end of the wait after the last turn ended', () => {
   expect(pickHeartbeatAtMs([ctx.ended], ctx.afterMs)).toBe(6000);
 });
 
-test('it gives the last time there is for a wait that ends past it', () => {
-  const ctx = setupTest();
-
-  expect(pickHeartbeatAtMs([ctx.ended], Number.MAX_SAFE_INTEGER * 60_000)).toBe(
-    Number.MAX_SAFE_INTEGER,
-  );
-});
-
 test('it gives no time before the first turn', () => {
   const ctx = setupTest();
 

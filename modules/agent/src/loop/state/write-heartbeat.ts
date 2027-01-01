@@ -4,7 +4,7 @@ import { toBlockID } from '../render/to-block-id.ts';
 import { formatHeartbeatText } from '../time/format-heartbeat-text.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import type { LoopScope } from '../types.ts';
-import { isHeartbeatDue } from './is-heartbeat-due.ts';
+import { pickHeartbeatAtMs } from './pick-heartbeat-at-ms.ts';
 import { pickIdleSinceMs } from './pick-idle-since-ms.ts';
 import { readThreadRecords } from './read-thread-records.ts';
 import type { LoopRecord } from './types.ts';
@@ -25,8 +25,9 @@ export async function writeHeartbeat(tx: WriteTx<LoopScope>, thread: IdleThread)
   const records = await readThreadRecords(tx, thread.threadID, thread.records);
 
   const idleSinceMs = pickIdleSinceMs(records);
+  const atMs = pickHeartbeatAtMs(records, thread.afterMs);
 
-  if (idleSinceMs === null || !isHeartbeatDue(idleSinceMs, tx.nowMs, thread.afterMs)) {
+  if (idleSinceMs === null || atMs === null || atMs > tx.nowMs) {
     return false;
   }
 

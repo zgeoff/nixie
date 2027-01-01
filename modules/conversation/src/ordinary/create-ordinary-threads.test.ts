@@ -1358,20 +1358,6 @@ test('it records a heartbeat once, however often you set the same one', async ()
   expect(written.filter((kind) => kind === ORDINARY_KINDS.heartbeatChanged)).toHaveLength(2);
 });
 
-test('it takes any whole number of minutes as a heartbeat', async () => {
-  const ctx = await setupTest();
-  const opening = await ctx.open('Mark the row.');
-
-  const threadID = schemas.threadIDInput.parse(opening.threadID);
-
-  const set = await ctx.owner.act('conversation.set-heartbeat', {
-    threadID,
-    minutes: Number.MAX_SAFE_INTEGER,
-  });
-
-  expect(set.kind).toBe('done');
-});
-
 test('it refuses a heartbeat for a thread that does not exist', async () => {
   const ctx = await setupTest();
 

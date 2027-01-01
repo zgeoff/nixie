@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { toSettledResult } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { PressWait } from '../../../system/act/press-wait.tsx';
@@ -25,20 +24,14 @@ export function ThreadHeartbeat(props: ThreadHeartbeatProps): ReactNode {
       minutes={thread.heartbeatMinutes}
       waitingForPress={<PressWait press={press} />}
       writeHeartbeat={async (minutes) => {
-        const saved = await toSettledResult(
-          runOperation(press, { threadID: thread.threadID, minutes }),
-        );
-
-        const isCurrent = await readAgain(queryClient, [
-          ...buildOperationKey('conversation.read-thread'),
-          thread.threadID,
-        ]);
-
-        if (saved.status === 'rejected') {
-          throw saved.reason;
+        try {
+          await runOperation(press, { threadID: thread.threadID, minutes });
+        } finally {
+          await readAgain(queryClient, [
+            ...buildOperationKey('conversation.read-thread'),
+            thread.threadID,
+          ]);
         }
-
-        return isCurrent;
       }}
     />
   );

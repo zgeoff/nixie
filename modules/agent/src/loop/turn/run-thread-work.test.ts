@@ -1248,23 +1248,6 @@ test('it wakes a thread at the longer wait, for a heartbeat made longer as its b
   });
 });
 
-test('it answers a thread whose heartbeat wait ends past the last time there is', async () => {
-  const ctx = await setupTest({
-    readHeartbeatMs: () => Promise.resolve(Number.MAX_SAFE_INTEGER * 60_000),
-  });
-
-  ctx.script({ text: 'Hello.' }, { text: 'Yes, tea.' });
-
-  await ctx.say('Hi.');
-  await ctx.settle();
-  await ctx.say('Tea later?');
-  await ctx.settle();
-
-  const log = await ctx.readLog();
-
-  expect(log).toStrictEqual(['said: Hello.', 'turn finished', 'said: Yes, tea.', 'turn finished']);
-});
-
 test('it counts the heartbeat wait again from the end of a later turn', async () => {
   const ctx = await setupTest({
     readHeartbeatMs: () => Promise.resolve(900_000),

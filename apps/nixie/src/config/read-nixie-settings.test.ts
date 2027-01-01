@@ -227,6 +227,10 @@ test.each([
     'NIXIE_BACKUP_KEY_PASSWORD',
     { hint: 'it belongs to a backup job of an earlier release, and nixie must not hold it' },
   ],
+  [
+    'NIXIE_WAKE_AFTER',
+    { hint: expect.stringMatching(/^each thread now has a heartbeat of its own: set Heartbeat /u) },
+  ],
 ])('it lists %s as unknown without its value', (name, hint) => {
   expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({
     kind: 'read',
@@ -374,17 +378,6 @@ test.each([
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
     settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
-    unknownKeys: [],
-  });
-});
-
-test('it refuses the retired NIXIE_WAKE_AFTER with its hint, and warns of no unknown key for it', () => {
-  expect(readNixieSettings({ NIXIE_WAKE_AFTER: '15m' })).toStrictEqual({
-    kind: 'refused',
-    lines: [
-      'refused bad-setting: NIXIE_WAKE_AFTER has been replaced by a heartbeat on each thread: remove this setting, start nixie, then set Heartbeat under Options in the thread',
-    ],
-    settings: { NIXIE_OWNER_ZONE: 'UTC' },
     unknownKeys: [],
   });
 });
