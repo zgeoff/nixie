@@ -272,9 +272,11 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
       <Disclosure
         label="Destinations, resources and price"
         detail={
-          form.destinationsText !== '' || form.usesText !== '' || form.priceText !== ''
-            ? 'Included'
-            : 'Optional'
+          <span className={css({ whiteSpace: 'nowrap' })}>
+            {form.destinationsText !== '' || form.usesText !== '' || form.priceText !== ''
+              ? 'Included'
+              : 'Optional'}
+          </span>
         }
       >
         <div className={pageStyles.stack}>

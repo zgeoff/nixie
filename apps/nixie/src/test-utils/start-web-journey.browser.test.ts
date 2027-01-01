@@ -56,6 +56,12 @@ test('it tries one action from a draft on a phone without saving the rule', asyn
   const fits = await ctx.view.evaluate(`(() => {
     const element = document.querySelector('main dl[aria-label="Test result"]');
     const box = element.getBoundingClientRect();
+    const label = [...document.querySelectorAll('main summary span')].find(part =>
+      part.childElementCount === 0 && part.textContent === 'Optional'
+    );
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    if (range.getClientRects().length !== 1) return false;
     for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
       if (ancestor.scrollWidth > ancestor.clientWidth) return false;
     }
