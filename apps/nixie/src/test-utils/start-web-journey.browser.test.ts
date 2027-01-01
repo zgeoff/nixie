@@ -595,6 +595,35 @@ test('it keeps the reply in the thread the agent opens when you ask', async () =
   }).toStrictEqual({ answerInSource: false, openingInDestination: true });
 });
 
+test('it opens ready checks from the keyboard on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/health`);
+  await ctx.waitForSelector('main details summary');
+  await ctx.view.evaluate("document.querySelector('main details summary').focus()");
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector('main details[open] ul li');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const controls = [...document.querySelectorAll('main, main button, main summary, main li, main dd, main dt')].filter((node) => node.checkVisibility());
+    return controls.length > 0 && document.documentElement.scrollWidth <= innerWidth && controls.every((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    });
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it remembers what you tell it, and shows on the Memory page which words of yours it came from', async () => {
   const ctx = await setupTest({
     conversation: [
