@@ -130,6 +130,81 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
   expect(waiting).toInclude('next at');
 });
 
+test('it sets and clears a thread heartbeat from Options on a narrow phone', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({ blocks: [{ type: 'text', text: 'Set out two mugs.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('New thread');
+  await ctx.waitForText('New thread');
+  await ctx.send('Make a packing list for the picnic');
+  await ctx.waitForText('Set out two mugs.');
+
+  const threadID = await ctx.view.evaluate<string>(
+    'decodeURIComponent(location.pathname.split("/").at(-1))',
+  );
+
+  const reader = await ctx.openDevice();
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await ctx.openSummary('Options');
+
+  const label = 'Minutes between heartbeats';
+
+  await ctx.waitForText('Heartbeat');
+  await ctx.writeLabelled(label, '1.5');
+  await ctx.waitForText('Write a whole number of minutes');
+  await ctx.waitForPaint();
+
+  const aligned = await ctx.view.evaluate(`(() => {
+    const field = document.querySelector('details[open] input[aria-invalid=true]');
+    const save = field.form.querySelector('button[type=submit]');
+    const box = field.getBoundingClientRect();
+    const row = save.getBoundingClientRect();
+    return row.top < box.bottom && row.bottom > box.top;
+  })()`);
+
+  expect(aligned).toBe(true);
+
+  const fits = await ctx.view
+    .evaluate(`[...document.querySelectorAll('details[open] form :is(input,button)')].every(control => {
+    const box = control.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth;
+  })`);
+
+  expect(fits).toBe(true);
+
+  await ctx.writeLabelled(label, '15');
+  await ctx.view.press('Enter');
+  await ctx.waitForText('Saved.');
+
+  const set = await reader.act('conversation.read-thread', { threadID });
+
+  invariant(set.kind === 'done', 'the thread can be read after saving');
+
+  expect(set.value.thread.heartbeatMinutes).toBe(15);
+
+  await ctx.writeLabelled(label, '0');
+  await ctx.view.press('Backspace');
+  await ctx.view.press('Enter');
+  await ctx.waitForText('Saved.');
+
+  const cleared = await reader.act('conversation.read-thread', { threadID });
+
+  invariant(cleared.kind === 'done', 'the thread can be read after clearing');
+
+  expect(cleared.value.thread.heartbeatMinutes).toBeNull();
+});
+
 test('it switches message actions with one press in a short conversation', async () => {
   const ctx = await setupTest({
     conversation: [

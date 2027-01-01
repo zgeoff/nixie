@@ -1,0 +1,63 @@
+import { expect, mock, test } from 'bun:test';
+import { userEvent } from '@testing-library/user-event';
+import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { render } from '../../../system/test-utils/render.tsx';
+import { HeartbeatSetting } from './heartbeat-setting.tsx';
+
+function setupTest() {
+  return {
+    user: userEvent.setup(),
+    nixie: buildStubNixie({}).nixie,
+    writeHeartbeat: mock(() => Promise.resolve()),
+  };
+}
+
+test('it keeps the first confirmation but never repeats it for a later interval', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <HeartbeatSetting minutes={null} isCatchingUp={false} writeHeartbeat={ctx.writeHeartbeat} />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.type(rendered.getByRole('textbox'), '15{Enter}');
+  await rendered.findByText('Saved.');
+
+  rendered.rerender(
+    <HeartbeatSetting minutes={15} isCatchingUp={false} writeHeartbeat={ctx.writeHeartbeat} />,
+  );
+
+  expect(rendered.getByText('Saved.')).toBeVisible();
+
+  rendered.rerender(
+    <HeartbeatSetting minutes={45} isCatchingUp={false} writeHeartbeat={ctx.writeHeartbeat} />,
+  );
+
+  rendered.rerender(
+    <HeartbeatSetting minutes={15} isCatchingUp={false} writeHeartbeat={ctx.writeHeartbeat} />,
+  );
+
+  expect(rendered.getByRole('textbox')).toHaveValue('15');
+  expect(rendered.queryByText('Saved.')).toBeNull();
+});
+
+test('it clears a failed save once another device sets the heartbeat', async () => {
+  const ctx = setupTest();
+
+  ctx.writeHeartbeat.mockRejectedValueOnce(new Error('Connection closed'));
+
+  const rendered = render(
+    <HeartbeatSetting minutes={null} isCatchingUp={false} writeHeartbeat={ctx.writeHeartbeat} />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.type(rendered.getByRole('textbox'), '15{Enter}');
+  await rendered.findByRole('alert');
+
+  rendered.rerender(
+    <HeartbeatSetting minutes={45} isCatchingUp={false} writeHeartbeat={ctx.writeHeartbeat} />,
+  );
+
+  expect(rendered.getByRole('textbox')).toHaveValue('45');
+  expect(rendered.queryByRole('alert')).toBeNull();
+});

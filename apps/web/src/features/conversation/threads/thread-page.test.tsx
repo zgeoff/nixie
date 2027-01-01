@@ -2495,6 +2495,30 @@ test.each([
   ).toStrictEqual([{ threadID: 'orchard', minutes: row.minutes }]);
 });
 
+test('it shows an unset heartbeat as off and saves only after you edit it', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const form = within(ctx.rendered.getByRole('form', { name: 'Heartbeat' }));
+  const field = form.getByRole('textbox', { name: 'Minutes between heartbeats' });
+  const save = form.getByRole('button', { name: 'Save' });
+
+  expect(save).toBeDisabled();
+  expect(field).toHaveAttribute('placeholder', 'Off');
+
+  await ctx.user.type(field, '0');
+
+  expect(field).toHaveAccessibleDescription(/Write a whole number/u);
+  expect(save).toBeDisabled();
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, '15');
+
+  expect(save).toBeEnabled();
+});
+
 test('it keeps showing the heartbeat you saved while the thread does not load again', async () => {
   const ctx = setupTest();
 
@@ -2563,6 +2587,8 @@ test('it shows a later heartbeat in place of the one you saved while the thread 
   });
 
   await ctx.rendered.findByDisplayValue('45');
+
+  expect(ctx.rendered.queryByText('Saved.')).toBeNull();
 });
 
 test('it keeps what you wrote and says so when the heartbeat does not save', async () => {
