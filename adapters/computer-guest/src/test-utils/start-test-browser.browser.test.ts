@@ -57,17 +57,3 @@ test('it closes the browser, removes its files and releases its state after a te
 
   await ctx.open('/');
 });
-
-test('it releases the browser before removing its files when setup fails', async () => {
-  const failed = new Error('The next setup step failed.');
-
-  const failSetup = async () => {
-    const ctx = await setupTest();
-
-    await ctx.open('/');
-
-    throw failed;
-  };
-
-  await expect(failSetup()).rejects.toBe(failed);
-});

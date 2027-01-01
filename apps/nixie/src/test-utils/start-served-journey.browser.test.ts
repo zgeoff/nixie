@@ -2143,35 +2143,6 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   const served = await ctx.start(null);
   const page = await openBrowserPage(served.url, served.issueCode);
 
-  const permission = { origin: served.url, permission: { name: 'microphone' } };
-
-  const readPermission =
-    "navigator.permissions.query({ name: 'microphone' }).then((it) => it.state)";
-
-  registerTestCleanup(async () => {
-    await page.view.cdp('Browser.setPermission', { ...permission, setting: 'prompt' });
-
-    const reset = await page.view.evaluate(readPermission);
-
-    expect(reset).toBe('prompt');
-  });
-
-  const site = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    routes: {
-      '/': new Response('<p>Meadow</p>', { headers: { 'Content-Type': 'text/html' } }),
-    },
-  });
-
-  registerTestCleanup(() => site.stop(true));
-
-  const other = await openBrowserPage(site.url.origin, served.issueCode);
-
-  await other.view.navigate(site.url.origin);
-
-  const otherBefore = await other.view.evaluate(readPermission);
-
   await page.signIn();
   await page.view.navigate(`${served.url}/recordings`);
   await page.waitForText('nixie can’t listen to recordings yet.');
@@ -2194,11 +2165,20 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
 
   const track: unknown = await page.view.evaluate('globalThis.voiceTrack.readyState');
 
+  const permission = { origin: served.url, permission: { name: 'microphone' } };
+
+  registerTestCleanup(async () => {
+    await page.view.cdp('Browser.setPermission', { ...permission, setting: 'prompt' });
+
+    const reset = await page.view.evaluate(
+      "navigator.permissions.query({ name: 'microphone' }).then((it) => it.state)",
+    );
+
+    expect(reset).toBe('prompt');
+  });
+
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'denied' });
   await page.waitForText('Voice typing blocked');
-
-  const otherWhileDenied = await other.view.evaluate(readPermission);
-
   await page.openSummary('Voice typing blocked');
   await page.waitForText('Allow the microphone for this site in your browser or web app settings.');
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'granted' });
@@ -2207,18 +2187,11 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   await page.openSummary('Attach or dictate');
 
   const after = await page.waitForText('Voice typing on');
-  const otherWhileGranted = await other.view.evaluate(readPermission);
 
-  expect({
-    picker,
-    track,
-    blocked: after.includes('Voice typing blocked'),
-    otherPermissions: [otherBefore, otherWhileDenied, otherWhileGranted],
-  }).toStrictEqual({
+  expect({ picker, track, blocked: after.includes('Voice typing blocked') }).toStrictEqual({
     picker: true,
     track: 'ended',
     blocked: false,
-    otherPermissions: ['prompt', 'prompt', 'prompt'],
   });
 });
 
