@@ -489,6 +489,51 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
   });
 });
 
+test('it keeps the signed-in identity and uses the sign-in rule after reopening the store', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.start(0);
+  const laptop = await first.enrol('Laptop');
+  const signedIn = await first.client(laptop.token).session.current({});
+
+  await first.stop();
+
+  const second = await ctx.start(first.port);
+
+  const client = second.client(laptop.token);
+
+  const reopened = await client.session.current({});
+
+  const signInRule = await client.act('rules.test', {
+    draft: { body: { name: 'Unused limit', ruling: 'deny', effects: ['nothing.matches'] } },
+    action: {
+      operation: 'devices.enrol',
+      askedBy: 'sign-in',
+      input: {},
+      impact: { changesData: true, undoable: false, widensAccess: false, destinations: [] },
+    },
+  });
+
+  const desk = await second.enrol('Desk');
+  const enrolled = await second.client(desk.token).session.current({});
+
+  expect(reopened).toStrictEqual({
+    ...signedIn,
+    sessionID: laptop.sessionID,
+    sessionKind: 'app',
+    deviceName: 'Laptop',
+    lock: { ...signedIn.lock, nowMs: expect.any(Number) },
+  });
+
+  expect(signInRule).toMatchObject({ kind: 'done', value: { current: { kind: 'allow' } } });
+
+  expect(enrolled).toStrictEqual({
+    ...reopened,
+    sessionID: desk.sessionID,
+    deviceName: 'Desk',
+    lock: { ...reopened.lock, nowMs: expect.any(Number) },
+  });
+});
+
 test('it lets a signed-in device approve a held action after nixie restarts on the same port', async () => {
   const ctx = await setupTest();
 

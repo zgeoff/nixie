@@ -287,6 +287,61 @@ test('it still shows where a forgotten opening message was after its projection 
   expect(pickDoneValue(after)).toStrictEqual(pickDoneValue(before));
 });
 
+test('it keeps mixed thread history and erases only the selected inbox message after replay', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const post = await ctx.owner.act('conversation.post', { text: 'Use the small crate.' });
+
+  const sent = await ctx.owner.act('conversation.send', {
+    threadID,
+    membershipVersion: 1,
+    message: 'Leave it on the bench.',
+  });
+
+  const postedID = pickDoneValue(post).messageID;
+  const sentID = pickDoneValue(sent).messageID;
+
+  const sibling = await ctx.open('Check the spare wheels.');
+
+  const other = { threadID: schemas.threadIDInput.parse(sibling.threadID) };
+
+  const before = await ctx.owner.act('conversation.read-thread', { threadID });
+  const otherBefore = await ctx.owner.act('conversation.read-thread', other);
+  const listed = await ctx.owner.act('conversation.list', {});
+  const forgotten = await ctx.owner.act('conversation.forget', { messageID: postedID });
+  const restarted = await ctx.restartRebuilt();
+
+  const owner = restarted.capability();
+
+  const rebuilt = await owner.act('conversation.read-thread', { threadID });
+  const otherRebuilt = await owner.act('conversation.read-thread', other);
+  const listedRebuilt = await owner.act('conversation.list', {});
+
+  expect(
+    pickDoneValue(before).messages.map((message) => [message.messageID, message.text]),
+  ).toStrictEqual([
+    [postedID, 'Use the small crate.'],
+    [sentID, 'Leave it on the bench.'],
+  ]);
+
+  expect({
+    forgotten: pickDoneValue(forgotten),
+    history: pickDoneValue(rebuilt).messages.map((message) => [message.messageID, message.text]),
+    sibling: pickDoneValue(otherRebuilt),
+    listed: pickDoneValue(listedRebuilt),
+  }).toStrictEqual({
+    forgotten: { kind: 'forgotten' },
+    history: [
+      [postedID, null],
+      [sentID, 'Leave it on the bench.'],
+    ],
+    sibling: pickDoneValue(otherBefore),
+    listed: pickDoneValue(listed),
+  });
+});
+
 test('it names peer posts delivered to the request inbox after the request began', async () => {
   const ctx = await setupTest();
   const opened = await ctx.open('Pot up the rosemary.');

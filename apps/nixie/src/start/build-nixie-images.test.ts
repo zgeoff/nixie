@@ -1,17 +1,20 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import type { JsonObject } from '@heynixie/kernel';
 import { screenMessage } from '@heynixie/screen-page';
 import type { ScreenMessage } from '@heynixie/screen-page';
-import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { openInlineStore, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
+import type { HeldHost } from '../loop/test-utils/make-stop-host.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
@@ -34,29 +37,35 @@ async function setupTest() {
   const files = await writeInstalledStore(folder);
 
   const scripted = buildScriptedProvider();
+  const clock = buildJourneyClock(Date.parse('2030-11-04T10:00:00Z'));
 
-  const started = await startTestNixie({
-    config: { ...files, homeZone: 'UTC' },
-    deps: {
-      clock: buildJourneyClock(Date.parse('2030-11-04T10:00:00Z')),
-      ids: systemIDs,
-      log: throwHookFailure,
-      model: { ...buildScriptedModels(), harness: () => scripted.provider },
-      code: { runtime: createFakeCodeRuntime(runFakeLines).runtime, image: 'code-test' },
-    },
-    network: buildStandInNetwork(
-      openPublicNetwork({ localOrigins: [], hostAddresses: [], deniedRanges: [] }),
-      apis.standIns,
-    ),
-  });
+  const start = async () => {
+    const started = await startTestNixie({
+      config: { ...files, homeZone: 'UTC' },
+      deps: {
+        clock,
+        ids: systemIDs,
+        log: throwHookFailure,
+        model: { ...buildScriptedModels(), harness: () => scripted.provider },
+        code: { runtime: createFakeCodeRuntime(runFakeLines).runtime, image: 'code-test' },
+      },
+      network: buildStandInNetwork(
+        openPublicNetwork({ localOrigins: [], hostAddresses: [], deniedRanges: [] }),
+        apis.standIns,
+      ),
+    });
 
-  invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
+    invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
-  const nixie = started.nixie;
+    return started.nixie;
+  };
 
-  stack.defer(async () => {
-    await nixie.stop({ graceMs: 0 });
-  });
+  let nixie = await start();
+
+  const held: HeldHost = { nixie };
+  const stop = makeStopHost(held);
+
+  stack.defer(stop);
 
   const act = async (operation: string, input: unknown) => {
     const result = await nixie.you.actByName(operation, input);
@@ -88,6 +97,11 @@ async function setupTest() {
     invariant(viewed.kind === 'done', 'the browser has a screen');
 
     const screenID = z.object({ screenID: z.string() }).parse(viewed.value).screenID;
+
+    return { sessionID, screenID, ...openView(screenID, sessionID) };
+  };
+
+  const openView = (screenID: string, sessionID: string) => {
     const received: ScreenMessage[] = [];
 
     const handlers = nixie.screens.view.open(
@@ -106,11 +120,22 @@ async function setupTest() {
       },
     );
 
-    onTestFinished(() => {
+    stack.defer(() => {
       handlers.closed();
     });
 
-    return { sessionID, screenID, received };
+    return {
+      received,
+      waitForPath: () =>
+        waitFor(() => {
+          const scene = received.findLast((message) => message.kind === 'scene')?.scene;
+          const path = scene?.layout?.regions[0]?.page?.path;
+
+          invariant(path !== undefined, 'the page is there');
+
+          return path;
+        }),
+    };
   };
 
   return {
@@ -118,7 +143,23 @@ async function setupTest() {
     act,
 
     // Gives the whole result, for an operation that refuses.
-    actByName: nixie.you.actByName,
+    actByName: (operation: string, input: unknown) => nixie.you.actByName(operation, input),
+
+    rebuild: async () => {
+      await stop();
+
+      const store = await openInlineStore(files.dataPath, { log: throwHookFailure });
+
+      try {
+        await seedStaleProjections(store);
+      } finally {
+        await store.close();
+      }
+
+      nixie = await start();
+
+      held.nixie = nixie;
+    },
 
     // Signs a browser in and holds its screen open. Gives the screen's ID and each message it got.
     openScreen,
@@ -154,15 +195,8 @@ async function setupTest() {
       });
 
       return {
-        waitForPath: (): Promise<string> =>
-          waitFor(() => {
-            const scene = screen.received.findLast((message) => message.kind === 'scene')?.scene;
-            const path = scene?.layout?.regions[0]?.page?.path;
-
-            invariant(path !== undefined, 'the page is there');
-
-            return path;
-          }),
+        waitForPath: screen.waitForPath,
+        reopen: () => openView(screen.screenID, screen.sessionID).waitForPath(),
 
         // Has the page send one event that wakes the assistant, and gives what the model reads of it.
         tap: async (): Promise<string> => {
@@ -258,6 +292,7 @@ async function setupTest() {
       });
 
       return {
+        bytes,
         fileID: file,
         shortID: shown?.[0] ?? '',
         messageID: z.object({ messageID: z.string() }).parse(posted).messageID,
@@ -587,23 +622,48 @@ test("it keeps a widget's copy of an imported picture with the message that brou
   expect(published.kind).toBe('done');
 });
 
-test("it keeps a widget's copy of a photo that you sent with the message that you forget", async () => {
+test('it serves the published copy of a photo after its message is forgotten and replayed', async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhoto();
 
   const written = await ctx.act('screens.write-widget', {
     name: 'Fence',
     manifest: { images: [photo.fileID] },
-    put: [{ path: 'index.html', text: '<p>Fence</p>' }],
+    put: [{ path: 'index.html', text: `<img src="pictures/${photo.fileID}">` }],
   });
 
   await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: photo.messageID } });
 
   const widgetID = z.object({ widgetID: z.string() }).parse(written).widgetID;
 
-  const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
+  const shown = await ctx.showWidget();
 
-  expect(published.kind).toBe('done');
+  await ctx.rebuild();
+
+  const path = await shown.reopen();
+
+  const [ticket] = path.split('/');
+  const picturePath = `pictures/${photo.fileID}`;
+
+  const messages = await ctx.act('conversation.read', {});
+  const widgets = await ctx.act('screens.list-widgets', {});
+  const page = await ctx.readFrame(path);
+  const picture = await ctx.readFrame(`${ticket}/${picturePath}`);
+
+  expect(messages).toContainEqual({
+    state: 'forgotten',
+    messageID: photo.messageID,
+    atMs: expect.any(Number),
+    author: { kind: 'actor', actorID: expect.any(String) },
+  });
+
+  expect(widgets).toMatchObject([{ widgetID, publishedRevision: 1 }]);
+  expect(page?.body).toContain(`<img src="${picturePath}">`);
+
+  expect(picture).toStrictEqual({
+    mediaType: 'image/png',
+    body: photo.bytes,
+  });
 });
 
 test('it keeps a photo that you sent on a screen with the message that you forget', async () => {
