@@ -4,15 +4,21 @@ import type { ReactNode } from 'react';
 import type { ReadAct, WebModule } from '../../system/modules/types.ts';
 import { CallBar } from './call-bar.tsx';
 import { CallCover } from './call-cover.tsx';
-import { CallsPage } from './calls-page.tsx';
+import { CallSettingsPage, CallsPage } from './calls-page.tsx';
 import { readCallsSearch } from './read-calls-search.ts';
 
 // The Calls page, and the call of this tab above every other page and on the lock's cover.
 export const callsModule: WebModule<'calls'> = {
   name: 'calls',
   nav: [{ label: 'Calls', to: '/calls' }],
+  settings: { label: 'Call settings', to: '/call-settings' },
   needs: ['calls.read'],
   routes: (root: AnyRoute) => [
+    createRoute({
+      getParentRoute: () => root,
+      path: '/call-settings',
+      component: CallSettingsPage,
+    }),
     createRoute({
       getParentRoute: () => root,
       path: '/calls',

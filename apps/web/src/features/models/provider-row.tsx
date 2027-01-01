@@ -20,7 +20,7 @@ export function ProviderRow(props: ProviderRowProps): ReactNode {
     <li aria-label={provider.name} className={pageStyles.row}>
       <div className={pageStyles.rowHeader}>
         <div className={css({ flex: '1 1 10rem' })}>
-          <h3
+          <h2
             className={css({
               textStyle: 'panelTitle',
               display: 'flex',
@@ -50,7 +50,7 @@ export function ProviderRow(props: ProviderRowProps): ReactNode {
               data-state={provider.state}
             />
             {provider.name}
-          </h3>
+          </h2>
           <span className={pageStyles.muted}>{formatProviderState(provider)}</span>
         </div>
         <div

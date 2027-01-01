@@ -3,13 +3,13 @@ import { ORPCError } from '@orpc/client';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
-import { render } from '../../system/test-utils/render.tsx';
-import { ModelsPage } from './models-page.tsx';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
+import { modelsModule } from './models-module.ts';
 import { buildMockModel } from './test-utils/build-mock-model.ts';
 import { buildMockProvider } from './test-utils/build-mock-provider.ts';
 import type { ModelsRead } from './types.ts';
 
-function setupTest(read: Partial<ModelsRead>) {
+function setupTest(path: string, read: Partial<ModelsRead>) {
   const models = {
     providers: [buildMockProvider()],
     conversation: { choice: null, waiting: null },
@@ -37,7 +37,7 @@ function setupTest(read: Partial<ModelsRead>) {
     stub,
     models,
     user: userEvent.setup(),
-    page: render(<ModelsPage />, { nixie: stub.nixie }),
+    page: renderLivePages({ module: modelsModule, path, stub }),
     readPresses: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -49,8 +49,27 @@ function setupTest(read: Partial<ModelsRead>) {
   };
 }
 
+test('it takes you from model choices to first-time setup and back', async () => {
+  const ctx = setupTest('/models', {});
+
+  const setup = await ctx.page.findByRole('link', { name: 'connect a provider' });
+
+  expect(ctx.page.queryByRole('button', { name: 'Connect' })).toBeNull();
+
+  await ctx.user.click(setup);
+  await ctx.page.findByRole('button', { name: 'Connect' });
+
+  expect(ctx.page.router.state.location.pathname).toBe('/model-providers');
+  expect(ctx.page.queryByRole('form', { name: 'Conversation' })).toBeNull();
+
+  await ctx.user.click(ctx.page.getByRole('link', { name: 'Back to models' }));
+  await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  expect(ctx.page.router.state.location.pathname).toBe('/models');
+});
+
 test('it sends the pasted key with its last day, then takes the key off the page', async () => {
-  const ctx = setupTest({});
+  const ctx = setupTest('/model-providers', {});
 
   const connect = await ctx.page.findByRole('button', { name: 'Connect' });
 
@@ -72,7 +91,7 @@ test('it sends the pasted key with its last day, then takes the key off the page
 });
 
 test('it sends a key again under its ID after no answer, and another key under a new one', async () => {
-  const ctx = setupTest({});
+  const ctx = setupTest('/model-providers', {});
   const gate = ctx.stub.hold('models.connect');
 
   const connect = await ctx.page.findByRole('button', { name: 'Connect' });
@@ -113,7 +132,7 @@ test('it sends a key again under its ID after no answer, and another key under a
 });
 
 test('it saves no key, and keeps what you pasted, when you close the passkey sheet', async () => {
-  const ctx = setupTest({});
+  const ctx = setupTest('/model-providers', {});
 
   ctx.stub.updateResult('models.connect', { kind: 'needs-tap', level: 'recent', hasPasskey: true });
 
@@ -133,7 +152,9 @@ test('it saves no key, and keeps what you pasted, when you close the passkey she
 });
 
 test('it warns before it saves a key for a place on plain http', async () => {
-  const ctx = setupTest({ providers: [buildMockProvider({ isPlainHTTP: true })] });
+  const ctx = setupTest('/model-providers', {
+    providers: [buildMockProvider({ isPlainHTTP: true })],
+  });
 
   const connect = await ctx.page.findByRole('button', { name: 'Connect' });
 
@@ -145,7 +166,7 @@ test('it warns before it saves a key for a place on plain http', async () => {
 });
 
 test('it shows the address and the code of a sign-in once nixie has them', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/model-providers', {
     providers: [
       buildMockProvider({
         connect: 'code',
@@ -172,7 +193,9 @@ test('it shows the address and the code of a sign-in once nixie has them', async
 });
 
 test('it starts a sign-in with no key when you press Connect', async () => {
-  const ctx = setupTest({ providers: [buildMockProvider({ connect: 'code', asks: null })] });
+  const ctx = setupTest('/model-providers', {
+    providers: [buildMockProvider({ connect: 'code', asks: null })],
+  });
 
   const connect = await ctx.page.findByRole('button', { name: 'Connect' });
 
@@ -184,7 +207,7 @@ test('it starts a sign-in with no key when you press Connect', async () => {
 });
 
 test('it says why a sign-in failed, and offers to connect again', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/model-providers', {
     providers: [
       buildMockProvider({
         connect: 'code',
@@ -203,7 +226,7 @@ test('it says why a sign-in failed, and offers to connect again', async () => {
 });
 
 test('it says to end the key at the provider after you disconnect it', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/model-providers', {
     providers: [buildMockProvider({ state: 'connected', fingerprint: '3f9a11c2' })],
   });
 
@@ -223,7 +246,7 @@ test('it says to end the key at the provider after you disconnect it', async () 
 });
 
 test('it chooses the model you pick for the conversation, at its usual effort', async () => {
-  const ctx = setupTest({});
+  const ctx = setupTest('/models', {});
 
   const section = await ctx.page.findByRole('form', { name: 'Conversation' });
 
@@ -241,7 +264,7 @@ test('it chooses the model you pick for the conversation, at its usual effort', 
 });
 
 test('it promises no summary when you pick a model at another provider', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/models', {
     providers: [
       buildMockProvider({ state: 'connected' }),
       buildMockProvider({
@@ -272,7 +295,7 @@ test('it promises no summary when you pick a model at another provider', async (
 });
 
 test('it shows why the conversation waits', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/models', {
     conversation: {
       choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
       waiting: 'The orchard isn’t connected.',
@@ -285,7 +308,7 @@ test('it shows why the conversation waits', async () => {
 });
 
 test('it keeps the cache for an hour, and pins the one provider behind the model', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/models', {
     providers: [
       buildMockProvider({ state: 'connected', models: [buildMockModel({ canPinUpstream: true })] }),
     ],
@@ -321,7 +344,7 @@ test('it keeps the cache for an hour, and pins the one provider behind the model
 });
 
 test('it sets a window alone, and takes none that the model can’t hold', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/models', {
     providers: [buildMockProvider({ state: 'connected' })],
     conversation: {
       choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
@@ -356,7 +379,7 @@ test('it sets a window alone, and takes none that the model can’t hold', async
 });
 
 test('it saves a model that agents can choose', async () => {
-  const ctx = setupTest({});
+  const ctx = setupTest('/models', {});
 
   const add = await ctx.page.findByRole('button', { name: 'Add a model for agents' });
 
@@ -386,7 +409,7 @@ test('it saves a model that agents can choose', async () => {
 });
 
 test('it saves over no model for agents that has the name already', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/models', {
     agentModels: {
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
@@ -413,7 +436,7 @@ test('it saves over no model for agents that has the name already', async () => 
 });
 
 test('it changes what a model for agents is for, and keeps the rest', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/models', {
     agentModels: {
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
@@ -450,7 +473,7 @@ test('it changes what a model for agents is for, and keeps the rest', async () =
 });
 
 test('it says that a thread using the model waits before you remove it', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/models', {
     agentModels: {
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
@@ -476,7 +499,7 @@ test('it says that a thread using the model waits before you remove it', async (
 });
 
 test('it adds a model that the list lacks, with the usual effort first', async () => {
-  const ctx = setupTest({});
+  const ctx = setupTest('/model-providers', {});
 
   const add = await ctx.page.findByText('Add a model');
 
@@ -510,7 +533,7 @@ test('it adds a model that the list lacks, with the usual effort first', async (
 });
 
 test('it adds a price for long prompts and the pictures of a model that can’t load tools', async () => {
-  const ctx = setupTest({});
+  const ctx = setupTest('/model-providers', {});
 
   const add = await ctx.page.findByText('Add a model');
 
@@ -552,7 +575,7 @@ test('it adds a price for long prompts and the pictures of a model that can’t 
 });
 
 test('it adds no model that the list has already', async () => {
-  const ctx = setupTest({});
+  const ctx = setupTest('/model-providers', {});
 
   const add = await ctx.page.findByText('Add a model');
 
@@ -572,7 +595,7 @@ test('it adds no model that the list has already', async () => {
 });
 
 test('it removes only a model that you typed in', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/model-providers', {
     providers: [
       buildMockProvider({
         models: [buildMockModel(), buildMockModel({ id: 'fig-3', name: 'Fig 3', isYours: true })],
@@ -590,7 +613,7 @@ test('it removes only a model that you typed in', async () => {
 });
 
 test('it saves nothing when you press Cancel or Keep', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/model-providers', {
     providers: [buildMockProvider({ state: 'connected', fingerprint: '3f9a11c2' })],
     agentModels: {
       careful: {
@@ -612,6 +635,8 @@ test('it saves nothing when you press Cancel or Keep', async () => {
   const added = within(ctx.page.getByRole('form', { name: 'Add a model to The orchard' }));
 
   await ctx.user.click(added.getByRole('button', { name: 'Cancel' }));
+  await ctx.user.click(ctx.page.getByRole('link', { name: 'Back to models' }));
+  await ctx.page.findByRole('heading', { name: 'Models' });
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Add a model for agents' }));
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Change careful' }));
@@ -623,7 +648,7 @@ test('it saves nothing when you press Cancel or Keep', async () => {
 });
 
 test('it loads the models again when you press the button after a failed read', async () => {
-  const ctx = setupTest({});
+  const ctx = setupTest('/model-providers', {});
 
   ctx.stub.hold('models.read').reject(new ORPCError('UNAUTHORIZED'));
 
@@ -643,7 +668,7 @@ test.each([
   { button: 'Always keep them', forHours: 'always', copies: { isOn: false, untilMs: null } },
   { button: 'Stop', forHours: null, copies: { isOn: true, untilMs: 1_800_000_900_000 } },
 ])('it changes the copies of requests when you press $button', async (row) => {
-  const ctx = setupTest({ copies: row.copies });
+  const ctx = setupTest('/models', { copies: row.copies });
 
   const button = await ctx.page.findByRole('button', { name: row.button });
 
@@ -658,7 +683,7 @@ test.each([
   { button: 'Stop and delete the copies', copies: { isOn: true, untilMs: null } },
   { button: 'Delete the copies', copies: { isOn: false, untilMs: null } },
 ])('it deletes the copies of requests once you confirm $button', async (row) => {
-  const ctx = setupTest({ copies: row.copies });
+  const ctx = setupTest('/models', { copies: row.copies });
 
   const open = await ctx.page.findByRole('button', { name: row.button });
 
@@ -676,7 +701,7 @@ test.each([
 });
 
 test('it deletes no copies when you press Keep', async () => {
-  const ctx = setupTest({ copies: { isOn: true, untilMs: null } });
+  const ctx = setupTest('/models', { copies: { isOn: true, untilMs: null } });
 
   const open = await ctx.page.findByRole('button', { name: 'Stop and delete the copies' });
 
@@ -688,7 +713,7 @@ test('it deletes no copies when you press Keep', async () => {
 });
 
 test('it offers no copies where the deployment keeps none', async () => {
-  const ctx = setupTest({ copies: null });
+  const ctx = setupTest('/models', { copies: null });
 
   await ctx.page.findByRole('form', { name: 'Conversation' });
 
@@ -696,7 +721,7 @@ test('it offers no copies where the deployment keeps none', async () => {
 });
 
 test('it offers no form for a model at a provider that this release lacks', async () => {
-  const ctx = setupTest({
+  const ctx = setupTest('/model-providers', {
     providers: [buildMockProvider({ connect: 'none', asks: null, models: [] })],
   });
 

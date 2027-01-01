@@ -16,7 +16,7 @@ export function ChosenModels(props: ChosenModelsProps): ReactNode {
   return (
     <section aria-labelledby="models-chosen" className={pageStyles.stack}>
       <h2 className={pageStyles.subheading} id="models-chosen">
-        What runs on them
+        Default models
       </h2>
       <p className={pageStyles.muted}>A new choice counts from the next turn.</p>
       <div

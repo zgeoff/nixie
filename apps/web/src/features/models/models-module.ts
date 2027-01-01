@@ -9,9 +9,11 @@ import { ThreadModelPicker } from './thread-model-picker.tsx';
 export const modelsModule: WebModule<'models'> = {
   name: 'models',
   nav: [{ label: 'Models', to: '/models' }],
+  settings: { label: 'Model providers', to: '/model-providers' },
   needs: ['models.read'],
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/models', component: ModelsPage }),
+    createRoute({ getParentRoute: () => root, path: '/model-providers', component: ModelsPage }),
   ],
   watches: [
     {

@@ -1,8 +1,9 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -10,7 +11,6 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ImageDialog } from './image-dialog.tsx';
 import { ImageTile } from './image-tile.tsx';
-import { ImagesSettingsPart } from './images-settings-part.tsx';
 import { OlderImages } from './older-images.tsx';
 import type { ImagesSearch } from './types.ts';
 
@@ -44,6 +44,7 @@ const grid = css({
 // The pinned images, the newest first, or every image.
 export function ImagesPage(props: ImagesPageProps): ReactNode {
   const nixie = useNixieClient();
+  const settings = useQuery(buildOperationQuery(nixie, 'images.read-settings', {}));
   const isAll = props.search.all === true;
   const openID = props.search.image;
   const closed: ImagesSearch = isAll ? { all: true } : {};
@@ -75,19 +76,30 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
     <main className={page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Images</h1>
-        <label className={pageStyles.check}>
-          <TickBox
-            label="Show all"
-            isTicked={isAll}
-            onTick={(checked) => {
-              const next: ImagesSearch = checked ? { all: true } : {};
+        <div className={pageStyles.actions}>
+          <label className={pageStyles.check}>
+            <TickBox
+              label="Show all"
+              isTicked={isAll}
+              onTick={(checked) => {
+                const next: ImagesSearch = checked ? { all: true } : {};
 
-              props.onSearch(next);
-            }}
-          />
-          Show all
-        </label>
+                props.onSearch(next);
+              }}
+            />
+            Show all
+          </label>
+          <Link to="/drawing-settings" className={pageStyles.link}>
+            Drawing settings
+          </Link>
+        </div>
       </div>
+      {settings.data !== undefined &&
+      !settings.data.providers.some((provider) => provider.isConnected) ? (
+        <p className={pageStyles.muted}>
+          Connect a provider in Drawing settings to draw new images.
+        </p>
+      ) : null}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the images…</p> : null}
       {isListFailed ? (
         <p role="alert">
@@ -123,7 +135,7 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
           onLoad={loadOlder}
         />
       ) : null}
-      <ImagesSettingsPart />
+
       {openID === undefined ? null : (
         <ImageDialog
           imageID={openID}

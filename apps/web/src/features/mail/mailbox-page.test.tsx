@@ -1,10 +1,15 @@
 import { expect, test } from 'bun:test';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { mailModule } from './mail-module.ts';
-import { MailboxPage } from './mailbox-page.tsx';
 import { buildMockListedMail } from './test-utils/build-mock-listed-mail.ts';
 
 function setupTest() {
@@ -31,11 +36,23 @@ function setupTest() {
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
         .map((call) => [call.operation, call.input]),
-    renderPage: () => render(<MailboxPage />, { nixie: stub.nixie, modules: [mailModule] }),
+    renderPage: (path = '/mailbox') => {
+      const root = createRootRoute();
+
+      const router = createRouter({
+        history: createMemoryHistory({ initialEntries: [path] }),
+        routeTree: root.addChildren([...(mailModule.routes?.(root) ?? [])]),
+      });
+
+      return render(<RouterProvider router={router} />, {
+        nixie: stub.nixie,
+        modules: [mailModule],
+      });
+    },
   };
 }
 
-test('it shows the mailbox with its token, and each mail that arrived with its sender and subject', async () => {
+test('it separates the mailbox credentials from the mail and links to the settings', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('mail.list', {
@@ -59,7 +76,7 @@ test('it shows the mailbox with its token, and each mail that arrived with its s
     hasSender: page.includes('shop@seeds.example'),
     rows: rendered.getAllByRole('listitem').map((row) => row.getAttribute('aria-label')),
   }).toStrictEqual({
-    hasToken: true,
+    hasToken: false,
     hasSender: true,
     rows: [
       'Mail: Seeds',
@@ -67,6 +84,14 @@ test('it shows the mailbox with its token, and each mail that arrived with its s
       "Mail: The record of this mail is damaged, so nixie can't show it.",
     ],
   });
+
+  expect(rendered.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+
+  await ctx.user.click(rendered.getByRole('link', { name: 'Mailbox settings' }));
+  await rendered.findByRole('button', { name: 'Disconnect' });
+
+  expect(rendered.getByRole('main')).toHaveTextContent('token 4f2a');
+  expect(rendered.queryByRole('listitem')).toBeNull();
 });
 
 test('it shows the mail that went out on a press, and says what became of each', async () => {
@@ -114,7 +139,7 @@ test('it says that the mailbox did not load, and loads it on a press', async () 
     reason: 'the disk is full',
   });
 
-  const rendered = ctx.renderPage();
+  const rendered = ctx.renderPage('/mailbox-settings');
 
   const again = await rendered.findByRole('button', { name: 'Load the mailbox again' });
 
@@ -154,7 +179,7 @@ test('it connects a mailbox with the words you pasted trimmed, then shows the ma
 
   ctx.updateValue('mail.read-mailbox', null);
 
-  const rendered = ctx.renderPage();
+  const rendered = ctx.renderPage('/mailbox-settings');
 
   const found = await rendered.findByRole('form', { name: 'Connect a mailbox' });
 
@@ -194,7 +219,7 @@ test('it says why nixie did not connect a mailbox, and keeps what you wrote', as
     sentence: 'shed@mail.example is connected. Disconnect it first, then connect another mailbox.',
   });
 
-  const rendered = ctx.renderPage();
+  const rendered = ctx.renderPage('/mailbox-settings');
 
   const found = await rendered.findByRole('form', { name: 'Connect a mailbox' });
 
@@ -217,7 +242,7 @@ test('it disconnects the mailbox on a second press, and keeps the mail', async (
 
   ctx.updateValue('mail.list', { mails: [buildMockListedMail()], next: null });
 
-  const rendered = ctx.renderPage();
+  const rendered = ctx.renderPage('/mailbox-settings');
 
   const disconnect = await rendered.findByRole('button', { name: 'Disconnect' });
 
@@ -229,6 +254,11 @@ test('it disconnects the mailbox on a second press, and keeps the mail', async (
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Disconnect it' }));
   await rendered.findByRole('form', { name: 'Connect a mailbox' });
+  await ctx.user.click(rendered.getByRole('link', { name: 'Mailbox' }));
+  await rendered.findByRole('listitem');
+  await rendered.findByText('No mailbox connected. Open Mailbox settings to connect one.');
+
+  expect(rendered.queryByRole('form')).toBeNull();
 
   expect({
     before,
@@ -239,7 +269,7 @@ test('it disconnects the mailbox on a second press, and keeps the mail', async (
 
 test('it keeps the mailbox when you press Keep', async () => {
   const ctx = setupTest();
-  const rendered = ctx.renderPage();
+  const rendered = ctx.renderPage('/mailbox-settings');
 
   const disconnect = await rendered.findByRole('button', { name: 'Disconnect' });
 
@@ -361,7 +391,7 @@ test('it keeps the address you typed when it can no longer read the mailbox', as
 
   ctx.updateValue('mail.read-mailbox', null);
 
-  const rendered = ctx.renderPage();
+  const rendered = ctx.renderPage('/mailbox-settings');
 
   const address = await rendered.findByLabelText('Address');
 

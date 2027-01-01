@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -10,21 +11,50 @@ import { CodingSessions } from './coding-sessions.tsx';
 import { ConnectForm } from './connect-form.tsx';
 import type { ConnectedService } from './types.ts';
 
-// The coding service: whether it is connected and takes its key, and the form that connects it.
 export function CodingPage(): ReactNode {
+  return (
+    <main className={pageStyles.page}>
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Coding</h1>
+        <Link className={pageStyles.link} to="/coding-service">
+          Coding service
+        </Link>
+      </div>
+      <ServiceDetails canEdit={false} />
+      <CodingSessions />
+    </main>
+  );
+}
+
+export function CodingServicePage(): ReactNode {
+  return (
+    <main className={pageStyles.page}>
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Coding service</h1>
+        <Link className={pageStyles.link} to="/coding">
+          Coding
+        </Link>
+      </div>
+      <p className={pageStyles.muted}>
+        The assistant can start coding sessions in this service and follow them. They run outside
+        nixie.
+      </p>
+      <ServiceDetails canEdit />
+    </main>
+  );
+}
+
+interface ServiceDetailsProps {
+  readonly canEdit: boolean;
+}
+
+function ServiceDetails(props: ServiceDetailsProps): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'coding.read-service', {}));
   const service = read.data?.service ?? null;
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Coding</h1>
-      <p className={pageStyles.muted}>
-        The assistant can start coding sessions in this service and follow them. They run outside
-        nixie.
-      </p>
-      <CodingSessions />
-      <h2 className={pageStyles.subheading}>Coding service</h2>
+    <>
       {read.isPending ? <p className={pageStyles.muted}>Loading the coding service…</p> : null}
       {read.isError ? (
         <CodingLoadFailure
@@ -36,20 +66,30 @@ export function CodingPage(): ReactNode {
         />
       ) : null}
       {read.isSuccess && service === null ? <p>No coding service is connected.</p> : null}
-      {service === null ? null : <ServiceState service={service} />}
-      {read.data === undefined ? null : (
+      {service === null ? null : <ServiceState service={service} canEdit={props.canEdit} />}
+      {!props.canEdit || read.data === undefined ? null : (
         <ConnectForm key={service?.url ?? 'none'} service={service} />
       )}
-    </main>
+    </>
   );
 }
 
-interface ServiceStateProps {
+interface ServiceStateProps extends ServiceDetailsProps {
   readonly service: ConnectedService;
 }
 
 function ServiceState(props: ServiceStateProps): ReactNode {
   const service = props.service;
+
+  if (!props.canEdit) {
+    return service.keyRefused === null ? (
+      <p className={pageStyles.muted}>Connected to {service.url}.</p>
+    ) : (
+      <p role="alert">
+        The coding service refused its key. Update it in Coding service to resume sending messages.
+      </p>
+    );
+  }
 
   return (
     <section className={pageStyles.stack} aria-label="The connected service">

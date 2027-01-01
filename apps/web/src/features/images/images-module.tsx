@@ -3,6 +3,7 @@ import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { WebModule } from '../../system/modules/types.ts';
 import { IMAGE_SUBJECT_TYPE } from './constants.ts';
+import { DrawingSettingsPage } from './drawing-settings-page.tsx';
 import { ImagesPage } from './images-page.tsx';
 import { nameImageSubject } from './name-image-subject.ts';
 import { readImagesSearch } from './read-images-search.ts';
@@ -13,6 +14,7 @@ import type { ImagesSearch } from './types.ts';
 export const imagesModule: WebModule<'images'> = {
   name: 'images',
   nav: [{ label: 'Images', to: '/images' }],
+  settings: { label: 'Drawing settings', to: '/drawing-settings' },
   needs: ['images.list', 'images.read'],
   routes: (root: AnyRoute) => [
     createRoute({
@@ -20,6 +22,11 @@ export const imagesModule: WebModule<'images'> = {
       path: '/images',
       validateSearch: readImagesSearch,
       component: ImagesRoute,
+    }),
+    createRoute({
+      getParentRoute: () => root,
+      path: '/drawing-settings',
+      component: DrawingSettingsPage,
     }),
   ],
   watches: [
