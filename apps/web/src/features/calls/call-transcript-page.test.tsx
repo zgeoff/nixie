@@ -16,6 +16,7 @@ import { render } from '../../system/test-utils/render.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { CallWords } from './call-words.tsx';
 import { callsModule } from './calls-module.tsx';
+import { CALL_LINE_KEY } from './constants.ts';
 import { buildMockCallsRead } from './test-utils/build-mock-calls-read.ts';
 
 function setupTest() {
@@ -296,10 +297,15 @@ test('it hides the preview when a line has been forgotten since the transcript o
 
   ctx.stub.updateValue('threads.read', { entries: [line], next: null });
 
-  const rendered = render(
-    <CallWords agentName="Sage" threadID="calls/market" isNewestFirst={false} hasEnded />,
-    { nixie: ctx.stub.nixie },
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  const transcript = (
+    <QueryClientProvider client={client}>
+      <CallWords agentName="Sage" threadID="calls/market" isNewestFirst={false} hasEnded />
+    </QueryClientProvider>
   );
+
+  const rendered = render(transcript, { nixie: ctx.stub.nixie });
 
   const open = await rendered.findByRole('button', { name: 'Read full line' });
 
@@ -309,14 +315,35 @@ test('it hides the preview when a line has been forgotten since the transcript o
   });
 
   await ctx.user.click(open);
-  await rendered.findByText('This line was forgotten.');
+  await rendered.findByText('— forgotten');
 
   expect(rendered.queryByText('Bring the parcel')).toBeNull();
   expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+
+  rendered.rerender(<div />);
+
+  await waitFor(() => {
+    expect(client.getQueryData([...CALL_LINE_KEY, line.messageID])).toBeUndefined();
+  });
+
+  ctx.stub.updateResult('threads.read', {
+    kind: 'failed',
+    actionID: 'read-3',
+    reason: 'Temporarily unavailable',
+  });
+
+  rendered.rerender(transcript);
+
+  await rendered.findByText(/The words did not load/u);
+
+  expect(rendered.queryByText('Bring the parcel')).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(rendered.getByText('— forgotten')).toBeInTheDocument();
 });
 
 test('it forgets an expanded line and keeps it gone when the transcript cannot reload', async () => {
   const ctx = setupTest();
+
   const line = {
     messageID: 'line-1',
     who: 'user',
@@ -324,6 +351,7 @@ test('it forgets an expanded line and keeps it gone when the transcript cannot r
     text: 'Look for the',
     isCut: true,
   } as const;
+
   ctx.stub.updateValue('kernel.forget', { erasedEvents: 1 });
   ctx.stub.updateValue('threads.read', { entries: [line], next: null });
 
@@ -331,11 +359,14 @@ test('it forgets an expanded line and keeps it gone when the transcript cannot r
     <CallWords agentName="Sage" threadID="calls/fair" isNewestFirst={false} hasEnded />,
     { nixie: ctx.stub.nixie },
   );
+
   const open = await rendered.findByRole('button', { name: 'Read full line' });
+
   ctx.stub.updateValue('threads.read', {
     entries: [{ ...line, text: 'Look for the blue stall.', isCut: false }],
     next: null,
   });
+
   await ctx.user.click(open);
   await rendered.findByText('Look for the blue stall.');
 
@@ -344,6 +375,7 @@ test('it forgets an expanded line and keeps it gone when the transcript cannot r
     actionID: 'read-2',
     reason: 'Storage unavailable',
   });
+
   await ctx.user.click(rendered.getByRole('button', { name: 'Forget' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Forget for good' }));
   await rendered.findByText('— forgotten');

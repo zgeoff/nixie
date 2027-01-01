@@ -1,8 +1,10 @@
 import type { OutputOf } from '@heynixie/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { readAgain } from '../../system/act/read-again.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
@@ -29,6 +31,12 @@ export function CallLine(props: CallLineProps): ReactNode {
   const isYours = line.who === 'user';
   const queryClient = useQueryClient();
   const [isForgottenHere, setForgottenHere] = useState(false);
+
+  const refreshAfterForget = async (): Promise<void> => {
+    await dropLineWords(queryClient, line.messageID);
+    await readAgain(queryClient, buildOperationKey('threads.read'));
+  };
+
   const forget = (
     <MessageForgetControl
       call={{
@@ -39,10 +47,19 @@ export function CallLine(props: CallLineProps): ReactNode {
       noun="line"
       onForgotten={() => {
         setForgottenHere(true);
-        void dropLineWords(queryClient, line.messageID);
+        void refreshAfterForget();
       }}
       shownBy="threads.read"
     />
+  );
+
+  const words = line.isCut ? (
+    <LongLine line={line} forget={forget} />
+  ) : (
+    <>
+      <SpokenLine isYours={isYours} text={line.text} />
+      {forget}
+    </>
   );
 
   return (
@@ -68,13 +85,8 @@ export function CallLine(props: CallLineProps): ReactNode {
       </div>
       {line.text === null || isForgottenHere ? (
         <span className={pageStyles.muted}>— forgotten</span>
-      ) : line.isCut ? (
-        <LongLine line={line} forget={forget} />
       ) : (
-        <>
-          <SpokenLine isYours={isYours} text={line.text} />
-          {forget}
-        </>
+        words
       )}
       {isForgottenHere ? <AfterForgetLines /> : null}
     </li>
@@ -88,6 +100,7 @@ interface LongLineProps {
 
 function LongLine(props: LongLineProps): ReactNode {
   const nixie = useNixieClient();
+  const queryClient = useQueryClient();
   const [isOpen, setOpen] = useState(false);
   const line = props.line;
 
@@ -98,8 +111,15 @@ function LongLine(props: LongLineProps): ReactNode {
     gcTime: 0,
   });
 
+  // A different browser may have forgotten this line since the shorter preview loaded.
+  useEffect(() => {
+    if (full.data === null) {
+      void dropLineWords(queryClient, line.messageID);
+    }
+  }, [full.data, line.messageID, queryClient]);
+
   if (full.data === null) {
-    return <p className={pageStyles.muted}>This line was forgotten.</p>;
+    return <span className={pageStyles.muted}>— forgotten</span>;
   }
 
   return (
