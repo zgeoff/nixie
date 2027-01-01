@@ -85,10 +85,9 @@ test.each([
 
   const clear = { ...written.clear, actionID: null, ...mark };
 
-  expect(() => held.projection.apply({ ...written, clear })).toThrowWithMessage(
-    UnreadableEventError,
-    'skills.skill-written has no usable actionID',
-  );
+  expect(() => {
+    held.projection.apply({ ...written, clear });
+  }).toThrowWithMessage(UnreadableEventError, 'skills.skill-written has no usable actionID');
 });
 
 test('it drops a skill when the replay feeds its erased current version after the older one', () => {
