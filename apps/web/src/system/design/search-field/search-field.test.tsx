@@ -80,3 +80,14 @@ test('it submits a search when you press the labelled magnifier', async () => {
 
   expect(submit).toHaveBeenCalledTimes(1);
 });
+
+test('it leaves Escape to the dialog when there is no search to clear', () => {
+  const ctx = setupTest('');
+
+  const escape = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' });
+
+  ctx.field.dispatchEvent(escape);
+
+  expect(escape.defaultPrevented).toBe(false);
+  expect(ctx.handlers.onSearch).not.toHaveBeenCalled();
+});

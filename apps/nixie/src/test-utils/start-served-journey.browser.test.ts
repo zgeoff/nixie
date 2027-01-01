@@ -581,6 +581,15 @@ test('it marks pasted text for the model and sends a BMP as a file', async () =>
   await page.view.press('Enter');
   await page.waitForText('Saturday it is.');
 
+  const separated = await page.view.evaluate<boolean>(`(() => {
+    const forget = [...document.querySelectorAll('ol[aria-label="Conversation"] button')]
+      .find((button) => button.textContent === 'Forget' && button.nextElementSibling);
+    return forget !== undefined &&
+      forget.getBoundingClientRect().bottom <= forget.nextElementSibling.getBoundingClientRect().top;
+  })()`);
+
+  expect(separated).toBe(true);
+
   const laptop = await served.enrol('Laptop');
 
   const client = served.client(laptop.token);
@@ -1044,6 +1053,8 @@ test('it opens the thread list over a phone, and gives the focus back on Escape,
     })()`);
 
   await page.view.click('button[aria-label="Browse threads"]');
+  await page.waitForSelector('dialog[open] input[aria-label="Find a thread"]');
+  await page.view.click('dialog[open] input[aria-label="Find a thread"]');
 
   const opened = await readMenu();
 

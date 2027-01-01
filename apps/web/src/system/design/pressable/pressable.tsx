@@ -15,10 +15,6 @@ const buttonStyles = cva({
     size: {
       large: { height: '48px' },
       medium: { height: '44px' },
-      menu: { height: '46px' },
-
-      // the notch of the approval card, which leaves room round a dark button and none round a light one
-      notch: { height: 'calc(44px + 2 * {borderWidths.press})' },
       small: {
         height: '40px',
         minHeight: '0',
@@ -29,7 +25,6 @@ const buttonStyles = cva({
   compoundVariants: [
     { css: { width: '40px' }, shape: 'round', size: 'small' },
     { css: { width: '44px' }, shape: 'round', size: 'medium' },
-    { css: { width: '46px' }, shape: 'round', size: 'menu' },
     { css: { width: '48px' }, shape: 'round', size: 'large' },
   ],
 });
@@ -74,15 +69,6 @@ const faceStyles = cva({
         borderBottomRadius: 'calc(22px - {borderWidths.press})',
         height: 'calc(39px - 2 * {borderWidths.press})',
       },
-      menu: {
-        borderBottomRadius: 'calc(23px - {borderWidths.press})',
-        height: 'calc(41px - 2 * {borderWidths.press})',
-      },
-      notch: {
-        borderBottomRadius: '22px',
-        height: 'calc(39px - 0.5 * {borderWidths.press})',
-        textStyle: 'pressLarge',
-      },
       small: {
         borderBottomRadius: 'calc(20px - {borderWidths.press})',
         height: 'calc(35px - 2 * {borderWidths.press})',
@@ -106,7 +92,7 @@ const faceStyles = cva({
     {
       css: { paddingInline: 'calc(20.5px - {borderWidths.press})' },
       shape: 'pill',
-      size: ['large', 'notch'],
+      size: 'large',
     },
   ],
 });
@@ -116,7 +102,7 @@ interface SharedPressableProps extends Omit<
   'aria-label' | 'children' | 'className' | 'style'
 > {
   readonly kind: 'pink' | 'plain' | 'sky';
-  readonly size: 'large' | 'medium' | 'menu' | 'notch' | 'small';
+  readonly size: 'large' | 'medium' | 'small';
 }
 
 interface PillPressableProps extends SharedPressableProps {
@@ -139,9 +125,8 @@ export function Pressable(props: PressableProps) {
   const { label, ...buttonProps } = { label: null, ...rest };
 
   const sheenSize = match(size)
-    .with('large', 'notch', () => '48' as const)
+    .with('large', () => '48' as const)
     .with('medium', () => '44' as const)
-    .with('menu', () => '46' as const)
     .with('small', () => '40' as const)
     .exhaustive();
 
@@ -158,7 +143,7 @@ export function Pressable(props: PressableProps) {
     >
       <span className={cx(pressShellStyles, shellStyles({ kind }))}>
         <span className={faceStyles({ kind, shape, size })}>
-          {icon !== undefined && <Icon name={icon} size={size === 'menu' ? '22' : '21'} />}
+          {icon !== undefined && <Icon name={icon} size="21" />}
           {label === null ? null : <span className={css({ truncate: true })}>{label}</span>}
         </span>
         <Sheen size={sheenSize} tone={sheenTone} />

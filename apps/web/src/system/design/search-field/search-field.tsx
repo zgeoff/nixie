@@ -91,7 +91,12 @@ export function SearchField(props: SearchFieldProps) {
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event);
 
-    if (event.key === 'Escape') {
+    if (
+      event.key === 'Escape' &&
+      words !== '' &&
+      !event.defaultPrevented &&
+      inputProps.readOnly !== true
+    ) {
       event.preventDefault();
 
       onSearch('');

@@ -49,7 +49,7 @@ const yours = css({
   flexDirection: 'column',
   alignItems: 'flex-end',
   '@media (hover: hover) and (pointer: fine)': {
-    '& > button': { marginBottom: '-18px' },
+    '& > button:last-child': { marginBottom: '-18px' },
   },
   marginInlineStart: 'auto',
   maxWidth: '90%',

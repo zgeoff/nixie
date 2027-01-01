@@ -17,7 +17,6 @@ const sheenStyles = cva({
       '38': { height: '38px', width: '38px' },
       '40': { height: '40px', width: '40px' },
       '44': { height: '44px', width: '44px' },
-      '46': { height: '46px', width: '46px' },
       '48': { height: '48px', width: '48px' },
     },
     tone: {
@@ -31,7 +30,7 @@ const arcs = { block: 'M6.2 13.4q0.9-5 5.8-6.6', round: 'M8.6 16.4q1.2-5.2 6-7.8
 
 interface SheenProps {
   readonly shape?: keyof typeof arcs;
-  readonly size: '38' | '40' | '44' | '46' | '48';
+  readonly size: '38' | '40' | '44' | '48';
   readonly tone: 'bright' | 'plain';
 }
 
