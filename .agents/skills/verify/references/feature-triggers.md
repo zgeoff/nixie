@@ -39,8 +39,8 @@ thread to see the reply. Read `bun verify model input` before another turn takes
 
 To check "Stop", let a `time.repeats` trigger with a note fire once. Press "Stop" on the Triggers
 page, or queue `triggers_stop` with the `triggerID` from `triggers_set` or `triggers_list` and send
-a message. Advance past the next occurrence. Check that only the earlier note remains in the
-transcript.
+a message. Wait for the trigger to leave the list before advancing past the next occurrence. Check
+that only the earlier note remains in the transcript.
 
 ## Gotchas
 

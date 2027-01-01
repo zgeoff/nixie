@@ -124,8 +124,9 @@ bun verify browser click --role button --name 'Run program'
 bun verify browser snapshot --until-text 'nixie ran it'
 ```
 
-Run `bun verify browser goto /activity`, then `bun verify browser snapshot`. Open the approved run
-with `bun verify browser click --ref <ref>` and check its program and output.
+Run `bun verify browser goto /activity`, then
+`bun verify browser snapshot --until-text 'Run a bash program'`. Open the approved run with
+`bun verify browser click --ref <ref>` and check its program and output.
 
 ## Gotchas
 
