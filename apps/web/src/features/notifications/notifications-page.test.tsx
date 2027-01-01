@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { MicrophoneContext } from '../../system/microphone/microphone-context.ts';
 import { buildStubMicrophone } from '../../system/test-utils/build-stub-microphone.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -348,8 +350,9 @@ test('it saves your quiet hours, and clears them', async () => {
   await ctx.user.clear(form.getByLabelText('From'));
   await ctx.user.type(form.getByLabelText('From'), '21:30');
   await ctx.user.click(form.getByRole('button', { name: 'Save' }));
+  await page.findByText('Every day from 21:30 to 07:00 the next day.');
 
-  const clear = await form.findByRole('button', { name: 'Clear' });
+  const clear = page.getByRole('button', { name: 'Clear' });
 
   await ctx.user.click(clear);
 
@@ -524,4 +527,179 @@ test('it offers removal on a later visit when only nixie still holds the address
   });
 
   expect(page.queryByRole('alert')).toBeNull();
+});
+
+test('it lets you skip both prompts on the first visit', async () => {
+  const ctx = setupTest();
+  let continued = false;
+
+  const page = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <PermissionsPage
+        push={ctx.push}
+        onContinue={() => {
+          continued = true;
+        }}
+      />
+    </MicrophoneContext>,
+    { nixie: ctx.stub.nixie },
+  );
+
+  const button = await page.findByRole('button', { name: 'Continue' });
+
+  expect(button).toHaveAccessibleDescription(/skip both.*open Permissions/u);
+
+  await ctx.user.click(button);
+
+  expect([continued, ctx.microphone.readRequests(), ctx.readPresses()]).toStrictEqual([
+    true,
+    [],
+    [],
+  ]);
+});
+
+test('it distinguishes blocked notifications from allowed microphone access in this browser', async () => {
+  const ctx = setupTest({}, 'granted');
+
+  ctx.browser.held = { kind: 'blocked' };
+
+  const page = ctx.open();
+
+  await page.findByText(/^This browser blocks notices/u);
+
+  expect(page.getByRole('switch', { name: 'Notifications' })).toHaveAccessibleDescription(
+    /Blocked/u,
+  );
+
+  expect(page.getByRole('switch', { name: 'Microphone' })).toHaveAccessibleDescription(
+    /Allowed.*site settings/u,
+  );
+
+  expect(page.getByRole('link', { name: 'Set quiet hours' })).toHaveAttribute('href', '/notices');
+});
+
+test('it explains which notices reach the lock screen and which can interrupt quiet hours', async () => {
+  const ctx = setupTest();
+  const page = ctx.openNotices();
+
+  const form = await page.findByRole('form', { name: 'Quiet hours' });
+
+  expect(form).toHaveAccessibleDescription(/all devices.*Urgent messages.*calls/u);
+  expect(page.getByText(/lock screen/u)).toBeVisible();
+  expect(page.getByText('Quiet hours are off.')).toBeVisible();
+});
+
+test('it distinguishes the saved overnight hours from the hours being edited', async () => {
+  const ctx = setupTest({ quietHours: { from: '22:00', until: '07:00' } });
+  const page = ctx.openNotices();
+
+  const from = await page.findByLabelText('From');
+
+  await ctx.user.clear(from);
+  await ctx.user.type(from, '21:30');
+
+  expect(page.getByText('Every day from 22:00 to 07:00 the next day.')).toBeVisible();
+  expect(page.getByText('Unsaved changes')).toBeVisible();
+});
+
+test('it asks for a different end time before saving equal quiet hours', async () => {
+  const ctx = setupTest();
+  const page = ctx.openNotices();
+
+  const from = await page.findByLabelText('From');
+
+  await ctx.user.type(from, '08:00');
+  await ctx.user.type(page.getByLabelText('Until'), '08:00');
+
+  expect(page.getByLabelText('Until')).toHaveAccessibleDescription(/different end time/u);
+  expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
+
+test('it shows the new daily schedule once nixie accepts it', async () => {
+  const ctx = setupTest();
+  const page = ctx.openNotices();
+
+  const from = await page.findByLabelText('From');
+
+  await ctx.user.type(from, '12:30');
+  await ctx.user.type(page.getByLabelText('Until'), '13:15');
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+
+  await expect(page.findByText('Every day from 12:30 to 13:15.')).resolves.toBeVisible();
+
+  expect(page.queryByText('Unsaved changes')).toBeNull();
+});
+
+test('it empties both time fields when you clear quiet hours', async () => {
+  const ctx = setupTest({ quietHours: { from: '22:00', until: '07:00' } });
+  const page = ctx.openNotices();
+
+  const clear = await page.findByRole('button', { name: 'Clear' });
+
+  await ctx.user.click(clear);
+  await page.findByText('Quiet hours are off.');
+
+  expect(page.getByLabelText('From')).toHaveValue('');
+  expect(page.getByLabelText('Until')).toHaveValue('');
+  expect(page.queryByRole('button', { name: 'Clear' })).toBeNull();
+});
+
+test('it keeps a newer draft when the saved schedule comes back from nixie', async () => {
+  const ctx = setupTest();
+
+  const queryClient = new QueryClient();
+
+  const query = buildOperationQuery(ctx.stub.nixie, 'notifications.read', {});
+
+  const page = renderWithRouter(
+    <QueryClientProvider client={queryClient}>
+      <NotificationsPage />
+    </QueryClientProvider>,
+    { nixie: ctx.stub.nixie },
+  );
+
+  const from = await page.findByLabelText('From');
+
+  await ctx.user.type(from, '22:00');
+  await ctx.user.type(page.getByLabelText('Until'), '07:00');
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+  await page.findByText('Every day from 22:00 to 07:00 the next day.');
+
+  const draft = page.getByLabelText('From');
+
+  await ctx.user.clear(draft);
+  await ctx.user.type(draft, '21:00');
+
+  const saved = {
+    publicKey: 'orchard-key',
+    isOn: false,
+    quietHours: { from: '22:00', until: '07:00' },
+  };
+
+  ctx.stub.updateValue('notifications.read', saved);
+
+  const baseline = queryClient.getQueryData(query.queryKey);
+
+  await act(() => queryClient.invalidateQueries({ queryKey: query.queryKey }));
+
+  expect(baseline).toStrictEqual(saved);
+  expect(page.getByLabelText('From')).toHaveValue('21:00');
+  expect(page.getByText('Unsaved changes')).toBeVisible();
+});
+
+test.each([
+  { from: '23:58', until: '00:02', markers: ['1439', '1'] },
+  { from: '09:59', until: '10:01', markers: ['600'] },
+  { from: '12:00', until: '12:01', markers: ['720.5'] },
+])('it marks a short interval from $from to $until even in a gap between hours', async (row) => {
+  const ctx = setupTest({ quietHours: { from: row.from, until: row.until } });
+  const page = ctx.openNotices();
+
+  const form = await page.findByRole('form', { name: 'Quiet hours' });
+
+  expect(
+    Array.from(form.querySelectorAll('svg line[vector-effect="non-scaling-stroke"]'), (line) =>
+      line.getAttribute('x1'),
+    ),
+  ).toStrictEqual([...row.markers]);
 });
