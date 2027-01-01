@@ -16,8 +16,8 @@ The user locks a browser. It then shows only a cover, until the user opens it wi
 
 ## How to drive it
 
-Add a passkey first, as the [sign-in map](feature-sign-in.md) says. Then lock the browser, and open
-it:
+Follow the [sign-in map](feature-sign-in.md) to add a passkey first. Then lock the browser. Open it
+with the passkey.
 
 ```wringer
 bun verify browser click --role button --name 'Session controls'
@@ -25,7 +25,7 @@ bun verify browser click --role button --name 'Lock now'
 bun verify browser click --role button --name 'Open with your passkey'
 ```
 
-To make the browser lock by itself, save 1 in "Minutes of inactivity" on `/passkeys`, then run
+To make the browser lock by itself, save 1 in "Minutes of inactivity" on `/passkeys`. Then run
 `bun verify action advance-clock --minutes 2`.
 
 ## Gotchas

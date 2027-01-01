@@ -31,15 +31,15 @@ own, the user sees every passkey, adds one and removes one.
 
 ## How to drive it
 
-To put a second browser on the list, sign in again under another name. The first one stays, because
-it never signed out. Then sign the first one out:
+To put a second browser on the list, sign in again under another name. The first browser stays
+signed in. Then sign out the first browser.
 
 ```wringer
 bun verify sign-in --reset --device 'garden phone'
 bun verify browser goto /devices
 bun verify browser click --role button --name 'Sign out hallway tablet'
 bun verify browser press Escape
-bun verify browser snapshot --until-text 'Sign out hallway tablet'
+bun verify browser snapshot --until-text 'button "Sign out hallway tablet"'
 bun verify browser click --role button --name 'Sign out hallway tablet'
 bun verify browser click --role button --name 'Sign it out'
 ```
@@ -47,13 +47,13 @@ bun verify browser click --role button --name 'Sign it out'
 - To run a host command, take `cli` and `db` from `data.endpoints` of `bun verify status`, and run
   `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> sessions`. To sign a wall screen in, run
   `enrol-code screen` the same way, and type its code as the [screens map](feature-screens.md) says.
-- To add a passkey, open `/passkeys`. Get a code with the host command `enrol-code`, type it into
-  "Code from nixie enrol-code" with `browser type`, and press "Add with the code". Type a made-up
-  code first for the wrong-code path.
-- To cancel removal, press "Remove" beside a passkey and choose "Keep it". Check that the passkey
-  stays under "Active".
-- To remove it, press "Remove" again. Press "Remove the passkey". The test browser answers the tap.
-  Open "Removed passkeys" to find the name.
+- To add a passkey, open `/passkeys`. Get a code with the host command `enrol-code`. To check how
+  nixie handles a wrong code, try a made-up code first. Use `browser type` to enter the code in
+  "Code from nixie enrol-code". Press "Add with the code".
+- To cancel removal, press "Remove" beside a passkey. Choose "Keep it". Check that the passkey stays
+  under "Active".
+- To remove the passkey, press "Remove" again. Press "Remove the passkey". The test browser taps for
+  you. Open "Removed passkeys" to find the name.
 
 ## Gotchas
 
