@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import type { NixieClient } from '@heynixie/contract';
+import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
@@ -68,14 +69,47 @@ export async function startWebJourney(plan: WebJourneyPlan) {
   };
 
   // Follows a link from the keyboard. A list that loads above a link moves it, and a click that lands
-  // just then misses.
+  // just then misses. A page that draws the link again, or moves the focus, between the mark and the
+  // press loses the press, so each try marks the link again until the link hears the press.
   const openLink = async (place: string, label: string): Promise<void> => {
-    await markElement(
-      `[...document.querySelectorAll('${place} a')].find((link) => link.textContent.trim() === ${JSON.stringify(label)} && link.checkVisibility())`,
-      label,
-    );
+    const script = `[...document.querySelectorAll('${place} a')].find((link) => link.textContent.trim() === ${JSON.stringify(label)} && link.checkVisibility())`;
 
-    await page.view.press('Enter');
+    try {
+      await waitFor(
+        async () => {
+          await markElement(script, label);
+
+          await page.view.evaluate(`(() => {
+            const link = document.querySelector('${MARKED}');
+            globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true });
+            globalThis.isLinkHeardByTest = false;
+            globalThis.hearLinkByTest = (event) => {
+              if (!event.isTrusted || event.target !== link || !link.isConnected) return;
+              globalThis.isLinkHeardByTest = true;
+              globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true });
+            };
+            globalThis.addEventListener('click', globalThis.hearLinkByTest, { capture: true });
+          })()`);
+
+          await page.view.press('Enter');
+
+          // A read that fails met a page that was leaving, so the press left it.
+          const heard = await toSettledResult(
+            page.view.evaluate('globalThis.isLinkHeardByTest !== false'),
+          );
+
+          expect(heard.status === 'rejected' || heard.value === true).toBe(true);
+        },
+        { label: `the press on the link ${label}` },
+      );
+    } finally {
+      // A page that has gone holds nothing to clear, so a failed clear changes nothing.
+      await toSettledResult(
+        page.view.evaluate(
+          "(() => { globalThis.removeEventListener('click', globalThis.hearLinkByTest, { capture: true }); delete globalThis.hearLinkByTest; delete globalThis.isLinkHeardByTest; })()",
+        ),
+      );
+    }
   };
 
   const markField = (label: string): Promise<void> =>

@@ -748,3 +748,27 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   expect(words).toInclude('The beds are noted.');
 });
+
+test('it follows a link whose focus the page takes away before the press', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  await ctx.openPage('Threads');
+
+  // The page takes the focus off the first link in the list that gets it, once, as a page that draws
+  // the list again does, after the step has seen the link focused and before its press.
+  await ctx.view.evaluate(`document.addEventListener('focusin', (event) => {
+    const link = event.target;
+    if (!(link instanceof HTMLAnchorElement) || !link.closest('main') || globalThis.isFocusTakenByTest) return;
+    globalThis.isFocusTakenByTest = true;
+    queueMicrotask(() => { link.blur(); });
+  }, true)`);
+
+  await ctx.openPageLink('Conversation');
+  await ctx.waitForSelector('textarea[aria-label=Message]');
+
+  const shown: unknown = await ctx.view.evaluate(
+    '[globalThis.isFocusTakenByTest, location.pathname]',
+  );
+
+  expect(shown).toStrictEqual([true, '/']);
+});
