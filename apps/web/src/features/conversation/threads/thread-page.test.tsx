@@ -2633,10 +2633,7 @@ test('it pauses an ordinary thread from its options by the ID of that thread', a
   });
 });
 
-test.each([
-  { title: 'a stop of the thread on the page', threadID: 'orchard', notes: ['Stopped.'] },
-  { title: 'a stop of another thread', threadID: 'kitchen', notes: [] },
-])('it shows the note of $title once in a group', async (row) => {
+test('it shows one note in a group for the stop of its thread, and none for another', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue(
@@ -2675,35 +2672,29 @@ test.each([
   );
 
   ctx.stub.updateValue('kernel.activity', {
-    records: [
+    records: ['orchard', 'kitchen'].map((threadID, index) =>
       buildMockActionRecord({
-        id: 'stop-1',
+        id: threadID,
         operation: 'conversation.stop',
-        atMs: 1_800_000_001_000,
+        atMs: 1_800_000_001_000 + index,
       }),
-    ],
+    ),
     nextAfterSeq: 1,
     nextBeforeSeq: null,
     hasMore: false,
     isStoppedEarly: false,
   });
 
-  ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'done', actionID: 'stop-1', value: { stopped: [] }, sources: [] },
-    input: { kind: 'present', value: { threadID: row.threadID, sendIDs: [] } },
-  });
+  ctx.stub.updateValueByInput('kernel.result', (input) => ({
+    result: { kind: 'done', actionID: 'stop', value: { stopped: [] }, sources: [] },
+    input: { kind: 'present', value: { threadID: pickField(input, 'actionID'), sendIDs: [] } },
+  }));
 
   await ctx.rendered.findByText('Prune the pear.');
 
-  await waitFor(() => {
-    expect(ctx.stub.calls.map((call) => call.operation)).toContain('kernel.result');
-  });
+  const notes = await ctx.rendered.findAllByText('Stopped.');
 
-  await waitFor(() => {
-    expect(ctx.rendered.queryAllByText('Stopped.').map((note) => note.textContent)).toStrictEqual(
-      row.notes,
-    );
-  });
+  expect(notes).toHaveLength(1);
 });
 
 test('it retries the failed agent of a group by its ID', async () => {

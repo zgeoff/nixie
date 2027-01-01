@@ -225,8 +225,8 @@ export async function startTalkHost(
       return pickDoneValue(ended).stopped;
     },
 
-    // What the page does on Restart.
-    pressRestart: async () => {
+    // What the page does on Resume.
+    pressResume: async () => {
       const ended = await you().act('kernel.resume', { only: THREAD });
 
       pickDoneValue(ended);

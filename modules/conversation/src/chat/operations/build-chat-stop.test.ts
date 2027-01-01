@@ -124,7 +124,7 @@ test('it stops an ordinary turn independently of a queued send and a waiting app
 
   await first;
 
-  await ctx.pressRestart();
+  await ctx.pressResume();
 
   await second;
 
@@ -245,7 +245,7 @@ test('it calls off the letter that is queued, and lets the one that has begun fi
 
   ctx.script({ text: 'Only the letter to Sam went.' });
 
-  await ctx.pressRestart();
+  await ctx.pressResume();
   await ctx.settle();
 
   const turns = await ctx.readTurns();
@@ -288,7 +288,7 @@ test('it calls off a letter whose call still waits for it', async () => {
   ctx.jobs.get('Sam').finish.resolve();
 
   await ctx.settle();
-  await ctx.pressRestart();
+  await ctx.pressResume();
   await ctx.settle();
 
   expect({ posted: ctx.jobs.posted, open: await ctx.readOpen() }).toStrictEqual({
@@ -298,7 +298,7 @@ test('it calls off a letter whose call still waits for it', async () => {
 });
 
 test.each(['restart', 'crash'] as const)(
-  'it keeps a stopped letter from going through a %s and your Restart, and tells the assistant in neutral words',
+  'it keeps a stopped letter from going through a %s and your Resume, and tells the assistant in neutral words',
   async (end) => {
     const ctx = await setupTest();
 
@@ -327,7 +327,7 @@ test.each(['restart', 'crash'] as const)(
 
     ctx.script({ text: 'The letter to Ana did not go.' }, { text: 'That is all.' });
 
-    await ctx.pressRestart();
+    await ctx.pressResume();
     await ctx.settle();
 
     // A letter that the crash cut off is tried again after a while.
@@ -347,7 +347,7 @@ test.each(['restart', 'crash'] as const)(
   },
 );
 
-test('it starts no turn for a message until you press Restart, then answers it', async () => {
+test('it starts no turn for a message until you press Resume, then answers it', async () => {
   const ctx = await setupTest();
 
   await ctx.pressStop();
@@ -359,7 +359,7 @@ test('it starts no turn for a message until you press Restart, then answers it',
 
   const requestsWhileStopped = ctx.requests.length;
 
-  await ctx.pressRestart();
+  await ctx.pressResume();
   await ctx.settle();
 
   expect({ requestsWhileStopped, texts: await ctx.readTexts() }).toStrictEqual({
@@ -399,7 +399,7 @@ test('it ends a turn that waits to try the model again, and promises no other tr
   });
 });
 
-test('it answers a message sent after a Stop that ended a wait for the model once you press Restart', async () => {
+test('it answers a message sent after a Stop that ended a wait for the model once you press Resume', async () => {
   const ctx = await setupTest();
 
   ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } });
@@ -415,7 +415,7 @@ test('it answers a message sent after a Stop that ended a wait for the model onc
 
   ctx.script({ text: 'Saturday it is.' });
 
-  await ctx.pressRestart();
+  await ctx.pressResume();
   await ctx.settle();
 
   expect({
@@ -432,7 +432,7 @@ test('it answers a message sent after a Stop that ended a wait for the model onc
   });
 });
 
-test('it starts no turn on the Restart after such a Stop, and answers the message you send next', async () => {
+test('it starts no turn on the Resume after such a Stop, and answers the message you send next', async () => {
   const ctx = await setupTest();
 
   ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } });
@@ -441,18 +441,18 @@ test('it starts no turn on the Restart after such a Stop, and answers the messag
   await ctx.settle();
   await ctx.pressStop();
   await ctx.settle();
-  await ctx.pressRestart();
+  await ctx.pressResume();
   await ctx.settle();
 
-  const requestsAfterRestart = ctx.requests.length;
+  const requestsAfterResume = ctx.requests.length;
 
   ctx.script({ text: 'Saturday it is.' });
 
   await ctx.post('Make that the peas.');
   await ctx.settle();
 
-  expect({ requestsAfterRestart, texts: await ctx.readTexts() }).toStrictEqual({
-    requestsAfterRestart: 1,
+  expect({ requestsAfterResume, texts: await ctx.readTexts() }).toStrictEqual({
+    requestsAfterResume: 1,
     texts: ['When do the beans go in?', 'Make that the peas.', 'Saturday it is.'],
   });
 });
@@ -478,7 +478,7 @@ test('it goes on with a turn that waits to try the model again after a pause tha
 
   const whilePaused = await ctx.readTurns();
 
-  await ctx.pressRestart();
+  await ctx.pressResume();
   await ctx.settle();
 
   expect({
@@ -597,7 +597,7 @@ test('it keeps the approval of a task that the conversation started', async () =
 
   ctx.jobs.get('Sam').finish.resolve();
 
-  await ctx.pressRestart();
+  await ctx.pressResume();
   await ctx.settle();
 
   expect(ctx.jobs.posted).toStrictEqual(['Sam']);
@@ -642,7 +642,7 @@ test('it cancels an approval given between the last read and Stop, even across a
   ctx.jobs.get('Ana').finish.resolve();
   ctx.script({ text: 'No mail sent.' });
 
-  await ctx.pressRestart();
+  await ctx.pressResume();
   await ctx.settle();
 
   const result = await ctx.you().act('kernel.result', { actionID: card.actionID });
@@ -740,7 +740,7 @@ test('it shows every approval it cancelled from its first live event, and a late
   });
 });
 
-test('it leaves a card that waits for you open, and starts what you approve after Restart', async () => {
+test('it leaves a card that waits for you open, and starts what you approve after Resume', async () => {
   const ctx = await setupTest();
 
   ctx.asking.add('yard.mail');
@@ -771,7 +771,7 @@ test('it leaves a card that waits for you open, and starts what you approve afte
 
   ctx.script({ text: 'Sent.' });
 
-  await ctx.pressRestart();
+  await ctx.pressResume();
   await ctx.jobs.get('Ana').begun.promise;
 
   ctx.jobs.get('Ana').finish.resolve();
@@ -1003,4 +1003,15 @@ test('it interrupts the agents of the named thread alone', async () => {
     interrupted: [{ outcome: 'interrupted' }],
     original: [{ outcome: 'finished' }],
   });
+});
+
+test('it refuses to stop a thread that nixie has none of', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.you().act('conversation.stop', {
+    threadID: schemas.threadIDInput.parse('cth_none'),
+    sendIDs: [],
+  });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-thread' } });
 });

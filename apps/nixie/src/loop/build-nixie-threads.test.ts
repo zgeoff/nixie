@@ -607,7 +607,7 @@ test('it interrupts overlapping drafts at the canonical human and peer posts and
   });
 });
 
-test('it stops the turn of every agent in the conversation, and wakes none until you restart it', async () => {
+test('it stops the turn of every agent in the conversation, and wakes none until you resume it', async () => {
   const ctx = await setupTest(['threads_send']);
   const joined = await ctx.addGuest();
 
@@ -618,7 +618,7 @@ test('it stops the turn of every agent in the conversation, and wakes none until
   await ctx.send('Weigh and label the seed trays.', joined.membershipVersion);
   await Promise.all([originalDraft.entered, guestDraft.entered]);
 
-  // What the page does on Stop and on Restart.
+  // What the page does on Stop and on Resume.
   const holds = [
     { type: 'conversation.thread', id: CONVERSATION_THREAD_ID },
     { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
