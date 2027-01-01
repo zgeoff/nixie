@@ -21,5 +21,7 @@ export const themePalette = {
 } as const;
 
 function toPair(token: typeof colors.text.DEFAULT) {
-  return { light: token.value.base, dark: token.value['_dark'] };
+  const darkMode = '_dark';
+
+  return { light: token.value.base, dark: token.value[darkMode] };
 }

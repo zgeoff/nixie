@@ -139,7 +139,7 @@ export function SearchField(props: SearchFieldProps) {
         <button
           aria-label="Clear the search"
           className={cx(actionStyles, focusRingStyles)}
-          disabled={inputProps.disabled || inputProps.readOnly}
+          disabled={inputProps.disabled === true || inputProps.readOnly === true}
           onClick={handleClear}
           type="button"
         >
