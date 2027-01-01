@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { GoogleAccount } from './types.ts';
 import { useGoogleChange } from './use-google-change.ts';
 
@@ -30,16 +30,15 @@ export function TurnControl(props: TurnControlProps): ReactNode {
 
   return (
     <>
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind="plain"
+        size="small"
+        label={words.label}
         disabled={turn.isPending}
         onClick={() => {
           turn.mutate({ accountID: account.accountID });
         }}
-        type="button"
-      >
-        {words.label}
-      </button>
+      />
       <PressWait press={turn.press} />
       {turn.error === null ? null : (
         <p role="alert">{describePressError(words.lead, turn.error)}</p>

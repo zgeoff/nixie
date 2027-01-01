@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 
 export interface CopiedAddressProps {
   readonly label: string;
@@ -31,7 +31,7 @@ export function CopiedAddress(props: CopiedAddressProps): ReactNode {
         gridTemplateColumns: 'minmax(0,1fr) auto',
         gap: '3',
         padding: '3',
-        backgroundColor: 'surface',
+        backgroundColor: 'bg.slip',
         borderRadius: 'block',
         '& > [role]': { gridColumn: '1 / -1' },
       })}
@@ -39,17 +39,16 @@ export function CopiedAddress(props: CopiedAddressProps): ReactNode {
       role="group"
     >
       <p>
-        {props.label}: <code className={shownAddress}>{props.address}</code>
+        <strong>{props.label}</strong> <code className={shownAddress}>{props.address}</code>
       </p>
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind="plain"
+        size="small"
+        label="Copy"
         onClick={() => {
           copy.mutate();
         }}
-        type="button"
-      >
-        Copy
-      </button>
+      />
       {copy.isSuccess ? <p role="status">Copied.</p> : null}
       {copy.isError ? (
         <p role="alert">Your browser did not copy it. Select the address and copy it yourself.</p>

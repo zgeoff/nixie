@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 
 export interface ConnectButtonProps {
   readonly label: string;
@@ -33,16 +33,15 @@ export function ConnectButton(props: ConnectButtonProps): ReactNode {
 
   return (
     <>
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind={props.input.accountID === undefined ? 'sky' : 'plain'}
+        size={props.input.accountID === undefined ? 'medium' : 'small'}
+        label={props.label}
         disabled={connect.isPending || props.isDisabled}
         onClick={() => {
           connect.mutate();
         }}
-        type="button"
-      >
-        {props.label}
-      </button>
+      />
       <PressWait press={press} />
       {connect.isError ? (
         <p role="alert">{describePressError('The sign-in did not start.', connect.error)}</p>

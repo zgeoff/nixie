@@ -1073,6 +1073,44 @@ test('it leaves full screen for the conversation when you close the screen', asy
   expect(left).toStrictEqual(['/', true]);
 });
 
+test('it opens the Google client fields directly from the setup instructions on a phone', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/google`);
+  await page.waitForText('Set up your Google client');
+  await page.clickButton('I have a client');
+  await page.waitForSelector('main form input:focus');
+  await page.waitForPaint();
+
+  const setup = await page.view.evaluate(`(() => {
+    const steps = document.querySelector('main ol[aria-label="Setup steps"]');
+    const id = document.activeElement;
+    const box = id.getBoundingClientRect();
+    return {
+      steps: steps.children.length,
+      focused: id.labels[0].textContent.trim(),
+      visible: document.elementFromPoint(box.x+box.width/2,box.y+box.height/2) === id,
+      fits: steps.scrollWidth <= steps.clientWidth && steps.getBoundingClientRect().right <= innerWidth,
+    };
+  })()`);
+
+  await page.view.press('Tab');
+  await page.waitForSelector('main input[type=password]:focus');
+
+  expect(setup).toStrictEqual({ steps: 6, focused: 'Client ID', visible: true, fits: true });
+});
+
 test('it keeps all six areas within reach on a phone and finds a setting without scrolling sideways', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
