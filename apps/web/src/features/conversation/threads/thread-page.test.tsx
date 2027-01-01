@@ -499,6 +499,41 @@ test('it reads the thread again for a reply of its own agent and never for one i
   expect(countReads()).toBe(3);
 });
 
+test('it reads the thread again for a file that its own agent sent', async () => {
+  const ctx = setupTest();
+
+  const countReads = () =>
+    ctx.stub.calls.filter((call) => call.operation === 'conversation.read-thread').length;
+
+  const tellSent = (inboxID: string, messageID: string) => {
+    ctx.streams.opened[0]?.push({
+      kind: 'event',
+      event: buildMockWireEvent({
+        eventKind: 'threads.delivered',
+        subject: { type: 'threads.message', id: messageID },
+        clear: { threadID: inboxID, sender: 'code', isForUser: true },
+      }),
+    });
+  };
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await waitFor(() => {
+    expect(countReads()).toBe(2);
+  });
+
+  tellSent('weather-inbox', 'weather-chart');
+  tellSent('orchard-inbox', 'orchard-chart');
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(2);
+  });
+
+  expect(countReads()).toBe(3);
+});
+
 test('it shows the new model of an agent that another device changed', async () => {
   const ctx = setupTest();
 

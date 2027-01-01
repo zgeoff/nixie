@@ -50,6 +50,7 @@ import { collectNixieOperations } from './collect-nixie-operations.ts';
 import { SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeReadCallOpening } from './make-read-call-opening.ts';
+import { makeShownInboxRead } from './make-shown-inbox-read.ts';
 import { readSpecialThreadName } from './read-special-thread-name.ts';
 import { TOOL_WORDING } from './tool-wording.ts';
 import type { MakePreviewCapability, NixieAssistantNeeds, StartedHost } from './types.ts';
@@ -262,7 +263,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const coding = buildCodeFeature({
     runner: parts.code,
-    threadID: CONVERSATION_THREAD_ID,
+    readShownInboxID: makeShownInboxRead(inboxes.readParticipation),
     clock: parts.clock,
     onFailure: needs.onCodeFailure,
     notes: { subjectType: 'notebook.note', read: keeping.readText },

@@ -321,14 +321,14 @@ export function createConversation(options: CreateConversationOptions) {
     );
   };
 
-  // When the user last wrote to any agent of the conversation, one that left since included.
+  // When the user last wrote in any thread, to an agent that left since included.
   const readLastMessageAtMs = async (tx: ReadTx<ChatScope>): Promise<number | null> => {
     const isOpen = await readIsOpen(tx.wired);
 
     return isOpen ? readLastUserMessageAtMs(tx, chat.readRecord) : null;
   };
 
-  // Sets one timer for the wait, for the next moment that the conversation may be quiet, or an hour from
+  // Sets one timer for the wait, for the next moment that the user may be quiet, or an hour from
   // now when that comes first. The hourly look follows the user into another zone, where the window
   // opens at another time.
   const writeQuietArmed = async (tx: WriteTx<ChatScope>, quiet: QuietWait): Promise<void> => {
@@ -375,7 +375,7 @@ export function createConversation(options: CreateConversationOptions) {
     });
   };
 
-  // Fires when the conversation is quiet now, and looks again later when the user wrote since.
+  // Fires when the user is quiet in every thread now, and looks again later when the user wrote since.
   const writeQuietDue = async (tx: WriteTx<ChatScope>, due: DueTime): Promise<void> => {
     const asked = parseDuePayload(due.payload);
     const waitID = asked.waitID;

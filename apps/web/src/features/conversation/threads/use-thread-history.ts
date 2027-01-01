@@ -51,7 +51,9 @@ export function useThreadHistory(threadID: ThreadID, onErased: (messageID: strin
           pickField(event.clear, 'threadID') === threadID ||
           event.subject.id === threadID ||
           event.eventKind === 'conversation.model-changed' ||
-          (event.eventKind === 'threads.said' &&
+          ((event.eventKind === 'threads.said' ||
+            (event.eventKind === 'threads.delivered' &&
+              pickField(event.clear, 'isForUser') === true)) &&
             isInboxOf(
               queryClient.getQueryData<InfiniteData<ThreadRead>>([
                 ...buildOperationKey('conversation.read-thread'),

@@ -103,7 +103,7 @@ async function setupTest() {
   const coding = code({
     image: null,
     clock,
-    threadID: 'conversation',
+    readShownInboxID: () => Promise.resolve('conversation'),
     onFailure: () => {},
   });
 

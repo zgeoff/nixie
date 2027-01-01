@@ -1,5 +1,5 @@
 import type { StagedFile } from '@heynixie/files';
-import type { ActionOrigin, Clock, WiredReadPort } from '@heynixie/kernel';
+import type { ActionOrigin, Clock, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 
 // What a code run calls on its open sandbox, which the sandboxes service's sandbox fits
 // structurally.
@@ -101,8 +101,8 @@ export interface CodeOptions extends CodeInputPorts {
   readonly image: string | null;
   readonly clock: Clock;
 
-  // the thread that shows the user a sent file, such as the conversation's
-  readonly threadID: string;
+  // the inbox whose thread shows the user a file that the action sends
+  readonly readShownInboxID: WiredReadPort<[cause: readonly SubjectRef[]], string>;
 
   // Gets each code run that broke partway, for the operator. A sandbox that could not start is the
   // sandboxes service's to report.

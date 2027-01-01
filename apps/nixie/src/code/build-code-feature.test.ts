@@ -21,7 +21,7 @@ async function setupTest(options: SetupOptions) {
 
   const coding = buildCodeFeature({
     runner: runners[options.runner],
-    threadID: 'conversation',
+    readShownInboxID: () => Promise.resolve('conversation'),
     clock: createFakeClock(),
     onFailure: () => {},
   });
