@@ -94,3 +94,69 @@ test('it keeps a key you typed during a save', async () => {
 
   expect(field).toHaveValue('spk-newer');
 });
+
+test('it closes a disconnect question and prevents disconnecting during a key replacement', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.connect', null);
+
+  const gate = ctx.stub.hold('calls.connect');
+
+  const page = render(
+    <QueryClientProvider client={ctx.queryClient}>
+      <KeySection read={buildMockCallsRead()} />
+    </QueryClientProvider>,
+    { nixie: ctx.stub.nixie },
+  );
+
+  await ctx.user.click(page.getByText('Key and privacy'));
+  await ctx.user.click(page.getByRole('button', { name: 'Disconnect' }));
+  await ctx.user.type(page.getByLabelText('Key'), 'spk-replacement');
+  await ctx.user.click(page.getByRole('button', { name: 'Replace the key' }));
+
+  try {
+    expect(page.queryByRole('button', { name: 'Disconnect it' })).toBeNull();
+    expect(page.getByRole('button', { name: 'Disconnect' })).toBeDisabled();
+  } finally {
+    gate.resolve();
+  }
+
+  await waitFor(() => {
+    expect(page.getByRole('button', { name: 'Disconnect' })).toBeEnabled();
+  });
+});
+
+test('it prevents a key replacement until the disconnect finishes', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.disconnect', true);
+
+  const gate = ctx.stub.hold('calls.disconnect');
+
+  const page = render(
+    <QueryClientProvider client={ctx.queryClient}>
+      <KeySection read={buildMockCallsRead()} />
+    </QueryClientProvider>,
+    { nixie: ctx.stub.nixie },
+  );
+
+  await ctx.user.click(page.getByText('Key and privacy'));
+
+  const field = page.getByLabelText('Key');
+
+  await ctx.user.type(field, 'spk-replacement');
+  await ctx.user.click(page.getByRole('button', { name: 'Disconnect' }));
+  await ctx.user.click(page.getByRole('button', { name: 'Disconnect it' }));
+
+  try {
+    await ctx.user.click(field);
+    await ctx.user.keyboard('{Enter}');
+
+    expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual(['calls.disconnect']);
+    expect(page.getByRole('button', { name: 'Replace the key' })).toBeDisabled();
+  } finally {
+    gate.resolve();
+  }
+
+  await page.findByRole('button', { name: 'Disconnect' });
+});

@@ -724,6 +724,51 @@ test('it takes your call once you save the key, writes the note that you ask for
   await ctx.writeField('main form input[type=password]', 'plum-plum-plum-plum');
   await ctx.clickButton('Save the key');
   await ctx.waitForText('Dollars a minute');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.writeLabelled('Dollars a minute', '0');
+  await ctx.waitForText('Enter a price above zero');
+  await ctx.writeLabelled('Dollars a minute', '0.08');
+  await ctx.view.click('input[aria-label="Do not disturb"]');
+  await ctx.waitForSelector('main [data-quiet="true"]');
+
+  const price = await ctx.view.evaluate(
+    "document.querySelector('input[placeholder=Unknown]').value",
+  );
+
+  expect(price).toBe('0.08');
+
+  await ctx.view.click('input[aria-label="Do not disturb"]');
+  await ctx.waitForSelector('main [data-quiet="false"]');
+  await ctx.clickButton('Save');
+  await ctx.waitForText('at $0.08 a minute');
+
+  await ctx.view.evaluate(
+    "document.querySelector('main summary').scrollIntoView({block:'center'})",
+  );
+
+  await ctx.openSummary('Key and privacy');
+  await ctx.clickButton('Disconnect');
+  await ctx.waitForButton('Disconnect it');
+  await ctx.view.press('Escape');
+  await ctx.waitForButton('Disconnect');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view
+    .evaluate(`[...document.querySelectorAll('main,main form,main button,main select,main label')].filter(node=>node.checkVisibility()).every(node=>{
+    const box=node.getBoundingClientRect();
+    return box.left >= 0 && box.right<=innerWidth && node.scrollWidth<=node.clientWidth+1;
+  })`);
+
+  expect(fits).toBe(true);
+
+  await ctx.view.cdp('Emulation.clearDeviceMetricsOverride', {});
   await ctx.openPage('Threads');
   await ctx.openPageLink('Conversation');
   await ctx.clickButton('Call');
