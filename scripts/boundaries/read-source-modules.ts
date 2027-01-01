@@ -1,18 +1,25 @@
 import { dirname, join } from 'node:path';
 import { readOxcParser } from '@zgeoff/chex/src/test-layout/read-oxc-parser.ts';
 import { isRecord } from '@zgeoff/std';
-import { readExportsMap } from './read-exports-map.ts';
-import { readWorkspacePackages } from './read-workspace-packages.ts';
+import { readWorkspaceFiles } from './read-workspace-files.ts';
 import type { ImportedName, SourceModule } from './types.ts';
 
-// Each file that the entries reach through imports and exports, by its path from the repo root. A
-// package from outside the workspace is left out.
+interface PackageWalk {
+  readonly workspaceFiles: ReadonlyMap<string, string>;
+  readonly checked: ReadonlySet<string>;
+  readonly prefix: string;
+}
+
+// Follow workspace imports and exports. When listing one package, read its own declarations even
+// if an earlier package already reached them. For a dependency, checking its whole graph once suffices.
 export async function readSourceModules(
   root: string,
   entryFiles: readonly string[],
+  walk?: PackageWalk,
 ): Promise<ReadonlyMap<string, SourceModule>> {
   const parser = await readOxcParser();
-  const workspaceFiles = await readWorkspaceFiles(root);
+
+  const workspaceFiles = walk === undefined ? await readWorkspaceFiles(root) : walk.workspaceFiles;
 
   const modules = new Map<string, SourceModule>();
 
@@ -37,27 +44,14 @@ export async function readSourceModules(
       ...names.flatMap((name) => (name.file === null ? [] : [name.file])),
     ];
 
-    waiting = [...new Set(named)].filter((file) => !modules.has(file));
+    waiting = [...new Set(named)].filter(
+      (file) =>
+        !modules.has(file) &&
+        (walk === undefined || file.startsWith(walk.prefix) || !walk.checked.has(file)),
+    );
   }
 
   return modules;
-}
-
-// The file that each import path of a workspace package opens, such as @heynixie/events.
-async function readWorkspaceFiles(root: string): Promise<ReadonlyMap<string, string>> {
-  const packages = await readWorkspacePackages(root);
-
-  const files = await Promise.all(
-    packages.map(async (workspacePackage) => {
-      const entries = await readExportsMap(root, workspacePackage.folder);
-
-      return entries.map(
-        (entry) => [join(workspacePackage.name ?? '', entry.key), entry.file] as const,
-      );
-    }),
-  );
-
-  return new Map(files.flat());
 }
 
 type OxcParser = Awaited<ReturnType<typeof readOxcParser>>;
