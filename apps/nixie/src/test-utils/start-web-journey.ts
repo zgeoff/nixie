@@ -50,7 +50,6 @@ export async function startWebJourney(plan: WebJourneyPlan) {
 
   await page.signInWithPasskey();
 
-  // Marks what the script gives, once it is on the page, and focuses it.
   const markElement = async (script: string, label: string): Promise<void> => {
     await waitFor(
       async () => {
@@ -217,8 +216,6 @@ export async function startWebJourney(plan: WebJourneyPlan) {
   };
 }
 
-// Builds a page script that marks what the script gives, so that MARKED selects it, focuses it, and
-// then runs what follows with it as `found`. The page script returns whether the mark held.
 function buildMarkScript(script: string, then = ''): string {
   return `(() => {
     const found = ${script};

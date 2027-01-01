@@ -749,19 +749,27 @@ test('it takes your call once you save the key, writes the note that you ask for
   expect(words).toInclude('The beds are noted.');
 });
 
-test('it follows a link whose focus the page takes away before the press', async () => {
+test.each([
+  { takenTo: 'nothing', takeFocus: 'link.blur()' },
+  { takenTo: 'a button that does nothing', takeFocus: 'button.focus()' },
+])('it follows a link whose focus the page moves to $takenTo before the press', async (row) => {
   const ctx = await setupTest({ conversation: [] });
 
   await ctx.openPage('Threads');
 
   // The page takes the focus off the first link in the list that gets it, once, as a page that draws
   // the list again does, after the step has seen the link focused and before its press.
-  await ctx.view.evaluate(`document.addEventListener('focusin', (event) => {
-    const link = event.target;
-    if (!(link instanceof HTMLAnchorElement) || !link.closest('main') || globalThis.isFocusTakenByTest) return;
-    globalThis.isFocusTakenByTest = true;
-    queueMicrotask(() => { link.blur(); });
-  }, true)`);
+  await ctx.view.evaluate(`(() => {
+    const button = document.createElement('button');
+    button.textContent = 'Nothing';
+    document.body.append(button);
+    document.addEventListener('focusin', (event) => {
+      const link = event.target;
+      if (!(link instanceof HTMLAnchorElement) || !link.closest('main') || globalThis.isFocusTakenByTest) return;
+      globalThis.isFocusTakenByTest = true;
+      queueMicrotask(() => { ${row.takeFocus}; });
+    }, true);
+  })()`);
 
   await ctx.openPageLink('Conversation');
   await ctx.waitForSelector('textarea[aria-label=Message]');
