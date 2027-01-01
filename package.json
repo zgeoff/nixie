@@ -59,7 +59,7 @@
       "@zgeoff/bun-test-react": "0.3.0",
       "@zgeoff/chex": "0.10.29",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
-      "@zgeoff/rig": "0.4.2",
+      "@zgeoff/rig": "0.4.3",
       "@zgeoff/std": "0.8.4",
       "@zgeoff/testing": "0.5.8",
       "babel-plugin-react-compiler": "1.0.0",
