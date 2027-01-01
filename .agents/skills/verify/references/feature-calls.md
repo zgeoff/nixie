@@ -1,8 +1,8 @@
 # calls
 
-The user calls a thread and talks with an agent in it out loud from a browser, and an agent can ring
-the user. The call goes on while the user changes pages. A report of it goes into the thread
-afterwards.
+The user calls a thread from a browser and talks out loud with one of its agents. An agent can also
+ring the user. The call goes on while the user changes pages. A report of the call goes into the
+thread afterwards.
 
 Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
 [How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
@@ -136,12 +136,13 @@ bun verify db query "select state, ended_by, minutes from calls_calls order by o
 ```
 
 Before you press "Hang up", use `action script-reply --text` to queue a reply for the report. If
-somebody spoke, queue a reply for the summary too, before the one for the report.
+somebody spoke, queue a reply for the summary before that one, because nixie asks for the summary
+first.
 
 To be rung, turn notices on as the [notifications map](feature-notifications.md) says. Queue the
 ring, and send a message in the conversation. Read the ID of the newest call, and open
 `/?ring=<call_id>`, or `/threads/<thread_id>?ring=<call_id>` for a ring from another thread. Before
-you press "Answer", queue a reply, because the agent that rang hears of the answer:
+you press "Answer", queue a reply, because the answer wakes the agent that rang:
 
 ```wringer
 bun verify action script-reply --call-ring 'The frost comes tonight.' --text 'I rang you.'

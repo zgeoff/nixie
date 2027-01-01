@@ -1,10 +1,10 @@
 # From a ring to a report
 
-The user can talk to the assistant while its threads carry on. Every call belongs to the thread it
-was made from, and to one agent in that thread. A call also has its own
-[thread](../assistant/threads.md), so the speech model can use tools without waiting for a text
-reply. The server keeps the work of the call separate from the connection carrying the sound, so
-losing that connection doesn't undo a tool call.
+The user can talk to the assistant while the conversation continues. Every call has a parent thread,
+which is the thread it was made from, and belongs to one agent there. The call itself runs on a
+[thread](../assistant/threads.md) of its own, so the speech model can use tools without waiting for
+a text reply. The server keeps the work of the call separate from the connection carrying the sound,
+so losing that connection doesn't undo a tool call.
 
 ```mermaid
 flowchart LR
@@ -13,16 +13,17 @@ flowchart LR
     Server <-->|Sound and words| Speech[Speech model]
     Speech -->|Tool request| Tools[Call tools]
     Tools --> Thread[Call thread]
-    Thread -->|Report| Parent[Thread of the call]
+    Thread -->|Report| Parent[Parent thread]
 ```
 
-The user can [call a thread](../../guides/voice-calls.md) from its page. A ring belongs to the
-thread that the ringing agent works in, and goes through [browser notices](notifications.md). That
-thread can send a brief to the call without taking over the call's thread.
+The user can [call a thread](../../guides/voice-calls.md) from its page. The parent thread of a ring
+is the one that the ringing agent works in. The ring goes through
+[browser notices](notifications.md). The parent thread can send a brief to the call without taking
+over the call's own thread.
 
 ## What the speech model starts with
 
-When a speech session opens or reconnects, nixie sends the recent chat of the call's thread and the
+When a speech session opens or reconnects, nixie sends the recent chat of the parent thread and the
 call so far as background, so the caller can pick up where they left off.
 
 For an agent with memory on, the instructions end with the [memory index](../assistant/memory.md),
@@ -52,9 +53,10 @@ line while the model is writing the summary, the summary can still include it. T
 summary, the report gives counts of actions instead.
 
 An answer to a question can reach the call after the speech model stops listening. The server passes
-on news the call missed and checks for further arrivals before closing the call's thread. It posts
-the report to the thread of the call and ends the call's thread together. A restart can't leave a
-closed call with its report still waiting to go out.
+on news the call missed and checks for further arrivals before closing the call's own thread. It
+posts the report to the parent thread and ends the call's own thread together. A restart can't leave
+a closed call with its report still waiting to go out.
 
-Every agent in the thread reads the report, and only the agent that was on the call wakes for it.
-What the call set up, such as a trigger, a sent file or a late result, also returns to that thread.
+Every agent in the parent thread reads the report, and only the agent that was on the call wakes for
+it. What the call set up, such as a trigger, a sent file or a late result, also returns to the
+parent thread.
