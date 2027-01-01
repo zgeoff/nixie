@@ -11,11 +11,11 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
   assistant".
 - tool-calls: while the agent works, open the line of tools in the conversation. After a reply,
-  press the counts below it, expand the tool count and open a call to read its input and result.
+  press the counts below it and expand the tool count. Open a call to read its input and result.
   Press "Show all" to expand clipped text. Reload and open the same reply again.
-- reply details: press "Inspect model input" to read what the model received. Press "Show raw turn
-  record" for the record behind the reply, then "Show reply details" to return. Use "Earlier" and
-  "Later" to compare replies without closing the panel.
+- reply details: press "Inspect model input" to read what the model received. Switch between "Show
+  raw turn record" and "Show reply details". Use "Earlier" and "Later" to compare replies without
+  closing the panel.
 - memories: when a turn was shown memories, its line counts them. Open the line to see the list.
 - cut-in: when you send a message while the assistant writes, that answer ends. The words it had
   stay under a name that ends in "· unfinished", until you reload or leave the page. "This turn was
