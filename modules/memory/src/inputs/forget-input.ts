@@ -26,6 +26,17 @@ const startedAtMs = z
     'Pass null to forget one item, then pass the first answer’s startedAtMs until none are left.',
   );
 
+export const memoryInventory = z.strictObject({
+  active: z.hash('sha256'),
+  retired: z.hash('sha256'),
+});
+
+const expectedInventory = memoryInventory
+  .optional()
+  .describe(
+    'For all, pass the inventories from memory.list for active and retired with includeInventory true and no whose filter. Pass left.inventory on each subsequent call. A change to the caller’s own items stops the forget.',
+  );
+
 const forgetChoice = z.union([
   z.strictObject({
     items,
@@ -33,6 +44,7 @@ const forgetChoice = z.union([
   z.strictObject({
     all,
     startedAtMs,
+    expectedInventory,
   }),
 ]);
 
@@ -48,6 +60,7 @@ export const forgetInput = z
       .describe('The items to forget, each with the version and state you read.'),
     all: all.optional().describe('Forget every memory item. Leave it out when you give items.'),
     startedAtMs,
+    expectedInventory,
   })
   .pipe(forgetChoice);
 

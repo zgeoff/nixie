@@ -19,6 +19,22 @@ async function setupTest(options: MemoryHostOptions = {}) {
 
   return {
     ...memoryHost,
+    readInventory: async () => {
+      const active = await readDoneValue(
+        memoryHost.owner.act('memory.list', { state: 'active', includeInventory: true }),
+      );
+
+      const retired = await readDoneValue(
+        memoryHost.owner.act('memory.list', { state: 'retired', includeInventory: true }),
+      );
+
+      invariant(
+        active.inventory !== undefined && retired.inventory !== undefined,
+        'the lists include their inventories',
+      );
+
+      return { active: active.inventory, retired: retired.inventory };
+    },
 
     // Every event of the item, in the order it was written, with whether its words are gone.
     readItemEvents: (itemID: string) =>
@@ -435,4 +451,194 @@ test('it keeps the sub-topic in earlier results for a forgotten item in an index
 
   expect(traces.after).toContain('log: kernel.action-settled');
   expect(traces.after.filter((place) => !place.startsWith('log: kernel.'))).toStrictEqual([]);
+});
+
+test('it refuses a replacement with the same count and clock before forgetting anything', async () => {
+  const ctx = await setupTest();
+
+  const first = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Pears ripen in spring',
+      subject: 'owner',
+    }),
+  );
+
+  const expectedInventory = await ctx.readInventory();
+
+  await ctx.owner.act('memory.forget', {
+    items: [{ itemID: first.itemID, version: 1, state: 'active' }],
+  });
+
+  await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
+    text: 'Plums ripen in summer',
+    subject: 'owner',
+  });
+
+  const result = await ctx.owner.act('memory.forget', {
+    all: true,
+    startedAtMs: null,
+    expectedInventory,
+  });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'stale-items' } });
+
+  const listed = await readDoneValue(ctx.owner.act('memory.list', { state: 'active' }));
+
+  expect(listed).toMatchObject({ total: 1 });
+});
+
+test('it checks the remaining inventory even for additions on the same clock tick', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes tea', subject: 'owner' });
+  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes coffee', subject: 'owner' });
+
+  const expectedInventory = await ctx.readInventory();
+
+  const first = await readDoneValue(
+    ctx.owner.act('memory.forget', { all: true, startedAtMs: null, expectedInventory }),
+  );
+
+  invariant(first.left?.inventory !== undefined, 'one item remains');
+
+  const remaining = await ctx.readInventory();
+
+  expect(first.left.inventory).toStrictEqual(remaining);
+
+  await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
+    text: 'Likes lemonade',
+    subject: 'owner',
+  });
+
+  const result = await ctx.owner.act('memory.forget', {
+    all: true,
+    startedAtMs: first.left.startedAtMs,
+    expectedInventory: first.left.inventory,
+  });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'stale-items' } });
+
+  const listed = await readDoneValue(ctx.owner.act('memory.list', { state: 'active' }));
+
+  expect(listed).toMatchObject({ total: 2 });
+});
+
+test('it takes the reviewed active and retired items across successive checked writes', async () => {
+  const ctx = await setupTest();
+
+  const first = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Carries a compass',
+      subject: 'owner',
+    }),
+  );
+
+  await ctx.owner.act('memory.retire', { itemID: first.itemID, version: 1 });
+
+  ctx.clock.advance(1);
+
+  const second = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Carries a map', subject: 'owner' }),
+  );
+
+  const expectedInventory = await ctx.readInventory();
+
+  const retired = await readDoneValue(
+    ctx.owner.act('memory.forget', { all: true, startedAtMs: null, expectedInventory }),
+  );
+
+  invariant(retired.left?.inventory !== undefined, 'the response includes the remaining inventory');
+
+  const active = await readDoneValue(
+    ctx.owner.act('memory.forget', {
+      all: true,
+      startedAtMs: retired.left.startedAtMs,
+      expectedInventory: retired.left.inventory,
+    }),
+  );
+
+  expect([retired.itemIDs, active.itemIDs, active.left?.items]).toStrictEqual([
+    [first.itemID],
+    [second.itemID],
+    0,
+  ]);
+});
+
+test('it counts only items the caller can forget even when another agent shares an item', async () => {
+  const ctx = await setupTest();
+
+  const mine = await readDoneValue(
+    ctx.assistant.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Keeps rosemary',
+      subject: 'owner',
+    }),
+  );
+
+  const shared = await readDoneValue(
+    ctx.juniper.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Keeps lavender',
+      subject: 'owner',
+      isSystem: true,
+    }),
+  );
+
+  const past = await readDoneValue(
+    ctx.juniper.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Keeps basil',
+      subject: 'owner',
+      isSystem: true,
+    }),
+  );
+
+  await ctx.juniper.act('memory.retire', { itemID: past.itemID, version: 1 });
+
+  const normal = await readDoneValue(ctx.assistant.act('memory.list', { state: 'active' }));
+
+  const owner = await readDoneValue(
+    ctx.owner.act('memory.list', { state: 'active', includeInventory: true }),
+  );
+
+  const active = await readDoneValue(
+    ctx.assistant.act('memory.list', { state: 'active', includeInventory: true }),
+  );
+
+  const retired = await readDoneValue(
+    ctx.assistant.act('memory.list', { state: 'retired', includeInventory: true }),
+  );
+
+  invariant(
+    active.inventory !== undefined && retired.inventory !== undefined,
+    'both lists include their inventories',
+  );
+
+  const forgotten = await ctx.assistant.act('memory.forget', {
+    all: true,
+    startedAtMs: null,
+    expectedInventory: { active: active.inventory, retired: retired.inventory },
+  });
+
+  const remaining = await readDoneValue(ctx.owner.act('memory.list', { state: 'active' }));
+
+  expect({
+    normal: normal.total,
+    owner: owner.total,
+    active: active.total,
+    retired: retired.total,
+    forgotten,
+    remaining,
+  }).toMatchObject({
+    normal: 2,
+    owner: 2,
+    active: 1,
+    retired: 0,
+    forgotten: { kind: 'done', value: { itemIDs: [mine.itemID] } },
+    remaining: { total: 1, items: [{ item: { itemID: shared.itemID } }] },
+  });
 });

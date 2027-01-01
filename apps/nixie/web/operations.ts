@@ -5167,6 +5167,10 @@ declare module '@heynixie/contract' {
         }[];
         readonly all?: true;
         readonly startedAtMs?: number | null;
+        readonly expectedInventory?: {
+          readonly active: string;
+          readonly retired: string;
+        };
       };
       readonly output: {
         readonly kind: 'forgotten';
@@ -5176,6 +5180,10 @@ declare module '@heynixie/contract' {
 
           // field: time
           readonly startedAtMs: number;
+          readonly inventory?: {
+            readonly active: string;
+            readonly retired: string;
+          };
         };
       };
       readonly refusal: {
@@ -5211,6 +5219,7 @@ declare module '@heynixie/contract' {
               readonly agentID: string;
             }
           | 'system';
+        readonly includeInventory?: boolean;
         readonly includeHistory?: boolean;
         readonly after?: string;
       };
@@ -5378,6 +5387,7 @@ declare module '@heynixie/contract' {
             }
         )[];
         readonly total: number;
+        readonly inventory?: string;
         readonly after: string | null;
       };
       readonly refusal: never;
@@ -5466,6 +5476,12 @@ declare module '@heynixie/contract' {
           readonly subject: 'owner' | 'shared' | 'self';
         };
         readonly items?: readonly string[];
+        readonly expected?: readonly {
+          // field: id of memory.item
+          readonly itemID: string;
+          readonly version: number;
+          readonly state: 'active' | 'retired';
+        }[];
         readonly to: {
           readonly topic: string;
           readonly subject: 'owner' | 'shared' | 'self';

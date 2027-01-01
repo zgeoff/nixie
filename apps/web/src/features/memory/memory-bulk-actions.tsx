@@ -103,6 +103,11 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
 
           await runOperation(move, {
             items: rows.map((row) => row.itemID),
+            expected: rows.map((row) => {
+              invariant(row.held !== null, 'only held items can be selected');
+
+              return { itemID: row.itemID, ...row.held };
+            }),
             to: { topic, subject },
           });
 

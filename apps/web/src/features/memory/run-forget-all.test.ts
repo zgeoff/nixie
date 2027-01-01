@@ -13,10 +13,15 @@ test('it asks again until nothing is left, each time from when the first answer 
       return Promise.resolve({
         kind: 'forgotten',
         itemIDs: [`item-${String(inputs.length)}`],
-        left: { items: 2 - inputs.length, startedAtMs: 5 },
+        left: {
+          inventory: { active: 'c'.repeat(64), retired: 'd'.repeat(64) },
+          items: 2 - inputs.length,
+          startedAtMs: 5,
+        },
       });
     },
     {
+      inventory: { active: 'a'.repeat(64), retired: 'b'.repeat(64) },
       onProgress: (progress) => {
         told.push(progress);
       },
@@ -27,8 +32,16 @@ test('it asks again until nothing is left, each time from when the first answer 
   expect({ forgotten, inputs, told }).toStrictEqual({
     forgotten: 2,
     inputs: [
-      { all: true, startedAtMs: null },
-      { all: true, startedAtMs: 5 },
+      {
+        all: true,
+        startedAtMs: null,
+        expectedInventory: { active: 'a'.repeat(64), retired: 'b'.repeat(64) },
+      },
+      {
+        all: true,
+        startedAtMs: 5,
+        expectedInventory: { active: 'c'.repeat(64), retired: 'd'.repeat(64) },
+      },
     ],
     told: [
       { forgotten: 1, left: 1 },
@@ -47,10 +60,18 @@ test('it forgets nothing when the signal aborted before the first item', async (
       return Promise.resolve({
         kind: 'forgotten',
         itemIDs: ['item-1'],
-        left: { items: 0, startedAtMs: 5 },
+        left: {
+          inventory: { active: 'c'.repeat(64), retired: 'd'.repeat(64) },
+          items: 0,
+          startedAtMs: 5,
+        },
       });
     },
-    { onProgress: () => {}, signal: AbortSignal.abort() },
+    {
+      inventory: { active: 'a'.repeat(64), retired: 'b'.repeat(64) },
+      onProgress: () => {},
+      signal: AbortSignal.abort(),
+    },
   );
 
   expect({ forgotten, inputs }).toStrictEqual({ forgotten: 0, inputs: [] });
@@ -69,14 +90,28 @@ test('it leaves the rest once the signal aborts, and returns how many went', asy
       return Promise.resolve({
         kind: 'forgotten',
         itemIDs: ['item-1'],
-        left: { items: 2 - inputs.length, startedAtMs: 5 },
+        left: {
+          inventory: { active: 'c'.repeat(64), retired: 'd'.repeat(64) },
+          items: 2 - inputs.length,
+          startedAtMs: 5,
+        },
       });
     },
-    { onProgress: () => {}, signal: controller.signal },
+    {
+      inventory: { active: 'a'.repeat(64), retired: 'b'.repeat(64) },
+      onProgress: () => {},
+      signal: controller.signal,
+    },
   );
 
   expect({ forgotten, inputs }).toStrictEqual({
     forgotten: 1,
-    inputs: [{ all: true, startedAtMs: null }],
+    inputs: [
+      {
+        all: true,
+        startedAtMs: null,
+        expectedInventory: { active: 'a'.repeat(64), retired: 'b'.repeat(64) },
+      },
+    ],
   });
 });

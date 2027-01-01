@@ -52,11 +52,7 @@ test('it keeps Close when a bulk forget removes the open item', async () => {
 
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'memory.list': {
-      items: [],
-      total: 1,
-      after: null,
-    },
+    'memory.list': { inventory: 'a'.repeat(64), items: [], total: 1, after: null },
     'memory.recall': {
       kind: 'recalled',
       items: [buildMockMemoryItem()],
@@ -66,7 +62,11 @@ test('it keeps Close when a bulk forget removes the open item', async () => {
     'memory.forget': {
       kind: 'forgotten',
       itemIDs: ['item-1'],
-      left: { items: 0, startedAtMs: 5 },
+      left: {
+        inventory: { active: 'b'.repeat(64), retired: 'c'.repeat(64) },
+        items: 0,
+        startedAtMs: 5,
+      },
     },
   });
 
@@ -217,7 +217,14 @@ test('it moves the items you tick in one action', async () => {
     expect(
       stub.calls.filter((call) => call.operation === 'memory.move-topic').map((call) => call.input),
     ).toStrictEqual([
-      { items: ['item-1', 'item-3'], to: { topic: 'Garden/Beans', subject: 'owner' } },
+      {
+        items: ['item-1', 'item-3'],
+        expected: [
+          { itemID: 'item-1', version: 1, state: 'active' },
+          { itemID: 'item-3', version: 1, state: 'active' },
+        ],
+        to: { topic: 'Garden/Beans', subject: 'owner' },
+      },
     ]);
   });
 });
@@ -226,16 +233,16 @@ test('it forgets everything only on a second press, which says how many items go
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'memory.list': {
-      items: [],
-      total: 7,
-      after: null,
-    },
+    'memory.list': { inventory: 'a'.repeat(64), items: [], total: 7, after: null },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
     'memory.forget': {
       kind: 'forgotten',
       itemIDs: ['item-1'],
-      left: { items: 0, startedAtMs: 5 },
+      left: {
+        inventory: { active: 'b'.repeat(64), retired: 'c'.repeat(64) },
+        items: 0,
+        startedAtMs: 5,
+      },
     },
   });
 
@@ -266,7 +273,13 @@ test('it forgets everything only on a second press, which says how many items go
   }).toStrictEqual({
     before: 0,
     status: 'nixie forgot 1 item.',
-    after: [{ all: true, startedAtMs: null }],
+    after: [
+      {
+        all: true,
+        startedAtMs: null,
+        expectedInventory: { active: 'a'.repeat(64), retired: 'a'.repeat(64) },
+      },
+    ],
   });
 });
 
@@ -274,11 +287,7 @@ test('it says how many items went and how many are left when a forget of everyth
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'memory.list': {
-      items: [],
-      total: 2,
-      after: null,
-    },
+    'memory.list': { inventory: 'a'.repeat(64), items: [], total: 2, after: null },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
   });
 
@@ -289,7 +298,15 @@ test('it says how many items went and how many are left when a forget of everyth
       reason: { text: 'no forgetting on a Sunday', credits: [] },
     });
 
-    return { kind: 'forgotten', itemIDs: ['item-1'], left: { items: 3, startedAtMs: 5 } };
+    return {
+      kind: 'forgotten',
+      itemIDs: ['item-1'],
+      left: {
+        inventory: { active: 'b'.repeat(64), retired: 'c'.repeat(64) },
+        items: 3,
+        startedAtMs: 5,
+      },
+    };
   });
 
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
@@ -321,18 +338,22 @@ test('it says how far a forget of everything got while it goes on', async () => 
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'memory.list': {
-      items: [],
-      total: 2,
-      after: null,
-    },
+    'memory.list': { inventory: 'a'.repeat(64), items: [], total: 2, after: null },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
   });
 
   stub.updateValueByInput('memory.forget', () => {
     stub.hold('memory.forget');
 
-    return { kind: 'forgotten', itemIDs: ['item-1'], left: { items: 3, startedAtMs: 5 } };
+    return {
+      kind: 'forgotten',
+      itemIDs: ['item-1'],
+      left: {
+        inventory: { active: 'b'.repeat(64), retired: 'c'.repeat(64) },
+        items: 3,
+        startedAtMs: 5,
+      },
+    };
   });
 
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
@@ -356,11 +377,7 @@ test('it stops a forget of everything when you leave the page', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'memory.list': {
-      items: [],
-      total: 2,
-      after: null,
-    },
+    'memory.list': { inventory: 'a'.repeat(64), items: [], total: 2, after: null },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
   });
 
@@ -369,7 +386,11 @@ test('it stops a forget of everything when you leave the page', async () => {
   stub.updateValueByInput('memory.forget', () => ({
     kind: 'forgotten',
     itemIDs: ['item-1'],
-    left: { items: lefts.shift() ?? 0, startedAtMs: 5 },
+    left: {
+      inventory: { active: 'b'.repeat(64), retired: 'c'.repeat(64) },
+      items: lefts.shift() ?? 0,
+      startedAtMs: 5,
+    },
   }));
 
   const gate = stub.hold('memory.forget');
@@ -403,7 +424,13 @@ test('it stops a forget of everything when you leave the page', async () => {
 
   expect(
     stub.calls.filter((call) => call.operation === 'memory.forget').map((call) => call.input),
-  ).toStrictEqual([{ all: true, startedAtMs: null }]);
+  ).toStrictEqual([
+    {
+      all: true,
+      startedAtMs: null,
+      expectedInventory: { active: 'a'.repeat(64), retired: 'a'.repeat(64) },
+    },
+  ]);
 });
 
 test('it holds the ticks still while it forgets the items you ticked', async () => {
@@ -455,6 +482,7 @@ test('it reads each list again once, only after a forget of everything ends', as
   const lefts = [1, 0];
 
   ctx.stub.updateValue('memory.list', {
+    inventory: 'a'.repeat(64),
     items: [
       { kind: 'item', item: buildMockMemoryItem() },
       {
@@ -482,7 +510,11 @@ test('it reads each list again once, only after a forget of everything ends', as
     return {
       kind: 'forgotten',
       itemIDs: [lefts.length === 2 ? 'item-1' : 'item-2'],
-      left: { items: lefts.shift() ?? 0, startedAtMs: 5 },
+      left: {
+        inventory: { active: 'b'.repeat(64), retired: 'c'.repeat(64) },
+        items: lefts.shift() ?? 0,
+        startedAtMs: 5,
+      },
     };
   });
 
@@ -804,16 +836,16 @@ test('it warns of older backups after you forget everything, and not before', as
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'memory.list': {
-      items: [],
-      total: 1,
-      after: null,
-    },
+    'memory.list': { inventory: 'a'.repeat(64), items: [], total: 1, after: null },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
     'memory.forget': {
       kind: 'forgotten',
       itemIDs: ['item-1'],
-      left: { items: 0, startedAtMs: 5 },
+      left: {
+        inventory: { active: 'b'.repeat(64), retired: 'c'.repeat(64) },
+        items: 0,
+        startedAtMs: 5,
+      },
     },
   });
 
@@ -1673,7 +1705,12 @@ test('it lets you cancel forgetting everything with Escape before any change', a
   const ctx = setupTest();
   const user = userEvent.setup();
 
-  ctx.stub.updateValue('memory.list', { items: [], total: 2, after: null });
+  ctx.stub.updateValue('memory.list', {
+    inventory: 'a'.repeat(64),
+    items: [],
+    total: 2,
+    after: null,
+  });
 
   const rendered = renderWithRouter(
     <MemoryPage onSearch={() => {}} search={{ view: 'active', whose: 'system' }} />,
@@ -1856,7 +1893,12 @@ test('it holds the final forget button while a saved count refreshes', async () 
   const ctx = setupTest();
   const user = userEvent.setup();
 
-  ctx.stub.updateValue('memory.list', { items: [], total: 2, after: null });
+  ctx.stub.updateValue('memory.list', {
+    inventory: 'a'.repeat(64),
+    items: [],
+    total: 2,
+    after: null,
+  });
 
   const rendered = renderWithRouter(
     <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
@@ -1879,4 +1921,146 @@ test('it holds the final forget button while a saved count refreshes', async () 
   gate.resolve();
 
   expect(disabled).toBe(true);
+});
+
+test('it requires a recount after a replacement with the same count', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.list', {
+    items: [],
+    total: 1,
+    after: null,
+    inventory: 'a'.repeat(64),
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(ask);
+  await rendered.findByText(/^Forget everything in memory/u);
+
+  ctx.stub.updateValue('memory.list', {
+    items: [],
+    total: 1,
+    after: null,
+    inventory: 'b'.repeat(64),
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  const recount = await rendered.findByRole('button', { name: 'Count again' });
+
+  expect(rendered.getByRole('button', { name: 'Forget everything for good' })).toBeDisabled();
+
+  await user.click(recount);
+  await rendered.findByText(/^Forget everything in memory/u);
+
+  expect(rendered.getByRole('button', { name: 'Forget everything for good' })).toBeEnabled();
+});
+
+test('it checks both lists again after the server refuses a stale first write', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.list', {
+    items: [],
+    total: 1,
+    after: null,
+    inventory: 'a'.repeat(64),
+  });
+
+  ctx.stub.updateResult('memory.forget', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'stale-items', message: 'The items changed.' },
+    sentence: 'The items changed.',
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(ask);
+  await rendered.findByText(/^Forget everything in memory/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+
+  const recount = await rendered.findByRole('button', { name: 'Count again' });
+
+  expect(rendered.getByRole('button', { name: 'Forget everything for good' })).toBeDisabled();
+
+  const before = ctx.stub.calls.length;
+
+  ctx.stub.updateValue('memory.list', {
+    items: [],
+    total: 2,
+    after: null,
+    inventory: 'b'.repeat(64),
+  });
+
+  await user.click(recount);
+  await rendered.findByText(/^Forget everything in memory\? 4 items/u);
+
+  expect(ctx.stub.calls.slice(before).map((call) => call.input)).toStrictEqual([
+    { state: 'active', includeInventory: true },
+    { state: 'retired', includeInventory: true },
+  ]);
+});
+
+test('it asks for a recount without guessing how many remain after a concurrent addition', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.list', {
+    inventory: 'a'.repeat(64),
+    items: [],
+    total: 1,
+    after: null,
+  });
+
+  ctx.stub.updateValueByInput('memory.forget', () => {
+    ctx.stub.updateResult('memory.forget', {
+      kind: 'refused',
+      actionID: 'action-2',
+      refusal: { kind: 'stale-items', message: 'Memory changed.' },
+      sentence: 'Memory changed.',
+    });
+
+    return {
+      kind: 'forgotten',
+      itemIDs: ['item-1'],
+      left: {
+        inventory: { active: 'b'.repeat(64), retired: 'c'.repeat(64) },
+        items: 1,
+        startedAtMs: 5,
+      },
+    };
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
+    {
+      nixie: ctx.nixie,
+    },
+  );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(ask);
+  await rendered.findByText(/^Forget everything in memory/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('1 item forgotten. Count again');
+  expect(alert).not.toHaveTextContent('1 left');
+  expect(rendered.getByRole('button', { name: 'Count again' })).toBeEnabled();
+  expect(rendered.getByRole('button', { name: 'Forget everything for good' })).toBeDisabled();
 });
