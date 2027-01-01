@@ -252,6 +252,9 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
       })
     : [];
 
+  // In a group, the controls of the thread wait for the turn of any agent.
+  const hasThreadTurn = hasTurn || participantActivity.some((activity) => activity.shown !== null);
+
   const replies = [
     ...conversation.replies,
     ...cutReplies.filter((reply) => reply.turnID === turn?.turnID),
@@ -329,7 +332,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         )}
         {props.settings === undefined ? null : <div className={participants}>{props.settings}</div>}
         <StartFreshControl
-          hasTurn={hasTurn}
+          hasTurn={hasThreadTurn}
           isShown={members !== undefined}
           messages={conversation.messages}
           onStarted={readFreshStart}
@@ -339,13 +342,13 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         </StartFreshControl>
         {members === undefined ? null : (
           <ConversationControls
-            hasTurn={hasTurn}
+            hasTurn={hasThreadTurn}
             inboxIDs={historicalInboxes}
             threadID={threadID}
           />
         )}
       </ThreadTopBar>
-      {members === undefined ? null : <HeldLine hasTurn={hasTurn} threadID={threadID} />}
+      {members === undefined ? null : <HeldLine hasTurn={hasThreadTurn} threadID={threadID} />}
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…

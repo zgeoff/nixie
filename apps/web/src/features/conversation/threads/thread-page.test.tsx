@@ -2749,3 +2749,59 @@ test('it retries the failed agent of a group by its ID', async () => {
     ).toStrictEqual([{ threadID: 'orchard', agentID: 'agent-aspen' }]);
   });
 });
+
+test('it says a pause of a group is requested while the turn of any of its agents runs', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [
+      {
+        subject: { type: 'conversation.thread', id: 'orchard' },
+        reason: 'kernel.paused',
+        sinceMs: 1000,
+      },
+    ],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        heartbeatMinutes: null,
+        membershipVersion: 4,
+        participants: [
+          {
+            threadID: 'orchard',
+            inboxID: 'orchard-inbox',
+            agentID: 'agent-larch',
+            membershipID: 'orchard-member',
+            model: null,
+          },
+          {
+            threadID: 'orchard',
+            inboxID: 'aspen-inbox',
+            agentID: 'agent-aspen',
+            membershipID: 'aspen-member',
+            model: null,
+          },
+        ],
+      },
+      messages: [],
+    }),
+  );
+
+  ctx.stub.updateValueByInput('agent.turns', (input) =>
+    pickField(input, 'threadID') === 'aspen-inbox' ? [buildMockTurn({ endedAtMs: null })] : [],
+  );
+
+  const line = await ctx.rendered.findByText(
+    'Pause requested. Open Options to resume the conversation.',
+  );
+
+  expect(line).toBeVisible();
+});
