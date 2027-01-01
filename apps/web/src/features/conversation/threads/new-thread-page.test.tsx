@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { agentsModule, modelsModule } from '../../../modules/index.ts';
+import { burstQuietMs } from '../../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../../system/live/live-provider.tsx';
 import type { WebModule } from '../../../system/modules/types.ts';
 import { buildLiveStreams } from '../../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
 import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
 import { NewThreadPage } from './new-thread-page.tsx';
@@ -20,6 +22,7 @@ function setupTest(
 ) {
   const stub = buildStubNixie({ 'models.list': { models: [] } });
   const streams = buildLiveStreams();
+  const timer = buildStubTimer();
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
@@ -29,60 +32,89 @@ function setupTest(
     </LiveProvider>,
     {
       modules,
-      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      nixie: {
+        ...stub.nixie,
+        startTimer: timer.startTimer,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
     },
   );
 
   const user = userEvent.setup();
 
-  return { stub, streams, rendered, user };
+  return { stub, streams, rendered, user, timer };
 }
 
-test('it keeps a draft editable when another tab removes its model', async () => {
-  const ctx = setupTest();
+test.each(['models.settings-changed', 'events.erased'])(
+  'it keeps a draft editable when another tab removes its model through %s',
+  async (eventKind) => {
+    const ctx = setupTest();
 
-  ctx.stub.updateValue('agents.list', {
-    agents: [{ agentID: 'agent-cedar', name: 'Cedar', state: 'active', isOriginal: true }],
-    defaultAgentID: 'agent-cedar',
-  });
+    ctx.stub.updateValue('agents.list', {
+      agents: [{ agentID: 'agent-cedar', name: 'Cedar', state: 'active', isOriginal: true }],
+      defaultAgentID: 'agent-cedar',
+    });
 
-  ctx.stub.updateValue('models.list', { models: [{ name: 'swift', about: 'Short replies.' }] });
+    ctx.stub.updateValue('models.list', { models: [{ name: 'swift', about: 'Short replies.' }] });
 
-  await ctx.rendered.findByRole('option', { name: 'swift' });
-  await ctx.user.selectOptions(ctx.rendered.getByLabelText('Model'), 'swift');
-  await ctx.user.type(ctx.rendered.getByRole('textbox', { name: 'Message' }), 'How tall is a fir?');
+    await ctx.rendered.findByRole('option', { name: 'swift' });
+    await ctx.user.selectOptions(ctx.rendered.getByLabelText('Model'), 'swift');
 
-  ctx.streams.opened[0]?.push({ kind: 'opened', feedID: 'moss', headSeq: 0 });
-  ctx.stub.updateValue('models.list', { models: [] });
+    await ctx.user.type(
+      ctx.rendered.getByRole('textbox', { name: 'Message' }),
+      'How tall is a fir?',
+    );
 
-  ctx.streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({
-      eventKind: 'models.settings-changed',
-      subject: { type: 'models.settings', id: 'moss-settings' },
-    }),
-  });
+    // Opening the stream refreshes the list too. Wait for that read before removing the choice.
+    ctx.stub.updateValue('models.list', {
+      models: [
+        { name: 'swift', about: 'Short replies.' },
+        { name: 'steady', about: 'Long reports.' },
+      ],
+    });
 
-  await ctx.rendered.findByRole('alert');
+    ctx.streams.opened[0]?.push({ kind: 'opened', feedID: 'moss', headSeq: 0 });
 
-  const input = ctx.rendered.getByRole('textbox', { name: 'Message' });
+    await ctx.rendered.findByRole('option', { name: 'steady' });
 
-  await ctx.user.click(input);
-  await ctx.user.keyboard('{Enter}');
+    expect(ctx.rendered.getByRole('button', { name: 'Start thread' })).toBeEnabled();
 
-  expect(
-    ctx.stub.calls.filter((call) => call.operation === 'conversation.create-thread'),
-  ).toStrictEqual([]);
+    ctx.stub.updateValue('models.list', { models: [] });
 
-  expect(input).toHaveValue('How tall is a fir?');
-  expect(ctx.rendered.getByRole('alert')).toHaveTextContent('Choose another model');
-  expect(ctx.rendered.getByRole('button', { name: 'Start thread' })).toBeDisabled();
+    ctx.streams.opened[0]?.push({
+      kind: 'event',
+      event: buildMockWireEvent({
+        eventKind,
+        subject: { type: 'models.settings', id: 'moss-settings' },
+      }),
+    });
 
-  await ctx.user.selectOptions(ctx.rendered.getByLabelText('Model'), '');
+    await waitFor(() => {
+      act(() => {
+        ctx.timer.advance(burstQuietMs);
+      });
 
-  expect(ctx.rendered.getByRole('button', { name: 'Start thread' })).toBeEnabled();
-  expect(ctx.rendered.queryByRole('alert')).toBeNull();
-});
+      expect(ctx.rendered.getByRole('alert')).toHaveTextContent('Choose another model');
+    });
+
+    const input = ctx.rendered.getByRole('textbox', { name: 'Message' });
+
+    await ctx.user.click(input);
+    await ctx.user.keyboard('{Enter}');
+
+    expect(
+      ctx.stub.calls.filter((call) => call.operation === 'conversation.create-thread'),
+    ).toStrictEqual([]);
+
+    expect(input).toHaveValue('How tall is a fir?');
+    expect(ctx.rendered.getByRole('button', { name: 'Start thread' })).toBeDisabled();
+
+    await ctx.user.selectOptions(ctx.rendered.getByLabelText('Model'), '');
+
+    expect(ctx.rendered.getByRole('button', { name: 'Start thread' })).toBeEnabled();
+    expect(ctx.rendered.queryByRole('alert')).toBeNull();
+  },
+);
 
 test('it restores the chosen recipient and model with the message when you return', async () => {
   const page = <NewThreadPage />;

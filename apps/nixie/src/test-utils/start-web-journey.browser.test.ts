@@ -145,6 +145,14 @@ test('it keeps the first message and attachments in reach on a narrow phone', as
   await ctx.waitForText('Start thread');
   await ctx.waitForSelector('main select option:not([value=""])');
   await ctx.writeField('textarea[aria-label=Message]', 'Where do garden snails sleep?');
+
+  const canWrite = await ctx.view.evaluate(`(() => {
+    const field = document.querySelector('textarea[aria-label=Message]');
+    return field.clientWidth > field.form.clientWidth * 2 / 3;
+  })()`);
+
+  expect(canWrite).toBe(true);
+
   await ctx.view.click('summary[aria-label="Attach or dictate"]');
   await ctx.waitForSelector('main form details[open] input[type=file]');
   await ctx.waitForPaint();

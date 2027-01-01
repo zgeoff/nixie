@@ -42,6 +42,7 @@ const choices = css({
   columnGap: '5',
   rowGap: '1',
   paddingInline: '3',
+  _phone: { paddingInline: '0' },
   '& > *': { minWidth: '0', flex: '1 1 14rem' },
   '& label': {
     display: 'grid',

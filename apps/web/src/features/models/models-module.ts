@@ -21,6 +21,11 @@ export const modelsModule: WebModule<'models'> = {
       operations: ['models.read', 'models.read-sign-in', 'models.read-copies'],
     },
     { eventKindPrefix: 'models.settings-changed', operations: ['models.list'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['models.settings'],
+      operations: ['models.list'],
+    },
 
     // a plan's sign-in ends in the vault
     { eventKindPrefix: 'secrets.', operations: ['models.read'] },
