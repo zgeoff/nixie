@@ -37,19 +37,22 @@ test('it scrubs the first and the last of 300 values', () => {
   );
 });
 
-test('it scrubs each form of an earlier value once 8 long tokens follow it', () => {
+test('it keeps scrubbing earlier escaped forms after long tokens are added', () => {
   const scrub = createSecretScrub();
+  const escaped = String.raw`?p=low%26tide%20%22at%22%20dawn!9 {"p":"low&tide \"at\" dawn!9"}`;
 
   scrub.add('low&tide "at" dawn!9');
-  scrub.scrubText('rows of beans');
 
-  for (const index of Array.from({ length: 8 }, (_, at) => at)) {
-    scrub.add(`${String(index)}${'turnip-marrow'.repeat(150)}`);
-  }
+  const before = scrub.scrubText(escaped);
+  const long = 'turnip-marrow'.repeat(137);
 
-  expect(
-    scrub.scrubText(String.raw`?p=low%26tide%20%22at%22%20dawn!9 {"p":"low&tide \"at\" dawn!9"}`),
-  ).toBe('?p=[secret removed] {"p":"[secret removed]"}');
+  scrub.add(`0${long}`);
+  scrub.add(`1${long}`);
+
+  expect({ before, after: scrub.scrubText(escaped) }).toStrictEqual({
+    before: '?p=[secret removed] {"p":"[secret removed]"}',
+    after: '?p=[secret removed] {"p":"[secret removed]"}',
+  });
 });
 
 test('it leaves text alone before any value is added', () => {

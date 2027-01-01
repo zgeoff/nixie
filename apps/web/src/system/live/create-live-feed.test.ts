@@ -1,11 +1,11 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
-import { waitFor } from '@zgeoff/testing';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
+import { waitForStub as waitFor } from '../test-utils/wait-for-stub.ts';
 import type { LiveEvent } from '../types.ts';
 import { burstQuietMs } from './create-burst-gatherer.ts';
 import { createLiveFeed, liveFallbackMs } from './create-live-feed.ts';

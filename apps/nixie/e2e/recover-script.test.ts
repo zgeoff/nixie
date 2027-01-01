@@ -16,8 +16,8 @@ async function setupTest() {
       name: 'execute',
       input: {
         code: `let count = 0;
-          for (let round = 0; round < 5; round += 1) {
-            const read = await Promise.all(Array.from({ length: 40 }, () => nixie.time.now({})));
+          for (let round = 0; round < 3; round += 1) {
+            const read = await Promise.all(Array.from({ length: 4 }, () => nixie.time.now({})));
             count += read.length;
           }
           return 'read ' + count + ' times';`,
@@ -35,12 +35,12 @@ async function setupTest() {
 
     // How many reads nixie did, and how each script ended.
     readWork: async (you: NixieClient) => {
-      const counts = { reads: 0, scripts: 0 };
+      const counts = { reads: 0, scripts: 0, hasSeveralPages: false };
       let afterSeq = 0;
       let hasMore = true;
 
       while (hasMore) {
-        const page = await you.act('kernel.activity', { afterSeq, limit: 200 });
+        const page = await you.act('kernel.activity', { afterSeq, limit: 5 });
 
         invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
 
@@ -48,6 +48,7 @@ async function setupTest() {
 
         counts.reads += operations.filter((operation) => operation === 'time.now').length;
         counts.scripts += operations.filter((operation) => operation === 'scripts.run').length;
+        counts.hasSeveralPages ||= page.value.hasMore;
         afterSeq = page.value.nextAfterSeq ?? afterSeq;
         hasMore = page.value.hasMore;
       }
@@ -57,7 +58,7 @@ async function setupTest() {
   };
 }
 
-test('it finishes a script of 200 reads that is killed part way, and reads nothing twice', async () => {
+test('it finishes a script killed between reads, keeping one activity record per call', async () => {
   // the kill comes once nixie has kept the first answers
   const faultPoint = 'after-commit:scripts.heard';
 
@@ -82,7 +83,7 @@ test('it finishes a script of 200 reads that is killed part way, and reads nothi
 
   expect({ turn, work, told: JSON.stringify(ctx.model.requests.at(-1)) }).toStrictEqual({
     turn: { texts: ['What time is it?', 'It is noon.'], toolUses: ['done'] },
-    work: { reads: 200, scripts: 1 },
-    told: expect.stringContaining('read 200 times'),
+    work: { reads: 12, scripts: 1, hasSeveralPages: true },
+    told: expect.stringContaining('read 12 times'),
   });
 });

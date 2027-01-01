@@ -1,10 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
-import { waitFor } from '@zgeoff/testing';
 import { buildStubDevice } from '../test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
+import { waitForStub as waitFor } from '../test-utils/wait-for-stub.ts';
 import { buildMessageSend } from './build-message-send.ts';
 import { createUnsentSender } from './create-unsent-sender.ts';
 import { createUnsentStore } from './create-unsent-store.ts';

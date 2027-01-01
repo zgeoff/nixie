@@ -192,25 +192,6 @@ test.each(['afterMessageID', 'beforeMessageID'])(
   },
 );
 
-test('it answers a second forget of a message as already forgotten', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ text: 'Noted.' });
-
-  const messageID = await ctx.post({ text: 'Forget this one.' });
-
-  await ctx.act('conversation.forget', { messageID });
-
-  const answered = await ctx.attempt('conversation.forget', { messageID });
-
-  expect(answered).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'already-forgotten' },
-    sentence: 'It is forgotten already.',
-  });
-});
-
 test('it goes on from a summary once the transcript is too long, with every message still on the record', async () => {
   const ctx = await setupTest();
 

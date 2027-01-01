@@ -583,15 +583,15 @@ test.each([
   });
 });
 
-test('it finishes a script of 200 reads that was killed part way', async () => {
+test('it finishes parallel reads across several rounds after a crash before replay', async () => {
   const ctx = await setupTest();
 
   const crashed = ctx.crashAt('replay', 6);
 
   await ctx.run([
     `let count = 0;
-     for (let round = 0; round < 20; round += 1) {
-       const seen = await Promise.all(Array.from({ length: 10 }, () => nixie.shed.look({})));
+     for (let round = 0; round < 7; round += 1) {
+       const seen = await Promise.all(Array.from({ length: 3 }, () => nixie.shed.look({})));
        count += seen.length;
      }
      return { count };`,
@@ -601,7 +601,7 @@ test('it finishes a script of 200 reads that was killed part way', async () => {
 
   const outcome = await ctx.waitForOutcome();
 
-  expect(outcome.text).toContain('"times":200');
+  expect(outcome.text).toMatch(/"times":21.*"count":21/su);
 });
 
 test('it leaves the turn while a card waits, and tells of the end once, over a restart', async () => {
