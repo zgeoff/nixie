@@ -16,6 +16,7 @@ import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
+import { pickField } from '../../system/utils/pick-field.ts';
 
 type Trigger = OutputOf<'threads.list-waits'>[number];
 
@@ -100,6 +101,18 @@ interface TriggerFactsProps {
 // Where it belongs, whom it wakes, what it waits for, when it comes next and whether it can.
 function TriggerFacts(props: TriggerFactsProps): ReactNode {
   const trigger = props.trigger;
+  const condition = trigger.waitsFor ?? trigger.on;
+  const once = condition.startsWith('once on ');
+
+  // The event description uses the owner's zone. Only collapse it when the device agrees.
+  const sameTime =
+    once &&
+    trigger.nextAt !== null &&
+    pickField(trigger.match, 'at') === trigger.nextAt &&
+    condition.endsWith(`(${new Intl.DateTimeFormat().resolvedOptions().timeZone})`);
+
+  const prefix = once ? 'Scheduled' : 'Waits for';
+  const timing = sameTime ? 'Once' : `${prefix} ${condition}`;
 
   return (
     <>
@@ -111,11 +124,11 @@ function TriggerFacts(props: TriggerFactsProps): ReactNode {
       </div>
       <div className={pageStyles.rowHeader}>
         <span className={css({ textStyle: 'listWords' })}>
-          Waits for {trigger.waitsFor ?? trigger.on}
-          {trigger.nextAt === null ? null : (
+          {trigger.note === null ? null : timing}
+          {trigger.nextAt === null || (sameTime && trigger.note === null) ? null : (
             <>
-              {' '}
-              · next at <ShownTime atMs={trigger.nextAt} />
+              {trigger.note === null ? 'Next at ' : ' · next at '}
+              <ShownTime atMs={trigger.nextAt} />
             </>
           )}
         </span>

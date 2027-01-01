@@ -70,6 +70,19 @@ export function ScheduleRow<Repeat extends EditableRepeat>(props: Props<Repeat>)
   const fixedZone = 'schedule' in item.when ? item.when.schedule.zone : 'owner';
   const nextZone = fixedZone === 'owner' ? zone : fixedZone;
   const next = item.nextAtMs === null ? null : new Date(item.nextAtMs);
+
+  const oneOpening =
+    'at' in item.when &&
+    item.when.at === item.nextAtMs &&
+    nextZone !== null &&
+    item.timing.endsWith(`(${nextZone})`);
+
+  const sameAgent =
+    item.author.kind === 'agent' &&
+    item.author.agentID === item.agentID &&
+    item.setBy.kind === 'agent' &&
+    item.setBy.agentID === item.agentID;
+
   const canChange = item.state === 'scheduled' || item.state === 'held';
 
   const formatAuthor = (author: ScheduleAuthor) =>
@@ -81,7 +94,7 @@ export function ScheduleRow<Repeat extends EditableRepeat>(props: Props<Repeat>)
         <span className={stateStyles} data-state={item.state}>
           {STATE_WORDS[item.state]}
         </span>
-        {next === null || nextZone === null ? null : (
+        {next === null || nextZone === null || oneOpening ? null : (
           <span className={css({ textStyle: 'noteStrong' })}>
             Next{' '}
             <time dateTime={next.toISOString()}>
@@ -106,13 +119,25 @@ export function ScheduleRow<Repeat extends EditableRepeat>(props: Props<Repeat>)
       ) : (
         <p className={messageStyles}>{item.message}</p>
       )}
-      <p>{item.timing}</p>
+      <p>
+        {oneOpening && next !== null ? (
+          <time dateTime={next.toISOString()}>{item.timing}</time>
+        ) : (
+          item.timing
+        )}
+      </p>
       {item.reason === null ? null : (
         <p className={css({ textStyle: 'noteStrong' })}>{item.reason}</p>
       )}
       <p className={pageStyles.muted}>
-        Opens for {page.formatAgent(item.agentID)} · Written by {formatAuthor(item.author)} · Set by{' '}
-        {formatAuthor(item.setBy)}
+        {sameAgent ? (
+          <>{page.formatAgent(item.agentID)} wrote and scheduled this for themselves.</>
+        ) : (
+          <>
+            Opens for {page.formatAgent(item.agentID)} · Written by {formatAuthor(item.author)} ·
+            Set by {formatAuthor(item.setBy)}
+          </>
+        )}
       </p>
       {item.originThreadID === null ? null : <p>{page.renderOrigin(item.originThreadID)}</p>}
       {canChange && isEditing && zone !== null ? (

@@ -470,3 +470,32 @@ test('it drops a hidden start date after restoring the original hourly interval'
 
   expect(ctx.edits).toStrictEqual([{ message: 'Open the gates. Lock up afterwards.' }]);
 });
+
+test('it shows one opening time and names a self-scheduling agent once', async () => {
+  const at = Date.parse('2032-04-20T09:00:00Z');
+  const author = { kind: 'agent', agentID: 'cataloguer' } as const;
+
+  const ctx = setupTest([
+    {
+      scheduleID: 'sch_1740',
+      agentID: author.agentID,
+      author,
+      setBy: author,
+      originThreadID: null,
+      message: 'Review the log.',
+      timing: 'once on Tue 20 Apr 2032 at 09:00 (UTC)',
+      when: { at },
+      state: 'scheduled',
+      reason: null,
+      nextAtMs: at,
+    },
+  ]);
+
+  const row = await ctx.rendered.findByRole('listitem');
+
+  expect({
+    times: row.textContent?.match(/09:00/gu),
+    agents: row.textContent?.match(/Cataloguer/gu),
+    zone: row.textContent?.match(/UTC/gu),
+  }).toStrictEqual({ times: ['09:00'], agents: ['Cataloguer'], zone: ['UTC'] });
+});

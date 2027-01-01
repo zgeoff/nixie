@@ -217,3 +217,51 @@ test('it keeps a pending stop and its error in view while the search changes', a
   expect(row).not.toHaveTextContent('Last wake');
   expect(row).toHaveTextContent('13 minutes 59.123 seconds');
 });
+
+test('it shows a one-off trigger time once unless its next wake or zone changed', async () => {
+  const at = Date.parse('2032-04-20T09:00:00Z');
+
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const when = new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+  const one = {
+    triggerID: 'trigger-8',
+    threadID: 'conversation',
+    on: 'time.at',
+    match: { at },
+    windowMinutes: 0,
+    until: null,
+    setAtMs: 0,
+    lastWakeAtMs: null,
+    canFire: true,
+    broken: null,
+    note: 'Check the shed.',
+    agentID: null,
+    setBy: 'Hawk',
+    waitsFor: `once on ${when} (${zone})`,
+    nextAt: at,
+  } as const;
+
+  const otherZone = zone === 'UTC' ? 'America/Lima' : 'UTC';
+  const elsewhere = `once on ${new Date(at).toLocaleString(undefined, { timeZone: otherZone })} (${otherZone})`;
+
+  const ctx = setupTest([
+    one,
+    { ...one, triggerID: 'trigger-9', note: 'Check the barn.', nextAt: at + 60_000 },
+    { ...one, triggerID: 'trigger-10', note: 'Check the rail.', waitsFor: elsewhere },
+  ]);
+
+  const shed = await ctx.rendered.findByRole('listitem', { name: one.note });
+
+  const barn = ctx.rendered.getByRole('listitem', { name: 'Check the barn.' });
+
+  expect(shed).not.toHaveTextContent('Waits for once on');
+  expect(shed.textContent?.split(when)).toHaveLength(2);
+  expect(barn).toHaveTextContent(one.waitsFor);
+  expect(barn).toHaveTextContent('next at');
+
+  const rail = ctx.rendered.getByRole('listitem', { name: 'Check the rail.' });
+
+  expect(rail).toHaveTextContent(elsewhere);
+  expect(rail).toHaveTextContent('next at');
+});
