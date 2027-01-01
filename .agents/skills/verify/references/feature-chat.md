@@ -88,7 +88,12 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - Press "Yap" for the original conversation. On a phone, press "Browse threads" to see the list.
   Choose a recent thread or press "All threads". Type into "Message" and press "Send".
 - Pin a thread and reload in the same browser. Reopen it under "Pinned", then unpin it and find it
-  by subject.
+  by title.
+- In a thread, press "Rename thread" beside the title. Enter a single line of up to 120 characters
+  in "Thread title". Press "Save" in the dialog. Find the same thread by its new title.
+- To restore the imported title or opening line, open "Rename thread" again. Press "Reset to
+  automatic". Only a thread with a custom title offers this choice. The reset keeps earlier titles
+  in the action history.
 
 ## How to drive it
 
