@@ -20,6 +20,9 @@ const page = css({
   minWidth: '0',
   overflowWrap: 'anywhere',
   padding: { base: '4', md: '6' },
+  _phone: {
+    '& h1': { fontSize: 'clamp(28px, 9vw, 34px)' },
+  },
 });
 
 interface PermissionsPageProps {
@@ -49,7 +52,7 @@ export function PermissionsPage(props: PermissionsPageProps): ReactNode {
       <div className={pageStyles.stack}>
         {props.onContinue === undefined ? null : <Wordmark size="small" />}
         <h1 className={pageStyles.heading}>Device permissions</h1>
-        <p>Choose what nixie can use in this browser. Both permissions are optional.</p>
+        <p>Both permissions are optional and apply to this browser.</p>
         <div>
           <Ground />
           <BrowserControl push={props.push} />
@@ -113,7 +116,7 @@ export function PermissionsPage(props: PermissionsPageProps): ReactNode {
         ) : (
           <>
             <p id={skip} className={pageStyles.muted}>
-              You can skip both and continue. To change your choices later, open Permissions.
+              You can skip both. To change them later, open Permissions.
             </p>
             <Pressable
               type="button"

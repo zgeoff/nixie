@@ -291,8 +291,8 @@ test('it remembers Continue on a phone and lets you stop pushes from the menu', 
   await ctx.stubPushService(ctx.registration, null);
 
   await page.view.cdp('Emulation.setDeviceMetricsOverride', {
-    width: 390,
-    height: 844,
+    width: 320,
+    height: 700,
     deviceScaleFactor: 1,
     mobile: true,
   });
@@ -306,6 +306,16 @@ test('it remembers Continue on a phone and lets you stop pushes from the menu', 
   await page.clickButton('Not now');
   await page.waitForText('Device permissions');
   await page.waitForSelector('[role=switch][aria-label=Notifications]:enabled');
+  await page.waitForPaint();
+
+  const visible = await page.view.evaluate(`(() => {
+    const next = [...document.querySelectorAll('main button')].find(button => button.textContent === 'Continue');
+    const box = next.getBoundingClientRect();
+    return box.bottom <= innerHeight && next.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2));
+  })()`);
+
+  expect(visible).toBe(true);
+
   await page.view.click('[role=switch][aria-label=Notifications]');
   await page.waitForText('Notices are on for this browser.');
   await page.clickButton('Continue');
