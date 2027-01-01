@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import type { Actors } from '../actors/use-actors.ts';
+import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { pageStyles } from '../shell/page-styles.ts';
 import { formatSubject } from '../subjects/format-subject.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
@@ -117,15 +118,13 @@ export function ActionRow(props: ActionRowProps): ReactNode {
   const causes = useSubjectNames(props.record.cause);
   const [isOpen, setOpen] = useState(props.isOpenAtFirst ?? false);
 
-  const causeNames = [
-    ...new Set(
-      causes.filter((name, index) => {
-        const subject = props.record.cause[index];
+  const named = causes.filter((name, index) => {
+    const subject = props.record.cause[index];
 
-        return isOpen || (subject !== undefined && name !== formatSubject(subject));
-      }),
-    ),
-  ];
+    return subject !== undefined && name !== formatSubject(subject);
+  });
+
+  const causeNames = [...new Set(named)];
 
   const date = new Date(props.record.atMs);
 
@@ -211,6 +210,15 @@ export function ActionRow(props: ActionRowProps): ReactNode {
               >
                 Open action in new tab
               </Link>
+            )}
+            {props.record.cause.length === 0 ? null : (
+              <Disclosure label="Related records">
+                <ol>
+                  {props.record.cause.map((subject, index) => (
+                    <li key={index}>{formatSubject(subject)}</li>
+                  ))}
+                </ol>
+              </Disclosure>
             )}
             <ActionContents
               actionID={props.record.id}

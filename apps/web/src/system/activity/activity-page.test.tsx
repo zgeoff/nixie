@@ -440,6 +440,12 @@ test('it keeps unnamed records in the details of an action', async () => {
 
   await ctx.user.click(row);
 
+  const records = rendered.getByText('Related records');
+
+  expect(records.closest('details')).not.toHaveAttribute('open');
+
+  await ctx.user.click(records);
+
   expect(rendered.getByText(/tray-166/u)).toBeVisible();
 });
 
@@ -510,6 +516,8 @@ test('it names a rule once when the reason names it, and each cause once', async
     );
   });
 
+  expect(rendered.getByText('garden.bed bed-1')).toBeInTheDocument();
+  expect(rendered.getByText('garden.visit visit-1')).toBeInTheDocument();
   expect(cause).toHaveTextContent(/^· for the bed “Kale”$/u);
 });
 
