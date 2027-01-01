@@ -5,12 +5,12 @@ The page is `/servers`.
 
 ## Sub-features
 
-- servers: each server with its description, its address, how it is connected, its trouble, and its
-  tools. Each tool is marked "only reads" or "changes things".
-- connect: the form takes a name, an address and either a key or a client ID and scopes. For OAuth,
-  register the return address shown in the form. Sign in after tapping your passkey. Plain HTTP
-  works on a private network. nixie refuses addresses on its own machine, even those listed in
-  `NIXIE_LOCAL_ORIGINS`.
+- servers: read each server's address, connection method, requested scopes and any trouble. Expand
+  the tool count to see which tools only read, which can make changes and which are unavailable.
+- connect: enter a name and address. Choose "Use a key" for a bearer key. Switching to "Sign in with
+  OAuth" clears the key. For OAuth, register the return address shown in the form and enter the
+  client ID and scopes. Sign in after tapping your passkey. Plain HTTP works on a private network.
+  nixie refuses addresses on its own machine, even those listed in `NIXIE_LOCAL_ORIGINS`.
 - change: the same form filled in. A new address, range or client ends the sign-in, and so does
   taking a scope away. When the user had signed in before, the row then says that the sign-in ended.
 - disconnect: removes the server, its tools and its sign-in after a confirmation.
@@ -28,12 +28,12 @@ The page is `/servers`.
 
 ## How a user reaches it
 
-- Open "Servers" in the main navigation.
+- Open "Tinker", then "Servers" under "Connections". The form opens when the list is empty.
 
 ## How to drive it
 
-On a fresh start, nixie is already signed in to the harness's own stand-in server, under the name
-`greenhouse`. `tool-server` gives its address.
+On a fresh local build, nixie is already signed in to the test server `greenhouse`. `tool-server`
+gives its address.
 
 ```wringer
 bun verify browser goto /servers
@@ -45,10 +45,11 @@ snapshot with an https address on another host. When nixie holds no passkey, "Co
 dialog. Press "Add a passkey" in it. The new row says "Needs you to sign in", and lists no tools.
 
 On `local`, start with `NIXIE_VERIFY_CODE=1` to run the disposable private HTTP server in Docker.
-Run `bun verify action tool-server` and copy `privateURL`. Connect the server under a different name
-with the key `a-made-up-token`. To test the approval, call `mcp_connect` from chat with the name,
-address and key, then approve the card. nixie can set the range from the private IP address in the
-URL. On "Servers", check that nixie lists the server's tools and shows that it connects with a key.
+Run `bun verify action tool-server` and copy `privateURL`. Choose a different server name, press
+"Use a key" and enter `a-made-up-token`. To test the approval, call `mcp_connect` from chat with the
+name, address and key, then approve the card. nixie can set the range from the private IP address in
+the URL. On "Servers", check that nixie lists the server's tools and shows that it connects with a
+key.
 
 To use a tool, queue a reply that calls it, and send a message. `read_beds` and `draw_plan` only
 read, and `draw_plan` answers with a picture. `water_bed` waits for approval. It takes `bed` and

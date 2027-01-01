@@ -20,19 +20,21 @@ Use an HTTPS address for the sign-in site.
 
 ## Connect it
 
-1. Open the "Servers" page. When a server is connected already, press "Connect a server".
+1. Open "Tinker", then "Servers" under "Connections". If you already have a server, press "Connect a
+   server".
 2. Fill in "Name", a short word that stands in front of each of its tools, such as `garden`.
 3. Fill in "Address", such as `https://garden.example/mcp`. For a private host name, enter its range
    in "Private network it is in, if any". If you enter a private IPv4 address directly, nixie can
    use it to set the range.
-4. If the server uses a key, paste it in "Key". If it uses OAuth, copy the return address that the
-   form shows. At the server, or at the service that signs you in to it, register a client with that
-   return address. Fill in "Client ID" and "Scopes, with a space between them".
+4. Choose how to connect. For a bearer key, press "Use a key" and paste it in "Key". For OAuth,
+   choose "Sign in with OAuth" and copy the return address. Register a public client with that
+   address on the server or its sign-in service. Fill in "Client ID" and enter any scopes with a
+   space between them.
 5. Press "Connect it", and use your passkey.
 6. For OAuth, press "Sign in" and approve nixie on the server's page.
 
-Expect "Signed in" for OAuth, or "Connected with a key" for a key. Each connection lists the
-server's tools. Each one says whether it only reads or changes things.
+Look for "Signed in" or "Connected with a key". Expand the tool count to see which tools only read
+data, which can make changes and which are unavailable.
 
 ## Decide what it may do
 
@@ -43,4 +45,4 @@ any use of that tool, whatever it is given. You can also write a rule on the "Ru
 [Example rules](examples/rules.md#let-a-tool-server-work).
 
 For an OAuth connection, after you change the server's address, its client ID or its network, or
-take a scope away, press "Sign in" again, because nixie signs out.
+take a scope away, press "Sign in again" because nixie signs out.
