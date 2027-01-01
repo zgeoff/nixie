@@ -175,12 +175,12 @@ test('it keeps the words of a call closed until you ask for them, and lists what
   expect({
     readsBefore,
     count: within(words).getAllByRole('listitem').length,
-    lines: words.textContent?.match(/When is the plumber\?|Friday at nine\./gu),
+    lines: words.textContent?.match(/When is the plumber\?|Friday at nine\.|— forgotten/gu),
     reads: ctx.readInputs('threads.read'),
   }).toStrictEqual({
     readsBefore: [],
-    count: 2,
-    lines: ['When is the plumber?', 'Friday at nine.'],
+    count: 3,
+    lines: ['When is the plumber?', 'Friday at nine.', '— forgotten'],
     reads: [{ threadID: 'calls/call-1', limit: 50, newestFirst: true }],
   });
 });

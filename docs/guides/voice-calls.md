@@ -38,6 +38,9 @@ that you picked. What you ask for on the call, such as a trigger or a file, stay
 When the call ends, the thread gets a report of it, with a summary when the model writes one. To
 read every word, press "Transcript" on the report. nixie keeps no sound.
 
+To erase one line, press "Forget" beside it, then "Forget for good". If the report repeats those
+words, forget the report in the thread too.
+
 ## Let the assistant ring you
 
 A ring reaches you as a notice, also while nixie is open, so [turn on notices](notices.md) in the

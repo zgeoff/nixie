@@ -743,10 +743,18 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   const words = await ctx.waitForText('Note the two beds.');
 
+  await ctx.clickButton('Forget');
+  await ctx.clickButton('Forget for good');
+  await ctx.waitForText('— forgotten');
+  await ctx.view.reload();
+
+  const kept = await ctx.waitForText('— forgotten');
+
   await ctx.openPage('Notebook');
   await ctx.waitForText('Beds');
 
   expect(words).toInclude('The beds are noted.');
+  expect(kept).not.toInclude('Note the two beds.');
 });
 
 test.each([

@@ -8,6 +8,7 @@ import type { Actors } from '../../system/actors/use-actors.ts';
 import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
 import { Reply } from '../../system/design/reply/reply.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
+import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
@@ -15,7 +16,6 @@ import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
 import { InspectReplyButton } from './inspector/inspect-reply-button.tsx';
 import { isModelMessage } from './is-model-message.ts';
-import { MessageForgetControl } from './message-forget-control.tsx';
 import { MessageSource } from './message-source.tsx';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from './schedule/constants.ts';
 import { toMessageAnchor } from './to-message-anchor.ts';
@@ -146,8 +146,13 @@ export function MessageItem(props: MessageItemProps): ReactNode {
 
           const forget = (
             <MessageForgetControl
+              call={{
+                operation: 'conversation.forget',
+                input: { messageID: present.messageID },
+              }}
               messageID={present.messageID}
               noun={isModels ? 'reply' : 'message'}
+              shownBy="conversation.read-thread"
               onForgotten={() => {
                 setForgotten(true);
 
