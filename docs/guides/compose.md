@@ -137,10 +137,11 @@ When the repository is a folder of this host, mount it in both `docker run` comm
 
 ## Upgrade
 
-1. Read the release notes for a setting that came or went. If your `compose.yaml` has a `backup`
-   service, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If nixie
-   read a key file for a supported model provider,
-   [move its setup to Models](models.md#move-model-setup-to-models).
+1. Check that the new release supports your store. If it requires a fresh store, keep your current
+   images and volume and follow
+   [Keep a store across a breaking release](../runbooks/backup-and-restore.md#keep-a-store-across-a-breaking-release).
+   Read the release notes for settings that changed. If nixie read a key file for a supported model
+   provider, [move its setup to Models](models.md#move-model-setup-to-models).
 2. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) by
    running the script from [Back up](#back-up), and write down the snapshot ID that restic prints.
 3. In `compose.yaml`, set each `image` to the new release's, by version and digest. When the
@@ -155,44 +156,21 @@ When the repository is a folder of this host, mount it in both `docker run` comm
    Expect: nixie healthy, with your browser still signed in. An upgrade that changes the store needs
    [room for the upgrade](../runbooks/backup-and-restore.md#make-room-for-an-upgrade).
 
-### Replace the backup job of an older release
-
-Do these steps while the old release still runs, before you change its images:
-
-1. Set up the script and the schedule from [Back up](#back-up), with a new repository. The old
-   release refuses a backup inside `/data/backup`, so make another folder, and set `parent=outgoing`
-   in the script:
-
-   ```bash
-   docker compose exec nixie mkdir -p -m 0700 /data/outgoing
-   ```
-
-2. Wait for a scheduled backup to reach your storage, then
-   [test a restore](../runbooks/backup-and-restore.md#test-a-restore) from it.
-3. Remove the old job's container, which otherwise keeps running after the upgrade. An old job that
-   runs later can delete keys that your older backups need.
-
-   ```bash
-   docker compose rm --stop --force backup
-   ```
-
-4. Keep `backup.env` and everything else in
-   [the runbook's list for older backups](../runbooks/backup-and-restore.md#upgrade-from-a-release-with-the-backup-job).
-5. In `compose.yaml`, delete the `backup` service, and `NIXIE_BACKUP_DIR` from the `nixie` service.
-   Then go on with [Upgrade](#upgrade).
-
 ### Roll back an upgrade
 
 Follow [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade).
 Restore the old images in `compose.yaml`, the previous deployment settings and any mounts the
-providers need. Leave out the `backup` service of an older recipe, because that job can delete keys
-that your older backups need. When you need the backup, follow [Restore a backup](#restore-a-backup)
-with the old images and the snapshot you wrote down.
+providers need. When you need the backup, use the old images and the snapshot you wrote down. Set
+the `data` volume's `name` in `compose.yaml` to a fresh volume name before you follow
+[Restore a backup](#restore-a-backup). Use that name in the backup script in place of `nixie_data`.
+Keep the original data volume and its files.
 
 ## Restore a backup
 
-A restore replaces the store, and loses what nixie wrote since the backup. On a new host, do steps 1
-to 5 of [Install](#install) first, with the root key you kept, and put back `restic.env`.
+A restore replaces the store, and loses what nixie wrote since the backup. Use images that support
+the backup's schema. When the existing volume holds an incompatible store, keep it and restore to a
+fresh data volume. On a new host, do steps 1 to 5 of [Install](#install) first, with the root key
+you kept, and put back `restic.env`.
 
 In each command, write the name of a new volume for `<restore_volume>`.
 

@@ -97,9 +97,11 @@ the attachments alone.
 The server seals the rewritten payload under the event's own key, so forgetting the event later
 still destroys its words. A forgotten event stays forgotten, and only its clear fields change.
 
-Each feature migrates only its own events. The server keeps a record of the migrations that ran, so
-each one runs once, and a store restored from an older backup catches up. Events of a feature that
-is left out stay as they are until the feature returns.
+Each feature migrates only its own events. The server records completed migrations so each one runs
+once. That includes migrations still needed after a restore from a compatible backup. Startup
+refuses an incompatible store before it writes. Events of a feature that is left out stay as they
+are until the feature returns.
+[Store schema decision](../../decisions/0087-start-from-current-schemas.md).
 
 The server then rebuilds every view of a rewritten kind from the whole log, in the same transaction.
 If it can't read an event, it refuses to start, names the event and keeps none of the changes.
@@ -134,14 +136,13 @@ forgotten content back.
 
 ## Imported history
 
-Imported events can have gaps in their sequence numbers. An event that arrived erased stays erased
-through a rebuild. If an import created a separate copy of an item the user can forget, the user can
-forget either copy and keep the other.
-
-Some stores also hold archive entries from the
-[one-time import](../../decisions/0075-v2-is-unaware-of-v1.md). No feature owns `history.record` or
-`history.thread`, so the kernel refuses to forget those entries individually. The log export
-includes them when present.
+Retained imported events keep their imported origin and sequence numbers. The log can have gaps
+between those numbers. An event that arrived erased stays erased through a rebuild. If an import
+created a separate copy of an item the user can forget, the user can forget either copy and keep the
+other. Some imports included archive entries with no feature owner. The export includes those
+entries when present, and the kernel refuses to forget them individually. History kept only in an
+older store stays with that store.
+[Store schema decision](../../decisions/0087-start-from-current-schemas.md).
 
 ## Exporting the log
 

@@ -10091,13 +10091,9 @@ declare module '@heynixie/contract' {
           | {
               readonly messageID: string;
               readonly who: 'assistant' | 'others';
-              readonly sentBy:
-                | {
-                    readonly feature: string;
-                  }
-                | {
-                    readonly reminderID: string;
-                  };
+              readonly sentBy: {
+                readonly feature: string;
+              };
 
               // field: time
               readonly atMs: number;

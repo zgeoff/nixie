@@ -149,10 +149,11 @@ in nixie's pod, so use it for nothing else.
 
 ## Upgrade
 
-1. Read the release notes for a setting that came or went. If your program passes `backup` to the
-   component, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If nixie
-   read a key file for a supported model provider,
-   [move its setup to Models](models.md#move-model-setup-to-models).
+1. Check that the new release supports your store. If it requires a fresh store, keep your current
+   image and volume claim and follow
+   [Keep a store across a breaking release](../runbooks/backup-and-restore.md#keep-a-store-across-a-breaking-release).
+   Read the release notes for settings that changed. If nixie read a key file for a supported model
+   provider, [move its setup to Models](models.md#move-model-setup-to-models).
 2. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) by
    running the script from [Back up](#back-up), and write down the snapshot ID that restic prints.
 3. Check that the volume has
@@ -169,56 +170,26 @@ When the log holds no `nixie.start_refused` line, leave the pod to finish, then 
 `pulumi up --refresh`. When the pod is killed during a rebuild, the next start rebuilds from the
 beginning, with no step from you.
 
-### Replace the backup job of an older release
-
-Do these steps while the old release still runs, before you change its image or the component:
-
-1. Set up the script and the schedule from [Back up](#back-up), with a new repository. The old
-   release refuses a backup inside `/data/backup`, so make another folder, and set
-   `parent=/data/outgoing` in the script:
-
-   ```bash
-   kubectl --namespace nixie exec nixie-0 --container nixie -- mkdir -p -m 0700 /data/outgoing
-   ```
-
-2. Wait for a scheduled backup to reach your storage, then
-   [test a restore](../runbooks/backup-and-restore.md#test-a-restore) from it.
-3. Suspend the old job, and wait until no backup job is active. An old job that runs later can
-   delete keys that your older backups need.
-
-   ```bash
-   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":true}}'
-   kubectl --namespace nixie get jobs
-   ```
-
-4. Save everything in
-   [the runbook's list for older backups](../runbooks/backup-and-restore.md#upgrade-from-a-release-with-the-backup-job)
-   somewhere safe. The next step deletes the Secret `nixie-backup`, which holds both repository
-   passwords and the storage credentials.
-5. Remove `backup` from the component's arguments, in the same change as the new version and image.
-   The new component refuses a program that still passes it. Then go on with [Upgrade](#upgrade).
-
 ### Roll back an upgrade
 
 When the new release refuses to start, `pulumi up` waits for up to 30 minutes. Read why in
 `kubectl --namespace nixie logs nixie-0 --container nixie`, and press Ctrl+C.
 
 1. In your program, put back the old component version, the old `image`, and each setting that you
-   changed for the new release. Include any mounts the providers need. If you roll back to a
-   component that takes `backup`, leave that argument out, because the job it makes can delete keys
-   that your older backups need.
+   changed for the new release. Include any mounts the providers need.
 2. Run `pulumi up --refresh`. Without `--refresh`, Pulumi may find nothing to change, because it
    doesn't know what a stopped update did.
 
-   Expect: `nixie-0` ready on the old image. If its log shows `newer-store`, the store has a
-   migration or projection version newer than the old image supports. Follow
-   [Restore the store](#restore-the-store) with the old `image` and the snapshot you wrote down.
+   Expect: `nixie-0` ready on the old image. If startup refuses the store, use the recovery steps
+   below with the old image and the snapshot you wrote down.
 
-When the new release started, and turned out bad later:
+When recovery needs the pre-upgrade backup:
 
 1. Do step 1 above. Don't run `pulumi up` yet.
-2. Do steps 1 to 5 of [Restore the store](#restore-the-store), with the old `image` and the snapshot
-   you wrote down.
+2. Provision a separate data volume claim and keep the original claim and files. Do steps 1 to 5 of
+   [Restore the store](#restore-the-store). Use the recovery claim in the restore pod, with the old
+   `image` and the snapshot you wrote down. Set `claimName` in your program to the claim you
+   restored into. Set `data_path` and `files_dir` in `settings` to the paths from the restore pod.
 3. Delete the restore pod, then start the old release with Pulumi in place of restore step 6. Never
    run `kubectl scale` here, because it would start the new release, which upgrades the store again.
 
@@ -234,7 +205,9 @@ When the new release started, and turned out bad later:
 
 ## Restore a backup
 
-When you restore a backup, you replace the store and lose everything nixie wrote since the backup.
+When you restore a backup over a store, you lose everything nixie wrote since the backup. Use an
+image that supports the backup's schema. If the current claim holds an incompatible store, keep it
+and mount a separate claim for the restored store and files.
 
 ### Prepare a new cluster
 
@@ -263,6 +236,9 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
    kubectl --namespace nixie get statefulset nixie \
      --output jsonpath='{.spec.template.spec.volumes[?(@.name=="data")].persistentVolumeClaim.claimName}{"\n"}{.spec.template.spec.volumes[?(@.name=="secrets")].secret.secretName}{"\n"}'
    ```
+
+   If restoring to a separate claim, use its name for `<claim_name>`. Use the Secret with the
+   backup's root key for `<secrets_name>`.
 
 3. Save this pod as `restore.yaml` with the image of your release. Use the deployment's `data_path`
    and `files_dir` for `<data_path>` and `<files_dir>`. For unset settings, use `/data/nixie.db` and
@@ -322,8 +298,9 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
    disappears, the copy goes with it. If you replace the pod, copy the backup in and preview the
    restore again before you confirm.
 
-   On a new cluster only, check that the claim holds just the installation you can discard. Move its
-   store aside so you can put it back if you cancel.
+   If you installed an empty store when preparing a new cluster, check that the claim holds just
+   that installation. Move it aside so you can put it back if you cancel. Skip the move on a fresh
+   claim with no store.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '
@@ -358,8 +335,8 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
    To cancel a rollback or a backup restore on the original cluster before confirmation, go to
    step 6. Leave the current component version, image and settings unchanged.
 
-   To cancel before confirmation on a new cluster, put the empty store back first. If the pod is
-   gone, recreate it and wait for it to become ready.
+   If you moved an empty store aside, put it back before you cancel. If the pod is gone, recreate it
+   and wait for it to become ready.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '
@@ -395,12 +372,16 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
 
 6. Delete the pod, then start nixie only after deletion succeeds.
 
+   If you restored into a separate claim, set `claimName` in your program to that claim. Set
+   `data_path` and `files_dir` in `settings` to the restore pod's paths. Delete the restore pod and
+   run `pulumi up --refresh`. Otherwise, start the existing StatefulSet:
+
    ```bash
    kubectl --namespace nixie delete pod nixie-restore &&
      kubectl --namespace nixie scale statefulset nixie --replicas=1
    ```
 
-   Stop if deletion or scaling fails.
+   Stop if deletion or startup fails.
 
    If you cancelled, wait for `nixie-0` to become ready on the current image. On the original
    cluster, start your backup schedule again. On a new cluster, keep it paused, so the empty store

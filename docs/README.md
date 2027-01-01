@@ -105,8 +105,6 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
   back items you forgot. You choose
   [which older copies to delete](runbooks/backup-and-restore.md#after-a-forget).
 - [Export the log](runbooks/export-the-log.md) to one readable file and check what it holds.
-- [Recreate the imported test stores](runbooks/recreate-imported-test-stores.md) from synthetic
-  fixtures at the commit pinned in the runbook.
 
 ### For contributors
 
@@ -179,3 +177,4 @@ to the architecture at the time of the decision. For current behaviour, use the
 - [A restored store starts held](decisions/0079-a-restored-store-starts-held.md)
 - [nixie takes no copy of the store before an upgrade](decisions/0083-nixie-takes-no-copy-before-an-upgrade.md)
 - [Old events are migrated](decisions/0085-old-events-are-migrated.md)
+- [Start from current schemas](decisions/0087-start-from-current-schemas.md)
