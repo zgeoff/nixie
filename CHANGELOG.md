@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.219.1](https://github.com/zgeoff/nixie/compare/v0.219.0...v0.219.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** keep old chat messages from reappearing as pending ([#3159](https://github.com/zgeoff/nixie/issues/3159)) ([d9847ed](https://github.com/zgeoff/nixie/commit/d9847ed19aed8ca210230bc91d452eaf97f650ce))
+
 ## [0.219.0](https://github.com/zgeoff/nixie/compare/v0.218.2...v0.219.0) (2027-01-01)
 
 
