@@ -8,9 +8,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- client: the user follows six steps or presses "I have a client" to jump to "Client ID". After
-  saving the client, the user can open "Show setup steps" or update the secret under "Change
-  client". While an account uses the client, its ID stays fixed.
+- client: follow the six setup steps or press "I have a client" to jump to "Client ID". After saving
+  the client, open "Show setup steps" or update the secret under "Change client". While an account
+  uses the client, the user can't change the client ID.
 - connect: the user leaves for Google's page, allows an account there and comes back. The page lists
   the account with its state and its permissions. When the user cancels on Google's page, nixie says
   that it is not signed in.
@@ -18,9 +18,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   refuses a sign-in to a different account.
 - off: the assistant has no Google tools while the only account is off. "Turn on" needs no new
   sign-in.
-- forget: under "Account details", the user can read the permissions and press "Forget". "Forget for
-  good" erases the account. Under "Forgotten accounts", the user can check whether Google ended the
-  sign-in.
+- forget: open "Account details" to read the permissions. To erase the account, press "Forget", then
+  "Forget for good". Under "Forgotten accounts", check whether Google ended the sign-in.
 - answer-mail: a reply to somebody the user doesn't know waits on a card with the whole mail. "Edit"
   changes its text. An edited mail goes without its HTML, and the card hides the line "As HTML"
   while the text differs and after the user approves. To bring the line back, the user puts the old
@@ -50,17 +49,22 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How to drive it
 
-Connect an account first. `connect-google` presses what the user presses, from saving a client to
-"Allow" on Google's page:
+Connect an account first. `connect-google` saves a client if needed and presses "Allow" on Google's
+page.
 
 ```wringer
 bun verify action connect-google --account fern@example.org
 ```
 
-To cancel a sign-in, press "Connect a Google account" yourself, then "Cancel" on Google's page. On
-the "Google" page, press "Change client". Check that you can edit the secret and that both sign-in
-buttons are unavailable. Press "Cancel". Try "Sign in again", "Turn off" and "Turn on". Open
-"Account details", press "Forget" and choose "Keep" to use the account for the next checks.
+To cancel a sign-in, press "Connect a Google account" yourself, then "Cancel" on Google's page.
+
+Back on nixie's "Google" page, press "Change client". Check that you can edit the secret and that
+both sign-in buttons are unavailable. Press "Cancel".
+
+- Press "Sign in again" to reconnect the same account.
+- Press "Turn off". Check that the account stays in the list.
+- Press "Turn on".
+- Open "Account details". Press "Forget". Choose "Keep" to use the account for the next checks.
 
 Queue one of these replies, and send a message as the [chat map](feature-chat.md) says. For
 `--gmail-reply`, deliver a mail first, because the model searches the mail and answers the newest

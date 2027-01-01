@@ -40,11 +40,10 @@ code can appear in the log.
 Follow the setup steps on nixie's "Google" page. In your Google Cloud project, enable the Google
 Docs API to edit Docs. Enable the Google Sheets API to read or edit spreadsheet ranges.
 
-If you already have a client, press "I have a client" to go straight to its ID and secret. After you
-save the client, open "Account details" on a connected account to check its permissions.
+After you connect an account, open "Account details" to check its permissions.
 
-To replace the secret, press "Change client", paste the new secret and press "Save the client". You
-can keep your accounts connected when the client ID stays the same.
+To replace the secret, press "Change client". Your accounts stay connected if the client ID stays
+the same.
 
 When you connect a new Gmail account, nixie starts checking for new mail from its first successful
 poll. If a message arrives between sign-in and that poll, nixie may miss it when checking waits for
