@@ -29,7 +29,7 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 
 ## How a user reaches it
 
-- "Computer" in the main menu, at `/computer`.
+- "Computer" in "Stuff", at `/computer`.
 - "Take over" in the line that shows on every page while the assistant asks.
 - Ask in the conversation for something on a web page.
 

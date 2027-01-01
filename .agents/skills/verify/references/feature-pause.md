@@ -5,8 +5,7 @@ banner.
 
 ## Sub-features
 
-- pause: while nixie is not paused, every page has a "Pause nixie" button. On a narrow screen, such
-  as a phone, the button is in "Menu".
+- pause: you can pause nixie on any page.
 - banner: while nixie is paused, every page shows the region "nixie is paused", with the time the
   pause began and a "Resume nixie" button. After a restore, it says that the restore paused nixie.
 - resume: "Resume nixie" on the banner ends the pause, and the work that waited goes on.
@@ -14,16 +13,16 @@ banner.
 
 ## How a user reaches it
 
-- On any page, press "Pause nixie", then "Resume nixie" on the banner. On a narrow screen, such as a
-  phone, open "Menu" to find "Pause nixie".
+- Open "Session controls" and press "Pause nixie". On a wide screen you can also press it in the top
+  bar. Press "Resume nixie" on the banner to resume.
 
 ## How to drive it
 
-Pause nixie, and read the banner and the stored pause. On a narrow screen, press "Menu" before
-"Pause nixie":
+Pause nixie and check the banner and the stored pause.
 
 ```wringer
 bun verify browser goto /
+bun verify browser click --role button --name 'Session controls'
 bun verify browser click --role button --name 'Pause nixie'
 bun verify browser snapshot --until-text 'region "nixie is paused"'
 bun verify db query "select reason, since_ms from kernel_holds where subject_id = 'everything'"

@@ -19,7 +19,7 @@ wait while the user has nixie on screen. The model can send a separate message.
 ## How a user reaches it
 
 - On the first visit after sign-in, turn on "Notifications" and press "Continue".
-- Later, open "Permissions" from the menu or follow "Change device permissions" on "Notices".
+- Later, open "Permissions" in "Tinker" or follow "Change device permissions" on "Notices".
 - Open "Notices" to set quiet hours.
 
 ## How to drive it
@@ -57,8 +57,8 @@ without moving the clock.
 bun verify action script-reply --tool-calls '{"calls":[{"name":"notifications_send","input":{"text":"The greenhouse is open."}}]}' --text 'I sent it to your phone.'
 ```
 
-To check that signing out ends notices, raise a card, press "Sign out" before you move the clock,
-and check that no push comes.
+Raise a card. Open "Session controls" and press "Sign out". Move the clock and check that no push
+arrives.
 
 ## Gotchas
 
