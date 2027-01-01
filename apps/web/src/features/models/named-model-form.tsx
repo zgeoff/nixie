@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -28,6 +29,7 @@ export function NamedModelForm(props: NamedModelFormProps): ReactNode {
   const [about, setAbout] = useState(saved?.about ?? '');
   const saving = useModelsChange('models.choose', models, props.onClose);
   const isTaken = props.named === null && Object.hasOwn(models.agentModels, name);
+  const isValid = NAME_PATTERN.test(name) && !isTaken && about.trim() !== '' && choice !== null;
 
   return (
     <form
@@ -36,57 +38,64 @@ export function NamedModelForm(props: NamedModelFormProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
-        if (choice !== null) {
+        if (isValid && !saving.isPending && choice !== null) {
           saving.mutate({ agentModels: { [name]: { choice, about } } });
         }
       }}
     >
-      {props.named === null ? (
-        <TextField
-          autoCapitalize="none"
-          spellCheck={false}
-          hint="Use lowercase letters, numbers and hyphens."
-          label="Name"
-          placeholder="deep-work"
-          onChange={(event) => {
-            setName(event.target.value.trim());
-          }}
-          type="text"
-          value={name}
+      <fieldset disabled={saving.isPending} className={pageStyles.stack}>
+        {props.named === null ? (
+          <TextField
+            autoCapitalize="none"
+            autoFocus
+            {...(name !== '' && !NAME_PATTERN.test(name)
+              ? {
+                  error:
+                    'Start with a lowercase letter or number. Use only lowercase letters, numbers and hyphens.',
+                }
+              : {})}
+            spellCheck={false}
+            hint="Use lowercase letters, numbers and hyphens."
+            label="Name"
+            placeholder="deep-work"
+            onChange={(event) => {
+              setName(event.target.value.trim());
+            }}
+            type="text"
+            value={name}
+          />
+        ) : (
+          <h3 className={pageStyles.subheading}>Change {name}</h3>
+        )}
+        {isTaken ? (
+          <p role="alert">There is a model named {name} already. Change that one.</p>
+        ) : null}
+        <ChoiceFields
+          current={saved?.choice ?? null}
+          none={null}
+          onPick={setChoice}
+          picked={choice}
+          providers={models.providers}
         />
-      ) : null}
-      {isTaken ? <p role="alert">There is a model named {name} already. Change that one.</p> : null}
-      <ChoiceFields
-        current={saved?.choice ?? null}
-        none={null}
-        onPick={setChoice}
-        picked={choice}
-        providers={models.providers}
-      />
-      <TextField
-        hint="The assistant reads this to pick a model."
-        label="What it is for"
-        onChange={(event) => {
-          setAbout(event.target.value);
-        }}
-        placeholder="Slow and thorough. For a plan or a review."
-        type="text"
-        value={about}
-      />
+        <TextField
+          hint="The assistant reads this to pick a model."
+          label="What it is for"
+          onChange={(event) => {
+            setAbout(event.target.value);
+          }}
+          placeholder="Slow and thorough. For a plan or a review."
+          type="text"
+          value={about}
+        />
+      </fieldset>
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
-          disabled={
-            saving.isPending ||
-            isTaken ||
-            choice === null ||
-            about.trim() === '' ||
-            !NAME_PATTERN.test(name)
-          }
+        <Pressable
+          kind="sky"
+          size="small"
+          disabled={saving.isPending || !isValid}
           type="submit"
-        >
-          Save it
-        </button>
+          label="Save it"
+        />
         <button
           className={pageStyles.button}
           disabled={saving.isPending}

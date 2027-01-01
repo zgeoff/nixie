@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -39,12 +40,10 @@ export function RequestCopies(props: RequestCopiesProps): ReactNode {
       <h2 className={pageStyles.subheading} id="models-copies">
         Copies of requests
       </h2>
-      <p className={pageStyles.muted}>
-        A copy holds everything that a model was sent, your messages and what tools returned
-        included. You open one from the conversation.
-      </p>
       <p>
-        {copies.isOn ? 'nixie keeps a copy of each request' : 'nixie keeps no copies'}
+        {copies.isOn
+          ? 'nixie saves a copy of each model request'
+          : 'nixie isn’t saving new requests'}
         {copies.untilMs === null ? null : (
           <>
             {' '}
@@ -53,49 +52,49 @@ export function RequestCopies(props: RequestCopiesProps): ReactNode {
         )}
         .
       </p>
+      <p className={pageStyles.muted}>
+        Each copy includes your messages and tool results. Download it from the conversation.
+        Stopping leaves existing copies in place.
+      </p>
       {isOpen ? (
-        <div aria-label={deletes} className={pageStyles.confirmation} role="group">
+        <div aria-label={deletes} className={pageStyles.stack} role="group">
           <span>
             Delete every copy that nixie has?{' '}
             {copies.isOn ? 'It keeps no more until you turn them on again. ' : null}
             You can't get them back.
           </span>
-          <button
+          <ConfirmButtons
+            confirmLabel="Delete them"
+            cancelLabel="Keep"
             disabled={saving.isPending}
-            onClick={() => {
-              saving.mutate({ forHours: null, drop: true });
-            }}
-            type="button"
-          >
-            Delete them
-          </button>
-          <button
-            disabled={saving.isPending}
-            onClick={() => {
+            pending={saving.isPending}
+            onCancel={() => {
               setOpen(false);
             }}
-            type="button"
-          >
-            Keep
-          </button>
+            onConfirm={() => {
+              saving.mutate({ forHours: null, drop: true });
+            }}
+          />
         </div>
       ) : (
-        <div className={pageStyles.actions}>
-          {buttons
-            .filter((button) => button.isShown)
-            .map((button) => (
-              <button
-                className={pageStyles.button}
-                disabled={saving.isPending}
-                key={button.label}
-                onClick={() => {
-                  saving.mutate({ forHours: button.forHours });
-                }}
-                type="button"
-              >
-                {button.label}
-              </button>
-            ))}
+        <div className={pageStyles.stack}>
+          <div className={pageStyles.actions}>
+            {buttons
+              .filter((button) => button.isShown)
+              .map((button) => (
+                <button
+                  className={pageStyles.button}
+                  disabled={saving.isPending}
+                  key={button.label}
+                  onClick={() => {
+                    saving.mutate({ forHours: button.forHours });
+                  }}
+                  type="button"
+                >
+                  {button.label}
+                </button>
+              ))}
+          </div>
           <button
             className={pageStyles.button}
             disabled={saving.isPending}

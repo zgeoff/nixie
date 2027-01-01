@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
-import { waitFor, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
@@ -767,4 +767,155 @@ test('it filters a provider’s prices by model ID and keeps the add form within
 
   expect(ctx.page.getByText('$2')).toBeVisible();
   expect(ctx.page.getByText('$10')).toBeVisible();
+});
+
+test('it restores the saved model and token limit when you discard the draft', async () => {
+  const ctx = setupTest('/models', {
+    providers: [buildMockProvider({ state: 'connected' })],
+    conversation: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+      waiting: null,
+    },
+    contextWindows: { conversation: 50_000 },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  const form = within(section);
+
+  await ctx.user.selectOptions(form.getByLabelText('Effort'), 'high');
+  await ctx.user.clear(form.getByLabelText('Most tokens in one request'));
+  await ctx.user.click(form.getByRole('button', { name: 'Discard changes' }));
+
+  expect({
+    effort: form.getByLabelText('Effort'),
+    limit: form.getByLabelText('Most tokens in one request'),
+    writes: ctx.readPresses(),
+  }).toStrictEqual({
+    effort: expect.objectContaining({ value: 'medium' }),
+    limit: expect.objectContaining({ value: '50000' }),
+    writes: [],
+  });
+});
+
+test('it shows when the model holds fewer tokens than the saved limit', async () => {
+  const ctx = setupTest('/models', {
+    conversation: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+      waiting: null,
+    },
+    contextWindows: { conversation: 180_000 },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  expect(section).toHaveTextContent(
+    'This model holds 100,000 tokens. Your saved limit of 180,000 still applies to larger models.',
+  );
+});
+
+test('it never sends a model change alongside an invalid token limit', async () => {
+  const ctx = setupTest('/models', {});
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  const form = within(section);
+
+  await ctx.user.selectOptions(form.getByLabelText('Model'), 'Pear 1');
+  await ctx.user.type(form.getByLabelText('Most tokens in one request'), '100001');
+
+  // userEvent cannot press the disabled button. Exercise the form’s own submit guard.
+  fireEvent.submit(section);
+
+  await ctx.user.tab();
+
+  expect(ctx.readPresses()).toStrictEqual([]);
+});
+
+test('it shows the rates for a long prompt before you save the model', async () => {
+  const ctx = setupTest('/models', {
+    providers: [
+      buildMockProvider({
+        models: [
+          buildMockModel({
+            prices: {
+              input: 2,
+              output: 9,
+              longPrompt: { overTokens: 45_000, input: 4, output: 12 },
+            },
+          }),
+        ],
+      }),
+    ],
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  await ctx.user.selectOptions(within(section).getByLabelText('Model'), 'Pear 1');
+
+  expect(section).toHaveTextContent(
+    'Over 45,000 input tokens, the whole request costs $4 in and $12 out for a million tokens.',
+  );
+});
+
+test('it cancels deleting saved requests with Escape', async () => {
+  const ctx = setupTest('/models', { copies: { isOn: true, untilMs: null } });
+
+  const open = await ctx.page.findByRole('button', { name: 'Stop and delete the copies' });
+
+  await ctx.user.click(open);
+  await ctx.user.keyboard('{Escape}');
+
+  expect({
+    confirm: ctx.page.queryByRole('button', { name: 'Delete them' }),
+    writes: ctx.readPresses(),
+  }).toStrictEqual({ confirm: null, writes: [] });
+});
+
+test('it explains the current price for each cache duration', async () => {
+  const ctx = setupTest('/models', {
+    providers: [
+      buildMockProvider({
+        models: [
+          buildMockModel({
+            prices: { input: 2, output: 8, cachedInput: 0.2, cacheWrite: 2.5, cacheWrite1h: 4 },
+          }),
+        ],
+      }),
+    ],
+    conversation: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+      waiting: null,
+    },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  const form = within(section);
+
+  await ctx.user.click(form.getByText('More settings'));
+
+  const before = form.getByText(/Cache reads/u).textContent;
+
+  await ctx.user.selectOptions(form.getByLabelText('Keep the prompt cache for'), 'hour');
+
+  expect({ before, after: form.getByText(/Cache reads/u).textContent }).toStrictEqual({
+    before: 'Cache reads $0.2 · writes $2.5 per million tokens.',
+    after: 'Cache reads $0.2 · writes $4 per million tokens.',
+  });
+});
+
+test('it turns off the model for small requests without changing the conversation', async () => {
+  const ctx = setupTest('/models', {
+    small: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' }, waiting: null },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Small requests' });
+
+  const form = within(section);
+
+  await ctx.user.selectOptions(form.getByLabelText('Model'), 'Off');
+  await ctx.user.click(form.getByRole('button', { name: 'Use it' }));
+
+  expect(ctx.readPresses()).toStrictEqual([{ operation: 'models.choose', input: { small: null } }]);
 });

@@ -3104,7 +3104,24 @@ test('it answers the message that waited once you connect the first model on the
   const models = 'main form select:has(optgroup[label="The shed"])';
 
   await page.waitForSelector(models);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
   await page.updateChoice(models, 'The shed');
+  await page.waitForPaint();
+
+  const fits: unknown = await page.view.evaluate(`(() => {
+    const choice = document.querySelector('${models}').getBoundingClientRect();
+    return choice.left >= 0 && choice.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+  })()`);
+
+  expect(fits).toBe(true);
+
   await page.clickButton('Use it');
 
   const texts = await waitFor(async () => {
