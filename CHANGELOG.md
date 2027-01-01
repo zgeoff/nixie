@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.217.0](https://github.com/zgeoff/nixie/compare/v0.216.1...v0.217.0) (2027-01-01)
+
+
+### Features
+
+* **web:** rebuild navigation and show live work in chat ([#3112](https://github.com/zgeoff/nixie/issues/3112)) ([6029dd7](https://github.com/zgeoff/nixie/commit/6029dd7079b2387b227494ebb8617b48a71d47c4))
+
 ## [0.216.1](https://github.com/zgeoff/nixie/compare/v0.216.0...v0.216.1) (2026-12-31)
 
 
