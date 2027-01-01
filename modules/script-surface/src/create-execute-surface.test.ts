@@ -1226,7 +1226,7 @@ test('it gives the instructions of what the script names, and does nothing until
   });
 });
 
-test('it passes only trusted heard calls and the returned value to the shown-items port', async () => {
+test('it passes only calls that succeeded and the returned value to the shown-items port', async () => {
   const listShownItems = mock<NonNullable<CreateExecuteSurfaceOptions['listShownItems']>>(() => [
     'verified-item',
   ]);

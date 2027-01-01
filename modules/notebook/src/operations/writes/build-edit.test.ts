@@ -9,6 +9,20 @@ async function setupTest() {
   return { ...ctx, noteID: note.noteID };
 }
 
+test('it lists the edit tool wording for keeping your own notes', async () => {
+  const ctx = await setupTest();
+
+  const edit = ctx.assistant().findListing('notebook.edit');
+  const privateDescription = expect.stringContaining('sees in a section below the other notes');
+  const privateField = expect.objectContaining({ description: privateDescription });
+
+  expect(edit?.input).toStrictEqual(
+    expect.objectContaining({
+      properties: expect.objectContaining({ isPrivate: privateField }),
+    }),
+  );
+});
+
 test('it makes a version for each edit and keeps the old ones readable', async () => {
   const ctx = await setupTest();
 
