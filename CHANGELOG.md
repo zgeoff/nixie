@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.222.0](https://github.com/zgeoff/nixie/compare/v0.221.0...v0.222.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **store:** start new installations with current schemas ([#3168](https://github.com/zgeoff/nixie/issues/3168))
+
+### Code Refactoring
+
+* **store:** start new installations with current schemas ([#3168](https://github.com/zgeoff/nixie/issues/3168)) ([283b0bc](https://github.com/zgeoff/nixie/commit/283b0bcfb1aa68a9f8e4a3c5c9b9580e99d32c61))
+
 ## [0.221.0](https://github.com/zgeoff/nixie/compare/v0.220.0...v0.221.0) (2027-01-01)
 
 
