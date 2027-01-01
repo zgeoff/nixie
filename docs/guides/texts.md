@@ -13,8 +13,8 @@ number and for each text.
 4. On nixie's "Texts" page, fill in "Phone number" with the country code, such as `+15550100002`.
    Fill in "Account SID", "API key SID" and "API key secret", then press "Connect".
 
-   Check the number beside "Connected to Twilio". nixie reads texts that come from now on, and none
-   from before.
+   Check the number above or beside "Connected to Twilio". nixie reads texts that come from now on,
+   and none from before.
 
 5. Send the number a text from your phone. Then ask the assistant to read it. Expect: its words.
 

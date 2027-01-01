@@ -39,7 +39,8 @@ bun verify browser click --role button --name 'Save the key'
 ```
 
 Check for "nixie has the key." Under "Model and prices", change "Dollars per second" or "Dollars per
-question". Press "Save changes", reload the page and check the saved price.
+question". Press "Save changes". Wait for "Model and prices saved." Reload the page and check the
+saved price.
 
 Send a file with `send-upload` because the browser commands can't pick a file. Use `bun -e` to write
 `buildMP3Bytes(12)` from

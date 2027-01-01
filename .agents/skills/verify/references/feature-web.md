@@ -29,7 +29,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## How a user reaches it
 
 - In Tinker, open "Web search" to set the key.
-- Ask in the conversation for something that a page says.
+- In the conversation, ask for information from a web page.
 
 ## How to drive it
 
@@ -44,12 +44,16 @@ nixie to wait a minute, save `limited-key`. Searches work with any other key:
 bun verify browser goto /web-search
 bun verify browser type --label Key --value 'pear-pear-pear'
 bun verify browser click --role button --name 'Save the key'
+```
+
+If the browser asks for a passkey, press "Add a passkey". Wait for the fingerprint.
+
+```wringer
 bun verify browser snapshot --until-text 'Key fingerprint'
 ```
 
-If the browser asks for a passkey, press "Add a passkey" before the snapshot. Press "Replace the
-key", then "Cancel". Press "Remove the key", then "Keep". Check that the fingerprint stayed the
-same.
+Press "Replace the key", then "Cancel". Press "Remove the key", then "Keep". Check that the
+fingerprint stayed the same.
 
 To check the approval path on a fresh local test build, add a passkey first and queue a connection
 with an invented key:

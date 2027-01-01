@@ -22,7 +22,7 @@ stand-in answers in place of the phone provider, so no real text goes out.
 ## How a user reaches it
 
 - In Tinker, open "Texts".
-- Ask in the conversation for a text to somebody, for the texts that came, or to hear when one
+- In the conversation, ask the assistant to send a text, read incoming texts or tell you when one
   arrives.
 
 ## How to drive it
@@ -37,8 +37,8 @@ bun verify browser type --role textbox --name 'Phone number' --value '+155501000
 bun verify browser type --label 'API key secret' --value 'pearTreeOrchardGateLanternQuartz'
 ```
 
-Fill "Account SID" and "API key SID" the same way, and press "Connect". On a new browser, that first
-opens "Add a passkey". Press the button of that name there.
+Fill "Account SID" and "API key SID" the same way, and press "Connect". If the browser asks for a
+passkey, press "Add a passkey".
 
 Check the number above "Connected to Twilio" or beside it. Press "Replace the key" and then
 "Cancel". Press "Disconnect" and then "Keep". Check that the number stays connected.
