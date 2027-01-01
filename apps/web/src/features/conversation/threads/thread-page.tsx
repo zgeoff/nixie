@@ -205,23 +205,25 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const isFailed = history.isError && !isFetchNextPageError;
   const status = isFailed ? 'failed' : loadedStatus;
 
-  const panels =
-    thread === undefined
-      ? null
-      : modules.map((module) =>
-          module.ThreadPanel === undefined ? null : (
-            <module.ThreadPanel
-              agents={participants
-                .filter((each) => !inactive.has(each.agentID))
-                .map((each) => ({
-                  agentID: each.agentID,
-                  name: names.get(each.agentID) ?? 'Agent',
-                }))}
-              key={`${module.name}/${threadID}`}
-              threadID={threadID}
-            />
-          ),
-        );
+  // Who can be called shows only in the list of agents. When it fails to load, the server decides.
+  const hasPanels = thread !== undefined && (agents.agents !== undefined || agents.isError);
+
+  const panels = hasPanels
+    ? modules.map((module) =>
+        module.ThreadPanel === undefined ? null : (
+          <module.ThreadPanel
+            agents={participants
+              .filter((each) => !inactive.has(each.agentID))
+              .map((each) => ({
+                agentID: each.agentID,
+                name: names.get(each.agentID) ?? 'Agent',
+              }))}
+            key={`${module.name}/${threadID}`}
+            threadID={threadID}
+          />
+        ),
+      )
+    : null;
 
   return (
     <ThreadConversation

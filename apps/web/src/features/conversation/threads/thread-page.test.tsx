@@ -2254,3 +2254,57 @@ test.each(['retired', 'held'])(
     expect(panel).toBeInTheDocument();
   },
 );
+
+test('it waits to hear which agents are active before it shows what another module has', async () => {
+  const shown: string[] = [];
+
+  const ctx = setupTest(() => {}, [
+    {
+      name: 'calls',
+      ThreadPanel: (props) => {
+        shown.push(props.agents.map((agent) => agent.name).join(', '));
+
+        return <p>Panel of {props.threadID}</p>;
+      },
+    },
+  ]);
+
+  const gate = ctx.stub.hold('agents.list');
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: ['larch', 'birch'].map((name) => ({
+        threadID: 'orchard',
+        inboxID: `${name}-inbox`,
+        agentID: `agent-${name}`,
+        membershipID: `${name}-member`,
+        model: 'clear',
+      })),
+    },
+    messages: [],
+    next: null,
+  });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  gate.resolve();
+
+  await ctx.rendered.findByText('Panel of orchard');
+
+  expect(new Set(shown)).toStrictEqual(new Set(['Larch']));
+});
+
+test('it shows what another module has for the thread when the agents do not load', async () => {
+  const ctx = setupTest(() => {}, [
+    { name: 'calls', ThreadPanel: (props) => <p>Panel of {props.threadID}</p> },
+  ]);
+
+  ctx.stub.updateResult('agents.list', { kind: 'invalid', issues: [] });
+
+  const panel = await ctx.rendered.findByText('Panel of orchard');
+
+  expect(panel).toBeInTheDocument();
+});

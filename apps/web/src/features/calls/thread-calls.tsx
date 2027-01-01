@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -45,11 +45,31 @@ export function ThreadCalls(props: ThreadPanelProps): ReactNode {
   const linkedRing = typeof search['ring'] === 'string' ? search['ring'] : null;
   const [handledRing, setHandledRing] = useState<string | null>(null);
   const [answeredRing, setAnsweredRing] = useState<string | null>(null);
-  const ring = linkedRing === handledRing ? null : linkedRing;
+
+  // the ring that you declined here, whose outcome stays until you close it
+  const [declinedRing, setDeclinedRing] = useState<string | null>(null);
+
+  // the linked ring that a later call of this thread took the place of
+  const [replacedRing, setReplacedRing] = useState<string | null>(null);
+  const isLinkDone = linkedRing === handledRing || linkedRing === replacedRing;
+  const ring = declinedRing ?? (isLinkDone ? null : linkedRing);
   const input = ring === null ? {} : { callID: ring };
-  const read = useQuery(buildOperationQuery(nixie, 'calls.read', input));
+
+  const read = useQuery({
+    ...buildOperationQuery(nixie, 'calls.read', input),
+
+    // The ring on show keeps its place while nixie reads about another one.
+    placeholderData: keepPreviousData,
+  });
+
   const session = useCallSession();
   const snapshot = useCallSnapshot(session);
+  const running = read.data?.call ?? null;
+
+  if (ring !== null && running?.parentThreadID === threadID && running.callID !== ring) {
+    setReplacedRing(linkedRing);
+    setDeclinedRing(null);
+  }
 
   if (snapshot.phase !== 'idle' && snapshot.parentThreadID === threadID) {
     return (
@@ -98,7 +118,13 @@ export function ThreadCalls(props: ThreadPanelProps): ReactNode {
         {...props}
         handledRing={handledRing}
         onRingAnswer={setAnsweredRing}
-        onRingDismiss={setHandledRing}
+        onRingDecline={setDeclinedRing}
+        onRingDismiss={(callID) => {
+          // The ring that led here is older than one that rang since.
+          setReplacedRing(linkedRing);
+          setDeclinedRing(null);
+          setHandledRing(callID);
+        }}
         read={read.data}
         ring={ring}
         session={session}
@@ -110,7 +136,7 @@ export function ThreadCalls(props: ThreadPanelProps): ReactNode {
 interface IdleCallsProps extends ThreadPanelProps {
   readonly read: CallsRead;
 
-  // the ring that a notification led here for, or null
+  // the ring that a notification led here for or that you declined, or null
   readonly ring: string | null;
 
   readonly session: CallSession;
@@ -119,6 +145,7 @@ interface IdleCallsProps extends ThreadPanelProps {
   readonly handledRing: string | null;
 
   readonly onRingAnswer: (callID: string) => void;
+  readonly onRingDecline: (callID: string) => void;
   readonly onRingDismiss: (callID: string) => void;
 }
 
@@ -133,10 +160,7 @@ function IdleCalls(props: IdleCallsProps): ReactNode {
   const running = isOver ? null : read.call;
   const isHere = running?.parentThreadID === threadID;
   const ringing = isHere && running.state === 'ringing' ? running.callID : null;
-
-  // A notice can lead to an old ring, which gives way to what runs in this thread now.
-  const isOutdated = isHere && running.callID !== props.ring;
-  const ring = (isOutdated ? null : props.ring) ?? ringing;
+  const ring = props.ring ?? ringing;
 
   if (ring !== null) {
     return (
@@ -149,6 +173,9 @@ function IdleCalls(props: IdleCallsProps): ReactNode {
           props.onRingAnswer(ring);
           session.dismiss();
           void session.answer(ring, threadID);
+        }}
+        onDecline={() => {
+          props.onRingDecline(ring);
         }}
         onDismiss={() => {
           props.onRingDismiss(ring);

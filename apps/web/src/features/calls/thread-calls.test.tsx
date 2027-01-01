@@ -737,3 +737,57 @@ test.each([
 
   expect(button).toBeInTheDocument();
 });
+
+test('it says that you declined a newer ring, and never goes back to the old one that a notice led to', async () => {
+  const ctx = setupTest();
+
+  const missed = {
+    state: 'ended',
+    endedBy: 'missed',
+    isHere: false,
+    wasLive: false,
+    threadID: 'calls/call-7',
+    parentThreadID: 'garden',
+    agentID: 'agent-fern',
+  } as const;
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-8',
+        threadID: 'calls/call-8',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+      asked: missed,
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  const decline = await rendered.findByRole('button', { name: 'Decline' });
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ asked: missed }));
+
+  await ctx.user.click(decline);
+
+  const outcome = await rendered.findByRole('region', { name: 'Ring over' });
+
+  await waitFor(() => {
+    expect(outcome).toHaveTextContent('You declined the call.');
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  const start = await rendered.findByRole('button', { name: 'Call' });
+
+  expect({
+    canCall: !start.hasAttribute('disabled'),
+    old: rendered.queryAllByText('The call went unanswered.').length,
+  }).toStrictEqual({ canCall: true, old: 0 });
+});

@@ -17,6 +17,7 @@ export interface RingingCallProps {
   readonly running: RunningCall | null;
 
   readonly onAnswer: () => void;
+  readonly onDecline: () => void;
 
   // You are done with this ring, and want the plain page back.
   readonly onDismiss: () => void;
@@ -79,6 +80,7 @@ export function RingingCall(props: RingingCallProps): ReactNode {
           label="Decline"
           disabled={change.isPending}
           onClick={() => {
+            props.onDecline();
             change.mutate({ callID: props.callID });
           }}
         />
