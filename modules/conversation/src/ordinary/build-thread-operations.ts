@@ -113,15 +113,11 @@ const clientHistoryOutput = historyOutput.extend({
 
 const unknownThread = z.object({ kind: z.literal('unknown-thread') });
 
-// The most minutes whose time in milliseconds the clock can still add to.
-const MOST_MINUTES = Math.floor(Number.MAX_SAFE_INTEGER / 120_000);
-
 const heartbeatInput = z.object({
   threadID: schemas.threadIDInput,
   minutes: z
     .int()
     .positive()
-    .max(MOST_MINUTES)
     .nullable()
     .describe(
       'How many minutes an agent sits idle before its heartbeat, such as 15. Give null to turn the heartbeat off.',

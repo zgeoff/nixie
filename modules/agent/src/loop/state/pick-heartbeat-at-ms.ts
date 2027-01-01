@@ -8,5 +8,8 @@ export function pickHeartbeatAtMs(
 ): number | null {
   const idleSinceMs = pickIdleSinceMs(records);
 
-  return afterMs === null || idleSinceMs === null ? null : idleSinceMs + afterMs;
+  // A wait past what a time can hold falls due at the last time there is.
+  return afterMs === null || idleSinceMs === null
+    ? null
+    : Math.min(idleSinceMs + afterMs, Number.MAX_SAFE_INTEGER);
 }
