@@ -599,6 +599,49 @@ test('it opens the work window without moving the conversation or its model inpu
   expect([during, await readLayout()]).toStrictEqual([before, before]);
 });
 
+test('it keeps the thread beside the reply details at 1280x860, and gives back its width once they close', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [{ type: 'text', text: 'The rake hangs in the shed.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('Where is the rake?');
+  await page.waitForText('The rake hangs in the shed.');
+
+  const reply = '[aria-label="Conversation"] button[aria-haspopup="dialog"][aria-label^="How "]';
+
+  const readThread = (): Promise<unknown> =>
+    page.view.evaluate(`(() => {
+      const { left, right } = document.querySelector('ol[aria-label="Conversation"]').getBoundingClientRect();
+      return { left, right };
+    })()`);
+
+  await page.waitForSelector(reply);
+
+  const before = await readThread();
+
+  await page.view.click(reply);
+  await page.waitForSelector('dialog[open] button[aria-label="Close reply details"]');
+
+  const beside: unknown = await page.view.evaluate(
+    `document.querySelector('dialog[open]').getBoundingClientRect().left >= document.querySelector('ol[aria-label="Conversation"]').getBoundingClientRect().right`,
+  );
+
+  await page.view.click('button[aria-label="Close reply details"]');
+  await page.waitForSelector('body:not(:has(dialog[open]))');
+  await page.waitForPaint();
+
+  expect({ beside, after: await readThread() }).toStrictEqual({ beside: true, after: before });
+});
+
 test('it marks pasted text for the model and sends a BMP as a file', async () => {
   const ctx = await setupTest();
 
