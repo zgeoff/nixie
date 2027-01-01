@@ -243,7 +243,10 @@ test('it lets the assistant end the active mandate outside the newest 50 using t
     (rule) => rule.mandateID === opened.value.mandate && !recent.has(rule.mandateID),
   );
 
-  invariant(old?.mandateID, 'only the full rule list includes the older active mandate');
+  invariant(
+    typeof old?.mandateID === 'string',
+    'only the full rule list includes the older active mandate',
+  );
 
   const ended = await ctx.assistant.act('rules.end-mandate', { mandate: old.mandateID });
 
