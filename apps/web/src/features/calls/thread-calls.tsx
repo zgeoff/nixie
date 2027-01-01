@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { css, cx } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
@@ -9,6 +9,7 @@ import { describeRequestError } from '../../system/errors/describe-request-error
 import type { ThreadPanelProps } from '../../system/modules/types.ts';
 import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { subscribeToDismissal } from '../../system/shell/subscribe-to-dismissal.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CurrentCall } from './current-call.tsx';
 import { isCallShown } from './is-call-shown.ts';
@@ -199,6 +200,8 @@ function CallButton(props: CallButtonProps): ReactNode {
   const snapshot = useCallSnapshot(session);
   const [isOpen, setOpen] = useState(false);
   const noteID = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
 
   // This tab's own call, which nixie may not have told of yet, or one that nixie tells of.
   const busyThreadID = isCallShown(snapshot.phase)
@@ -219,9 +222,22 @@ function CallButton(props: CallButtonProps): ReactNode {
 
   const callsAtOnce = canCall && only !== undefined && others.length === 0;
 
+  useEffect(() => {
+    const visible = isOpen && !callsAtOnce ? picker.current : null;
+
+    return subscribeToDismissal(
+      visible,
+      () => {
+        setOpen(false);
+      },
+      trigger.current,
+    );
+  }, [isOpen, callsAtOnce]);
+
   return (
     <>
       <Pressable
+        ref={trigger}
         kind="plain"
         size="small"
         shape="round"
@@ -238,7 +254,7 @@ function CallButton(props: CallButtonProps): ReactNode {
         }}
       />
       {isOpen && !callsAtOnce ? (
-        <div className={cx(barPopoverStyles, note)} id={noteID}>
+        <div ref={picker} className={cx(barPopoverStyles, note)} id={noteID}>
           <CallNote {...props} busyThreadID={busyThreadID} onCall={call} />
         </div>
       ) : null}

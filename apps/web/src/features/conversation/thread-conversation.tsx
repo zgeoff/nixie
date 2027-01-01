@@ -56,8 +56,6 @@ const layout = css({
   position: 'absolute',
 });
 
-const participants = css({ paddingInline: '4' });
-
 const switchRow = css({
   alignItems: 'center',
   display: 'flex',
@@ -122,7 +120,7 @@ export interface ThreadConversationProps {
   readonly inboxID: InboxID | null;
   readonly agentLabel?: string | undefined;
   readonly isSendDisabled?: boolean | undefined;
-  readonly header?: ReactNode;
+  readonly subject?: string | undefined;
 
   // who takes part, with the controls that change it
   readonly participants?: ReactNode;
@@ -331,11 +329,15 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         .map((id) => (
           <InboxApprovals key={id} inboxID={id} />
         ))}
-      <ThreadTopBar header={props.header} panels={props.panels}>
-        {props.participants === undefined ? null : (
-          <div className={participants}>{props.participants}</div>
+      <ThreadTopBar
+        panels={props.panels}
+        participants={props.participants}
+        subject={props.subject}
+        people={props.members?.map((member) => props.names?.get(member.agentID) ?? 'Agent') ?? []}
+      >
+        {props.settings === undefined ? null : (
+          <div className={css({ paddingInline: '4' })}>{props.settings}</div>
         )}
-        {props.settings === undefined ? null : <div className={participants}>{props.settings}</div>}
         {threadID === CONVERSATION_THREAD_ID ? (
           <StartFreshControl
             hasTurn={hasTurn}

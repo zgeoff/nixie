@@ -229,6 +229,29 @@ test('it opens a direct link to one trigger note without showing other notes', a
   expect(ctx.rendered.queryByText('Record the pear count.')).toBeNull();
 });
 
+test('it shows who is in the thread and lets you open and dismiss their controls from the header', async () => {
+  const ctx = setupTest();
+
+  const people = await ctx.rendered.findByRole('button', { name: 'Participants: Larch' });
+
+  expect(people).toHaveAttribute('aria-expanded', 'false');
+
+  await ctx.user.click(people);
+
+  expect(people).toHaveAttribute('aria-expanded', 'true');
+  expect(ctx.rendered.getByText('Options').closest('details')).toHaveAttribute('open');
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(people).toHaveFocus();
+  expect(ctx.rendered.getByText('Options').closest('details')).not.toHaveAttribute('open');
+
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+  await ctx.user.click(ctx.rendered.getByRole('heading', { name: 'Orchard layout' }));
+
+  expect(ctx.rendered.getByText('Options').closest('details')).not.toHaveAttribute('open');
+});
+
 test('it leaves thread navigation to the Yap sidebar when the distribution provides it', async () => {
   const ctx = setupTest(undefined, [], { ...threadsModule, area: 'Yap' });
 
@@ -512,6 +535,8 @@ test('it adds an available agent with the earlier message you select', async () 
   await ctx.user.click(openAdd);
 
   const choices = ctx.rendered.getByRole('combobox', { name: 'Agent' });
+
+  expect(choices).toHaveFocus();
 
   expect(
     within(choices)
@@ -1673,7 +1698,7 @@ test('it replaces a streamed answer when the same reply arrives under its public
     }),
   });
 
-  await ctx.rendered.findByRole('button', { name: 'Forget' });
+  await ctx.rendered.findByRole('button', { name: 'Message actions' });
 
   expect(ctx.rendered.getAllByText('The pears need thinning.')).toHaveLength(1);
 });
@@ -1707,6 +1732,10 @@ test('it asks the conversation to forget a message by its public ID', async () =
   });
 
   ctx.stub.updateValue('conversation.forget', { kind: 'forgotten' });
+
+  const actions = await ctx.rendered.findByRole('button', { name: 'Message actions' });
+
+  await ctx.user.click(actions);
 
   const forget = await ctx.rendered.findByRole('button', { name: 'Forget' });
 
@@ -1752,7 +1781,7 @@ test('it displays a fresh start as a marker even though it has no words', async 
 
   await ctx.rendered.findByText(/Started fresh at/u);
 
-  expect(ctx.rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(ctx.rendered.queryByRole('button', { name: 'Message actions' })).toBeNull();
 });
 
 test('it shows the wake limit notice beside the saved post without a working indicator', async () => {

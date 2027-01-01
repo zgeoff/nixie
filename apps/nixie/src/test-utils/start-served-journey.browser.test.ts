@@ -676,11 +676,18 @@ test('it marks pasted text for the model and sends a BMP as a file', async () =>
   await page.view.press('Enter');
   await page.waitForText('Saturday it is.');
 
+  await page.waitForSelector(
+    'li[id^="message-"] img[alt="seed-swap.bmp"],li[id^="message-"] button[aria-label^="Download seed-swap.bmp"]',
+  );
+
+  await page.view.click('button[aria-label="Message actions"]');
+  await page.waitForButton('Forget');
+
   const separated = await page.view.evaluate<boolean>(`(() => {
-    const forget = [...document.querySelectorAll('ol[aria-label="Conversation"] button')]
-      .find((button) => button.textContent === 'Forget' && button.nextElementSibling);
-    return forget !== undefined &&
-      forget.getBoundingClientRect().bottom <= forget.nextElementSibling.getBoundingClientRect().top;
+    const first = document.querySelector('ol[aria-label="Conversation"] li[id^="message-"]');
+    const file = first.querySelector('[aria-label="File seed-swap.bmp"]').getBoundingClientRect();
+    const forget = [...first.querySelectorAll('button')].find(button => button.textContent === 'Forget');
+    return forget.getBoundingClientRect().bottom <= file.top;
   })()`);
 
   expect(separated).toBe(true);
@@ -769,6 +776,15 @@ test.each([
       isScrolledSideways: false,
       doesPageOverflow: false,
     });
+
+    await page.clickButton('Back to latest');
+
+    const atEnd = await page.view.evaluate<boolean>(`(() => {
+      const scroller = document.querySelector('ol[aria-label="Conversation"]').parentElement;
+      return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1;
+    })()`);
+
+    expect(atEnd).toBe(true);
   },
 );
 
@@ -864,6 +880,7 @@ test('it tells you that other records stay before you forget a message', async (
   await page.signIn();
   await page.send('The spare key is under the blue pot.');
   await page.waitForText('Noted.');
+  await page.view.click('button[aria-label="Message actions"]');
   await page.clickButton('Forget');
 
   const asked = await page.waitForText('Forget for good');
@@ -1942,6 +1959,15 @@ test('it lets you press an old approval or forget old words only after a tab you
     ),
   ]);
 
+  await chat.waitForButton('Dismiss');
+  await chat.clickButton('Dismiss');
+
+  await chat.view.click(
+    'li[id^="message-"] ~ li[id^="message-"] button[aria-label="Message actions"]',
+  );
+
+  await chat.waitForButton('Forget');
+
   // The HTTPS proxy shares the session cookie with chat but has its own local storage.
   await approvals.clickButton('Continue');
   await approvals.waitForSelector('main section button[aria-expanded=false]');
@@ -2074,7 +2100,12 @@ test('it never lets you press Interrupt for a turn that ended while the tab was 
 
   // The live preview can show the newer reply before the held reads end. Only a message that a read
   // brought can be forgotten.
-  await page.waitForText('And the ferns?\nForget');
+  const sentActions =
+    'li[id^="message-"] ~ li[id^="message-"] ~ li[id^="message-"] button[aria-label="Message actions"]';
+
+  await page.waitForSelector(sentActions);
+  await page.view.click(sentActions);
+  await page.waitForButton('Forget');
 
   const answered = await page.waitForText('So do the ferns.');
 
@@ -2115,6 +2146,7 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   });
 
   await page.waitForText('Live updates unavailable.');
+  await page.view.click('button[aria-label="Message actions"]');
   await page.waitForButton('Forget');
   await page.waitForButton('Start fresh');
 
@@ -2145,6 +2177,7 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   await page.failRequests('kernel.status');
   await page.show();
   await page.waitForButton('Start fresh');
+  await page.view.click('button[aria-label="Message actions"]');
   await page.waitForButton('Forget');
   await page.send('And the ferns?');
 

@@ -837,6 +837,10 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   await rendered.findByText('The key is under the blue pot.');
   await rendered.findByRole('button', { name: 'Retry' });
 
+  const user = userEvent.setup();
+
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+
   streams.opened[0]?.push({
     kind: 'preview',
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' },
@@ -1037,6 +1041,10 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
   }).rendered;
 
   await rendered.findByText('The spare key is in the shed.');
+
+  const user = userEvent.setup();
+
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
 
   const failing = stub.hold('conversation.read-thread');
 

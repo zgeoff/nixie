@@ -143,12 +143,31 @@ test('it opens an ordinary thread from Threads and forgets its opening by messag
   await ctx.openPage('Threads');
   await ctx.openPageLink('New thread');
   await ctx.waitForText('New thread');
+  await ctx.openSummary('Attach or dictate');
+
+  const canPick = await ctx.view.evaluate<boolean>(`(() => {
+    const photos = document.querySelector('details[open] label:has(input[type=file])');
+    const box = photos.getBoundingClientRect();
+    return photos.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+  })()`);
+
+  expect(canPick).toBe(true);
+
+  await ctx.view.press('Escape');
   await ctx.send('Repot the basil');
   await ctx.waitForText('Use the large pot.');
   await ctx.openPage('Threads');
   await ctx.openPageLink('Repot the basil');
   await ctx.waitForText('Use the large pot.');
-  await ctx.view.click('ol[aria-label="Conversation"] li[id^="message-"]:first-of-type button');
+  await ctx.view.click('button[aria-label^="Participants:"]');
+  await ctx.waitForText('Add agent');
+  await ctx.view.press('Escape');
+
+  await ctx.view.click(
+    'ol[aria-label="Conversation"] li[id^="message-"]:first-of-type button[aria-label="Message actions"]',
+  );
+
+  await ctx.clickButton('Forget');
   await ctx.clickButton('Forget for good');
 
   const shown = await ctx.waitForText('— forgotten');
@@ -474,7 +493,7 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', agentID);
   await ctx.clickButton('Add Alder');
-  await writer.waitForText('Remove Alder');
+  await writer.waitForSelector('button[aria-label^="Participants:"][aria-label*="Alder"]');
   await writer.view.press('Enter');
 
   const refusal = await writer.waitForText(

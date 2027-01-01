@@ -40,6 +40,7 @@ test('it asks for the microphone once, stops every track at once, and shows voic
   const status = await rendered.findByRole('status');
 
   expect(status).toHaveTextContent('Voice typing on');
+  expect(rendered.getByText('Tap the microphone on your keyboard to dictate.')).toBeVisible();
   expect(stub.readRequests()).toStrictEqual([{ audio: true }]);
 
   expect(stub.readTracks()).toStrictEqual([

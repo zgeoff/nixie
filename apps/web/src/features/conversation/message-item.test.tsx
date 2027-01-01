@@ -222,7 +222,8 @@ test('it shows what a page on a wall screen sent without the marks for the model
   expect(rendered.getByText(/^The page/u).textContent).toBe('The page Harbour sent refresh.');
 });
 
-test('it shows the caption of a file that nixie sent under the file, and the forget above both', () => {
+test('it keeps message actions above a file that nixie sent with a caption', async () => {
+  const user = userEvent.setup();
   const stub = buildStubNixie({});
 
   const rendered = render(
@@ -240,6 +241,8 @@ test('it shows the caption of a file that nixie sent under the file, and the for
     />,
     { nixie: stub.nixie, modules: [{ name: 'files', FileView: () => <p>plan.png</p> }] },
   );
+
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
 
   expect(rendered.getByRole('listitem')).toHaveTextContent(/Forget\s*plan\.png\s*The bed plan\.$/u);
 });
@@ -272,7 +275,8 @@ test('it shows the caption of a file that nixie sent as plain text, with its lin
   }).toStrictEqual({ text, keepsLines: true });
 });
 
-test("it puts your message's forget above its files, which can grow as they load", () => {
+test("it puts your message's forget above its files, which can grow as they load", async () => {
+  const user = userEvent.setup();
   const stub = buildStubNixie({});
 
   const rendered = render(
@@ -291,13 +295,60 @@ test("it puts your message's forget above its files, which can grow as they load
     { nixie: stub.nixie, modules: [{ name: 'files', FileView: () => <p>plan.png</p> }] },
   );
 
-  expect(rendered.getByRole('listitem')).toHaveTextContent(/The bed plan\.\s*Forget\s*plan\.png$/u);
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
+
+  expect(rendered.getByRole('listitem')).toHaveTextContent(/Forget\s*The bed plan\.\s*plan\.png$/u);
+});
+
+test('it reveals the sent time and Forget on the keyboard and closes on Escape', async () => {
+  const user = userEvent.setup();
+  const atMs = 1_800_000_000_000;
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-2',
+        atMs,
+        author: { kind: 'actor', actorID: 'actor-you' },
+        state: 'present',
+        text: 'The garden gate is open.',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  const actions = rendered.getByRole('button', { name: 'Message actions' });
+  const before = rendered.queryByRole('button', { name: 'Forget' });
+
+  await user.tab();
+  await user.keyboard('{Enter}');
+
+  const time = rendered.getByRole('time').getAttribute('datetime');
+
+  await user.tab();
+
+  const focused = rendered.getByRole('button', { name: 'Forget' }) === document.activeElement;
+
+  await user.keyboard('{Escape}');
+
+  expect({ before, time, focused }).toStrictEqual({
+    before: null,
+    time: new Date(atMs).toISOString(),
+    focused: true,
+  });
+
+  expect(actions).toHaveFocus();
+  expect(actions).toHaveAttribute('aria-expanded', 'false');
+  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
 });
 
 test.each([
   { late: 'agent.transcript', isOff: false },
   { late: 'conversation.read-thread', isOff: true },
-] as const)('it keeps Forget off only while the messages may be old: $late', (row) => {
+] as const)('it keeps Forget off only while the messages may be old: $late', async (row) => {
+  const user = userEvent.setup();
   const stub = buildStubNixie({});
 
   const rendered = render(
@@ -316,6 +367,8 @@ test.each([
     </CatchUpContext>,
     { nixie: stub.nixie },
   );
+
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
 
   expect(rendered.getByRole('button', { name: 'Forget' }).hasAttribute('disabled')).toBe(row.isOff);
 });
@@ -343,6 +396,7 @@ test('it forgets only the selected message', async () => {
     { nixie: stub.nixie, modules: [conversationModule] },
   );
 
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
   await user.click(rendered.getByRole('button', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
@@ -377,6 +431,7 @@ test('it warns of older backups once a message is forgotten, and not before', as
     },
   );
 
+  await user.click(rendered.getByRole('button', { name: 'Message actions' }));
   await user.click(rendered.getByRole('button', { name: 'Forget' }));
 
   expect(rendered.getByRole('group', { name: 'Forget this reply' })).toBeVisible();

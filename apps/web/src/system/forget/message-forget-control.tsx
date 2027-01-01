@@ -17,6 +17,7 @@ export interface MessageForgetControlProps {
   // the read that showed the message, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onForgotten: () => void;
+  readonly renderActions?: (onForget: () => void, disabled: boolean) => ReactNode;
 }
 
 const control = css({
@@ -38,15 +39,16 @@ export function MessageForgetControl(props: MessageForgetControlProps): ReactNod
   const [isOpen, setOpen] = useState(false);
 
   if (!isOpen) {
+    const ask = () => {
+      setOpen(true);
+    };
+
+    if (props.renderActions !== undefined) {
+      return props.renderActions(ask, isCatchingUp);
+    }
+
     return (
-      <button
-        className={control}
-        disabled={isCatchingUp}
-        onClick={() => {
-          setOpen(true);
-        }}
-        type="button"
-      >
+      <button className={control} disabled={isCatchingUp} onClick={ask} type="button">
         Forget
       </button>
     );

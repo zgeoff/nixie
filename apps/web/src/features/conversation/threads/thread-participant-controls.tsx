@@ -19,16 +19,19 @@ interface ThreadParticipantControlsProps {
 }
 
 const row = css({
-  alignItems: 'baseline',
+  alignItems: 'center',
+  paddingBlock: '2',
+  '& + li': { borderTopWidth: '1px', borderColor: 'border' },
   display: 'flex',
   flexWrap: 'wrap',
   gap: '2',
   textStyle: 'menuPlace',
   overflowWrap: 'anywhere',
-  '& details, & select': { maxWidth: 'full' },
+  '& details, & select': { maxWidth: 'full', minWidth: '0' },
+  '& details[open]': { width: 'full', order: '1' },
 });
 
-const controls = css({ display: 'flex', flexDirection: 'column', gap: '2' });
+const controls = css({ width: 'full' });
 
 export function ThreadParticipantControls(props: ThreadParticipantControlsProps): ReactNode {
   const [adding, setAdding] = useState(false);
@@ -52,6 +55,41 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
       })}
       aria-label="Participants"
     >
+      <div
+        className={css({
+          display: 'flex',
+          gap: '2',
+          alignItems: 'center',
+          width: 'full',
+          justifyContent: 'space-between',
+        })}
+      >
+        <h2 className={css({ textStyle: 'menuPlace' })}>Participants</h2>
+        {isConfirming || adding ? null : (
+          <Pressable
+            kind="sky"
+            size="small"
+            icon="add"
+            label="Add agent"
+            disabled={props.agents === undefined}
+            onClick={() => {
+              setRemoving(null);
+              setAdding(true);
+            }}
+          />
+        )}
+      </div>
+      {adding && props.agents !== undefined ? (
+        <AddThreadAgent
+          agents={props.agents}
+          messages={props.messages}
+          onChanged={props.onChanged}
+          onClose={() => {
+            setAdding(false);
+          }}
+          thread={props.thread}
+        />
+      ) : null}
       <ul className={controls}>
         {participants.map((member) => {
           const agent = agents.get(member.agentID);
@@ -60,7 +98,10 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
 
           return (
             <li className={row} key={member.membershipID}>
-              <strong>{name}</strong> <span className={pageStyles.muted}>{model}</span>
+              <div className={css({ display: 'grid', minWidth: '0', flex: '1 1 130px' })}>
+                <strong>{name}</strong>
+                <span className={pageStyles.muted}>{isRetired(member) ? 'Retired' : model}</span>
+              </div>
               {isRetired(member) ? null : (
                 <ThreadModelControl
                   name={participants.length > 1 ? name : undefined}
@@ -93,30 +134,6 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
           </button>
         </p>
       ) : null}
-      {adding && props.agents !== undefined ? (
-        <AddThreadAgent
-          agents={props.agents}
-          messages={props.messages}
-          onChanged={props.onChanged}
-          onClose={() => {
-            setAdding(false);
-          }}
-          thread={props.thread}
-        />
-      ) : null}
-      {isConfirming || adding ? null : (
-        <Pressable
-          kind="sky"
-          size="small"
-          icon="add"
-          label="Add agent"
-          disabled={props.agents === undefined}
-          onClick={() => {
-            setRemoving(null);
-            setAdding(true);
-          }}
-        />
-      )}
       {isConfirming ? (
         <RemoveThreadAgent
           key={target.membershipID}

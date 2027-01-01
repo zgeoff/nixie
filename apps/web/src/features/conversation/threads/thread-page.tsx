@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
@@ -17,22 +16,12 @@ import type { ThreadID } from '../types.ts';
 import { useOutbox } from '../use-outbox.ts';
 import { ThreadHeartbeat } from './thread-heartbeat.tsx';
 import { ThreadParticipantControls } from './thread-participant-controls.tsx';
-import { ThreadsLink } from './threads-link.tsx';
 import { toThreadMessage } from './to-thread-message.ts';
 import type { Participant } from './types.ts';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 import { useThreadHistory } from './use-thread-history.ts';
 import { useThreadPreviews } from './use-thread-previews.ts';
-
-const heading = css({
-  flex: '1',
-  textStyle: 'listTitle',
-  _phone: { textStyle: 'listTitlePhone' },
-  lineClamp: '2',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-});
 
 const noParticipants: readonly Participant[] = [];
 
@@ -255,12 +244,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
           void readOn();
         },
       }}
-      header={
-        <>
-          <ThreadsLink />
-          {thread === undefined ? null : <h1 className={heading}>{thread.subject}</h1>}
-        </>
-      }
+      subject={thread?.subject}
       participants={
         thread === undefined ? undefined : (
           <ThreadParticipantControls

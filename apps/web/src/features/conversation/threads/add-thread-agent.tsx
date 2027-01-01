@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../../styled-system/css';
 import { PressWait } from '../../../system/act/press-wait.tsx';
@@ -26,6 +26,12 @@ const shareList = css({ maxHeight: '40', overflowY: 'auto' });
 const excerpt = css({ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
 
 export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
+  const agentSelect = useRef<HTMLSelectElement>(null);
+
+  useEffect(() => {
+    agentSelect.current?.focus();
+  }, []);
+
   const [agentID, setAgentID] = useState('');
   const [shared, setShared] = useState<ReadonlySet<string>>(new Set());
 
@@ -83,6 +89,7 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
           <label className={pageStyles.check}>
             Agent
             <select
+              ref={agentSelect}
               value={agent === undefined ? '' : agentID}
               onChange={(event) => {
                 setAgentID(event.currentTarget.value);

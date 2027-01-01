@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 
 export interface ConversationScrollerProps {
   readonly children: ReactNode;
@@ -23,6 +24,7 @@ interface StartPosition {
 
 export function ConversationScroller(props: ConversationScrollerProps): ReactNode {
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const [showsJump, setShowsJump] = useState(false);
   const isFollowing = useRef(true);
   const lastStart = useRef<StartPosition | null>(null);
   const reachedAnchor = useRef<string | undefined>(undefined);
@@ -30,6 +32,8 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
 
   useLayoutEffect(() => {
     isFollowing.current = true;
+
+    setShowsJump(false);
   }, [props.sends]);
 
   // Records that arrive before the first one shown push the view down, so the view keeps the
@@ -84,28 +88,64 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
   const lastHeight = useFollowOnResize(scrollerRef, isFollowing, lastStart, onEarlierWanted);
 
   return (
-    <div
-      className={css({ flex: '1', minWidth: '0', overflowY: 'auto' })}
-      onScroll={(event) => {
-        // A scroll from the last jump can arrive after pictures grew the list, before
-        // ResizeObserver has moved the view to its new end.
-        const view = event.currentTarget;
-        const previousEnd = lastHeight.current - view.clientHeight;
+    <div className={css({ flex: '1', minHeight: '0', position: 'relative' })}>
+      <div
+        className={css({
+          height: 'full',
+          minWidth: '0',
+          overflowY: 'auto',
+          scrollbarWidth: 'thin',
+        })}
+        onScroll={(event) => {
+          // A scroll from the last jump can arrive after pictures grew the list, before
+          // ResizeObserver has moved the view to its new end.
+          const view = event.currentTarget;
+          const previousEnd = lastHeight.current - view.clientHeight;
 
-        isFollowing.current =
-          isNearEnd(view) ||
-          (isFollowing.current &&
-            lastHeight.current > 0 &&
-            view.scrollHeight > lastHeight.current &&
-            view.scrollTop >= previousEnd - 1);
+          isFollowing.current =
+            isNearEnd(view) ||
+            (isFollowing.current &&
+              lastHeight.current > 0 &&
+              view.scrollHeight > lastHeight.current &&
+              view.scrollTop >= previousEnd - 1);
 
-        lastHeight.current = view.scrollHeight;
-        lastStart.current = isFollowing.current ? null : readStart(view);
-        onEarlierWanted?.(isNearStart(view));
-      }}
-      ref={scrollerRef}
-    >
-      {props.children}
+          setShowsJump(!isFollowing.current);
+
+          lastHeight.current = view.scrollHeight;
+          lastStart.current = isFollowing.current ? null : readStart(view);
+          onEarlierWanted?.(isNearStart(view));
+        }}
+        ref={scrollerRef}
+      >
+        {props.children}
+      </div>
+      {showsJump ? (
+        <div
+          className={css({
+            position: 'absolute',
+            bottom: '2',
+            insetInline: '0',
+            marginInline: 'auto',
+            width: 'fit-content',
+          })}
+        >
+          <Pressable
+            kind="sky"
+            size="small"
+            label="Back to latest"
+            onClick={() => {
+              const view = scrollerRef.current;
+
+              if (view !== null) {
+                isFollowing.current = true;
+                view.scrollTop = view.scrollHeight;
+
+                setShowsJump(false);
+              }
+            }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
