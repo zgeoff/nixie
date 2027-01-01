@@ -599,7 +599,7 @@ test('it opens the work window without moving the conversation or its model inpu
   expect([during, await readLayout()]).toStrictEqual([before, before]);
 });
 
-test('it keeps the thread beside the reply details at 1280x860, and gives back its width once they close', async () => {
+test('it keeps the thread beside the reply details at 1280x860, without moving the conversation', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -631,15 +631,23 @@ test('it keeps the thread beside the reply details at 1280x860, and gives back i
   await page.view.click(reply);
   await page.waitForSelector('dialog[open] button[aria-label="Close reply details"]');
 
-  const beside: unknown = await page.view.evaluate(
-    `document.querySelector('dialog[open]').getBoundingClientRect().left >= document.querySelector('ol[aria-label="Conversation"]').getBoundingClientRect().right`,
-  );
+  const during = await readThread();
+
+  const beside: unknown = await page.view.evaluate(`(() => {
+    const panel = document.querySelector('dialog[open]').getBoundingClientRect();
+    const thread = document.querySelector('ol[aria-label="Conversation"]').getBoundingClientRect();
+    return panel.right <= thread.left || panel.left >= thread.right;
+  })()`);
 
   await page.view.click('button[aria-label="Close reply details"]');
   await page.waitForSelector('body:not(:has(dialog[open]))');
   await page.waitForPaint();
 
-  expect({ beside, after: await readThread() }).toStrictEqual({ beside: true, after: before });
+  expect({ beside, during, after: await readThread() }).toStrictEqual({
+    beside: true,
+    during: before,
+    after: before,
+  });
 });
 
 test('it marks pasted text for the model and sends a BMP as a file', async () => {
@@ -1536,6 +1544,8 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   await page.waitForSelector(reply);
   await page.view.click(reply);
+  await page.waitForSelector('dialog[open] button[aria-label*=" tool call"]');
+  await page.view.click('dialog[open] button[aria-label*=" tool call"]');
   await page.waitForText('Send you a file');
 
   const conversation = await page.view.evaluate<string>(

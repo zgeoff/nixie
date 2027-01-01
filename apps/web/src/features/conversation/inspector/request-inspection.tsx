@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { css, cx } from '../../../styled-system/css';
+import { css } from '../../../styled-system/css';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { Message, ThreadID } from '../types.ts';
@@ -31,7 +31,6 @@ export function RequestInspection(props: RequestInspectionProps): ReactNode {
 }
 
 const split = css({
-  '--reply-panel-width': 'min(25vw, 26rem)',
   display: 'flex',
   flexDirection: { base: 'column', lg: 'row' },
   inset: '0',
@@ -39,7 +38,6 @@ const split = css({
 });
 
 const conversation = css({ flex: '1', minHeight: '0', minWidth: '0', position: 'relative' });
-const besideReply = css({ marginInlineEnd: { xl: 'var(--reply-panel-width)' } });
 
 const pane = css({
   borderColor: 'border',
@@ -122,9 +120,7 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
       }}
     >
       <div className={split}>
-        <div className={cx(conversation, !isOn && selectedReply !== undefined && besideReply)}>
-          {props.children}
-        </div>
+        <div className={conversation}>{props.children}</div>
         {!isOn && selectedReply !== undefined ? (
           <ReplyInspector
             reply={selectedReply}
