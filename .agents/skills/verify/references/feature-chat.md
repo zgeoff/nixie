@@ -45,23 +45,23 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
 - Markdown: send `**Proof**` followed by a second line. Check that "Proof" is bold and the line
-  break stays. Open "Message actions" below the sent message. Press "Show original" to read the
+  break stays. Open "Message actions" beside the sent message. Press "Show original" to read the
   stars, then "Show formatted" to return. Check tables and fenced code in both messages and replies.
-- plain-words: read a message from an outside source, such as a mail. A code such as `12*34*56`
-  keeps its stars, and a link shows its address.
-- trigger-note: set a trigger as the [triggers map](feature-triggers.md) describes. After it fires,
+- plain-words: read a message from an outside source, such as an email. Check that `12*34*56` keeps
+  its stars and that links show their addresses.
+- trigger-note: follow the [triggers map](feature-triggers.md) to set a trigger. After it fires,
   check that its note stays out of the conversation. Turn on "Show transcript records" in "Options"
-  to read it.
+  to read the note.
 - from another thread: read who wrote the message and follow the link to its source thread.
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, read why in the message after "nixie · conversation".
   In the original conversation, at `/`, press "Retry" in the alert above the composer. When several
   agents take part, or in any other thread, there is no "Retry", so send a message to go on.
-- forget: open "Message actions" below a message or reply and press "Forget". nixie says what text
-  stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
-  as "— forgotten". Open a tool to find its own "Forget" button, which erases the action's input and
-  result. Check the transcript separately. It can still hold both.
+- forget: open "Message actions" for a message or reply and press "Forget". Read what text stays,
+  then choose "Forget for good" or "Keep". A forgotten message stays in the list as "— forgotten".
+  Open a tool to find its own "Forget" button, which erases the action's input and result. Check the
+  transcript separately because it can still hold both.
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
   yours at nixie’s request." Type the curved apostrophe when you wait for that text.
