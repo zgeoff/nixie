@@ -6,6 +6,7 @@ import { NoAnswerError } from '../act/no-answer-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
+import { Pressable } from '../design/pressable/pressable.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
@@ -27,6 +28,9 @@ export interface IdleAnswer {
 export interface ApproveRoutineProps {
   // the routine questions that wait, as their cards show them
   readonly questions: readonly Question[];
+
+  // Keep the toolbar in place when you start editing or answering one of the waiting cards.
+  readonly waitingCount: number;
   readonly selectedIDs: ReadonlySet<string>;
   readonly isDisabled: boolean;
 
@@ -88,30 +92,45 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
 
   return (
     <>
-      {props.questions.length > 1 || selected.length > 0 || approve.isPending ? (
-        <div className={pageStyles.actions}>
-          <button
-            className={pageStyles.button}
-            disabled={props.isDisabled || approve.isPending || selected.length === 0}
-            onClick={() => {
-              approve.mutate(selected);
-            }}
-            type="button"
+      {props.waitingCount > 1 || selected.length > 0 || approve.isPending ? (
+        <div className={css({ display: 'grid', minWidth: '0', gap: '2' })}>
+          <p className={pageStyles.muted} aria-live="polite">
+            {selected.length} selected
+          </p>
+          <div
+            className={css({
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 12rem), 1fr))',
+              maxWidth: '27rem',
+              minWidth: '0',
+              gap: '2',
+            })}
           >
-            Approve selected
-          </button>
-          {props.questions.length > 1 || approve.isPending ? (
-            <button
-              className={pageStyles.button}
-              disabled={props.isDisabled || approve.isPending}
+            <Pressable
+              kind="sky"
+              size="small"
+              label="Approve selected"
+              disabled={props.isDisabled || approve.isPending || selected.length === 0}
               onClick={() => {
-                approve.mutate(props.questions);
+                approve.mutate(selected);
               }}
-              type="button"
-            >
-              Approve all {props.questions.length} routine
-            </button>
-          ) : null}
+            />
+            {props.waitingCount > 1 || approve.isPending ? (
+              <Pressable
+                kind="plain"
+                size="small"
+                label={
+                  props.questions.length > 1
+                    ? `Approve all ${String(props.questions.length)} routine`
+                    : 'Approve all routine'
+                }
+                disabled={props.isDisabled || approve.isPending || props.questions.length < 2}
+                onClick={() => {
+                  approve.mutate(props.questions);
+                }}
+              />
+            ) : null}
+          </div>
         </div>
       ) : null}
       <PressWait press={press} />

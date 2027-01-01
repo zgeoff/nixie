@@ -1,7 +1,8 @@
 import { Link, useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { use, useEffect, useState } from 'react';
+import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css, cva } from '../../styled-system/css';
+import { Pressable } from '../design/pressable/pressable.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
@@ -38,11 +39,12 @@ const popup = cva({
     borderRadius: 'bar',
     borderWidth: 'block',
     boxShadow: 'lg',
-    insetInlineEnd: '4',
+    insetInlineEnd: { base: '2', md: '4' },
     maxWidth: '620px',
     overflowY: 'auto',
     overscrollBehavior: 'contain',
-    width: 'calc(100% - token(spacing.8))',
+    width: { base: 'calc(100% - token(spacing.4))', md: 'calc(100% - token(spacing.8))' },
+    scrollPaddingTop: '16',
   },
   variants: {
     isOwnPage: {
@@ -66,13 +68,16 @@ const popup = cva({
 });
 
 const bar = css({
+  position: 'sticky',
+  top: '0',
+  zIndex: '1',
+  backgroundColor: 'bg.waiting',
   alignItems: 'center',
   display: 'flex',
-  gap: '3',
+  gap: '2',
   justifyContent: 'space-between',
-  padding: '2',
-  paddingInlineStart: '4',
-  '& > a': { _touch: { paddingBlock: '2.5' } },
+  padding: '2.5',
+  '& > a': { minWidth: '0' },
 });
 
 // Turns off every button of a card at once, the undo of one that ended too.
@@ -112,6 +117,13 @@ export function QuestionPopup(props: QuestionPopupProps): ReactNode {
   const shownID = front?.question.id ?? null;
   const nixie = useNixieClient();
   const [isPressable, setPressable] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    if (panel.current !== null) {
+      panel.current.scrollTop = 0;
+    }
+  }, [shownID]);
 
   if (cards.some((card) => !poppedIDs.has(card.question.id))) {
     setPoppedIDs(new Set([...poppedIDs, ...cards.map((card) => card.question.id)]));
@@ -142,21 +154,20 @@ export function QuestionPopup(props: QuestionPopupProps): ReactNode {
 
   return (
     <div className={anchor({ isFullWindow: props.isFullWindow === true })}>
-      <aside aria-label="Approval" className={popup({ isOwnPage })}>
+      <aside ref={panel} aria-label="Approval" className={popup({ isOwnPage })}>
         <div className={bar}>
-          <Link className={pageStyles.link} to="/approvals">
+          <Link className={pageStyles.sectionLink} to="/approvals">
             {othersCount === 0 ? 'Approvals' : `Approvals (${String(othersCount)} more)`}
           </Link>
-          <button
-            className={pageStyles.button}
+          <Pressable
+            size="small"
+            kind="plain"
+            label="Dismiss"
             disabled={!isPressable}
             onClick={() => {
               dismissed.dismiss(front.question.id);
             }}
-            type="button"
-          >
-            Dismiss
-          </button>
+          />
         </div>
         {cards.map((card) => (
           <fieldset

@@ -26,6 +26,50 @@ function setupTest() {
   };
 }
 
+test('it stops taking changes to a list once its group approval starts', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: null,
+    input: { kind: 'present', value: { beds: ['squash', 'corn'] } },
+  });
+
+  const question = buildMockQuestion({
+    choices: [{ choice: 'approve', label: 'Water', takesEdits: true }],
+    description: {
+      kind: 'drawn',
+      value: {
+        sentence: 'Water two beds',
+        fields: [{ label: 'Beds', value: 'Squash\nCorn', edit: { kind: 'list', path: ['beds'] } }],
+      },
+      version: 'version-1',
+    },
+  });
+
+  const rendered = render(
+    <QuestionCard areNamesSettled onSettled={() => {}} outcome={null} question={question} />,
+    { nixie: ctx.nixie },
+  );
+
+  const corn = await rendered.findByRole('checkbox', { name: 'Corn' });
+
+  await waitFor(() => {
+    expect(corn).toBeEnabled();
+  });
+
+  rendered.rerender(
+    <QuestionCard
+      areNamesSettled
+      isBeingAnswered
+      onSettled={() => {}}
+      outcome={null}
+      question={question}
+    />,
+  );
+
+  expect(corn).toBeDisabled();
+});
+
 test('it approves only the items that stay ticked, in their own order', async () => {
   const ctx = setupTest();
 

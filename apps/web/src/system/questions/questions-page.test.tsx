@@ -83,6 +83,37 @@ test('it says when what waits did not load, and loads it on a press', async () =
   });
 });
 
+test('it counts only requests that need an answer now and shows their deadlines before you open them', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      actorID: 'actor-you',
+      expiry: { atMs: 1_800_000_000_000, source: 'operation' },
+    }),
+    buildMockQuestion({ id: 'question-2', laterUntilMs: 3_600_000 }),
+  ]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, {
+    nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer },
+  });
+
+  const waiting = await rendered.findByText('1 waiting');
+
+  const card = within(rendered.getByRole('group', { name: 'Always asks' }));
+
+  expect({
+    count: waiting.textContent,
+    deadline: card.getByText(/You asked for this/iu).querySelector('time')?.dateTime,
+    folded: card.getByRole('button', { expanded: false }).textContent,
+  }).toStrictEqual({
+    count: '1 waiting',
+    deadline: new Date(1_800_000_000_000).toISOString(),
+    folded: 'Water the tomato bed',
+  });
+});
+
 test('it puts a card you answered after the one that waits', async () => {
   const ctx = setupTest();
 
@@ -1039,6 +1070,75 @@ test('it approves every routine question with one press, each by its own answer,
   });
 });
 
+test('it leaves a routine card out of a group approval while you choose when to answer', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: 'asks', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      id: 'question-1',
+      reason,
+      choices: [
+        { choice: 'approve', label: 'Water' },
+        { choice: 'later', label: 'Later' },
+      ],
+    }),
+    buildMockQuestion({ id: 'question-2', reason }),
+    buildMockQuestion({ id: 'question-3', reason }),
+  ]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
+
+  await ctx.openCards(rendered);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Note (optional)' }), 'After lunch');
+  await ctx.user.click(rendered.getByRole('button', { name: /^Approve all/u }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toStrictEqual([
+      { questionID: 'question-2', choice: 'approve', seenDescriptionVersion: 'version-1' },
+      { questionID: 'question-3', choice: 'approve', seenDescriptionVersion: 'version-1' },
+    ]);
+  });
+});
+
+test('it keeps the group controls in place when only one routine request remains eligible', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: 'asks', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', reason }),
+    buildMockQuestion({ id: 'question-2', reason }),
+  ]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
+
+  await ctx.openCards(rendered);
+
+  const controls = await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+
+  const [reject] = rendered.getAllByRole('button', { name: 'Reject' });
+
+  invariant(reject !== undefined, 'the first card has a reject button');
+
+  await ctx.user.click(reject);
+
+  expect({
+    shown: controls.isConnected,
+    disabled: controls.hasAttribute('disabled'),
+  }).toStrictEqual({ shown: true, disabled: true });
+});
+
 test('it leaves a routine card out of the press while you edit it', async () => {
   const ctx = setupTest();
 
@@ -1131,6 +1231,36 @@ test('it lists a card you put off among those that wait once its time has passed
   });
 
   await ctx.openCards(rendered);
+});
+
+test('it counts a returning question as waiting while you write a note in its original group', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion({ laterUntilMs: 90_000 })]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, {
+    nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer },
+  });
+
+  const group = await rendered.findByText('Put off (1)');
+
+  await ctx.user.click(group);
+  await ctx.openCards(rendered);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+  await ctx.user.type(rendered.getByLabelText('Note (optional)'), 'The soil is wet.');
+
+  act(() => {
+    timer.advance(90_000);
+  });
+
+  expect({
+    count: rendered.getByText('1 waiting').textContent,
+    note: rendered.getByLabelText('Note (optional)'),
+  }).toStrictEqual({
+    count: '1 waiting',
+    note: expect.objectContaining({ value: 'The soil is wet.' }),
+  });
 });
 
 test('it drops the time you put a card off to from an open page the moment the card returns', async () => {
@@ -1507,6 +1637,44 @@ test('it approves a routine card that comes while the page is open with the othe
     { questionID: 'question-2', choice: 'approve', seenDescriptionVersion: 'version-1' },
     { questionID: 'question-3', choice: 'approve', seenDescriptionVersion: 'version-1' },
   ]);
+});
+
+test('it locks the selected checkboxes until the group finishes', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: '', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', reason }),
+    buildMockQuestion({ id: 'question-2', reason }),
+  ]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
+
+  const ticks = await rendered.findAllByRole('checkbox');
+
+  invariant(ticks[0] !== undefined && ticks[1] !== undefined, 'each routine card has a checkbox');
+
+  await ctx.user.click(ticks[0]);
+  await ctx.user.click(ticks[1]);
+
+  const gate = ctx.stub.hold('kernel.answer');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected' }));
+
+  const locked = ticks.map((tick) => tick.hasAttribute('disabled'));
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(rendered.getAllByRole('status')).toHaveLength(2);
+  });
+
+  expect(locked).toStrictEqual([true, true]);
 });
 
 test('it sends an answer for exactly the routine cards that stood there, when one comes between the press and the request', async () => {

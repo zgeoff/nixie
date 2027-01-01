@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { Disclosure } from '../design/disclosure/disclosure.tsx';
+import { Pressable } from '../design/pressable/pressable.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { pageStyles } from '../shell/page-styles.ts';
@@ -18,14 +19,13 @@ import type { Question } from './types.ts';
 import type { PageCard } from './use-question-cards.ts';
 import { useQuestionCards } from './use-question-cards.ts';
 
-// The heading's row keeps room for the buttons, which come and go, so no card moves under your finger.
-const top = css({
-  alignItems: 'center',
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '2',
-  justifyContent: 'space-between',
-  minHeight: '9',
+const count = css({
+  backgroundColor: 'bright.pink',
+  color: 'text.onBright',
+  textStyle: 'chip',
+  borderRadius: 'chip',
+  paddingBlock: '1',
+  paddingInline: '2.5',
 });
 
 const parted = css({ display: 'flex', flexDirection: 'column', gap: '3' });
@@ -48,6 +48,10 @@ export function QuestionsPage(): ReactNode {
 
   const pickPart = (part: CardPart): readonly PageCard[] =>
     cards.filter((card) => card.part === part);
+
+  const waitingCount = cards.filter(
+    (card) => card.outcome === null && !isPutOff(card.question, page.nowMs),
+  ).length;
 
   const routineCards = pickPart('routine');
   const waitingRoutineCount = routineCards.filter((card) => card.outcome === null).length;
@@ -72,15 +76,17 @@ export function QuestionsPage(): ReactNode {
     const isOpen = (isEnded ? openEndedIDs : openIDs).has(id);
 
     const selection = {
-      isSelected: selectedIDs.has(id),
-      isDisabled: !routineIDs.has(id),
+      isSelected: selectedIDs.has(id) && routineIDs.has(id),
+      isDisabled: answeringIDs.has(id) || !routineIDs.has(id),
       onSelect: (isSelected: boolean) => {
         setSelectedIDs((current) => toggle(current, id, isSelected));
       },
     };
 
     const isSelectable =
-      card.part === 'routine' && card.outcome === null && waitingRoutineCount > 1;
+      card.part === 'routine' &&
+      card.outcome === null &&
+      (waitingRoutineCount > 1 || selectedIDs.has(id));
 
     const fold = {
       isOpen,
@@ -116,8 +122,32 @@ export function QuestionsPage(): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <div className={top}>
+      <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Approvals</h1>
+        {waitingCount === 0 ? null : (
+          <span className={count} aria-live="polite">
+            {waitingCount} waiting
+          </span>
+        )}
+      </div>
+      {!page.isRead && page.error === null ? (
+        <p className={pageStyles.muted} aria-live="polite">
+          Loading what waits for you…
+        </p>
+      ) : null}
+      {page.error === null ? null : (
+        <p role="alert">
+          What waits for you did not load. {describeRequestError(page.error)}{' '}
+          <Pressable kind="plain" size="small" label="Load it again" onClick={page.readAgain} />
+        </p>
+      )}
+      {page.isRead && page.error === null && cards.length === 0 ? (
+        <p className={pageStyles.muted}>Nothing waits for your approval.</p>
+      ) : null}
+      <CardsPart cards={pickPart('tap')} renderCard={renderCard} title="Waiting for a tap" />
+      <CardsPart cards={pickPart('unknown')} renderCard={renderCard} title="Did it happen?" />
+      <CardsPart cards={pickPart('always')} renderCard={renderCard} title="Always asks" />
+      <RoutineGroups cards={routineCards} renderCard={renderCard}>
         <ApproveRoutine
           isDisabled={isCatchingUp || cards.some((card) => !card.areNamesSettled)}
           onAnswering={(questions) => {
@@ -135,27 +165,10 @@ export function QuestionsPage(): ReactNode {
             setIdle((current) => [...current, answer]);
           }}
           questions={routine}
+          waitingCount={waitingRoutineCount}
           selectedIDs={selectedIDs}
         />
-      </div>
-      {!page.isRead && page.error === null ? (
-        <p className={pageStyles.muted}>Loading what waits for you…</p>
-      ) : null}
-      {page.error === null ? null : (
-        <p role="alert">
-          What waits for you did not load. {describeRequestError(page.error)}{' '}
-          <button className={pageStyles.button} onClick={page.readAgain} type="button">
-            Load it again
-          </button>
-        </p>
-      )}
-      {page.isRead && page.error === null && cards.length === 0 ? (
-        <p className={pageStyles.muted}>Nothing waits for your approval.</p>
-      ) : null}
-      <CardsPart cards={pickPart('tap')} renderCard={renderCard} title="Waiting for a tap" />
-      <CardsPart cards={pickPart('unknown')} renderCard={renderCard} title="Did it happen?" />
-      <CardsPart cards={pickPart('always')} renderCard={renderCard} title="Always asks" />
-      <RoutineGroups cards={routineCards} renderCard={renderCard} />
+      </RoutineGroups>
       {later.length === 0 ? null : (
         <Disclosure label={`Put off (${String(laterCount)})`} aria-label="Put off">
           <div className={parted}>{later.map((card) => renderCard(card))}</div>

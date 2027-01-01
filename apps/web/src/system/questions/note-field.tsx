@@ -6,7 +6,21 @@ export interface NoteFieldProps {
   readonly onNote: (note: string) => void;
 }
 
-const box = css({ display: 'flex', flexBasis: '100%', flexDirection: 'column', gap: '1' });
+const box = css({
+  display: 'flex',
+  flexBasis: 'full',
+  minWidth: '0',
+  flexDirection: 'column',
+  textStyle: 'menuGroup',
+  gap: '1.5',
+  '& > textarea': {
+    width: 'full',
+    minHeight: '20',
+    fontWeight: 'normal',
+    fontFamily: 'words',
+    resize: 'vertical',
+  },
+});
 
 // What you say with a reject or a later.
 export function NoteField(props: NoteFieldProps): ReactNode {

@@ -979,13 +979,21 @@ test('it brings why an approval was refused into view, on a card taller than a p
   const shown: unknown = await page.view.evaluate(`(() => {
     const notice = document.querySelector('[aria-label="What changed"]').getBoundingClientRect();
     const card = document.querySelector('main section').getBoundingClientRect();
+    const field = document.querySelector('main section dl dt');
     return {
+      isValueBelowLabel: field.nextElementSibling.getBoundingClientRect().top >= field.getBoundingClientRect().bottom,
+      fits: document.documentElement.scrollWidth <= innerWidth,
       isCardTallerThanScreen: card.height > innerHeight,
       isNoticeInView: notice.top >= 0 && notice.bottom <= innerHeight,
     };
   })()`);
 
-  expect(shown).toStrictEqual({ isCardTallerThanScreen: true, isNoticeInView: true });
+  expect(shown).toStrictEqual({
+    isValueBelowLabel: true,
+    fits: true,
+    isCardTallerThanScreen: true,
+    isNoticeInView: true,
+  });
 });
 
 test('it scrolls a show that is longer than a phone to its last line, below the bar', async () => {
@@ -1400,77 +1408,87 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   expect(told).toInclude('Water the ferns');
 });
 
-test('it keeps the second question in place when the first is refused as stale and still waits', async () => {
-  const ctx = await setupTest();
+test.each([390, 1280])(
+  'it keeps the second question in place when the first is refused as stale and still waits at %ipx',
+  async (width) => {
+    const ctx = await setupTest();
 
-  const model = await ctx.writeModel([
-    () => ({
-      blocks: ['Tomatoes', 'Beans'].map((title) => ({
-        type: 'tool_use',
-        id: `toolu_${title}`,
-        name: 'notebook_write',
-        input: { title, body: 'Water at dusk.' },
-      })),
-      stopReason: 'tool_use',
-    }),
-    () => ({ blocks: [{ type: 'text', text: 'Two notes wait.' }], stopReason: 'end_turn' }),
-  ]);
+    const model = await ctx.writeModel([
+      () => ({
+        blocks: ['Tomatoes', 'Beans'].map((title) => ({
+          type: 'tool_use',
+          id: `toolu_${title}`,
+          name: 'notebook_write',
+          input: { title, body: 'Water at dusk.' },
+        })),
+        stopReason: 'tool_use',
+      }),
+      () => ({ blocks: [{ type: 'text', text: 'Two notes wait.' }], stopReason: 'end_turn' }),
+    ]);
 
-  const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
-  const enrolled = await served.enrol('Laptop');
+    const served = await ctx.start(model);
+    const page = await openBrowserPage(served.url, served.issueCode);
+    const enrolled = await served.enrol('Laptop');
 
-  const laptop = served.client(enrolled.token);
+    const laptop = served.client(enrolled.token);
 
-  await laptop.act('rules.change', {
-    kind: 'write',
-    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
-  });
+    await laptop.act('rules.change', {
+      kind: 'write',
+      body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+    });
 
-  await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
+    await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
 
-  await waitFor(async () => {
-    const open = await laptop.act('kernel.questions', { state: 'open' });
+    await waitFor(async () => {
+      const open = await laptop.act('kernel.questions', { state: 'open' });
 
-    invariant(open.kind === 'done' && open.value.length === 2, 'both questions do not wait yet');
-  });
+      invariant(open.kind === 'done' && open.value.length === 2, 'both questions do not wait yet');
+    });
 
-  await page.signIn();
-  await page.view.navigate(`${served.url}/approvals`);
-  await page.openCards();
+    await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 860,
+      mobile: false,
+      deviceScaleFactor: 1,
+    });
 
-  await waitFor(async () => {
-    const readyCount: unknown = await page.view.evaluate(
-      'document.querySelectorAll(\'section[aria-label^="Question "] button[name=approve]:enabled\').length',
+    await page.signIn();
+    await page.view.navigate(`${served.url}/approvals`);
+    await page.openCards();
+
+    await waitFor(async () => {
+      const readyCount: unknown = await page.view.evaluate(
+        'document.querySelectorAll(\'section[aria-label^="Question "] button[name=approve]:enabled\').length',
+      );
+
+      invariant(readyCount === 2, 'the two cards do not take an answer yet');
+    });
+
+    await page.replaceReplies('kernel.answer', {
+      kind: 'stale',
+      current: { sentence: 'Write a note', fields: [] },
+    });
+
+    const readTop = (): Promise<unknown> =>
+      page.view.evaluate(
+        "document.querySelectorAll('section[aria-label^=\"Question \"]')[1].querySelector('button[name=approve]').getBoundingClientRect().top",
+      );
+
+    const before = await readTop();
+
+    await page.view.evaluate(
+      "document.querySelectorAll('section[aria-label^=\"Question \"]')[0].querySelector('button[name=approve]').click()",
     );
 
-    invariant(readyCount === 2, 'the two cards do not take an answer yet');
-  });
+    await page.waitForText('This changed after you opened it.');
+    await page.waitForPaint();
 
-  await page.replaceReplies('kernel.answer', {
-    kind: 'stale',
-    current: { sentence: 'Write a note', fields: [] },
-  });
+    const after = await readTop();
 
-  const readTop = (): Promise<unknown> =>
-    page.view.evaluate(
-      "document.querySelectorAll('section[aria-label^=\"Question \"]')[1].querySelector('button[name=approve]').getBoundingClientRect().top",
-    );
-
-  const before = await readTop();
-
-  await page.view.evaluate(
-    "document.querySelectorAll('section[aria-label^=\"Question \"]')[0].querySelector('button[name=approve]').click()",
-  );
-
-  await page.waitForText('This changed after you opened it.');
-  await page.waitForPaint();
-
-  const after = await readTop();
-
-  expect(before).toBeNumber();
-  expect(after).toBe(before);
-});
+    expect(before).toBeNumber();
+    expect(after).toBe(before);
+  },
+);
 
 test('it forgets the selected file and keeps the message that delivered it', async () => {
   const ctx = await setupTest();
