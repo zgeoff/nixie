@@ -8,6 +8,11 @@ import type { ActionID, LogFields } from '../types.ts';
 import { createFailureRecorder } from './create-failure-recorder.ts';
 
 async function setupTest() {
+  // The recorder waits on the host's clock. Stop it before the host disposes that clock.
+  const cleanup = new AsyncDisposableStack();
+
+  onTestFinished(cleanup.disposeAsync.bind(cleanup));
+
   const testHost = await startTestHost({ features: [] });
 
   const context = testKernelContexts.get(testHost);
@@ -27,7 +32,7 @@ async function setupTest() {
     },
   });
 
-  onTestFinished(() => recorder.stop());
+  cleanup.defer(recorder.stop);
 
   return {
     clock: testHost.clock,
