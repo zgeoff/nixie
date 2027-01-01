@@ -26,7 +26,6 @@ import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
 import { runCutToolUse } from './run-cut-tool-use.ts';
 import { runFreshUnread } from './run-fresh-unread.ts';
-import { runHeartbeat } from './run-heartbeat.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runOpening } from './run-opening.ts';
 import { runRenewal } from './run-renewal.ts';
@@ -484,7 +483,9 @@ async function endForRecheck(
 function runStep(run: StepRun, step: Step): Promise<Moved> {
   return match(step)
     .returnType<Promise<Moved>>()
-    .with({ kind: 'idle' }, () => runIdle(run))
+    .with({ kind: 'idle' }, () =>
+      run.thread.step.isInterrupted() ? Promise.resolve<Moved>('wait') : runUnreadTurn(run),
+    )
     .with({ kind: 'wait' }, () => Promise.resolve<Moved>('wait'))
     .with({ kind: 'close-request' }, async (close) => {
       await run.ctx.write(async (tx) => {
@@ -544,18 +545,6 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
       return 'continue';
     })
     .exhaustive();
-}
-
-// With no turn open, a thread that has idled past its heartbeat wait gets a wake first, and the next
-// step reads the records again and opens the woken turn.
-async function runIdle(run: StepRun): Promise<Moved> {
-  if (run.thread.step.isInterrupted()) {
-    return 'wait';
-  }
-
-  const isWoken = await runHeartbeat(run);
-
-  return isWoken ? 'continue' : runUnreadTurn(run);
 }
 
 async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null): Promise<Moved> {

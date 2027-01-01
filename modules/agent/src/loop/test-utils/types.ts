@@ -113,6 +113,9 @@ export interface GardenHooks {
   looking?: (signal: AbortSignal) => Promise<void>;
   digging?: (signal: AbortSignal) => Promise<void>;
 
+  // As the prompt is read, before the turn that takes it is written.
+  prompting?: () => void;
+
   // As the model of an open turn is read.
   choosing?: () => Promise<void>;
   replied?: () => Promise<void>;

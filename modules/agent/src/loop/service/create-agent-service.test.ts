@@ -1358,7 +1358,7 @@ test('it interrupts the turn of a message that an interrupted step read and did 
   });
 });
 
-test('it opens the turn of a heartbeat that was queued as the user interrupted', async () => {
+test('it interrupts the turn of a heartbeat that opened as the user interrupted', async () => {
   const read = Promise.withResolvers<void>();
   const beat = { readsWhenDue: 0, isDue: false };
 
@@ -1366,7 +1366,7 @@ test('it opens the turn of a heartbeat that was queued as the user interrupted',
     readHeartbeatMs: () => {
       beat.readsWhenDue += beat.isDue ? 1 : 0;
 
-      // The second read is the one inside the wake's transaction.
+      // The second read is the one inside the transaction that opens the woken turn.
       if (beat.readsWhenDue === 2) {
         read.resolve();
       }
@@ -1384,13 +1384,15 @@ test('it opens the turn of a heartbeat that was queued as the user interrupted',
 
   ctx.clock.advance(1000);
 
-  // The wake is still in its transaction, so the interrupt commits just after it.
+  // The turn is still in its transaction, so the interrupt commits just after it.
   await read.promise;
 
   await ctx.interrupt();
   await ctx.settle();
 
-  expect(ctx.readWords(1).at(-1)).toContain('\n1 second has passed.');
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['said: Hello.', 'turn finished', 'turn interrupted']);
 });
 
 test('it wakes a thread that sat idle since the user interrupted its turn', async () => {

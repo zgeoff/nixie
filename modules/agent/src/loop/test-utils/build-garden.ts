@@ -61,8 +61,10 @@ export function buildGarden(parts: GardenParts) {
               ...(readOtherAgents === undefined ? {} : { otherAgents: readOtherAgents() }),
             }),
         }),
-    readPrompt: () =>
-      Promise.resolve({
+    readPrompt: () => {
+      hooks.prompting?.();
+
+      return Promise.resolve({
         system: renderSystem(),
         persona: hooks.persona ?? facts.persona,
         ...(promptVersion === undefined
@@ -72,7 +74,8 @@ export function buildGarden(parts: GardenParts) {
                 { prompt: 'instructions', itemID: 'bed-guidance', version: promptVersion },
               ],
             }),
-      }),
+      });
+    },
     ...(options.readHeartbeatMs === undefined ? {} : { readHeartbeatMs: options.readHeartbeatMs }),
     ...(renderCompaction === undefined
       ? {}

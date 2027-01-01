@@ -1188,6 +1188,83 @@ test('it keeps a summary made in a woken turn that ends silently, and sends the 
   });
 });
 
+test.each([
+  { change: 'turned off', minutesMs: null },
+  { change: 'made longer', minutesMs: 5000 },
+])('it opens no turn for a heartbeat $change as its beat starts', async (row) => {
+  const beat: { waitMs: number | null } = { waitMs: 1000 };
+
+  const ctx = await setupTest({
+    readHeartbeatMs: () => Promise.resolve(beat.waitMs),
+  });
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  // The prompt is read once the beat is due, and before its turn is written.
+  ctx.hooks.prompting = () => {
+    beat.waitMs = row.minutesMs;
+  };
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({ count: ctx.requests.length, log: await ctx.readLog() }).toStrictEqual({
+    count: 1,
+    log: ['said: Hello.', 'turn finished'],
+  });
+});
+
+test('it wakes a thread at the longer wait, for a heartbeat made longer as its beat starts', async () => {
+  const beat = { waitMs: 1000 };
+
+  const ctx = await setupTest({
+    readHeartbeatMs: () => Promise.resolve(beat.waitMs),
+  });
+
+  ctx.script({ text: 'Hello.' }, { toolUses: [{ name: 'turn_end_silently', input: {} }] });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.hooks.prompting = () => {
+    beat.waitMs = 5000;
+  };
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  ctx.clock.advance(4000);
+
+  await ctx.settle();
+
+  expect({ count: ctx.requests.length, woke: ctx.requests[1]?.messages.at(-1) }).toStrictEqual({
+    count: 2,
+    woke: { role: 'user', text: expect.stringContaining('\n5 seconds have passed.') },
+  });
+});
+
+test('it answers a thread whose heartbeat wait ends past the last time there is', async () => {
+  const ctx = await setupTest({
+    readHeartbeatMs: () => Promise.resolve(Number.MAX_SAFE_INTEGER * 60_000),
+  });
+
+  ctx.script({ text: 'Hello.' }, { text: 'Yes, tea.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Tea later?');
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['said: Hello.', 'turn finished', 'said: Yes, tea.', 'turn finished']);
+});
+
 test('it counts the heartbeat wait again from the end of a later turn', async () => {
   const ctx = await setupTest({
     readHeartbeatMs: () => Promise.resolve(900_000),
