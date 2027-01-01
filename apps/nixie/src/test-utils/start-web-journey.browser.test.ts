@@ -329,6 +329,47 @@ test('it goes idle when a send receipt arrives after two devices have each start
   });
 });
 
+test('it focuses the new file path and fits both skill files on a phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.navigate(`${origin}/skills`);
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.clickButton('Add a skill');
+  await ctx.writeField('textarea[aria-label="Text of SKILL.md"]', 'Sort the shopping list.');
+  await ctx.clickButton('Add a file');
+  await ctx.waitForSelector('section[aria-label="Add a skill"] input:focus');
+  await ctx.waitForPaint();
+
+  const added: unknown = await ctx.view.evaluate(`(() => {
+    const path = document.activeElement;
+    return {
+      field: path.labels[0].textContent.trim(),
+      visible: path.getBoundingClientRect().bottom <= innerHeight,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    };
+  })()`);
+
+  await ctx.updateLabelled('File', '0');
+  await ctx.waitForSelector('textarea[aria-label="Text of SKILL.md"]');
+
+  const words = await ctx.view.evaluate<string>(
+    'document.querySelector(\'textarea[aria-label="Text of SKILL.md"]\').value',
+  );
+
+  expect({ added, words }).toStrictEqual({
+    added: { field: 'Path of file 2', visible: true, fits: true },
+    words: 'Sort the shopping list.',
+  });
+});
+
 test('it adds and removes an agent in an ordinary thread and refreshes another tab when they rejoin', async () => {
   const ctx = await setupTest({
     conversation: [

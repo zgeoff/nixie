@@ -11,7 +11,19 @@ export interface FileChangesProps {
 }
 
 const files = css({ display: 'flex', flexDirection: 'column', gap: '2' });
-const fileText = css({ color: 'text', fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });
+
+const fileText = css({
+  backgroundColor: 'bg.slip',
+  borderRadius: 'panelField',
+  padding: '3',
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  lineHeight: '1.6',
+  maxHeight: '45dvh',
+  overflowY: 'auto',
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+});
 
 // The changed words of each file that differs.
 export function FileChanges(props: FileChangesProps): ReactNode {
@@ -23,7 +35,7 @@ export function FileChanges(props: FileChangesProps): ReactNode {
     <ul aria-label={props.label} className={files}>
       {changes.map((change) => (
         <li aria-label={change.path} key={change.path}>
-          <p>{change.path}</p>
+          <strong>{change.path}</strong>
           <p className={fileText}>
             <WordDiff after={change.after} before={change.before} />
           </p>

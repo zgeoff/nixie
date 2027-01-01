@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { css } from '../../styled-system/css';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -22,8 +24,14 @@ export function SkillHistory(props: SkillHistoryProps): ReactNode {
   const actors = useActors();
 
   return (
-    <section aria-label="History">
+    <section
+      aria-label="History"
+      className={css({ paddingTop: '4', borderTopWidth: '1px', borderColor: 'border.hairline' })}
+    >
       <h2 className={pageStyles.subheading}>History</h2>
+      {props.skill.history.length === 0 ? (
+        <p className={pageStyles.muted}>No changes yet.</p>
+      ) : null}
       <ol className={pageStyles.list}>
         {props.skill.history.map((change) => (
           <HistoryEntry
@@ -57,23 +65,28 @@ function HistoryEntry(props: HistoryEntryProps): ReactNode {
 
   return (
     <li aria-label={what} className={pageStyles.row}>
-      <span className={pageStyles.muted}>
-        {what} by {props.who} · <ShownTime atMs={change.atMs} />
-      </span>
-      {hasFiles ? (
-        <div className={pageStyles.actions}>
-          <button
-            aria-expanded={isOpen}
-            className={pageStyles.button}
-            onClick={() => {
-              setOpen(!isOpen);
-            }}
-            type="button"
-          >
-            {isOpen ? 'Hide' : 'View'}
-          </button>
+      <div className={pageStyles.rowHeader}>
+        <div className={css({ display: 'grid', gap: '1', flex: '1 1 10rem' })}>
+          <strong>{what}</strong>
+          <span className={pageStyles.muted}>
+            {props.who} · <ShownTime atMs={change.atMs} />
+          </span>
         </div>
-      ) : null}
+        {hasFiles ? (
+          <div className={pageStyles.actions}>
+            <Pressable
+              aria-expanded={isOpen}
+              kind="plain"
+              size="small"
+              label={isOpen ? 'Hide' : 'View'}
+              onClick={() => {
+                setOpen(!isOpen);
+              }}
+              type="button"
+            />
+          </div>
+        ) : null}
+      </div>
       {isOpen ? <VersionView skillID={props.skillID} version={change.version} /> : null}
     </li>
   );
@@ -103,12 +116,24 @@ function VersionView(props: VersionViewProps): ReactNode {
     return <p role="alert">This version is gone, so it can't be shown.</p>;
   }
 
-  if (opened.data === undefined) {
-    return opened.isError ? (
-      <p role="alert">The version did not load. {describeRequestError(opened.error)}</p>
-    ) : (
-      <p className={pageStyles.muted}>Loading the version…</p>
+  if (opened.isError) {
+    return (
+      <p role="alert">
+        The version did not load. {describeRequestError(opened.error)}{' '}
+        <Pressable
+          size="small"
+          kind="plain"
+          label="Try again"
+          onClick={() => {
+            void opened.refetch();
+          }}
+        />
+      </p>
     );
+  }
+
+  if (opened.data === undefined) {
+    return <p className={pageStyles.muted}>Loading the version…</p>;
   }
 
   const skill = opened.data;
@@ -116,8 +141,14 @@ function VersionView(props: VersionViewProps): ReactNode {
 
   return (
     <div className={pageStyles.stack}>
-      {before === undefined ? (
-        <MissingVersion error={previous.error} isGone={previous.data === null} />
+      {before === undefined || (!isFirst && previous.isError) ? (
+        <MissingVersion
+          error={previous.error}
+          isGone={previous.data === null}
+          retry={() => {
+            void previous.refetch();
+          }}
+        />
       ) : (
         <FileChanges after={skill.contents} before={before} label="Changed words" />
       )}
@@ -131,6 +162,7 @@ function VersionView(props: VersionViewProps): ReactNode {
 interface MissingVersionProps {
   // whether nixie no longer has the version before
   readonly isGone: boolean;
+  readonly retry: () => void;
 
   // why the version before did not load, or null while it loads
   readonly error: unknown;
@@ -144,6 +176,9 @@ function MissingVersion(props: MissingVersionProps): ReactNode {
   return props.error === null ? (
     <p className={pageStyles.muted}>Loading the version before…</p>
   ) : (
-    <p role="alert">The version before did not load. {describeRequestError(props.error)}</p>
+    <p role="alert">
+      The version before did not load. {describeRequestError(props.error)}{' '}
+      <Pressable label="Try again" kind="plain" size="small" onClick={props.retry} />
+    </p>
   );
 }

@@ -41,6 +41,7 @@ test('it saves every file with one write, against the version you opened', async
   const box = await rendered.findByRole('textbox', { name: 'Text of SKILL.md' });
 
   await ctx.user.type(box, ' Twice.');
+  await ctx.user.selectOptions(rendered.getByRole('combobox', { name: 'File' }), 'beaches.md');
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Text of beaches.md' }), ' South.');
 
   ctx.stub.updateValue(
@@ -508,4 +509,144 @@ test('it opens a skill that comes with nixie by its name, to read and not to edi
     buttons: rendered.queryAllByRole('button').length,
     switches: rendered.getAllByRole('switch').length,
   }).toStrictEqual({ asked: { name: 'screens:widgets' }, boxes: 0, buttons: 0, switches: 1 });
+});
+
+test('it focuses the new path when you add a file', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, { nixie: ctx.stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add a file' });
+
+  await ctx.user.click(add);
+
+  expect(rendered.getByLabelText('Path of file 2')).toHaveFocus();
+});
+
+test('it previews changed words before you save', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, { nixie: ctx.stub.nixie });
+
+  const box = await rendered.findByRole('textbox', { name: 'Text of SKILL.md' });
+
+  await ctx.user.type(box, ' Twice.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Review changes' }));
+
+  const changes = rendered.getByRole('list', { name: 'Unsaved changes' });
+
+  expect(changes.querySelector('ins')).toHaveTextContent('Twice.');
+  expect(ctx.stub.calls.filter((call) => call.operation === 'skills.write')).toStrictEqual([]);
+});
+
+test('it keeps the edited file when you cancel leaving it out', async () => {
+  const ctx = setupTest({
+    contents: [
+      { path: 'SKILL.md', text: 'Check the wind.' },
+      { path: 'flags.md', text: 'Use red.' },
+    ],
+  });
+
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, { nixie: ctx.stub.nixie });
+
+  const picker = await rendered.findByRole('combobox', { name: 'File' });
+
+  await ctx.user.selectOptions(picker, 'flags.md');
+  await ctx.user.type(rendered.getByLabelText('Text of flags.md'), ' Or blue.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Leave out flags.md' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Keep file' }));
+
+  expect(rendered.getByLabelText('Text of flags.md')).toHaveValue('Use red. Or blue.');
+  expect(ctx.stub.calls.filter((call) => call.operation === 'skills.write')).toStrictEqual([]);
+});
+
+test('it retries the skill after a failed read', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('skills.open', { kind: 'unreachable', operation: 'skills.open' });
+
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, { nixie: ctx.stub.nixie });
+
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.stub.updateValue('skills.open', buildMockOpenedSkill());
+
+  await ctx.user.click(retry);
+
+  const heading = await rendered.findByRole('heading', { name: 'kites' });
+
+  expect(heading).toBeVisible();
+  expect(rendered.queryByRole('alert')).toBeNull();
+});
+
+test('it keeps a draft through a failed save and failed refresh', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, { nixie: ctx.stub.nixie });
+
+  const box = await rendered.findByLabelText('Text of SKILL.md');
+
+  await ctx.user.type(box, ' Twice.');
+
+  ctx.stub.updateResult('skills.write', { kind: 'unreachable', operation: 'skills.write' });
+  ctx.stub.updateResult('skills.open', { kind: 'unreachable', operation: 'skills.open' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.stub.updateValue('skills.open', buildMockOpenedSkill());
+
+  await ctx.user.click(retry);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  expect(rendered.getByLabelText('Text of SKILL.md')).toHaveValue('Check the wind. Twice.');
+});
+
+test('it clears the draft when access is denied', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, { nixie: ctx.stub.nixie });
+
+  const box = await rendered.findByLabelText('Text of SKILL.md');
+
+  await ctx.user.type(box, ' Twice.');
+
+  ctx.stub.updateResult('skills.write', { kind: 'unreachable', operation: 'skills.write' });
+
+  ctx.stub.updateResult('skills.open', {
+    kind: 'denied',
+    actionID: 'action-1',
+    reason: { text: 'Read denied', credits: [] },
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByRole('button', { name: 'Try again' });
+
+  expect(rendered.queryByDisplayValue('Check the wind. Twice.')).toBeNull();
+});
+
+test('it keeps the added file selected after the server sorts its files', async () => {
+  const first = { path: 'SKILL.md', text: 'Check the wind.' };
+  const last = { path: 'z.md', text: 'West.' };
+  const ctx = setupTest({ contents: [first, last] });
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, { nixie: ctx.stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add a file' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByLabelText('Path of file 3'), 'a.md');
+  await ctx.user.type(rendered.getByLabelText('Text of a.md'), 'South.');
+
+  ctx.stub.updateValue(
+    'skills.open',
+    buildMockOpenedSkill({
+      version: 'aaaabbbbccccdddd',
+      contents: [first, { path: 'a.md', text: 'South.' }, last],
+    }),
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByText(/Saved as version/u);
+
+  expect(rendered.getByRole('combobox', { name: 'File' })).toHaveDisplayValue('a.md');
 });
