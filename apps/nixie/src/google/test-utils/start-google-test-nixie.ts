@@ -342,10 +342,10 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
     },
 
     // Gives nixie the key of the speech service, and starts a call from your browser.
-    startCall: async () => {
+    startCall: async (threadID: string = CONVERSATION_THREAD_ID) => {
       await actWithTap('calls.connect', { key: 'plum-plum-plum-plum' });
 
-      return startTestCall(nixie, sessionID);
+      return startTestCall(nixie, sessionID, { threadID });
     },
     markKnown: (place: string) => nixie.you.act('places.mark', { places: [{ place }] }),
 
