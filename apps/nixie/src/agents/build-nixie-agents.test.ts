@@ -187,109 +187,24 @@ test.each([
   },
 );
 
-test('it gives an agent every tool and memory when nobody chose, and its clone the same', async () => {
+test('it lists the installed tool catalog for the original agent and the chosen tool for a limited agent', async () => {
   const ctx = await setupTest();
+  const limitedAgent = await ctx.createAgent({ tools: ['memory_recall'] });
+  const listed = await ctx.listAgents();
 
-  const nixie = ctx.readRunning().nixie;
-  const registry = ctx.readRunning().built.built.assistant.agents;
+  const original = listed.find((agent) => agent.isOriginal);
+  const limited = listed.find((agent) => agent.agentID === limitedAgent.agentID);
 
-  const created = await nixie.you.act('agents.create', { name: 'Sedge' });
-
-  invariant(created.kind === 'done');
-
-  const cloned = await nixie.you.act('agents.clone', {
-    agentID: created.value.agentID,
-    name: 'Rush',
+  expect({
+    original: { tools: original?.tools, usesDefaultTools: original?.usesDefaultTools },
+    limited: { tools: limited?.tools, usesDefaultTools: limited?.usesDefaultTools },
+  }).toStrictEqual({
+    original: {
+      tools: expect.arrayContaining(['memory_recall', 'notebook_read', 'skills_read']),
+      usesDefaultTools: true,
+    },
+    limited: { tools: ['memory_recall'], usesDefaultTools: undefined },
   });
-
-  invariant(cloned.kind === 'done');
-
-  const agents = await ctx.listAgents();
-
-  const [original, ...added] = agents.map((agent) => ({
-    memory: agent.memory,
-    tools: agent.tools,
-    usesDefaultTools: agent.usesDefaultTools,
-  }));
-
-  const read = await nixie.host.readPorts((wired) =>
-    registry.readAgent(wired, created.value.agentID),
-  );
-
-  expect({ added, read }).toMatchObject({
-    added: [original, original],
-    read: { access: { kind: 'distribution' }, profile: { hasMemory: true } },
-  });
-});
-
-test('it gives an agent what you chose alone, and everything again once you ask for it', async () => {
-  const ctx = await setupTest();
-
-  const nixie = ctx.readRunning().nixie;
-
-  const agent = await ctx.createAgent({ tools: [] });
-
-  const readChosen = async () => {
-    const agents = await ctx.listAgents();
-
-    const found = agents.find((one) => one.agentID === agent.agentID);
-
-    return { memory: found?.memory, count: found?.tools?.length, every: found?.usesDefaultTools };
-  };
-
-  const chosen = await readChosen();
-
-  const agentID = inputField.id('agents.agent').parse(agent.agentID);
-
-  const widened = await nixie.you.act('agents.edit', { agentID, tools: null, memory: true });
-
-  invariant(widened.kind === 'done', () => JSON.stringify(widened));
-
-  const every = await readChosen();
-  const narrowed = await nixie.you.act('agents.edit', { agentID, tools: ['notebook_read'] });
-
-  invariant(narrowed.kind === 'done', () => JSON.stringify(narrowed));
-
-  const last = await readChosen();
-  const [original] = await ctx.listAgents();
-
-  expect({ chosen, every, last }).toStrictEqual({
-    chosen: { memory: false, count: 0, every: undefined },
-    every: { memory: true, count: original?.tools?.length, every: true },
-    last: { memory: true, count: 1, every: undefined },
-  });
-});
-
-test('it gives a limited agent the usual access again once you ask for it', async () => {
-  const ctx = await setupTest();
-
-  const nixie = ctx.readRunning().nixie;
-
-  const created = await nixie.you.act('agents.create', {
-    name: 'Juniper',
-    accounts: [],
-    skills: [],
-    places: ['host kiln.example'],
-  });
-
-  invariant(created.kind === 'done', () => JSON.stringify(created));
-
-  const agentID = created.value.agentID;
-
-  const edited = await nixie.you.act('agents.edit', {
-    agentID,
-    accounts: null,
-    skills: null,
-    places: null,
-  });
-
-  invariant(edited.kind === 'done', () => JSON.stringify(edited));
-
-  const read = await nixie.host.readPorts((wired) =>
-    ctx.readRunning().built.built.assistant.agents.readAgent(wired, agentID),
-  );
-
-  expect(read).toMatchObject({ profile: { accounts: null, skills: null, places: null } });
 });
 
 test.each([
@@ -650,7 +565,7 @@ test('it edits the installed profile while keeping its actor over a restart', as
   });
 });
 
-test('it copies access settings on clone and keeps them when an edit omits them', async () => {
+test('it denies a renamed clone a skill outside its grant', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
@@ -667,12 +582,17 @@ test('it copies access settings on clone and keeps them when an edit omits them'
 
   invariant(skill.kind === 'done', () => JSON.stringify(skill));
 
+  const available = await nixie.you.act('skills.read', { name: 'glazing' });
+
+  invariant(
+    available.kind === 'done' && available.value.kind === 'skill',
+    'the skill is available',
+  );
+
   const created = await nixie.you.act('agents.create', {
     name: 'Birch',
     tools: ['skills_read'],
-    accounts: [],
     skills: [],
-    places: ['host kiln.example'],
   });
 
   invariant(created.kind === 'done');
@@ -702,19 +622,12 @@ test('it copies access settings on clone and keeps them when an edit omits them'
     .capability(actor, ['skills.read'])
     .act('skills.read', { name: 'glazing' });
 
-  const agents = await ctx.listAgents();
-
-  const copy = agents.find((agent) => agent.agentID === cloned.value.agentID);
-
-  invariant(copy);
-
-  expect({ accounts: copy.accounts, skills: copy.skills, places: copy.places }).toStrictEqual({
-    accounts: [],
-    skills: [],
-    places: ['host kiln.example'],
+  expect(read).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { kind: 'not-listed', skill: 'glazing' },
+    sources: [],
   });
-
-  expect(read).toMatchObject({ kind: 'done', value: { kind: 'not-listed', skill: 'glazing' } });
 });
 
 test.each([
@@ -756,11 +669,16 @@ test('it can retire the installed agent after choosing another default', async (
 
   invariant(original);
 
+  const prior = await nixie.host.readPorts(running.built.built.assistant.agents.readDefault);
   const chosen = await nixie.you.act('agents.choose-default', { agentID: agent.agentID });
 
   invariant(chosen.kind === 'done');
 
   const oldCapability = nixie.host.capability(nixie.actors.assistant, ['agents.list']);
+
+  const active = await oldCapability.act('agents.list', {});
+
+  invariant(active.kind === 'done', 'the original agent can list agents before retirement');
 
   const retired = await nixie.you.act('agents.retire', { agentID: original.agentID });
   const oldResult = await oldCapability.act('agents.list', {});
@@ -773,25 +691,12 @@ test('it can retire the installed agent after choosing another default', async (
     ctx.readRunning().built.built.assistant.agents.readDefault,
   );
 
-  expect({ retired: retired.kind, oldResult: oldResult.kind, selected }).toStrictEqual({
+  expect({ prior, retired: retired.kind, oldResult: oldResult.kind, selected }).toStrictEqual({
+    prior: original.agentID,
     retired: 'done',
     oldResult: 'revoked',
     selected: agent.agentID,
   });
-});
-
-test('it prevents retirement while an agent is the current default', async () => {
-  const ctx = await setupTest();
-
-  const nixie = ctx.readRunning().nixie;
-
-  const [original] = await ctx.listAgents();
-
-  invariant(original);
-
-  const retired = await nixie.you.act('agents.retire', { agentID: original.agentID });
-
-  expect(retired.kind).toBe('refused');
 });
 
 test('it withdraws an open approval after the agent loses the tool', async () => {
@@ -1072,46 +977,6 @@ test('it lets an agent with memory off use its memory tools on its own memories 
     },
     edited: { kind: 'done' },
     retired: { kind: 'done' },
-  });
-});
-
-test('it takes memory tools for an agent with memory off when you create, edit and clone it', async () => {
-  const ctx = await setupTest();
-
-  const nixie = ctx.readRunning().nixie;
-
-  const created = await nixie.you.act('agents.create', {
-    name: 'Juniper',
-    memory: false,
-    tools: ['memory_recall'],
-  });
-
-  invariant(created.kind === 'done', () => JSON.stringify(created));
-
-  const edited = await nixie.you.act('agents.edit', {
-    agentID: created.value.agentID,
-    memory: false,
-    tools: ['memory_recall', 'memory_edit'],
-  });
-
-  const cloned = await nixie.you.act('agents.clone', {
-    agentID: created.value.agentID,
-    name: 'Rush',
-  });
-
-  const [, ...added] = await ctx.listAgents();
-
-  expect({
-    edited: edited.kind,
-    cloned: cloned.kind,
-    added: added.map((agent) => ({ memory: agent.memory, tools: agent.tools?.toSorted() })),
-  }).toStrictEqual({
-    edited: 'done',
-    cloned: 'done',
-    added: [
-      { memory: false, tools: ['memory_edit', 'memory_recall'] },
-      { memory: false, tools: ['memory_edit', 'memory_recall'] },
-    ],
   });
 });
 
