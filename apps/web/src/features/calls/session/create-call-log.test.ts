@@ -46,6 +46,8 @@ test('it times each event from the start of the call, and marks the moment you a
   ctx.log.mark();
   ctx.log.write();
 
+  expect(ctx.log.readMarkCount()).toBe(1);
+
   await expect(ctx.readSaved()).resolves.toStrictEqual([
     { elapsedMs: 2500, event: 'overlap' },
     { elapsedMs: 2500, event: 'marker' },

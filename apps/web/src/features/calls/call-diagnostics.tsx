@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { useState } from 'react';
+import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallLog } from './session/create-call-log.ts';
 
@@ -9,23 +11,55 @@ export interface CallDiagnosticsProps {
 }
 
 export function CallDiagnostics(props: CallDiagnosticsProps): ReactNode {
+  const [isOpen, setOpen] = useState(false);
+  const [markers, setMarkers] = useState(props.log.readMarkCount);
+
   return (
-    <Disclosure label="Call diagnostics">
-      <div className={pageStyles.stack}>
-        <p className={pageStyles.muted}>
-          Save timing and volume levels without audio or transcripts.
-        </p>
-        <div className={pageStyles.actions}>
-          {props.isLive ? (
-            <button className={pageStyles.button} onClick={props.log.mark} type="button">
-              Mark interruption
-            </button>
-          ) : null}
-          <button className={pageStyles.button} onClick={props.log.write} type="button">
-            Save call log
-          </button>
+    <>
+      <Pressable
+        kind={isOpen ? 'sky' : 'plain'}
+        size="small"
+        label="Call diagnostics"
+        aria-expanded={isOpen}
+        onClick={() => {
+          setOpen(!isOpen);
+        }}
+      />
+      {isOpen ? (
+        <div className={css({ flexBasis: 'full', display: 'grid', gap: '2', minWidth: '0' })}>
+          <div className={pageStyles.actions}>
+            {props.isLive ? (
+              <Pressable
+                size="small"
+                kind="plain"
+                label="Mark interruption"
+                onClick={() => {
+                  props.log.mark();
+
+                  setMarkers(props.log.readMarkCount());
+                }}
+              />
+            ) : null}
+            <Pressable
+              size="small"
+              kind="plain"
+              label="Save call log"
+              icon="download"
+              onClick={props.log.write}
+            />
+            {markers === 0 ? null : (
+              <p role="status">
+                {markers === 1
+                  ? '1 interruption marked'
+                  : `${String(markers)} interruptions marked`}
+              </p>
+            )}
+          </div>
+          <p className={pageStyles.muted}>
+            Save timing and volume levels without audio or transcripts.
+          </p>
         </div>
-      </div>
-    </Disclosure>
+      ) : null}
+    </>
   );
 }

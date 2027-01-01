@@ -32,6 +32,7 @@ export interface CallSnapshot {
 
   // the thread that the call belongs to
   readonly parentThreadID: string | null;
+  readonly agentID: string | null;
   readonly isMuted: boolean;
 
   // The microphone's sound waits to go out.

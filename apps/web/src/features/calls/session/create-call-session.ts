@@ -23,7 +23,7 @@ export interface CallSession {
   readonly start: (target: CallTarget) => Promise<void>;
 
   // Answers a ring of the thread with that ID.
-  readonly answer: (callID: string, threadID: string) => Promise<void>;
+  readonly answer: (callID: string, threadID: string, agentID: string | null) => Promise<void>;
 
   readonly hangUp: () => Promise<void>;
   readonly toggleMute: () => void;
@@ -62,6 +62,7 @@ const IDLE: CallSnapshot = {
   callID: null,
   threadID: null,
   parentThreadID: null,
+  agentID: null,
   isMuted: false,
   isUnstable: false,
   isMissed: false,
@@ -338,7 +339,11 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     change({ phase: 'refused', refusal });
   };
 
-  const run = async (parentThreadID: string, open: () => Promise<Opened>): Promise<void> => {
+  const run = async (
+    parentThreadID: string,
+    agentID: string | null,
+    open: () => Promise<Opened>,
+  ): Promise<void> => {
     if (state.snapshot.phase !== 'idle') {
       return;
     }
@@ -347,7 +352,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
     mine.stopTone = options.browser.startTone();
 
-    change({ phase: 'asking', parentThreadID });
+    change({ phase: 'asking', parentThreadID, agentID });
 
     try {
       const stream = await openMicrophone(options.microphone);
@@ -469,7 +474,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     },
     readSnapshot: () => state.snapshot,
     start: (target) =>
-      run(target.threadID, async () => {
+      run(target.threadID, target.agentID, async () => {
         const ended = await runPress(
           nixie,
           'calls.start',
@@ -479,8 +484,8 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
         return readDone('calls.start', ended);
       }),
-    answer: (callID, threadID) =>
-      run(threadID, async () => {
+    answer: (callID, threadID, agentID) =>
+      run(threadID, agentID, async () => {
         const ended = await runPress(
           nixie,
           'calls.answer',

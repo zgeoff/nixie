@@ -117,7 +117,10 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
   await rendered.findByText('Connected');
 
   const time = rendered.getByRole('timer').textContent;
-  const saves = rendered.queryAllByText('Save call log').length;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Call diagnostics' }));
+
+  const saves = rendered.queryAllByRole('button', { name: 'Save call log' }).length;
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
 
@@ -174,11 +177,13 @@ test('it keeps the words of a call closed until you ask for them, and lists what
 
   expect({
     readsBefore,
+    speaker: within(words).getByText('Fern').textContent,
     count: within(words).getAllByRole('listitem').length,
     lines: words.textContent?.match(/When is the plumber\?|Friday at nine\.|— forgotten/gu),
     reads: ctx.readInputs('threads.read'),
   }).toStrictEqual({
     readsBefore: [],
+    speaker: 'Fern',
     count: 3,
     lines: ['When is the plumber?', 'Friday at nine.', '— forgotten'],
     reads: [{ threadID: 'calls/call-1', limit: 50, newestFirst: true }],
@@ -383,7 +388,7 @@ test('it stops ringing here once another device declines the call', async () => 
 
   const rendered = ctx.renderThread('/threads/garden?ring=call-7');
 
-  await rendered.findByText('nixie is calling you.');
+  await rendered.findByText('Fern is calling you.');
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead());
 
@@ -861,4 +866,69 @@ test('it says that you declined a newer ring, and never goes back to the old one
     canCall: !start.hasAttribute('disabled'),
     old: rendered.queryAllByText('The call went unanswered.').length,
   }).toStrictEqual({ canCall: true, old: 0 });
+});
+
+test('it names the caller and shows how long you have to answer in a shared thread', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-moss',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden', [
+    { agentID: 'agent-fern', name: 'Fern' },
+    { agentID: 'agent-moss', name: 'Moss' },
+  ]);
+
+  const incoming = await rendered.findByRole('region', { name: 'Incoming call' });
+
+  act(() => {
+    ctx.timer.advance(2000);
+  });
+
+  expect(incoming).toHaveTextContent('Moss is calling you.');
+  expect(within(incoming).getByRole('timer', { name: 'Time to answer' })).toHaveTextContent('0:43');
+});
+
+test('it confirms a marked interruption in the diagnostics of a live call', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findCallButton();
+
+  await ctx.user.click(start);
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(1);
+  });
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+    ctx.sockets.opened[0]?.push('ready');
+  });
+
+  const diagnostics = rendered.getByRole('button', { name: 'Call diagnostics' });
+
+  await ctx.user.click(diagnostics);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Mark interruption' }));
+  await ctx.user.click(diagnostics);
+
+  expect(diagnostics).toHaveAttribute('aria-expanded', 'false');
+  expect(rendered.queryByText('1 interruption marked')).toBeNull();
+
+  await ctx.user.click(diagnostics);
+
+  expect(rendered.getByText('1 interruption marked')).toBeInTheDocument();
 });

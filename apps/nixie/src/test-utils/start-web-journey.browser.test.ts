@@ -733,6 +733,51 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   await ctx.clickButton('Show the words');
   await ctx.waitForText('The beds are noted.');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.clickButton('Call diagnostics');
+  await ctx.clickButton('Mark interruption');
+  await ctx.waitForText('1 interruption marked');
+  await ctx.waitForPaint();
+
+  const markerVisible = await ctx.view.evaluate(`(() => {
+    const message = [...document.querySelectorAll('section[aria-label=Call] [role=status]')]
+      .find(node => node.textContent.includes('interruption marked'));
+    const rect = message.getBoundingClientRect();
+    return message.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 1));
+  })()`);
+
+  expect(markerVisible).toBe(true);
+
+  await ctx.clickButton('Mute');
+  await ctx.waitForButton('Unmute');
+  await ctx.view.click('nav[aria-label="Main"] a[href="/tinker"]');
+
+  const bar = '[aria-label="Call in progress"]';
+
+  await ctx.waitForSelector(`${bar} a`);
+  await ctx.waitForPaint();
+
+  const controls = await ctx.view
+    .evaluate(`[...document.querySelectorAll('${bar} :is(button,a)')].filter(el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.left>=0 && rect.right<=innerWidth && el.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
+  }).map(el => el.textContent.trim())`);
+
+  expect(controls).toStrictEqual(['Back to the call', 'Unmute', 'Hang up']);
+
+  await ctx.clickButton('Unmute');
+  await ctx.view.click(`${bar} a`);
+  await ctx.waitForSelector('section[aria-label="Call"]');
+  await ctx.clickButton('Call diagnostics');
+  await ctx.clickButton('Mark interruption');
+  await ctx.waitForText('2 interruptions marked');
   await ctx.clickButton('Hang up');
   await ctx.waitForText('You hung up.');
 
@@ -743,6 +788,13 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   const words = await ctx.waitForText('Note the two beds.');
 
+  await ctx.waitForText('Back to the thread');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate("document.querySelector('main').scrollWidth <= innerWidth");
+
+  expect(fits).toBe(true);
+
   await ctx.clickButton('Forget');
   await ctx.clickButton('Forget for good');
   await ctx.waitForText('— forgotten');
@@ -750,6 +802,7 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   const kept = await ctx.waitForText('— forgotten');
 
+  await ctx.view.cdp('Emulation.clearDeviceMetricsOverride', {});
   await ctx.openPage('Notebook');
   await ctx.waitForText('Beds');
 

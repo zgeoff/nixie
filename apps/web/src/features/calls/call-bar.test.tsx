@@ -42,7 +42,17 @@ function setupTest() {
 
   callSessions.set(nixie.client, session);
 
-  const modules = [{ name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` }];
+  const modules = [
+    {
+      name: 'agents',
+      useThreadAgents: () => ({
+        agents: [{ agentID: 'agent-fern', name: 'Fern', state: 'active', isOriginal: true }],
+        isError: false,
+        refetch: () => {},
+      }),
+    },
+    { name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` },
+  ];
 
   return { sockets, sound, microphone, nixie, session, modules, user: userEvent.setup() };
 }
@@ -61,6 +71,7 @@ test('#CallBar shows the call on every page but that of its thread, with the way
 
   const back = await rendered.findByRole('link', { name: 'Back to the call' });
 
+  const name = rendered.getByText('Fern').textContent;
   const mutes = rendered.queryAllByRole('button', { name: 'Mute' }).length;
 
   await ctx.user.click(back);
@@ -70,10 +81,11 @@ test('#CallBar shows the call on every page but that of its thread, with the way
   });
 
   expect({
+    name,
     mutes,
     barsAfter: rendered.queryAllByRole('region', { name: 'Call in progress' }).length,
     phase: ctx.session.readSnapshot().phase,
-  }).toStrictEqual({ mutes: 1, barsAfter: 0, phase: 'connecting' });
+  }).toStrictEqual({ name: 'Fern', mutes: 1, barsAfter: 0, phase: 'connecting' });
 });
 
 test('#CallBar shows nothing without a call', async () => {
@@ -125,4 +137,21 @@ test('#CallCover shows nothing for a call that has not connected', async () => {
   const rendered = render(<CallCover />, { nixie: ctx.nixie });
 
   expect(rendered.queryAllByRole('button')).toHaveLength(0);
+});
+
+test('#CallCover keeps the controls private and available while reconnecting', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
+
+  ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+  ctx.sockets.opened[0]?.push('ready');
+  ctx.sockets.opened[0]?.push('reconnecting');
+  const rendered = render(<CallCover />, { nixie: ctx.nixie, modules: ctx.modules });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Mute' }));
+
+  expect(rendered.getByRole('status')).toHaveTextContent('Reconnecting Muted');
+  expect(rendered.getByRole('button', { name: 'Hang up' })).toBeEnabled();
+  expect(rendered.getByRole('region')).not.toHaveTextContent(/Fern|garden|call-1/iu);
 });
