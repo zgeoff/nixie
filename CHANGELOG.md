@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.221.0](https://github.com/zgeoff/nixie/compare/v0.220.0...v0.221.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* NIXIE_WAKE_AFTER and wake_after are refused at startup. Remove the setting, start nixie, then set Heartbeat under Options in the thread.
+
+### Features
+
+* set a heartbeat on any thread ([#3184](https://github.com/zgeoff/nixie/issues/3184)) ([8cd4e1b](https://github.com/zgeoff/nixie/commit/8cd4e1b398fc4c3f1e1892236a1c285a0f308cdc))
+
 ## [0.220.0](https://github.com/zgeoff/nixie/compare/v0.219.1...v0.220.0) (2027-01-01)
 
 
