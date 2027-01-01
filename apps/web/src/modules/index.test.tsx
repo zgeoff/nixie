@@ -1208,7 +1208,8 @@ test('it finds a linked held schedule across pages and cancels that schedule', a
   );
 
   await user.click(button);
-  await page.findByText(/^Cancelled ·/u);
+
+  await within(row).findByText('Cancelled');
 
   expect({
     source: source.getAttribute('href'),
