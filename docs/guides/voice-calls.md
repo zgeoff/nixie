@@ -30,16 +30,22 @@ hold the whole text.
 1. Open the thread that you want to talk about, and press "Call", the phone button at the top. When
    several agents are in the thread, pick one by name. Allow microphone access and wait for
    "Connected".
-2. Talk. You can move to any other page of nixie during the call.
+2. Talk. Press "Show the words" to read along. If a line ends early, press "Read full line".
+3. You can move to another page during the call. Press "Back to the call" to return to its thread.
 
 The call opens with the recent chat of its thread, and you talk to the thread's agent, or to the one
 that you picked. What you ask for on the call, such as a trigger or a file, stays with that thread.
 
 When the call ends, the thread gets a report of it, with a summary when the model writes one. To
-read every word, press "Transcript" on the report. nixie keeps no sound.
+read the words, press "Transcript" on the report. Press "Show more" for later lines when the call
+spans more than one page. nixie keeps no sound.
 
 To erase one line, press "Forget" beside it, then "Forget for good". If the report repeats those
 words, forget the report in the thread too.
+
+If the assistant keeps interrupting, open "Call diagnostics" during the call. Press "Mark
+interruption" each time it happens. Press "Save call log" to download timings and volume levels
+without speech or transcripts.
 
 ## Let the assistant ring you
 

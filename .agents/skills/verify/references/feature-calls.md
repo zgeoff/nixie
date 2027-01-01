@@ -16,12 +16,17 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   "Mute", "Hang up" and "Show the words". With several agents in the thread, "Call" asks who. With
   no speech key, or while a call runs for another thread, it starts nothing and opens a note that
   says why, with a link.
-- bar: every page but the call's thread shows the call's state, "Mute", "Hang up" and "Back to the
-  call".
-- ring: an agent rings, a notification comes, and its link opens the ringing agent's thread with
-  "Answer" and "Decline".
-- transcript: the report in the thread links to "Transcript". Each line there has a "Forget", and a
-  forgotten line shows "— forgotten" in its place.
+- bar: during a call, visit another page in the same tab. Check the call status and agent name when
+  available. Press "Mute". Press "Back to the call" to return to the thread. Check that the
+  microphone stays muted.
+- ring: follow the notice to the ringing agent's thread. Look for the caller and time left to
+  answer. Press "Answer" or "Decline".
+- transcript: open "Transcript" on the report. Use "Show more" for later lines or "Show earlier
+  words" during the call. For a shortened line, press "Read full line". Use "Forget" to erase one
+  line. Look for the marker in its place after a reload.
+- diagnostics: open "Call diagnostics" in the thread. Press "Mark interruption" during a live call.
+  Check that the count survives a trip to another page in the same tab. "Save call log" downloads
+  timings and volume levels without sound or transcripts.
 - quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
   is in progress, or the speech key is missing.
