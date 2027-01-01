@@ -7971,6 +7971,17 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Lists the effects a rule can match and the operations that can cause each one. Use it to check what a rule would cover. Background work can have an effect with no operation. Seeing an operation here does not mean you can run it.
+    // effects: rules.list-effects
+    readonly 'rules.list-effects': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: readonly {
+        readonly effect: string;
+        readonly operations: readonly string[];
+      }[];
+      readonly refusal: never;
+    };
+
     // Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written, and noteBy says who wrote its note: you for {{ owner.name }}, nixie for any other. A standing rule also gives its version and its body, which an edit with rules_change starts from. Rules that deny are left out.
     // effects: rules.list-standing
     readonly 'rules.list-standing': {

@@ -29,6 +29,42 @@ test('it keeps keyboard navigation in the main sections without opening another 
   expect(navigation).toStrictEqual({ active: 'Yap', menus: 0 });
 });
 
+test('it tries one action from a draft on a phone without saving the rule', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/rules/new`);
+  await ctx.writeLabelled('Name', 'Ask about garden notes');
+  await ctx.updateLabelled('What nixie does', 'ask');
+  await ctx.writeLabelled('Actions', 'notebook.retire');
+  await ctx.clickButton('Find an action');
+  await ctx.writeField('main input[type=search]', 'notebook.write');
+  await ctx.clickButton('Add notebook.write');
+  await ctx.clickButton('Close action list');
+  await ctx.clickButton('Use notebook.write');
+  await ctx.clickButton('Test');
+  await ctx.waitForSelector('dl[aria-label="Test result"]');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const element = document.querySelector('main dl[aria-label="Test result"]');
+    const box = element.getBoundingClientRect();
+    for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor.scrollWidth > ancestor.clientWidth) return false;
+    }
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it asks you as the rule that you saved says, writes the note once you approve, and shows both in the activity', async () => {
   const ctx = await setupTest({
     conversation: [

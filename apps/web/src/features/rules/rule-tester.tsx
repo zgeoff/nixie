@@ -14,6 +14,7 @@ import type { TestForm } from './build-test-input.ts';
 import { buildTestInput } from './build-test-input.ts';
 import { formatTested } from './format-tested.ts';
 import type { BuiltRule } from './rule-form/build-rule-body.ts';
+import { useRuleActions } from './rule-form/use-rule-actions.ts';
 import type { TestInput } from './types.ts';
 import { useAgentChoices } from './use-agent-choices.ts';
 
@@ -82,6 +83,18 @@ const resultPanel = css({
   gap: '8px',
   minWidth: '0',
   overflowWrap: 'anywhere',
+  '& dt': { display: 'flex', gap: '8px', alignItems: 'center' },
+  '& dt::before': {
+    content: '""',
+    width: '18px',
+    height: '15px',
+    borderRadius: '5px',
+    backgroundColor: 'bright.blank',
+    flexShrink: 0,
+  },
+  '&[data-decision=ask] dt::before': { backgroundColor: 'bright.pink' },
+  '&[data-decision=allow] dt::before': { backgroundColor: 'bright.sky' },
+  '& dd': { textStyle: 'menuGroup' },
 });
 
 // Tests the draft against one sample action: what the rules in force decide, then what they decide
@@ -108,13 +121,26 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
 
   const askedBy = form.askedBy === '' ? (choices.agents[0]?.id ?? 'you') : form.askedBy;
   const effects = props.draft.kind === 'built' ? props.draft.body.effects : undefined;
-  const example = effects?.length === 1 ? effects[0] : undefined;
+  const operations = useRuleActions();
 
-  const canCopy =
-    form.operation === '' &&
-    typeof example === 'string' &&
-    example.includes('.') &&
-    !example.includes('*');
+  const exact = Array.isArray(effects)
+    ? effects.filter(
+        (effect): effect is string =>
+          typeof effect === 'string' && effect.includes('.') && !effect.includes('*'),
+      )
+    : [];
+
+  const listed = operations.current ?? [];
+
+  const examples = [
+    ...new Set(
+      listed.filter((item) => exact.includes(item.effect)).flatMap((item) => item.operations),
+    ),
+  ];
+
+  const selected = listed
+    .filter((item) => item.operations.includes(form.operation.trim()))
+    .map((item) => item.effect);
 
   const test = useMutation({
     mutationFn: (tested: TestRun) => runRead(nixie, 'rules.test', tested.input),
@@ -140,21 +166,7 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
             setForm({ ...form, operation: event.target.value });
           }}
           placeholder="garden.water"
-          hint={
-            canCopy ? (
-              <button
-                className={pageStyles.link}
-                type="button"
-                onClick={() => {
-                  setForm({ ...form, operation: example });
-                }}
-              >
-                Use {example}
-              </button>
-            ) : (
-              'Enter one operation without wildcards.'
-            )
-          }
+          hint="Enter one operation without wildcards."
           value={form.operation}
         />
         <label className={field}>
@@ -179,6 +191,31 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
           </select>
         </label>
       </div>
+      {examples.length === 0 ? null : (
+        <div
+          className={css({
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '8px',
+            maxHeight: '10rem',
+            overflowY: 'auto',
+            padding: '4px',
+          })}
+        >
+          {examples.map((example) => (
+            <button
+              key={example}
+              className={pageStyles.button}
+              type="button"
+              onClick={() => {
+                setForm({ ...form, operation: example });
+              }}
+            >
+              Use {example}
+            </button>
+          ))}
+        </div>
+      )}
       <label className={field}>
         Input, as a JSON object
         <textarea
@@ -284,6 +321,12 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
           </div>
         </div>
       </Disclosure>
+      {selected.length > 1 ? (
+        <p role="status" className={pageStyles.muted}>
+          This sample assumes <strong>{new Intl.ListFormat('en').format(selected)}</strong>{' '}
+          together. A real action can use fewer effects.
+        </p>
+      ) : null}
       <div>
         <Pressable
           label={test.isPending ? 'Testing…' : 'Test'}
@@ -320,13 +363,22 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
           The draft or the action changed since the last test. Test again to see what it decides.
         </p>
       ) : null}
+      {result !== undefined && operations.current === undefined ? (
+        <p className={pageStyles.muted} role="status">
+          This sample assumes all declared effects together.{' '}
+          {operations.isLoading
+            ? 'nixie is still loading the exact list.'
+            : 'nixie couldn’t load the exact list.'}{' '}
+          A real action can use fewer effects.
+        </p>
+      ) : null}
       {result === undefined ? null : (
         <dl aria-label="Test result" aria-live="polite" className={pair}>
-          <div className={resultPanel}>
+          <div className={resultPanel} data-decision={result.current.kind}>
             <dt className={pageStyles.muted}>With the rules in force</dt>
             <dd>{formatTested(result.current, props.names)}</dd>
           </div>
-          <div className={resultPanel}>
+          <div className={resultPanel} data-decision={result.draft.kind}>
             <dt className={pageStyles.muted}>With your draft</dt>
             <dd>{formatTested(result.draft, props.names)}</dd>
           </div>
@@ -334,9 +386,9 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
             <div
               className={css({
                 gridColumn: '1 / -1',
-                borderInlineStartWidth: '4px',
-                borderColor: 'bright.pink',
-                paddingInlineStart: '12px',
+                backgroundColor: 'bg.needsYou',
+                borderRadius: 'panelField',
+                padding: '12px',
               })}
             >
               <dt className={pageStyles.muted}>Problems</dt>

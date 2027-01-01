@@ -8,6 +8,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -23,7 +24,7 @@ export interface MandateRowProps {
 
 const nested = css({
   borderRadius: 'panelField',
-  backgroundColor: 'bg.card',
+  backgroundColor: 'bg.slip',
   paddingInline: '14px',
   paddingBlock: '6px',
   gap: '8px',
@@ -46,7 +47,7 @@ export function MandateRow(props: MandateRowProps): ReactNode {
           {formatMandateState(mandate.state)}
           {mandate.expiresAtMs === null ? null : (
             <>
-              {' · ends '}
+              {mandate.state === 'expired' ? ' · ended ' : ' · scheduled end '}
               <ShownTime atMs={mandate.expiresAtMs} />
             </>
           )}
@@ -92,16 +93,16 @@ function EndMandate(props: EndMandateProps): ReactNode {
 
   return (
     <div>
-      <button
-        className={pageStyles.button}
+      <Pressable
+        label={end.isPending ? 'Ending…' : 'End now'}
+        kind="plain"
+        size="small"
         disabled={end.isPending}
         onClick={() => {
           end.mutate();
         }}
         type="button"
-      >
-        End now
-      </button>
+      />
       <PressWait press={press} />
       {end.isError ? <p role="alert">{describeEndError(end.error)}</p> : null}
     </div>

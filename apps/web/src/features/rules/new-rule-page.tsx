@@ -19,6 +19,9 @@ export function NewRulePage(): ReactNode {
     <main className={pageStyles.page}>
       <BackLink to="/rules" label="Rules" />
       <h1 className={pageStyles.heading}>New rule</h1>
+      <p className={pageStyles.muted}>
+        Choose what nixie should do, then try a sample action before you save.
+      </p>
       {zone === null ? (
         <p role="status">Waiting for the time zone…</p>
       ) : (

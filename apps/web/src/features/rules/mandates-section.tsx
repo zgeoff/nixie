@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -26,13 +27,57 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
   const hasEnded = others.some((view) => view.mandate.mandate === started?.mandate);
 
   return (
-    <section aria-label="Mandates" className={pageStyles.stack}>
+    <section
+      aria-label="Mandates"
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr)',
+        gap: '10px',
+        paddingBlock: '16px',
+        borderBlockWidth: '1px',
+        borderColor: 'border.hairline',
+      })}
+    >
       <div className={pageStyles.rowHeader}>
-        <h2 className={pageStyles.subheading}>Mandates</h2>{' '}
+        <h2
+          className={css({
+            display: 'inline-flex',
+            gap: '10px',
+            alignItems: 'center',
+            textStyle: 'panelTitle',
+          })}
+        >
+          <span
+            aria-hidden="true"
+            className={css({
+              backgroundColor: 'bright.yellow',
+              color: 'text.onBright',
+              borderRadius: '10px',
+              display: 'inline-grid',
+              placeItems: 'center',
+              width: '34px',
+              height: '32px',
+            })}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              stroke="currentColor"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+              fill="none"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          Mandates
+        </h2>
         <Pressable
           aria-expanded={isOpen}
           kind="plain"
-          size="medium"
+          size="small"
           label={isOpen ? 'Close the form' : 'Start a mandate'}
           onClick={() => {
             setOpen(!isOpen);
@@ -41,9 +86,12 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
           type="button"
         />
       </div>
-      <p className={pageStyles.muted}>
-        A mandate lets nixie act under a set of temporary permissions. You can end it early.
-      </p>
+      {isOpen || props.groups.inForce.length > 0 ? (
+        <p className={pageStyles.muted}>
+          Give nixie temporary permissions. You can end them early.
+        </p>
+      ) : null}
+      {isOpen && zone === null ? <p role="status">Waiting for the time zone…</p> : null}
       {isOpen && zone !== null ? (
         <MandateForm
           onStarted={(mandate) => {
@@ -54,7 +102,10 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
         />
       ) : null}
       {props.isCurrent && props.groups.inForce.length === 0 ? (
-        <p className={pageStyles.muted}>No mandate is in force.</p>
+        <p className={pageStyles.muted}>
+          <span>No mandate is in force.</span>
+          {isOpen ? null : ' Start one to give nixie temporary permissions.'}
+        </p>
       ) : null}
       {props.groups.inForce.length === 0 ? null : (
         <ul aria-label="Mandates in force" className={pageStyles.list}>

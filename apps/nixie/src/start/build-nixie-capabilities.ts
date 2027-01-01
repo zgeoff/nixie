@@ -292,6 +292,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'agent.turns': ['you'],
     'agent.read-results': callers,
     'rules.list': ['you', ...callers, 'host'],
+    'rules.list-effects': ['you', ...callers],
     'rules.read-later-times': ['you'],
     'rules.history': ['you', ...callers],
     'rules.test': ['you', ...callers],
