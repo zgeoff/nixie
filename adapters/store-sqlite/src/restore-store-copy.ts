@@ -1,9 +1,11 @@
-import { Database } from 'bun:sqlite';
+import { Database, constants } from 'bun:sqlite';
 import { chmodSync, copyFileSync, existsSync, renameSync, rmSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { COPY_MARK_TABLE, writeJoined } from '@heynixie/storage';
 import type { Joined } from '@heynixie/storage';
 import { Kysely } from 'kysely';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
+import { toSnapshotURL } from './sqlite/to-snapshot-url.ts';
 
 export interface RestoreRequest {
   readonly dataPath: string;
@@ -48,14 +50,17 @@ export async function restoreStoreCopy(
   chmodSync(partial, 0o600);
 
   const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(partial, { secureDelete: true }),
+    dialect: buildSqliteWorkerDialect(pathToFileURL(partial).href, {
+      secureDelete: true,
+      fileURLs: true,
+    }),
   });
 
   let joined: Joined;
 
   try {
     joined = await writeJoined(db, {
-      apartPath: request.apartPath,
+      apartPath: toSnapshotURL(request.apartPath),
       tables: request.apart,
     });
   } finally {
@@ -79,7 +84,10 @@ function probeCopyMark(path: string): boolean {
   let db: Database;
 
   try {
-    db = new Database(path, { readonly: true });
+    db = new Database(
+      toSnapshotURL(path),
+      constants.SQLITE_OPEN_READONLY | constants.SQLITE_OPEN_URI,
+    );
   } catch {
     return false;
   }

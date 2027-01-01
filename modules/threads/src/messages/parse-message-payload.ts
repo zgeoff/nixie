@@ -14,7 +14,6 @@ const storedDelivered = z.object({
   value: jsonValue,
   hasWords: z.boolean().optional(),
   dueAtMs: z.number().optional(),
-  isPastLimit: z.boolean().optional(),
   reference: z.object({ type: z.string(), id: z.string() }).optional(),
 });
 
@@ -28,7 +27,6 @@ export interface MessagePayload {
   // The type held words when the message came, as text's does.
   readonly hasWords: boolean;
   readonly dueAtMs: number | null;
-  readonly isPastLimit: boolean;
 
   // Whoever heard it may not have heard it all.
   readonly isCutShort: boolean;
@@ -45,7 +43,6 @@ export function parseMessagePayload(kind: MessageKind, payload: unknown): Messag
       value: words.value,
       hasWords: false,
       dueAtMs: null,
-      isPastLimit: false,
       isCutShort: words.isCutShort === true,
     };
   }
@@ -59,7 +56,6 @@ export function parseMessagePayload(kind: MessageKind, payload: unknown): Messag
     ...(stored.reference === undefined ? {} : { reference: stored.reference }),
     hasWords: stored.hasWords === true,
     dueAtMs: stored.dueAtMs ?? null,
-    isPastLimit: stored.isPastLimit === true,
     isCutShort: false,
   };
 }

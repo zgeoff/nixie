@@ -3,19 +3,15 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { PROVIDER_KINDS } from '../constants.ts';
 
-const connected = z.object({
+const connected = z.strictObject({
   provider: z.string(),
 
-  // deployment, with an origin and no action: an earlier release took the key from a file.
-  by: z.enum(['you', 'deployment']),
-  actionID: z.string().nullable(),
+  by: z.literal('you'),
+  actionID: z.string(),
 
   // The first characters of the credential's keyed digest, for the user to tell two keys apart.
   fingerprint: z.string(),
   lastDay: z.string().exactOptional(),
-
-  // Where a key from a file goes. It belongs to the server at this address and to no other.
-  origin: z.string().exactOptional(),
 });
 
 const refused = z.object({ provider: z.string(), atMs: z.int() });

@@ -1,7 +1,6 @@
 import type { MemoryProjection } from '@heynixie/kernel';
 import { EDITED_KIND, WRITTEN_KIND } from '../constants.ts';
 import { pickReadableBody } from '../search/pick-readable-body.ts';
-import { sliceCodePoints } from '../utils/slice-code-points.ts';
 
 interface ItemLabels {
   readonly gist: string;
@@ -9,8 +8,6 @@ interface ItemLabels {
 }
 
 interface HeldLabels extends ItemLabels {
-  // The whole text of an item without a gist, which each read scrubs before it cuts it.
-  readonly text: string;
   readonly eventID: string;
   readonly seq: number;
 }
@@ -22,23 +19,16 @@ export interface MemoryLabels {
   readonly find: (itemID: string) => ItemLabels | null;
 }
 
-const GIST_FROM_TEXT = 80;
-
 // Each item's gist and topic, held in memory after each commit and rebuilt by the replay at start,
-// because no table may hold words. An imported item without a gist goes by the start of its text.
-export function createMemoryLabels(scrubText: (text: string) => string): MemoryLabels {
+// because no table may hold words.
+export function createMemoryLabels(): MemoryLabels {
   const held = new Map<string, HeldLabels>();
 
   return {
     find: (itemID) => {
       const labels = held.get(itemID);
 
-      return labels === undefined
-        ? null
-        : {
-            gist: labels.gist || sliceCodePoints(scrubText(labels.text), 0, GIST_FROM_TEXT),
-            topic: labels.topic,
-          };
+      return labels === undefined ? null : { gist: labels.gist, topic: labels.topic };
     },
     projection: {
       name: 'memory.labels',
@@ -55,7 +45,6 @@ export function createMemoryLabels(scrubText: (text: string) => string): MemoryL
         } else {
           held.set(event.subject.id, {
             gist: body.gist,
-            text: body.gist === '' ? body.text : '',
             topic: body.topic,
             eventID: event.eventID,
             seq: event.seq,

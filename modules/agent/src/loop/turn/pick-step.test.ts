@@ -36,7 +36,6 @@ function setupTest(hasContext = false) {
 
   return {
     facts,
-    source,
 
     // A thread's records in seq order, from short specs.
     build: (...specs: readonly RecordSpec[]): LoopRecord[] =>
@@ -1416,45 +1415,6 @@ test('it ends the turn silently once a tool use that ends it has ended, and send
   ]);
 });
 
-test('it skips the tool uses of an answer that an earlier release stopped at a limit, then ends the turn as interrupted', () => {
-  const ctx = setupTest();
-  const limited: RecordSpec = { kind: 'limited', turnID: 't-1', requestID: 'r-1' };
-  const open = ctx.build(ctx.input(), ctx.started('r-1'), ctx.toolUses('r-1', ['c-1']), limited);
-
-  const closed = ctx.build(
-    ctx.input(),
-    ctx.started('r-1'),
-    ctx.toolUses('r-1', ['c-1']),
-    limited,
-    ctx.ended('c-1'),
-  );
-
-  expect([pickStep(open, ctx.facts), pickStep(closed, ctx.facts)]).toStrictEqual([
-    {
-      kind: 'skip-tool-use',
-      turnID: 't-1',
-      ref: { id: 'c-1', name: 'notes.write' },
-    },
-    { kind: 'end-turn', turnID: 't-1', end: { outcome: 'interrupted' } },
-  ]);
-});
-
-test('it retries no failed request of a turn that an earlier release stopped at a limit', () => {
-  const ctx = setupTest();
-
-  const records = ctx.build(ctx.input(), ctx.started('r-1'), ctx.failed('r-1', 'rate_limit'), {
-    kind: 'limited',
-    turnID: 't-1',
-    requestID: 'r-1',
-  });
-
-  expect(pickStep(records, ctx.facts)).toStrictEqual({
-    kind: 'end-turn',
-    turnID: 't-1',
-    end: { outcome: 'interrupted' },
-  });
-});
-
 test('it ends the turn for the second refusal for size, unless an older store recorded a forget, or an interrupt came', () => {
   const ctx = setupTest();
 
@@ -1482,27 +1442,6 @@ test('it ends the turn for the second refusal for size, unless an older store re
     { kind: 'renew', turnID: 't-1', reason: 'forget' },
     { kind: 'end-turn', turnID: 't-1', end: { outcome: 'interrupted' } },
   ]);
-});
-
-test('it ends a stored turn that an earlier release opened for a run as interrupted', () => {
-  const ctx = setupTest();
-
-  const records = ctx.build({
-    kind: 'input',
-    zone: 'UTC',
-    turnID: 't-1',
-    wake: false,
-    messageID: 'm-1',
-    source: ctx.source,
-    sentAtMs: 1,
-    scopeID: 'run-1',
-  });
-
-  expect(pickStep(records, ctx.facts)).toStrictEqual({
-    kind: 'end-turn',
-    turnID: 't-1',
-    end: { outcome: 'interrupted' },
-  });
 });
 
 test.each([

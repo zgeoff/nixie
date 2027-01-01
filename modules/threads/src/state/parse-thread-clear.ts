@@ -22,10 +22,6 @@ export type ThreadClear =
 export function parseThreadClear(kind: string, clear: unknown): ThreadClear {
   return match(kind)
     .returnType<ThreadClear>()
-    .with(THREAD_KINDS.imported, (named) => ({
-      kind: named,
-      clear: parseStored(named, THREAD_SCHEMAS.imported, clear),
-    }))
     .with(THREAD_KINDS.opened, (named) => ({
       kind: named,
       clear: parseStored(named, THREAD_SCHEMAS.opened, clear),
@@ -65,14 +61,6 @@ export function parseThreadClear(kind: string, clear: unknown): ThreadClear {
     .with(THREAD_KINDS.heard, (named) => ({
       kind: named,
       clear: parseStored(named, THREAD_SCHEMAS.heard, clear),
-    }))
-    .with(THREAD_KINDS.actionCounted, (named) => ({
-      kind: named,
-      clear: parseStored(named, THREAD_SCHEMAS.actionCounted, clear),
-    }))
-    .with(THREAD_KINDS.actionSettled, (named) => ({
-      kind: named,
-      clear: parseStored(named, THREAD_SCHEMAS.actionSettled, clear),
     }))
     .with(THREAD_KINDS.restored, (named) => ({
       kind: named,

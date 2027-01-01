@@ -14,7 +14,6 @@ import type {
 import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readPast } from '../messages/read-past.ts';
 import { readUnread } from '../messages/read-unread.ts';
-import type { WakeLimit } from '../messages/write-delivery.ts';
 import { readIsRestoredSince } from '../restores/read-is-restored-since.ts';
 import type { ThreadsOptions } from '../service/types.ts';
 import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
@@ -56,8 +55,6 @@ export interface StepDeps {
   readonly options: RunnerOptions<AnyScope>;
   readonly types: ReadonlyMap<string, AnyMessageType>;
 
-  // How many wakes in a row threads may give each other.
-  readonly wakeLimit: WakeLimit;
   readonly actorID: string;
   readonly resolveWorker?: NonNullable<ThreadsOptions['resolveWorker']>;
   readonly makeCapability: MakeCapability;
@@ -195,7 +192,7 @@ export async function runStep(
       ctx.read(async (tx) => {
         readToSeq = await tx.readHeadSeq();
 
-        return readUnread(tx, { threadID, wakeLimit: deps.wakeLimit }, deps.types);
+        return readUnread(tx, threadID, deps.types);
       }),
     readPast: (afterMessageID, limit) =>
       ctx.read((tx) => readPast(tx, { threadID, afterMessageID, limit }, deps.types)),

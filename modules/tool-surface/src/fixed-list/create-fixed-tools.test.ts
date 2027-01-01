@@ -136,7 +136,6 @@ async function setupTest(startsLoaded: StartsLoaded) {
     const surface = openSurfaces(
       failingHost,
       {
-        readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
         ownerName: 'your human',
         startsLoaded,
         triggers: () => Promise.resolve(shed.triggers),

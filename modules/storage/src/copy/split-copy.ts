@@ -46,7 +46,7 @@ export async function splitCopy(db: Kysely<unknown>, request: CopyRequest): Prom
 
       invariant(written !== null, 'the copy holds the mark it was given');
 
-      return written;
+      return { copyID: written.copyID, takenAtMs: written.takenAtMs };
     } finally {
       await sql`detach apart`.execute(db);
     }

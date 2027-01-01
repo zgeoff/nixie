@@ -22,6 +22,9 @@ export async function createCallsTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('minutes', 'integer', (column) => column.notNull())
     .addColumn('ended_at_ms', 'integer')
     .addColumn('ended_by', 'text')
+    .addColumn('parent_thread_id', 'text', (column) => column.notNull().defaultTo(''))
+    .addColumn('agent_id', 'text')
+    .addColumn('agent_inbox_id', 'text', (column) => column.notNull().defaultTo(''))
     .modifyEnd(sql`strict`)
     .execute();
 

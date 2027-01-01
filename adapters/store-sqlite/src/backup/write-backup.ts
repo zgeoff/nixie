@@ -5,11 +5,11 @@ import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import type { KeptFile } from '../files-folder/list-missing-files.ts';
 import { listMissingInFolder } from '../files-folder/list-missing-in-folder.ts';
+import { readStoreFile } from '../opening/read-store-file.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { copyStore } from './copy-store.ts';
 import { isInside } from './is-inside.ts';
-import { readCopiedStore } from './read-copied-store.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { resolveRealPath } from './resolve-real-path.ts';
 import { writeFilesCopy } from './write-files-copy.ts';
@@ -112,7 +112,7 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
   try {
     // The copy, because a transaction on the live store takes the write lock, which another program
     // may hold. After it, so each file the copied store names was in the folder before it began.
-    const kept = await readCopiedStore(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
+    const kept = await readStoreFile(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
 
     copied = await writeKeptFiles(copyFolder, request.filesDir, kept);
 

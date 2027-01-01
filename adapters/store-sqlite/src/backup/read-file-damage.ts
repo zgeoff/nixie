@@ -1,9 +1,10 @@
-import { accessSync, constants, statSync } from 'node:fs';
+import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import { Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect.ts';
 import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
+import { toSnapshotURL } from '../sqlite/to-snapshot-url.ts';
 import { isSystemError } from './is-system-error.ts';
 
 const checkedRow = z.object({ integrity_check: z.string() });
@@ -26,6 +27,19 @@ export async function readFileDamage(path: string): Promise<FileDamage | null> {
     accessSync(path, constants.R_OK);
 
     fileBytes = statSync(path).size;
+
+    const file = realpathSync(path);
+
+    if (
+      ['-wal', '-journal'].some(
+        (suffix) => (statSync(file + suffix, { throwIfNoEntry: false })?.size ?? 0) > 0,
+      )
+    ) {
+      return {
+        kind: 'unreadable',
+        reason: 'a separate log may hold later writes. Use a closed backup',
+      };
+    }
   } catch (error) {
     if (isSystemError(error)) {
       return { kind: 'unreadable', reason: error.message };
@@ -39,7 +53,9 @@ export async function readFileDamage(path: string): Promise<FileDamage | null> {
     return { kind: 'damaged', reason: 'the file is empty' };
   }
 
-  const db = new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(path, { readonly: true }) });
+  const db = new Kysely<unknown>({
+    dialect: buildSqliteWorkerDialect(toSnapshotURL(path), { readonly: true, fileURLs: true }),
+  });
 
   try {
     const sized =

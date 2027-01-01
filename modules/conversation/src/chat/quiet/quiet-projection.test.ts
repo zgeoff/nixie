@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { createProjectionStore } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
+import { CONVERSATION_MIGRATION } from '../conversation-migration.ts';
 import type { ChatTables } from '../types.ts';
-import { CHAT_MIGRATIONS } from './chat-migrations.ts';
 import { QUIET_PROJECTION } from './quiet-projection.ts';
 
 async function setupTest() {
   const projection = await createProjectionStore({
-    owner: buildOwner<ChatTables>('conversation', CHAT_MIGRATIONS),
+    owner: buildOwner<ChatTables>('conversation', [CONVERSATION_MIGRATION]),
     projection: QUIET_PROJECTION,
     readRows: (db) => db.selectFrom('conversation_quiet').selectAll().orderBy('wait_id').execute(),
   });

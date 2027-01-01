@@ -299,15 +299,23 @@ test('it saves the added rule for the places that stay ticked, and never for non
   });
 });
 
-test('it shows the approval on an old task grant card', async () => {
+test('it shows approval of a mandate without offering to undo its rules one at a time', async () => {
   const ctx = setupTest();
 
-  const rendered = ctx.renderCard(buildMockQuestion({ operation: 'rules.grant' }), {
+  const rendered = ctx.renderCard(buildMockQuestion({ operation: 'rules.propose-mandate' }), {
     kind: 'answered',
     choice: 'approve',
     answer: {
       kind: 'answered',
-      result: { kind: 'done', actionID: 'action-1', value: { rules: ['rul_1'] } },
+      result: {
+        kind: 'done',
+        actionID: 'action-1',
+        value: {
+          mandate: 'man_21',
+          expiresAtMs: 1_800_003_600_000,
+          rules: [{ rule: 'rul_1', words: 'Allow finding a note.' }],
+        },
+      },
     },
   });
 

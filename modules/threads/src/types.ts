@@ -112,23 +112,8 @@ export interface Message<V = unknown> {
   // The thread said it, and whoever heard it may not have heard it all.
   readonly isCutShort?: true;
 
-  // Set on the first message of each thread whose messages, of those a step reads together, came past
-  // the wake limit and so woke nobody.
-  readonly pastLimit?: PastLimit;
-
   // The type that declared it, or null when its feature is no longer installed.
   readonly [typeKey]: AnyMessageType | null;
-}
-
-export interface PastLimit {
-  // How many of the thread's messages came past the limit, this one included.
-  readonly count: number;
-
-  // The message that woke the step, or null for a step that goes on with earlier work.
-  readonly wokenBy: Message | null;
-
-  // Whether a message from this step would wake the thread that sent them.
-  readonly canReplyWake: boolean;
 }
 
 // user is only ever the actor the distribution names as the user, so no screen's words pass for theirs.

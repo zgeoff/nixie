@@ -3,8 +3,7 @@ import type { ChatScope } from '../chat/types.ts';
 import { readCanonical } from './read-canonical.ts';
 import type { HistoryQuery } from './read-history.ts';
 import { readParticipation } from './read-participation.ts';
-import { schemas } from './schemas.ts';
-import type { OrdinaryMessage, ReadImportedWords } from './types.ts';
+import type { OrdinaryMessage } from './types.ts';
 
 interface InboxMessageQuery {
   readonly messageID: string;
@@ -14,7 +13,6 @@ interface InboxMessageQuery {
 export async function readInboxMessage(
   tx: ReadTx<ChatScope>,
   input: InboxMessageQuery,
-  readImportedWords: ReadImportedWords | undefined,
   readHistoryPage: (tx: ReadTx<ChatScope>, query: HistoryQuery) => Promise<OrdinaryMessage[]>,
 ): Promise<OrdinaryMessage | null> {
   // An agent that left keeps what it was sent, which still says the user's zone.
@@ -33,18 +31,10 @@ export async function readInboxMessage(
 
   const rows = row === undefined ? [] : [row];
 
-  const [message] = await readCanonical(tx, rows, readImportedWords);
+  const [message] = await readCanonical(tx, rows);
 
-  const source =
-    row === undefined
-      ? undefined
-      : schemas.storedMetadata.parse(JSON.parse(row.metadata)).historySource;
-
-  if (
-    message?.recipientMembershipIDs.includes(participant.membershipID) === true ||
-    (message?.threadID === participant.threadID && source?.field === 'brief')
-  ) {
-    return message ?? null;
+  if (message?.recipientMembershipIDs.includes(participant.membershipID) === true) {
+    return message;
   }
 
   const shared = await tx.db

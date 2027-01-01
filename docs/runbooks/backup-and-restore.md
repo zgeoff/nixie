@@ -8,9 +8,6 @@ back items you forgot, even over the same installation. If you don't want them b
 Run each `nixie` command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and
 `NIXIE_FILES_DIR` as `nixie start`, except when you [test a restore](#test-a-restore).
 
-If you come from a release that sent backups to storage itself, first
-[move its backups to your own schedule](#upgrade-from-a-release-with-the-backup-job).
-
 When `nixie start` refuses, look for the cause in its output:
 
 - For most wrong settings, read the `refused <reason>:` line.
@@ -123,6 +120,9 @@ backup, and items you forgot can come back. A complete backup needs no keys from
 the restore refuses because `nixie.db` and `keys.db` don't belong together, or because `keys.db` has
 lost keys, choose another backup.
 
+Use a release that supports the backup's schema. If the existing store has an incompatible schema,
+restore the database and files to a separate location.
+
 When the store in place is too damaged to open, the restore moves it to `<data_path>.damaged-<time>`
 and prints where it went. It can hold your keys, so once you no longer need it, delete it and any
 `-wal` and `-shm` file of the same name.
@@ -173,7 +173,8 @@ destination copy aside and retry.
 
 ## Test a restore
 
-Restore a backup into a folder of its own. Your live nixie can keep running.
+Restore a backup into a folder of its own with the release you plan to use for recovery. Your live
+nixie can keep running.
 
 1. Restore into a new trial folder without `--yes`. Use the backup's root key as `<root_key_path>`.
    Keep steps 1–3 in the same Bash shell. The commands set `NIXIE_FILES_DIR` when the backup has a
@@ -267,19 +268,39 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
 
 ## Go forward to a later backup
 
-You can restore any later backup you still have, even after you resume. Pause your schedule first,
-so it can't delete the backup you want. Stop nixie and [restore](#restore) the later backup over the
-current store. You lose any changes you made since the first restore.
+You can restore a later backup even after you resume nixie. Choose a backup your release supports
+and pause your backup schedule to keep it. You lose any changes you made since the first restore.
+Stop nixie and [restore](#restore) the later backup over the current store.
 
 ## Back up before an upgrade
 
-nixie takes no copy of the store before it upgrades it. Before you start a new release:
+Check the release notes for store compatibility before you change images or restart nixie. If the
+release supports your store, make your own backup because nixie takes no copy before an upgrade.
 
 1. [Back up](#back-up) with the release you have.
 2. Move the backup off the machine, and write down where it is. Keep your schedule from deleting it
    until you know the new release works.
 
+### Keep a store across a breaking release
+
+If the new release requires a fresh store, keep your existing installation on its current release.
+Back it up and [test a restore](#test-a-restore) with that release. Keep the exact release,
+deployment settings, backup and file attachments. Keep the matching root key separately from the
+backup.
+
+If you need to recover the old store, use its release. Restore the database and files to a separate
+location. To install the new release separately, choose a fresh location for its store and files.
+Startup refuses an incompatible store before writing to it. For the
+[one-time schema change](../decisions/0087-start-from-current-schemas.md), restore any backup from
+before the change with its original release. Run the conversion separately on a stopped copy. If you
+go back to the original installation, any work after you took the copy stays in the new
+installation.
+
 ## Make room for an upgrade
+
+If a stop left a nonempty `-wal` file, leave room beside the store for a temporary copy of the
+database and its log. Before writing, nixie checks the copy for changes that reached only the log.
+Keep both originals together until nixie opens the store.
 
 While an upgrade rebuilds the store, it can write as much again as the store's data takes. Keep free
 space of 1.1 times the size of that data on the volume that holds the store. When SQLite's temporary
@@ -297,42 +318,14 @@ When the new release refuses to start, read the `reason` and `detail` of its `ni
 log line. To go back:
 
 1. Stop nixie, and start the release you had. When it starts, you're done.
-2. When it refuses with `newer-store`, stop nixie, and [restore](#restore) the backup you took
-   before the upgrade, with the release you had. You lose what nixie wrote since that backup.
+2. If the old release refuses the store, stop nixie and keep the existing store and files. Use the
+   old release to [restore](#restore) the pre-upgrade backup into a separate location for the
+   database and files.
+3. Point the old release at the restored database and files. Anything you forgot since the backup
+   can come back.
 
-When the new release started, and turned out bad later, stop nixie and restore that backup with the
-release you had. You lose what nixie wrote since the backup, and anything you forgot after it can
-come back.
-
-## Upgrade from a release with the backup job
-
-A release that includes the backup job, such as 0.191.0, stages its own backups, and a separate
-program, `nixie-backup`, sends them to two restic repositories. After the upgrade, nixie does
-neither. Do these steps in order, so you're never without a backup. For the commands in containers,
-see [Compose](../guides/compose.md#replace-the-backup-job-of-an-older-release) or
-[Kubernetes](../guides/kubernetes.md#replace-the-backup-job-of-an-older-release).
-
-1. On the release you have, [set up your own schedule](#back-up-on-a-schedule) with a new
-   repository. Write the backups outside the folder in `NIXIE_BACKUP_DIR`, because the old release
-   refuses that one.
-2. Wait for a scheduled backup to reach your storage, then [test a restore](#test-a-restore) from
-   it.
-3. Stop the old job for good. An old job that runs later can delete keys that your older backups
-   need.
-4. Keep both old repositories, both passwords, the storage credentials, the root key, and the old
-   `nixie-backup` image or program, for as long as you may want a backup from them. Only that
-   program can pair the data in one repository with the keys in the other.
-5. Upgrade nixie. In the same change, remove `NIXIE_BACKUP_DIR` and `NIXIE_BACKUP_EVERY`, or
-   `backup_dir` and `backup_every` in the settings file. If you leave one, nixie still starts, and
-   logs a `config.unknown_key` warning that scheduled backups have stopped.
-
-To fetch a backup from the old repositories, use the old `nixie-backup`. Follow
-[Fetch a backup from storage in the 0.191.0 runbook](https://github.com/zgeoff/nixie/blob/v0.191.0/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage).
-If the fetched folder holds data and keys from the same snapshot and every file the database
-expects, [restore](#restore) it with the release you run now.
-
-nixie never deletes what the old release left in the folder that `NIXIE_BACKUP_DIR` named. Check the
-numbered folders against the restore requirements above before relying on them as backups.
+If the new release started and you need the pre-upgrade data, stop nixie. Follow steps 2 and 3 to
+restore the backup and start the old release on that copy.
 
 ## After a forget
 
@@ -343,8 +336,7 @@ want an older copy to bring the item back, delete that copy:
 1. Make a new backup, as [Back up](#back-up) says, and [test a restore](#test-a-restore) from it.
 2. Check what you still need from older copies. You can't undo deleting the last copy.
 3. Delete unwanted copies from your storage, and any versions your storage provider retained.
-   Include manual backups, restored folders, exports, copies on other disks and the repositories of
-   the [old backup job](#upgrade-from-a-release-with-the-backup-job).
+   Include manual backups, restored folders, exports, and copies on other disks or in repositories.
 4. Delete each `.partial` folder that a stopped backup left where you write your backups, because it
    can hold your keys.
 5. Delete any `<data_path>.schema-*` folder and any `<data_path>.damaged-*` file beside the store.

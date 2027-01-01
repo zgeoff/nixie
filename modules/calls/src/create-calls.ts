@@ -24,8 +24,6 @@ import { buildListen } from './operations/build-listen.ts';
 import { buildRead } from './operations/build-read.ts';
 import { buildRing } from './operations/build-ring.ts';
 import { buildStart } from './operations/build-start.ts';
-import { addCallParents } from './schema/add-call-parents.ts';
-import { CALL_PARENT_EVENT_MIGRATION } from './schema/call-parent-event-migration.ts';
 import { createCallsTables } from './schema/create-calls-tables.ts';
 import { createToolUsesTable } from './schema/create-tool-uses-table.ts';
 import { buildCallsSettings } from './settings/build-calls-settings.ts';
@@ -67,15 +65,7 @@ export function createCalls(options: CallsOptions) {
       ...settings.migrations,
       { name: 'create-calls', up: createCallsTables },
       { name: 'create-tool-uses', up: createToolUsesTable },
-      {
-        name: 'drop-tool-copies',
-        up: async (db) => {
-          await db.schema.alterTable('calls_tool_uses').dropColumn('copies').execute();
-        },
-      },
-      { name: 'add-call-parents', up: addCallParents },
     ],
-    eventMigrations: [CALL_PARENT_EVENT_MIGRATION],
     uses: {
       calls: threads.runners.use<CallsScope>({
         // The call, and the summary of the one before it.

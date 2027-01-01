@@ -1,5 +1,6 @@
 import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
+import { CODE_KINDS } from '../constants.ts';
 
 const storedRun = z.object({ files: z.array(z.string()), streams: z.array(z.string()) });
 
@@ -11,7 +12,6 @@ interface RunClear {
   readonly streams: readonly string[];
 }
 
-// The one reader of what a code run keeps in the clear, whether it ran here or was imported.
-export function parseRunClear(kind: string, clear: unknown): RunClear {
-  return parseStored(kind, storedRun, clear);
+export function parseRunClear(clear: unknown): RunClear {
+  return parseStored(CODE_KINDS.ran, storedRun, clear);
 }

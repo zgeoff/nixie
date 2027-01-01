@@ -1,6 +1,7 @@
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import { isStoreFailure } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
+import { buildLogVersionReader } from './build-log-version-reader.ts';
 import { ERASED_KIND } from './constants.ts';
 import { createDerivedAttachments } from './derived/create-derived-attachments.ts';
 import { buildStoredPayload } from './log/build-stored-payload.ts';
@@ -23,12 +24,12 @@ import {
 import type { SealedRecord } from './log/read-envelope.ts';
 import { readErasable } from './log/read-erasable.ts';
 import { readIsErased } from './log/read-is-erased.ts';
+import { readKeyRingCheck } from './log/read-key-ring-check.ts';
 import { readLogRows } from './log/read-log-rows.ts';
 import { readPresent } from './log/read-present.ts';
 import { readQuotes } from './log/read-quotes.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
-import { readEventMigrationPlan } from './migrations/read-event-migration-plan.ts';
 import { runEventMigrations } from './migrations/run-event-migrations.ts';
 import { applyToProjections } from './projections/apply-to-projections.ts';
 import { createForgetPass } from './projections/create-forget-pass.ts';
@@ -37,7 +38,6 @@ import { createMemoryFeed } from './projections/create-memory-feed.ts';
 import type { MemoryFeed } from './projections/create-memory-feed.ts';
 import { forgetInProjections } from './projections/forget-in-projections.ts';
 import { readIsWhole } from './projections/read-is-whole.ts';
-import { readProjectionVersions } from './projections/read-projection-versions.ts';
 import { syncAllProjections } from './projections/sync-all-projections.ts';
 import { writeAbsentProjectionsStale } from './projections/write-absent-projections-stale.ts';
 import type {
@@ -117,19 +117,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
   };
 
   const log: EventLog = {
-    checkKeyRing: async (tx) => {
-      const row = await EVENTS_OWNER.toTables(tx)
-        .selectFrom('events_key_check')
-        .select('sealed')
-        .where('id', '=', 1)
-        .executeTakeFirst();
-
-      if (row === undefined) {
-        return { kind: 'unbound' };
-      }
-
-      return keyRing.check.matches(row.sealed) ? { kind: 'matched' } : { kind: 'mismatched' };
-    },
+    checkKeyRing: (tx) => readKeyRingCheck(tx, keyRing),
 
     bindKeyRing: async (tx) => {
       stopTransactionMemory(tx);
@@ -437,13 +425,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
       return row?.short_id ?? null;
     },
 
-    readProjectionVersions: (tx) => readProjectionVersions(tx, projections),
-
-    readMigrationRefusal: async (tx) => {
-      const plan = await readEventMigrationPlan(tx, migrations);
-
-      return plan.kind === 'refused' ? plan : null;
-    },
+    ...buildLogVersionReader(projections, migrations),
 
     runEventMigrations: async (tx) => {
       await refuseUnboundKeyRing(tx, 'migrate events');

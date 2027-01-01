@@ -4,7 +4,7 @@ import { sql } from 'kysely';
 // seq is the rowid. No log row is ever deleted, so a new event takes the highest seq plus one.
 export const EVENT_LOG_SCHEMA: readonly Migration[] = [
   {
-    name: 'create-log',
+    name: 'create-event-log',
     up: async (db) => {
       await sql`CREATE TABLE events_log (
         seq INTEGER PRIMARY KEY,
@@ -21,6 +21,9 @@ export const EVENT_LOG_SCHEMA: readonly Migration[] = [
         erased INTEGER NOT NULL CHECK (erased IN (0, 1)),
         erased_at_ms INTEGER,
         attachment_count INTEGER NOT NULL CHECK (attachment_count >= 0),
+        erased_why TEXT CHECK (
+          erased_why IS NULL
+          OR (erased = 1 AND erased_why IN ('forget', 'expiry', 'dropped'))),
         CHECK (erased = 0 OR attachment_count = 0),
         CHECK ((erased = 0) = (key_id IS NOT NULL AND payload IS NOT NULL)),
         CHECK (erased = 1 OR erased_at_ms IS NULL)) STRICT`.execute(db);
@@ -79,46 +82,7 @@ export const EVENT_LOG_SCHEMA: readonly Migration[] = [
         kinds TEXT NOT NULL,
         stale INTEGER NOT NULL CHECK (stale IN (0, 1)),
         PRIMARY KEY (owner, name)) STRICT`.execute(db);
-    },
-  },
-  {
-    // An event that no erasure record names was imported as already erased, so it keeps no reason.
-    name: 'add-erased-why',
-    up: async (db) => {
-      await sql`ALTER TABLE events_log ADD COLUMN erased_why TEXT CHECK (
-        erased_why IS NULL
-        OR (erased = 1 AND erased_why IN ('forget', 'expiry', 'dropped')))`.execute(db);
 
-      await sql`UPDATE events_log SET erased_why = (
-        SELECT CASE record.actor_id WHEN 'system/kernel.result-expiry' THEN 'expiry' ELSE 'forget' END
-        FROM events_references AS erasure
-        JOIN events_log AS record ON record.event_id = erasure.event_id
-        WHERE erasure.target_type = 'events.event'
-          AND erasure.target_id = events_log.event_id
-          AND erasure.role = 'erases'
-          AND record.kind = 'events.erased'
-        ORDER BY record.seq DESC
-        LIMIT 1)
-        WHERE erased = 1`.execute(db);
-
-      await sql`CREATE TABLE events_last_forget (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        seq INTEGER NOT NULL) STRICT`.execute(db);
-
-      await sql`INSERT INTO events_last_forget (id, seq)
-        SELECT 1, COALESCE(MAX(seq), 0) FROM events_log
-        WHERE kind = 'events.erased' AND actor_id <> 'system/kernel.result-expiry'`.execute(db);
-    },
-  },
-  {
-    name: 'drop-last-forget',
-    up: async (db) => {
-      await sql`DROP TABLE events_last_forget`.execute(db);
-    },
-  },
-  {
-    name: 'record-event-migrations',
-    up: async (db) => {
       await sql`CREATE TABLE events_migrations (
         owner TEXT NOT NULL,
         position INTEGER NOT NULL,

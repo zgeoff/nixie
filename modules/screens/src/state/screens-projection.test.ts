@@ -86,7 +86,6 @@ test('it builds the same screen, regions and saved layouts live and after a rebu
         is_on: 1,
         is_online: 0,
         online_changed_at_ms: 8000,
-        woke_at_ms: '[]',
       }),
     ],
     regions: [

@@ -3,7 +3,6 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openEventLog } from '@heynixie/events';
-import { seedHistory } from '@heynixie/events/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
@@ -16,7 +15,9 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { listNixieFeatures } from '../schema/list-nixie-features.ts';
 import { buildNixie } from '../start/build-nixie.ts';
+import { NIXIE_ROLES } from '../start/constants.ts';
 import { openPublicNetwork } from '../start/open-nixie-host.ts';
 import type { NixieHost, OpenedHost } from '../start/open-nixie-host.ts';
 import { startWiredHost } from '../start/start-nixie-host.ts';
@@ -41,6 +42,8 @@ async function setupTest() {
   const path = join(exports, 'log.db');
 
   const deps = {
+    features: listNixieFeatures(),
+    roles: NIXIE_ROLES,
     clock: systemClock,
     ids: systemIDs,
     log: throwHookFailure,
@@ -188,118 +191,6 @@ async function setupTest() {
         return z.object({ key: z.string() }).parse(read.payload).key;
       });
     },
-    writeRefusedPayment: async () => {
-      const opened = await openInstalledStore(installed, deps);
-
-      invariant(opened.kind === 'opened', 'the store did not open');
-
-      const writer = { keyRing: opened.keyRing, ids: systemIDs };
-      const action = { type: 'kernel.action', id: systemIDs.uuid() };
-      const send = { type: 'kernel.send', id: systemIDs.uuid() };
-      const item = { type: 'wallet.item', id: systemIDs.uuid() };
-      const page = { type: 'files.file', id: systemIDs.uuid() };
-      const atMs = systemClock.now();
-      const actorID = systemIDs.uuid();
-      const operation = 'wallet.pay';
-
-      try {
-        await opened.store.withWriteTransaction(async (tx) => {
-          const next = () => ({ atMs, actorID, eventID: systemIDs.uuid() });
-
-          await seedHistory(tx, writer, [
-            {
-              ...next(),
-              kind: 'kernel.action-started',
-              subject: action,
-              clear: { operation, actorID, cause: [], askedAtMs: atMs, inputDigest: 'older' },
-              content: {
-                kind: 'present',
-                payload: {
-                  input: { item: 'seed tray' },
-                  actor: { id: actorID, label: 'assistant' },
-                },
-              },
-            },
-            {
-              ...next(),
-              kind: 'wallet.item-kept',
-              subject: item,
-              references: [{ role: 'copies', target: action }],
-              content: { kind: 'present', payload: { item: 'seed tray' } },
-            },
-            {
-              ...next(),
-              kind: 'kernel.send-queued',
-              subject: send,
-              references: [{ role: 'about', target: action }],
-              clear: {
-                operation,
-                actionID: action.id,
-                askedAtMs: null,
-                approvedAtMs: null,
-                retry: { kind: 'never' },
-                whenUnknown: 'fail',
-              },
-              content: {
-                kind: 'present',
-                payload: {
-                  intent: { actionID: action.id, itemID: item.id, purchaseID: systemIDs.uuid() },
-                },
-              },
-            },
-            {
-              ...next(),
-              kind: 'kernel.send-outcome',
-              subject: send,
-              clear: { kind: 'done', by: null, confirmedBy: null },
-              content: { kind: 'present', payload: { sent: { kind: 'unsent' } } },
-            },
-            {
-              ...next(),
-              kind: 'files.staged',
-              subject: { type: 'files.bytes', id: page.id },
-              clear: { atMs },
-              content: { kind: 'present', payload: {} },
-            },
-            {
-              ...next(),
-              kind: 'files.saved',
-              subject: page,
-              references: [
-                { role: 'copies', target: item },
-                { role: 'copies', target: action },
-              ],
-              clear: {
-                feature: 'wallet',
-                mediaType: 'text/plain',
-                ruleType: 'text/plain',
-                bytes: 8,
-                threadIDs: [],
-                isListed: false,
-              },
-              content: {
-                kind: 'present',
-                payload: { name: 'checkout.txt', key: '', durationMs: null },
-              },
-            },
-            {
-              ...next(),
-              kind: 'kernel.action-settled',
-              subject: action,
-              clear: { state: 'refused', reads: [] },
-              content: {
-                kind: 'present',
-                payload: { result: { kind: 'refused', actionID: action.id } },
-              },
-            },
-          ]);
-        });
-      } finally {
-        await opened.store.close();
-      }
-
-      return { action, item, page };
-    },
     readNextExport: async (nixie: NixieHost) => {
       const after = join(exports, 'after.db');
 
@@ -314,69 +205,6 @@ async function setupTest() {
     readNames: () => readdirSync(exports),
   };
 }
-
-test('it exports the exact item ID of an older refused payment after action Forget', async () => {
-  const ctx = await setupTest();
-  const payment = await ctx.writeRefusedPayment();
-  const nixie = await ctx.start();
-  const forgot = await nixie.you.actByName('kernel.forget', { subject: payment.action });
-
-  invariant(forgot.kind === 'done', forgot.kind);
-
-  const report = await ctx.exportLog(nixie);
-
-  invariant(report.kind === 'written', report.kind);
-
-  const rows = ctx.readRows();
-
-  const queued = rows
-    .filter((row) => row['kind'] === 'kernel.send-queued')
-    .find((row) => {
-      const clear = z
-        .object({ actionID: z.string(), operation: z.string() })
-        .parse(JSON.parse(z.string().parse(row['clear'])));
-
-      return clear.operation === 'wallet.pay' && clear.actionID === payment.action.id;
-    });
-
-  invariant(queued);
-
-  const intent = z
-    .object({ intent: z.object({ actionID: z.literal(payment.action.id), itemID: z.string() }) })
-    .parse(JSON.parse(z.string().parse(queued['payload']))).intent;
-
-  const subject = { type: 'wallet.item', id: intent.itemID };
-
-  expect(subject).toStrictEqual(payment.item);
-
-  expect(
-    rows.find(
-      (row) => row['kind'] === 'kernel.action-settled' && row['subject_id'] === payment.action.id,
-    ),
-  ).toMatchObject({ payload_status: 'erased', clear: expect.stringContaining('refused') });
-
-  expect(
-    rows.find((row) => row['kind'] === 'wallet.item-kept' && row['subject_id'] === subject.id),
-  ).toMatchObject({ payload_status: 'present' });
-
-  expect(
-    rows.find((row) => row['kind'] === 'files.saved' && row['subject_id'] === payment.page.id),
-  ).toMatchObject({ payload_status: 'present' });
-
-  const removed = await nixie.you.actByName('kernel.forget', { subject });
-
-  invariant(removed.kind === 'done', removed.kind);
-
-  const after = await ctx.readNextExport(nixie);
-
-  expect(
-    after.find((row) => row['kind'] === 'wallet.item-kept' && row['subject_id'] === subject.id),
-  ).toMatchObject({ payload_status: 'erased' });
-
-  expect(
-    after.find((row) => row['kind'] === 'files.saved' && row['subject_id'] === payment.page.id),
-  ).toMatchObject({ payload_status: 'erased' });
-});
 
 test("it leaves a stored secret, a sign-in's client secret and a file's key out of every byte of the file", async () => {
   const ctx = await setupTest();

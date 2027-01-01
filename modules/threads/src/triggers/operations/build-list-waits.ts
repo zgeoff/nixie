@@ -41,26 +41,14 @@ type ListedWait = Omit<z.infer<typeof listedWait>, 'threadID' | 'agentID'> & {
   readonly agentID: string | null;
 };
 
-const heldWait = z.strictObject({
-  triggerID: field.id(WAIT_SUBJECT_TYPE),
-  threadID: z.null(),
-  on: z.null(),
-  match: z.null(),
-  canFire: z.literal(false),
-  heldReason: z.string(),
-});
-
-type ListedTrigger = ListedWait | z.infer<typeof heldWait>;
-
-export type ListWaitsOperation = Operation<ThreadsScope, z.infer<typeof input>, ListedTrigger[]>;
+export type ListWaitsOperation = Operation<ThreadsScope, z.infer<typeof input>, ListedWait[]>;
 
 const DESCRIPTION = [
   'Lists the triggers that are set, each with its triggerID, its thread, the one agent it wakes or null for every agent there, what it waits for, its note, who set it, when it ends and when it last woke somebody.',
   'Use it before you set a trigger that may already stand, or to find one to end with triggers_stop.',
-  'canFire is false when nothing can set the trigger off. Read broken for a broken trigger or heldReason for a start that the upgrade could not carry over.',
+  'canFire is false when nothing can set the trigger off. Read broken to see why a trigger broke.',
 ].join(' ');
 
-// Shows the waits of every thread, whoever set them, and the starts held during upgrade.
 export function buildListWaits(
   deps: Pick<TriggerDeps, 'getKnown' | 'operationsFor' | 'targets' | 'readZone'>,
 ): ListWaitsOperation {
@@ -74,7 +62,7 @@ export function buildListWaits(
           })
           .meta({ field: 'trigger' });
 
-  const result = z.array(z.union([item, heldWait]));
+  const result = z.array(item);
 
   return {
     description: DESCRIPTION,
@@ -84,7 +72,7 @@ export function buildListWaits(
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'List the triggers', fields: [] }),
     apply: async (tx) => {
-      const rows = await selectStandingWaits(tx).where('owner', '!=', 'waiter').execute();
+      const rows = await selectStandingWaits(tx).execute();
 
       const listed: unknown[] = [];
 
@@ -126,19 +114,6 @@ export function buildListWaits(
           setBy: await readSetter(tx, deps, row.set_by),
           waitsFor: await readWhenWords(tx, deps, when, zone),
           nextAt: isPastEnd ? null : nextAtMs,
-        });
-      }
-
-      const held = await deps.targets?.readHeldLegacyStarts?.(tx.wired);
-
-      for (const start of held ?? []) {
-        listed.push({
-          triggerID: start.waitID,
-          threadID: null,
-          on: null,
-          match: null,
-          canFire: false,
-          heldReason: start.reason,
         });
       }
 

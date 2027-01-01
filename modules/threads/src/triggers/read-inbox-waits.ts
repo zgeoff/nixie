@@ -9,10 +9,7 @@ export async function readInboxWaits(
   tx: ReadTx<ThreadsScope>,
   threadID: string,
 ): Promise<readonly StoppedTrigger[]> {
-  const rows = await selectStandingWaits(tx)
-    .where('thread_id', '=', threadID)
-    .where('owner', '!=', 'waiter')
-    .execute();
+  const rows = await selectStandingWaits(tx).where('thread_id', '=', threadID).execute();
 
   const listed: StoppedTrigger[] = [];
 

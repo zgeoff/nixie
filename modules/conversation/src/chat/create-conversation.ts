@@ -4,28 +4,15 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SubjectRef, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
 import { text, threads } from '@heynixie/threads';
-import type {
-  RecordQuery,
-  RecordedMessage,
-  StoppedWait,
-  TriggerTargets,
-  Wait,
-} from '@heynixie/threads';
+import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { createInboxMessageTypes } from '../ordinary/create-inbox-message-types.ts';
 import { createOrdinaryThreads } from '../ordinary/create-ordinary-threads.ts';
-import { HEARTBEAT_MIGRATION } from '../ordinary/heartbeat-migration.ts';
-import { HELD_LEGACY_STARTS_MIGRATION } from '../ordinary/held-legacy-starts-migration.ts';
-import { HISTORY_IMPORT_MIGRATION } from '../ordinary/history-import-migration.ts';
-import { MESSAGE_SOURCES_EVENT_MIGRATION } from '../ordinary/message-sources-event-migration.ts';
-import { ORDINARY_MIGRATION } from '../ordinary/ordinary-migration.ts';
 import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
 import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
-import { ORDINARY_SHARES_MIGRATION } from '../ordinary/ordinary-shares-migration.ts';
-import { readHeldLegacyStarts } from '../ordinary/read-held-legacy-starts.ts';
 import { readLastUserPost } from '../ordinary/read-last-user-post.ts';
 import { stopTurnsForAgent } from '../ordinary/stop-turns-for-agent.ts';
 import type { OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
@@ -49,6 +36,7 @@ import { readWakeLimit } from '../settings/read-wake-limit.ts';
 import { wakeLimitSettings } from '../settings/wake-limit-settings.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
+import { CONVERSATION_MIGRATION } from './conversation-migration.ts';
 import { makeInterruptEveryone } from './make-interrupt-everyone.ts';
 import { buildChatForget } from './operations/build-chat-forget.ts';
 import { buildChatPost } from './operations/build-chat-post.ts';
@@ -57,7 +45,6 @@ import { buildChatRetry } from './operations/build-chat-retry.ts';
 import { buildChatStartFresh } from './operations/build-chat-start-fresh.ts';
 import { buildChatStop } from './operations/build-chat-stop.ts';
 import type { ChatThread } from './operations/types.ts';
-import { CHAT_MIGRATIONS } from './quiet/chat-migrations.ts';
 import { LOOK_EVERY_MS, OFFERS } from './quiet/constants.ts';
 import { parseDuePayload } from './quiet/parse-due-payload.ts';
 import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
@@ -156,17 +143,7 @@ export function createConversation(options: CreateConversationOptions) {
       message: { shortIDPrefix: 'cvm', forget: 'plain' },
       schedule: { shortIDPrefix: 'sch', forget: 'never' },
     },
-    migrations: [
-      ...CHAT_MIGRATIONS,
-      ...wakeLimitSettings.migrations,
-      ORDINARY_MIGRATION,
-      SCHEDULE_MIGRATION,
-      ORDINARY_SHARES_MIGRATION,
-      HISTORY_IMPORT_MIGRATION,
-      HELD_LEGACY_STARTS_MIGRATION,
-      HEARTBEAT_MIGRATION,
-    ],
-    eventMigrations: [MESSAGE_SOURCES_EVENT_MIGRATION],
+    migrations: [CONVERSATION_MIGRATION, ...wakeLimitSettings.migrations, SCHEDULE_MIGRATION],
     uses: {
       chat,
       messages: threads.messages.use({ ...CHAT_MESSAGE_TYPES, ...inboxTypes }),
@@ -461,24 +438,6 @@ export function createConversation(options: CreateConversationOptions) {
   });
 
   return {
-    writeImportedTriggerBrief: kit.port(
-      async (tx, input: Parameters<NonNullable<TriggerTargets['writeImportedBrief']>>[1]) => {
-        const post = await ordinary?.readMessage(tx.wired, {
-          messageID: input.briefID,
-          inboxID: input.inboxID,
-        });
-
-        if (post?.words !== null && post?.words !== undefined) {
-          await kit.uses.messages.deliver(tx.wired, input.inboxID, 'inbox-imported-brief', {
-            key: `imported-trigger-brief/${input.waitID}`,
-            value: post.words,
-            reference: { type: 'conversation.message', id: post.messageID },
-            wake: false,
-          });
-        }
-      },
-    ),
-    readHeldLegacyStarts: kit.readPort(readHeldLegacyStarts),
     feature: {
       ...legacyFeature,
       operations: {

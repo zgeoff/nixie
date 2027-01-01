@@ -901,6 +901,6 @@ test('it labels a known request unavailable when its recorded opening is missing
 
   expect(inspected).toMatchObject({
     kind: 'done',
-    value: { source: 'unavailable', body: null, gaps: ['Original opening unavailable'] },
+    value: { source: 'unavailable', body: null, gaps: ['Original request details unavailable'] },
   });
 });

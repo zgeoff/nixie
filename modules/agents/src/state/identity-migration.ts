@@ -9,6 +9,8 @@ export const IDENTITY_MIGRATION: Migration = {
       .addColumn('actor_id', 'text', (column) => column.notNull().unique())
       .addColumn('is_original', 'integer', (column) => column.notNull())
       .addColumn('created_seq', 'integer', (column) => column.notNull())
+      .addColumn('lifetime_id', 'text')
+      .addColumn('lifetime_seq', 'integer')
       .execute();
   },
 };

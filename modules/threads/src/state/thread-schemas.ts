@@ -4,15 +4,13 @@ const subjectRef = z.object({ type: z.string(), id: z.string() });
 const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
 const useLimits = z.array(useLimit);
 const threadState = z.enum(['open', 'ended']);
-const maxActions = z.record(z.string(), z.int().positive());
 
 // Whose permissions a thread has in place of its own column's, copied as it opened: the kind whose
 // column holds, the operations that the runs before it were narrowed to, or null for the whole
-// column. limits is empty but in an older store, where a run could limit how often it acts.
+// column.
 const followed = z.object({
   kind: z.string(),
   operations: z.array(z.string()).nullable(),
-  limits: z.array(z.object({ run: subjectRef, maxActions })),
 });
 
 const restoredThreads = z.array(
@@ -27,7 +25,6 @@ const restoredThreads = z.array(
 
 // What each event keeps in the clear: IDs, names of kinds, and counts, never anyone's words.
 export const THREAD_SCHEMAS = {
-  imported: z.object({ feature: z.string(), membership: subjectRef }),
   opened: z.object({
     feature: z.string(),
     kind: z.string(),
@@ -43,9 +40,6 @@ export const THREAD_SCHEMAS = {
     run: subjectRef,
     operations: z.array(z.string()).nullable(),
     onlyUses: useLimits,
-
-    // An older store holds how often some runs could act.
-    maxActions: maxActions.optional(),
   }),
   finished: z.object({ state: threadState }),
   said: z.object({ threadID: z.string(), sender: z.string() }),
@@ -90,19 +84,6 @@ export const THREAD_SCHEMAS = {
     heardInterrupt: z.boolean(),
     isTurnOpen: z.boolean(),
     isTurnFull: z.boolean().optional(),
-  }),
-  actionCounted: z.object({
-    runs: z.array(subjectRef),
-    operation: z.string(),
-    keyDigest: z.string(),
-  }),
-
-  // isKept: false gives the places back.
-  actionSettled: z.object({
-    runs: z.array(subjectRef),
-    operation: z.string(),
-    keyDigest: z.string(),
-    isKept: z.boolean(),
   }),
   restored: z.object({ copiedAtMs: z.int(), threads: restoredThreads }),
 };

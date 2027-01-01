@@ -25,15 +25,13 @@ const { step, inventory, ...paths } = argsSchema.parse(JSON.parse(process.argv[2
 await restoreBackup(
   {
     ...paths,
+    features: [],
+    roles: { owner: 'Owner' },
     listKeptFiles: () => Promise.resolve(inventory),
     isConfirmed: true,
     warn: () => {},
     log: () => {},
     clock: { now: () => 5000, sleep: () => Promise.resolve() },
-    ids: {
-      uuid: () => crypto.randomUUID(),
-      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-    },
   },
   {
     ...RESTORE_STEPS,

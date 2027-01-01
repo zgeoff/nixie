@@ -17,16 +17,13 @@ export function toThreadMessage(
       sender: 'assistant',
       ...source,
     }))
-    .with({ kind: 'reminder' }, () => ({ kind: 'sender', sender: 'reminder' }))
     .with({ kind: 'feature' }, (author) => ({ kind: 'sender', sender: author.feature }))
     .exhaustive();
 
   const header = {
     messageID: message.messageID,
     atMs: message.atMs,
-    ...(message.visibility === 'transcript' || message.author.kind === 'reminder'
-      ? { visibility: 'transcript' as const }
-      : {}),
+    ...(message.visibility === 'transcript' ? { visibility: 'transcript' as const } : {}),
     ...(message.originThreadID === null ? {} : { originThreadID: message.originThreadID }),
     ...(message.scheduleID === null ? {} : { scheduleID: message.scheduleID }),
     ...(message.sourceMessageID === null ? {} : { sourceMessageID: message.sourceMessageID }),

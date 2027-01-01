@@ -47,7 +47,7 @@ test('it reads what the last restore cut, which is nothing for a store never res
   expect(read).toStrictEqual({ kind: 'done', value: null });
 });
 
-test.each(['devices.sign-out-all', 'log.export', 'conversation.post', 'tasks.stop', ''])(
+test.each(['devices.sign-out-all', 'log.export', 'conversation.post', 'conversation.stop', ''])(
   'it runs nothing for %p, which no host command names',
   async (operation) => {
     const ctx = await setupTest();

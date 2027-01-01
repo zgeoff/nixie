@@ -29,7 +29,7 @@ async function setupTest() {
   };
 
   const stopped: Participant[] = [];
-  const policy = { asksOnPost: false };
+  const policy: { askOn: string | null } = { askOn: null };
 
   const retired = new Set<string>();
 
@@ -94,7 +94,7 @@ async function setupTest() {
     actors: [{ id: 'owner', label: 'Owner' }, assistant, guest],
     policy: (_wired, input) =>
       Promise.resolve({
-        kind: policy.asksOnPost && input.operation === 'conversation.post-thread' ? 'ask' : 'allow',
+        kind: policy.askOn === input.operation && input.check.kind === 'new' ? 'ask' : 'allow',
         reason: { text: 'Test policy', credits: [] },
       }),
   });
@@ -124,6 +124,7 @@ async function setupTest() {
       assistant,
       [
         'conversation.post-thread',
+        'conversation.forget',
         'conversation.change-own-model',
         'conversation.add-agent-to-thread',
         'conversation.remove-agent-from-thread',
@@ -154,13 +155,20 @@ async function setupTest() {
         .filter((kind) => !kind.startsWith('kernel.'));
     },
 
-    // The host that a restart gives once it has rebuilt every projection from the log.
+    // The host and ports that a restart gives after rebuilding every projection from the log.
     restartRebuilt: async () => {
       const next = createParts();
 
       await seedStaleProjections(host.store);
 
-      return host.restart(next.conversation.features, next.services);
+      const restarted = await host.restart(next.conversation.features, next.services);
+
+      const [rebuiltFeature] = next.conversation.features;
+      const rebuiltOrdinary = next.conversation.ordinary;
+
+      invariant(rebuiltOrdinary !== undefined);
+
+      return { host: restarted, feature: rebuiltFeature, ordinary: rebuiltOrdinary };
     },
     reopen: () => host.write(feature, (tx) => built.open(tx.wired)),
     files,
@@ -271,7 +279,34 @@ test('it reads a native conversation post after forgetting its text and attachme
   expect(items[0]).not.toHaveProperty('fileIDs');
 });
 
-test('it still shows where a forgotten opening message was after its projection is rebuilt', async () => {
+test('it shows the opening words on the card that asks to forget them', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Hang the herbs beside the window.');
+
+  ctx.policy.askOn = 'conversation.forget';
+
+  const asked = await ctx
+    .asAssistant(CONVERSATION_THREAD_ID)
+    .act('conversation.forget', { messageID: opening.messageID });
+
+  const questions = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  expect(asked.kind).toBe('asked');
+
+  expect(pickDoneValue(questions)).toMatchObject([
+    {
+      description: {
+        kind: 'drawn',
+        value: {
+          sentence: 'Forget this message',
+          fields: [{ label: 'Message', value: 'Hang the herbs beside the window.' }],
+        },
+      },
+    },
+  ]);
+});
+
+test('it keeps the place of a forgotten opening and refuses to forget it again after replay', async () => {
   const ctx = await setupTest();
   const opening = await ctx.open('Prune the quince.');
 
@@ -281,10 +316,82 @@ test('it still shows where a forgotten opening message was after its projection 
 
   const before = await ctx.owner.act('conversation.read-thread', query);
   const restarted = await ctx.restartRebuilt();
-  const after = await restarted.capability().act('conversation.read-thread', query);
 
-  expect(pickDoneValue(before).messages).toHaveLength(1);
+  const reader = restarted.host.capability();
+
+  const after = await reader.act('conversation.read-thread', query);
+  const again = await reader.act('conversation.forget', { messageID: opening.messageID });
+
+  expect(again).toMatchObject({ kind: 'refused', refusal: { kind: 'already-forgotten' } });
+
+  expect(pickDoneValue(before).messages).toMatchObject([
+    { messageID: opening.messageID, text: null },
+  ]);
+
   expect(pickDoneValue(after)).toStrictEqual(pickDoneValue(before));
+});
+
+test('it keeps mixed thread history and erases only the selected inbox message after replay', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const post = await ctx.owner.act('conversation.post', { text: 'Use the small crate.' });
+
+  const sent = await ctx.owner.act('conversation.send', {
+    threadID,
+    membershipVersion: 1,
+    message: 'Leave it on the bench.',
+  });
+
+  const postedID = pickDoneValue(post).messageID;
+  const sentID = pickDoneValue(sent).messageID;
+
+  const sibling = await ctx.open('Check the spare wheels.');
+
+  const other = { threadID: schemas.threadIDInput.parse(sibling.threadID) };
+
+  const before = await ctx.owner.act('conversation.read-thread', { threadID });
+  const otherBefore = await ctx.owner.act('conversation.read-thread', other);
+  const listed = await ctx.owner.act('conversation.list', {});
+  const matching = await ctx.owner.act('conversation.find', { query: 'spare wheels' });
+  const forgotten = await ctx.owner.act('conversation.forget', { messageID: postedID });
+  const restarted = await ctx.restartRebuilt();
+
+  const owner = restarted.host.capability();
+
+  const rebuilt = await owner.act('conversation.read-thread', { threadID });
+  const otherRebuilt = await owner.act('conversation.read-thread', other);
+  const listedRebuilt = await owner.act('conversation.list', {});
+  const matchingRebuilt = await owner.act('conversation.find', { query: 'spare wheels' });
+
+  expect(
+    pickDoneValue(before).messages.map((message) => [message.messageID, message.text]),
+  ).toStrictEqual([
+    [postedID, 'Use the small crate.'],
+    [sentID, 'Leave it on the bench.'],
+  ]);
+
+  expect({
+    forgotten: pickDoneValue(forgotten),
+    history: pickDoneValue(rebuilt).messages.map((message) => [message.messageID, message.text]),
+    sibling: pickDoneValue(otherRebuilt),
+    listed: pickDoneValue(listedRebuilt),
+    matching: pickDoneValue(matchingRebuilt),
+  }).toStrictEqual({
+    forgotten: { kind: 'forgotten' },
+    history: [
+      [postedID, null],
+      [sentID, 'Leave it on the bench.'],
+    ],
+    sibling: pickDoneValue(otherBefore),
+    listed: pickDoneValue(listed),
+    matching: pickDoneValue(matching),
+  });
+
+  expect(pickDoneValue(matching).items.map((thread) => thread.threadID)).toStrictEqual([
+    other.threadID,
+  ]);
 });
 
 test('it names peer posts delivered to the request inbox after the request began', async () => {
@@ -332,7 +439,7 @@ test('it names peer posts delivered to the request inbox after the request began
   expect(posts).toStrictEqual([later.messageID]);
 });
 
-test('it delivers a selected earlier post without waking or changing its original audience', async () => {
+test('it keeps access to a shared earlier post after replay without changing its original audience', async () => {
   const ctx = await setupTest();
 
   const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
@@ -375,6 +482,14 @@ test('it delivers a selected earlier post without waking or changing its origina
   );
 
   const deliveries = await ctx.readDeliveries();
+  const restarted = await ctx.restartRebuilt();
+
+  const rebuiltShare = await restarted.host.read(restarted.feature, (tx) =>
+    restarted.ordinary.readMessage(tx.wired, {
+      inboxID: guest.inboxID,
+      messageID: posted.messageID,
+    }),
+  );
 
   expect(deliveries.at(-1)).toMatchObject({
     inboxID: guest.inboxID,
@@ -383,6 +498,7 @@ test('it delivers a selected earlier post without waking or changing its origina
   });
 
   expect(shared?.recipientMembershipIDs).toStrictEqual(original.recipientMembershipIDs);
+  expect(rebuiltShare).toStrictEqual(shared);
 });
 
 test('it rolls back membership and its version when a shared attachment cannot be given', async () => {
@@ -544,7 +660,7 @@ test('it previews pending actions and withdraws only the departing membership re
 
   invariant(guest !== null);
 
-  ctx.policy.asksOnPost = true;
+  ctx.policy.askOn = 'conversation.post-thread';
 
   await ctx
     .asGuest(guest)
@@ -738,6 +854,8 @@ test('it stores a capped cross-thread post and only the intended inbox can hydra
     replyTo: opening.messageID,
   });
 
+  invariant(sent.kind === 'done');
+
   const post = schemas.receiptSchema.parse(pickDoneValue(sent));
 
   expect(post).toMatchObject({ wakes: false, wakeLimitReached: true });
@@ -763,6 +881,8 @@ test('it stores a capped cross-thread post and only the intended inbox can hydra
     target: {
       author: { kind: 'agent', agentID: 'first-agent' },
       originThreadID: CONVERSATION_THREAD_ID,
+      sourceInboxID: CONVERSATION_THREAD_ID,
+      sourceActionID: sent.actionID,
       replyTo: opening.messageID,
       words: { text: 'Use the shallow tray' },
     },
@@ -846,6 +966,9 @@ test('it returns the same opening for a repeated schedule occurrence', async () 
   expect(message).toMatchObject({
     scheduleID: 'schedule-1',
     author: { kind: 'agent', agentID: 'first-agent' },
+    originThreadID: CONVERSATION_THREAD_ID,
+    sourceInboxID: null,
+    sourceActionID: null,
   });
 });
 
@@ -1330,7 +1453,7 @@ test('it keeps the heartbeat of a thread through a rebuild without moving it in 
   const set = await ctx.owner.act('conversation.set-heartbeat', { threadID, minutes: 15 });
   const page = await ctx.owner.act('conversation.list', {});
   const restarted = await ctx.restartRebuilt();
-  const rebuilt = await restarted.capability().act('conversation.read-thread', { threadID });
+  const rebuilt = await restarted.host.capability().act('conversation.read-thread', { threadID });
 
   expect(set.kind).toBe('done');
 

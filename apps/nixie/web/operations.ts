@@ -1929,10 +1929,6 @@ declare module '@heynixie/contract' {
                 readonly agentID: string;
               }
             | {
-                readonly kind: 'reminder';
-                readonly reminderID: string;
-              }
-            | {
                 readonly kind: 'feature';
                 readonly feature: string;
               };
@@ -10000,43 +9996,32 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists the triggers that are set, each with its triggerID, its thread, the one agent it wakes or null for every agent there, what it waits for, its note, who set it, when it ends and when it last woke somebody. Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off. Read broken for a broken trigger or heldReason for a start that the upgrade could not carry over.
+    // Lists the triggers that are set, each with its triggerID, its thread, the one agent it wakes or null for every agent there, what it waits for, its note, who set it, when it ends and when it last woke somebody. Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off. Read broken to see why a trigger broke.
     // effects: threads.list-waits
     readonly 'threads.list-waits': {
       readonly input: Readonly<Record<string, never>>;
-      readonly output: readonly (
-        | {
-            // field: id of threads.wait
-            readonly triggerID: string;
+      readonly output: readonly {
+        // field: id of threads.wait
+        readonly triggerID: string;
 
-            // field: id of conversation.thread
-            readonly threadID: string;
-            readonly on: string;
-            readonly match: unknown;
-            readonly windowMinutes: number;
-            readonly until: number | null;
+        // field: id of conversation.thread
+        readonly threadID: string;
+        readonly on: string;
+        readonly match: unknown;
+        readonly windowMinutes: number;
+        readonly until: number | null;
 
-            // field: time
-            readonly setAtMs: number;
-            readonly lastWakeAtMs: number | null;
-            readonly canFire: boolean;
-            readonly broken: 'match' | 'source-gone' | 'refused' | 'missed' | null;
-            readonly note: string | null;
-            readonly agentID: string | null;
-            readonly setBy: string;
-            readonly waitsFor: string | null;
-            readonly nextAt: number | null;
-          }
-        | {
-            // field: id of threads.wait
-            readonly triggerID: string;
-            readonly threadID: null;
-            readonly on: null;
-            readonly match: null;
-            readonly canFire: false;
-            readonly heldReason: string;
-          }
-      )[];
+        // field: time
+        readonly setAtMs: number;
+        readonly lastWakeAtMs: number | null;
+        readonly canFire: boolean;
+        readonly broken: 'match' | 'source-gone' | 'refused' | 'missed' | null;
+        readonly note: string | null;
+        readonly agentID: string | null;
+        readonly setBy: string;
+        readonly waitsFor: string | null;
+        readonly nextAt: number | null;
+      }[];
       readonly refusal: never;
     };
 
@@ -10123,13 +10108,9 @@ declare module '@heynixie/contract' {
           | {
               readonly messageID: string;
               readonly who: 'assistant' | 'others';
-              readonly sentBy:
-                | {
-                    readonly feature: string;
-                  }
-                | {
-                    readonly reminderID: string;
-                  };
+              readonly sentBy: {
+                readonly feature: string;
+              };
 
               // field: time
               readonly atMs: number;

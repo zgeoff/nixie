@@ -2115,43 +2115,46 @@ test('it fails an unreadable queued wire without claiming the user forgot it', a
   });
 });
 
-test.each([
-  'an attempt',
-  'an answer to a question before an attempt',
-  'the end of an attempt that is out',
-  'a look at work that goes on',
-  'your answer whether it went',
-] as const)('it restores an erased action without waiting for %s', async (state) => {
+test('it abandons the outstanding send of a forgotten action when a copy is restored', async () => {
   const ctx = setupTest();
   const line = ctx.buildLine();
 
-  const begun = await ctx.seed[state](line);
+  line.attempt = ctx.office.silent;
+  line.look = ctx.office.finds({ kind: 'landed', sent: 'receipt-1' });
 
-  invariant(begun.sent.kind === 'sending', begun.sent.kind);
+  const host = await startWireHost(line);
+  const sent = await host.send('north');
 
-  const id = begun.sent.actionID;
+  invariant(sent.kind === 'sending', sent.kind);
 
-  await begun.host.eraseCopiedAction(id);
-  await begun.host.restore();
+  const id = sent.actionID;
 
-  const restored = await begun.host.readCopiedAction(id);
-  const questions = await begun.host.readQuestions();
+  const forgotten = await host.forget(id);
+  const before = await host.readCopiedAction(id);
+  const pending = await host.readSends();
 
-  await begun.host.restartRebuilt();
+  await host.restore();
+  await host.resume();
+  await ctx.passThrough(host);
+  await host.restartRebuilt();
 
-  const rebuilt = await begun.host.readCopiedAction(id);
+  const rebuilt = await host.readCopiedAction(id);
+  const end = await ctx.readEnd(host, line);
 
-  expect(restored).toStrictEqual({
-    state: state === 'your answer whether it went' ? 'sent' : 'failed',
-    result: 'erased',
-    erased: true,
+  expect(forgotten.kind).toBe('done');
+  expect(before).toStrictEqual({ state: 'failed', result: 'erased', erased: true });
+  expect(pending).toStrictEqual([{ outcome: 'pending' }]);
+  expect(rebuilt).toStrictEqual(before);
+
+  expect(end).toStrictEqual({
+    sends: [{ outcome: 'abandoned', mayHaveGone: true }],
+    questions: [],
+    attempts: 1,
+    looks: 0,
   });
-
-  expect(rebuilt).toStrictEqual(restored);
-  expect(questions).toStrictEqual([]);
 });
 
-test('it restores an erased approval request without reviving its result', async () => {
+test('it keeps a forgotten approval withdrawn after restore and replay', async () => {
   const ctx = setupTest();
 
   const host = await startWireHost(ctx.buildLine(), {
@@ -2166,7 +2169,7 @@ test('it restores an erased approval request without reviving its result', async
 
   invariant(asked.kind === 'asked', asked.kind);
 
-  await host.eraseCopiedAction(asked.actionID);
+  await host.forget(asked.actionID);
   await host.restore();
 
   const restored = await host.readCopiedAction(asked.actionID);
@@ -2176,7 +2179,7 @@ test('it restores an erased approval request without reviving its result', async
 
   const rebuilt = await host.readCopiedAction(asked.actionID);
 
-  expect(restored).toStrictEqual({ state: 'failed', result: 'erased', erased: true });
+  expect(restored).toStrictEqual({ state: 'withdrawn', result: 'erased', erased: true });
   expect(rebuilt).toStrictEqual(restored);
   expect(questions).toStrictEqual([]);
 });
@@ -2193,7 +2196,7 @@ test('it closes a forgotten queued send and never sends it on resume', async () 
 
   invariant(queued.kind === 'sending', queued.kind);
 
-  await host.eraseCopiedAction(queued.actionID);
+  await host.forget(queued.actionID);
   await host.restore();
   await host.resume();
   await host.restartRebuilt();
@@ -2201,7 +2204,7 @@ test('it closes a forgotten queued send and never sends it on resume', async () 
   const restored = await host.readCopiedAction(queued.actionID);
   const sends = await host.readSends();
 
-  expect(restored).toStrictEqual({ state: 'failed', result: 'erased', erased: true });
+  expect(restored).toStrictEqual({ state: 'sent', result: 'erased', erased: true });
   expect(sends).toMatchObject([{ outcome: 'abandoned' }]);
   expect(line.attempts).toHaveLength(0);
 });

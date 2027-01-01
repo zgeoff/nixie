@@ -1,25 +1,21 @@
-import { buildOwnedProjections, openEventLog } from '@heynixie/events';
+import { openEventLog } from '@heynixie/events';
 import type { CopyMark } from '@heynixie/storage';
 import type { ActionsEnv } from '../act/types.ts';
-import type {
-  EventLog,
-  MarkedProjection,
-  ProjectionVersions,
-  StoppedProjection,
-  Store,
-} from '../core-tier/types.ts';
+import type { EventLog, MarkedProjection, StoppedProjection, Store } from '../core-tier/types.ts';
+import { KEY_REFUSAL } from '../installation/constants.ts';
 import { resolveInstallation } from '../installation/resolve-installation.ts';
 import type {
   InstallationRequest,
   ResolvedInstallation,
 } from '../installation/resolve-installation.ts';
-import { KERNEL_OWNER, KERNEL_PROJECTIONS } from '../schema/kernel-owner.ts';
 import type { Feature, KernelPlan, StartResult } from '../types.ts';
 import { buildEventMigrationRefusal } from './build-event-migration-refusal.ts';
 import { buildMigrateRefusal } from './build-migrate-refusal.ts';
 import { describeSync } from './describe-sync.ts';
 import { listEventMigrations } from './list-event-migrations.ts';
+import { listOwnedProjections } from './list-owned-projections.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
+import { readLogVersionRefusal } from './read-log-version-refusal.ts';
 
 type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
 
@@ -55,12 +51,7 @@ export async function openLoggedStore(
   const log = openEventLog({
     keyRing: plan.keyRing,
     ids: { uuid: () => plan.ids.uuid() },
-    projections: [
-      buildOwnedProjections(KERNEL_OWNER, KERNEL_PROJECTIONS, { mustForget: true }),
-      ...plan.features.map((feature) =>
-        buildOwnedProjections(readOwner(owners, feature.name), feature.projections),
-      ),
-    ],
+    projections: listOwnedProjections(plan.features, owners),
     inMemory: plan.features.flatMap((feature) => feature.inMemory),
     migrations: listEventMigrations(plan.features),
     ...(points.onProjectionStopped === undefined
@@ -77,24 +68,13 @@ export async function openLoggedStore(
     return buildMigrateRefusal(ledger.refusal);
   }
 
-  const unmigratable = await plan.store.withReadTransaction((tx) => log.readMigrationRefusal(tx));
-
-  if (unmigratable !== null) {
-    return buildEventMigrationRefusal(unmigratable);
-  }
-
   // A new store has no record of its projections yet.
-  const versions: ProjectionVersions =
-    ledger.ran === 0
-      ? { kind: 'same' }
-      : await plan.store.withReadTransaction((tx) => log.readProjectionVersions(tx));
+  const versionRefusal = await plan.store.withReadTransaction((tx) =>
+    readLogVersionRefusal(tx, log, ledger.ran > 0),
+  );
 
-  if (versions.kind === 'newer') {
-    return {
-      kind: 'refused',
-      reason: 'newer-store',
-      detail: `a newer release wrote this store: it holds version ${String(versions.recorded)} of ${versions.owner}.${versions.name}, and this release has version ${String(versions.installed)}`,
-    };
+  if (versionRefusal !== null) {
+    return versionRefusal;
   }
 
   const migrated = await plan.store.runMigrations(schemas, plan.clock.now());
@@ -114,16 +94,6 @@ export async function openLoggedStore(
   return { kind: 'opened', log, owners, installation: ready, copy };
 }
 
-function readOwner<T>(owners: ReadonlyMap<string, T>, name: string): T {
-  const owner = owners.get(name);
-
-  if (owner === undefined) {
-    throw new Error(`the feature ${name} has no owner`);
-  }
-
-  return owner;
-}
-
 // Refuses a key the log was not made with, then checks the installation before anything else
 // writes (it binds the key only on an empty store it installs), migrates the events, rebuilds stale
 // projections and replays the in-memory ones, all in one transaction.
@@ -137,7 +107,7 @@ async function readyLog(
       const check = await log.checkKeyRing(tx);
 
       if (check.kind === 'mismatched') {
-        throw new StartRefusedError('key', 'the root key is not the one this log was made with');
+        throw new StartRefusedError(KEY_REFUSAL.reason, KEY_REFUSAL.detail);
       }
 
       const installation = await resolveInstallation(tx, log, request, check.kind === 'matched');

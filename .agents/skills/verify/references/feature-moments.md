@@ -33,18 +33,22 @@ note to it, and a model can add a reflection.
 
 ## How to drive it
 
-Send a first message whose reply saves a memory, as the [memory map](feature-memory.md) says, so the
-moment has a tool use to keep and a memory to link. Then queue a reply that keeps the 3 newest
-messages, and send a second message as the [chat map](feature-chat.md) says:
+In the original Conversation, [save a memory](feature-memory.md#how-to-drive-it). Queue the reply
+below, then [send another message](feature-chat.md#how-to-drive-it). Count log entries for
+`messages`. A delivery can have its own entry.
 
 ```wringer
-bun verify action script-reply --keep-moment '{"title":"How the garden gets watered","messages":3}' --text 'Kept it.'
+bun verify action script-reply --keep-moment '{"title":"How the garden gets watered","messages":4}' --text 'Kept it.'
 bun verify browser snapshot --until-text 'Kept a moment'
 bun verify browser click --role link --name 'Open'
 bun verify browser snapshot --until-text 'Forget this moment'
 ```
 
-On the moment's page, link the memory:
+Find both messages in the moment and open `memory_remember`. To check a forget, keep a moment with a
+`memory_recall` call. Read the result, forget the memory, then reopen the moment. Look for the ID
+and version and check that the result no longer includes the text.
+
+Link a memory you still have.
 
 ```wringer
 bun verify browser click --role button --name 'Link a memory'

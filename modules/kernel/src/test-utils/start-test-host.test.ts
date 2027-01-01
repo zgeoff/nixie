@@ -74,10 +74,14 @@ async function setupTest() {
     },
   });
 
+  const rounds: number[] = [];
+
   const water = kit.worker({
     name: 'water',
-    everyMs: 3_600_000,
+    everyMs: 1000,
     work: async (context) => {
+      rounds.push(context.atMs);
+
       const dry = await context.read((tx) =>
         tx.db
           .selectFrom('garden_beds')
@@ -96,6 +100,8 @@ async function setupTest() {
           });
         }
       });
+
+      return { nextAtMs: context.atMs + 500 };
     },
   });
 
@@ -182,6 +188,7 @@ async function setupTest() {
 
   return {
     ...testHost,
+    rounds,
     askToPlant: () => capability.act('garden.plant', {}),
     approveOpen: async () => {
       const listed = await capability.act('kernel.questions', { state: 'open' });
@@ -213,15 +220,26 @@ async function setupTest() {
   };
 }
 
-test('#runWorker runs one round of the named worker and waits for it to end', async () => {
+test('#runWorker leaves work until asked and returns the next due time', async () => {
   const ctx = await setupTest();
 
   await ctx.plantBed();
-  await ctx.runWorker('garden.water');
 
+  ctx.clock.advance(5000);
+
+  await waitForQuiet();
+
+  const before = [...ctx.rounds];
+
+  const nextAtMs = await ctx.runWorker('garden.water');
   const beds = await ctx.readBeds(ctx);
 
-  expect(beds).toStrictEqual([{ watered_at_ms: 1000 }]);
+  expect({ before, rounds: ctx.rounds, nextAtMs, beds }).toStrictEqual({
+    before: [],
+    rounds: [6000],
+    nextAtMs: 6500,
+    beds: [{ watered_at_ms: 6000 }],
+  });
 });
 
 test('#runWorker refuses a worker name no feature declares', async () => {

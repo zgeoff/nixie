@@ -2118,7 +2118,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
   ]);
 });
 
-test('it shows the ID of your message in the request for a summary, and opens the message by that ID after it', async () => {
+test('it keeps the current summary and an earlier message ID when the conversation reopens', async () => {
   const ctx = await setupTest([
     {
       text: 'Noted.',
@@ -2156,15 +2156,42 @@ test('it shows the ID of your message in the request for a summary, and opens th
 
   invariant(shortID !== undefined, 'the request for a summary shows the ID of a message');
 
+  await ctx.waitForReply(3, 'It has.');
+
+  const before = await ctx.readTexts();
+
+  await ctx.restart();
+
   const opened = await ctx.callTool('log_read', { messageID: shortID });
 
-  expect({ shown: shortIDs.length, asked: messages.at(-1), opened }).toStrictEqual({
+  await ctx.waitForReply(5, 'Done.');
+
+  const resumed = ctx.readUserTexts(3);
+
+  const after = await ctx.readTexts();
+  const questions = await ctx.readYou().act('kernel.questions', {});
+
+  invariant(questions.kind === 'done', 'the questions are readable');
+
+  expect({
+    shown: shortIDs.length,
+    asked: messages.at(-1),
+    opened,
+    summaries: resumed.filter((text) => text.startsWith('<system-message type="summary"')),
+    newQuestion: resumed.filter((text) => text.includes('Look it up.')),
+    after,
+    questions: questions.value,
+  }).toStrictEqual({
     shown: 1,
     asked: {
       role: 'user',
       text: expect.stringContaining('a message ID you cite opens that message there.'),
     },
     opened: expect.stringContaining('Plant the garlic in March.'),
+    summaries: [expect.stringContaining('We settled when to plant the garlic.')],
+    newQuestion: [expect.stringContaining('Look it up.')],
+    after: [...before, 'Look it up.', 'Done.'],
+    questions: [],
   });
 });
 

@@ -280,8 +280,7 @@ function setupTest() {
       });
     },
 
-    // installs the store as a release without the files' last migration would, so the next start
-    // upgrades it; an install stores no file, so it runs without that migration
+    // Leave the final agent index for start to create while the health command runs.
     installOneMigrationBehind: async () => {
       const key = openRootKeyRing(rootKeyPath);
 
@@ -302,7 +301,7 @@ function setupTest() {
           runMigrations: (owners, atMs) =>
             inner.runMigrations(
               owners.map((owner) =>
-                owner.name === 'files'
+                owner.name === 'agent'
                   ? { ...owner, migrations: owner.migrations.slice(0, -1) }
                   : owner,
               ),
@@ -317,8 +316,8 @@ function setupTest() {
     },
 
     // records a version of the places projection that only a later release has
-    writeNewerVersion: async () => {
-      const opened = await openSqliteStore(dataPath, {
+    writeNewerVersion: async (path = dataPath) => {
+      const opened = await openSqliteStore(path, {
         log: throwHookFailure,
       });
 
@@ -571,10 +570,17 @@ test('it refuses a store that a newer release wrote, and changes nothing', async
   await ctx.writeInstalledStore();
   await ctx.writeNewerVersion();
 
-  const code = await ctx.run(['start']);
+  const before = ctx.readFolder();
 
-  expect({ code, lines: ctx.readLog() }).toStrictEqual({
+  const code = await ctx.run(['start'], { NIXIE_FILES_DIR: join(ctx.folder, 'attachments') });
+
+  expect({
+    code,
+    lines: ctx.readLog(),
+    intact: Bun.deepEquals(ctx.readFolder(), before),
+  }).toStrictEqual({
     code: 1,
+    intact: true,
     lines: [
       {
         event: 'nixie.start_refused',
@@ -1104,6 +1110,50 @@ test('it refuses to export the log of a stopped nixie, and says to start it firs
   });
 });
 
+test('it refuses to back up a stopped store whose places projection is newer', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.writeNewerVersion();
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({
+    code,
+    lines: ctx.lines,
+    intact: Bun.deepEquals(ctx.readFolder(), before),
+  }).toStrictEqual({
+    code: 1,
+    lines: [expect.stringMatching(/^refused newer-store: .*version 900 of places\./u)],
+    intact: true,
+  });
+});
+
+test('it refuses to restore a newer places projection before replacing the installed store', async () => {
+  const ctx = setupTest();
+  const saved = join(ctx.folder, 'saved');
+
+  await ctx.writeInstalledStore();
+  await ctx.run(['backup', '--to', saved]);
+  await ctx.writeNewerVersion(join(saved, 'nixie.db'));
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['restore', '--from', saved, '--yes']);
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    intact: Bun.deepEquals(ctx.readFolder(), before),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^refused newer-store: .*version 900 of places\./u),
+    intact: true,
+  });
+});
+
 test('it backs up a stopped nixie by opening the store', async () => {
   const ctx = setupTest();
 
@@ -1145,7 +1195,7 @@ test('it backs up the store itself when a crashed nixie left its socket behind',
   });
 });
 
-test('it starts with the backup settings of an earlier release, warns first that scheduled backups stopped, and backs up beside the old sets', async () => {
+test('it ignores unknown backup settings and writes a manual backup beside an existing set', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1158,19 +1208,15 @@ test('it starts with the backup settings of an earlier release, warns first that
 
   const code = await ctx.run(['backup', '--to', join(shared, 'nightly')]);
 
-  const hint = expect.stringMatching(
-    /^scheduled backups have stopped, .*: set up a job in your deployment that uses nixie backup --to <folder> /u,
-  );
-
   expect({
     code,
     warned: ctx.readLog().slice(0, 2),
     files: ctx.readFiles('shared').toSorted(),
-  }).toMatchObject({
+  }).toStrictEqual({
     code: 0,
     warned: [
-      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_DIR', hint },
-      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_EVERY', hint },
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_DIR' },
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_EVERY' },
     ],
     files: ['000000000041', 'nightly'],
   });
@@ -2059,7 +2105,7 @@ test('it refuses to start when NIXIE_FILES_DIR names a file, and leaves the stor
   });
 });
 
-test('it leaves the sets of an earlier release alone when it restores a backup', async () => {
+test('it leaves a separate backup folder alone when it restores a backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -3006,6 +3052,7 @@ test('it answers health --live with 0 through a whole start that upgrades the st
 
   await ctx.installOneMigrationBehind();
 
+  const before = readTableRows(ctx.dataPath, 'storage_revisions').length;
   const started = ctx.startUntilStopped({});
 
   const codes = await ctx.readExitsUntilRunning(['--live']);
@@ -3013,6 +3060,7 @@ test('it answers health --live with 0 through a whole start that upgrades the st
   await started.stop();
 
   expect(codes).toStrictEqual([0]);
+  expect(readTableRows(ctx.dataPath, 'storage_revisions')).toHaveLength(before + 1);
 });
 
 test('it answers health with each part and its line within seconds of a start', async () => {

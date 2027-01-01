@@ -92,7 +92,6 @@ const shownItems = z.array(z.string());
 const zone = z.string();
 const turn = z.object({ turnID: z.string() });
 const zonedTurn = z.object({ turnID: z.string(), zone });
-const request = z.object({ turnID: z.string(), requestID: z.string() });
 const queuedWake = z.object({ key: z.string() });
 const cursor = z.object({ messageID: z.string() });
 
@@ -276,7 +275,6 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
     }))
     .with(LOOP_KINDS.cleared, (kind) => ({ kind: 'cleared', ...parseStored(kind, cleared, clear) }))
     .with(LOOP_KINDS.renewed, (kind) => ({ kind: 'renewed', ...parseStored(kind, renewed, clear) }))
-    .with(LOOP_KINDS.limited, (kind) => ({ kind: 'limited', ...parseStored(kind, request, clear) }))
     .with(LOOP_KINDS.interrupt, (kind) => ({
       kind: 'interrupt',
       ...parseStored(kind, turn.extend({ post: subjectRef.exactOptional() }), clear),
@@ -303,7 +301,6 @@ const wakeInput = z.object({
   ...audience,
   turnID: z.string(),
   key: z.string(),
-  scopeID: z.string().exactOptional(),
 });
 
 const messageInput = z.object({
@@ -316,7 +313,6 @@ const messageInput = z.object({
   messageType: z.string().exactOptional(),
   sinceTurnMs: z.number().exactOptional(),
   sinceOwnerMs: z.number().exactOptional(),
-  scopeID: z.string().exactOptional(),
   shownItems: shownItems.exactOptional(),
   ...KEPT_FILES_SCHEMA.shape,
   zone,

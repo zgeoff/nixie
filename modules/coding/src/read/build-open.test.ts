@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import { CODING_KINDS } from '../constants.ts';
+import { writeCodingEvent } from '../record/write-coding-event.ts';
 import { startCodingHostWithRows } from '../test-utils/start-coding-host.ts';
 import { readHistory } from './read-history.ts';
 
@@ -24,7 +26,7 @@ async function setupTest() {
   };
 }
 
-test('it shows your message in the history before the answer to it, newest first', async () => {
+test('it replays your message and its answer in the history, newest first', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -39,6 +41,7 @@ test('it shows your message in the history before the answer to it, newest first
   ctx.outside.say('session-1', { kind: 'answered', messageRef: 'message-1', text: 'Half way.' });
 
   await ctx.runWorker('coding.follow');
+  await ctx.rebuild();
 
   const page = await ctx.openHistory({ codingID });
 
@@ -64,6 +67,52 @@ test('it leaves out what a thread asked the session', async () => {
   const page = await ctx.openHistory({ codingID });
 
   expect(page).toStrictEqual({ history: [], next: null });
+});
+
+test('it routes an answer after replay without adding a thread receipt to your messages', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+  await ctx.openThread('review');
+
+  const codingID = await ctx.start('home');
+
+  await ctx.writeCoding(async (tx) => {
+    const receipt = { actionID: tx.newID(), threadID: 'review' };
+
+    await writeCodingEvent(tx, {
+      kind: CODING_KINDS.answerDue,
+      sessionID: codingID,
+      clear: { ...receipt, wordsID: null },
+    });
+
+    await writeCodingEvent(tx, {
+      kind: CODING_KINDS.messageSent,
+      sessionID: codingID,
+      clear: { ...receipt, messageRef: 'review-1' },
+    });
+  });
+
+  await ctx.rebuild();
+
+  ctx.outside.say('session-1', { kind: 'answered', messageRef: 'review-1', text: 'It closes.' });
+
+  await ctx.runWorker('coding.follow');
+
+  const page = await ctx.openHistory({ codingID });
+  const home = await ctx.readHeard('home');
+  const review = await ctx.readHeard('review');
+
+  expect({ page, home, review }).toStrictEqual({
+    page: { history: [{ what: 'answered', text: 'It closes.' }], next: null },
+    home: [],
+    review: [
+      {
+        value: { codingID, name: 'Fix the gate', what: 'answered', text: 'It closes.' },
+        isWaking: true,
+      },
+    ],
+  });
 });
 
 test('it shows a message as waiting until the service has answered for it', async () => {
@@ -126,6 +175,7 @@ test.each([
   await ctx.advance(480_000);
   await ctx.answerQuestion('coding.message', row.choice);
   await ctx.advance(0);
+  await ctx.rebuild();
 
   const page = await ctx.openHistory({ codingID });
 

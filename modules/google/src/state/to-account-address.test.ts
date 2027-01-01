@@ -21,7 +21,6 @@ async function setupTest() {
   const options = {
     ownerName: 'Wren',
     startsLoaded: 'all' as const,
-    readThreadNames: (_wired: unknown, threadID: string) => Promise.resolve({ other: threadID }),
   };
 
   return {

@@ -1,12 +1,15 @@
 import type { BackupFilesReport } from '@heynixie/contract/host';
-import type { Clock, IDSource, Log } from '@heynixie/kernel';
+import type { Clock, Log } from '@heynixie/kernel';
 import type { openSqliteStore } from '../open-sqlite-store.ts';
 import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
+import type { InstalledStoreOptions } from '../opening/open-installed-store.ts';
+import type { CheckedFile } from '../opening/types.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import type { BackupRequest } from './write-backup.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
 
-export interface BackupRestoreRequest extends Pick<BackupRequest, 'listKeptFiles'> {
+export interface BackupRestoreRequest
+  extends Pick<BackupRequest, 'listKeptFiles'>, Pick<InstalledStoreOptions, 'features' | 'roles'> {
   // The backup's folder, which may be relative to where the caller runs.
   readonly from: string;
   readonly dataPath: string;
@@ -23,7 +26,6 @@ export interface BackupRestoreRequest extends Pick<BackupRequest, 'listKeptFiles
   readonly warn: (line: string) => void;
   readonly log: Log;
   readonly clock: Clock;
-  readonly ids: IDSource;
 }
 
 // The steps that touch the disk, in the order a restore takes them.
@@ -70,5 +72,6 @@ export interface RestoreWork {
   readonly steps: RestoreSteps;
   readonly progress: RestoreProgress;
   readonly lock: HeldWriterLock;
+  readonly destination: CheckedFile | null;
   readonly files: BackupFiles;
 }

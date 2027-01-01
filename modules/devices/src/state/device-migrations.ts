@@ -4,9 +4,8 @@ import { sql } from 'kysely';
 
 export const DEVICE_MIGRATIONS: readonly Migration[] = [
   { name: 'create-sessions', up: createDeviceTables },
-  { name: 'add-session-kinds', up: addSessionKinds },
-  { name: 'add-passkeys', up: addPasskeys },
-  { name: 'add-locks', up: addLocks },
+  { name: 'create-refusals', up: createRefusalsTable },
+  { name: 'create-passkeys', up: createPasskeysTable },
 ];
 
 async function createDeviceTables(db: Kysely<unknown>): Promise<void> {
@@ -19,6 +18,13 @@ async function createDeviceTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('created_at_ms', 'integer', (column) => column.notNull())
     .addColumn('last_used_at_ms', 'integer', (column) => column.notNull())
     .addColumn('revoked_at_ms', 'integer')
+    .addColumn('session_kind', 'text')
+    .addColumn('issued_on', 'text')
+    .addColumn('renamed_event_id', 'text')
+    .addColumn('lock_number', 'integer', (column) => column.notNull().defaultTo(0))
+    .addColumn('locked_at_ms', 'integer')
+    .addColumn('auto_lock_minutes', 'integer')
+    .addColumn('last_input_at_ms', 'integer', (column) => column.notNull().defaultTo(0))
     .modifyEnd(sql`strict`)
     .execute();
 
@@ -29,6 +35,10 @@ async function createDeviceTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('issued_by', 'text')
     .addColumn('expires_at_ms', 'integer', (column) => column.notNull())
     .addColumn('used_by', 'text')
+    .addColumn('session_kind', 'text')
+    .addColumn('issued_on', 'text')
+    .addColumn('ended_at_ms', 'integer')
+    .addColumn('passkey_id', 'text')
     .modifyEnd(sql`strict`)
     .execute();
 
@@ -44,14 +54,7 @@ async function createDeviceTables(db: Kysely<unknown>): Promise<void> {
     .execute();
 }
 
-async function addSessionKinds(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable('devices_sessions').addColumn('session_kind', 'text').execute();
-  await db.schema.alterTable('devices_sessions').addColumn('issued_on', 'text').execute();
-  await db.schema.alterTable('devices_sessions').addColumn('renamed_event_id', 'text').execute();
-  await db.schema.alterTable('devices_codes').addColumn('session_kind', 'text').execute();
-  await db.schema.alterTable('devices_codes').addColumn('issued_on', 'text').execute();
-  await db.schema.alterTable('devices_codes').addColumn('ended_at_ms', 'integer').execute();
-
+async function createRefusalsTable(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable('devices_refusals')
     .addColumn('subject_id', 'text', (column) => column.primaryKey())
@@ -60,9 +63,7 @@ async function addSessionKinds(db: Kysely<unknown>): Promise<void> {
     .execute();
 }
 
-async function addPasskeys(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable('devices_codes').addColumn('passkey_id', 'text').execute();
-
+async function createPasskeysTable(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable('devices_passkeys')
     .addColumn('passkey_id', 'text', (column) => column.primaryKey())
@@ -81,24 +82,5 @@ async function addPasskeys(db: Kysely<unknown>): Promise<void> {
     .addColumn('ended_at_ms', 'integer')
     .addColumn('ended_by', 'text')
     .modifyEnd(sql`strict`)
-    .execute();
-}
-
-async function addLocks(db: Kysely<unknown>): Promise<void> {
-  await db.schema
-    .alterTable('devices_sessions')
-    .addColumn('lock_number', 'integer', (column) => column.notNull().defaultTo(0))
-    .execute();
-
-  await db.schema.alterTable('devices_sessions').addColumn('locked_at_ms', 'integer').execute();
-
-  await db.schema
-    .alterTable('devices_sessions')
-    .addColumn('auto_lock_minutes', 'integer')
-    .execute();
-
-  await db.schema
-    .alterTable('devices_sessions')
-    .addColumn('last_input_at_ms', 'integer', (column) => column.notNull().defaultTo(0))
     .execute();
 }

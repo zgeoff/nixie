@@ -1,15 +1,11 @@
-import { parseStored } from '@heynixie/kernel';
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
 import type { ChatTables } from '../chat/types.ts';
-import { LEGACY_THREADS_CONVERTED } from '../constants.ts';
 import { schemas } from './schemas.ts';
 
 export const ORDINARY_KINDS = {
   opened: 'conversation.thread-opened',
-  historyImported: 'conversation.history-imported',
-  historyReferenced: 'conversation.history-referenced',
   membershipOpened: 'conversation.membership-opened',
   membershipClosed: 'conversation.membership-closed',
   messageShared: 'conversation.message-shared',
@@ -28,32 +24,13 @@ const posted = schemas.messageMetadata.extend({
 
 const delivered = z.object({ wakes: z.boolean(), wakeLimitReached: z.boolean() });
 
-const imported = z.object({
-  sourceKey: z.string(),
-  membershipID: z.string(),
-  titleEventID: z.string(),
-});
-
-const referenced = schemas.storedMetadata.extend({
-  threadID: z.string(),
-  receiptKey: z.string(),
-  atMs: z.number(),
-  seq: z.number(),
-  historySource: schemas.historySource,
-});
-
-const heldStart = z.object({ waitID: z.string(), reason: z.string() });
-const converted = z.object({ held: z.array(heldStart).default([]) });
-
 export const ORDINARY_PROJECTION: Projection<ChatTables> = {
   name: 'ordinary-threads',
-  version: 4,
-  kinds: [...Object.values(ORDINARY_KINDS), LEGACY_THREADS_CONVERTED],
+  version: 5,
+  kinds: Object.values(ORDINARY_KINDS),
   reset: async (db) => {
     await db.deleteFrom('conversation_shares').execute();
-    await db.deleteFrom('conversation_held_legacy_starts').execute();
     await db.deleteFrom('conversation_messages').execute();
-    await db.deleteFrom('conversation_history_imports').execute();
     await db.deleteFrom('conversation_participants').execute();
     await db.deleteFrom('conversation_threads').execute();
   },
@@ -66,17 +43,6 @@ export const ORDINARY_PROJECTION: Projection<ChatTables> = {
 
 // Reads the clear fields alone, so an erased event gives the rows it gave before.
 async function writeEvent(db: Transaction<ChatTables>, event: EventEnvelope): Promise<void> {
-  if (event.kind === LEGACY_THREADS_CONVERTED) {
-    const marker = parseStored(event.kind, converted, event.clear);
-
-    if (marker.held.length > 0) {
-      await db
-        .insertInto('conversation_held_legacy_starts')
-        .values(marker.held.map((start) => ({ wait_id: start.waitID, reason: start.reason })))
-        .execute();
-    }
-  }
-
   if (event.kind === ORDINARY_KINDS.opened) {
     await db
       .insertInto('conversation_threads')
@@ -150,41 +116,6 @@ async function writeEvent(db: Transaction<ChatTables>, event: EventEnvelope): Pr
     await db
       .insertInto('conversation_shares')
       .values({ membership_id: event.subject.id, message_id: shared.messageID })
-      .execute();
-  }
-
-  if (event.kind === ORDINARY_KINDS.historyImported) {
-    const source = imported.parse(event.clear);
-
-    await db
-      .insertInto('conversation_history_imports')
-      .values({
-        thread_id: event.subject.id,
-        membership_id: source.membershipID,
-        source_key: source.sourceKey,
-        title_event_id: source.titleEventID,
-      })
-      .execute();
-  }
-
-  if (event.kind === ORDINARY_KINDS.historyReferenced) {
-    const { threadID, receiptKey, atMs, seq, ...metadata } = referenced.parse(event.clear);
-
-    await db
-      .insertInto('conversation_messages')
-      .values({
-        message_id: event.subject.id,
-        event_id: event.eventID,
-        thread_id: threadID,
-        seq,
-        at_ms: atMs,
-        is_user_only: 0,
-        source_message_id: null,
-        metadata: JSON.stringify(metadata),
-        receipt_key: receiptKey,
-        wakes: 0,
-        wake_limit_reached: 0,
-      })
       .execute();
   }
 

@@ -42,9 +42,6 @@ interface ScreensOwnTables {
     // holds the grid, and the names of its regions
     layout_event_id: string | null;
 
-    // when its newest taps woke the assistant, as a JSON list
-    woke_at_ms: string;
-
     // the log's place of the last event that the row holds
     last_seq: number;
   };

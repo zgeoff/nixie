@@ -224,8 +224,8 @@ function buildStateChange(event: ProjectedEvent, version: string): SkillChange {
 
   return {
     ...buildChange(event, version),
-    actionID: clear.actionID ?? null,
-    isAsked: clear.isAsked ?? false,
+    actionID: clear.actionID,
+    isAsked: clear.isAsked,
     isNew: false,
   };
 }

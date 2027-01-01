@@ -85,30 +85,18 @@ test.each(['an incomplete projection', 'a missing tool subject'])(
   },
 );
 
-test('it tells the conversation nothing when you forget a moment, and still reads the notices of an earlier release', async () => {
+test('it tells the conversation nothing when you forget a moment from another thread', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('Draw the plan.', 'plan');
   const kept = await ctx.keep(message, message, { threadID: 'plan' });
-
-  await ctx.seedLegacyNotice('kept', {
-    momentID: kept.momentID,
-    title: 'Water',
-    taskName: 'Garden plan',
-    keptThisWeek: 1,
-  });
-
-  await ctx.seedLegacyNotice('forgotten', { momentID: 'mom-earlier', ownerName: 'Robin' });
-  await ctx.you('moments.forget', { momentID: kept.momentID, version: 1 });
-
+  const forgotten = await ctx.you('moments.forget', { momentID: kept.momentID, version: 1 });
   const told = await ctx.readTold();
   const record = await ctx.readRecord('home');
 
-  expect({ told, shown: record.map((shown) => shown.type) }).toStrictEqual({
-    told: [
-      `Another of your tasks (Garden plan) kept a moment: Water. Moment ${kept.momentID}. Moments kept this week: 1.`,
-      'Robin forgot moment mom-earlier',
-    ],
-    shown: [],
+  expect({ result: forgotten.kind, told, record }).toStrictEqual({
+    result: 'done',
+    told: [],
+    record: [],
   });
 });
 

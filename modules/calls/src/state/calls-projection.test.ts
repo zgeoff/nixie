@@ -2,20 +2,26 @@ import { expect, test } from 'bun:test';
 import { createProjectionStore } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { CALL_KINDS } from '../constants.ts';
-import { addCallParents } from '../schema/add-call-parents.ts';
 import { createCallsTables } from '../schema/create-calls-tables.ts';
 import type { CallsTables } from '../types.ts';
 import { CALLS_PROJECTION } from './calls-projection.ts';
 
 test('it counts a forgotten outgoing call and keeps its end after a rebuild', async () => {
   const ctx = await createProjectionStore({
-    owner: buildOwner<CallsTables>('calls', [
-      { name: 'create-calls', up: createCallsTables },
-      { name: 'add-call-parents', up: addCallParents },
-    ]),
+    owner: buildOwner<CallsTables>('calls', [{ name: 'create-calls', up: createCallsTables }]),
     projection: CALLS_PROJECTION,
     readRows: (db) =>
-      db.selectFrom('calls_calls').select(['state', 'started_by', 'ended_by']).execute(),
+      db
+        .selectFrom('calls_calls')
+        .select([
+          'state',
+          'started_by',
+          'ended_by',
+          'parent_thread_id',
+          'agent_id',
+          'agent_inbox_id',
+        ])
+        .execute(),
   });
 
   const subject = { type: 'calls.call', id: 'call-1' };
@@ -46,7 +52,16 @@ test('it counts a forgotten outgoing call and keeps its end after a rebuild', as
   await ctx.append({ kind: CALL_KINDS.ended, subject, clear: { endedBy: 'missed' } }, 2000);
   await ctx.erase({ subject });
 
-  const kept = [{ state: 'ended', started_by: 'nixie', ended_by: 'missed' }] as const;
+  const kept = [
+    {
+      state: 'ended',
+      started_by: 'nixie',
+      ended_by: 'missed',
+      parent_thread_id: 'thread-1',
+      agent_id: 'fern',
+      agent_inbox_id: 'inbox-1',
+    },
+  ] as const;
 
   const rows = await ctx.readLiveAndRebuilt();
 

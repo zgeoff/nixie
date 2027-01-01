@@ -10,7 +10,7 @@ import type {
 } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { attachKey, readAttachable } from './attach-key.ts';
-import type { FilesPorts, ReadLegacyOwner } from './attach-key.ts';
+import type { FilesPorts } from './attach-key.ts';
 import { findAudioInfo } from './audio/find-audio-info.ts';
 import { isAudioReadableType } from './audio/is-audio-readable-type.ts';
 import { BYTES_SUBJECT_TYPE, FILES_SERVICE, FILE_KINDS, FILE_SUBJECT_TYPE } from './constants.ts';
@@ -114,8 +114,6 @@ const CLEAN_UP_BACK_OFF_MS = 10_000;
 export function createFilesService(options: FilesOptions): FilesService {
   const storage = options.storage;
   const heldFiles = createHeldFiles();
-
-  const legacyOwners = new Map<string, ReadLegacyOwner>();
 
   // Called before a file is noted, so a nixie that keeps none notes none.
   const getStorage = () => {
@@ -467,9 +465,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     readThreadFile,
     web,
 
-    readPrivateFiles: kit.readPort((tx, item: SubjectRef) =>
-      readPrivateFiles(tx, item, legacyOwners),
-    ),
+    readPrivateFiles: kit.readPort(readPrivateFiles),
 
     // Before delivery, the approval card can only name an upload from its staged metadata.
     readFileFacts: kit.readPort(async (tx, file: SubjectRef) => {
@@ -486,15 +482,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     start: (uses, context) => {
       running.context = context;
 
-      const releases = uses.map((installed) => {
-        const use = readAttachable(installed);
-
-        if (use.readLegacyOwner !== undefined) {
-          legacyOwners.set(installed.feature, use.readLegacyOwner);
-        }
-
-        return use[attachKey](ports);
-      });
+      const releases = uses.map((installed) => readAttachable(installed)[attachKey](ports));
 
       const workers =
         storage === null
@@ -531,8 +519,6 @@ export function createFilesService(options: FilesOptions): FilesService {
           for (const release of releases) {
             release();
           }
-
-          legacyOwners.clear();
 
           running.context = null;
 

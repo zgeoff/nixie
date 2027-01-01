@@ -230,6 +230,73 @@ test('it rolls back a failed opening and opens once after two restarts', async (
   });
 });
 
+test.each([
+  { slot: '2033-01-08T09:00:00Z', next: '2033-01-15T09:00:00Z' },
+  { slot: '2033-07-02T08:00:00Z', next: '2033-07-09T08:00:00Z' },
+])('it keeps the weekly London slot and its author across restart at $slot', async (row) => {
+  const ctx = await setupTest();
+
+  const dueAtMs = Date.parse(row.slot);
+
+  ctx.host.clock.advance(dueAtMs - 60_000 - ctx.host.clock.now());
+
+  const created = await ctx.owner.act('conversation.schedule', {
+    message: 'Check the brass instruments.',
+    when: {
+      schedule: {
+        repeat: { frequency: 'weekly', byDay: ['sat'], at: ['09:00'] },
+        zone: 'Europe/London',
+        catchUp: 'once',
+      },
+    },
+  });
+
+  invariant(created.kind === 'done', 'the schedule was accepted');
+
+  const next = ctx.createParts();
+
+  const restarted = await ctx.host.restart([next.feature], next.services);
+
+  const owner = restarted.capability();
+
+  const before = await owner.act('conversation.list-schedules', {});
+
+  await restarted.runWorker('timers.due-timers');
+
+  const early = await restarted.readKindPayloads('conversation.fixture-opened');
+
+  restarted.clock.advance(60_000);
+
+  await restarted.runWorker('timers.due-timers');
+  await restarted.runWorker('timers.due-timers');
+
+  const opened = await restarted.readKindPayloads('conversation.fixture-opened');
+  const listed = await owner.act('conversation.list-schedules', {});
+
+  expect(before).toMatchObject({ kind: 'done', value: { items: [{ nextAtMs: dueAtMs }] } });
+  expect(early).toStrictEqual([]);
+
+  expect(opened).toStrictEqual([
+    expect.objectContaining({
+      payload: {
+        scheduleID: created.value.scheduleID,
+        dueAtMs,
+        key: `${created.value.scheduleID}/${String(dueAtMs)}`,
+        agentID: ctx.agent.id,
+        message: 'Check the brass instruments.',
+        author: { kind: 'user' },
+        setBy: { kind: 'user' },
+        originThreadID: null,
+      },
+    }),
+  ]);
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: { items: [{ scheduleID: created.value.scheduleID, nextAtMs: Date.parse(row.next) }] },
+  });
+});
+
 test('it keeps the author after a time edit, changes the author after a text edit and preserves openings after cancellation', async () => {
   const ctx = await setupTest();
 

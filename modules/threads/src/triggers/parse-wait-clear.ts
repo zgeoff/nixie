@@ -10,29 +10,33 @@ const ceiling = z.object({ kind: z.string(), withheld: names });
 
 // What each event keeps in the clear: names, IDs, times and digests, never what a wait asks for.
 const WAIT_SCHEMAS = {
-  set: z.object({
-    owner: z.enum(['waiter', 'asker', 'thread']),
-    feature: z.string(),
-    key: z.string(),
-    threadID: z.string().nullable(),
-    on: z.string(),
-    kind: z.string(),
-    operations: names.nullable(),
-    ceiling: ceiling.nullable(),
-    onlyUses: USE_LIMIT_LIST,
-    cause: z.array(subjectRef),
-    sinceMs: z.int(),
-    untilMs: z.int().nullable(),
-    windowMs: z.int().nonnegative(),
+  set: z
+    .object({
+      owner: z.enum(['asker', 'thread']),
+      feature: z.string(),
+      key: z.string(),
+      threadID: z.string().nullable(),
+      on: z.string(),
+      kind: z.string(),
+      operations: names.nullable(),
+      ceiling: ceiling.nullable(),
+      onlyUses: USE_LIMIT_LIST,
+      cause: z.array(subjectRef),
+      sinceMs: z.int(),
+      untilMs: z.int().nullable(),
+      windowMs: z.int().nonnegative(),
 
-    // Left out by a trigger of a thread on its own, and by each set before triggers had them.
-    targetID: z.string().exactOptional(),
-    agentID: z.string().nullable().exactOptional(),
-    setBy: z.string().exactOptional(),
-  }),
+      // Left out by a trigger of a thread on its own, and by each set before triggers had them.
+      targetID: z.string().exactOptional(),
+      agentID: z.string().nullable().exactOptional(),
+      setBy: z.string().exactOptional(),
+    })
+    .refine((clear) => clear.threadID !== null || clear.targetID !== undefined, {
+      path: ['threadID'],
+      error: 'name the inbox or shared thread that can hear this trigger',
+    }),
 
-  // threadID is null in an older store, where a feature that waited named none. wakeAtMs is set when
-  // the thread took the message, and refused when it would not.
+  // A firing can have no eligible inbox. A hearer can wake, decline or accept without waking.
   heard: z.object({
     keyDigest: z.string(),
     threadID: z.string().nullable(),
@@ -41,12 +45,6 @@ const WAIT_SCHEMAS = {
   }),
   gone: z.object({ goneSinceMs: z.int().nullable() }),
   untilSet: z.object({ untilMs: z.int() }),
-  imported: z.object({
-    inboxID: z.string(),
-    kind: z.string(),
-    cause: z.array(subjectRef),
-    briefID: z.string().nullable(),
-  }),
 
   // reason is null when what broke the wait works again.
   broken: z.object({ reason: z.enum(['match', 'source-gone', 'refused', 'missed']).nullable() }),
@@ -84,10 +82,6 @@ export function parseWaitClear(kind: string, clear: unknown): WaitClear {
     .with(WAIT_KINDS.untilSet, (named) => ({
       kind: named,
       clear: parseStored(named, WAIT_SCHEMAS.untilSet, clear),
-    }))
-    .with(WAIT_KINDS.imported, (named) => ({
-      kind: named,
-      clear: parseStored(named, WAIT_SCHEMAS.imported, clear),
     }))
     .with(WAIT_KINDS.broken, (named) => ({
       kind: named,

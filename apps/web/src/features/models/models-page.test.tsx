@@ -10,14 +10,12 @@ import { buildMockProvider } from './test-utils/build-mock-provider.ts';
 import type { ModelsRead } from './types.ts';
 
 function setupTest(path: string, read: Partial<ModelsRead>) {
-  const models = {
+  const models: ModelsRead = {
     providers: [buildMockProvider()],
     conversation: { choice: null, waiting: null },
     small: null,
     agentModels: {},
-    task: { choice: null, waiting: null },
-    taskModels: {},
-    contextWindows: { conversation: null, task: null },
+    contextWindows: { conversation: null },
     copies: null,
     issues: [],
     ...read,

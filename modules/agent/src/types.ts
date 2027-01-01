@@ -81,14 +81,12 @@ export interface ThreadMessage {
   readonly shownItems?: readonly string[];
 }
 
+// Turn history keeps the outcome an earlier release recorded when a run reached its limit.
 export type TurnOutcome = 'finished' | 'interrupted' | 'failed' | 'limit';
 
 export interface TurnEnded {
   readonly turnID: string;
-  readonly outcome: TurnOutcome;
-
-  // The run that an earlier release opened the turn for, left out for any other turn.
-  readonly scopeID?: string;
+  readonly outcome: Exclude<TurnOutcome, 'limit'>;
 
   // Why the turn failed, in the loop's own sentence, for a thread that tells its own reader. It says how
   // to retry only where writing again would.

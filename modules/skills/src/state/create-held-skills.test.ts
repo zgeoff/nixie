@@ -1,10 +1,94 @@
 import { expect, test } from 'bun:test';
+import { UnreadableEventError } from '@heynixie/kernel';
+import { collectNotices } from '../operations/collect-notices.ts';
 import { buildMockSkillEvent } from '../test-utils/build-mock-skill-event.ts';
 import { createHeldSkills } from './create-held-skills.ts';
 
 function setupTest() {
   return createHeldSkills();
 }
+
+test('it keeps a version with no recorded action without announcing a new assistant edit', () => {
+  const held = setupTest();
+
+  const written = buildMockSkillEvent({
+    seq: 1,
+    actorID: 'assistant',
+    change: 'written',
+    version: 1,
+    body: {
+      name: 'weave',
+      files: {
+        'SKILL.md': '---\nname: weave\ndescription: Repairs a mat.\n---\nWeave the reeds.\n',
+      },
+    },
+  });
+
+  held.projection.apply({ ...written, clear: { ...written.clear, actionID: null } });
+
+  const entries = held.listWithChanges();
+  const notices = collectNotices(entries, () => false, 10);
+
+  expect({ entries, notices }).toStrictEqual({
+    entries: [
+      {
+        skill: {
+          item: { type: 'skills.skill', id: 'skill-1' },
+          state: 'active',
+          number: 1,
+          name: 'weave',
+          description: 'Repairs a mat.',
+          version: expect.any(String),
+          coveredTools: [],
+          body: 'Weave the reeds.\n',
+          files: [],
+          isOn: true,
+        },
+        changes: [
+          {
+            changeID: 'event-1',
+            seq: 1,
+            atMs: 1,
+            actorID: 'assistant',
+            kind: 'write',
+            number: 1,
+            version: expect.any(String),
+            actionID: null,
+            isAsked: false,
+            isNew: false,
+          },
+        ],
+      },
+    ],
+    notices: [],
+  });
+});
+
+test.each([
+  ['approval', { isAsked: true }],
+  ['creation', { isNew: true }],
+])('it refuses a claim of %s without the action that made the change', (_label, mark) => {
+  const held = setupTest();
+
+  const written = buildMockSkillEvent({
+    seq: 1,
+    actorID: 'assistant',
+    change: 'written',
+    version: 1,
+    body: {
+      name: 'weave',
+      files: {
+        'SKILL.md': '---\nname: weave\ndescription: Repairs a mat.\n---\nWeave the reeds.\n',
+      },
+    },
+  });
+
+  const clear = { ...written.clear, actionID: null, ...mark };
+
+  expect(() => {
+    held.projection.apply({ ...written, clear });
+  }).toThrowWithMessage(UnreadableEventError, 'skills.skill-written has no usable actionID');
+});
 
 test('it drops a skill when the replay feeds its erased current version after the older one', () => {
   const held = setupTest();

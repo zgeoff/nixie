@@ -15,7 +15,6 @@ test.each([
       messageType: 'trigger',
       sinceTurnMs: 60,
       sinceOwnerMs: 70,
-      scopeID: 'r-1',
       shownItems: ['skills:k3f9@4'],
     },
     {
@@ -30,7 +29,6 @@ test.each([
       messageType: 'trigger',
       sinceTurnMs: 60,
       sinceOwnerMs: 70,
-      scopeID: 'r-1',
       shownItems: ['skills:k3f9@4'],
     },
   ],
@@ -92,8 +90,8 @@ test.each([
   ],
   [
     'agent.input',
-    { turnID: 't-1', wake: true, key: 'idle:1', scopeID: 'r-1' },
-    { kind: 'input', wake: true, turnID: 't-1', key: 'idle:1', scopeID: 'r-1' },
+    { turnID: 't-1', wake: true, key: 'idle:1' },
+    { kind: 'input', wake: true, turnID: 't-1', key: 'idle:1' },
   ],
   [
     'agent.context',
@@ -377,9 +375,9 @@ test.each([
     { kind: 'renewed', reason: 'forget', afterMessageID: null, zone: 'Asia/Tokyo' },
   ],
   [
-    'agent.limited',
-    { turnID: 't-1', requestID: 'q-1' },
-    { kind: 'limited', turnID: 't-1', requestID: 'q-1' },
+    'agent.turn-ended',
+    { turnID: 't-1', outcome: 'limit' },
+    { kind: 'turn-ended', turnID: 't-1', outcome: 'limit', silent: false, omitted: false },
   ],
   ['agent.interrupt', { turnID: 't-1' }, { kind: 'interrupt', turnID: 't-1' }],
   [
@@ -520,7 +518,6 @@ test.each([
   ['agent.compacted', { turnID: null }, 'requestID'],
   ['agent.cleared', {}, 'reason'],
   ['agent.renewed', { reason: 'forget', sources: [] }, 'afterMessageID'],
-  ['agent.limited', { turnID: 't-1' }, 'requestID'],
   ['agent.interrupt', {}, 'turnID'],
   ['agent.news', { turnID: 't-1', zone: 'UTC' }, 'version'],
   ['agent.task-state', null, 'content'],

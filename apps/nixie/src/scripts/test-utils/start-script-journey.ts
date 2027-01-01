@@ -70,7 +70,7 @@ export async function startScriptJourney(
       add: () => ({
         features: [office.buildFeature(), { ...buildMarket(), usableBy: ['conversation'] }],
         rows: {
-          'post.send': ['conversation', 'tasks'],
+          'post.send': ['conversation'],
           'market.open': ['you'],
           'market.close': ['you'],
         },
@@ -108,10 +108,6 @@ export async function startScriptJourney(
     act,
     clock,
     script: scripted.push,
-
-    // Picks a reply of the script for the task of this name alone.
-    isFor: (name: string) => (request: ModelRequest) =>
-      request.system.includes(`You are "${name}", a task`),
 
     // Uploads a picture and shows it to the assistant. The model reads its short ID.
     postPicture: async () => {

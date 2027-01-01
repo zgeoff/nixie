@@ -124,13 +124,9 @@ bun verify browser click --role button --name 'Run program'
 bun verify browser snapshot --until-text 'nixie ran it'
 ```
 
-Open "Activity" and find the output from the same code run.
-
-```wringer
-bun verify browser goto /activity
-bun verify browser click --role button --name '▸ Run a bash program in a sandbox with no network → done'
-bun verify browser snapshot --until-text '42 herons'
-```
+Run `bun verify browser goto /activity`, then
+`bun verify browser snapshot --until-text 'Run a bash program'`. Open the approved run with
+`bun verify browser click --ref <ref>` and check its program and output.
 
 ## Gotchas
 

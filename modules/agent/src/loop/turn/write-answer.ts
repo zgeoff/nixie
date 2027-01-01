@@ -8,7 +8,6 @@ import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './collect-answer-text.ts';
 import { pickCurrentTranscript } from './pick-current-transcript.ts';
-import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
@@ -130,7 +129,6 @@ export async function writeAnswer(
       await run.thread.turnEnded?.(tx.wired, {
         turnID,
         outcome: 'finished',
-        ...pickOpenedScope(run.records, turnID),
       });
     }
 

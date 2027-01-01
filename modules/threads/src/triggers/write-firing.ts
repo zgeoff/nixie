@@ -125,8 +125,7 @@ async function readListeners(
     const isAllowed =
       canWaitListen(deps, row) && (firing.uses ?? []).every((used) => isUseAllowed(onlyUses, used));
 
-    // An older store may hold a feature's own wait, which no thread hears.
-    if ((row.thread_id === null && row.target_id === null) || !isAllowed) {
+    if (!isAllowed) {
       await writeLastMissed(tx, deps, listening, row);
 
       continue;

@@ -409,41 +409,6 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       return painted.parse(value).picture;
     },
 
-    // An older screen preview named what it drew, with no reference to the screen.
-    writeOldPreview: async (target: SubjectRef) => {
-      const file = await running.host.write(running.parts.filing.owner, async (tx) => {
-        const subject = tx.newSubject('files.file');
-
-        await tx.append({
-          kind: 'files.staged',
-          subject: { type: 'files.bytes', id: subject.id },
-          clear: { atMs: tx.nowMs },
-        });
-
-        await tx.append({
-          kind: 'files.saved',
-          subject,
-          references: [{ role: 'copies', target }],
-          clear: {
-            feature: 'screens',
-            mediaType: 'image/png',
-            ruleType: 'image/png',
-            bytes: 8,
-            atMs: tx.nowMs,
-            threadIDs: [],
-            isListed: false,
-          },
-          payload: { name: 'preview.png', key: '', durationMs: null },
-        });
-
-        return subject;
-      });
-
-      await seedStaleProjections(running.host.store);
-
-      return file;
-    },
-
     seedDamagedInstance: async (instanceID: string) => {
       const row = await running.host.read(running.parts.screens.feature, (tx) =>
         tx.db

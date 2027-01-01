@@ -39,10 +39,7 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
       queryClient.invalidateQueries({ queryKey: buildOperationKey('threads.list-waits') }),
   });
 
-  const name =
-    trigger.on === null
-      ? 'A start from before the upgrade'
-      : (trigger.note ?? trigger.waitsFor ?? trigger.on);
+  const name = trigger.note ?? trigger.waitsFor ?? trigger.on;
 
   return (
     <li aria-label={name} className={pageStyles.row}>
@@ -59,11 +56,7 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
           })}
         >
           <span className={nameStyle}>{name}</span>
-          {trigger.on === null ? (
-            <span className={pageStyles.muted}>Held · {trigger.heldReason}</span>
-          ) : (
-            <TriggerFacts agentNames={props.agentNames} trigger={trigger} />
-          )}
+          <TriggerFacts agentNames={props.agentNames} trigger={trigger} />
         </div>
         <Pressable
           kind="plain"
@@ -83,15 +76,8 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
   );
 }
 
-type StandingTrigger = Extract<Trigger, { readonly on: string }>;
-
-interface TriggerFactsProps {
-  readonly trigger: StandingTrigger;
-  readonly agentNames: ReadonlyMap<string, string>;
-}
-
 // Where it belongs, whom it wakes, what it waits for, when it comes next and whether it can.
-function TriggerFacts(props: TriggerFactsProps): ReactNode {
+function TriggerFacts(props: TriggerRowProps): ReactNode {
   const trigger = props.trigger;
 
   const wakes =
@@ -156,7 +142,7 @@ function TriggerThread(props: TriggerThreadProps): ReactNode {
   );
 }
 
-function describeState(trigger: StandingTrigger): string {
+function describeState(trigger: Trigger): string {
   if (trigger.canFire) {
     return 'Can fire';
   }

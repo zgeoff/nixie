@@ -9,6 +9,8 @@ function setupTest() {
     lines,
     restore: (restored: RestoredBackup) =>
       runRestore({
+        features: [],
+        roles: { owner: 'Owner' },
         from: '/backups/saved',
         dataPath: '/data/nixie.db',
         filesDir: null,
@@ -20,7 +22,6 @@ function setupTest() {
         },
         log: () => {},
         clock: { now: () => 5000, sleep: () => Promise.resolve() },
-        ids: { uuid: () => 'an-id', bytes: (count) => new Uint8Array(count) },
         restore: () => Promise.resolve(restored),
       }),
   };

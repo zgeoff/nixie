@@ -1,7 +1,9 @@
 import { createStageCleanup, openInstalledStore } from '@heynixie/store-sqlite';
-import type { InstalledStoreOptions, StoreFiles } from '@heynixie/store-sqlite';
+import type { StoreFiles } from '@heynixie/store-sqlite';
+import { listNixieFeatures } from '../schema/list-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import { buildStoreOpening } from './build-store-opening.ts';
+import { NIXIE_ROLES } from './constants.ts';
 import { openPublicNetwork, openWiredHost } from './open-nixie-host.ts';
 import type {
   NixieHostDeps,
@@ -13,7 +15,7 @@ import type { HeldStore } from './types.ts';
 
 export interface NixieStartConfig extends NixiePlanOptions, StoreFiles {}
 
-export interface NixieStartDeps extends NixieHostDeps, InstalledStoreOptions {}
+export type NixieStartDeps = NixieHostDeps;
 
 // Starts the standard distribution on an installed store. A missing or empty data file, a missing
 // root key and a store another host holds each refuse before any feature runs, and start never
@@ -34,7 +36,11 @@ export async function startWiredHost(
   deps: NixieStartDeps,
   wiring: Omit<NixieWiring, 'opening'>,
 ): Promise<OpenedHost> {
-  const opened = await openInstalledStore(config, deps);
+  const opened = await openInstalledStore(config, {
+    log: deps.log,
+    features: listNixieFeatures(),
+    roles: NIXIE_ROLES,
+  });
 
   return opened.kind === 'refused' ? opened : startHeldHost(opened, config, deps, wiring);
 }

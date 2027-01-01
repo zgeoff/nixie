@@ -248,15 +248,29 @@ test('it reads the input of an action that waits', async () => {
   expect(input).toStrictEqual({ kind: 'present', value: { text: 'ask about roses' } });
 });
 
-test('it reads the input the user edited an action to', async () => {
+test('it reads the edited input and the edits made to the action', async () => {
   const ctx = await setupTest();
   const labelling = await ctx.label('ask about roses');
 
   await ctx.approveWithText('Tulips');
 
-  const input = await ctx.readInput('owner', labelling);
+  const read = await ctx.readResult('owner', labelling);
 
-  expect(input).toStrictEqual({ kind: 'present', value: { text: 'Tulips' } });
+  expect(read).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      result: {
+        kind: 'done',
+        actionID: labelling,
+        value: null,
+        sources: [],
+        edits: [{ path: ['text'], label: 'Text', value: 'Tulips' }],
+      },
+      input: { kind: 'present', value: { text: 'Tulips' } },
+    },
+  });
 });
 
 test('it says that a forgotten input was forgotten', async () => {

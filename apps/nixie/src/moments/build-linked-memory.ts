@@ -19,10 +19,6 @@ const ITEM_OUTPUT = z.toJSONSchema(z.object({ item: field.subject(['memory.item'
 
 const shownItem = z.object({ item: z.string() });
 const RECALL_TOOL = 'memory_recall';
-
-// An imported tool use keeps the name that the tool had then.
-const RECALL_TOOLS = new Set([RECALL_TOOL, 'memory.recall']);
-
 const keptItem = z.looseObject({ itemID: z.string() });
 
 const keptRecall = z.looseObject({
@@ -53,7 +49,7 @@ export function buildLinkedMemory(needs: LinkedMemoryNeeds): NonNullable<MomentO
         ? cutRecall(use.result)
         : use.result,
     readResult: async (wired, action, use) => {
-      if (use.result === null || !RECALL_TOOLS.has(use.name) || !needs.isUser(action.actor)) {
+      if (use.result === null || use.name !== RECALL_TOOL || !needs.isUser(action.actor)) {
         return use.result;
       }
 

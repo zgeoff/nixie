@@ -20,7 +20,6 @@ test("it builds a skill's event with the version in its clear fields and the bod
     references: [],
     clear: {
       actionID: 'action-1',
-      isUserWorded: false,
       isAsked: false,
       isNew: false,
       versions: { change: 'edit', version: 2 },

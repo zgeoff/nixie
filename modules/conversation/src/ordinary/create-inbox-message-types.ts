@@ -33,7 +33,7 @@ export function createInboxMessageTypes(
     originThreadID: field.modelText().nullable(),
   });
 
-  const dueWords = schemas.messageWords.extend({ text: field.modelText() });
+  const triggerWords = schemas.messageWords.extend({ text: field.modelText() });
 
   // A feature's report can repeat what a model or anyone near a microphone said.
   const featureWords = schemas.messageWords.extend({ text: field.outsideText() });
@@ -75,30 +75,19 @@ export function createInboxMessageTypes(
     },
   } as const;
 
-  const dueOptions = {
-    value: dueWords,
-    hasWords: true,
-    pickShownAs: () => 'reminder',
-    readValue: userOptions.readValue,
-  } as const;
-
   return {
     'inbox-user': threads.messages.type(userOptions),
     'inbox-agent': threads.messages.type(peerOptions),
-    'inbox-reminder': threads.messages.type(dueOptions),
     'inbox-trigger': threads.messages.type({
-      ...dueOptions,
+      value: triggerWords,
+      hasWords: true,
       pickShownAs: () => 'trigger',
+      readValue: userOptions.readValue,
     }),
     'inbox-feature': threads.messages.type({
       value: featureWords,
       hasWords: true,
       readValue: userOptions.readValue,
-    }),
-    'inbox-imported-brief': threads.messages.type({
-      ...dueOptions,
-      isForThread: true,
-      pickShownAs: () => 'trigger-brief',
     }),
   };
 }

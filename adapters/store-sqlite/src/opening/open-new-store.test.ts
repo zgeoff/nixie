@@ -1,7 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import invariant from 'tiny-invariant';
 import { throwHookFailure } from '../test-utils/throw-hook-failure.ts';
 import { openNewStore } from './open-new-store.ts';
 
@@ -64,6 +65,32 @@ test('it refuses a file already at the path, and leaves the file as it was', asy
     holds: 'a letter',
   });
 });
+
+test.each(['-wal', '-journal', '-shm'])(
+  'it keeps an orphaned %s beside a missing database and asks for another install path',
+  async (suffix) => {
+    const ctx = setupTest();
+    const path = ctx.files.dataPath + suffix;
+
+    ctx.writeKey();
+
+    writeFileSync(path, 'a previous installation');
+
+    const opened = await ctx.open();
+
+    invariant(opened.kind === 'refused', 'install must refuse a path with database files');
+
+    expect({
+      opened,
+      made: existsSync(ctx.files.dataPath),
+      kept: readFileSync(path, 'utf8'),
+    }).toStrictEqual({
+      opened: { kind: 'refused', reason: 'exists', detail: expect.stringContaining('new path') },
+      made: false,
+      kept: 'a previous installation',
+    });
+  },
+);
 
 test('it refuses a missing root key before it makes the data file', async () => {
   const ctx = setupTest();

@@ -8,8 +8,7 @@ export const wakeLimitSettings = settingsFor<ChatTables>()({
   type: 'wake-limit',
   schema: z.object({
     times: WAKE_LIMIT_TIMES.nullable(),
-    isImportedDamaged: z.boolean(),
     isSetAgain: z.boolean(),
   }),
-  defaults: { times: null, isImportedDamaged: false, isSetAgain: false },
+  defaults: { times: null, isSetAgain: false },
 });

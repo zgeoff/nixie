@@ -7,10 +7,10 @@ test.each<Extract<WaitClear, { readonly clear: object }>>([
   {
     kind: 'threads.wait-set',
     clear: {
-      owner: 'waiter',
+      owner: 'asker',
       feature: 'chores',
       key: 'water',
-      threadID: null,
+      threadID: 'home',
       on: 'clock.daily',
       kind: 'chores',
       operations: ['clock.daily'],
@@ -25,10 +25,12 @@ test.each<Extract<WaitClear, { readonly clear: object }>>([
   {
     kind: 'threads.wait-set',
     clear: {
-      owner: 'waiter',
+      owner: 'thread',
       feature: 'chores',
       key: 'water',
       threadID: null,
+      targetID: 'garden',
+      agentID: null,
       on: 'clock.daily',
       kind: 'chores',
       operations: null,
@@ -71,10 +73,10 @@ test.each([
   [
     'threads.wait-set',
     {
-      owner: 'waiter',
+      owner: 'asker',
       feature: 'chores',
       key: 'water',
-      threadID: null,
+      threadID: 'home',
       on: 'clock.daily',
       kind: 'chores',
       ceiling: null,
@@ -84,10 +86,10 @@ test.each([
   [
     'threads.wait-set',
     {
-      owner: 'waiter',
+      owner: 'asker',
       feature: 'chores',
       key: 'water',
-      threadID: null,
+      threadID: 'home',
       on: 'clock.daily',
       kind: 'chores',
       operations: null,
@@ -97,10 +99,10 @@ test.each([
   [
     'threads.wait-set',
     {
-      owner: 'waiter',
+      owner: 'asker',
       feature: 'chores',
       key: 'water',
-      threadID: null,
+      threadID: 'home',
       on: 'clock.daily',
       kind: 'chores',
       operations: null,
@@ -111,7 +113,21 @@ test.each([
   [
     'threads.wait-set',
     {
-      owner: 'waiter',
+      owner: 'asker',
+      feature: 'chores',
+      key: 'water',
+      threadID: 'home',
+      on: 'clock.daily',
+      kind: 'chores',
+      operations: null,
+      ceiling: null,
+    },
+    'onlyUses',
+  ],
+  [
+    'threads.wait-set',
+    {
+      owner: 'thread',
       feature: 'chores',
       key: 'water',
       threadID: null,
@@ -119,8 +135,13 @@ test.each([
       kind: 'chores',
       operations: null,
       ceiling: null,
+      onlyUses: [],
+      cause: [],
+      sinceMs: 1000,
+      untilMs: null,
+      windowMs: 0,
     },
-    'onlyUses',
+    'threadID',
   ],
   ['threads.wait-heard', { keyDigest: 'd-1', threadID: null, wakeAtMs: null }, 'refused'],
   ['threads.wait-gone', {}, 'goneSinceMs'],

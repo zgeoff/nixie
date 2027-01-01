@@ -65,13 +65,18 @@ test('it erases what you bought and its private checkout page, and keeps the amo
   const forgotten = await ctx.you().actByName('wallet.forget', { purchaseID });
 
   await ctx.cleanFiles();
+  await ctx.restart();
 
+  const items = await ctx.readItems();
+  const pages = await ctx.readSavedPages();
   const after = await ctx.readWords();
   const wallet = await ctx.readWallet();
 
   expect({
     before: before.includes('marrows'),
     files: [filesBefore, ctx.countKeptFiles()],
+    items: items.map((item) => item.kind),
+    pages: pages.map((page) => page.kind),
     forgotten,
     after: after.includes('marrows'),
     purchases: wallet.purchases,
@@ -79,6 +84,8 @@ test('it erases what you bought and its private checkout page, and keeps the amo
   }).toMatchObject({
     before: true,
     files: [1, 0],
+    items: ['erased'],
+    pages: ['erased'],
     forgotten: { kind: 'done' },
     after: true,
     purchases: [{ purchaseID, item: null, shop: 'shop.example', charged: '8.98 USD' }],

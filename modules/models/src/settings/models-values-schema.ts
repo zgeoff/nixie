@@ -1,4 +1,3 @@
-import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { MODEL_NAME_PATTERN } from '../constants.ts';
 import { addedModelSchema } from './added-model-schema.ts';
@@ -18,10 +17,10 @@ const namedModelSchema = z.object({
   about: z.string(),
 });
 
-const choicesSchema = z.object({
+const choicesSchema = z.strictObject({
   conversation: choiceSchema.nullable(),
   small: choiceSchema.nullable(),
-  agentModels: z.record(nameSchema, namedModelSchema).default({}),
+  agentModels: z.record(nameSchema, namedModelSchema),
 });
 
 const windowSchema = z.int().positive().nullable();
@@ -35,24 +34,15 @@ const untilSchema = z.object({ untilMs: z.int().nonnegative() });
 
 export const modelsValuesSchema = z.object({
   // null until the user first chooses.
-  choices: z.preprocess(pickStoredChoices, choicesSchema.nullable()),
+  choices: choicesSchema.nullable(),
 
   // The models that the user typed in, one entry for each provider and ID.
   added: addedSchema,
 
   // null for the whole window of the model.
-  contextWindows: z.object({ conversation: windowSchema }),
+  contextWindows: z.strictObject({ conversation: windowSchema }),
 
   // Whether each request leaves a copy: always, off, or until a time. null until the user first says,
   // which leaves it to the deployment.
   keepCopies: z.union([z.enum(['always', 'off']), untilSchema]).nullable(),
 });
-
-// Older settings events name these choices for tasks.
-function pickStoredChoices(value: unknown): unknown {
-  if (!isRecord(value) || Object.hasOwn(value, 'agentModels')) {
-    return value;
-  }
-
-  return { ...value, agentModels: value['taskModels'] };
-}

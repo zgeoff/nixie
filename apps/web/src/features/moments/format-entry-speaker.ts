@@ -14,8 +14,8 @@ export function formatEntrySpeaker(
     return `nixie · ${entry.sentBy.feature}`;
   }
 
-  if ('agentID' in entry.sentBy || 'reminderID' in entry.sentBy) {
-    return 'reminderID' in entry.sentBy ? 'nixie · reminder' : 'nixie';
+  if ('agentID' in entry.sentBy) {
+    return 'nixie';
   }
 
   return entry.sentBy.thread === threadID ? 'nixie' : 'nixie · another thread';

@@ -209,20 +209,6 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
       await seedDamagedPayload(running.host.store, queued.envelope.eventID);
     },
 
-    // Erases the action and leaves it unsettled, as a forget in an earlier release could.
-    eraseCopiedAction: async (id: ActionID) => {
-      const context = testKernelContexts.get(running.host);
-
-      invariant(context);
-
-      await context.write((ktx) =>
-        context.log.erase(
-          ktx.tx,
-          { subject: { type: 'kernel.action', id } },
-          { actorID: context.yourActorID, atMs: ktx.nowMs },
-        ),
-      );
-    },
     readCopiedAction: (id: ActionID) => {
       const context = testKernelContexts.get(running.host);
 

@@ -3,12 +3,11 @@ import { createFolderStorage, listKeptInFolder } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { LiveFeeds } from '@heynixie/http-surface';
 import type { Log, LogFields } from '@heynixie/kernel';
-import { readSocketPath, serveStarting } from '@heynixie/local-server';
+import { readSocketPath, readSocketUse, serveStarting } from '@heynixie/local-server';
 import type { Listening } from '@heynixie/local-server';
 import { toErrorFields } from '@heynixie/logger';
 import { createCapsolver } from '@heynixie/solver-capsolver';
 import {
-  checkDataFile,
   createDiskCheck,
   createFilesCheck,
   createFilesFolder,
@@ -23,9 +22,10 @@ import type { SqliteStore } from '@heynixie/store-sqlite';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { openHostCommands } from '../host/open-host-commands.ts';
 import type { CommandIO } from '../run-nixie-command.ts';
+import { listNixieFeatures } from '../schema/list-nixie-features.ts';
 import { readDrawingPage } from '../screens/read-drawing-page.ts';
 import { serveWeb } from '../serve/serve-web.ts';
-import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
+import { DISK_FULL_PERCENT, NIXIE_ROLES, NIXIE_STOP_GRACE_MS } from './constants.ts';
 import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
 import { openStoreHost } from './open-store-host.ts';
@@ -34,7 +34,7 @@ import type { NixieSettings } from './pick-nixie-settings.ts';
 import { readMountedSecret } from './read-mounted-secret.ts';
 import { readReaderTokens } from './read-reader-tokens.ts';
 import type { NixieStartDeps } from './start-nixie-host.ts';
-import type { MountedFiles } from './types.ts';
+import type { HeldStore, MountedFiles } from './types.ts';
 
 export interface StartSettings extends NixieSettings {
   readonly webDir: string | null;
@@ -42,46 +42,40 @@ export interface StartSettings extends NixieSettings {
 
 type StopReport = Awaited<ReturnType<NixieHost['stop']>>;
 
-// Serves health, then opens the store and the host, and runs until the operator asks it to stop.
-// Returns the exit code. A start that refuses or throws closes what it opened, last first.
+// Check the installation before taking over a stale socket or making its lock file.
 export async function runNixieStart(
   io: CommandIO,
   settings: StartSettings,
   deps: NixieStartDeps,
 ): Promise<number> {
-  // Before the socket, which opens beside the data file and would refuse a missing folder first.
-  const issue = checkDataFile(settings.dataPath);
+  const opened = await openInstalledStore(settings, {
+    log: deps.log,
+    features: listNixieFeatures(),
+    roles: NIXIE_ROLES,
+  });
 
-  if (issue !== null) {
+  if (opened.kind === 'refused') {
+    const issue =
+      opened.reason === 'store-locked' ? await readLockRefusal(settings.dataPath, opened) : opened;
+
     logRefusal(deps.log, issue);
 
     return 1;
   }
 
-  const served = await serveStarting({
-    listen: settings.serve,
-    webDir: settings.webDir,
-    socketPath: readSocketPath(settings.dataPath),
-    clock: deps.clock,
-    log: deps.log,
-  });
-
-  if (served.kind === 'refused') {
-    logRefusal(deps.log, served);
-
-    return 1;
-  }
-
-  const listening = served.listening;
   let report: StopReport | null;
 
   try {
-    report = await runServed(io, settings, deps, listening);
-  } finally {
-    await listening.stop();
+    report = await runOnStore(io, settings, deps, opened);
+  } catch (error) {
+    await toSettledResult(opened.store.close());
+
+    throw error;
   }
 
   if (report === null) {
+    await opened.store.close();
+
     return 1;
   }
 
@@ -99,6 +93,19 @@ interface Refusal {
   readonly detail: string;
 }
 
+async function readLockRefusal(dataPath: string, locked: Refusal): Promise<Refusal> {
+  const socketPath = readSocketPath(dataPath);
+
+  const use = await readSocketUse(socketPath);
+
+  return use.kind === 'taken'
+    ? {
+        reason: 'already-running',
+        detail: `a nixie runs on this data, and listens at ${socketPath}. Stop it first`,
+      }
+    : locked;
+}
+
 function logRefusal(log: Log, refusal: Refusal, fields: LogFields = {}): void {
   log(
     'nixie.start_refused',
@@ -107,35 +114,55 @@ function logRefusal(log: Log, refusal: Refusal, fields: LogFields = {}): void {
   );
 }
 
-// Runs the host behind the open server, and returns how its stop went, or null for a start that
-// refused.
-async function runServed(
+type HeldFile = HeldStore & { readonly store: SqliteStore };
+
+async function runOnStore(
   io: CommandIO,
   settings: StartSettings,
   deps: NixieStartDeps,
-  listening: Listening,
+  held: HeldFile,
 ): Promise<StopReport | null> {
-  const live = createLiveFeeds({
+  const served = await serveStarting({
+    listen: settings.serve,
+    webDir: settings.webDir,
+    socketPath: readSocketPath(settings.dataPath),
     clock: deps.clock,
-    ids: deps.ids,
     log: deps.log,
   });
 
-  const origin = pickOrigin(settings.serve, listening.port);
-  const served = origin === null ? deps : { ...deps, origin };
+  if (served.kind === 'refused') {
+    logRefusal(deps.log, served);
 
-  const opened = await openHost(io, settings, served, live);
-
-  if (opened === null) {
     return null;
   }
 
-  try {
-    return await runUntilStopped(io, settings, { ...opened, deps, listening, origin, live });
-  } catch (error) {
-    await toSettledResult(opened.nixie.stop({ graceMs: 0 }));
+  const listening = served.listening;
 
-    throw error;
+  try {
+    const live = createLiveFeeds({
+      clock: deps.clock,
+      ids: deps.ids,
+      log: deps.log,
+    });
+
+    const origin = pickOrigin(settings.serve, listening.port);
+    const start = { ...deps, live, ...(origin === null ? {} : { origin }) };
+
+    const opened = await openHost(io, settings, start, held);
+
+    if (opened === null) {
+      return null;
+    }
+
+    try {
+      return await runUntilStopped(io, settings, { ...opened, deps, listening, origin, live });
+    } catch (error) {
+      await toSettledResult(opened.nixie.stop({ graceMs: 0 }));
+
+      throw error;
+    }
+  } finally {
+    await listening.stop();
   }
 }
 
@@ -150,14 +177,18 @@ interface OpenHost {
   readonly nixie: NixieHost;
 }
 
+interface ServedDeps extends NixieStartDeps {
+  readonly live: LiveFeeds;
+}
+
 const DEFAULT_OUTAGE_NOTICE_MINUTES = 10;
 
-// Opens the store and the host on it, or logs why not and returns null, with the store closed.
+// Opens the host on the checked store, or logs why it cannot start.
 async function openHost(
   io: CommandIO,
   settings: StartSettings,
-  startDeps: NixieStartDeps,
-  live: LiveFeeds,
+  startDeps: ServedDeps,
+  opened: HeldFile,
 ): Promise<OpenHost | null> {
   const mountedSecrets = new Set<string>();
 
@@ -183,20 +214,9 @@ async function openHost(
     (settings.outageNoticeMinutes ?? DEFAULT_OUTAGE_NOTICE_MINUTES) * 60_000,
   );
 
-  // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
-  const opened = await openInstalledStore(settings, deps);
-
-  if (opened.kind === 'refused') {
-    logRefusal(deps.log, opened);
-
-    return null;
-  }
-
   const filesIssue = await createFirstFilesFolder(opened.store, settings);
 
   if (filesIssue !== null) {
-    await opened.store.close();
-
     logRefusal(deps.log, filesIssue);
 
     return null;
@@ -209,14 +229,10 @@ async function openHost(
   ]);
 
   if (started === null) {
-    await toSettledResult(opened.store.close());
-
     throw new Error("the store's thread ended");
   }
 
   if (started.kind === 'failed') {
-    await opened.store.close();
-
     logRefusal(
       deps.log,
       {
@@ -241,8 +257,7 @@ async function openHost(
     ...(io.openNetwork === undefined ? {} : { openNetwork: io.openNetwork }),
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
-    live,
-    readLastShownAtMs: live.readLastShownAtMs,
+    readLastShownAtMs: startDeps.live.readLastShownAtMs,
     checks: [
       createStoreCheck(opened.store),
       createDiskCheck(

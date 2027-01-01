@@ -9,7 +9,7 @@ import { parseWaitClear } from './parse-wait-clear.ts';
 // Forgetting an item named in the match leaves the wait and its match intact.
 export const WAITS_PROJECTION: Projection<ThreadsTables> = {
   name: 'waits',
-  version: 7,
+  version: 8,
   kinds: Object.values(WAIT_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_heard').execute();
@@ -62,7 +62,6 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
         agent_id: clear.agentID ?? null,
         set_by: clear.setBy ?? null,
         is_forgotten: 0 as const,
-        imported_brief_id: null,
       };
 
       await db
@@ -128,26 +127,6 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
       await db
         .updateTable('threads_waits')
         .set({ until_ms: clear.untilMs })
-        .where('wait_id', '=', waitID)
-        .execute();
-    })
-    .with({ kind: WAIT_KINDS.imported }, async (imported) => {
-      const clear = imported.clear;
-
-      await db
-        .updateTable('threads_waits')
-        .set({
-          owner: 'thread',
-          feature: 'threads',
-          thread_id: clear.inboxID,
-          kind: clear.kind,
-          operations: null,
-          ceiling_kind: null,
-          ceiling_withheld: '[]',
-          only_uses: '[]',
-          cause: JSON.stringify(clear.cause),
-          imported_brief_id: clear.briefID,
-        })
         .where('wait_id', '=', waitID)
         .execute();
     })

@@ -3,16 +3,11 @@ import type { EventLog, Store } from '../core-tier/types.ts';
 import { buildMigrateRefusal } from '../host/build-migrate-refusal.ts';
 import type { MigrateRefusal } from '../host/build-migrate-refusal.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
+import { KEY_REFUSAL } from './constants.ts';
 import type { HeldInstallation } from './installation-key.ts';
 import { resolveInstallation } from './resolve-installation.ts';
 import type { ResolvedInstallation } from './resolve-installation.ts';
 import type { InstallationRefusal } from './types.ts';
-
-const KEY_REFUSAL = {
-  kind: 'refused',
-  reason: 'key',
-  detail: 'the root key is not the one this log was made with',
-} as const;
 
 // Checks the key before upgrading an existing log. After migration, checks it and resolves the
 // installation in one transaction, before any feature is built. The host catches up the projections.

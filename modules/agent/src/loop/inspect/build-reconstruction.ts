@@ -3,7 +3,7 @@ import type { ModelMessage } from '../../types.ts';
 import { LOOP_KINDS, PICTURE_TYPES } from '../constants.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { RequestFiles } from '../render/types.ts';
-import type { KeptFiles, LoopRecord } from '../state/types.ts';
+import type { KeptFiles, LoopRecord, RequestSelection } from '../state/types.ts';
 import { buildModelRequest } from '../turn/build-model-request.ts';
 import { findOpened } from '../turn/find-opened.ts';
 import { pickDefinitions } from '../turn/pick-definitions.ts';
@@ -14,10 +14,11 @@ import { buildRecordedFiles } from './build-recorded-files.ts';
 import { fillMissingWords } from './fill-missing-words.ts';
 import type { ReconstructionRecords } from './pick-reconstruction-records.ts';
 import { renderRequestText } from './render-request-text.ts';
-import type { Reconstruction, RecordedRequest, RequestStartedRecord } from './types.ts';
+import type { Reconstruction, RecordedRequest } from './types.ts';
 
 export interface ReconstructionFacts {
   readonly request: RecordedRequest;
+  readonly selection: RequestSelection;
   readonly picked: ReconstructionRecords;
   readonly payloads: OpenedPayloads;
 
@@ -38,9 +39,8 @@ export function buildReconstruction(facts: ReconstructionFacts): Reconstruction 
   const records = facts.picked.records;
   const opening = findOpened(records);
   const definitions = opening && pickDefinitions(facts.payloads.get(opening.eventID));
-  const expected = started.selection?.openingID ?? opening?.eventID;
 
-  if (opening === undefined || !definitions || opening.eventID !== expected) {
+  if (opening === undefined || !definitions || opening.eventID !== facts.selection.openingID) {
     return null;
   }
 
@@ -48,7 +48,7 @@ export function buildReconstruction(facts: ReconstructionFacts): Reconstruction 
   const filled = fillMissingWords(used, new Set(facts.picked.recent), facts.payloads);
   const kept = used.flatMap((record) => collectKeptFiles(record, facts.payloads));
   const named = kept.flatMap((entry) => [...(entry.files ?? []), ...(entry.pictures ?? [])]);
-  const shown = buildRecordedFiles(started.selection, records, named);
+  const shown = buildRecordedFiles(facts.selection, records, named);
 
   const request = buildModelRequest(records, filled.payloads, {
     threadID: facts.request.threadID,
@@ -68,7 +68,7 @@ export function buildReconstruction(facts: ReconstructionFacts): Reconstruction 
   return {
     body: renderRequestText(
       { ...request, messages: [...request.messages, ...instruction] },
-      collectPictureIDs(started),
+      collectPictureIDs(facts.selection),
     ),
     gaps: collectGaps(facts, {
       isMissing: filled.isMissing,
@@ -89,8 +89,8 @@ function collectKeptFiles(record: LoopRecord, payloads: OpenedPayloads): readonl
 }
 
 // The IDs that the carried pictures' markers have in the text.
-function collectPictureIDs(started: RequestStartedRecord): readonly string[] {
-  return (started.selection?.pictures ?? []).map((place) => {
+function collectPictureIDs(selection: RequestSelection): readonly string[] {
+  return selection.pictures.map((place) => {
     const [eventID = '', list, index] = place.split('/');
     const prefix = list === 'pictures' ? 't' : '';
 
@@ -108,6 +108,7 @@ interface Found {
 
 function collectGaps(facts: ReconstructionFacts, found: Found): readonly string[] {
   const started = facts.request.started;
+  const selection = facts.selection;
 
   const gaps: readonly (readonly [string, boolean])[] = [
     ['provider formatting unknown', true],
@@ -115,19 +116,12 @@ function collectGaps(facts: ReconstructionFacts, found: Found): readonly string[
     ['file names not recorded', found.hasFileNames],
     [
       'left-out pictures and unreadable files unknown',
-      found.hasFiles && started.selection?.files === undefined,
+      found.hasFiles && selection.files === undefined,
     ],
     ['forgotten or unreadable content', found.isMissing],
-    [
-      'live tool result bodies were not recorded',
-      (started.selection?.liveResults?.length ?? 0) > 0,
-    ],
+    ['live tool result bodies were not recorded', (selection.liveResults?.length ?? 0) > 0],
     ['summary instruction not saved', started.purpose === 'compaction'],
-    [
-      'Messages and results omitted because the original selection was not recorded',
-      started.selection === undefined,
-    ],
-    ['wording may differ', started.selection?.version !== facts.version],
+    ['wording may differ', selection.version !== facts.version],
   ];
 
   return gaps.flatMap(([gap, isThere]) => (isThere ? [gap] : []));

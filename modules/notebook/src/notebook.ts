@@ -1,9 +1,7 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, Actor, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
-import { threads } from '@heynixie/threads';
 import { NOTE_SUBJECT_TYPE } from './constants.ts';
-import { noteForgotten } from './messages/note-forgotten.ts';
 import { NOTEBOOK_NOTES } from './notes/notebook-notes.ts';
 import { buildFind } from './operations/reads/build-find.ts';
 import { buildListBrokenLinks } from './operations/reads/build-list-broken-links.ts';
@@ -37,10 +35,7 @@ export function notebook(options: NotebookOptions) {
     name: 'notebook',
     subjects: { note: { shortIDPrefix: 'nte', forget: 'never' } },
     migrations: [...NOTEBOOK_NOTES.migrations, ...NOTEBOOK_MIGRATIONS],
-    uses: {
-      search: search.use(NOTE_TEXTS),
-      messages: threads.messages.use({ forgotten: noteForgotten }),
-    },
+    uses: { search: search.use(NOTE_TEXTS) },
   });
 
   const parts: NotebookParts = {

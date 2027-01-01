@@ -37,7 +37,10 @@ async function setupTest() {
     input: z.object({ title: z.string().min(1) }),
     output: z.object({ bookID: z.string() }),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
-    describe: (input) => ({ sentence: `Lend ${input.title}.`, fields: [] }),
+    describe: (input) => ({
+      sentence: `Lend ${input.title}.`,
+      fields: [{ label: 'Title', value: input.title }],
+    }),
     apply: async (tx, input) => {
       const book = tx.newSubject('shelf.book');
 
@@ -187,7 +190,7 @@ test('it lists an action with its rulings, reads and result kind', async () => {
     id: lent.actionID,
     shortID: expect.any(String),
     operation: 'shelf.lend',
-    summary: { sentence: 'Lend Dune.', fields: [] },
+    summary: { sentence: 'Lend Dune.', fields: [{ label: 'Title', value: 'Dune' }] },
     actorID: 'owner',
     cause: [],
     atMs: 2_000_000,
@@ -550,8 +553,8 @@ test('it shows a summary to every actor, whoever asked for the action', async ()
   const summaries = { owner: await read('owner'), helper: await read('helper') };
 
   expect(summaries).toStrictEqual({
-    owner: [{ sentence: 'Lend Dracula.', fields: [] }],
-    helper: [{ sentence: 'Lend Dracula.', fields: [] }],
+    owner: [{ sentence: 'Lend Dracula.', fields: [{ label: 'Title', value: 'Dracula' }] }],
+    helper: [{ sentence: 'Lend Dracula.', fields: [{ label: 'Title', value: 'Dracula' }] }],
   });
 });
 

@@ -164,7 +164,6 @@ export type LoopRecord = RecordBase &
         readonly sinceOwnerMs?: number;
 
         // What the turn acts for, such as a task's run.
-        readonly scopeID?: string;
 
         // The items the message showed the model, left out when it showed none.
         readonly shownItems?: readonly string[];
@@ -183,7 +182,6 @@ export type LoopRecord = RecordBase &
         readonly audienceMembershipIDs?: readonly string[];
         readonly membershipVersion?: number;
         readonly key: string;
-        readonly scopeID?: string;
       }
     | { readonly kind: 'wake'; readonly key: string }
     | { readonly kind: 'cursor'; readonly messageID: string }
@@ -324,9 +322,6 @@ export type LoopRecord = RecordBase &
         readonly tokensBefore?: number;
       }
     | { readonly kind: 'interrupt'; readonly turnID: string; readonly post?: SubjectRef }
-
-    // The thread's verdict on a request's end said its limit is reached.
-    | { readonly kind: 'limited'; readonly turnID: string; readonly requestID: string }
 
     // Asks for the transcript to be rebuilt or started afresh, or for the model to be chosen again.
     | { readonly kind: 'cleared'; readonly reason: ClearReason }

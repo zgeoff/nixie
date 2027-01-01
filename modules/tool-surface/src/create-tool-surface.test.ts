@@ -345,7 +345,6 @@ async function setupTest() {
   });
 
   const surfaceOptions: WordingOptions = {
-    readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     ownerName: 'your human',
     listShownItems: (operation, value) => {
       const made = z.object({ bedID: z.string() }).safeParse(value);
@@ -1117,13 +1116,12 @@ test('it shows the model a send that waits for the rules by the short ID of its 
   });
 });
 
-test('it names a sender as its distribution does, and words a ruling and a file with no rules and no files', async () => {
+test('it words a ruling and a message with a file when the distribution has no rules or files', async () => {
   const ctx = await setupTest();
 
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      readThreadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
       ownerName: 'Robin',
       startsLoaded: 'all',
     },
@@ -1141,7 +1139,6 @@ test('it names a sender as its distribution does, and words a ruling and a file 
     declaredBy: snapshot,
     value: { text: 'The beans are up.', photo: 'file-1' },
     from: { kind: 'thread', threadID: 'north' },
-    pastLimit: { count: 1, wokenBy: null, canReplyWake: true },
   });
 
   const worded = await ctx.surfaceHost.read((wired) =>
@@ -1151,7 +1148,7 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   expect({ denied: denied.text, from: worded.from, text: worded.text }).toStrictEqual({
     denied: 'This call was refused, so it did not run: no digging after dark',
     from: 'sender',
-    text: '1 message from plot north arrived after the exchange reached its limit, so it did not wake you. You woke for work you continued, so a reply from you will wake plot north.\n\nThe beans are up.',
+    text: 'The beans are up.',
   });
 });
 
@@ -1175,7 +1172,6 @@ test('it says at once that a read failed to a reader who asks once, and still ho
   const surface = openSurfaces(
     surfaceHost,
     {
-      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1212,7 +1208,6 @@ test('it words a message for the page of the user with the words its type has fo
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1253,7 +1248,6 @@ test('it puts each text a model wrote in a block that the text cannot close, and
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },

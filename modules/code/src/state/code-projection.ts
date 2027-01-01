@@ -10,8 +10,8 @@ import { parseSentClear } from './parse-sent-clear.ts';
 // goes.
 export const codeProjection: Projection<CodeTables> = {
   name: 'runs',
-  version: 9,
-  kinds: [CODE_KINDS.ran, CODE_KINDS.runImported, CODE_KINDS.fileSent],
+  version: 10,
+  kinds: [CODE_KINDS.ran, CODE_KINDS.fileSent],
   reset: async (db) => {
     await db.deleteFrom('code_runs').execute();
     await db.deleteFrom('code_outputs').execute();
@@ -43,7 +43,7 @@ async function writeSent(db: CodeDb, event: EventEnvelope): Promise<void> {
 }
 
 async function writeRun(db: CodeDb, event: EventEnvelope): Promise<void> {
-  const clear = parseRunClear(event.kind, event.clear);
+  const clear = parseRunClear(event.clear);
 
   const streams = new Set(clear.streams);
 

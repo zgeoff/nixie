@@ -39,12 +39,6 @@ export interface MessageReader {
   readonly triesOnce?: true;
 }
 
-// What to call a thread in a sentence.
-export interface ThreadNames {
-  // For another thread to read, such as the conversation, or a task by its name.
-  readonly other: string;
-}
-
 // The items a result shows the model, such as a skill a read returned, from the result's value with
 // full IDs.
 type ListShownItems = (operation: string, value: unknown) => readonly string[];
@@ -74,9 +68,6 @@ export interface WordingOptions {
   // Asked before each operation runs, whichever surface the model used. Left out, no tool has
   // instructions to read first.
   readonly gate?: InstructionGate;
-
-  // Left out, or null for a thread, its short ID names it.
-  readonly readThreadNames?: (wired: WiredRead, threadID: string) => Promise<ThreadNames | null>;
 
   // Why an action waits or was refused, for whoever knows who ruled on it. null, or left out, gives
   // the reason's own text. ownerAtStart is the user's configured name as it opens a sentence.

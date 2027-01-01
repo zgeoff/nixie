@@ -60,7 +60,6 @@ async function setupTest() {
         faults,
         tools: createToolWords({ findListing: () => null, log: () => {} }, {}),
         options: {
-          readThreadNames: () => Promise.reject(new Error('a result names no thread')),
           ownerName: 'your human',
         },
       },

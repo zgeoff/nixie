@@ -1,14 +1,6 @@
 export { findAskingThread } from './find-asking-thread.ts';
 export { findMessageType } from './messages/find-message-type.ts';
-
-export {
-  lateResult,
-  runStopped,
-  text,
-  waitBroken,
-  wakeLimitReached,
-} from './messages/own-types.ts';
-
+export { lateResult, text, waitBroken } from './messages/own-types.ts';
 export type { ThreadsOptions, ThreadsService, ZoneSource, ThreadWorker } from './service/types.ts';
 
 export type {

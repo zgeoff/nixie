@@ -141,7 +141,7 @@ function setupTest(
   return { stub, streams, act, rendered, readInspection, user: userEvent.setup() };
 }
 
-test('it shows trigger notes and old reminders only in the transcript while keeping notices for you', async () => {
+test('it shows trigger notes only in the transcript and keeps notices visible', async () => {
   const ctx = setupTest();
   const author = { kind: 'feature', feature: 'conversation' } as const;
 
@@ -155,11 +155,6 @@ test('it shows trigger notes and old reminders only in the transcript while keep
           atMs: 10,
           visibility: 'transcript',
           text: 'Inspect the orchard at dusk.',
-        }),
-        buildMockThreadMessage({
-          author: { kind: 'reminder', reminderID: 'winter' },
-          messageID: 'reminder',
-          text: 'Check the frost report.',
         }),
         buildMockThreadMessage({
           author,
@@ -183,7 +178,6 @@ test('it shows trigger notes and old reminders only in the transcript while keep
   await ctx.rendered.findByText(/garden soil/u);
 
   expect(ctx.rendered.queryByText('Inspect the orchard at dusk.')).toBeNull();
-  expect(ctx.rendered.queryByText('Check the frost report.')).toBeNull();
 
   await ctx.user.click(ctx.rendered.getByText('Options'));
 
@@ -192,7 +186,6 @@ test('it shows trigger notes and old reminders only in the transcript while keep
   await ctx.user.click(toggle);
 
   expect(ctx.rendered.getByText('Inspect the orchard at dusk.')).toBeVisible();
-  expect(ctx.rendered.getByText('Check the frost report.')).toBeVisible();
 
   await ctx.user.click(toggle);
 

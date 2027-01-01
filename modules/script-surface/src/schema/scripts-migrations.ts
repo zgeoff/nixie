@@ -31,21 +31,7 @@ export const SCRIPTS_MIGRATIONS: readonly Migration[] = [
         kind TEXT NOT NULL,
         action_id TEXT,
         event_id TEXT NOT NULL,
-        sources TEXT NOT NULL,
-        is_private INTEGER NOT NULL CHECK (is_private IN (0, 1)),
         PRIMARY KEY (script_id, place)) STRICT`.execute(db);
-    },
-  },
-  {
-    name: 'drop-is-private',
-    up: async (db) => {
-      await sql`ALTER TABLE scripts_heard DROP COLUMN is_private`.execute(db);
-    },
-  },
-  {
-    name: 'drop-call-sources',
-    up: async (db) => {
-      await db.schema.alterTable('scripts_heard').dropColumn('sources').execute();
     },
   },
 ];

@@ -15,11 +15,11 @@ const UNKNOWN_SHORT_ID = '[not recorded]';
 // a file's name, so a stand-in shows where one stood. The files as they are now could tell another
 // story, so nothing here reads them.
 export function buildRecordedFiles(
-  selection: RequestSelection | undefined,
+  selection: RequestSelection,
   records: readonly LoopRecord[],
   named: readonly KeptFile[],
 ): RecordedFiles {
-  const recorded = selection?.files;
+  const recorded = selection.files;
 
   if (recorded === null) {
     return {};

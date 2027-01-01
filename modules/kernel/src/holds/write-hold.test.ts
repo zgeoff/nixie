@@ -137,26 +137,26 @@ async function setupTest(resultsKeptMs?: number) {
     },
     readStatus: () => running.host.capability().act('kernel.status', {}),
     sowOnce: () => running.host.capability().act('pump.sow', { bed: 'beans' }, { once: 'plant' }),
-    eraseCopiedSow: () => {
+    forgetSow: async () => {
       const context = testKernelContexts.get(running.host);
 
       invariant(context);
 
-      return context.write(async (ktx) => {
-        const row = await ktx.db
+      const row = await context.read((ktx) =>
+        ktx.db
           .selectFrom('kernel_actions')
           .select('action_id')
           .where('operation', '=', 'pump.sow')
-          .executeTakeFirstOrThrow();
+          .executeTakeFirstOrThrow(),
+      );
 
-        await context.log.erase(
-          ktx.tx,
-          { subject: { type: 'kernel.action', id: row.action_id } },
-          { actorID: context.yourActorID, atMs: ktx.nowMs },
-        );
-
-        return row.action_id;
+      const forgotten = await running.host.capability().act('kernel.forget', {
+        subject: { type: 'kernel.action', id: row.action_id },
       });
+
+      invariant(forgotten.kind === 'done', 'the action was forgotten');
+
+      return row.action_id;
     },
     expire: () => running.host.runWorker('kernel.result-expiry'),
     readSow: (id: string) => running.host.readActionPayloads(id),
@@ -985,7 +985,7 @@ test.each(['approved', 'preparing'])(
 
     await begun.promise;
 
-    const id = await ctx.eraseCopiedSow();
+    const id = await ctx.forgetSow();
 
     await ctx.writeRestored();
     await ctx.crash();

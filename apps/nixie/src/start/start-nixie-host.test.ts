@@ -141,10 +141,14 @@ function setupTest() {
               table.forKind(kind).filter((operation) => !operation.startsWith(own)),
           };
 
-          const plan = Object.assign(nixie.plan, {
-            features: nixie.plan.features.filter((feature) => feature.name !== name),
-            capabilities,
-          });
+          const features = nixie.plan.features.filter((feature) => feature.name !== name);
+
+          invariant(
+            features.length === nixie.plan.features.length - 1,
+            `the plan includes ${name}`,
+          );
+
+          const plan = Object.assign(nixie.plan, { features, capabilities });
 
           return { ...nixie, plan, capabilities };
         },
@@ -592,7 +596,7 @@ test('it flags a rule whose cause names a type that nothing installed has, in th
 
   const nixie = await ctx.startInstalled();
 
-  const body = { name: 'no night jobs', ruling: 'deny' as const, cause: ['tasks.jbo'] };
+  const body = { name: 'no night deliveries', ruling: 'deny' as const, cause: ['threads.thred'] };
 
   await nixie.you.act('rules.change', { kind: 'write', body });
 
@@ -612,7 +616,7 @@ test('it flags a rule whose cause names a type that nothing installed has, in th
   invariant(tested.kind === 'done', `the rule test ended ${tested.kind}`);
 
   const issue =
-    'it names the cause tasks.jbo, which nothing installed has, so that name matches no action until something that has it is installed';
+    'it names the cause threads.thred, which nothing installed has, so that name matches no action until something that has it is installed';
 
   expect({
     listed: listed.value.find((rule) => rule.body?.name === body.name)?.issues,
@@ -641,7 +645,7 @@ test('it flags no cause type that an installed feature or service has', async ()
 
   invariant(listed.kind === 'done', `the rule list ended ${listed.kind}`);
 
-  expect(cause).toIncludeAllMembers(['devices.session', 'tasks.run', 'threads.thread']);
+  expect(cause).toIncludeAllMembers(['devices.session', 'conversation.message', 'threads.thread']);
   expect(listed.value.find((rule) => rule.body?.name === 'every cause')?.issues).toStrictEqual([]);
 });
 
@@ -864,20 +868,13 @@ test('it builds the distribution with the minutes of one passkey tap from the se
 });
 
 // Leaving out rules, models or the conversation is a type error, because other parts call them.
-test.each([
-  'log',
-  'health',
-  'skills',
-  'notebook',
-  'memory',
-  'instructions',
-  'time',
-  'code',
-  'tasks',
-])('it starts with the feature %s left out of the distribution', async (name) => {
-  const ctx = setupTest();
+test.each(['log', 'health', 'skills', 'notebook', 'memory', 'instructions', 'time', 'code'])(
+  'it starts with the feature %s left out of the distribution',
+  async (name) => {
+    const ctx = setupTest();
 
-  const started = await ctx.startLeavingOut(name);
+    const started = await ctx.startLeavingOut(name);
 
-  expect(started).toMatchObject({ kind: 'started' });
-});
+    expect(started).toMatchObject({ kind: 'started' });
+  },
+);

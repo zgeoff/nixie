@@ -2,11 +2,21 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openInstalledStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
+import { createFolderStorage } from '@heynixie/files';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { field } from '@heynixie/kernel';
+import {
+  openInstalledStore,
+  openNodeFolder,
+  restoreBackup,
+  writeBackup,
+} from '@heynixie/store-sqlite';
 import { seedRestoreStage, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { listNixieFeatures } from '../schema/list-nixie-features.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { NIXIE_ROLES } from './constants.ts';
 import { openStoreHost } from './open-store-host.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
@@ -34,6 +44,8 @@ async function setupTest() {
   });
 
   const deps = {
+    features: listNixieFeatures(),
+    roles: NIXIE_ROLES,
     clock: systemClock,
     ids: systemIDs,
     log: throwHookFailure,
@@ -53,6 +65,7 @@ async function setupTest() {
 
   return {
     startNixie,
+    filesDir: join(root, 'files'),
 
     // Leaves beside the live store the folder that a cut restore leaves.
     writeStage: () => seedRestoreStage(buildConfig('live').dataPath),
@@ -74,13 +87,20 @@ async function setupTest() {
 
       invariant(opened.kind === 'opened', 'the installed store did not open');
 
-      const started = await openStoreHost(opened, config, deps);
+      const started = await openStoreHost(opened, config, {
+        ...deps,
+        ...(filesDir === null
+          ? {}
+          : { fileStorage: createFolderStorage(openNodeFolder(filesDir)) }),
+      });
 
       invariant(started.kind === 'started', 'the host did not start');
 
       stack.defer(async () => {
         await started.nixie.stop({ graceMs: 0 });
       });
+
+      return started.nixie;
     },
 
     // Backs up the store of the stopped nixie into the folder named saved.
@@ -108,6 +128,8 @@ async function setupTest() {
     // Restores a backup by its path in the test's folder.
     restore: (from: string, folder: string) =>
       restoreBackup({
+        features: deps.features,
+        roles: deps.roles,
         from: join(root, from),
         dataPath: buildConfig(folder).dataPath,
         filesDir: null,
@@ -117,7 +139,6 @@ async function setupTest() {
         warn: () => {},
         log: deps.log,
         clock: deps.clock,
-        ids: deps.ids,
       }),
   };
 }
@@ -263,4 +284,54 @@ test('it clears what a cut restore left at a start with no folder of files', asy
   await ctx.startNixie('live');
 
   expect(ctx.readStages()).toStrictEqual([]);
+});
+
+test('it opens a fresh attachment after reopening the files folder and reports absent bytes as missing', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.startStore(ctx.filesDir);
+  const bytes = await encodeTestPicture({ width: 12, height: 8 }, 'png');
+
+  const upload = await first.you.act('files.upload', {
+    mediaType: 'image/png',
+    bytes: bytes.length,
+  });
+
+  invariant(upload.kind === 'done', 'the upload was accepted');
+
+  const fileID = field.id('files.file').parse(upload.value.file);
+
+  const stored = await first.files.writeUpload(fileID, { name: 'compass.png', bytes });
+
+  const posted = await first.you.act('conversation.post', {
+    text: 'Use this compass.',
+    files: [fileID],
+  });
+
+  invariant(stored.kind === 'stored' && posted.kind === 'done', 'the attachment was saved');
+
+  await first.stop({ graceMs: 0 });
+
+  const reopened = await ctx.startStore(ctx.filesDir);
+  const read = await reopened.files.readOpened(fileID);
+
+  const names = readdirSync(ctx.filesDir);
+
+  await openNodeFolder(ctx.filesDir).remove(fileID);
+
+  const missing = await reopened.files.readOpened(fileID);
+  const kept = await reopened.you.act('files.open', { file: fileID });
+
+  invariant(read.kind === 'read', 'the attachment opens with its original bytes');
+
+  expect(read.bytes).toStrictEqual(Uint8Array.from(bytes));
+
+  expect({ names, read, missing, kept }).toMatchObject({
+    names: [fileID],
+    read: {
+      kind: 'read',
+      file: { id: fileID, name: 'compass.png', mediaType: 'image/png', bytes: bytes.length },
+    },
+    missing: { kind: 'missing' },
+    kept: { kind: 'done', value: { name: 'compass.png' } },
+  });
 });

@@ -5,7 +5,6 @@ import { buildRecordTally } from './build-record-tally.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
 import { isFailedCompaction } from './is-failed-compaction.ts';
 import { isOmittedTurn } from './is-omitted-turn.ts';
-import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickPicturePlan } from './pick-picture-plan.ts';
 import { pickSentRecords } from './pick-sent-records.ts';
 import type { FailureReason, TurnEnd } from './pick-step.ts';
@@ -39,7 +38,6 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
       turnID,
       outcome: end.outcome,
       ...(failure === null ? {} : { failure }),
-      ...pickOpenedScope(run.records, turnID),
     });
   });
 

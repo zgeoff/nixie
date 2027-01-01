@@ -16,6 +16,8 @@ import { isRecord } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
+import { listNixieFeatures } from '../schema/list-nixie-features.ts';
+import { NIXIE_ROLES } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -299,9 +301,10 @@ async function setupTest() {
       }
 
       const restored = await restoreBackup({
+        features: listNixieFeatures(),
+        roles: NIXIE_ROLES,
         ...paths,
         clock,
-        ids: systemIDs,
         from: saved,
         isConfirmed: true,
         warn: () => {},
@@ -486,6 +489,51 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
     noticeInReply: [expect.stringContaining(notice)],
     noticesInLast: 1,
     newest: [expect.stringMatching(/^<owner-message [^>]+>\nThanks\.\n<\/owner-message>$/u)],
+  });
+});
+
+test('it keeps the signed-in identity and uses the sign-in rule after reopening the store', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.start(0);
+  const laptop = await first.enrol('Laptop');
+  const signedIn = await first.client(laptop.token).session.current({});
+
+  await first.stop();
+
+  const second = await ctx.start(first.port);
+
+  const client = second.client(laptop.token);
+
+  const reopened = await client.session.current({});
+
+  const signInRule = await client.act('rules.test', {
+    draft: { body: { name: 'Unused limit', ruling: 'deny', effects: ['nothing.matches'] } },
+    action: {
+      operation: 'devices.enrol',
+      askedBy: 'sign-in',
+      input: {},
+      impact: { changesData: true, undoable: false, widensAccess: false, destinations: [] },
+    },
+  });
+
+  const desk = await second.enrol('Desk');
+  const enrolled = await second.client(desk.token).session.current({});
+
+  expect(reopened).toStrictEqual({
+    ...signedIn,
+    sessionID: laptop.sessionID,
+    sessionKind: 'app',
+    deviceName: 'Laptop',
+    lock: { ...signedIn.lock, nowMs: expect.any(Number) },
+  });
+
+  expect(signInRule).toMatchObject({ kind: 'done', value: { current: { kind: 'allow' } } });
+
+  expect(enrolled).toStrictEqual({
+    ...reopened,
+    sessionID: desk.sessionID,
+    deviceName: 'Desk',
+    lock: { ...reopened.lock, nowMs: expect.any(Number) },
   });
 });
 

@@ -1,9 +1,12 @@
 import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
+import type { Migration, OwnerSchema } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
+import { readStoreRefusal } from '../host/read-store-refusal.ts';
 import { startHost } from '../host/start-host.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildMarket } from '../test-utils/build-market.ts';
 import { buildTestCapabilities } from '../test-utils/build-test-capabilities.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
@@ -69,29 +72,52 @@ async function setupTest() {
         roles,
         build: () => ({ plan: buildTestPlan({ features: [] }) }),
       }),
-    createOlderInstallation: async () => {
-      const schemas = listOwnerSchemas([]);
-
-      const olderSchemas = schemas.map((owner) => ({
-        ...owner,
-        migrations: owner.migrations.slice(0, -1),
+    installCoreBaseline: async () => {
+      const baseline = listOwnerSchemas([]).map((owner) => ({
+        name: owner.name,
+        migrations: owner.migrations.slice(0, 1),
       }));
 
-      const olderStore = {
+      const baselineStore = {
         ...store,
-        readMigrations: () => store.readMigrations(olderSchemas),
-        runMigrations: (_owners, atMs) => store.runMigrations(olderSchemas, atMs),
+        readMigrations: () => store.readMigrations(baseline),
+        runMigrations: (_owners, atMs) => store.runMigrations(baseline, atMs),
       } satisfies typeof store;
 
-      const created = await createInstallation(olderStore, {
+      const created = await createInstallation(baselineStore, {
         ...platform,
         roles,
         build: () => ({ plan: buildTestPlan({ features: [] }) }),
       });
 
-      invariant(created.kind === 'created', 'the older store did not install');
+      invariant(created.kind === 'created', () => JSON.stringify(created));
 
-      return { store: olderStore, schemas };
+      return created;
+    },
+    buildStoreUpgrade: () => {
+      const next: Migration = {
+        name: 'add-summary-format',
+        up: (db) =>
+          db.schema.alterTable('kernel_installation').addColumn('summary_format', 'text').execute(),
+      };
+
+      const kernel = {
+        ...KERNEL_OWNER,
+        migrations: [...KERNEL_OWNER.migrations, next],
+      };
+
+      const schemas = [EVENTS_OWNER, kernel];
+
+      const pickSchemas = (owners: readonly OwnerSchema[]) =>
+        owners.map((owner) => (owner.name === kernel.name ? kernel : owner));
+
+      const upgradedStore = {
+        ...store,
+        readMigrations: (owners) => store.readMigrations(pickSchemas(owners)),
+        runMigrations: (owners, atMs) => store.runMigrations(pickSchemas(owners), atMs),
+      } satisfies typeof store;
+
+      return { store: upgradedStore, schemas };
     },
     startWithTable: async (
       installation: OpenedInstallation,
@@ -206,20 +232,63 @@ test('#openInstallation refuses a store with no installation, and one that anoth
   ]);
 });
 
-test('#openInstallation leaves the older store readable when its root key does not match', async () => {
+test('#readStoreRefusal admits an active core baseline with the right key before upgrading it', async () => {
   const ctx = await setupTest();
-  const olderInstallation = await ctx.createOlderInstallation();
-  const pending = await ctx.store.readMigrations(olderInstallation.schemas);
+  const created = await ctx.installCoreBaseline();
 
-  const refused = await openInstallation(ctx.store, {
+  const upgrade = ctx.buildStoreUpgrade();
+  const before = ctx.store.readBytes();
+
+  const refusal = await readStoreRefusal(upgrade.store, {
+    features: [],
+    roles: ctx.roles,
+    keyRing: ctx.platform.keyRing,
+  });
+
+  const afterRead = ctx.store.readBytes();
+
+  const pending = await ctx.store.readMigrations(upgrade.schemas);
+  const opened = await openInstallation(upgrade.store, { ...ctx.platform, roles: ctx.roles });
+  const migrated = await ctx.store.readMigrations(upgrade.schemas);
+
+  const declared = upgrade.schemas.flatMap((owner) => owner.migrations).length;
+
+  invariant(opened.kind === 'opened', () => JSON.stringify(opened));
+
+  expect({
+    refusal,
+    afterRead,
+    pending,
+    id: opened.id,
+    actors: opened.actors,
+    migrated,
+  }).toStrictEqual({
+    refusal: null,
+    afterRead: before,
+    pending: { ran: 2, pending: declared - 2, refusal: null },
+    id: created.id,
+    actors: created.actors,
+    migrated: { ran: declared, pending: 0, refusal: null },
+  });
+});
+
+test('#openInstallation leaves the core baseline readable when its root key does not match', async () => {
+  const ctx = await setupTest();
+
+  await ctx.installCoreBaseline();
+
+  const upgrade = ctx.buildStoreUpgrade();
+  const before = ctx.store.readBytes();
+
+  const refused = await openInstallation(upgrade.store, {
     ...ctx.platform,
     roles: ctx.roles,
     keyRing: openLocalKeyRing(new Uint8Array(32).fill(9)),
   });
 
-  const after = await ctx.store.readMigrations(olderInstallation.schemas);
+  const after = ctx.store.readBytes();
 
-  const older = await openInstallation(olderInstallation.store, {
+  const older = await openInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
   });
@@ -234,7 +303,7 @@ test('#openInstallation leaves the older store readable when its root key does n
       reason: 'key',
       detail: 'the root key is not the one this log was made with',
     },
-    after: { ...pending, pending: 2 },
+    after: before,
     older: 'opened',
   });
 });

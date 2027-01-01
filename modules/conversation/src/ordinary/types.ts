@@ -14,16 +14,11 @@ export type ReplyAuthor = z.infer<typeof schemas.replyAuthor>;
 
 export type OrdinaryWords = z.infer<typeof schemas.messageWords>;
 
-export type MessageAbout = NonNullable<z.infer<typeof schemas.storedMetadata>['about']>;
+export type MessageAbout = NonNullable<z.infer<typeof schemas.messageMetadata>['about']>;
 
 export type OrdinaryReceipt = z.infer<typeof schemas.receiptSchema>;
 
 export type RecordPlaceQuery = Parameters<OrdinaryRecordLookup['readPlaces']>[1];
-
-export interface HeldLegacyStart {
-  readonly waitID: string;
-  readonly reason: string;
-}
 
 export interface Participant {
   readonly membershipID: string;
@@ -128,32 +123,11 @@ export interface OrdinaryOptions {
     participant: Participant,
   ) => Promise<readonly StoppedTrigger[]>;
   readonly scrubText: (text: string) => string;
-  readonly readImportedWords?: ReadImportedWords;
   readonly slots?: number;
   readonly userSlots?: number;
 }
 
-export type ReadImportedWords = (
-  wired: WiredRead,
-  eventIDs: readonly string[],
-) => Promise<
-  ReadonlyMap<
-    string,
-    | (OrdinaryWords & {
-        readonly title?: string;
-        readonly brief?: string;
-      })
-    | null
-  >
->;
-
 export interface OrdinaryTables {
-  conversation_history_imports: {
-    thread_id: string;
-    membership_id: string;
-    source_key: string;
-    title_event_id: string;
-  };
   conversation_threads: {
     thread_id: string;
     membership_version: number;

@@ -109,7 +109,6 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
                   const sender = match(message.author)
                     .with({ kind: 'agent' }, (author) => names.get(author.agentID) ?? 'Agent')
                     .with({ kind: 'user' }, () => 'You')
-                    .with({ kind: 'reminder' }, () => 'Reminder')
                     .with({ kind: 'feature' }, () => 'nixie')
                     .exhaustive();
 

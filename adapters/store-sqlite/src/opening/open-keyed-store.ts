@@ -9,9 +9,13 @@ import type { OpenedKeyedStore } from './types.ts';
 export async function openKeyedStore(
   dataPath: string,
   key: Extract<OpenedKeyRing, { kind: 'opened' }>,
-  options: Pick<SqliteStoreOptions, 'log'>,
+  options: Pick<SqliteStoreOptions, 'log' | 'installation'>,
 ): Promise<OpenedKeyedStore> {
-  const opened = await openSqliteStore(dataPath, { log: options.log });
+  const opened = await openSqliteStore(dataPath, options);
+
+  if (opened.kind === 'refused') {
+    return opened;
+  }
 
   if (opened.kind !== 'opened') {
     const detail = match(opened)

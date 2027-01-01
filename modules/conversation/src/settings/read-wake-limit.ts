@@ -8,8 +8,7 @@ export async function readWakeLimit(tx: ReadTx<ChatScope>): Promise<WakeLimitSna
   const read = await wakeLimitSettings.read(tx);
   const isWhole = await tx.readIsWhole([wakeLimitSettings.projection.name]);
 
-  const isDamaged =
-    read.issues.length > 0 || read.values.isImportedDamaged || !(isWhole || read.values.isSetAgain);
+  const isDamaged = read.issues.length > 0 || !(isWhole || read.values.isSetAgain);
 
   return {
     times: isDamaged ? DEFAULT_WAKE_LIMIT : (read.values.times ?? DEFAULT_WAKE_LIMIT),

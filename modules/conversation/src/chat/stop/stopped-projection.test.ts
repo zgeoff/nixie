@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { createProjectionStore } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
-import { CHAT_MIGRATIONS } from '../quiet/chat-migrations.ts';
+import { CONVERSATION_MIGRATION } from '../conversation-migration.ts';
 import type { ChatTables } from '../types.ts';
 import { STOPPED_PROJECTION } from './stopped-projection.ts';
 
 test('it keeps each stopped send once, live and after a rebuild', async () => {
   const projection = await createProjectionStore({
-    owner: buildOwner<ChatTables>('conversation', CHAT_MIGRATIONS),
+    owner: buildOwner<ChatTables>('conversation', [CONVERSATION_MIGRATION]),
     projection: STOPPED_PROJECTION,
     readRows: (db) =>
       db.selectFrom('conversation_stopped').selectAll().orderBy('send_id').execute(),

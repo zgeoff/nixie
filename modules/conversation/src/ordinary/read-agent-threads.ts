@@ -6,7 +6,7 @@ import type { OrdinaryOptions } from './types.ts';
 export async function readAgentThreads(
   tx: ReadTx<ChatScope>,
   agentID: string,
-  options: Pick<OrdinaryOptions, 'readImportedWords' | 'scrubText'>,
+  options: Pick<OrdinaryOptions, 'scrubText'>,
 ) {
   const rows = await tx.db
     .selectFrom('conversation_threads')

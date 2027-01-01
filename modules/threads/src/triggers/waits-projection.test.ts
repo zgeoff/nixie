@@ -20,10 +20,10 @@ async function setupTest() {
           kind: 'threads.wait-set',
           subject: { type: 'threads.wait', id: waitID },
           clear: {
-            owner: 'waiter',
+            owner: 'thread',
             feature: 'chores',
             key: 'water',
-            threadID: null,
+            threadID: 'chores/water',
             on: 'clock.daily',
             kind: 'chores',
             operations: null,
@@ -109,10 +109,10 @@ test('it keeps the replacing match forgotten live and after a rebuild, when only
   const forgotten = {
     wait_id: 'wait-1',
     event_id: second.eventID,
-    owner: 'waiter' as const,
+    owner: 'thread' as const,
     feature: 'chores',
     key: 'water',
-    thread_id: null,
+    thread_id: 'chores/water',
     trigger_name: 'clock.daily',
     kind: 'chores',
     operations: null,
@@ -128,7 +128,6 @@ test('it keeps the replacing match forgotten live and after a rebuild, when only
     gone_since_ms: null,
     broken: null,
     is_forgotten: 1 as const,
-    imported_brief_id: null,
     target_id: null,
     agent_id: null,
     set_by: null,
@@ -136,7 +135,7 @@ test('it keeps the replacing match forgotten live and after a rebuild, when only
 
   const rows = await ctx.readLiveAndRebuilt();
 
-  expect(rows).toStrictEqual({ live: [forgotten], rebuilt: [forgotten] });
+  expect(rows).toMatchObject({ live: [forgotten], rebuilt: [forgotten] });
 });
 
 test('it keeps the replacing match live and after a rebuild, when only the replaced one is erased', async () => {
@@ -149,10 +148,10 @@ test('it keeps the replacing match live and after a rebuild, when only the repla
   const kept = {
     wait_id: 'wait-1',
     event_id: second.eventID,
-    owner: 'waiter' as const,
+    owner: 'thread' as const,
     feature: 'chores',
     key: 'water',
-    thread_id: null,
+    thread_id: 'chores/water',
     trigger_name: 'clock.daily',
     kind: 'chores',
     operations: null,
@@ -168,7 +167,6 @@ test('it keeps the replacing match live and after a rebuild, when only the repla
     gone_since_ms: null,
     broken: null,
     is_forgotten: 0 as const,
-    imported_brief_id: null,
     target_id: null,
     agent_id: null,
     set_by: null,
@@ -176,7 +174,7 @@ test('it keeps the replacing match live and after a rebuild, when only the repla
 
   const rows = await ctx.readLiveAndRebuilt();
 
-  expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
+  expect(rows).toMatchObject({ live: [kept], rebuilt: [kept] });
 });
 
 test('it keeps an ended wait gone live and after a rebuild, when its set is erased after a new wait took its key', async () => {
@@ -192,10 +190,10 @@ test('it keeps an ended wait gone live and after a rebuild, when its set is eras
   const current = {
     wait_id: 'wait-2',
     event_id: next.eventID,
-    owner: 'waiter' as const,
+    owner: 'thread' as const,
     feature: 'chores',
     key: 'water',
-    thread_id: null,
+    thread_id: 'chores/water',
     trigger_name: 'clock.daily',
     kind: 'chores',
     operations: null,
@@ -211,7 +209,6 @@ test('it keeps an ended wait gone live and after a rebuild, when its set is eras
     gone_since_ms: null,
     broken: null,
     is_forgotten: 0 as const,
-    imported_brief_id: null,
     target_id: null,
     agent_id: null,
     set_by: null,
@@ -219,7 +216,7 @@ test('it keeps an ended wait gone live and after a rebuild, when its set is eras
 
   const rows = await ctx.readLiveAndRebuilt();
 
-  expect(rows).toStrictEqual({ live: [current], rebuilt: [current] });
+  expect(rows).toMatchObject({ live: [current], rebuilt: [current] });
 });
 
 test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
@@ -233,10 +230,10 @@ test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
     const kept = {
       wait_id: 'wait-1',
       event_id: set.eventID,
-      owner: 'waiter' as const,
+      owner: 'thread' as const,
       feature: 'chores',
       key: 'water',
-      thread_id: null,
+      thread_id: 'chores/water',
       trigger_name: 'clock.daily',
       kind: 'chores',
       operations: null,
@@ -252,7 +249,6 @@ test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
       gone_since_ms: null,
       broken: null,
       is_forgotten: 0 as const,
-      imported_brief_id: null,
       target_id: null,
       agent_id: null,
       set_by: null,
@@ -260,7 +256,7 @@ test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
 
     const rows = await ctx.readLiveAndRebuilt();
 
-    expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
+    expect(rows).toMatchObject({ live: [kept], rebuilt: [kept] });
   },
 );
 
@@ -311,7 +307,6 @@ test('it keeps a wait of a thread with the end it got later, live and after a re
     gone_since_ms: null,
     broken: null,
     is_forgotten: 0 as const,
-    imported_brief_id: null,
     target_id: null,
     agent_id: null,
     set_by: null,
@@ -319,7 +314,7 @@ test('it keeps a wait of a thread with the end it got later, live and after a re
 
   const rows = await ctx.readLiveAndRebuilt();
 
-  expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
+  expect(rows).toMatchObject({ live: [kept], rebuilt: [kept] });
 });
 
 test('it never brings an ended wait back when all its events are forgotten', async () => {

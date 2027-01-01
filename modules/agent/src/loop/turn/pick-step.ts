@@ -136,7 +136,7 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
 
   // A stop closes every tool use the round left unanswered first: a provider refuses a transcript
   // with a tool use that has no result, and that would fail every later turn.
-  if (isTurnStopped(turnRecords, turnID)) {
+  if (turnRecords.some((record) => record.kind === 'interrupt' && record.turnID === turnID)) {
     if (round?.kind === 'tool-use') {
       return { kind: 'skip-tool-use', turnID, ref: round.ref };
     }
@@ -210,20 +210,6 @@ function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | n
   const endsTurn = later.some((record) => record.kind === 'tool-use-ended' && record.endsTurn);
 
   return endsTurn ? { kind: 'end-turn', turnID, end: { outcome: 'finished', silent: true } } : null;
-}
-
-// A turn that an earlier release opened for a run, or stopped at a limit of one, stops too, because
-// nothing begins a run on a model's thread now.
-function isTurnStopped(records: readonly LoopRecord[], turnID: string): boolean {
-  const opening = records.find((record) => record.kind === 'input');
-
-  return (
-    (opening?.kind === 'input' && opening.scopeID !== undefined) ||
-    records.some(
-      (record) =>
-        (record.kind === 'interrupt' || record.kind === 'limited') && record.turnID === turnID,
-    )
-  );
 }
 
 // A retry sends the same input, so this ends the turn at once; the rest try again after a wait.

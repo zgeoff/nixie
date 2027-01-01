@@ -32,7 +32,6 @@ import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
 import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
-import { readRemindersRefusal } from '../upgrade/read-reminders-refusal.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -216,13 +215,6 @@ async function resolveNixiePlan(
   deps: NixieHostDeps,
 ): Promise<ResolvedPlan> {
   const { logExport, ...opening } = wiring.opening;
-
-  // Before the installation opens, so a refused store is left as the earlier release wrote it.
-  const remindersRefusal = await store.withReadTransaction(readRemindersRefusal);
-
-  if (remindersRefusal !== null) {
-    return remindersRefusal;
-  }
 
   const installation = await openInstallation(store, {
     ...opening,

@@ -19,7 +19,6 @@ export const SCREENS_MIGRATIONS: readonly Migration[] = [
         show_waits_ms INTEGER,
         idle_event_id TEXT,
         layout_event_id TEXT,
-        woke_at_ms TEXT NOT NULL,
         last_seq INTEGER NOT NULL) STRICT`.execute(db);
 
       await sql`CREATE TABLE screens_regions (

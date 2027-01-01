@@ -60,11 +60,9 @@ test.each([
     'adapters/computer-guest/src/main.ts',
     'adapters/draw-chromium/src/main.ts',
     'apps/nixie/src/main.ts',
-    'apps/nixie/src/test-utils/fixtures/imported/example.db.gz',
-    'apps/nixie/src/test-utils/fixtures/imported/files/example',
-    ...(scenario.image === 'preview'
-      ? ['apps/nixie/src/test-utils/fixtures/converted/store.db.gz']
-      : []),
+    'apps/nixie/src/main.test.ts',
+    'apps/nixie/e2e/start.test.ts',
+    'apps/web/src/page.test.tsx',
     'bun.lock',
     'modules/book/package.json',
     'modules/book/.env.local',

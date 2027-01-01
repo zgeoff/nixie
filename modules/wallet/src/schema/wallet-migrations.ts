@@ -16,8 +16,6 @@ const PURCHASES_MIGRATION: Migration = {
       currency TEXT NOT NULL,
       page_total_micros INTEGER,
       charged_micros INTEGER,
-      rate_dollars TEXT,
-      rate_date TEXT,
       shop TEXT NOT NULL,
       card_id TEXT NOT NULL,
       status TEXT NOT NULL CHECK (status IN ('paid', 'unconfirmed', 'not-charged')),

@@ -19,9 +19,9 @@ export async function readCopyMark(db: Kysely<unknown>): Promise<CopyMark | null
 
   if (mark === null) {
     throw new Error(
-      `the copy mark is damaged: ${COPY_MARK_TABLE} lacks its ID or time; restore from the copy's files again`,
+      `the copy mark is damaged: ${COPY_MARK_TABLE} must hold one ID, time and row count; restore from the copy's files again`,
     );
   }
 
-  return mark;
+  return { copyID: mark.copyID, takenAtMs: mark.takenAtMs };
 }

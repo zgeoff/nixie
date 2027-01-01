@@ -35,10 +35,9 @@ storage.
 
 ## Data and keys that belong together
 
-Both databases carry the same mark, which names the copy and the time that nixie took it. New
-backups also record how many keys the store had when nixie copied it. A restore requires matching
-marks and checks the number of keys when the mark records it. That count detects a change in the
-number of rows. It can't identify which keys are missing.
+The server records the copy ID, time and key count in both databases. Before joining them, the
+server checks that the records match and that the keys database has the recorded number of rows.
+That count detects a change in the number of rows. It can't identify which keys are missing.
 
 ## Held work after a restore
 
@@ -50,3 +49,12 @@ stopped. Resuming treats such a [send](../policy/sends.md) as an attempt with an
 
 The server takes no copy of the store before an upgrade, so going back from an upgrade
 [can need a backup taken before it](../../decisions/0083-nixie-takes-no-copy-before-an-upgrade.md).
+Each distribution supplies its features and actor roles for startup, backup and restore. Before
+opening a store for writes, the server compares the store's revisions and checksums with the
+distribution's. The first revision of the event log distinguishes the current schema from the
+earlier one. The server also checks event migrations, projection versions, installation identity and
+key binding.
+
+When restoring, the server checks the joined backup in a private folder. It can repair a damaged
+installation on a compatible schema. It refuses an incompatible destination before replacing the
+store or adding files.

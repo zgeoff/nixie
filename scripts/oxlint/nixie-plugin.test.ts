@@ -328,9 +328,9 @@ test.each([
 
 test.each([
   {
-    file: 'modules/tasks/src/pick-triggers.ts',
+    file: 'modules/memory/src/pick-triggers.ts',
     source: "const triggers = ['time.at'];\n",
-    data: { name: 'time.at', owner: 'time', namer: 'modules/tasks' },
+    data: { name: 'time.at', owner: 'time', namer: 'modules/memory' },
   },
   {
     file: 'libs/contract/src/read-export.ts',
@@ -339,8 +339,8 @@ test.each([
   },
   {
     file: 'modules/rules/src/describe.ts',
-    source: 'const type = `tasks.task`;\n',
-    data: { name: 'tasks.task', owner: 'tasks', namer: 'modules/rules' },
+    source: 'const type = `notebook.note`;\n',
+    data: { name: 'notebook.note', owner: 'notebook', namer: 'modules/rules' },
   },
   {
     file: 'apps/web/src/features/files/files-module.ts',
@@ -366,12 +366,12 @@ test.each([
 
 test.each([
   {
-    file: 'apps/web/src/features/tasks/tasks-page.tsx',
+    file: 'apps/web/src/features/memory/memory-page.tsx',
     source: 'const link = <Link to="/notebook/$noteID" />;\n',
     data: {
       name: '/notebook/$noteID',
       owner: 'notebook',
-      namer: 'apps/web/src/features/tasks, as modules/tasks,',
+      namer: 'apps/web/src/features/memory, as modules/memory,',
     },
   },
   {
@@ -394,8 +394,8 @@ test.each([
 test.each([
   {
     what: "a package's own name",
-    file: 'modules/tasks/src/constants.ts',
-    source: "export const TASK = 'tasks.task';\n",
+    file: 'modules/notebook/src/constants.ts',
+    source: "export const NOTE = 'notebook.note';\n",
   },
   {
     what: 'a name of a package that it depends on',
@@ -414,7 +414,7 @@ test.each([
   },
   {
     what: "a link to the shell's page and to the home page",
-    file: 'apps/web/src/features/tasks/tasks-page.tsx',
+    file: 'apps/web/src/features/memory/memory-page.tsx',
     source: "const links = ['/activity', '/'];\n",
   },
   {
@@ -440,7 +440,7 @@ test.each([
   {
     what: "another feature's name in a test",
     file: 'modules/rules/src/open.test.ts',
-    source: "const type = 'tasks.task';\n",
+    source: "const type = 'notebook.note';\n",
   },
 ])('it accepts $what', async (row) => {
   const ctx = await setupTest();

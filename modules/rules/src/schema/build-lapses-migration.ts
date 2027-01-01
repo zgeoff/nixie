@@ -9,7 +9,6 @@ export function buildLapsesMigration(): Migration {
         .createTable('rules_lapses')
         .addColumn('item_id', 'text', (column) => column.notNull())
         .addColumn('version', 'integer', (column) => column.notNull())
-        .addColumn('at_ms', 'integer', (column) => column.notNull())
         .addPrimaryKeyConstraint('rules_lapses_key', ['item_id', 'version'])
         .execute();
     },

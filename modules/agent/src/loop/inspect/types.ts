@@ -1,7 +1,7 @@
 import type { ActionOrigin, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { LoopRecord } from '../state/types.ts';
 
-export type RequestStartedRecord = Extract<LoopRecord, { kind: 'request-started' }>;
+type RequestStartedRecord = Extract<LoopRecord, { kind: 'request-started' }>;
 
 export interface RecordedRequest {
   readonly threadID: string;

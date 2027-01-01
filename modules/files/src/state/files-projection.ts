@@ -17,14 +17,13 @@ const UNSAVED = {
   saved_at_ms: null,
   made_with_type: null,
   made_with_id: null,
-  has_legacy_reference: 0,
   is_listed: 1,
   thread_id: null,
 };
 
 export const FILES_PROJECTION: Projection<FilesTables> = {
   name: 'files',
-  version: 5,
+  version: 6,
   kinds: Object.values(FILE_KINDS),
   reset: async (db) => {
     await db.deleteFrom('files_files').execute();
@@ -72,7 +71,6 @@ async function writeEvent(db: Db, event: EventEnvelope): Promise<void> {
     .with(FILE_KINDS.saved, async () => {
       const clear = parseSavedClear(event.clear);
       const owner = event.references.find((reference) => reference.role === 'made-with');
-      const madeWith = owner ?? event.references.find((reference) => reference.role === 'copies');
 
       await db
         .updateTable('files_files')
@@ -85,9 +83,8 @@ async function writeEvent(db: Db, event: EventEnvelope): Promise<void> {
           bytes: clear.bytes,
           saved_seq: event.seq,
           saved_at_ms: event.atMs,
-          made_with_type: madeWith?.target.type ?? null,
-          made_with_id: madeWith?.target.id ?? null,
-          has_legacy_reference: madeWith?.role === 'copies' ? 1 : 0,
+          made_with_type: owner?.target.type ?? null,
+          made_with_id: owner?.target.id ?? null,
           is_listed: clear.isListed ? 1 : 0,
           thread_id: clear.threadIDs[0] ?? null,
         })

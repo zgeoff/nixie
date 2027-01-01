@@ -315,29 +315,6 @@ async function setupTest(
         }),
       ),
 
-    // Keeps a message as an older release did when it came past the wake limit.
-    writePastLimit: (threadID: string, senderID: string) =>
-      running.host.write(current.parts.service.owner, (tx) =>
-        tx.append({
-          kind: 'threads.delivered',
-          subject: tx.newSubject('threads.message'),
-          clear: {
-            threadID,
-            type: 'threads.text',
-            sender: 'desk',
-            keyDigest: tx.newID(),
-            from: { kind: 'thread', id: senderID, actionID: null },
-            wakes: false,
-            wakesAtMs: 0,
-            wakesInRow: 2,
-            actionID: null,
-            isHeld: false,
-            isForUser: false,
-          },
-          payload: { type: 'threads.text', value: { text: 'and you?' }, isPastLimit: true },
-        }),
-      ),
-
     // A crew thread runs one job, which is its run.
     openCrew: (id: string) =>
       running.host.write(current.parts.crew.feature, async (tx) => {
@@ -2792,35 +2769,6 @@ test('it never stops two threads that keep waking each other under a wake limit 
   const second = await ctx.readTranscript('b');
 
   expect([...first, ...second].filter((line) => line === 'ok')).toHaveLength(31);
-});
-
-test('it says a reply to an old message past the limit can wake its sender once the limit is 0', async () => {
-  const limit = { times: 1 };
-
-  const ctx = await setupTest('manual', () => Promise.resolve(limit.times));
-
-  const replies: (boolean | undefined)[] = [];
-
-  ctx.script.bench = async (step) => {
-    const unread = await step.unread();
-
-    replies.push(...unread.map((message) => message.pastLimit?.canReplyWake));
-
-    await step.commit((tx) => tx.take(unread));
-  };
-
-  await ctx.openDesk('b');
-  await ctx.openBench('job');
-
-  for (const times of [1, 0]) {
-    limit.times = times;
-
-    await ctx.writePastLimit('job', 'b');
-    await ctx.tell('job', `look at your messages, ${String(times)}`, { from: { thread: 'b' } });
-    await ctx.runBench();
-  }
-
-  expect(replies).toStrictEqual([false, undefined, true, undefined]);
 });
 
 test('it accepts a fixed wake limit of 0', () => {

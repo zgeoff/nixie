@@ -1,22 +1,22 @@
 import { existsSync, lstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { EVENTS_OWNER, KEY_TABLES, openEventLog } from '@heynixie/events';
-import { sql } from 'kysely';
+import { KEY_TABLES } from '@heynixie/events';
+import { readStoreRefusal } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
 import type { KeptFile } from '../files-folder/list-missing-files.ts';
 import { listMissingInFolder } from '../files-folder/list-missing-in-folder.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { openRootKeyRing } from '../opening/open-root-key-ring.ts';
+import { readStoreFile } from '../opening/read-store-file.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { checkLiveStore } from './check-live-store.ts';
 import { RESTORE_STAGE_PREFIX } from './constants.ts';
 import { formatStoreState } from './format-store-state.ts';
 import { moveStoreAside } from './move-store-aside.ts';
-import { readBackupDamage } from './read-backup-damage.ts';
-import { readCopiedStore } from './read-copied-store.ts';
 import { removeRestoreStages } from './remove-restore-stages.ts';
+import { resolveRealPath } from './resolve-real-path.ts';
 import type {
   BackupFiles,
   BackupRestoreRequest,
@@ -46,59 +46,21 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
     };
   }
 
-  removeRestoreStages(storePath, [files.from, request.filesDir, request.rootKeyPath]);
-
-  // A damaged file can still join, and the store it makes doesn't start.
-  const damaged = await readBackupDamage(files, request.dataPath);
-
-  if (damaged !== null) {
-    return damaged;
-  }
-
-  const kept = await readCopiedStore(files.backupData, request.listKeptFiles);
-
-  if (kept.length > 0 && request.filesDir === null) {
-    return {
-      kind: 'refused',
-      reason: 'no-files-dir',
-      detail: `the store in ${files.from} keeps ${String(kept.length)} files in a folder, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then run the restore again`,
-    };
-  }
-
   const staging = mkdtempSync(`${storePath}${RESTORE_STAGE_PREFIX}`);
 
   try {
-    return await writeJoinedStore(work, staging, kept);
+    return await writeJoinedStore(work, staging);
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
 }
 
-async function writeJoinedStore(
-  work: RestoreWork,
-  staging: string,
-  kept: readonly KeptFile[],
-): Promise<RestoredBackup> {
+async function writeJoinedStore(work: RestoreWork, staging: string): Promise<RestoredBackup> {
   const request = work.request;
   const steps = work.steps;
   const files = work.files;
   const storePath = work.lock.realPath;
   const restoring = join(staging, COPY_FILES.data);
-  const live = files.hasLive ? await checkLiveStore(work) : null;
-
-  if (live?.kind === 'refused') {
-    return live;
-  }
-
-  // The last close removes the log, so a log left now belongs to another connection, and may
-  // hold writes the store file lacks. The swap removes it, which would lose those writes.
-  if (live?.kind === 'replaceable' && existsSync(`${storePath}-wal`)) {
-    return {
-      kind: 'refused',
-      reason: 'store-open',
-      detail: `another process has ${request.dataPath} open; close it, then run the restore again`,
-    };
-  }
 
   const joined = await steps.restoreCopy({
     dataPath: files.backupData,
@@ -115,13 +77,53 @@ async function writeJoinedStore(
     };
   }
 
-  const keyIssue = await readBackupKeyIssue(restoring, request);
+  const checked = await readJoinedStore(restoring, request);
 
-  if (keyIssue !== null) {
-    return keyIssue;
+  if (checked.kind === 'refused') {
+    return checked;
   }
 
-  const filesIssue = await writeHeldFiles(work, kept);
+  const kept = checked.kept;
+
+  if (kept.length > 0 && request.filesDir === null) {
+    return {
+      kind: 'refused',
+      reason: 'no-files-dir',
+      detail: `the store in ${files.from} keeps ${String(kept.length)} files in a folder, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then run the restore again`,
+    };
+  }
+
+  const copy = files.filesCopy;
+  const held = copy === null ? kept : kept.filter((file) => probeIsWhole(copy.from, file));
+
+  if (copy !== null) {
+    const blocked = await readAttachmentConflict(copy, held, storePath, request.rootKeyPath);
+
+    if (blocked !== null) {
+      return blocked;
+    }
+  }
+
+  // Opening the destination can checkpoint its log, even when we never swap in the backup.
+  const live = files.hasLive ? await checkLiveStore(work) : null;
+
+  if (live?.kind === 'refused') {
+    return live;
+  }
+
+  // The last close removes the log, so a log left now belongs to another connection, and may
+  // hold writes the store file lacks. The swap removes it, which would lose those writes.
+  if (live?.kind === 'replaceable' && existsSync(`${storePath}-wal`)) {
+    return {
+      kind: 'refused',
+      reason: 'store-open',
+      detail: `another process has ${request.dataPath} open; close it, then run the restore again`,
+    };
+  }
+
+  removeRestoreStages(storePath, [staging, files.from, request.filesDir, request.rootKeyPath]);
+
+  const filesIssue = await writeHeldFiles(work, held);
 
   if (filesIssue !== null) {
     return filesIssue;
@@ -167,7 +169,7 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
     .with(
       'no-mark',
       () =>
-        `The data and keys don't have matching backup IDs. Use both files from the same backup. The store at ${request.dataPath} stays as it was`,
+        `The data and keys lack complete, matching backup records. Use both files from one supported backup. The store at ${request.dataPath} stays as it was`,
     )
     .with(
       'apart-incomplete',
@@ -182,104 +184,39 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
     .exhaustive();
 }
 
-async function readBackupKeyIssue(
+// Check the exact file we will install. The source can change between inspection and join.
+function readJoinedStore(
   storePath: string,
   request: BackupRestoreRequest,
-): Promise<RefusedRestore | null> {
+): Promise<RefusedRestore | { readonly kind: 'ready'; readonly kept: readonly KeptFile[] }> {
   const root = request.rootKeyPath === null ? null : openRootKeyRing(request.rootKeyPath);
 
   if (root?.kind === 'refused') {
-    return { kind: 'refused', reason: 'key', detail: root.detail };
+    return Promise.resolve({ kind: 'refused', reason: 'key', detail: root.detail });
   }
 
-  const check = await readCopiedStore(storePath, (store) =>
-    store.withReadTransaction(async (tx) => {
-      const db = EVENTS_OWNER.toTables(tx);
+  return readStoreFile(storePath, async (store) => {
+    const refusal = await readStoreRefusal(store, {
+      features: request.features,
+      roles: request.roles,
+      keyRing: root?.keyRing,
+    });
 
-      const found = await sql`SELECT 1 FROM sqlite_schema WHERE name = 'events_key_check'`.execute(
-        db,
-      );
-
-      if (found.rows.length === 0) {
-        return 'unbound';
-      }
-
-      if (root === null) {
-        const row = await db
-          .selectFrom('events_key_check')
-          .select('id')
-          .where('id', '=', 1)
-          .executeTakeFirst();
-
-        return row === undefined ? 'unbound' : 'present';
-      }
-
-      const log = openEventLog({
-        keyRing: root.keyRing,
-        ids: request.ids,
-        projections: [],
-        inMemory: [],
-      });
-
-      const checked = await log.checkKeyRing(tx);
-
-      return checked.kind;
-    }),
-  );
-
-  return match(check)
-    .returnType<RefusedRestore | null>()
-    .with('matched', 'present', () => null)
-    .with('unbound', () => ({
-      kind: 'refused',
-      reason: 'key',
-      detail: 'the backup is missing its root key check. Restore another backup',
-    }))
-    .with('mismatched', () => ({
-      kind: 'refused',
-      reason: 'key',
-      detail:
-        'the configured root key does not open this backup. Put the root key saved with this backup at NIXIE_ROOT_KEY_PATH, then run the restore again',
-    }))
-    .exhaustive();
-}
-
-async function writeHeldFiles(
-  work: RestoreWork,
-  kept: readonly KeptFile[],
-): Promise<RefusedRestore | null> {
-  const files = work.files;
-  const request = work.request;
-
-  if (files.filesCopy === null) {
-    // nixie never makes the folder itself while it keeps files, and saves none without one.
-    if (kept.length > 0 && request.filesDir !== null) {
-      await createFolderFlushed(request.filesDir, writeFolderFlushed);
+    if (refusal?.reason === 'key') {
+      return {
+        kind: 'refused',
+        reason: 'key',
+        detail:
+          'the configured root key does not open this backup. Put the root key saved with this backup at NIXIE_ROOT_KEY_PATH, then run the restore again',
+      };
     }
 
-    return null;
-  }
+    if (refusal !== null) {
+      return refusal;
+    }
 
-  const source = files.filesCopy.from;
-  const held = kept.filter((file) => probeIsWhole(source, file));
-
-  const blocked = await readAttachmentConflict(files.filesCopy, held);
-
-  if (blocked !== null) {
-    return blocked;
-  }
-
-  const incomplete = await work.steps.writeMissingFiles(files.filesCopy, held);
-
-  if (incomplete !== null) {
-    return {
-      kind: 'refused',
-      reason: 'files-missing',
-      detail: `the copy of ${join(source, incomplete.name)} came out incomplete, and ${formatStoreState(request.dataPath, files.hasLive)}. Check that nothing else changes the backup, then run the restore again`,
-    };
-  }
-
-  return null;
+    return { kind: 'ready', kept: await request.listKeptFiles(store) };
+  });
 }
 
 // Throws when the disk or the folder's permissions won't say, because such a file isn't lost.
@@ -292,12 +229,32 @@ function probeIsWhole(folder: string, file: KeptFile): boolean {
 async function readAttachmentConflict(
   copy: NonNullable<BackupFiles['filesCopy']>,
   kept: readonly KeptFile[],
+  storePath: string,
+  rootKeyPath: string | null,
 ): Promise<RefusedRestore | null> {
+  const rootKey = rootKeyPath === null ? null : resolveRealPath(rootKeyPath);
+
   for (const file of kept) {
     const path = join(copy.to, file.name);
     const entry = lstatSync(path, { throwIfNoEntry: false });
 
     if (entry === undefined) {
+      // A rerun writes over a cut copy. Never follow it into another file.
+      const partial = `${path}.partial`;
+      const cut = lstatSync(partial, { throwIfNoEntry: false });
+
+      if (cut !== undefined) {
+        const target = resolveRealPath(partial);
+
+        if (!cut.isFile() || cut.nlink > 1 || target === rootKey || target === storePath) {
+          return {
+            kind: 'refused',
+            reason: 'files-missing',
+            detail: `the restore needs ${partial} for a temporary copy. Move the existing entry aside and try again`,
+          };
+        }
+      }
+
       continue;
     }
 
@@ -341,4 +298,35 @@ async function readMatchingBytes(
   }
 
   return true;
+}
+
+async function writeHeldFiles(
+  work: RestoreWork,
+  kept: readonly KeptFile[],
+): Promise<RefusedRestore | null> {
+  const files = work.files;
+  const request = work.request;
+
+  if (files.filesCopy === null) {
+    // nixie never makes the folder itself while it keeps files, and saves none without one.
+    if (kept.length > 0 && request.filesDir !== null) {
+      await createFolderFlushed(request.filesDir, writeFolderFlushed);
+    }
+
+    return null;
+  }
+
+  const source = files.filesCopy.from;
+
+  const incomplete = await work.steps.writeMissingFiles(files.filesCopy, kept);
+
+  if (incomplete !== null) {
+    return {
+      kind: 'refused',
+      reason: 'files-missing',
+      detail: `the copy of ${join(source, incomplete.name)} came out incomplete, and ${formatStoreState(request.dataPath, files.hasLive)}. Check that nothing else changes the backup, then run the restore again`,
+    };
+  }
+
+  return null;
 }

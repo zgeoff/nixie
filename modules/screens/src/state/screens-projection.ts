@@ -100,7 +100,6 @@ async function writeConnected(db: ScreensDb, event: EventEnvelope): Promise<void
         show_waits_ms: null,
         idle_event_id: null,
         layout_event_id: null,
-        woke_at_ms: '[]',
         last_seq: event.seq,
       })
       .execute();

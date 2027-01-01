@@ -1,5 +1,6 @@
 export { listEventMigrations } from './host/list-event-migrations.ts';
 export { listOwnerSchemas } from './host/list-owner-schemas.ts';
+export { readStoreRefusal } from './host/read-store-refusal.ts';
 export { startHost } from './host/start-host.ts';
 export { RESERVED_NAMES } from './host/collect-features.ts';
 
@@ -130,7 +131,6 @@ export type {
 export type {
   EventEnvelope,
   EventID,
-  EventMigration,
   JsonObject,
   JsonValue,
   KeyRing,

@@ -42,7 +42,9 @@ import { parsePlaceArgs } from './places/parse-place-args.ts';
 import { runPlaceCommand } from './places/run-place-command.ts';
 import { parseRulesArgs } from './rules/parse-rules-args.ts';
 import { runRulesCommand } from './rules/run-rules-command.ts';
+import { listNixieFeatures } from './schema/list-nixie-features.ts';
 import { parseSpendingArgs } from './spending/parse-spending-args.ts';
+import { NIXIE_ROLES } from './start/constants.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
 import { makePlainLog } from './start/make-plain-log.ts';
 import type { NixieModelPorts } from './start/open-nixie-model.ts';
@@ -483,13 +485,19 @@ function runCopyCommand(
       clock,
       ids: systemIDs,
       checkFile: checkDataFile,
-      openStore: (path) => openSqliteStore(path, { log: makePlainLog(io.print) }),
+      openStore: (path) =>
+        openSqliteStore(path, {
+          log: makePlainLog(io.print),
+          installation: { features: listNixieFeatures(), roles: NIXIE_ROLES },
+        }),
       writeBackup,
       listKeptFiles: listKeptInFolder,
     });
   }
 
   return runRestore({
+    features: listNixieFeatures(),
+    roles: NIXIE_ROLES,
     from: parsed.from,
     dataPath: paths.dataPath,
     filesDir: paths.filesDir,
@@ -498,7 +506,6 @@ function runCopyCommand(
     print: io.print,
     log: makePlainLog(io.print),
     clock,
-    ids: systemIDs,
     listKeptFiles: listKeptInFolder,
     restore: restoreBackup,
   });

@@ -16,11 +16,10 @@ const MEMORY_ITEM_KINDS = [
 ];
 
 // Reads only the envelope, never a payload or the clock, so a rebuild gives the same rows. Each
-// version's clear facts, and each change that was made here. An imported change
-// already happened elsewhere, so it is no news and gives no notice.
+// version's clear facts and local changes. Keep imported end-time facts for history alone.
 export const memoryFactsProjection: Projection<MemoryTables> = {
   name: 'facts',
-  version: 8,
+  version: 9,
   kinds: [...MEMORY_ITEM_KINDS, ERASED_KIND],
   reset: async (db) => {
     const own = toOwnTables(db);
@@ -56,8 +55,15 @@ export const memoryFactsProjection: Projection<MemoryTables> = {
       await writeVersionFacts(own, event, clear);
     }
 
-    if (event.origin === 'native' && clear.maker !== null) {
-      const isNews = clear.kind !== 'version' || clear.wordsVersion === clear.version;
+    const maker = clear.maker;
+
+    if (
+      maker !== null &&
+      (event.origin === 'native' || (clear.kind === 'state-change' && maker.madeBy === 'end-time'))
+    ) {
+      const isNews =
+        event.origin === 'native' &&
+        (clear.kind !== 'version' || clear.wordsVersion === clear.version);
 
       await own
         .insertInto('memory_changes')
@@ -65,9 +71,9 @@ export const memoryFactsProjection: Projection<MemoryTables> = {
           change_id: event.eventID,
           item_id: event.subject.id,
           seq: event.seq,
-          made_by: clear.maker.madeBy,
-          thread_id: clear.maker.threadID,
-          move_id: clear.maker.moveID,
+          made_by: maker.madeBy,
+          thread_id: maker.threadID,
+          move_id: maker.moveID,
           is_news: isNews ? 1 : 0,
         })
         .execute();

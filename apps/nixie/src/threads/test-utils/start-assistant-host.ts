@@ -171,7 +171,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       startsLoaded: options.startsLoaded ?? 'all',
       surfaces: [createToolSurface()],
       toolWording: TOOL_WORDING,
-      readThreadNames: (_wired, threadID) => Promise.resolve({ other: `the ${threadID}` }),
       wordRuling: renderHeld,
       triggers: service.readTriggers,
       readContext: () => Promise.resolve(options.contextSources ?? []),

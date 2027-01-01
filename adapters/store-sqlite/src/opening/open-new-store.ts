@@ -1,4 +1,4 @@
-import { closeSync, openSync } from 'node:fs';
+import { closeSync, lstatSync, openSync } from 'node:fs';
 import type { SqliteStoreOptions } from '../open-sqlite-store.ts';
 import { openKeyedStore } from './open-keyed-store.ts';
 import { openRootKeyRing } from './open-root-key-ring.ts';
@@ -27,6 +27,17 @@ export function openNewStore(
 
 function createDataFile(dataPath: string): Extract<OpenedKeyedStore, { kind: 'refused' }> | null {
   try {
+    for (const suffix of ['-wal', '-journal', '-shm']) {
+      if (lstatSync(dataPath + suffix, { throwIfNoEntry: false }) !== undefined) {
+        return {
+          kind: 'refused',
+          reason: 'exists',
+          detail:
+            'SQLite files already exist beside the data path. Keep them with the original store and install at a new path',
+        };
+      }
+    }
+
     closeSync(openSync(dataPath, 'wx', 0o600));
   } catch (error) {
     if (!(error instanceof Error)) {

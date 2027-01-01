@@ -319,11 +319,9 @@ function buildOrdinarySchemas(lookup: OrdinaryRecordLookup) {
     text: field.modelText().nullable(),
   });
 
-  const fromReminder = z.strictObject({ reminderID: z.string() });
-
   const outsideWords = passedOn.extend({
     ...shared,
-    sentBy: z.union([fromFeature, fromReminder]),
+    sentBy: fromFeature,
   });
 
   const failedTurn = z.strictObject({

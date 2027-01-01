@@ -210,7 +210,12 @@ async function setupTest(image: string | null = 'code-test') {
     readRanFiles: (value: unknown) => ranFiles.parse(value).files.map((file) => file.fileID),
     readKeptStream: (value: unknown) => ranStream.parse(value).stdout.fileID,
     isCodeFile: (fileID: string) =>
-      testHost.read(first.bench.feature, (tx) => first.isCodeFile(tx.wired, fileID)),
+      running.host.read(first.bench.feature, (tx) => first.isCodeFile(tx.wired, fileID)),
+    readCodeEvents: async () => {
+      const events = await running.host.readOpenedLog();
+
+      return events.filter((event) => event.envelope.kind === 'code.ran');
+    },
     writeFile: async (path: string, text: string, threadID?: string) => {
       const written = await writeRun(path, text, threadID);
 
@@ -309,6 +314,8 @@ async function setupTest(image: string | null = 'code-test') {
       await seedStaleProjections(testHost.store);
 
       const restarted = await testHost.restart();
+
+      running.host = restarted;
 
       return restarted.host.capability(user, [
         'code.forget',
@@ -1242,16 +1249,48 @@ test('it forgets a run when a file it wrote is already gone', async () => {
   expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten' } });
 });
 
-test('it opens a file of a forgotten run after a rebuild of its tables from the log', async () => {
+test('it opens both outputs of a forgotten code run and recognizes them after replay', async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeRun('out/leek.txt', 'leek');
 
-  await ctx.user.actByName('code.forget', { run: written.run });
+  const ran = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'write out/tally.csv crate,4\nwrite out/notes.txt inspected',
+  });
 
+  invariant(ran.kind === 'done' && ran.value.kind === 'ran', 'the program ran');
+
+  const [first, second] = ctx.readRanFiles(ran.value);
+
+  invariant(first !== undefined && second !== undefined, 'the program wrote two files');
+
+  const uploaded = await ctx.sendPhotoToTask('orchard');
+  const forgotten = await ctx.user.actByName('code.forget', { run: ran.value.run });
   const user = await ctx.rebuildForUser();
-  const opened = await user.actByName('files.open', { file: written.file });
+  const events = await ctx.readCodeEvents();
 
-  expect(opened).toMatchObject({ kind: 'done' });
+  const classified = [
+    await ctx.isCodeFile(first),
+    await ctx.isCodeFile(second),
+    await ctx.isCodeFile(uploaded.photo),
+  ];
+
+  const opened = [
+    await user.actByName('files.open', { file: first }),
+    await user.actByName('files.open', { file: second }),
+  ];
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', erasedEvents: 1 } });
+
+  expect(events).toMatchObject([
+    { envelope: { subject: { id: ran.value.run }, clear: { files: [first, second] } }, texts: [] },
+  ]);
+
+  expect(classified).toStrictEqual([true, true, false]);
+
+  expect(opened).toMatchObject([
+    { kind: 'done', value: { name: 'notes.txt', mediaType: 'text/plain', bytes: 9 } },
+    { kind: 'done', value: { name: 'tally.csv', mediaType: 'text/csv', bytes: 7 } },
+  ]);
 });
 
 test('it forgets a known run again without erasing anything else', async () => {

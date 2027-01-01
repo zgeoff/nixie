@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
+import invariant from 'tiny-invariant';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { readRecalled } from '../../test-utils/read-recalled.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
@@ -200,6 +202,74 @@ test('it keeps an undo available across a restart', async () => {
   const undone = await restarted.owner.act('memory.undo', { notice: noticeID });
 
   expect(readDone(undone)).toStrictEqual(written);
+});
+
+test('it restores the earlier words and citations on undo and keeps them after replay', async () => {
+  const ctx = await setupTest();
+  const kept = await ctx.writeLetter();
+  const added = await ctx.writeLetter();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Keeps the ledger on the bottom shelf',
+      subject: 'owner',
+      sourceIDs: [kept],
+    }),
+  );
+
+  await readDoneValue(
+    ctx.assistant.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      text: 'Keeps the ledger beside the window',
+      sourceIDs: [added],
+    }),
+  );
+
+  const query = { itemIDs: [written.itemID], includeHistory: true };
+
+  const edited = await ctx.owner.act('memory.recall', query);
+  const notices = await readDoneValue(ctx.owner.act('memory.notices', {}));
+
+  const notice = notices.notices.find((entry) => entry.change === 'edited');
+
+  invariant(notice !== undefined, 'the edit can be undone');
+
+  const undone = await ctx.owner.act('memory.undo', { notice: notice.noticeID });
+
+  await seedStaleProjections(ctx.store);
+
+  const restarted = await ctx.restart();
+  const restored = await restarted.owner.act('memory.recall', query);
+  const events = await restarted.readOpenedLog();
+
+  const versions = events.filter(
+    (event) =>
+      event.envelope.subject.id === written.itemID &&
+      ['memory.item-written', 'memory.item-edited'].includes(event.envelope.kind),
+  );
+
+  expect(
+    readRecalled(edited).items.map((entry) => entry.sources.map((source) => source.source)),
+  ).toStrictEqual([[kept, added]]);
+
+  expect(readDone(undone)).toMatchObject({ version: 3 });
+
+  expect(readRecalled(restored).items).toMatchObject([
+    {
+      itemID: written.itemID,
+      version: 3,
+      text: 'Keeps the ledger on the bottom shelf',
+      sources: [{ source: kept, isForgotten: false, words: 'the letters.letter' }],
+    },
+  ]);
+
+  expect(
+    versions.map((event) =>
+      event.envelope.references.filter((reference) => reference.role === 'cites'),
+    ),
+  ).toStrictEqual([[], [], []]);
 });
 
 test.each([

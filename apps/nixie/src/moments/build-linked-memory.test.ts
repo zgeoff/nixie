@@ -51,25 +51,25 @@ async function setupTest() {
   };
 }
 
-test('it gives you the words of each memory that an imported recall names, and leaves the rest as it was', async () => {
+test('it gives you the current words of each memory a kept recall names', async () => {
   const ctx = await setupTest();
 
   const result = JSON.stringify({
     items: [
-      { itemID: 'mem_4k2p', version: 2, momentIDs: ['mom_7q3n'] },
+      { itemID: 'mem_4k2p', version: 2 },
       { itemID: 'mem_9x8y', version: 1 },
     ],
-    next: '7',
+    after: '7',
   });
 
-  const read = await ctx.readResult('you', 'memory.recall', result);
+  const read = await ctx.readResult('you', 'memory_recall', result);
 
   expect(JSON.parse(read ?? 'null')).toStrictEqual({
     items: [
-      { itemID: 'mem_4k2p', version: 2, momentIDs: ['mom_7q3n'], textNow: 'Beans like shade.' },
+      { itemID: 'mem_4k2p', version: 2, textNow: 'Beans like shade.' },
       { itemID: 'mem_9x8y', version: 1 },
     ],
-    next: '7',
+    after: '7',
   });
 });
 

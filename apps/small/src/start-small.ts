@@ -12,6 +12,7 @@ import { toSettledResult } from '@zgeoff/std';
 import { buildSmall } from './build-small.ts';
 import type { SmallOptions } from './build-small.ts';
 import { DISK_FULL_PERCENT, ROLES } from './constants.ts';
+import { listSmallFeatures } from './list-small-features.ts';
 import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
 
 export interface SmallParts extends Pick<
@@ -89,6 +90,8 @@ export async function startOnStore<
 
   const opened = await openInstalledStore(files, {
     log: parts.log,
+    features: listSmallFeatures(options),
+    roles,
   });
 
   if (opened.kind === 'refused') {

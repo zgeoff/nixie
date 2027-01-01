@@ -203,7 +203,7 @@ test('it gives both callers the latest version after the assistant changes a sav
   ]);
 });
 
-test('it lets either caller retire or restore the same skill', async () => {
+test('it lets either caller retire or restore the same skill and reads it after restart', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.attempt('skills.write', {
@@ -222,7 +222,10 @@ test('it lets either caller retire or restore the same skill', async () => {
   await ctx.owner.attempt('skills.retire', { name: 'garden' });
 
   const restoredByAssistant = await assistant.act('skills.restore', { name: 'garden' });
-  const restored = await assistant.act('skills.read', { name: 'garden' });
+
+  await ctx.restart();
+
+  const restored = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   expect([retired, missing, restoredByOwner, restoredByAssistant, restored]).toMatchObject([
     { kind: 'done', value: { retired: true } },

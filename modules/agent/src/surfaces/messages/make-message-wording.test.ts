@@ -53,7 +53,6 @@ async function setupTest() {
   const wordMessage = makeMessageWording({
     host: createSurfaceHost({ host: host.host, zone: 'Europe/London' }),
     options: {
-      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'Robin',
     },
     faults: createWordingFaults(() => {}),

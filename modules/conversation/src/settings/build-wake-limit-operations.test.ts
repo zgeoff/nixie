@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
 import { createConversation } from '../chat/create-conversation.ts';
@@ -44,15 +45,24 @@ async function setupTest() {
 
       return { shown, used };
     },
-    writeDamagedLimit: () => {
-      const conversation = current.conversation;
+    damageStoredLimit: async () => {
+      const kernel = distribution.kernel;
 
-      invariant(conversation !== undefined, 'the conversation is running');
+      const events = await kernel.readOpenedLog();
 
-      return distribution.kernel.write(conversation.feature, (tx) =>
-        wakeLimitSettings.change(tx, { times: 20, isImportedDamaged: true }),
+      const changed = events.findLast(
+        (event) => event.envelope.kind === 'conversation.wake-limit-changed',
       );
+
+      invariant(changed !== undefined, 'the wake limit was set');
+
+      await seedDamagedPayload(kernel.store, changed.envelope.eventID);
     },
+    markLimitIncomplete: () =>
+      seedStaleProjections(distribution.kernel.store, {
+        owner: 'conversation',
+        name: wakeLimitSettings.projection.name,
+      }),
   };
 }
 
@@ -63,21 +73,25 @@ test('it reads the default in a fresh store', async () => {
   expect(limit).toStrictEqual({ shown: { times: 20, isDamaged: false }, used: 20 });
 });
 
-test('it shows that the previous limit could not be read until the user sets it again', async () => {
+test('it shows damage and uses the default when a stored limit cannot be read', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeDamagedLimit();
+  await ctx.owner.act('conversation.set-wake-limit', { times: 12 });
+  await ctx.damageStoredLimit();
 
   const limit = await ctx.read();
 
   expect(limit).toStrictEqual({ shown: { times: 20, isDamaged: true }, used: 20 });
 });
 
-test('it repairs the previous limit when the user saves the shown default', async () => {
+test('it keeps the saved default after restarting with a damaged wake-limit projection', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeDamagedLimit();
+  await ctx.owner.act('conversation.set-wake-limit', { times: 12 });
+  await ctx.damageStoredLimit();
+  await ctx.markLimitIncomplete();
   await ctx.owner.act('conversation.set-wake-limit', { times: 20 });
+  await ctx.restart();
 
   const limit = await ctx.read();
 

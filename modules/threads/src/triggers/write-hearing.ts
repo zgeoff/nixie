@@ -158,7 +158,6 @@ async function writeNews(
   wake: Wake,
 ): Promise<Heard> {
   const offer = heard.offer;
-  const row = heard.row;
   const firing = heard.firing;
   const type = offer.type;
 
@@ -193,16 +192,6 @@ async function writeNews(
 
   for (const other of others) {
     await deps.deliver(tx.wired, { ...said, threadID: other });
-  }
-
-  if (outcome.refused === null && typeof row.imported_brief_id === 'string') {
-    for (const inboxID of heard.hearers) {
-      await deps.targets?.writeImportedBrief?.(tx.wired, {
-        waitID: row.wait_id,
-        inboxID,
-        briefID: row.imported_brief_id,
-      });
-    }
   }
 
   return { threadID, ...outcome };

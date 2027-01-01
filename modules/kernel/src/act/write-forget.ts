@@ -34,7 +34,7 @@ export async function writeForget(
     }
   }
 
-  // The owner may need its projection to identify private files from an older store.
+  // Erasing an item also erases the private files that name it as their owner.
   const attachments = await deps.context.readPrivateFiles(ktx, subject);
   const erased = await deps.context.log.erase(ktx.tx, { subject }, request);
 

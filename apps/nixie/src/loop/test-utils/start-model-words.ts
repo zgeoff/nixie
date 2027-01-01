@@ -23,12 +23,6 @@ const SHORT_IDS: Readonly<Record<string, SubjectRef>> = {
   fle_2b6c: { type: 'files.file', id: 'file-gone' },
   act_p2m4: { type: 'kernel.action', id: 'action-1' },
   msg_9x4w: { type: 'threads.message', id: 'message-1' },
-  thr_5n8v: { type: 'threads.thread', id: 'tasks/1' },
-};
-
-const THREAD_NAMES: Readonly<Record<string, string>> = {
-  conversation: 'the conversation',
-  'tasks/1': '"Water the beans"',
 };
 
 export interface WordsReader {
@@ -63,8 +57,6 @@ export async function startModelWords(listing: Listing) {
   });
 
   const wording: WordingOptions = {
-    readThreadNames: (_wired, threadID) =>
-      Promise.resolve({ other: THREAD_NAMES[threadID] ?? threadID }),
     wordRuling: renderHeld,
     ownerName: 'your human',
     triggers: () =>
