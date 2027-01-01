@@ -37,7 +37,7 @@ export function openManualClock(startMs: number) {
     },
     sleep: async (durationMs: number, signal: AbortSignal) => {
       if (isDisposed) {
-        return new Promise<void>(() => {});
+        await new Promise<void>(() => {});
       }
 
       if (signal.aborted) {
