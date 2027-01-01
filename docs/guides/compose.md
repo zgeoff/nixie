@@ -137,11 +137,11 @@ When the repository is a folder of this host, mount it in both `docker run` comm
 
 ## Upgrade
 
-1. Check that the new release supports your store. If it requires a fresh store, keep your current
-   images and volume and follow
+1. Read the release notes for store compatibility and changes to settings. If the release requires a
+   fresh store, keep your current images and volume and follow
    [Keep a store across a breaking release](../runbooks/backup-and-restore.md#keep-a-store-across-a-breaking-release).
-   Read the release notes for settings that changed. If nixie read a key file for a supported model
-   provider, [move its setup to Models](models.md#move-model-setup-to-models).
+   If nixie read a key file for a supported model provider,
+   [move its setup to Models](models.md#move-model-setup-to-models).
 2. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) by
    running the script from [Back up](#back-up), and write down the snapshot ID that restic prints.
 3. In `compose.yaml`, set each `image` to the new release's, by version and digest. When the
@@ -160,19 +160,20 @@ When the repository is a folder of this host, mount it in both `docker run` comm
 
 Follow [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade).
 Restore the old images in `compose.yaml`, the previous deployment settings and any mounts the
-providers need. When you need the backup, use the old images and the snapshot you wrote down. Set
-the `data` volume's `name` in `compose.yaml` to a fresh volume name before you follow
-[Restore a backup](#restore-a-backup). Use that name in the backup script in place of `nixie_data`.
-Keep the original data volume and its files.
+providers need. If you need the pre-upgrade backup, keep the original data volume and use the old
+images and the snapshot you wrote down to [restore to a fresh volume](#restore-a-backup).
 
 ## Restore a backup
 
-A restore replaces the store, and loses what nixie wrote since the backup. Use images that support
-the backup's schema. When the existing volume holds an incompatible store, keep it and restore to a
-fresh data volume. On a new host, do steps 1 to 5 of [Install](#install) first, with the root key
-you kept, and put back `restic.env`.
+When you restore over an existing store, you lose what nixie wrote since the backup. Use images that
+support the backup's schema. On a new host, do steps 1 to 5 of [Install](#install) first, with the
+root key you kept, and put back `restic.env`.
 
-In each command, write the name of a new volume for `<restore_volume>`.
+When you roll back an upgrade or your volume holds an incompatible store, keep the original data
+volume. In `compose.yaml`, set `name` under `volumes.data` to a fresh volume name. Use that same
+name in place of `nixie_data` in your backup script.
+
+For `<restore_volume>`, choose a separate temporary volume. You'll delete it after the restore.
 
 1. Pause your backup schedule here, and on the host you lost if it still runs, so your retention
    can't delete the backup you want. Stop nixie on both. Then let `setup` make the folders and copy
@@ -222,8 +223,8 @@ In each command, write the name of a new volume for `<restore_volume>`.
    [go forward to a later one](../runbooks/backup-and-restore.md#go-forward-to-a-later-backup) while
    you still have it. Then press **Resume nixie** in the banner, or run
    `docker compose exec nixie nixie resume`.
-6. Once nixie runs on the restored store, remove the volume, because it holds the keys beside the
-   data:
+6. Once nixie runs on the restored store, remove the temporary volume. It holds the keys beside the
+   data.
 
    ```bash
    docker volume rm <restore_volume>

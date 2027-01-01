@@ -22,23 +22,16 @@ async function createProvidersTable(db: Kysely<unknown>): Promise<void> {
     )
     .addColumn('connected_seq', 'integer')
     .addColumn('action_id', 'text')
-    .addColumn('connected_by', 'text', (column) =>
-      column.check(sql`connected_by in ('you', 'deployment')`),
-    )
     .addColumn('last_day', 'text')
-    .addColumn('origin', 'text')
     .addColumn('fingerprint', 'text')
     .addColumn('refused_at_ms', 'integer')
-    .addColumn('taken_digest', 'text')
+    .addColumn('account_event_id', 'text')
     .modifyEnd(sql`strict`)
     .execute();
 }
 
 // The code, its handle and the account stay sealed in the events that the rows name.
 async function createSignInsTable(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable('models_providers').addColumn('account_event_id', 'text').execute();
-  await db.schema.alterTable('models_providers').addColumn('connected_at_ms', 'integer').execute();
-
   await db.schema
     .createTable('models_sign_ins')
     .addColumn('provider', 'text', (column) => column.primaryKey())

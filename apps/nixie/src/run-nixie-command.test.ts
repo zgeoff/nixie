@@ -280,8 +280,7 @@ function setupTest() {
       });
     },
 
-    // installs the store as a release without the files' last migration would, so the next start
-    // upgrades it; an install stores no file, so it runs without that migration
+    // Leave the final agent index for start to create while the health command runs.
     installOneMigrationBehind: async () => {
       const key = openRootKeyRing(rootKeyPath);
 
@@ -302,7 +301,7 @@ function setupTest() {
           runMigrations: (owners, atMs) =>
             inner.runMigrations(
               owners.map((owner) =>
-                owner.name === 'files'
+                owner.name === 'agent'
                   ? { ...owner, migrations: owner.migrations.slice(0, -1) }
                   : owner,
               ),
@@ -3099,6 +3098,7 @@ test('it answers health --live with 0 through a whole start that upgrades the st
 
   await ctx.installOneMigrationBehind();
 
+  const before = readTableRows(ctx.dataPath, 'storage_revisions').length;
   const started = ctx.startUntilStopped({});
 
   const codes = await ctx.readExitsUntilRunning(['--live']);
@@ -3106,6 +3106,7 @@ test('it answers health --live with 0 through a whole start that upgrades the st
   await started.stop();
 
   expect(codes).toStrictEqual([0]);
+  expect(readTableRows(ctx.dataPath, 'storage_revisions')).toHaveLength(before + 1);
 });
 
 test('it answers health with each part and its line within seconds of a start', async () => {

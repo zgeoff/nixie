@@ -204,13 +204,11 @@ export interface ProviderRow {
   // The place of the last connect in the log, or null before the first.
   connected_seq: number | null;
 
-  // The action that connected it, or null for a key that an earlier release took from a file.
+  // The action that authorized the current connection, or null while disconnected.
   action_id: string | null;
 
   last_day: string | null;
 
-  // Where a key from a file goes, or null for one that the user connected.
-  origin: string | null;
   fingerprint: string | null;
 
   // When it refused the credential it has now.

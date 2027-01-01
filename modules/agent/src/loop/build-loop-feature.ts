@@ -8,7 +8,6 @@ import { buildReadResults } from './operations/build-read-results.ts';
 import { buildReadTranscript } from './operations/build-read-transcript.ts';
 import { buildReadTurns } from './operations/build-read-turns.ts';
 import { addErasedIndex } from './state/add-erased-index.ts';
-import { addRecordReferences } from './state/add-record-references.ts';
 import { buildAsksProjection } from './state/build-asks-projection.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
 import { createAsksTable } from './state/create-asks-table.ts';
@@ -105,15 +104,8 @@ function defineLoopKit(guest: GuestUse | null) {
     },
     migrations: [
       { name: 'create-records', up: createLoopTables },
-      { name: 'add-record-references', up: addRecordReferences },
       { name: 'create-asks', up: createAsksTable },
       { name: 'add-erased-index', up: addErasedIndex },
-      {
-        name: 'drop-record-references',
-        up: async (db) => {
-          await db.schema.alterTable('agent_records').dropColumn('references_json').execute();
-        },
-      },
     ],
     uses: guest === null ? {} : { guest },
   });

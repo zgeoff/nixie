@@ -149,11 +149,11 @@ in nixie's pod, so use it for nothing else.
 
 ## Upgrade
 
-1. Check that the new release supports your store. If it requires a fresh store, keep your current
-   image and volume claim and follow
+1. Read the release notes for store compatibility and changes to settings. If the release requires a
+   fresh store, keep your current image and volume claim and follow
    [Keep a store across a breaking release](../runbooks/backup-and-restore.md#keep-a-store-across-a-breaking-release).
-   Read the release notes for settings that changed. If nixie read a key file for a supported model
-   provider, [move its setup to Models](models.md#move-model-setup-to-models).
+   If nixie read a key file for a supported model provider,
+   [move its setup to Models](models.md#move-model-setup-to-models).
 2. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) by
    running the script from [Back up](#back-up), and write down the snapshot ID that restic prints.
 3. Check that the volume has
@@ -180,16 +180,16 @@ When the new release refuses to start, `pulumi up` waits for up to 30 minutes. R
 2. Run `pulumi up --refresh`. Without `--refresh`, Pulumi may find nothing to change, because it
    doesn't know what a stopped update did.
 
-   Expect: `nixie-0` ready on the old image. If startup refuses the store, use the recovery steps
-   below with the old image and the snapshot you wrote down.
+   Expect: `nixie-0` ready on the old image. If nixie refuses to open the store, restore the
+   pre-upgrade backup.
 
-When recovery needs the pre-upgrade backup:
+To restore the pre-upgrade backup, follow these steps.
 
 1. Do step 1 above. Don't run `pulumi up` yet.
-2. Provision a separate data volume claim and keep the original claim and files. Do steps 1 to 5 of
-   [Restore the store](#restore-the-store). Use the recovery claim in the restore pod, with the old
-   `image` and the snapshot you wrote down. Set `claimName` in your program to the claim you
-   restored into. Set `data_path` and `files_dir` in `settings` to the paths from the restore pod.
+2. Keep the original claim and its files. Provision a separate claim for the restore. Do steps 1 to
+   5 of [Restore the store](#restore-the-store) with that claim, the old `image` and the snapshot
+   you wrote down. In your program, set `claimName` to the claim you restored into. In `settings`,
+   set `data_path` and `files_dir` to the paths from the restore pod.
 3. Delete the restore pod, then start the old release with Pulumi in place of restore step 6. Never
    run `kubectl scale` here, because it would start the new release, which upgrades the store again.
 
@@ -237,7 +237,7 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
      --output jsonpath='{.spec.template.spec.volumes[?(@.name=="data")].persistentVolumeClaim.claimName}{"\n"}{.spec.template.spec.volumes[?(@.name=="secrets")].secret.secretName}{"\n"}'
    ```
 
-   If restoring to a separate claim, use its name for `<claim_name>`. Use the Secret with the
+   If you restore to a separate claim, use its name for `<claim_name>`. Use the Secret with the
    backup's root key for `<secrets_name>`.
 
 3. Save this pod as `restore.yaml` with the image of your release. Use the deployment's `data_path`
@@ -298,9 +298,9 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
    disappears, the copy goes with it. If you replace the pod, copy the backup in and preview the
    restore again before you confirm.
 
-   If you installed an empty store when preparing a new cluster, check that the claim holds just
-   that installation. Move it aside so you can put it back if you cancel. Skip the move on a fresh
-   claim with no store.
+   If you installed an empty store while preparing a new cluster, check that the claim holds only
+   that installation. Move its store aside so you can put it back if you cancel. Skip the move on a
+   fresh claim with no store.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '
@@ -335,8 +335,8 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
    To cancel a rollback or a backup restore on the original cluster before confirmation, go to
    step 6. Leave the current component version, image and settings unchanged.
 
-   If you moved an empty store aside, put it back before you cancel. If the pod is gone, recreate it
-   and wait for it to become ready.
+   If you cancel after moving an empty store aside, put the store back first. If the pod is gone,
+   recreate it and wait for it to become ready.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '
@@ -374,7 +374,8 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
 
    If you restored into a separate claim, set `claimName` in your program to that claim. Set
    `data_path` and `files_dir` in `settings` to the restore pod's paths. Delete the restore pod and
-   run `pulumi up --refresh`. Otherwise, start the existing StatefulSet:
+   run `pulumi up --refresh`. If you used the existing claim, start the existing StatefulSet with
+   these commands.
 
    ```bash
    kubectl --namespace nixie delete pod nixie-restore &&

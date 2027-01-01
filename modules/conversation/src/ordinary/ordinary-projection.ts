@@ -12,7 +12,6 @@ export const ORDINARY_KINDS = {
   posted: 'conversation.message-posted',
   delivered: 'conversation.message-delivered',
   modelChanged: 'conversation.model-changed',
-  historyReferenced: 'conversation.history-referenced',
 } as const;
 
 const posted = schemas.messageMetadata.extend({
@@ -27,7 +26,7 @@ const delivered = z.object({ wakes: z.boolean(), wakeLimitReached: z.boolean() }
 export const ORDINARY_PROJECTION: Projection<ChatTables> = {
   name: 'ordinary-threads',
   version: 4,
-  kinds: Object.values(ORDINARY_KINDS).filter((kind) => kind !== ORDINARY_KINDS.historyReferenced),
+  kinds: Object.values(ORDINARY_KINDS),
   reset: async (db) => {
     await db.deleteFrom('conversation_shares').execute();
     await db.deleteFrom('conversation_messages').execute();

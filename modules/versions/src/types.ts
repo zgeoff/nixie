@@ -31,7 +31,6 @@ export interface VersionRow {
   readonly at_ms: number;
   readonly actor_id: string;
   readonly is_erased: number;
-  readonly references_json: string;
   readonly clear_json: string;
 }
 

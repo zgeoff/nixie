@@ -6,12 +6,6 @@ import { sql } from 'kysely';
 export const IMAGES_MIGRATIONS: readonly Migration[] = [
   { name: 'create-images', up: createImagesTables },
   { name: 'cache-image-catalogues', up: createCatalogues },
-  {
-    name: 'drop-image-sources',
-    up: async (db) => {
-      await db.schema.dropTable('images_sources').execute();
-    },
-  },
 ];
 
 async function createImagesTables(db: Kysely<unknown>): Promise<void> {
@@ -30,12 +24,6 @@ async function createImagesTables(db: Kysely<unknown>): Promise<void> {
     name_event_id TEXT) STRICT`.execute(db);
 
   await sql`CREATE INDEX images_images_from ON images_images (from_image_id)`.execute(db);
-
-  await sql`CREATE TABLE images_sources (
-    image_id TEXT NOT NULL,
-    source_type TEXT NOT NULL,
-    source_id TEXT NOT NULL,
-    PRIMARY KEY (image_id, source_type, source_id)) STRICT`.execute(db);
 
   await sql`CREATE TABLE images_keys (
     provider TEXT PRIMARY KEY,

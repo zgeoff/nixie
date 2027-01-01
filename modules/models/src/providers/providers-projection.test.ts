@@ -50,7 +50,7 @@ async function setupTest(provider: string) {
       host.read(built.feature, (tx) =>
         tx.db
           .selectFrom('models_providers')
-          .select(['action_id', 'fingerprint', 'origin'])
+          .select(['action_id', 'fingerprint'])
           .where('provider', '=', provider)
           .executeTakeFirstOrThrow(),
       ),
@@ -119,7 +119,6 @@ test('it rebuilds a connected provider and sends its credential only to its allo
   expect(beforeRebuild).toStrictEqual({
     action_id: connected.actionID,
     fingerprint: expect.stringMatching(/^[a-f0-9]{8}$/u),
-    origin: null,
   });
 
   expect(afterRebuild).toStrictEqual(beforeRebuild);
@@ -129,15 +128,18 @@ test('it rebuilds a connected provider and sends its credential only to its allo
 });
 
 test.each([
-  { by: 'deployment', actionID: null },
-  { by: 'you', actionID: 'action-1' },
-])('it refuses a connection clear record that still names a file key origin ($by)', (record) => {
+  { reason: 'no authorizing action', fields: { by: 'you' } },
+  { reason: 'another actor', fields: { by: 'agent', actionID: 'action-1' } },
+  {
+    reason: 'its own destination',
+    fields: { by: 'you', actionID: 'action-1', origin: 'https://another-model.test' },
+  },
+])('it refuses a provider connection with $reason', (row) => {
   expect(() =>
     parseProviderClear('models.connected', {
       provider: 'orchard-model',
       fingerprint: '00000000',
-      origin: 'https://orchard-model.test',
-      ...record,
+      ...row.fields,
     }),
   ).toThrow();
 });

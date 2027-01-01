@@ -35,7 +35,6 @@ export function buildVersionsSchema(type: string, names: TableNames): Migration 
         .addColumn('at_ms', 'integer', (column) => column.notNull())
         .addColumn('actor_id', 'text', (column) => column.notNull())
         .addColumn('is_erased', 'integer', (column) => column.notNull())
-        .addColumn('references_json', 'text', (column) => column.notNull())
         .addColumn('clear_json', 'text', (column) => column.notNull())
         .addPrimaryKeyConstraint(`${names.versions}_key`, ['item_id', 'version'])
         .execute();

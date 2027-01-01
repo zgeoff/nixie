@@ -817,6 +817,8 @@ test('it stores a capped cross-thread post and only the intended inbox can hydra
     replyTo: opening.messageID,
   });
 
+  invariant(sent.kind === 'done');
+
   const post = schemas.receiptSchema.parse(pickDoneValue(sent));
 
   expect(post).toMatchObject({ wakes: false, wakeLimitReached: true });
@@ -842,6 +844,8 @@ test('it stores a capped cross-thread post and only the intended inbox can hydra
     target: {
       author: { kind: 'agent', agentID: 'first-agent' },
       originThreadID: CONVERSATION_THREAD_ID,
+      sourceInboxID: CONVERSATION_THREAD_ID,
+      sourceActionID: sent.actionID,
       replyTo: opening.messageID,
       words: { text: 'Use the shallow tray' },
     },
@@ -925,6 +929,9 @@ test('it returns the same opening for a repeated schedule occurrence', async () 
   expect(message).toMatchObject({
     scheduleID: 'schedule-1',
     author: { kind: 'agent', agentID: 'first-agent' },
+    originThreadID: CONVERSATION_THREAD_ID,
+    sourceInboxID: null,
+    sourceActionID: null,
   });
 });
 

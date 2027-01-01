@@ -10,7 +10,6 @@ export async function createQuestionTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('reason_json', 'text', (column) => column.notNull())
     .addColumn('send_id', 'text')
     .addColumn('choices_json', 'text', (column) => column.notNull())
-    .addColumn('description_json', 'text')
     .addColumn('description_version', 'text')
     .addColumn('state', 'text', (column) => column.notNull())
     .addColumn('raised_at_ms', 'integer', (column) => column.notNull())
@@ -27,6 +26,8 @@ export async function createQuestionTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('later_until_ms', 'integer')
     .addColumn('later_event_id', 'text')
     .addColumn('seen_at_ms', 'integer')
+    .addColumn('asked_at_ms', 'integer', (column) => column.notNull().defaultTo(0))
+    .addColumn('answered_from', 'text')
     .execute();
 
   await db.schema

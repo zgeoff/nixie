@@ -3,7 +3,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { PROVIDER_KINDS } from '../constants.ts';
 
-const connected = z.object({
+const connected = z.strictObject({
   provider: z.string(),
 
   by: z.literal('you'),
@@ -12,8 +12,6 @@ const connected = z.object({
   // The first characters of the credential's keyed digest, for the user to tell two keys apart.
   fingerprint: z.string(),
   lastDay: z.string().exactOptional(),
-
-  origin: z.never().exactOptional(),
 });
 
 const refused = z.object({ provider: z.string(), atMs: z.int() });

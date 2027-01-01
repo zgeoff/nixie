@@ -17,7 +17,6 @@ import { DEFAULT_MIGRATION } from './state/default-migration.ts';
 import { defaultProjection } from './state/default-projection.ts';
 import { IDENTITY_MIGRATION } from './state/identity-migration.ts';
 import { identityProjection } from './state/identity-projection.ts';
-import { LIFETIME_MIGRATION } from './state/lifetime-migration.ts';
 import { readAgent } from './state/read-agent.ts';
 import { readAgents } from './state/read-agents.ts';
 import { readDefault } from './state/read-default.ts';
@@ -40,7 +39,7 @@ export function agents(options: AgentsOptions) {
       agent: { shortIDPrefix: 'agn', forget: 'never' },
       lifetime: { shortIDPrefix: 'agl', forget: 'never' },
     },
-    migrations: [...versions.migrations, IDENTITY_MIGRATION, LIFETIME_MIGRATION, DEFAULT_MIGRATION],
+    migrations: [...versions.migrations, IDENTITY_MIGRATION, DEFAULT_MIGRATION],
   });
 
   const readShortID = kit.policyPort((tx, subject: SubjectRef) => tx.readShortID(subject));

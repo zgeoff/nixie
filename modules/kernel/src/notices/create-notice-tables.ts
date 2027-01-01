@@ -8,8 +8,6 @@ export async function createNoticeTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('state', 'text', (column) => column.notNull())
     .addColumn('attempts', 'integer', (column) => column.notNull())
     .addColumn('next_attempt_at_ms', 'integer', (column) => column.notNull())
-    .addColumn('last_reason', 'text')
-    .addColumn('queued_event_id', 'text', (column) => column.notNull())
     .execute();
 
   await db.schema

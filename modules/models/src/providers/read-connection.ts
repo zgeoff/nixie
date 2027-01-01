@@ -28,17 +28,14 @@ export async function readConnection<Profile>(
 
   const kept = list?.kept.at(-1) ?? null;
 
-  // A projected connection that still carries a file key's old origin cannot use the credential.
-  const isFileKey = (row?.origin ?? null) !== null;
-
   return {
     state: pickState({
       takesCredential: provider.connect.kind !== 'none',
-      kept: isFileKey ? null : kept,
+      kept,
       row: row ?? null,
       nowMs: tx.nowMs,
     }),
-    ref: isFileKey ? null : (kept?.ref ?? null),
+    ref: kept?.ref ?? null,
     row: row ?? null,
   };
 }

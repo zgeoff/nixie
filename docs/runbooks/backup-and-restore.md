@@ -120,10 +120,8 @@ backup, and items you forgot can come back. A complete backup needs no keys from
 the restore refuses because `nixie.db` and `keys.db` don't belong together, or because `keys.db` has
 lost keys, choose another backup.
 
-Use a release that supports the backup's schema. Use a separate destination for the database and
-files when the existing store uses an incompatible schema. The preview shows the paths and the
-effect of replacing the store. The confirmed restore checks schema compatibility before copying the
-backup into place. [Store schema decision](../decisions/0087-start-from-current-schemas.md).
+Use a release that supports the backup's schema. If the existing store has an incompatible schema,
+restore the database and files to a separate location.
 
 When the store in place is too damaged to open, the restore moves it to `<data_path>.damaged-<time>`
 and prints where it went. It can hold your keys, so once you no longer need it, delete it and any
@@ -270,14 +268,14 @@ nixie can keep running.
 
 ## Go forward to a later backup
 
-You can restore a later backup that your release supports, even after you resume. Pause your
-schedule to keep the backup you want. Stop nixie and [restore](#restore) the later backup over the
-current store. You lose any changes you made since the first restore.
+You can restore a later backup even after you resume nixie. Choose a backup your release supports
+and pause your backup schedule to keep it. You lose any changes you made since the first restore.
+Stop nixie and [restore](#restore) the later backup over the current store.
 
 ## Back up before an upgrade
 
-nixie takes no copy of the store before it upgrades it. Check the release notes for store
-compatibility before you change images or restart nixie. For a compatible upgrade:
+Check the release notes for store compatibility before you change images or restart nixie. If the
+release supports your store, make your own backup because nixie takes no copy before an upgrade.
 
 1. [Back up](#back-up) with the release you have.
 2. Move the backup off the machine, and write down where it is. Keep your schedule from deleting it
@@ -290,13 +288,13 @@ Back it up and [test a restore](#test-a-restore) with that release. Keep the exa
 deployment settings, backup and file attachments. Keep the matching root key separately from the
 backup.
 
-If you need to recover the old store, use its release and a separate location for the store and
-files. For a separate installation of the new release, choose a fresh store and files location.
+If you need to recover the old store, use its release. Restore the database and files to a separate
+location. To install the new release separately, choose a fresh location for its store and files.
 Startup refuses an incompatible store before writing to it. For the
 [one-time schema change](../decisions/0087-start-from-current-schemas.md), restore any backup from
-before the change with its original release. Convert only a stopped copy. Neither startup nor
-restore converts it for you. If you go back to the original, any work since the copy stays in the
-new installation.
+before the change with its original release. Run the conversion separately on a stopped copy. If you
+go back to the original installation, any work after you took the copy stays in the new
+installation.
 
 ## Make room for an upgrade
 
@@ -316,12 +314,14 @@ When the new release refuses to start, read the `reason` and `detail` of its `ni
 log line. To go back:
 
 1. Stop nixie, and start the release you had. When it starts, you're done.
-2. If it refuses the store, stop nixie and keep the existing store and files. Use the old release to
-   [restore](#restore) the pre-upgrade backup into a separate data and files location.
-3. Point the old release at the restored location. The restored store reflects the time of the
-   backup. Anything you forgot since then can come back.
+2. If the old release refuses the store, stop nixie and keep the existing store and files. Use the
+   old release to [restore](#restore) the pre-upgrade backup into a separate location for the
+   database and files.
+3. Point the old release at the restored database and files. Anything you forgot since the backup
+   can come back.
 
-If the new release started and you need the pre-upgrade data, stop it and restore as in step 2.
+If the new release started and you need the pre-upgrade data, stop nixie. Follow steps 2 and 3 to
+restore the backup and start the old release on that copy.
 
 ## After a forget
 

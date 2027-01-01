@@ -1,9 +1,17 @@
 import type { Migration } from '@heynixie/kernel';
 import { sql } from 'kysely';
 
-export const ORDINARY_MIGRATION: Migration = {
-  name: 'create-ordinary-threads',
+export const CONVERSATION_MIGRATION: Migration = {
+  name: 'create-conversation',
   up: async (db) => {
+    await sql`CREATE TABLE conversation_quiet (
+      wait_id TEXT PRIMARY KEY,
+      timer_key TEXT NOT NULL,
+      after_ms INTEGER NOT NULL DEFAULT 0
+    ) STRICT`.execute(db);
+
+    await sql`CREATE TABLE conversation_stopped (send_id TEXT PRIMARY KEY) STRICT`.execute(db);
+
     await sql`CREATE TABLE conversation_threads (
       thread_id TEXT PRIMARY KEY,
       membership_version INTEGER NOT NULL,
@@ -45,5 +53,11 @@ export const ORDINARY_MIGRATION: Migration = {
 
     await sql`CREATE INDEX conversation_recent_threads
       ON conversation_threads (changed_seq DESC)`.execute(db);
+
+    await sql`CREATE TABLE conversation_shares (
+      membership_id TEXT NOT NULL,
+      message_id TEXT NOT NULL,
+      PRIMARY KEY (membership_id, message_id)
+    ) STRICT`.execute(db);
   },
 };
