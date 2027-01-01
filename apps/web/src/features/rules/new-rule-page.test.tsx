@@ -28,6 +28,50 @@ function setupTest() {
   };
 }
 
+test('it clears a test problem after you correct the action without saving or running it', async () => {
+  const ctx = setupTest();
+
+  const name = await ctx.rendered.findByLabelText('Name');
+
+  await ctx.user.type(name, 'Water the beds');
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Test' }));
+
+  expect(ctx.rendered.getByRole('alert')).toHaveTextContent('Name the operation');
+
+  await ctx.user.type(ctx.rendered.getByLabelText('Operation'), 'garden.water');
+
+  expect(ctx.rendered.queryByRole('alert')).toBeNull();
+  expect(ctx.readChanges()).toHaveLength(0);
+  expect(ctx.calls.filter((call) => call.operation === 'rules.test')).toHaveLength(0);
+});
+
+test('it copies a single action into the sample only when asked and leaves a wildcard out', async () => {
+  const ctx = setupTest();
+
+  const name = await ctx.rendered.findByLabelText('Name');
+
+  await ctx.user.type(name, 'Water plants');
+
+  const actions = ctx.rendered.getByLabelText(/^Actions/u);
+
+  await ctx.user.type(actions, 'garden.water');
+
+  const operation = ctx.rendered.getByLabelText('Operation');
+
+  expect(operation).toHaveValue('');
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Use garden.water' }));
+
+  expect(operation).toHaveValue('garden.water');
+
+  await ctx.user.clear(actions);
+  await ctx.user.type(actions, 'garden.*');
+  await ctx.user.clear(operation);
+
+  expect(ctx.rendered.queryByRole('button', { name: 'Use garden.*' })).toBeNull();
+  expect(ctx.readChanges()).toHaveLength(0);
+});
+
 test('it writes the rule you filled in, and opens its page', async () => {
   const ctx = setupTest();
 

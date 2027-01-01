@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatSentenceStart } from '../../system/utils/format-sentence-start.ts';
@@ -120,8 +121,7 @@ function HealthReport(): ReactNode {
       )}
       {noted.length === 0 ? null : <PartLines label="Health" lines={noted} />}
       {ready.length === 0 ? null : (
-        <details>
-          <summary className={pageStyles.link}>Ready checks</summary>
+        <Disclosure label="Ready checks">
           <ul
             aria-label="Ready checks"
             className={css({ display: 'flex', flexWrap: 'wrap', gap: '2', marginTop: '3' })}
@@ -141,7 +141,7 @@ function HealthReport(): ReactNode {
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
     </>
   );

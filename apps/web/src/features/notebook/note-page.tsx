@@ -1,9 +1,9 @@
 import type { InputOf } from '@heynixie/contract';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
@@ -41,11 +41,7 @@ export function NotePage(props: NotePageProps): ReactNode {
     isEnabled: forgotten === null,
   });
 
-  const back = (
-    <Link className={pageStyles.link} to="/notebook">
-      Notebook
-    </Link>
-  );
+  const back = <BackLink to="/notebook" label="Notebook" />;
 
   if (forgotten !== null) {
     return (

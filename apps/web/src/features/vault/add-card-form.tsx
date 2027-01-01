@@ -1,6 +1,7 @@
 import type { InputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { entryForm } from './entry-form.ts';
@@ -32,21 +33,38 @@ export function AddCardForm(props: AddCardFormProps): ReactNode {
       }}
       ref={form}
     >
-      <label className={pageStyles.field}>
-        Card label <input autoComplete="off" name="label" required />
-      </label>
-      <label className={pageStyles.field}>
-        Card number{' '}
-        <input autoComplete="off" inputMode="numeric" name="number" required type="password" />
-      </label>
-      <label className={pageStyles.field}>
-        Expiry, such as 12/30 <input autoComplete="off" name="expiry" required />
-      </label>
-      <label className={pageStyles.field}>
-        Security code <input autoComplete="off" name="code" required type="password" />
-      </label>
+      <TextField
+        label="Card label"
+        placeholder="Everyday card"
+        autoComplete="off"
+        name="label"
+        required
+      />
+      <TextField
+        label="Card number"
+        autoComplete="off"
+        inputMode="numeric"
+        name="number"
+        required
+        type="password"
+      />
+      <TextField
+        label="Expiry, such as 12/30"
+        placeholder="MM/YY"
+        autoComplete="off"
+        name="expiry"
+        required
+      />
+      <TextField
+        label="Security code"
+        autoComplete="off"
+        name="code"
+        required
+        type="password"
+        inputMode="numeric"
+      />
       <GroupField groups={props.groups} label="Card group" />
-      <p>
+      <p className={pageStyles.muted}>
         Set a spending limit on the card at your bank. nixie pays with the card whenever your rules
         allow it.
       </p>

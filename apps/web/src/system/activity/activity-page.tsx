@@ -8,6 +8,7 @@ import { runRead } from '../act/run-read.ts';
 import { formatActor } from '../actors/format-actor.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { SearchField } from '../design/search-field/search-field.tsx';
+import { SegmentedControl } from '../design/segmented-control/segmented-control.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -35,15 +36,10 @@ const filters = css({
   },
 });
 
-const filter = css({
-  borderRadius: 'full',
-  fontFamily: 'name',
-  fontSize: 'md',
-  paddingBlock: '2',
-  paddingInline: '3',
-  _pressed: { backgroundColor: 'slip', fontWeight: 'semibold' },
-  _hover: { backgroundColor: 'surface' },
-});
+const states = [
+  { label: 'All', value: false },
+  { label: 'Still open', value: true },
+] as const;
 
 // What nixie did, newest first, with the rule behind each decision: the client shows it with no
 // model in between.
@@ -97,33 +93,19 @@ export function ActivityPage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Activity</h1>
-        <Link className={pageStyles.link} to="/failures">
+        <Link className={pageStyles.sectionLink} to="/failures">
           What keeps failing
         </Link>
       </div>
       <p className={muted}>Open an action to see what went in and what came back.</p>
       <ActivitySearch onSearch={setQuery} />
       <div className={filters}>
-        <button
-          type="button"
-          className={filter}
-          aria-pressed={!isOpenOnly}
-          onClick={() => {
-            setOpenOnly(false);
-          }}
-        >
-          All
-        </button>
-        <button
-          type="button"
-          className={filter}
-          aria-pressed={isOpenOnly}
-          onClick={() => {
-            setOpenOnly(true);
-          }}
-        >
-          Still open
-        </button>
+        <SegmentedControl
+          label="Activity status"
+          options={states}
+          value={isOpenOnly}
+          onChange={setOpenOnly}
+        />
         <select
           aria-label="Who"
           value={actorID}

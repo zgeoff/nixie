@@ -99,10 +99,13 @@ test('it lists your own places first, then the known ones, then the blocked ones
 test('it shows how to write each kind of place, and says that unblocking one takes your passkey', () => {
   const ctx = setupTest();
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
+  const place = rendered.getByRole('textbox', { name: 'Site, email address or phone number' });
 
-  expect(
-    rendered.getByPlaceholderText('example.org, *.example.org, @example.org or sam@example.org'),
-  ).toBe(rendered.getByRole('textbox', { name: 'Site, email address or phone number' }));
+  expect(place).toHaveAttribute('placeholder', 'example.org or sam@example.org');
+
+  expect(place).toHaveAccessibleDescription(
+    'Use *.example.org for the site and all its subdomains or @example.org for every address at that domain.',
+  );
 
   expect(rendered.getByText(/Unblocking a place asks for your passkey\./u)).toBeInTheDocument();
 });

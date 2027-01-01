@@ -6,6 +6,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import type { OpenPress } from '../../system/act/open-presses.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { PasskeyWait } from './passkey-wait.tsx';
@@ -74,7 +75,7 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
         flexWrap: 'wrap',
         gap: '12px',
         alignItems: 'flex-end',
-        '& label': { flex: '1 1 12rem' },
+        '& > label, & > [data-field]': { flex: '1 1 12rem' },
         '& button': { alignSelf: 'flex-end' },
         '& p': { flexBasis: 'full' },
       })}
@@ -86,6 +87,7 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
       <label className={pageStyles.field}>
         Group{' '}
         <select
+          className={pageStyles.select}
           onChange={(event) => {
             setChosen(event.target.value);
           }}
@@ -99,16 +101,14 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
         </select>
       </label>
       {entry.kind === 'card' ? null : (
-        <label className={pageStyles.field}>
-          New password
-          <input
-            aria-label="New password"
-            autoComplete="new-password"
-            placeholder="New password"
-            ref={passwordInput}
-            type="password"
-          />
-        </label>
+        <TextField
+          label="New password"
+
+          autoComplete="new-password"
+
+          ref={passwordInput}
+          type="password"
+        />
       )}
       <button className={pageStyles.button} disabled={save.isPending} type="submit">
         Save changes

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { GoogleSetup } from './types.ts';
@@ -27,29 +28,29 @@ export function ClientForm(props: ClientFormProps): ReactNode {
         save.mutate({ clientID: clientID.trim(), clientSecret: save.secret.trim() });
       }}
     >
-      <div className={pageStyles.setting}>
-        <label htmlFor="google-client-id">Client ID</label>
-        <input
-          autoComplete="off"
-          id="google-client-id"
-          onChange={(event) => {
-            setClientID(event.target.value);
-          }}
-          value={clientID}
-        />
-      </div>
-      <div className={pageStyles.setting}>
-        <label htmlFor="google-client-secret">Client secret</label>
-        <input
-          autoComplete="off"
-          id="google-client-secret"
-          onChange={(event) => {
-            save.setSecret(event.target.value);
-          }}
-          type="password"
-          value={save.secret}
-        />
-      </div>
+      <TextField
+        label="Client ID"
+        placeholder="Paste the client ID from Google"
+        spellCheck={false}
+        autoCapitalize="none"
+        autoComplete="off"
+        id="google-client-id"
+        onChange={(event) => {
+          setClientID(event.target.value);
+        }}
+        value={clientID}
+      />
+      <TextField
+        label="Client secret"
+        placeholder="Paste the client secret"
+        autoComplete="off"
+        id="google-client-secret"
+        onChange={(event) => {
+          save.setSecret(event.target.value);
+        }}
+        type="password"
+        value={save.secret}
+      />
       <Pressable
         kind="sky"
         size="medium"

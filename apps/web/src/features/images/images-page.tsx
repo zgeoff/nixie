@@ -89,7 +89,7 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
             />
             Show all
           </label>
-          <Link to="/drawing-settings" className={pageStyles.link}>
+          <Link to="/drawing-settings" className={pageStyles.sectionLink}>
             Drawing settings
           </Link>
         </div>

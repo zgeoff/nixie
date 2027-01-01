@@ -2,12 +2,13 @@ import type { OutputOf } from '@heynixie/contract';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css, cx } from '../../styled-system/css';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NAME_LIMIT } from './constants.ts';
 import { describePlaceError } from './describe-place-error.ts';
@@ -45,24 +46,8 @@ const form = css({
   borderColor: 'border.slip',
 });
 
-const field = css({
-  display: 'flex',
-  flex: '1',
-  flexDirection: 'column',
-  fontSize: 'sm',
-  gap: '1',
-  minWidth: 'min(12rem,100%)',
-  '& input': {
-    backgroundColor: 'canvas',
-    borderColor: 'borderStrong',
-    borderWidth: '1px',
-    padding: '2',
-    width: 'full',
-  },
-});
-
-// wide enough to show how to write each kind of place
-const wide = css({ flexBasis: 'full' });
+const field = css({ flex: '1', minWidth: 'min(12rem,100%)' });
+const wide = css({ flexBasis: 'full', minWidth: '0' });
 const levels = css({ display: 'flex', gap: '3', minHeight: '11', flexWrap: 'wrap' });
 
 type Added = OutputOf<'places.block'> | OutputOf<'places.mark'>['marked'][number] | undefined;
@@ -110,22 +95,24 @@ export function PlaceForm(props: PlaceFormProps): ReactNode {
         }
       }}
     >
-      <label className={cx(field, wide)}>
-        Site, email address or phone number
-        <input
+      <div className={wide}>
+        <TextField
+          label="Site, email address or phone number"
+          hint="Use *.example.org for the site and all its subdomains or @example.org for every address at that domain."
           autoCapitalize="none"
           autoComplete="off"
           onChange={(event) => {
             setPlace(event.target.value);
           }}
-          placeholder="example.org, *.example.org, @example.org or sam@example.org"
+          placeholder="example.org or sam@example.org"
           spellCheck={false}
           value={place}
         />
-      </label>
-      <label className={field}>
-        Name (optional)
-        <input
+      </div>
+      <div className={field}>
+        <TextField
+          label="Name (optional)"
+          placeholder="Garden forum"
           autoComplete="off"
           maxLength={NAME_LIMIT}
           onChange={(event) => {
@@ -133,7 +120,7 @@ export function PlaceForm(props: PlaceFormProps): ReactNode {
           }}
           value={name}
         />
-      </label>
+      </div>
       <div aria-label="Level" className={levels} role="radiogroup">
         {LEVELS.map((choice) => (
           <label className={pageStyles.check} key={choice.level}>

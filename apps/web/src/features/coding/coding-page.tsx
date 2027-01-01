@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CodingConfirmation } from './coding-confirmation.tsx';
@@ -16,7 +17,7 @@ export function CodingPage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Coding</h1>
-        <Link className={pageStyles.link} to="/coding-service">
+        <Link className={pageStyles.sectionLink} to="/coding-service">
           Coding service
         </Link>
       </div>
@@ -31,9 +32,7 @@ export function CodingServicePage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Coding service</h1>
-        <Link className={pageStyles.link} to="/coding">
-          Coding
-        </Link>
+        <BackLink to="/coding" label="Coding" />
       </div>
       <p className={pageStyles.muted}>
         The assistant can start coding sessions in this service and follow them. They run outside

@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
+import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -13,8 +14,8 @@ import { MailList } from './mail-list.tsx';
 import type { MailBox, Mailbox } from './types.ts';
 
 const BOXES = [
-  { box: 'received', label: 'Received' },
-  { box: 'sent', label: 'Sent' },
+  { value: 'received', label: 'Received' },
+  { value: 'sent', label: 'Sent' },
 ] as const;
 
 // The assistant's own mailbox, and the mail that arrived there or went from it.
@@ -25,25 +26,12 @@ export function MailboxPage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Mailbox</h1>
-        <Link className={pageStyles.link} to="/mailbox-settings">
+        <Link className={pageStyles.sectionLink} to="/mailbox-settings">
           Mailbox settings
         </Link>
       </div>
       <MailboxConnection isSetup={false} />
-      <div aria-label="Which mail to show" className={pageStyles.actions} role="group">
-        {BOXES.map((one) => (
-          <Pressable
-            aria-pressed={box === one.box}
-            kind={box === one.box ? 'sky' : 'plain'}
-            size="small"
-            label={one.label}
-            key={one.box}
-            onClick={() => {
-              setBox(one.box);
-            }}
-          />
-        ))}
-      </div>
+      <SegmentedControl label="Which mail to show" options={BOXES} value={box} onChange={setBox} />
       <MailList box={box} key={box} />
     </main>
   );
@@ -54,9 +42,7 @@ export function MailboxSettingsPage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Mailbox settings</h1>
-        <Link className={pageStyles.link} to="/mailbox">
-          Mailbox
-        </Link>
+        <BackLink to="/mailbox" label="Mailbox" />
       </div>
       <MailboxConnection isSetup />
     </main>

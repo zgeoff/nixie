@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { pageStyles } from '../shell/page-styles.ts';
@@ -29,7 +30,6 @@ const top = css({
 
 const parted = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 const idleList = css({ fontSize: 'sm' });
-const summary = css({ cursor: 'pointer', fontSize: 'lg', fontWeight: 'semibold' });
 
 // Everything that waits for you: what needs your passkey to go on, what nixie can't tell the outcome of,
 // what always asks, what is routine under its task, and what you put off. Each card is one line that
@@ -157,10 +157,9 @@ export function QuestionsPage(): ReactNode {
       <CardsPart cards={pickPart('always')} renderCard={renderCard} title="Always asks" />
       <RoutineGroups cards={routineCards} renderCard={renderCard} />
       {later.length === 0 ? null : (
-        <details aria-label="Put off">
-          <summary className={summary}>Put off ({laterCount})</summary>
+        <Disclosure label={`Put off (${String(laterCount)})`} aria-label="Put off">
           <div className={parted}>{later.map((card) => renderCard(card))}</div>
-        </details>
+        </Disclosure>
       )}
       {idle.length === 0 ? null : (
         <ul aria-label="Answers that changed nothing" className={idleList} role="status">

@@ -6,6 +6,7 @@ import { css } from '../../../styled-system/css';
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
+import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
@@ -100,8 +101,7 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
             no turn.
           </p>
           {messages.length === 0 ? null : (
-            <details>
-              <summary className={pageStyles.link}>Share earlier messages</summary>
+            <Disclosure label="Share earlier messages">
               <div className={shareList}>
                 {messages.map((message) => {
                   const fileCount = message.fileIDs?.length ?? 0;
@@ -144,7 +144,7 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
                   );
                 })}
               </div>
-            </details>
+            </Disclosure>
           )}
         </>
       )}

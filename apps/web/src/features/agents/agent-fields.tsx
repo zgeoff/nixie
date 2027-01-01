@@ -1,31 +1,13 @@
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { css } from '../../styled-system/css';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { ThreadModelPicker } from '../../system/modules/thread-model-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAccessField } from './agent-access-field.tsx';
 import type { AgentValues } from './types.ts';
-
-const field = css({
-  backgroundColor: 'surface',
-  borderColor: 'border.slip',
-  borderWidth: 'thin',
-  borderRadius: 'panelField',
-  textStyle: 'field',
-  fontSize: '16px',
-  paddingBlock: '11px',
-  paddingInline: '14px',
-  minWidth: '0',
-  width: 'full',
-});
-
-const label = css({
-  display: 'flex',
-  flexDirection: 'column',
-  textStyle: 'noteStrong',
-  gap: '7px',
-  minWidth: '0',
-});
 
 const accessFields = [
   {
@@ -61,18 +43,16 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
   const memoryHintID = useId();
 
   const name = (
-    <label className={label}>
-      Name
-      <input
-        className={field}
-        onChange={(event) => {
-          props.onChange({ name: event.target.value });
-        }}
-        required
-        type="text"
-        value={values.name}
-      />
-    </label>
+    <TextField
+      label="Name"
+      placeholder="Garden planner"
+      onChange={(event) => {
+        props.onChange({ name: event.target.value });
+      }}
+      required
+      type="text"
+      value={values.name}
+    />
   );
 
   if (props.fields === 'clone') {
@@ -94,13 +74,13 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
         }}
       />
       <label className={pageStyles.check}>
-        <input
+        <TickBox
+          label="Memory"
           aria-describedby={memoryHintID}
-          checked={values.memory}
-          onChange={(event) => {
-            props.onChange({ memory: event.target.checked });
+          isTicked={values.memory}
+          onTick={(memory) => {
+            props.onChange({ memory });
           }}
-          type="checkbox"
         />
         Memory
       </label>
@@ -119,10 +99,9 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
         value={values.tools}
       />
       {props.availableTools.length === 0 ? null : (
-        <details>
-          <summary>Tools on the first agent</summary>
+        <Disclosure label="Tools on the first agent">
           <p className={pageStyles.muted}>{props.availableTools.join(', ')}</p>
-        </details>
+        </Disclosure>
       )}
       {accessFields.map((access) => (
         <AgentAccessField
@@ -141,6 +120,27 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
   );
 }
 
+const field = css({
+  backgroundColor: 'surface',
+  borderColor: 'border.slip',
+  borderWidth: 'thin',
+  borderRadius: 'panelField',
+  textStyle: 'field',
+  fontSize: '16px',
+  paddingBlock: '11px',
+  paddingInline: '14px',
+  minWidth: '0',
+  width: 'full',
+});
+
+const label = css({
+  display: 'flex',
+  flexDirection: 'column',
+  textStyle: 'noteStrong',
+  gap: '7px',
+  minWidth: '0',
+});
+
 function PromptFields(props: AgentFieldsProps): ReactNode {
   return (
     <>
@@ -152,6 +152,7 @@ function PromptFields(props: AgentFieldsProps): ReactNode {
             props.onChange({ persona: event.target.value });
           }}
           rows={3}
+          placeholder="A patient gardener who gives practical advice."
           value={props.values.persona}
         />
       </label>
@@ -163,6 +164,7 @@ function PromptFields(props: AgentFieldsProps): ReactNode {
             props.onChange({ instructions: event.target.value });
           }}
           rows={3}
+          placeholder="Check the planting calendar before suggesting what to sow."
           value={props.values.instructions}
         />
       </label>

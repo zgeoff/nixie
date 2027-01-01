@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ActionContents } from '../activity/action-contents.tsx';
+import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { cardDisclosure } from './card-disclosure.ts';
 
 export interface ProgramPartProps {
@@ -12,15 +13,15 @@ export function ProgramPart(props: ProgramPartProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
 
   return (
-    <details
+    <Disclosure
+      label="What nixie will run"
       aria-label="What nixie will run"
       className={cardDisclosure}
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
       }}
     >
-      <summary>What nixie will run</summary>
       {isOpen ? <ActionContents actionID={props.actionID} shows="input" /> : null}
-    </details>
+    </Disclosure>
   );
 }

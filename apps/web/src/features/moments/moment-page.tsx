@@ -1,10 +1,10 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
@@ -53,9 +53,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
       <main className={pageStyles.page}>
         <p role="status">The moment is forgotten.</p>
         <AfterForgetLines />
-        <Link className={pageStyles.link} to="/moments">
-          Back to the moments
-        </Link>
+        <BackLink to="/moments" label="Back to the moments" />
       </main>
     );
   }
@@ -77,9 +75,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <Link className={pageStyles.link} to="/moments">
-        Moments
-      </Link>
+      <BackLink to="/moments" label="Moments" />
       {read.isPending ? <p className={pageStyles.muted}>Loading the moment…</p> : null}
       {read.isError ? (
         <p role="alert">The moment did not load. {describeRequestError(read.error)}</p>

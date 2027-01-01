@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -30,7 +31,7 @@ export function CallsPage(props: CallsPageProps): ReactNode {
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Calls</h1>
         <Link
-          className={pageStyles.link}
+          className={pageStyles.sectionLink}
           to="/call-settings"
           search={props.ring === null ? {} : { ring: props.ring }}
         >
@@ -49,9 +50,7 @@ export function CallSettingsPage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Call settings</h1>
-        <Link className={pageStyles.link} to="/calls" search={true}>
-          Calls
-        </Link>
+        <BackLink to="/calls" search={true} label="Calls" />
       </div>
       <CallData ring={null}>
         {(read) => (

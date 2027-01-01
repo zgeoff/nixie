@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { fieldStyles } from './field-styles.ts';
 import type { RatesDraft } from './types.ts';
@@ -22,20 +23,19 @@ export function RateFields(props: RateFieldsProps): ReactNode {
   return (
     <fieldset className={pageStyles.stack}>
       <legend>{props.legend}</legend>
-      <div className={pageStyles.actions}>
+      <div className={fieldStyles.rates}>
         {FIELDS.map(([name, label]) => (
-          <label className={fieldStyles.label} key={name}>
-            {label}
-            <input
-              className={fieldStyles.field}
-              inputMode="decimal"
-              onChange={(event) => {
-                props.onChange({ ...props.rates, [name]: event.target.value });
-              }}
-              type="text"
-              value={props.rates[name]}
-            />
-          </label>
+          <TextField
+            key={name}
+            label={label}
+            placeholder="0.00"
+            inputMode="decimal"
+            onChange={(event) => {
+              props.onChange({ ...props.rates, [name]: event.target.value });
+            }}
+            type="text"
+            value={props.rates[name]}
+          />
         ))}
       </div>
     </fieldset>

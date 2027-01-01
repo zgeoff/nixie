@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -36,18 +36,14 @@ export function SkillPage(props: SkillPageProps): ReactNode {
       <main className={pageStyles.page}>
         <p role="status">The skill is forgotten.</p>
         <AfterForgetLines />
-        <Link className={pageStyles.link} to="/skills">
-          Back to the skills
-        </Link>
+        <BackLink to="/skills" label="Back to the skills" />
       </main>
     );
   }
 
   return (
     <main className={pageStyles.page}>
-      <Link className={pageStyles.link} to="/skills">
-        Skills
-      </Link>
+      <BackLink to="/skills" label="Skills" />
       {opened.isPending ? <p className={pageStyles.muted}>Loading the skill…</p> : null}
       {isGone ? <p role="alert">No skill has this ID. It may be forgotten.</p> : null}
       {opened.isError && !isGone ? (

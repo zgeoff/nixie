@@ -9,6 +9,6 @@ export const entryForm = css({
   borderWidth: 'thin',
   borderColor: 'border.slip',
   padding: { base: '14px', md: '22px' },
-  '& > :not(label)': { gridColumn: '1 / -1' },
+  '& > :not(label, [data-field])': { gridColumn: '1 / -1' },
   '& input:not([type=checkbox]), & select': { backgroundColor: 'canvas', minWidth: '0' },
 });

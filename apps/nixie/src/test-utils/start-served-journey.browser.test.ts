@@ -2264,7 +2264,7 @@ test('it sends a recording picked again after removal and keeps it after disconn
     page.waitForText('No messages yet.'),
   ]);
 
-  await settings.view.click('input[aria-label="Key"]');
+  await settings.view.click('main form input[type=password]');
   await settings.view.type('pear-pear-pear-pear');
   await settings.clickButton('Save');
   await Promise.all([settings.waitForText('nixie has the key.'), page.waitForSelector(picker)]);
@@ -2336,7 +2336,7 @@ test.each([['robin.m4a'], ['robin.mp4']])(
     await page.signInWithPasskey();
     await page.view.navigate(`${served.url}/recordings`);
     await page.waitForText('nixie can’t listen to recordings yet.');
-    await page.view.click('input[aria-label="Key"]');
+    await page.view.click('main form input[type=password]');
     await page.view.type('pear-pear-pear-pear');
     await page.clickButton('Save');
     await page.waitForText('nixie has the key.');
@@ -2913,8 +2913,8 @@ test('it adds a passkey with a code from the host on the Passkeys page, and list
 
   const code = await served.issueCode();
 
-  await page.writeField('form[aria-label="Add a passkey"] label:nth-of-type(1) input', 'Phone');
-  await page.writeField('form[aria-label="Add a passkey"] label:nth-of-type(2) input', code);
+  await page.writeField('form[aria-label="Add a passkey"] input[name=passkey-name]', 'Phone');
+  await page.writeField('form[aria-label="Add a passkey"] input[name=enrolment-code]', code);
   await page.clickButton('Add with the code');
   await page.waitForSelector('li[aria-label="Phone"]');
 
@@ -2935,7 +2935,7 @@ test('it says that a code from the host is wrong, and adds no passkey', async ()
   await page.waitForText('You have no passkey yet.');
 
   await page.writeField(
-    'form[aria-label="Add a passkey"] label:nth-of-type(2) input',
+    'form[aria-label="Add a passkey"] input[name=enrolment-code]',
     'WRONG-CODE1',
   );
 
@@ -3044,8 +3044,11 @@ test('it answers the message that waited once you connect the first model on the
   await page.waitForText('Replace the key');
   await page.view.scrollTo('main a[href="/models"]');
   await page.view.click('main a[href="/models"]');
-  await page.waitForSelector('optgroup[label="The shed"]');
-  await page.updateChoice('select[aria-label=Model]', 'The shed');
+
+  const models = 'main form select:has(optgroup[label="The shed"])';
+
+  await page.waitForSelector(models);
+  await page.updateChoice(models, 'The shed');
   await page.clickButton('Use it');
 
   const texts = await waitFor(async () => {

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useMatchRoute } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -36,11 +37,9 @@ export function ModelsPage(): ReactNode {
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>{isProvidersPage ? 'Model providers' : 'Models'}</h1>
         {isProvidersPage ? (
-          <Link className={pageStyles.link} to="/models">
-            Back to models
-          </Link>
+          <BackLink to="/models" label="Back to models" />
         ) : (
-          <Link className={pageStyles.link} to="/model-providers">
+          <Link className={pageStyles.sectionLink} to="/model-providers">
             Model providers
           </Link>
         )}
@@ -69,7 +68,7 @@ export function ModelsPage(): ReactNode {
           ))}
           {models.providers.length === 0 ? <p>No model providers are available.</p> : null}
           {isProvidersPage ? (
-            <ul aria-label="Providers" className={pageStyles.list}>
+            <ul aria-label="Providers" className={pageStyles.stack}>
               {collectShownProviders(models.providers).map((provider) => (
                 <ProviderRow key={provider.id} provider={provider} />
               ))}
@@ -78,11 +77,7 @@ export function ModelsPage(): ReactNode {
             <>
               {needsSetup ? (
                 <p>
-                  To get started,{' '}
-                  <Link className={pageStyles.link} to="/model-providers">
-                    connect a provider
-                  </Link>{' '}
-                  and then choose a model for your conversation.
+                  Open Model providers to connect one, then choose a model for your conversation.
                 </p>
               ) : null}
               <ChosenModels models={models} />

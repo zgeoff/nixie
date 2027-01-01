@@ -1,0 +1,67 @@
+import type { ReactNode } from 'react';
+import { css } from '../../../styled-system/css';
+
+interface SegmentedControlProps<Value> {
+  readonly label: string;
+  readonly options: readonly { readonly label: string; readonly value: Value }[];
+  readonly value: Value;
+  readonly onChange: (value: Value) => void;
+}
+
+const track = css({
+  display: 'inline-flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  alignSelf: 'flex-start',
+  width: 'fit-content',
+  maxWidth: 'full',
+  gap: '2px',
+  padding: '4px',
+  borderRadius: 'bar',
+  backgroundColor: 'bg.slip',
+});
+
+const segment = css({
+  borderRadius: '16px',
+  color: 'text',
+  textStyle: 'pressSmall',
+  flex: '1 0 auto',
+  maxWidth: 'full',
+  minHeight: { base: '38px', _touch: '44px' },
+  paddingInline: { base: '12px', md: '16px' },
+  paddingBlock: '5px',
+  borderWidth: '1.5px',
+  borderColor: 'transparent',
+  cursor: 'pointer',
+  overflowWrap: 'anywhere',
+  _hoverable: { '&:hover:not([aria-pressed=true])': { backgroundColor: 'bg.raised' } },
+  _pressed: {
+    backgroundColor: 'bright.sky',
+    color: 'text.onBright',
+    borderColor: 'border.block',
+    boxShadow: 'inset 0 -3px 0 {colors.lip.sky}',
+    paddingBottom: '8px',
+    paddingTop: '2px',
+  },
+  _focusVisible: { position: 'relative', zIndex: 1 },
+});
+
+export function SegmentedControl<Value>(props: SegmentedControlProps<Value>): ReactNode {
+  return (
+    <div role="group" aria-label={props.label} className={track}>
+      {props.options.map((option) => (
+        <button
+          key={option.label}
+          type="button"
+          className={segment}
+          aria-pressed={option.value === props.value}
+          onClick={() => {
+            props.onChange(option.value);
+          }}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}

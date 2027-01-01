@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { fieldStyles } from './field-styles.ts';
 import type { ShownProvider } from './types.ts';
 
 export interface KeyFormProps {
@@ -62,29 +64,25 @@ export function KeyForm(props: KeyFormProps): ReactNode {
       }}
     >
       {provider.asks === null ? null : <p>{provider.asks}</p>}
-      <div className={pageStyles.form}>
-        <label className={pageStyles.field}>
-          Key
-          <input
-            aria-label="Key"
-            autoComplete="off"
-            onChange={(event) => {
-              connect.setSecret(event.target.value);
-            }}
-            type="password"
-            value={connect.secret}
-          />
-        </label>
-        <label className={pageStyles.field}>
-          Last day it works, if it has one{' '}
-          <input
-            onChange={(event) => {
-              setLastDay(event.target.value);
-            }}
-            type="date"
-            value={lastDay}
-          />
-        </label>
+      <div className={fieldStyles.pair}>
+        <TextField
+          label="Key"
+          placeholder="Paste your key or token"
+          autoComplete="off"
+          onChange={(event) => {
+            connect.setSecret(event.target.value);
+          }}
+          type="password"
+          value={connect.secret}
+        />
+        <TextField
+          label="Last day it works, if it has one"
+          onChange={(event) => {
+            setLastDay(event.target.value);
+          }}
+          type="date"
+          value={lastDay}
+        />
       </div>
       {provider.isPlainHTTP ? <p role="note">Anyone on your network can read this key.</p> : null}
       <div className={pageStyles.actions}>

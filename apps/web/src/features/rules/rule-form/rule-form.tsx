@@ -1,5 +1,10 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { css } from '../../../styled-system/css';
+import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../../system/design/text-field/text-field.tsx';
+import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { isDraftAgent, toggleDraftAgent } from './toggle-draft-agent.ts';
 import type { AgentChoice, CheckDraft, RuleDraft } from './types.ts';
@@ -32,37 +37,52 @@ const form = css({
 const field = css({
   display: 'grid',
   gridTemplateColumns: 'minmax(0,1fr)',
-  textStyle: 'noteStrong',
+  textStyle: 'menuGroup',
   gap: '6px',
   minWidth: '0',
-  paddingBlock: '4px',
+  alignContent: 'start',
+});
+
+const pair = css({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 15rem),1fr))',
+  gap: '16px',
+  alignItems: 'start',
 });
 
 const box = css({
-  backgroundColor: 'canvas',
-  borderColor: 'border.slip',
-  borderRadius: 'panelField',
-  borderWidth: 'thin',
-  textStyle: 'field',
-  color: 'text',
-  maxWidth: 'full',
+  fontFamily: 'mono',
+  fontSize: 'sm',
   minWidth: '0',
-  paddingBlock: '10px',
-  paddingInline: '12px',
   width: 'full',
+  resize: 'vertical',
+  lineHeight: '1.6',
+  fontWeight: 'normal',
 });
 
-const code = css({ fontFamily: 'mono', fontSize: 'xs' });
+const group = css({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  gap: '14px',
+  paddingBlock: '14px',
+  borderBlockStartWidth: '1px',
+  borderColor: 'border.hairline',
+  minWidth: '0',
+});
+
+const checks = css({
+  display: 'grid',
+  gap: '12px',
+  gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 10rem),1fr))',
+  alignItems: 'start',
+  minWidth: '0',
+});
 
 const checkRow = css({
-  alignItems: 'start',
   display: 'grid',
-  gap: '2',
-  gridTemplateColumns: {
-    base: 'minmax(0, 1fr)',
-    lg: 'minmax(0, 2fr) minmax(0, 2fr) minmax(0, 3fr) auto',
-  },
-  padding: '12px',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  padding: '14px',
+  gap: '12px',
   backgroundColor: 'bg.slip',
   borderRadius: 'panelField',
 });
@@ -86,6 +106,7 @@ const TESTS = [
 // The fields of one rule. What has no input here rides along as JSON, so saving never drops a field.
 export function RuleForm(props: RuleFormProps): ReactNode {
   const draft = props.draft;
+  const [hasInitialJSON] = useState(draft.rest.trim() !== '');
   const isInMandate = props.isInMandate === true;
 
   const setCheck = (index: number, next: CheckDraft | null): void => {
@@ -102,22 +123,20 @@ export function RuleForm(props: RuleFormProps): ReactNode {
   return (
     <fieldset aria-label={props.label} className={form} disabled={props.isDisabled === true}>
       {isInMandate ? null : (
-        <>
-          <label className={field}>
-            Name
-            <input
-              className={box}
-              maxLength={120}
-              onChange={(event) => {
-                props.onDraft({ ...draft, name: event.target.value });
-              }}
-              value={draft.name}
-            />
-          </label>
+        <div className={pair}>
+          <TextField
+            label="Name"
+            placeholder="Mail to the shop"
+            maxLength={120}
+            onChange={(event) => {
+              props.onDraft({ ...draft, name: event.target.value });
+            }}
+            value={draft.name}
+          />
           <label className={field}>
             What nixie does
             <select
-              className={box}
+              className={pageStyles.select}
               onChange={(event) => {
                 const picked = RULINGS.find(([ruling]) => ruling === event.target.value);
 
@@ -132,166 +151,223 @@ export function RuleForm(props: RuleFormProps): ReactNode {
               ))}
             </select>
           </label>
-        </>
+        </div>
       )}
-      {props.agents.length === 0 ? null : (
-        <fieldset
-          className={css({
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '16px',
-            minWidth: '0',
-            paddingBlock: '8px',
-            '& label': { minHeight: '44px' },
-          })}
-        >
-          <legend className={field}>Agents, or any caller when none is ticked</legend>
-          {props.agents.map((agent) => (
-            <label className={pageStyles.check} key={agent.agentID}>
-              <input
-                checked={isDraftAgent(draft, agent)}
-                onChange={(event) => {
-                  props.onDraft(toggleDraftAgent(draft, agent, event.target.checked));
-                }}
-                type="checkbox"
-              />
-              {agent.name}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <label className={field}>
-        Actions, one a line, such as mail.send or mail.*
-        <textarea
-          className={box}
-          onChange={(event) => {
-            props.onDraft({ ...draft, effects: event.target.value });
-          }}
-          rows={2}
-          value={draft.effects}
-        />
-      </label>
-      <label className={field}>
-        Places, one a line, such as address sam@shop.example, or nowhere
-        <textarea
-          className={box}
-          onChange={(event) => {
-            props.onDraft({ ...draft, places: event.target.value });
-          }}
-          rows={2}
-          value={draft.places}
-        />
-      </label>
-      <label className={field}>
-        Part of, one per line. Enter a type such as threads.thread, or a type followed by an ID.
-        <textarea
-          className={box}
-          onChange={(event) => {
-            props.onDraft({ ...draft, partOf: event.target.value });
-          }}
-          rows={2}
-          value={draft.partOf}
-        />
-      </label>
-      <label className={field}>
-        Price at most, in dollars
-        <input
-          className={box}
-          inputMode="decimal"
-          onChange={(event) => {
-            props.onDraft({ ...draft, price: event.target.value });
-          }}
-          value={draft.price}
-        />
-      </label>
-      {isInMandate ? null : (
+      <div className={group}>
+        <h3 className={pageStyles.subheading}>When this applies</h3>
+        <p className={pageStyles.muted}>
+          {draft.rest.trim() === ''
+            ? 'Leave a field empty to skip that limit. Write one entry per line.'
+            : 'Write one entry per line. Advanced settings may contain additional limits.'}
+        </p>
+        {props.agents.length === 0 ? null : (
+          <fieldset
+            className={css({
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '16px',
+              minWidth: '0',
+              paddingBlock: '8px',
+              '& label': { minHeight: '44px', minWidth: '0', maxWidth: 'full' },
+              '& > p': { flexBasis: '100%' },
+            })}
+          >
+            <legend className={field}>Agents</legend>
+            <p className={pageStyles.muted}>
+              {draft.rest.trim() === ''
+                ? 'Leave all unchecked for any caller.'
+                : 'Check the JSON below for additional agent IDs.'}
+            </p>
+            {props.agents.map((agent) => (
+              <label className={pageStyles.check} key={agent.agentID}>
+                <TickBox
+                  label={agent.name}
+                  isTicked={isDraftAgent(draft, agent)}
+                  onTick={(checked) => {
+                    props.onDraft(toggleDraftAgent(draft, agent, checked));
+                  }}
+                />
+                {agent.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <div className={pair}>
+          <label className={field}>
+            Actions
+            <span className={pageStyles.muted}>
+              Use mail.send for one action or mail.* for the whole group.
+            </span>
+            <textarea
+              aria-label="Actions, one a line, such as mail.send or mail.*"
+              placeholder="One action per line"
+              spellCheck={false}
+              className={box}
+              onChange={(event) => {
+                props.onDraft({ ...draft, effects: event.target.value });
+              }}
+              rows={2}
+              value={draft.effects}
+            />
+          </label>
+          <label className={field}>
+            Places
+            <span className={pageStyles.muted}>
+              Write a kind and an ID. Use <code>nowhere</code> alone for no outside destination.
+            </span>
+            <textarea
+              aria-label="Places, one a line, such as address sam@shop.example, or nowhere"
+              placeholder="address orders@shop.example"
+              spellCheck={false}
+              className={box}
+              onChange={(event) => {
+                props.onDraft({ ...draft, places: event.target.value });
+              }}
+              rows={2}
+              value={draft.places}
+            />
+          </label>
+        </div>
         <label className={field}>
-          Ends ({props.zone}), or never when empty
-          <input
+          Part of
+          <span className={pageStyles.muted}>
+            Enter a type like threads.thread. Add a space and an ID to pick one thread.
+          </span>
+          <textarea
+            placeholder="threads.thread"
+            spellCheck={false}
             className={box}
             onChange={(event) => {
-              props.onDraft({ ...draft, ends: event.target.value });
+              props.onDraft({ ...draft, partOf: event.target.value });
             }}
-            type="datetime-local"
-            value={draft.ends}
+            rows={2}
+            value={draft.partOf}
           />
         </label>
-      )}
-      <fieldset className={form}>
-        <legend className={field}>Checks on what the action is given</legend>
-        {draft.checks.map((check, index) => (
-          <div
-            aria-label={`Check ${String(index + 1)}`}
-            className={checkRow}
-            key={index}
-            role="group"
-          >
-            <input
-              aria-label={`Check ${String(index + 1)} argument`}
-              className={box}
+      </div>
+      <div className={group}>
+        <h3 className={pageStyles.subheading}>Limits</h3>
+        <div className={pair}>
+          <TextField
+            label="Price at most, in dollars"
+            placeholder="0.50"
+            inputMode="decimal"
+            onChange={(event) => {
+              props.onDraft({ ...draft, price: event.target.value });
+            }}
+            value={draft.price}
+          />
+          {isInMandate ? null : (
+            <TextField
+              label={`Ends (${props.zone})`}
+              hint={
+                draft.rest.trim() === ''
+                  ? 'Leave empty for no end date.'
+                  : 'Check the JSON below for an end date.'
+              }
               onChange={(event) => {
-                setCheck(index, { ...check, arg: event.target.value });
+                props.onDraft({ ...draft, ends: event.target.value });
               }}
-              placeholder="to.address"
-              value={check.arg}
+              type="datetime-local"
+              value={draft.ends}
             />
-            <select
-              aria-label={`Check ${String(index + 1)} test`}
-              className={box}
-              onChange={(event) => {
-                const picked = TESTS.find(([op]) => op === event.target.value);
+          )}
+        </div>
+        <fieldset className={form}>
+          <legend className={field}>Checks on what the action is given</legend>
+          <p className={pageStyles.muted}>
+            For example, check that the argument <code>to.address</code> is{' '}
+            <code>orders@shop.example</code>.
+          </p>
+          {draft.checks.map((check, index) => (
+            <div
+              aria-label={`Check ${String(index + 1)}`}
+              className={checkRow}
+              key={index}
+              role="group"
+            >
+              <div className={checks}>
+                <label className={field}>
+                  Argument
+                  <input
+                    aria-label={`Check ${String(index + 1)} argument`}
+                    className={box}
+                    onChange={(event) => {
+                      setCheck(index, { ...check, arg: event.target.value });
+                    }}
+                    placeholder="to.address"
+                    value={check.arg}
+                  />
+                </label>
+                <label className={field}>
+                  Test
+                  <select
+                    aria-label={`Check ${String(index + 1)} test`}
+                    className={pageStyles.select}
+                    onChange={(event) => {
+                      const picked = TESTS.find(([op]) => op === event.target.value);
 
-                setCheck(index, { ...check, op: picked?.[0] ?? check.op });
-              }}
-              value={check.op}
-            >
-              {TESTS.map(([op, words]) => (
-                <option key={op} value={op}>
-                  {words}
-                </option>
-              ))}
-            </select>
-            {check.op === 'left-out' ? (
-              <span />
-            ) : (
-              <textarea
-                aria-label={`Check ${String(index + 1)} value`}
-                className={box}
-                onChange={(event) => {
-                  setCheck(index, { ...check, value: event.target.value });
-                }}
-                placeholder={check.op === 'in' ? 'one a line' : ''}
-                rows={check.op === 'in' ? 3 : 1}
-                value={check.value}
-              />
-            )}
-            <button
-              aria-label={`Remove check ${String(index + 1)}`}
-              className={pageStyles.button}
+                      setCheck(index, { ...check, op: picked?.[0] ?? check.op });
+                    }}
+                    value={check.op}
+                  >
+                    {TESTS.map(([op, words]) => (
+                      <option key={op} value={op}>
+                        {words}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {check.op === 'left-out' ? null : (
+                  <label className={field}>
+                    Value
+                    <textarea
+                      aria-label={`Check ${String(index + 1)} value`}
+                      className={box}
+                      onChange={(event) => {
+                        setCheck(index, { ...check, value: event.target.value });
+                      }}
+                      placeholder={check.op === 'in' ? 'One per line' : 'Value to compare'}
+                      rows={check.op === 'in' ? 3 : 1}
+                      value={check.value}
+                    />
+                  </label>
+                )}
+              </div>
+              <div>
+                <Pressable
+                  label="Remove check"
+                  kind="plain"
+                  size="small"
+                  aria-label={`Remove check ${String(index + 1)}`}
+                  onClick={() => {
+                    setCheck(index, null);
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+          <div>
+            <Pressable
+              label="Add a check"
+              icon="add"
+              kind="plain"
+              size="small"
               onClick={() => {
-                setCheck(index, null);
+                props.onDraft({
+                  ...draft,
+                  checks: [...draft.checks, { arg: '', op: 'eq', value: '' }],
+                });
               }}
-              type="button"
-            >
-              Remove check
-            </button>
+            />
           </div>
-        ))}
-        <button
-          className={pageStyles.button}
-          onClick={() => {
-            props.onDraft({
-              ...draft,
-              checks: [...draft.checks, { arg: '', op: 'eq', value: '' }],
-            });
-          }}
-          type="button"
-        >
-          Add a check
-        </button>
-      </fieldset>
+        </fieldset>
+      </div>
       <label className={field}>
-        Note, in your own words. A condition needs one
+        Note{' '}
+        <span className={pageStyles.muted}>
+          Explain why you want this rule. Include a note if you use a condition.
+        </span>
         <textarea
           className={box}
           onChange={(event) => {
@@ -301,18 +377,24 @@ export function RuleForm(props: RuleFormProps): ReactNode {
           value={draft.note}
         />
       </label>
-      <label className={field}>
-        Everything else, as a JSON object, such as an exception or a condition
-        <textarea
-          className={`${box} ${code}`}
-          onChange={(event) => {
-            props.onDraft({ ...draft, rest: event.target.value });
-          }}
-          rows={draft.rest === '' ? 2 : 8}
-          spellCheck={false}
-          value={draft.rest}
-        />
-      </label>
+      <Disclosure
+        label="Advanced settings"
+        detail={draft.rest.trim() === '' ? 'JSON' : 'Includes JSON'}
+        open={hasInitialJSON}
+      >
+        <label className={field}>
+          Everything else, as a JSON object, such as an exception or a condition
+          <textarea
+            className={box}
+            onChange={(event) => {
+              props.onDraft({ ...draft, rest: event.target.value });
+            }}
+            rows={draft.rest === '' ? 2 : 8}
+            spellCheck={false}
+            value={draft.rest}
+          />
+        </label>
+      </Disclosure>
     </fieldset>
   );
 }

@@ -9,6 +9,7 @@ import {
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
+import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
@@ -90,13 +91,13 @@ export function PendingConversationWork(props: PendingConversationWorkProps): Re
   const sends = [...labels].map(([id, label]) => ({ id, label }));
 
   return (
-    <details
+    <Disclosure
+      label="Queued sends and timers"
       aria-label="Queued sends and timers"
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
       }}
     >
-      <summary>Queued sends and timers</summary>
       {actions.isFetching || waits.isFetching ? <p>Reading queued sends and timers…</p> : null}
       {actions.isError || waits.isError ? (
         <p role="alert">Could not read queued sends and timers.</p>
@@ -146,6 +147,6 @@ export function PendingConversationWork(props: PendingConversationWorkProps): Re
           {describePressError('The cancellation did not finish.', cancelled.error)}
         </p>
       ) : null}
-    </details>
+    </Disclosure>
   );
 }

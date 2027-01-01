@@ -5,6 +5,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildConnectInput } from './build-connect-input.ts';
@@ -54,62 +55,78 @@ export function ServerForm(props: ServerFormProps): ReactNode {
         connect.mutate(buildConnectInput({ ...draft, key: connect.secret }, server !== null));
       }}
     >
+      <h2 className={pageStyles.subheading}>Server details</h2>
       {server === null ? (
         <TextField
-          isRequired
+          required
           label="Name"
-          onChange={(name) => {
-            updateDraft({ name });
+          autoComplete="off"
+          onChange={(event) => {
+            updateDraft({ name: event.target.value });
           }}
           placeholder="garden"
           value={draft.name}
         />
       ) : null}
       <TextField
-        isRequired
+        required
         label="Address"
-        onChange={(url) => {
-          updateDraft({ url });
+        inputMode="url"
+        autoCapitalize="none"
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(event) => {
+          updateDraft({ url: event.target.value });
         }}
-        placeholder="https://garden.example/mcp"
+        placeholder="https://garden.example.org/mcp"
         value={draft.url}
       />
       <TextField
+        placeholder="Check the watering schedule"
         label="What it is for, if you like"
-        onChange={(about) => {
-          updateDraft({ about });
+        autoComplete="off"
+        onChange={(event) => {
+          updateDraft({ about: event.target.value });
         }}
         value={draft.about}
       />
       <TextField
         label="Private network it is in, if any"
-        onChange={(within) => {
-          updateDraft({ within });
+        autoComplete="off"
+        onChange={(event) => {
+          updateDraft({ within: event.target.value });
         }}
         placeholder="192.168.1.0/24"
         value={draft.within}
       />
+      <h2 className={pageStyles.subheading}>Sign in</h2>
       <TextField
-        isSecret
+        type="password"
+        placeholder="Leave blank to sign in instead"
+        autoComplete="new-password"
         label="Key"
-        onChange={(key) => {
-          connect.setSecret(key);
+        onChange={(event) => {
+          connect.setSecret(event.target.value);
         }}
         value={connect.secret}
       />
       {connect.secret.trim() === '' ? <ReturnAddress returnURL={props.returnURL} /> : null}
       <TextField
-        isRequired={connect.secret.trim() === ''}
+        required={connect.secret.trim() === ''}
+        placeholder="Client ID from the server"
         label="Client ID"
-        onChange={(clientID) => {
-          updateDraft({ clientID });
+        autoComplete="off"
+        onChange={(event) => {
+          updateDraft({ clientID: event.target.value });
         }}
         value={draft.clientID}
       />
       <TextField
+        placeholder="read write"
         label="Scopes, with a space between them"
-        onChange={(scopes) => {
-          updateDraft({ scopes });
+        autoComplete="off"
+        onChange={(event) => {
+          updateDraft({ scopes: event.target.value });
         }}
         value={draft.scopes}
       />
@@ -155,33 +172,6 @@ function buildDraft(server: ShownServer | null): TypedDraft {
     clientID: server?.signIn?.clientID ?? '',
     scopes: server?.signIn?.scopes.join(' ') ?? '',
   };
-}
-
-interface TextFieldProps {
-  readonly label: string;
-  readonly value: string;
-  readonly placeholder?: string;
-  readonly isRequired?: boolean;
-  readonly isSecret?: boolean;
-  readonly onChange: (value: string) => void;
-}
-
-function TextField(props: TextFieldProps): ReactNode {
-  return (
-    <label className={pageStyles.setting}>
-      {props.label}
-      <input
-        autoComplete={props.isSecret === true ? 'new-password' : 'off'}
-        onChange={(event) => {
-          props.onChange(event.target.value);
-        }}
-        placeholder={props.placeholder}
-        required={props.isRequired === true}
-        type={props.isSecret === true ? 'password' : 'text'}
-        value={props.value}
-      />
-    </label>
-  );
 }
 
 function pickSaveLabel(server: ShownServer | null, isPending: boolean): string {

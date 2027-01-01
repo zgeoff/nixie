@@ -15,6 +15,7 @@ import type { MandateView } from './collect-mandate-views.ts';
 import { formatMandateState } from './format-mandate-state.ts';
 import { RuleSummary } from './rule-summary.tsx';
 import { RuleWordsText } from './rule-words-text.tsx';
+import { useNamedRules } from './use-rule-name.ts';
 
 export interface MandateRowProps {
   readonly view: MandateView;
@@ -33,6 +34,7 @@ const nested = css({
 });
 
 export function MandateRow(props: MandateRowProps): ReactNode {
+  const rules = useNamedRules(props.view.rules);
   const mandate = props.view.mandate;
   const title = mandate.title ?? 'A mandate whose title you forgot';
 
@@ -51,8 +53,8 @@ export function MandateRow(props: MandateRowProps): ReactNode {
         </span>
       </div>
       <ul className={nested}>
-        {props.view.rules.length > 0
-          ? props.view.rules.map((rule) => <RuleSummary key={rule.rule} rule={rule} />)
+        {rules.length > 0
+          ? rules.map((item) => <RuleSummary key={item.rule.rule} {...item} />)
           : mandate.rules.map((words, index) => (
               <li key={index}>
                 <RuleWordsText words={words} />

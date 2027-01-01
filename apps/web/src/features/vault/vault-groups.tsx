@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { VaultEntry, VaultGroup } from './types.ts';
@@ -80,8 +81,9 @@ export function VaultGroups(props: VaultGroupsProps): ReactNode {
           });
         }}
       >
-        <input
-          aria-label="Name of the new group"
+        <TextField
+          label="Name of the new group"
+          placeholder="Subscriptions"
           disabled={change.isPending}
           onChange={(event) => {
             setName(event.target.value);

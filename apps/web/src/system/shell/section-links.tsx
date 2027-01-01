@@ -38,6 +38,13 @@ const groupLabel = css({
 const mobileLinks = css({
   display: { base: 'flex', md: 'none' },
   flexWrap: 'wrap',
+  '@media (max-width: 29.99rem)': {
+    '&:has(> a:nth-child(6))': {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(3,minmax(0,1fr))',
+      '& a': { justifyContent: 'center' },
+    },
+  },
   flexShrink: '0',
   paddingInline: '2',
   fontSize: 'sm',

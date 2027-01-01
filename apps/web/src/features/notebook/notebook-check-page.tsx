@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -23,9 +24,7 @@ export function NotebookCheckPage(props: NotebookCheckPageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <Link className={pageStyles.link} to="/notebook">
-        Notebook
-      </Link>
+      <BackLink to="/notebook" label="Notebook" />
       <h1 className={pageStyles.heading}>Broken links</h1>
       {broken.isPending ? <p className={pageStyles.muted}>Loading the links…</p> : null}
       {broken.isError ? (

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildChoice } from './build-choice.ts';
 import { fieldStyles } from './field-styles.ts';
@@ -44,60 +46,63 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
 
   return (
     <>
-      <div className={pageStyles.actions}>
-        <select
-          aria-label="Model"
-          className={fieldStyles.field}
-          onChange={(event) => {
-            updateModel(event.target.value);
-          }}
-          value={picked === null ? '' : toValue(picked.provider, picked.model)}
-        >
-          <option disabled={props.none === null} value="">
-            {props.none ?? 'Choose a model'}
-          </option>
-          {picked !== null && found === null ? (
-            <option disabled value={toValue(picked.provider, picked.model)}>
-              {picked.model}, which is no longer offered
-            </option>
-          ) : null}
-          {providers.map((provider) => (
-            <optgroup key={provider.id} label={formatGroup(provider)}>
-              {provider.models.map((model) => (
-                <option key={model.id} value={toValue(provider.id, model.id)}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        {picked === null || found === null ? null : (
+      <div className={fieldStyles.pair}>
+        <label className={pageStyles.field}>
+          Model
           <select
-            aria-label="Effort"
-            className={fieldStyles.field}
+            className={pageStyles.select}
             onChange={(event) => {
-              props.onPick({ ...picked, effort: event.target.value });
+              updateModel(event.target.value);
             }}
-            value={picked.effort}
+            value={picked === null ? '' : toValue(picked.provider, picked.model)}
           >
-            {found.model.efforts.map((effort) => (
-              <option key={effort} value={effort}>
-                {effort}
+            <option disabled={props.none === null} value="">
+              {props.none ?? 'Choose a model'}
+            </option>
+            {picked !== null && found === null ? (
+              <option disabled value={toValue(picked.provider, picked.model)}>
+                {picked.model}, which is no longer offered
               </option>
+            ) : null}
+            {providers.map((provider) => (
+              <optgroup key={provider.id} label={formatGroup(provider)}>
+                {provider.models.map((model) => (
+                  <option key={model.id} value={toValue(provider.id, model.id)}>
+                    {model.name}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
+        </label>
+        {picked === null || found === null ? null : (
+          <label className={pageStyles.field}>
+            Effort
+            <select
+              className={pageStyles.select}
+              onChange={(event) => {
+                props.onPick({ ...picked, effort: event.target.value });
+              }}
+              value={picked.effort}
+            >
+              {found.model.efforts.map((effort) => (
+                <option key={effort} value={effort}>
+                  {effort}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
       </div>
       {picked === null || found === null ? null : (
         <>
           <p className={pageStyles.muted}>{formatPrices(found.model.prices)}</p>
-          <details>
-            <summary className={pageStyles.muted}>More settings</summary>
+          <Disclosure label="More settings">
             <div className={pageStyles.stack}>
-              <label className={fieldStyles.label}>
+              <label className={pageStyles.field}>
                 Keep the prompt cache for
                 <select
-                  className={fieldStyles.field}
+                  className={pageStyles.select}
                   onChange={(event) => {
                     props.onPick({
                       ...picked,
@@ -111,27 +116,19 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
                 </select>
               </label>
               {found.model.canPinUpstream ? (
-                <div className={fieldStyles.group}>
-                  <label className={fieldStyles.label}>
-                    Only from this provider behind {found.provider.name}
-                    <input
-                      className={fieldStyles.field}
-                      onChange={(event) => {
-                        props.onPick(toPinned(picked, event.target.value));
-                      }}
-                      placeholder="Any"
-                      type="text"
-                      value={picked.upstream ?? ''}
-                    />
-                  </label>
-                  <p className={pageStyles.muted}>
-                    nixie counts the price that this page shows for the model, though this provider
-                    may ask another.
-                  </p>
-                </div>
+                <TextField
+                  hint="nixie counts the price that this page shows for the model, though this provider may ask another."
+                  label={`Only from this provider behind ${found.provider.name}`}
+                  onChange={(event) => {
+                    props.onPick(toPinned(picked, event.target.value));
+                  }}
+                  placeholder="Any"
+                  type="text"
+                  value={picked.upstream ?? ''}
+                />
               ) : null}
             </div>
-          </details>
+          </Disclosure>
         </>
       )}
     </>

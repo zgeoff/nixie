@@ -6,6 +6,7 @@ import { PressWait } from '../../../system/act/press-wait.tsx';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
+import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { ThreadModelPicker } from '../../../system/modules/thread-model-picker.tsx';
@@ -48,14 +49,12 @@ export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
   });
 
   return (
-    <details
+    <Disclosure
+      label={props.name === undefined ? 'Change model' : `Change model for ${props.name}`}
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
       }}
     >
-      <summary className={pageStyles.link}>
-        {props.name === undefined ? 'Change model' : `Change model for ${props.name}`}
-      </summary>
       <form
         className={pageStyles.form}
         onSubmit={(event) => {
@@ -81,6 +80,6 @@ export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
         ) : null}
         <PressWait press={press} />
       </form>
-    </details>
+    </Disclosure>
   );
 }

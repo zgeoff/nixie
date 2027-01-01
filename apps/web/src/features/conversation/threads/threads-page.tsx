@@ -77,11 +77,11 @@ export function ThreadsPage(): ReactNode {
       <div className={header}>
         <h1 className={pageStyles.heading}>Threads</h1>
         <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3' })}>
-          <Link className={pageStyles.link} to="/thread-settings">
+          <Link className={pageStyles.sectionLink} to="/thread-settings">
             Thread settings
           </Link>
           {hasSchedules ? (
-            <Link className={pageStyles.link} to={SCHEDULED_THREADS_PATH}>
+            <Link className={pageStyles.sectionLink} to={SCHEDULED_THREADS_PATH}>
               Scheduled threads
             </Link>
           ) : null}

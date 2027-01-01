@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { BackLink } from '../design/back-link/back-link.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -25,9 +25,7 @@ export function QuestionPage(props: QuestionPageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <Link className={pageStyles.link} to="/approvals">
-        Approvals
-      </Link>
+      <BackLink to="/approvals" label="Approvals" />
       {!page.isRead && page.error === null ? (
         <p className={pageStyles.muted}>Loading the action…</p>
       ) : null}

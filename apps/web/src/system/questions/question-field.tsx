@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { P, match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { buildHTMLFrameDocument } from './build-html-frame-document.ts';
 import type { SchemaDraft } from './collect-edits.ts';
 import type { ListTicks } from './collect-list-ticks.ts';
@@ -153,9 +154,6 @@ function FoldedValue(props: FoldedValueProps): ReactNode {
   return items === null ? (
     props.field.value
   ) : (
-    <details>
-      <summary>{items.length} items</summary>
-      {props.field.value}
-    </details>
+    <Disclosure label={`${String(items.length)} items`}>{props.field.value}</Disclosure>
   );
 }

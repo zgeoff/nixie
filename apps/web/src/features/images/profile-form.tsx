@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
@@ -73,17 +75,16 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
       }}
     >
       {adding ? (
-        <label className={pageStyles.setting}>
-          Profile name
-          <input
-            maxLength={64}
-            required
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-          />
-        </label>
+        <TextField
+          label="Profile name"
+          placeholder="Draft illustrations"
+          maxLength={64}
+          required
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+          }}
+        />
       ) : (
         <div
           className={css({
@@ -128,16 +129,12 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
           </div>
         </div>
       )}
-      <details open={adding}>
-        <summary
-          className={css({ cursor: 'pointer', textStyle: 'menuPlace', paddingBlock: '8px' })}
-        >
-          {adding ? 'Model details' : 'Edit settings'}
-        </summary>
-        <div className={css({ marginBottom: '12px' })}>
-          <label className={pageStyles.setting}>
+      <Disclosure open={adding} label={adding ? 'Model details' : 'Edit settings'}>
+        <div className={css({ display: 'grid', gap: '3', marginBottom: '12px' })}>
+          <label className={pageStyles.field}>
             Provider
             <select
+              className={pageStyles.select}
               onChange={(event) => {
                 setProvider(event.target.value);
                 setReferences('');
@@ -151,20 +148,20 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               ))}
             </select>
           </label>
-          <label className={pageStyles.setting}>
-            Model
-            <input
-              autoComplete="off"
-              onChange={(event) => {
-                setModel(event.target.value);
-              }}
-              value={model}
-            />
-          </label>
+          <TextField
+            label="Model"
+            placeholder="Model ID"
+            autoComplete="off"
+            onChange={(event) => {
+              setModel(event.target.value);
+            }}
+            value={model}
+          />
           {unlisted ? (
-            <label className={pageStyles.setting}>
+            <label className={pageStyles.field}>
               Picture inputs
               <select
+                className={pageStyles.select}
                 value={references}
                 onChange={(event) => {
                   setReferences(event.target.value);
@@ -222,7 +219,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
             </button>
           ) : null}
         </div>
-      </details>
+      </Disclosure>
       {duplicate ? <p role="alert">Choose a different profile name.</p> : null}
       {!duplicate && isRefused ? (
         <p role="alert">Enter a model identifier and a profile name.</p>

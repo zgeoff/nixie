@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -41,9 +41,7 @@ export function SessionPage(props: SessionPageProps): ReactNode {
   return (
     <main className={pageStyles.page}>
       <p role="status">The session is forgotten.</p>
-      <Link className={pageStyles.link} to="/coding">
-        Coding
-      </Link>
+      <BackLink to="/coding" label="Coding" />
     </main>
   );
 }
@@ -63,9 +61,7 @@ function ReadSession(props: ReadSessionProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <Link className={pageStyles.link} to="/coding">
-        Coding
-      </Link>
+      <BackLink to="/coding" label="Coding" />
       {session.isPending ? <p className={pageStyles.muted}>Loading the session…</p> : null}
       {isGone ? <p role="alert">No session has this ID. It may be forgotten.</p> : null}
       {session.isError && !isGone ? (

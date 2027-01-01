@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import type { ListTicks } from './collect-list-ticks.ts';
 
 export interface TickedListProps {
@@ -52,14 +53,15 @@ export function TickedList(props: TickedListProps): ReactNode {
   return (
     <>
       {props.isFolded ? (
-        <details>
-          <summary>
-            {off.size === 0
+        <Disclosure
+          label={
+            off.size === 0
               ? `${String(lines.length)} items`
-              : `${String(keptCount)} of ${String(lines.length)} items ticked`}
-          </summary>
+              : `${String(keptCount)} of ${String(lines.length)} items ticked`
+          }
+        >
           {ticked}
-        </details>
+        </Disclosure>
       ) : (
         ticked
       )}

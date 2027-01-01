@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -120,10 +121,9 @@ function VersionView(props: VersionViewProps): ReactNode {
       ) : (
         <FileChanges after={skill.contents} before={before} label="Changed words" />
       )}
-      <details>
-        <summary>All its files</summary>
+      <Disclosure label="All its files">
         <SkillFilesList files={skill.contents} label="All its files" />
-      </details>
+      </Disclosure>
     </div>
   );
 }

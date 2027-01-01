@@ -9,6 +9,7 @@ import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatPrice } from './format-price.ts';
@@ -61,40 +62,37 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
           alignItems: 'end',
         })}
       >
-        <label className={pageStyles.field}>
-          Model{' '}
-          <input
-            autoComplete="off"
-            onChange={(event) => {
-              setModel(event.target.value);
-            }}
-            value={model}
-          />
-        </label>
-        <label className={pageStyles.field}>
-          Dollars for a second of a recording{' '}
-          <input
-            autoComplete="off"
-            inputMode="decimal"
-            onChange={(event) => {
-              setSecond(event.target.value);
-              setRefused(false);
-            }}
-            value={second}
-          />
-        </label>
-        <label className={pageStyles.field}>
-          Dollars for a question{' '}
-          <input
-            autoComplete="off"
-            inputMode="decimal"
-            onChange={(event) => {
-              setQuestion(event.target.value);
-              setRefused(false);
-            }}
-            value={question}
-          />
-        </label>
+        <TextField
+          label="Model"
+          placeholder="Model ID"
+          autoComplete="off"
+          onChange={(event) => {
+            setModel(event.target.value);
+          }}
+          value={model}
+        />
+        <TextField
+          label="Dollars for a second of a recording"
+          placeholder="0.009"
+          autoComplete="off"
+          inputMode="decimal"
+          onChange={(event) => {
+            setSecond(event.target.value);
+            setRefused(false);
+          }}
+          value={second}
+        />
+        <TextField
+          label="Dollars for a question"
+          placeholder="0.01"
+          autoComplete="off"
+          inputMode="decimal"
+          onChange={(event) => {
+            setQuestion(event.target.value);
+            setRefused(false);
+          }}
+          value={question}
+        />
       </div>
       <p className={pageStyles.muted}>
         nixie works out what each question costs from these prices, and the Spending page shows it.

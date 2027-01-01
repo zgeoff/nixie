@@ -5,6 +5,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
@@ -33,33 +34,30 @@ export function ConnectForm(): ReactNode {
         reads the mail that arrives from now on.
       </p>
       <div className={pageStyles.stack}>
-        <div className={pageStyles.setting}>
-          <label htmlFor="mailbox-address">Address</label>
-          <input
-            autoCapitalize="none"
-            autoComplete="off"
-            id="mailbox-address"
-            onChange={(event) => {
-              setAddress(event.target.value);
-            }}
-            placeholder="nixie@example.org"
-            spellCheck={false}
-            type="email"
-            value={address}
-          />
-        </div>
-        <div className={pageStyles.setting}>
-          <label htmlFor="mailbox-token">API token</label>
-          <input
-            autoComplete="off"
-            id="mailbox-token"
-            onChange={(event) => {
-              connect.setSecret(event.target.value);
-            }}
-            type="password"
-            value={connect.secret}
-          />
-        </div>
+        <TextField
+          label="Address"
+          autoCapitalize="none"
+          autoComplete="off"
+          id="mailbox-address"
+          onChange={(event) => {
+            setAddress(event.target.value);
+          }}
+          placeholder="nixie@example.org"
+          spellCheck={false}
+          type="email"
+          value={address}
+        />
+        <TextField
+          label="API token"
+          placeholder="Paste the Fastmail API token"
+          autoComplete="off"
+          id="mailbox-token"
+          onChange={(event) => {
+            connect.setSecret(event.target.value);
+          }}
+          type="password"
+          value={connect.secret}
+        />
         <Pressable
           kind="sky"
           size="medium"

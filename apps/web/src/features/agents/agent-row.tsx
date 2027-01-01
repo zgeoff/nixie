@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -159,12 +160,7 @@ export function AgentRow(props: AgentRowProps): ReactNode {
         />
       )}
       {shown === null && settings !== null && agent.state === 'active' ? (
-        <details className={css({ flexBasis: 'full', minWidth: '0' })}>
-          <summary
-            className={css({ color: 'link', textStyle: 'more', _touch: { minHeight: '44px' } })}
-          >
-            Review access
-          </summary>
+        <Disclosure label="Review access" className={css({ flexBasis: 'full', minWidth: '0' })}>
           <dl
             className={css({
               display: 'grid',
@@ -185,7 +181,7 @@ export function AgentRow(props: AgentRowProps): ReactNode {
             <dt>Places</dt>
             <dd>{formatAccess(settings.places)}</dd>
           </dl>
-        </details>
+        </Disclosure>
       ) : null}
     </li>
   );
