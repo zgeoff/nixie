@@ -24,7 +24,6 @@ export type {
   OwnedEventMigrations,
   PayloadRead,
   Projection,
-  ProjectionVersions,
   StoppedProjection,
   SubjectRef,
   SubjectState,
