@@ -703,6 +703,40 @@ test('it shows the picture that you sent from another device, and opens it in fu
   expect(width).toBe(640);
 });
 
+test('it keeps mailbox filters and settings within reach on a phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/mailbox`);
+  await ctx.waitForText('No mail yet.');
+
+  const input = 'main input[type=search]';
+
+  await ctx.writeField(input, 'fern');
+  await ctx.clickButton('Sent');
+  await ctx.waitForText('No matches in sent mail.');
+
+  const filtered: unknown = await ctx.view.evaluate(`({
+    fits: document.documentElement.scrollWidth <= innerWidth,
+    words: document.querySelector('main input[type=search]').value,
+  })`);
+
+  await ctx.openPageLink('Mailbox settings');
+  await ctx.waitForSelector('form[aria-label="Connect a mailbox"]');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate('document.documentElement.scrollWidth <= innerWidth');
+
+  expect({ filtered, fits }).toStrictEqual({ filtered: { fits: true, words: 'fern' }, fits: true });
+});
+
 test('it takes your call once you save the key, writes the note that you ask for, and keeps the words', async () => {
   const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
 

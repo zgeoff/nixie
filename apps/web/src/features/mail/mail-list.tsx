@@ -1,9 +1,13 @@
 import type { OutputOf } from '@heynixie/contract';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -11,10 +15,12 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MailRow } from './mail-row.tsx';
 import type { MailBox } from './types.ts';
 
-export interface MailListProps {
-  readonly box: MailBox;
-}
+const BOXES = [
+  { value: 'received', label: 'Received' },
+  { value: 'sent', label: 'Sent' },
+] as const;
 
+const searchDelayMs = 300;
 const pageSize = 50;
 const firstPage: string | null = null;
 
@@ -24,36 +30,128 @@ const BOX_WORDS = {
 } as const;
 
 // The mail of one box, newest first.
-export function MailList(props: MailListProps): ReactNode {
+export function MailList(): ReactNode {
   const nixie = useNixieClient();
-  const words = BOX_WORDS[props.box];
+  const [box, setBox] = useState<MailBox>('received');
+  const words = BOX_WORDS[box];
+  const [search, setSearch] = useState('');
+  const [text, setText] = useState('');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [forgetting, setForgetting] = useState<string | null>(null);
+  const isUnread = box === 'received' && unreadOnly;
+
+  const filter = {
+    box,
+    limit: pageSize,
+    ...(text === '' ? {} : { text }),
+    ...(isUnread ? { isUnread: true as const } : {}),
+  };
+
+  const typed = search.trim();
+  const isTyping = typed !== text;
+
+  // Searching opens each message on the server, so wait until typing pauses.
+  useEffect(() => {
+    const delay = typed === '' ? 0 : searchDelayMs;
+
+    const timer = setTimeout(() => {
+      setText(typed);
+    }, delay);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [typed]);
+
   const [didForget, setDidForget] = useState(false);
 
   const listed = useInfiniteQuery({
-    queryKey: [...buildOperationKey('mail.list'), 'pages', props.box],
+    queryKey: [...buildOperationKey('mail.list'), 'pages', filter],
+    enabled: !isTyping,
     queryFn: (page) =>
       runRead(nixie, 'mail.list', {
-        box: props.box,
-        limit: pageSize,
+        ...filter,
         ...(page.pageParam === null ? {} : { before: page.pageParam }),
       }),
     initialPageParam: firstPage,
     getNextPageParam: (page: OutputOf<'mail.list'>) => page.next,
   });
 
-  const mails = (listed.data?.pages ?? []).flatMap((page) => page.mails);
+  const mails = isTyping ? [] : (listed.data?.pages ?? []).flatMap((page) => page.mails);
+  const isConfirming = mails.some((mail) => mail.mailID === forgetting);
+  const noMail = isUnread ? 'No unread mail.' : words.empty;
+  const noMatches = isUnread ? 'No matches in unread mail.' : `No matches in ${box} mail.`;
 
   return (
     <>
+      <fieldset
+        className={css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' })}
+        disabled={isConfirming}
+        aria-label="Filter mail"
+      >
+        <div className={pageStyles.rowHeader}>
+          <SegmentedControl
+            label="Which mail to show"
+            options={BOXES}
+            value={box}
+            onChange={setBox}
+          />
+          {box === 'received' ? (
+            <label
+              className={css({
+                display: 'flex',
+                gap: '2',
+                alignItems: 'center',
+                cursor: 'pointer',
+                minHeight: '44px',
+                textStyle: 'noteStrong',
+              })}
+            >
+              <TickBox label="Unread only" isTicked={unreadOnly} onTick={setUnreadOnly} />
+              Unread only
+            </label>
+          ) : null}
+        </div>
+        <SearchField label="Search subject and message" words={search} onSearch={setSearch} />
+      </fieldset>
       {didForget ? <AfterForgetLines /> : null}
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the mail…</p> : null}
-      {listed.isError ? (
+      {isTyping || listed.isPending ? (
+        <p role="status" className={pageStyles.muted}>
+          {typed === '' ? 'Loading the mail…' : 'Searching mail…'}
+        </p>
+      ) : null}
+      {!isTyping && listed.isSuccess && mails.length === 0 ? (
+        <p role="status" className={pageStyles.muted}>
+          {text === '' ? noMail : noMatches}
+        </p>
+      ) : null}
+      <ul aria-label={words.label} className={pageStyles.list}>
+        {mails.map((mail) => (
+          <MailRow
+            key={mail.mailID}
+            mail={mail}
+            isForgetting={mail.mailID === forgetting}
+            onForgetChange={setForgetting}
+            isDisabled={isConfirming}
+            onForgotten={() => {
+              setDidForget(true);
+            }}
+          />
+        ))}
+      </ul>
+      {!isTyping && listed.isError ? (
         <p role="alert">
-          The mail did not load. {describeRequestError(listed.error)}{' '}
+          {listed.isFetchNextPageError ? 'Older mail did not load.' : 'The mail did not load.'}{' '}
+          {describeRequestError(listed.error)}{' '}
           <button
             className={pageStyles.button}
+            disabled={listed.isFetching}
             onClick={() => {
-              void listed.refetch();
+              if (listed.isFetchNextPageError) {
+                void listed.fetchNextPage();
+              } else {
+                void listed.refetch();
+              }
             }}
             type="button"
           >
@@ -61,30 +159,16 @@ export function MailList(props: MailListProps): ReactNode {
           </button>
         </p>
       ) : null}
-      {listed.isSuccess && mails.length === 0 ? (
-        <p className={pageStyles.muted}>{words.empty}</p>
-      ) : null}
-      <ul aria-label={words.label} className={pageStyles.list}>
-        {mails.map((mail) => (
-          <MailRow
-            key={mail.mailID}
-            mail={mail}
-            onForgotten={() => {
-              setDidForget(true);
-            }}
-          />
-        ))}
-      </ul>
-      {listed.hasNextPage ? (
+      {!isTyping && listed.hasNextPage && !listed.isError ? (
         <button
           className={pageStyles.button}
-          disabled={listed.isFetchingNextPage}
+          disabled={listed.isFetching}
           onClick={() => {
             void listed.fetchNextPage();
           }}
           type="button"
         >
-          Show older mail
+          {listed.isFetchingNextPage ? 'Loading older mail…' : 'Show older mail'}
         </button>
       ) : null}
     </>

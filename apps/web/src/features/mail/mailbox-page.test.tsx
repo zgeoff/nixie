@@ -5,8 +5,9 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { waitFor, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { mailModule } from './mail-module.ts';
@@ -36,7 +37,7 @@ function setupTest() {
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
         .map((call) => [call.operation, call.input]),
-    renderPage: (path = '/mailbox') => {
+    renderPage: (path = '/mailbox', isLate = false) => {
       const root = createRootRoute();
 
       const router = createRouter({
@@ -44,10 +45,21 @@ function setupTest() {
         routeTree: root.addChildren([...(mailModule.routes?.(root) ?? [])]),
       });
 
-      return render(<RouterProvider router={router} />, {
-        nixie: stub.nixie,
-        modules: [mailModule],
-      });
+      return render(
+        <CatchUpContext
+          value={{
+            late: isLate ? ['mail.read-mailbox'] : [],
+            addWait: () => () => {},
+            isWaiting: isLate,
+          }}
+        >
+          <RouterProvider router={router} />
+        </CatchUpContext>,
+        {
+          nixie: stub.nixie,
+          modules: [mailModule],
+        },
+      );
     },
   };
 }
@@ -403,4 +415,233 @@ test('it keeps the address you typed when it can no longer read the mailbox', as
   await rendered.findByText('The mailbox did not load.', { exact: false });
 
   expect(rendered.queryByDisplayValue('pear@mail.example')).toBeInTheDocument();
+});
+
+test('it searches unread mail as you type and keeps the words when you switch to sent mail', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage();
+
+  await rendered.findByText('No mail yet.');
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Unread only' }));
+
+  const search = rendered.getByRole('searchbox', { name: 'Search subject and message' });
+
+  await ctx.user.type(search, '  pebble ');
+
+  await waitFor(() => {
+    expect(ctx.calls.at(-1)?.input).toStrictEqual({
+      box: 'received',
+      limit: 50,
+      isUnread: true,
+      text: 'pebble',
+    });
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sent' }));
+  await rendered.findByText('No matches in sent mail.');
+
+  expect(ctx.calls.at(-1)?.input).toStrictEqual({ box: 'sent', limit: 50, text: 'pebble' });
+  expect(rendered.queryByRole('checkbox')).toBeNull();
+});
+
+test('it retries the failed older page without replacing newer mail', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', {
+    mails: [buildMockListedMail({ mailID: 'mail-2', subject: 'Shoal' })],
+    next: 'mail-2',
+  });
+
+  const rendered = ctx.renderPage();
+
+  const older = await rendered.findByRole('button', { name: 'Show older mail' });
+
+  ctx.updateResult('mail.list', { kind: 'unreachable', operation: 'mail.list' });
+
+  await ctx.user.click(older);
+
+  const retry = await rendered.findByRole('button', { name: 'Load it again' });
+
+  ctx.updateValue('mail.list', {
+    mails: [buildMockListedMail({ subject: 'Harbour' })],
+    next: null,
+  });
+
+  await ctx.user.click(retry);
+  await rendered.findByText('Harbour');
+
+  expect(rendered.queryByText('Shoal')).toBeInTheDocument();
+  expect(ctx.calls.at(-1)?.input).toStrictEqual({ box: 'received', limit: 50, before: 'mail-2' });
+});
+
+test('it closes the disconnect question if another mailbox takes its place', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage('/mailbox-settings');
+
+  const disconnect = await rendered.findByRole('button', { name: 'Disconnect' });
+
+  await ctx.user.click(disconnect);
+
+  ctx.updateValue('mail.read-mailbox', {
+    ...ctx.mailbox,
+    mailboxID: 'mailbox-2',
+    address: 'reef@mail.example',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText("The assistant's mailbox is reef@mail.example.");
+
+  expect(rendered.queryByRole('group', { name: 'Disconnect the mailbox' })).toBeNull();
+});
+
+test('it keeps a forget question attached to its mail while you search and clear with Escape', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', {
+    mails: [buildMockListedMail({ subject: 'Sea glass' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByText('Unread');
+
+  const search = rendered.getByRole('searchbox', { name: 'Search subject and message' });
+
+  await ctx.user.type(search, 'sea');
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  expect(search).toBeDisabled();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Keep' }));
+  await ctx.user.click(search);
+  await ctx.user.keyboard('{Escape}');
+  await rendered.findByText('Sea glass');
+
+  expect(search).toHaveValue('');
+  expect(ctx.readChanges()).toStrictEqual([]);
+});
+
+test('it closes a disconnect question when it can no longer check the connected account', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage('/mailbox-settings');
+
+  const disconnect = await rendered.findByRole('button', { name: 'Disconnect' });
+
+  await ctx.user.click(disconnect);
+
+  ctx.updateResult('mail.read-mailbox', { kind: 'unreachable', operation: 'mail.read-mailbox' });
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByRole('button', { name: 'Load the mailbox again' });
+
+  expect(rendered.queryByRole('button', { name: 'Disconnect it' })).toBeNull();
+  expect(rendered.queryByRole('form')).toBeNull();
+});
+
+test('it protects a filled form during a failed refresh and its retry', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.read-mailbox', null);
+
+  const rendered = ctx.renderPage('/mailbox-settings');
+
+  const address = await rendered.findByLabelText('Address');
+
+  await ctx.user.type(address, 'dock@mail.example');
+  await ctx.user.type(rendered.getByLabelText('API token'), 'paper-harbour');
+
+  ctx.updateResult('mail.read-mailbox', { kind: 'unreachable', operation: 'mail.read-mailbox' });
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  const retry = await rendered.findByRole('button', { name: 'Load the mailbox again' });
+
+  const connect = rendered.getByRole('button', { name: 'Connect' });
+
+  expect(connect).toBeDisabled();
+
+  fireEvent.submit(rendered.getByRole('form'));
+
+  const reading = Promise.withResolvers<null>();
+
+  ctx.updateValueByInput('mail.read-mailbox', () => reading.promise);
+
+  await ctx.user.click(retry);
+  await ctx.user.click(address);
+  await ctx.user.keyboard('{Enter}');
+
+  expect(connect).toBeDisabled();
+
+  reading.resolve(null);
+
+  await waitFor(() => {
+    expect(connect).toBeEnabled();
+  });
+
+  expect(address).toHaveValue('dock@mail.example');
+  expect(ctx.readChanges()).toStrictEqual([]);
+});
+
+test('it keeps mailbox changes off during live catch-up', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage('/mailbox-settings', true);
+
+  const disconnect = await rendered.findByRole('button', { name: 'Disconnect' });
+
+  expect(disconnect).toBeDisabled();
+
+  ctx.updateValue('mail.read-mailbox', null);
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  const address = await rendered.findByLabelText('Address');
+
+  await ctx.user.type(address, 'reef@mail.example');
+  await ctx.user.type(rendered.getByLabelText('API token'), 'paper-harbour');
+
+  expect(rendered.getByRole('button', { name: 'Connect' })).toBeDisabled();
+});
+
+test.each([{ tokenFingerprint: '72c4' }, { connectedAtMs: 1_800_000_010_000 }])(
+  'it waits for the refresh and asks again after reconnecting with %j',
+  async (change) => {
+    const ctx = setupTest();
+    const rendered = ctx.renderPage('/mailbox-settings');
+
+    const disconnect = await rendered.findByRole('button', { name: 'Disconnect' });
+
+    await ctx.user.click(disconnect);
+
+    const confirm = rendered.getByRole('button', { name: 'Disconnect it' });
+    const reading = Promise.withResolvers<typeof ctx.mailbox>();
+
+    ctx.updateValueByInput('mail.read-mailbox', () => reading.promise);
+    globalThis.dispatchEvent(new Event('visibilitychange'));
+
+    await waitFor(() => {
+      expect(confirm).toBeDisabled();
+    });
+
+    reading.resolve({ ...ctx.mailbox, ...change });
+
+    await rendered.findByRole('button', { name: 'Disconnect' });
+
+    expect(ctx.readChanges()).toStrictEqual([]);
+  },
+);
+
+test('it tells you when queued mail expires before you disconnect', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage('/mailbox-settings');
+
+  const disconnect = await rendered.findByRole('button', { name: 'Disconnect' });
+
+  await ctx.user.click(disconnect);
+
+  expect(rendered.getByRole('group', { name: 'Disconnect the mailbox' })).toHaveTextContent(
+    '24 hours or if you connect a different address',
+  );
 });
