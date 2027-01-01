@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.219.0](https://github.com/zgeoff/nixie/compare/v0.218.2...v0.219.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* call any thread, and send its report back there ([#3147](https://github.com/zgeoff/nixie/issues/3147))
+
+### Features
+
+* call any thread, and send its report back there ([#3147](https://github.com/zgeoff/nixie/issues/3147)) ([8085eda](https://github.com/zgeoff/nixie/commit/8085eda1adc49f1f4c978f63cc4fbad64741b0f0))
+
 ## [0.218.2](https://github.com/zgeoff/nixie/compare/v0.218.1...v0.218.2) (2027-01-01)
 
 
