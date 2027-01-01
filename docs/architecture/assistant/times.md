@@ -77,5 +77,15 @@ each day's window.
 The wait follows the [rules of any trigger](threads.md#which-news-wakes-the-thread), so by default
 it wakes every agent in its thread. A message from the user in any thread breaks the silence.
 
-The heartbeat, which wakes an idle conversation, belongs to the main conversation. Every agent there
-gets one after its own last turn there has been over for the set time.
+## A heartbeat
+
+The user or an agent can give any thread a heartbeat, a number of minutes. Each agent in the thread
+then gets a turn of its own once its last turn there has been over for that long. An agent with no
+turn there yet gets none until it has had one. After a heartbeat turn fails, the agent gets no other
+until a further turn there ends.
+
+A heartbeat differs from a repeating trigger. It waits for quiet, so each turn in the thread starts
+the wait again, and it never interrupts a turn.
+
+The heartbeat's message says that the turn is the agent's own. The system prompt says nothing of
+heartbeats, so setting one keeps each agent's [transcript](conversation.md).

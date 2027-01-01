@@ -32,6 +32,15 @@ then **Change model**. With several agents, open the control by name, such as **
 Fern**. Pick a model and press **Use this model**. Read how nixie handles a
 [model change during a turn](../architecture/assistant/models.md#what-an-empty-choice-means).
 
+## Set a heartbeat
+
+A heartbeat gives each agent in a thread a turn of its own once it has been idle for a set time. In
+the thread, open **Options**. Under **Heartbeat**, enter the number of minutes and press **Save**.
+To turn it off, clear the field and press **Save**. You can also ask an agent to set it.
+
+An agent that has had no turn in the thread gets no heartbeat until it has had one. Each heartbeat
+is a model request, and you can see what it costs under **Spending**.
+
 ## Change how often agents wake each other
 
 In **Tinker**, open **Thread settings**. Under **Messages between agents**, enter how many times

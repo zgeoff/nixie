@@ -14,9 +14,9 @@ If you come from a release that sent backups to storage itself, first
 When `nixie start` refuses, look for the cause in its output:
 
 - For most wrong settings, read the `refused <reason>:` line.
-- For a few wrong settings, such as `NIXIE_WAKE_AFTER` without a model, read the end of the `usage:`
-  line. When that line names no cause, check that you set `NIXIE_DATA_PATH` and
-  `NIXIE_ROOT_KEY_PATH`.
+- For a few wrong settings, such as a `NIXIE_COMPACTION_HEADS_UP` that is not below
+  `NIXIE_COMPACTION_THRESHOLD`, read the end of the `usage:` line. When that line names no cause,
+  check that you set `NIXIE_DATA_PATH` and `NIXIE_ROOT_KEY_PATH`.
 - For any other refusal, read the `reason` and `detail` of the `nixie.start_refused` log line.
 
 ## Back up
