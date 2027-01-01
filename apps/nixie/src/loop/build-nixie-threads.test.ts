@@ -2606,6 +2606,27 @@ test('it opens no new transcript when a heartbeat is set', async () => {
   });
 });
 
+test('it gives every agent in a thread a heartbeat of its own', async () => {
+  const ctx = await setupTest([], { isClockStill: true });
+
+  ctx.scripted.push(...Array.from({ length: 5 }, () => ctx.silent));
+
+  const joined = await ctx.addGuest();
+
+  await ctx.send('Both of you, look at the loom.', joined.membershipVersion);
+
+  await waitForQuiet();
+
+  await ctx.setHeartbeat(ctx.threadID, 15);
+  await ctx.pass(15);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(4);
+  });
+
+  expect(ctx.scripted.requests.filter((request) => ctx.isGuest(request))).toHaveLength(2);
+});
+
 test('it stops giving a heartbeat to an agent that left the thread', async () => {
   const ctx = await setupTest([], { isClockStill: true });
 
