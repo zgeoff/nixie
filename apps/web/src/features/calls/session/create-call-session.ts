@@ -12,7 +12,7 @@ import { describeStartError } from './describe-start-error.ts';
 import { pickMicrophoneRefusal } from './pick-microphone-refusal.ts';
 
 // The thread to call, and the agent to ring there.
-export interface CallTarget {
+interface CallTarget {
   readonly threadID: string;
   readonly agentID: string;
 }
