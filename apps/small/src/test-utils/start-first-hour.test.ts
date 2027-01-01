@@ -166,6 +166,14 @@ test('it redirects a parcel once you approve, and books it only once though a ba
 
   await ctx.approve();
   await ctx.waitForText('The carrier takes it there.');
+
+  ctx.model.push({ text: 'You are welcome.' });
+
+  await ctx
+    .openClient()
+    .act('conversation.post', { text: 'Thank you.' }, { clientActionID: 'thanks' });
+
+  await ctx.waitForText('You are welcome.');
   await ctx.restoreBackup();
   await ctx.signIn('the kitchen tablet, again');
   await ctx.openClient().act('kernel.resume', {}, { clientActionID: 'resume' });
@@ -191,6 +199,8 @@ test('it redirects a parcel once you approve, and books it only once though a ba
       'Have parcel GD48213 taken to 3 Fern Street.',
       'I asked you about the parcel.',
       'The carrier takes it there.',
+      'Thank you.',
+      'You are welcome.',
       'Are you there?',
       'I am back.',
     ],
@@ -233,10 +243,13 @@ test("it comes back from a backup held, with a forgotten message still forgotten
   await ctx.signIn('the kitchen tablet, again');
 
   const held = await ctx.openClient().act('kernel.status', {});
+
+  invariant(held.kind === 'done', `the status read ended ${held.kind}`);
+
   const messages = await ctx.readMessages();
 
   expect({
-    held: held.kind === 'done' ? held.value.holds : held,
+    held: held.value.holds,
     said: messages.map((message) => (message.state === 'present' ? message.text : message.state)),
     isKeyHeard: ctx.isKeyHeard(),
     isKeyOnDisk: ctx.readIsKeyOnDisk(),
