@@ -224,6 +224,7 @@ test('it forgets an account but keeps deliveries and earlier activity, and tells
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);
 
+  await ctx.listAccounts();
   await ctx.act('google.turn-off', { accountID });
 
   const traces = await forgetAndReadTraces(ctx.getHost(), {
