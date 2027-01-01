@@ -12,7 +12,7 @@ The user locks a browser. It then shows only a cover, until the user opens it wi
 ## How a user reaches it
 
 - Once you add a passkey, open "Session controls" on any page and press "Lock now".
-- Open "Passkeys" in the main navigation to set the minutes.
+- In Tinker, open "Passkeys" to set the minutes under "Auto-lock this browser".
 
 ## How to drive it
 
@@ -25,7 +25,7 @@ bun verify browser click --role button --name 'Lock now'
 bun verify browser click --role button --name 'Open with your passkey'
 ```
 
-To make the browser lock by itself, save 1 in "Minutes without a touch" on `/passkeys`, then run
+To make the browser lock by itself, save 1 in "Minutes of inactivity" on `/passkeys`, then run
 `bun verify action advance-clock --minutes 2`.
 
 ## Gotchas

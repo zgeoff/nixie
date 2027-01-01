@@ -164,9 +164,9 @@ model input.
 
 - `browser goto` loads the page again, and the new page doesn't carry the call. Change pages with
   the links in the navigation while a call goes on.
-- To check the locked browser during a call, set "Minutes without a touch" to 1 on `/passkeys`.
-  Start a call and leave the page alone for over a minute. Keep the clock running at real speed
-  because moving it without `--off` drops the browser's connection.
+- To check the locked browser during a call, set "Minutes of inactivity" to 1 on `/passkeys`. Start
+  a call and leave the page alone for over a minute. Keep the clock running at real speed because
+  moving it without `--off` drops the browser's connection.
 - After a call, press "Close" to bring back "Call".
 - If `action speak` fails because no call is open, start a fresh test build before checking again.
   The failed command leaves its replies queued for the next call.
