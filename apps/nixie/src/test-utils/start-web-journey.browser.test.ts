@@ -595,6 +595,40 @@ test('it keeps the reply in the thread the agent opens when you ask', async () =
   }).toStrictEqual({ answerInSource: false, openingInDestination: true });
 });
 
+test('it fits coding search and the service form on a phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/coding`);
+
+  const search = 'main input[type=search]';
+
+  await ctx.waitForSelector(search);
+  await ctx.writeField(search, 'inventory');
+  await ctx.view.press('Escape');
+  await ctx.waitForPaint();
+
+  const list: unknown = await ctx.view.evaluate(`({
+    words: document.querySelector('main input[type=search]').value,
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  })`);
+
+  await ctx.openPageLink('Coding service');
+  await ctx.waitForSelector('form[aria-label="Connect the coding service"]');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate('document.documentElement.scrollWidth <= innerWidth');
+
+  expect({ list, fits }).toStrictEqual({ list: { words: '', fits: true }, fits: true });
+});
+
 test('it remembers what you tell it, and shows on the Memory page which words of yours it came from', async () => {
   const ctx = await setupTest({
     conversation: [
