@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { fireEvent, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -85,4 +85,37 @@ test('it opens an item that has a blank line in one of its phrases', () => {
   expect(rendered.getByLabelText('Phrases that bring it up, one on each line')).toHaveValue(
     'frost\n\nsnow',
   );
+});
+
+test('it discards changes to the words and labels without saving', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({});
+  const item = buildMockMemoryItem();
+  const rendered = render(<MemoryEditForm item={item} />, { nixie: stub.nixie });
+  const words = rendered.getByLabelText('What nixie remembers');
+  const topic = rendered.getByLabelText('Topic');
+
+  await user.type(words, ' Outdoors.');
+  await user.clear(topic);
+  await user.click(rendered.getByRole('button', { name: 'Discard changes' }));
+
+  expect({ words, topic, changes: stub.calls }).toStrictEqual({
+    words: expect.objectContaining({ value: item.text }),
+    topic: expect.objectContaining({ value: item.topic }),
+    changes: [],
+  });
+});
+
+test('it blocks submission of a blank correction even from the form', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({});
+  const rendered = render(<MemoryEditForm item={buildMockMemoryItem()} />, { nixie: stub.nixie });
+
+  await user.clear(rendered.getByLabelText('What nixie remembers'));
+
+  fireEvent.submit(rendered.getByRole('form', { name: 'Correct this item' }));
+
+  await user.tab();
+
+  expect(stub.calls).toStrictEqual([]);
 });

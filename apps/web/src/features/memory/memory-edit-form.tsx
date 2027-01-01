@@ -63,6 +63,7 @@ const oldStyles = css({
   '&[data-changed=true]': { gridTemplateRows: '1fr' },
   display: 'grid',
   gridTemplateRows: '0fr',
+  marginTop: '-4',
   _calm: { transitionDuration: '0ms' },
   transitionDuration: 'open',
   transitionProperty: 'grid-template-rows',
@@ -126,6 +127,9 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
     setDraft(buildCarriedDraft(draft, toMemoryDraft(item), toMemoryDraft(props.item)));
   }
 
+  const isBlocked =
+    isStale || edit === null || draft.text.trim() === '' || isCatchingUp || save.isPending;
+
   return (
     <form
       aria-label="Correct this item"
@@ -133,7 +137,7 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
-        if (edit !== null) {
+        if (!isBlocked && edit !== null) {
           // the form shows the words as they go out, without spaces at their ends
           setDraft(toMemoryDraft(applyMemoryEdit(item, edit, item.version)));
 
@@ -141,6 +145,16 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
         }
       }}
     >
+      <h3
+        className={css({
+          textStyle: 'panelTitle',
+          borderTopWidth: '1px',
+          borderColor: 'border.hairline',
+          paddingTop: '4',
+        })}
+      >
+        Correct this item
+      </h3>
       <label className={field}>
         What nixie remembers
         <textarea
@@ -163,22 +177,33 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
           <del className={oldWordsStyles}>{item.text === draft.text ? null : item.text}</del>
         </div>
       </div>
-      <TextField
-        label="In one line"
-        placeholder="When to sow basil"
-        onChange={(event) => {
-          setDraft({ ...draft, gist: cutText(event.target, MAX_GIST_LENGTH) });
-        }}
-        value={draft.gist}
-      />
-      <TextField
-        label="Topic"
-        placeholder="Garden/Herbs"
-        onChange={(event) => {
-          setDraft({ ...draft, topic: cutText(event.target, MAX_TOPIC_LENGTH) });
-        }}
-        value={draft.topic}
-      />
+      {draft.text.trim() === '' ? (
+        <p role="alert">Enter the words you want nixie to remember.</p>
+      ) : null}
+      <div
+        className={css({
+          display: 'grid',
+          gap: '3',
+          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,15rem),1fr))',
+        })}
+      >
+        <TextField
+          label="In one line"
+          placeholder="When to sow basil"
+          onChange={(event) => {
+            setDraft({ ...draft, gist: cutText(event.target, MAX_GIST_LENGTH) });
+          }}
+          value={draft.gist}
+        />
+        <TextField
+          label="Topic"
+          placeholder="Garden/Herbs"
+          onChange={(event) => {
+            setDraft({ ...draft, topic: cutText(event.target, MAX_TOPIC_LENGTH) });
+          }}
+          value={draft.topic}
+        />
+      </div>
       <label className={field}>
         Phrases that bring it up, one on each line
         <textarea
@@ -191,6 +216,7 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
         />
       </label>
       <TextField
+        hint={`Use your device’s time zone (${new Intl.DateTimeFormat().resolvedOptions().timeZone}).`}
         label="True until (leave it empty for no end)"
         onChange={(event) => {
           setDraft({ ...draft, until: event.target.value });
@@ -201,21 +227,26 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
       {isStale ? (
         <p role="status">
           This item changed since you began, so nixie won't save over it.{' '}
-          <button className={pageStyles.link} onClick={readAgain} type="button">
+          <button className={pageStyles.button} onClick={readAgain} type="button">
             Drop my words and show it
           </button>
         </p>
       ) : null}
-      <div>
-        <Pressable
-          label="Save"
-          kind="sky"
-          size="medium"
-          disabled={
-            isStale || edit === null || draft.text.trim() === '' || isCatchingUp || save.isPending
-          }
-          type="submit"
-        />
+      <div className={pageStyles.actions}>
+        <Pressable label="Save" kind="sky" size="medium" disabled={isBlocked} type="submit" />
+        {!isStale && edit !== null ? (
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Discard changes"
+            disabled={save.isPending}
+            onClick={() => {
+              setDraft(toMemoryDraft(item));
+
+              save.reset();
+            }}
+          />
+        ) : null}
       </div>
       <PressWait press={press} />
       {save.isError ? (

@@ -42,6 +42,10 @@ export function useMemoryPages(source: MemoryListSource, whose: string | undefin
 
   return {
     isPending: pages.isPending,
+    isMoreError: pages.isFetchNextPageError,
+    retry: () => {
+      void pages.refetch();
+    },
     error: pages.error,
     rows: (pages.data?.pages ?? []).flatMap((page) => page.rows),
     total: pages.data?.pages[0]?.total ?? null,

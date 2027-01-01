@@ -635,6 +635,33 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   const item = await ctx.waitForText('The sun is too strong after nine.');
 
   expect(item).toInclude('Waters before nine');
+
+  await ctx.clickButton('Close');
+  await ctx.waitForSelector('a[data-memory-item]:focus');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.writeField('main input[type=search]', 'morning');
+
+  await waitFor(async () => {
+    const query = await ctx.view.evaluate('new URL(location.href).searchParams.get("query")');
+
+    expect(query).toBe('morning');
+  });
+
+  await ctx.waitForSelector('section[aria-label="Search results"]');
+
+  const search: unknown = await ctx.view.evaluate(`(() => ({
+    focus: document.activeElement === document.querySelector('main input[type=search]'),
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  }))()`);
+
+  expect(search).toStrictEqual({ focus: true, fits: true });
 });
 
 test('it shows the picture that you sent from another device, and opens it in full size', async () => {

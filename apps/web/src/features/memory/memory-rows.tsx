@@ -15,6 +15,7 @@ import type { MemoryRow, MemorySearch } from './types.ts';
 
 export interface MemoryRowsProps {
   readonly label: string;
+  readonly onPicked?: () => void;
   readonly rows: readonly MemoryRow[];
 
   // what the page shows now, which stays as an item opens
@@ -25,6 +26,7 @@ export interface MemoryRowsProps {
 }
 
 const selection = css({
+  _empty: { display: 'none' },
   bottom: '2',
   position: 'sticky',
   zIndex: '2',
@@ -68,6 +70,7 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
                     const next = new Set(tickedIDs);
 
                     if (picked) {
+                      props.onPicked?.();
                       next.add(row.itemID);
                     } else {
                       next.delete(row.itemID);
@@ -80,7 +83,11 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
             {row.subject === null ? (
               <span>{row.title}</span>
             ) : (
-              <Link search={{ ...props.search, item: row.itemID }} to="/memory">
+              <Link
+                data-memory-item={row.itemID}
+                search={{ ...props.search, item: row.itemID }}
+                to="/memory"
+              >
                 {row.title}
               </Link>
             )}
@@ -93,6 +100,9 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
         <div className={selection}>
           <MemoryBulkActions
             key={[...tickedIDs].join(' ')}
+            onClear={() => {
+              setTickedIDs(new Set());
+            }}
             onDone={(change) => {
               setTickedIDs(new Set());
               setForgot(change === 'forget');

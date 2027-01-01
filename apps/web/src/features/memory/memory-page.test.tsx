@@ -11,6 +11,7 @@ import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-even
 import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { memoryModule } from './memory-module.tsx';
@@ -303,9 +304,17 @@ test('it says how many items went and how many are left when a forget of everyth
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert.textContent).toBe(
-    'The forget did not finish. 1 item forgotten, 3 left. A rule refuses this: no forgetting on a Sunday.',
-  );
+  expect({
+    text: alert.textContent,
+    disabled: rendered
+      .getByRole('button', { name: 'Forget everything for good' })
+      .hasAttribute('disabled'),
+    retry: rendered.getByRole('button', { name: 'Count again' }).textContent,
+  }).toStrictEqual({
+    text: 'The forget did not finish. 1 item forgotten, 3 left. A rule refuses this: no forgetting on a Sunday.',
+    disabled: true,
+    retry: 'Count again',
+  });
 });
 
 test('it says how far a forget of everything got while it goes on', async () => {
@@ -1547,4 +1556,327 @@ test('it keeps the selected owner when changing lists from the phone picker', as
   await user.selectOptions(picker, 'retired');
 
   expect(onSearch.mock.calls).toStrictEqual([[{ whose: 'system', view: 'retired' }]]);
+});
+
+test('it searches after a pause in typing and keeps whose memories you chose', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const onSearch = mock<(search: MemorySearch) => void>();
+
+  ctx.stub.updateValue('memory.list', { items: [], total: 0, after: null });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={onSearch} search={{ view: 'active', whose: 'system' }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const box = await rendered.findByRole('searchbox', { name: 'Words' });
+
+  await user.type(box, '  shells  ');
+
+  act(() => {
+    ctx.timer.advance(300);
+  });
+
+  expect(onSearch.mock.calls).toStrictEqual([[{ query: 'shells', whose: 'system' }]]);
+});
+
+test('it keeps selected rows when a later page fails', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.list', {
+    items: [{ kind: 'item', item: buildMockMemoryItem() }],
+    total: 2,
+    after: 'second',
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('checkbox');
+
+  await user.click(row);
+
+  ctx.stub.updateResult('memory.list', { kind: 'stopped', hasBegun: false });
+
+  await user.click(rendered.getByRole('button', { name: 'Show more' }));
+  await rendered.findByRole('alert');
+
+  expect(rendered.getByRole('checkbox')).toBeChecked();
+});
+
+test('it clears a selection without making changes', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.list', {
+    items: [{ kind: 'item', item: buildMockMemoryItem() }],
+    total: 1,
+    after: null,
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('checkbox');
+
+  await user.click(row);
+  await user.click(rendered.getByRole('button', { name: 'Clear selection' }));
+
+  expect({
+    selected: rendered.queryByRole('checkbox', { checked: true }),
+    writes: ctx.stub.calls.filter((call) => call.clientActionID !== undefined),
+  }).toStrictEqual({ selected: null, writes: [] });
+});
+
+test('it keeps topics within reach when many memories are new', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.list', {
+    items: Array.from({ length: 12 }, (_, index) => ({
+      kind: 'item' as const,
+      item: buildMockMemoryItem({
+        itemID: `item-${index}`,
+        shortID: `m-${index}`,
+        gist: `Shelf ${index}`,
+      }),
+    })),
+    total: 12,
+    after: null,
+  });
+
+  ctx.stub.updateValue('memory.recall', { kind: 'topics', topics: [], total: 0, after: null });
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: ctx.nixie,
+  });
+
+  const list = await rendered.findByRole('list', { name: 'New this week' });
+
+  const before = within(list).getAllByRole('listitem').length;
+
+  await user.click(rendered.getByRole('button', { name: 'Show more' }));
+
+  expect({ before, after: within(list).getAllByRole('listitem').length }).toStrictEqual({
+    before: 9,
+    after: 12,
+  });
+});
+
+test('it lets you cancel forgetting everything with Escape before any change', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.list', { items: [], total: 2, after: null });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'active', whose: 'system' }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const open = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(open);
+  await rendered.findByText(/^Forget everything in memory/u);
+  await user.keyboard('{Escape}');
+
+  expect({
+    confirm: rendered.queryByRole('button', { name: 'Forget everything for good' }),
+    writes: ctx.stub.calls.filter((call) => call.clientActionID !== undefined),
+  }).toStrictEqual({ confirm: null, writes: [] });
+});
+
+test('it returns focus to the matching row after closing a linked memory', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem()],
+    missing: [],
+    after: null,
+  });
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: memoryModule,
+    path: '/memory?query=fern&item=item-1',
+  });
+
+  const close = await rendered.findByRole('button', { name: 'Close' });
+  const row = await rendered.findByRole('link', { name: 'fern watering' });
+
+  await user.click(close);
+
+  await waitFor(() => {
+    expect(row).toHaveFocus();
+  });
+});
+
+test('it scopes a linked item to the chosen agent and explains a miss', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [],
+    missing: ['item-1'],
+    after: null,
+  });
+
+  ctx.stub.updateValue('memory.list', { items: [], total: 0, after: null });
+
+  const rendered = renderWithRouter(
+    <MemoryPage
+      onSearch={() => {}}
+      search={{ whose: 'agent-4', item: 'item-1', view: 'active' }}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    input: ctx.stub.calls.find((call) => call.operation === 'memory.recall')?.input,
+    reason: alert.textContent,
+    edit: rendered.queryByRole('form', { name: 'Correct this item' }),
+  }).toStrictEqual({
+    input: {
+      whose: { agentID: 'agent-4' },
+      itemIDs: ['item-1'],
+      includeHistory: true,
+      includeRetired: true,
+    },
+    reason:
+      'This item isn’t available in this selection. Check Whose or open it from another list.',
+    edit: null,
+  });
+});
+
+test('it keeps a picked row in view when a newer item arrives above it', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const items = Array.from({ length: 9 }, (_, index) => ({
+    kind: 'item' as const,
+    item: buildMockMemoryItem({ itemID: `item-${index}`, shortID: `m-${index}` }),
+  }));
+
+  ctx.stub.updateValue('memory.list', { items, total: 9, after: null });
+  ctx.stub.updateValue('memory.recall', { kind: 'topics', topics: [], total: 0, after: null });
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: ctx.nixie,
+  });
+
+  const tick = await rendered.findByRole('checkbox', { name: 'Pick m-8' });
+
+  await user.click(tick);
+
+  focusManager.setFocused(false);
+
+  onTestFinished(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  ctx.stub.updateValue('memory.list', {
+    items: [
+      { kind: 'item', item: buildMockMemoryItem({ itemID: 'arrived', shortID: 'm-new' }) },
+      ...items,
+    ],
+    total: 10,
+    after: null,
+  });
+
+  act(() => {
+    focusManager.setFocused(true);
+  });
+
+  await rendered.findByRole('checkbox', { name: 'Pick m-new' });
+
+  expect(rendered.getByRole('checkbox', { name: 'Pick m-8' })).toBeChecked();
+});
+
+test('it holds a move for review after the selected memory changes without dropping the destination', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.list', {
+    items: [{ kind: 'item', item: buildMockMemoryItem() }],
+    total: 1,
+    after: null,
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const tick = await rendered.findByRole('checkbox');
+
+  await user.click(tick);
+  await user.click(rendered.getByRole('button', { name: 'Move' }));
+  await user.type(rendered.getByLabelText('New topic'), 'Pond');
+
+  focusManager.setFocused(false);
+
+  onTestFinished(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  ctx.stub.updateValue('memory.list', {
+    items: [
+      {
+        kind: 'item',
+        item: buildMockMemoryItem({ version: 3, gist: 'New words', topic: 'Plants' }),
+      },
+    ],
+    total: 1,
+    after: null,
+  });
+
+  act(() => {
+    focusManager.setFocused(true);
+  });
+
+  await rendered.findByRole('link', { name: 'New words' });
+
+  expect({
+    blocked: rendered.getByRole('button', { name: 'Move them' }).hasAttribute('disabled'),
+    topic: rendered.getByLabelText('New topic'),
+  }).toStrictEqual({ blocked: true, topic: expect.objectContaining({ value: 'Pond' }) });
+});
+
+test('it holds the final forget button while a saved count refreshes', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.list', { items: [], total: 2, after: null });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'active' }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const open = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(open);
+  await rendered.findByText(/^Forget everything in memory/u);
+  await user.click(rendered.getByRole('button', { name: 'Keep it' }));
+
+  const gate = ctx.stub.hold('memory.list');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget everything' }));
+
+  const confirm = rendered.getByRole('button', { name: 'Forget everything for good' });
+  const disabled = confirm.hasAttribute('disabled');
+
+  gate.resolve();
+
+  expect(disabled).toBe(true);
 });

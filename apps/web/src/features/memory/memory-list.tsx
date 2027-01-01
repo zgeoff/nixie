@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -15,8 +16,14 @@ export interface MemoryListProps {
   readonly empty: string;
 }
 
+const overviewLimit = 9;
+
 export function MemoryList(props: MemoryListProps): ReactNode {
   const pages = useMemoryPages(props.source, props.search.whose);
+  const [isExpanded, setExpanded] = useState(false);
+  const isNew = props.source.kind === 'state' && props.source.state === 'new';
+  const isShort = isNew && !isExpanded && pages.rows.length > overviewLimit;
+  const rows = isShort ? pages.rows.slice(0, overviewLimit) : pages.rows;
 
   return (
     <section aria-label={props.title} className={pageStyles.stack}>
@@ -24,7 +31,7 @@ export function MemoryList(props: MemoryListProps): ReactNode {
         <h2 className={pageStyles.subheading}>{props.title}</h2>
         {pages.total === null || pages.total === 0 ? null : (
           <span className={pageStyles.muted}>
-            {pages.rows.length} of {pages.total}
+            {rows.length} of {pages.total}
           </span>
         )}
       </div>
@@ -35,21 +42,40 @@ export function MemoryList(props: MemoryListProps): ReactNode {
       )}
       {pages.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {pages.error === null ? null : (
-        <p role="alert">The list did not load. {describeRequestError(pages.error)}</p>
+        <div className={pageStyles.actions}>
+          <p role="alert">
+            {pages.isMoreError ? 'The next page did not load.' : 'The list did not load.'}{' '}
+            {describeRequestError(pages.error)}
+          </p>
+          {pages.isMoreError ? null : (
+            <button type="button" className={pageStyles.button} onClick={pages.retry}>
+              Try again
+            </button>
+          )}
+        </div>
       )}
-      {pages.isPending || pages.error !== null ? null : (
+      {pages.isPending || (pages.error !== null && !pages.isMoreError) ? null : (
         <MemoryRows
+          onPicked={() => {
+            setExpanded(true);
+          }}
           empty={props.empty}
           label={props.title}
-          rows={pages.rows}
+          rows={rows}
           search={props.search}
         />
       )}
-      {pages.hasMore ? (
+      {(isShort || pages.hasMore) && (pages.isMoreError || pages.error === null) ? (
         <button
           className={pageStyles.button}
           disabled={pages.isLoadingMore}
-          onClick={pages.loadMore}
+          onClick={() => {
+            setExpanded(true);
+
+            if (!isShort) {
+              pages.loadMore();
+            }
+          }}
           type="button"
         >
           {pages.isLoadingMore ? 'Loading…' : 'Show more'}

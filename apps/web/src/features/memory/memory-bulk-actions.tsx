@@ -34,6 +34,7 @@ export interface MemoryBulkActionsProps {
   // the ticked rows that the list still shows
   readonly rows: readonly MemoryRow[];
   readonly onDone: (change: BulkChange) => void;
+  readonly onClear: () => void;
 }
 
 interface PickedRows {
@@ -148,6 +149,26 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
     onSettled: refresh,
   });
 
+  if (props.rows.length === 0 && !change.isPending && ended === null && opened === null) {
+    return null;
+  }
+
+  const current = new Map(props.rows.map((row) => [row.itemID, row]));
+
+  const missing = rows.some((row) => !current.has(row.itemID));
+
+  const changed =
+    opened?.change === 'move' &&
+    rows.some((row) => {
+      const visible = current.get(row.itemID);
+
+      return (
+        visible?.held?.version !== row.held?.version ||
+        visible?.held?.state !== row.held?.state ||
+        visible?.subject !== row.subject
+      );
+    });
+
   const changes: readonly BulkChange[] = [
     'move',
     ...(active.length === 0 ? [] : (['retire'] as const)),
@@ -158,7 +179,9 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
   ];
 
   return (
-    <SelectionBar title={`${formatCount(rows.length)} picked`}>
+    <SelectionBar
+      title={rows.length === 0 ? 'Selection changed' : `${formatCount(rows.length)} picked`}
+    >
       <div aria-label="Change the picked items" className={pageStyles.stack} role="group">
         {opened === null && rows.length > 0 ? (
           <div className={pageStyles.actions}>
@@ -190,9 +213,35 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
             {opened.change === 'move' ? (
               <MemoryTargetFields onChange={setTarget} target={target} />
             ) : null}
+            {missing && !change.isPending ? (
+              <p role="alert">An item left the list. Cancel and check the selection again.</p>
+            ) : null}
+            {changed && !missing && !change.isPending ? (
+              <>
+                <p role="alert">
+                  A picked item changed. Review the items above before moving them.
+                </p>
+                <button
+                  type="button"
+                  disabled={isCatchingUp}
+                  onClick={() => {
+                    setOpened({ change: 'move', picked: collectPicked(props.rows) });
+                  }}
+                >
+                  Use current versions
+                </button>
+              </>
+            ) : null}
             {tooMany === null ? null : <span role="alert">{tooMany}</span>}
             <button
-              disabled={isCatchingUp || change.isPending || isTargetMissing || tooMany !== null}
+              disabled={
+                isCatchingUp ||
+                missing ||
+                changed ||
+                change.isPending ||
+                isTargetMissing ||
+                tooMany !== null
+              }
               onClick={() => {
                 change.mutate(opened.change);
               }}
@@ -211,6 +260,16 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
             </button>
           </div>
         )}
+        {opened === null ? (
+          <button
+            className={pageStyles.button}
+            disabled={change.isPending}
+            onClick={props.onClear}
+            type="button"
+          >
+            Clear selection
+          </button>
+        ) : null}
         {[move, retire, restore, mark, forget].map((press) => (
           <PressWait key={press.name} press={press} />
         ))}
