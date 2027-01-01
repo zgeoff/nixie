@@ -1140,6 +1140,34 @@ test('it keeps all six areas within reach on a phone and finds a setting without
   });
 });
 
+test('it returns focus to Images when you dismiss a missing picture opened by its address', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/images?all=true&image=missing`);
+  await page.waitForSelector('dialog[open] button[aria-label="Close"]:focus');
+  await page.view.press('Escape');
+  await page.waitForSelector('main h1:focus');
+
+  const result: unknown = await page.view.evaluate(`({
+    fits: document.documentElement.scrollWidth <= innerWidth,
+    all: new URL(location.href).searchParams.get('all'),
+    image: new URL(location.href).searchParams.get('image'),
+  })`);
+
+  expect(result).toStrictEqual({ fits: true, all: 'true', image: null });
+});
+
 test('it opens the thread list over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);

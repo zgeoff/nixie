@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildImageQuery } from './build-image-query.ts';
@@ -35,15 +36,29 @@ function EditSourceLink(props: EditSourceLinkProps): ReactNode {
   const known = source?.kind === 'forgotten' ? 'Forgotten' : 'another image';
 
   return (
-    <p>
-      Edited from{' '}
+    <div className={pageStyles.actions}>
+      <span className={pageStyles.muted}>Edited from</span>
       <Link
-        className={pageStyles.link}
+        className={pageStyles.sectionLink}
         search={{ ...props.search, image: props.imageID }}
         to="/images"
       >
         {source?.kind === 'kept' ? nameImage(source.image) : known}
       </Link>
-    </p>
+      {read.isError ? (
+        <>
+          <span role="alert">The original’s name did not load.</span>
+          <Pressable
+            label="Retry original"
+            kind="plain"
+            size="small"
+            disabled={read.isFetching}
+            onClick={() => {
+              void read.refetch();
+            }}
+          />
+        </>
+      ) : null}
+    </div>
   );
 }
