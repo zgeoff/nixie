@@ -126,5 +126,5 @@ out of the sites but leaves the account there. Saved pages from failed attempts 
 
 1. Press "Edit" beside the account.
 2. Press "Forget". Read what stays.
-3. Press "Forget for good". For a locked entry, confirm with a passkey. The row says "Forgotten
-   entry".
+3. Press "Forget for good". For a locked entry, confirm with a passkey. nixie replaces the label
+   with "Forgotten entry". Clear the search if the old label no longer matches.
