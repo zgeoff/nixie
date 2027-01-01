@@ -578,6 +578,22 @@ test('it starts a call of the thread with its only agent', async () => {
   });
 });
 
+test('it starts a call with no price set', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ settings: { dollarsPerMinute: null } }));
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findByRole('button', { name: 'Call' });
+
+  await ctx.user.click(start);
+
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.start')).toHaveLength(1);
+  });
+});
+
 test('it asks who to call by name when several agents are in the thread', async () => {
   const ctx = setupTest();
 
