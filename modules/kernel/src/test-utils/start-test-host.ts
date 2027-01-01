@@ -51,8 +51,8 @@ import { listAllReach } from './list-all-reach.ts';
 import { makeLimitedCapability } from './make-limited-capability.ts';
 import type { LimitedCapability } from './make-limited-capability.ts';
 import { makeRunWorker } from './make-run-worker.ts';
-import { manualClock } from './manual-clock.ts';
 import type { ManualClock } from './manual-clock.ts';
+import { openManualClock } from './open-manual-clock.ts';
 import { openTestKeyRing } from './open-test-key-ring.ts';
 import { readOpenedLog } from './read-opened-log.ts';
 import type { OpenedEvent } from './read-opened-log.ts';
@@ -203,8 +203,12 @@ export async function startTestHost<
 ): Promise<TestHost<OperationsOf<Features, Services>>> {
   const stops: (() => Promise<void>)[] = [];
 
+  const cleanup = new DisposableStack();
+
+  const clock = cleanup.use(openManualClock(options.startMs ?? 0)).clock;
+
   // Registered before the store's own close, so the host stops its workers before the store closes.
-  onTestFinished(makeStopHosts(stops));
+  onTestFinished(makeStopHosts(stops, cleanup));
 
   const storeOptions =
     options.onCommitHookError === undefined ? {} : { onCommitHookError: options.onCommitHookError };
@@ -222,7 +226,7 @@ export async function startTestHost<
   return trackStart(stops, () =>
     startOnStore(options, 'create', {
       store,
-      clock: manualClock(options.startMs ?? 0),
+      clock,
       ids: options.ids ?? createTestIDs(),
       notices: [],
       stops,
@@ -233,19 +237,26 @@ export async function startTestHost<
 
 // Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
 // cleanup empties the list, and is made out here, where it can reach nothing else of its test.
-function makeStopHosts(stops: (() => Promise<void>)[]): () => Promise<void> {
+function makeStopHosts(
+  stops: (() => Promise<void>)[],
+  cleanup: DisposableStack,
+): () => Promise<void> {
   return async () => {
     const errors: unknown[] = [];
 
-    for (const stop of stops) {
-      const result = await toSettledResult(stop());
+    try {
+      for (const stop of stops) {
+        const result = await toSettledResult(stop());
 
-      if (result.status === 'rejected') {
-        errors.push(result.reason);
+        if (result.status === 'rejected') {
+          errors.push(result.reason);
+        }
       }
-    }
+    } finally {
+      stops.length = 0;
 
-    stops.length = 0;
+      cleanup.dispose();
+    }
 
     if (errors.length > 0) {
       throw new AggregateError(errors, 'test host cleanup failed');

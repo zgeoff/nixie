@@ -1,5 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { manualClock } from './manual-clock.ts';
+import { openManualClock } from './open-manual-clock.ts';
+import { waitForQuiet } from './wait-for-quiet.ts';
 
 test('#advance wakes a sleeper whose time has come and leaves a later one asleep', async () => {
   const clock = manualClock(1000);
@@ -37,6 +40,42 @@ test('#sleep resolves early on abort', async () => {
   abort.abort();
 
   await expect(sleeping).resolves.toBeUndefined();
+});
+
+test('it discards pending and later waits without waking them when the clock is disposed', async () => {
+  using opened = openManualClock(0);
+
+  const caller = new AbortController();
+
+  const removeListener = spyOn(caller.signal, 'removeEventListener');
+  const woken: string[] = [];
+
+  registerTestCleanup(() => removeListener.mockRestore());
+
+  void (async () => {
+    await opened.clock.sleep(60_000, caller.signal);
+
+    woken.push('pending');
+  })();
+
+  opened[Symbol.dispose]();
+  opened[Symbol.dispose]();
+
+  void (async () => {
+    await opened.clock.sleep(60_000, caller.signal);
+
+    woken.push('later');
+  })();
+
+  caller.abort();
+
+  await waitForQuiet();
+
+  expect({
+    nowMs: opened.clock.now(),
+    removed: removeListener.mock.calls.map(([type]) => type),
+    woken,
+  }).toStrictEqual({ nowMs: 0, removed: ['abort'], woken: [] });
 });
 
 test('#advance refuses a negative duration', () => {
