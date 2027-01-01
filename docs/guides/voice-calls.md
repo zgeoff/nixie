@@ -22,8 +22,13 @@ hold the whole text.
    [xAI's prices](https://docs.x.ai/developers/pricing).
 7. Press "Save".
 
-   Without a price, the "Spending" page shows the cost of a call as unknown. When you change the
-   model, fill in the price again.
+   Check the voice, model and price under "Next call". If you leave the price blank, you'll see an
+   unknown cost in "Spending". When you change models, enter the new price even if both models cost
+   the same.
+
+To replace the key, open "Key and privacy" under "Grok Voice". Paste the new key and press "Replace
+the key". To stop using the service, press "Disconnect" and then "Disconnect it". You'll end any
+call in progress. Revoke the key at xAI too.
 
 ## Make a call
 

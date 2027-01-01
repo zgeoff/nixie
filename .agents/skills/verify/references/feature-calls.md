@@ -9,9 +9,11 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- setup: `/call-settings` takes the key of the speech service, then the price of a minute, the voice
-  and the other settings. No call starts before the key is saved. With no price, a call starts and
-  its cost is unknown. Another model clears the price.
+- setup: open `/call-settings`. Before saving a key, check what the speech service receives. After
+  saving it, check the voice and model under "Next call". Change the model and check that "Dollars a
+  minute" clears. Type a price and tick "Do not disturb". Check that you still see the price you
+  typed. Press "Save" and check the price under "Next call". Open "Key and privacy", press
+  "Disconnect" and then "Keep". Check that the service stays connected.
 - call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
   "Mute", "Hang up" and "Show the words". With several agents in the thread, "Call" asks who. With
   no speech key, or while a call runs for another thread, it starts nothing and opens a note that
@@ -161,6 +163,10 @@ described in the notifications map. Then turn on "Do not disturb" and check the 
 model input.
 
 ## Gotchas
+
+- Save a key before you start a call. You can leave the price blank. You can still call, but you'll
+  see an unknown cost in "Spending". After you change models, enter the new price even if both
+  models cost the same.
 
 - `browser goto` loads the page again, and the new page doesn't carry the call. Change pages with
   the links in the navigation while a call goes on.
