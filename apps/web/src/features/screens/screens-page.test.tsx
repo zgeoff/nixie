@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubPage } from '../../system/test-utils/build-stub-page.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { ScreensPage } from './screens-page.tsx';
 import {
@@ -36,9 +38,14 @@ function setupTest() {
         },
       });
 
-      const rendered = renderWithRouter(<ScreensPage />, { nixie: stub.nixie });
+      const timer = buildStubTimer();
+      const page = buildStubPage();
 
-      return { stub, rendered };
+      const rendered = renderWithRouter(<ScreensPage />, {
+        nixie: { ...stub.nixie, now: timer.now, startTimer: timer.startTimer, page: page.view },
+      });
+
+      return { stub, rendered, timer, page };
     },
   };
 }
@@ -378,4 +385,283 @@ test('it says what goes and what stays, then forgets a retired widget with exact
   expect(asked).toBe(
     'This erases every revision of Tides and its files for good. These instances go with it: Tides at the pier. What its pages sent and past messages stay. Restoring an older backup can bring it back. Delete older backups to prevent that.Forget it for goodKeep it',
   );
+});
+
+test('it distinguishes a disconnected display from one that is off or signed out', async () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    [
+      buildMockListedScreen({ isOnline: false, offlineSince: 1234 }),
+      buildMockListedScreen({ screenID: 'desk', name: 'Desk', isOn: false }),
+      buildMockListedScreen({
+        screenID: 'den',
+        name: 'Den',
+        isSignedIn: false,
+        sessionID: null,
+        isOnline: false,
+      }),
+    ],
+    [],
+  );
+
+  const remove = await shown.rendered.findByRole('button', { name: 'Remove Desk' });
+
+  expect({
+    offline: shown.rendered.getByText('Offline since', { exact: false }).querySelector('time')
+      ?.dateTime,
+    off: remove.closest('li')?.textContent,
+    ended: shown.rendered.getByText('Signed out').closest('li')?.textContent,
+  }).toStrictEqual({
+    offline: '1970-01-01T00:00:01.234Z',
+    off: expect.stringContaining('Screen off'),
+    ended: expect.stringContaining('Den'),
+  });
+});
+
+test('it lists the current widget and size without counting a saved placement', async () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    [
+      buildMockListedScreen({
+        showing: { kind: 'layout' },
+        size: { width: 900, height: 500, pixelRatio: 2 },
+      }),
+    ],
+    [
+      buildMockListedWidget({
+        instances: [
+          {
+            instanceID: 'pier',
+            name: 'At the pier',
+            inputs: {},
+            isRetired: false,
+            placements: [{ screenID: 'scn_hall', region: 'west', layout: null }],
+          },
+          {
+            instanceID: 'bay',
+            name: 'In the bay',
+            inputs: {},
+            isRetired: false,
+            placements: [{ screenID: 'scn_hall', region: 'east', layout: 'Evening' }],
+          },
+        ],
+      }),
+    ],
+  );
+
+  await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  const list = shown.rendered.getByRole('list', { name: 'Screens' });
+
+  expect(list).toHaveTextContent('900 × 500');
+  expect(list).toHaveTextContent('At the pier (west)');
+  expect(list).not.toHaveTextContent('In the bay');
+});
+
+test('it finds a widget by its instance name', async () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    [],
+    [
+      buildMockListedWidget(),
+      buildMockListedWidget({ widgetID: 'stars', name: 'Stars', instances: [] }),
+    ],
+  );
+
+  const search = await shown.rendered.findByRole('searchbox', { name: 'Search widgets' });
+
+  await ctx.user.type(search, 'PIER');
+
+  expect(shown.rendered.getByRole('list', { name: 'Widgets' })).toHaveTextContent('Tides');
+  expect(shown.rendered.queryByRole('button', { name: 'Stars' })).toBeNull();
+});
+
+test('it retries a failed widget list', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([], []);
+
+  shown.stub.updateResult('screens.list-widgets', { kind: 'invalid', issues: [] });
+
+  const retry = await shown.rendered.findByRole('button', { name: 'Retry widgets' });
+
+  shown.stub.updateValue('screens.list-widgets', [buildMockListedWidget()]);
+
+  await ctx.user.click(retry);
+
+  const widget = await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  expect(widget).toBeInTheDocument();
+});
+
+test('it returns focus to the same screen when you cancel removal with Escape', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([buildMockListedScreen()], []);
+
+  const remove = await shown.rendered.findByRole('button', { name: 'Remove Hall tablet' });
+
+  await ctx.user.click(remove);
+  await ctx.user.keyboard('{Escape}');
+
+  expect(shown.rendered.getByRole('button', { name: 'Remove Hall tablet' })).toHaveFocus();
+});
+
+test('it lets you load the saved layouts again before removing a screen', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([buildMockListedScreen()], []);
+
+  shown.stub.updateResult('screens.list-layouts', { kind: 'invalid', issues: [] });
+
+  const remove = await shown.rendered.findByRole('button', { name: 'Remove Hall tablet' });
+
+  await ctx.user.click(remove);
+
+  const retry = await shown.rendered.findByRole('button', { name: 'Retry layouts' });
+
+  const confirm = shown.rendered.getByRole('button', { name: 'Remove it' });
+  const wasDisabled = confirm.hasAttribute('disabled');
+
+  shown.stub.updateValue('screens.list-layouts', [
+    { layoutID: 'night', name: 'Night sky', savedAt: 10 },
+  ]);
+
+  await ctx.user.click(retry);
+  await shown.rendered.findByText(/Night sky/u);
+
+  expect(wasDisabled).toBeTrue();
+  expect(confirm).toBeEnabled();
+});
+
+test('it hides stale layouts and blocks removal while checking them again', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([buildMockListedScreen()], []);
+
+  const remove = await shown.rendered.findByRole('button', { name: 'Remove Hall tablet' });
+
+  await ctx.user.click(remove);
+  await shown.rendered.findByText(/Morning/u);
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Keep it' }));
+
+  const gate = shown.stub.hold('screens.list-layouts');
+
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Remove Hall tablet' }));
+
+  const pending = {
+    disabled: shown.rendered.getByRole('button', { name: 'Remove it' }).hasAttribute('disabled'),
+    stale: shown.rendered.queryByText(/Morning/u)?.textContent,
+    checking: shown.rendered.queryByText('Checking saved layouts…')?.textContent,
+  };
+
+  gate.resolve();
+
+  await shown.rendered.findByText(/Morning/u);
+
+  expect(pending).toStrictEqual({
+    disabled: true,
+    stale: undefined,
+    checking: 'Checking saved layouts…',
+  });
+});
+
+test('it avoids naming a covered widget when two placements share a region', async () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    [buildMockListedScreen({ showing: { kind: 'layout' } })],
+    [
+      buildMockListedWidget({
+        instances: [
+          {
+            instanceID: 'pier',
+            name: 'At the pier',
+            inputs: {},
+            isRetired: false,
+            placements: [{ screenID: 'scn_hall', region: 'west', layout: null }],
+          },
+          {
+            instanceID: 'bay',
+            name: 'In the bay',
+            inputs: {},
+            isRetired: false,
+            placements: [{ screenID: 'scn_hall', region: 'west', layout: null }],
+          },
+        ],
+      }),
+    ],
+  );
+
+  await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  const list = shown.rendered.getByRole('list', { name: 'Screens' });
+
+  expect(list).toHaveTextContent('Layout');
+  expect(list).not.toHaveTextContent(/At the pier|In the bay/u);
+});
+
+test('it refreshes a resized display on request', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([buildMockListedScreen()], []);
+
+  await shown.rendered.findByText('Blank');
+
+  shown.stub.updateValue('screens.list', [
+    buildMockListedScreen({ size: { width: 960, height: 600, pixelRatio: 1 } }),
+  ]);
+
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Refresh screens' }));
+
+  const size = await shown.rendered.findByText(/960 × 600/u);
+
+  expect(size).toBeInTheDocument();
+});
+
+test('it refreshes an expired show once without polling', async () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    [buildMockListedScreen({ showing: { kind: 'show', until: 60_000, fileID: null } })],
+    [],
+  );
+
+  await shown.rendered.findByText('Text');
+
+  shown.stub.updateValue('screens.list', [buildMockListedScreen({ showing: { kind: 'idle' } })]);
+
+  act(() => {
+    shown.timer.advance(60_000);
+  });
+
+  await shown.rendered.findByText('Idle');
+
+  expect(shown.timer.countPending()).toBe(0);
+});
+
+test('it defers a hidden display refresh until the page returns', async () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    [buildMockListedScreen({ showing: { kind: 'show', until: 60_000, fileID: null } })],
+    [],
+  );
+
+  await shown.rendered.findByText('Text');
+
+  shown.stub.updateValue('screens.list', [buildMockListedScreen({ showing: { kind: 'idle' } })]);
+  shown.page.hide();
+
+  act(() => {
+    shown.timer.advance(60_000);
+  });
+
+  const reads = shown.stub.calls.filter((call) => call.operation === 'screens.list').length;
+
+  act(() => {
+    shown.page.show();
+  });
+
+  await shown.rendered.findByText('Idle');
+
+  expect(reads).toBe(1);
 });

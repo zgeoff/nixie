@@ -1049,6 +1049,49 @@ test('it scrolls a show that is longer than a phone to its last line, below the 
   });
 });
 
+test('it opens the current display from Screens and reveals its controls from a keyboard on a phone', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.navigate(`${served.url}/screens`);
+  await page.waitForText('Your displays');
+  await page.view.click('main a[href="/my-screen"]');
+  await page.waitForText('Nothing on this screen yet');
+  await page.view.navigate(`${served.url}/screens`);
+  await page.waitForText('Full window');
+  await page.view.click('main a[href="/screen"]');
+  await page.waitForSelector('main[aria-label=Screen]');
+  await page.view.press('Tab');
+  await page.waitForSelector('button:focus');
+  await page.waitForPaint();
+
+  const controls = await page.view.evaluate(`(() => {
+    const buttons = [...document.querySelectorAll('button')].filter(button => button.checkVisibility({ visibilityProperty: true }));
+    return {
+      focused: document.activeElement.textContent,
+      fits: buttons.every(button => {
+        const box = button.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+      }),
+    };
+  })()`);
+
+  expect(controls).toStrictEqual({ focused: 'Close', fits: true });
+
+  await page.view.press('Enter');
+  await page.waitForSelector('textarea');
+});
+
 test('it leaves full screen for the conversation when you close the screen', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);

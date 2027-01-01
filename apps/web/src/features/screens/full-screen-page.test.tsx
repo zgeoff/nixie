@@ -45,6 +45,11 @@ function setupTest() {
 
       return {
         rendered,
+        disconnect: () => {
+          act(() => {
+            socket.drop(1006);
+          });
+        },
         open: (message: ScreenMessage) => {
           act(() => {
             socket.accept({ screenID: 'scn_hall' });
@@ -140,4 +145,31 @@ test('it says that the screen is still signed in when the sign-out failed', asyn
       'This screen is still signed in.',
     );
   });
+});
+
+test('it reveals the controls to a keyboard without offering a wall a way into the app', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show();
+
+  shown.open({ kind: 'scene', scene: buildMockScene() });
+
+  await ctx.user.tab();
+
+  expect(shown.rendered.getByRole('button', { name: 'Switch off screen' })).toHaveFocus();
+  expect(shown.rendered.queryByRole('button', { name: 'Close' })).toBeNull();
+});
+
+test('it warns that the wall is showing the last scene when disconnected', () => {
+  const ctx = setupTest();
+  const shown = ctx.show();
+
+  shown.open({
+    kind: 'scene',
+    scene: buildMockScene({ idle: [{ kind: 'markdown', text: '# Low tide' }] }),
+  });
+
+  shown.disconnect();
+
+  expect(shown.rendered.getByRole('status')).toHaveTextContent('Connecting to nixie…');
+  expect(shown.rendered.getByRole('heading')).toHaveTextContent('Low tide');
 });

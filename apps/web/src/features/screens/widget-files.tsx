@@ -28,15 +28,39 @@ export function WidgetFiles(props: WidgetFilesProps): ReactNode {
   }
 
   if (read.isError) {
-    return <p role="alert">The files did not load. {describeRequestError(read.error)}</p>;
+    return (
+      <p role="alert">
+        The files did not load. {describeRequestError(read.error)}{' '}
+        <button
+          className={pageStyles.button}
+          type="button"
+          onClick={() => {
+            void read.refetch();
+          }}
+        >
+          Retry files
+        </button>
+      </p>
+    );
   }
 
   const files = read.data.kind === 'files' ? read.data.files : [];
 
+  if (files.length === 0) {
+    return <p className={pageStyles.muted}>No files in this revision.</p>;
+  }
+
   return (
     <ul aria-label="Files" className={pageStyles.list}>
       {files.map((file) => (
-        <li key={file.path}>
+        <li
+          key={file.path}
+          className={css({
+            borderTopWidth: '1px',
+            borderColor: 'border.hairline',
+            paddingBlock: '2',
+          })}
+        >
           {isText(file.mediaType) ? (
             <WidgetFile path={file.path} revision={props.revision} widgetID={props.widgetID} />
           ) : (
@@ -68,7 +92,27 @@ function WidgetFile(props: WidgetFileProps): ReactNode {
     <>
       <button
         aria-expanded={isOpen}
-        className={pageStyles.button}
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '3',
+          width: 'full',
+          minHeight: '44px',
+          textAlign: 'start',
+          textStyle: 'menuPlace',
+          _hover: { textDecoration: 'underline' },
+          _before: {
+            content: '""',
+            width: '8px',
+            height: '8px',
+            flexShrink: '0',
+            borderRightWidth: '2px',
+            borderBottomWidth: '2px',
+            borderColor: 'currentColor',
+            transform: 'rotate(-45deg)',
+          },
+          '&[aria-expanded=true]::before': { transform: 'rotate(45deg)' },
+        })}
         onClick={() => {
           setOpen(!isOpen);
         }}
@@ -84,14 +128,14 @@ function WidgetFile(props: WidgetFileProps): ReactNode {
 }
 
 const code = css({
-  borderColor: 'borderStrong',
-  borderWidth: '1px',
+  backgroundColor: 'bg.slip',
+  borderRadius: 'block',
   fontFamily: 'mono',
   fontSize: 'sm',
   maxHeight: '20rem',
   overflow: 'auto',
   overflowWrap: 'anywhere',
-  padding: '2',
+  padding: '3',
   whiteSpace: 'pre-wrap',
 });
 
@@ -111,14 +155,27 @@ function WidgetText(props: WidgetFileProps): ReactNode {
   }
 
   if (read.isError) {
-    return <p role="alert">The text did not load. {describeRequestError(read.error)}</p>;
+    return (
+      <p role="alert">
+        The text did not load. {describeRequestError(read.error)}{' '}
+        <button
+          className={pageStyles.button}
+          type="button"
+          onClick={() => {
+            void read.refetch();
+          }}
+        >
+          Retry text
+        </button>
+      </p>
+    );
   }
 
   const file = read.data.kind === 'file' ? read.data : null;
 
   return (
     <pre aria-label={`Text of ${props.path}`} className={code}>
-      {file?.text ?? file?.copiedText ?? 'This file is no text.'}
+      {file?.text ?? file?.copiedText ?? 'This file has no readable text.'}
     </pre>
   );
 }
