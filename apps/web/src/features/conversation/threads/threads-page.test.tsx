@@ -155,6 +155,7 @@ test('it keeps the main conversation first as you load older threads', async () 
   const recent = {
     threadID: 'dunes',
     subject: 'Sand dunes',
+    heartbeatMinutes: null,
     membershipVersion: 1,
     messageID: null,
     participants: [],
@@ -197,6 +198,7 @@ test('it shows pins from beyond the first page and lets you search across all th
   const earlier = {
     threadID: 'pond',
     subject: 'Lily pond',
+    heartbeatMinutes: null,
     membershipVersion: 1,
     participants: [],
   };
@@ -264,7 +266,13 @@ test('it reads only the next group of older pins when you ask to see more', asyn
     const threadID = String(pickField(input, 'threadID'));
 
     return {
-      thread: { threadID, subject: `Building ${threadID}`, membershipVersion: 1, participants: [] },
+      thread: {
+        threadID,
+        subject: `Building ${threadID}`,
+        heartbeatMinutes: null,
+        membershipVersion: 1,
+        participants: [],
+      },
       messages: [],
       next: null,
     };
@@ -331,6 +339,7 @@ test('it omits the main conversation in both lists when home belongs to another 
   const home = {
     threadID: 'conversation',
     subject: 'Conversation',
+    heartbeatMinutes: null,
     membershipVersion: 1,
     messageID: null,
     participants: [],
@@ -368,6 +377,7 @@ test('it describes each same-named thread using its participants and model', asy
   const items = ['elm', 'spruce'].map((threadID) => ({
     threadID,
     subject: 'Path survey',
+    heartbeatMinutes: null,
     membershipVersion: 1,
     messageID: null,
     participants: [

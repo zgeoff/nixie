@@ -312,6 +312,7 @@ test('it keeps the home conversation in reach while you search and pages past re
   const latest = {
     threadID: 'sails',
     subject: 'Canvas sails',
+    heartbeatMinutes: null,
     participants: [],
     membershipVersion: 1,
     messageID: null,
