@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { FileKind } from './types.ts';
 
@@ -14,26 +14,21 @@ const filters: readonly { readonly kind: FileKind | undefined; readonly label: s
   { kind: 'other', label: 'Other files' },
 ];
 
-const pressed = css({
-  '& button[aria-pressed=true]': { fontWeight: 'semibold', borderColor: 'text' },
-});
-
 // Lists every file, the images alone, or the rest.
 export function FileFilter(props: FileFilterProps): ReactNode {
   return (
-    <div aria-label="Filter files" className={`${pageStyles.actions} ${pressed}`} role="group">
+    <div aria-label="Filter files" className={pageStyles.actions} role="group">
       {filters.map((filter) => (
-        <button
+        <Pressable
           aria-pressed={props.kind === filter.kind}
-          className={pageStyles.button}
           key={filter.label}
+          kind={props.kind === filter.kind ? 'sky' : 'plain'}
+          label={filter.label}
           onClick={() => {
             props.onKind(filter.kind);
           }}
-          type="button"
-        >
-          {filter.label}
-        </button>
+          size="small"
+        />
       ))}
     </div>
   );

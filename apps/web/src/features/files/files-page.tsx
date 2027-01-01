@@ -39,8 +39,8 @@ const page = css({
 
 const grid = css({
   display: 'grid',
-  gap: '3',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(min(14rem, 100%), 1fr))',
+  gap: '4',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(16rem, 100%), 1fr))',
   listStyleType: 'none',
 });
 

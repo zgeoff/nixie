@@ -120,6 +120,32 @@ test('it opens with what is new this week, and the topics', async () => {
   });
 });
 
+test('it shows how many active memories you have loaded for the selected owner', async () => {
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [{ kind: 'item', item: buildMockMemoryItem() }],
+      total: 84,
+      after: 'next-page',
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'active', whose: 'system' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const list = await rendered.findByRole('region', { name: 'All active memories' });
+
+  await within(list).findByRole('button', { name: 'Show more' });
+
+  expect({
+    progress: within(list).getByText('1 of 84').textContent,
+    requested: stub.calls
+      .filter((call) => call.operation === 'memory.list')
+      .map((call) => call.input),
+  }).toStrictEqual({ progress: '1 of 84', requested: [{ state: 'active', whose: 'system' }] });
+});
+
 test('it shows more new items than one page holds', async () => {
   const user = userEvent.setup();
 
@@ -1149,7 +1175,7 @@ test('it searches for the words you type, without the spaces around them', async
     nixie: buildStubNixie({}).nixie,
   });
 
-  const words = await rendered.findByRole('textbox', { name: 'Words' });
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await user.type(words, ' ferns {Enter}');
 
@@ -1169,7 +1195,7 @@ test('it goes back to the whole of memory when you empty the box and search', as
     { nixie: stub.nixie },
   );
 
-  const words = await rendered.findByRole('textbox', { name: 'Words' });
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await user.clear(words);
   await user.click(rendered.getByRole('button', { name: 'Search' }));

@@ -45,6 +45,31 @@ test('it starts with a single default agent and opens creation on demand', async
   expect(rendered.getByRole('form', { name: 'Add an agent' })).toBeInTheDocument();
 });
 
+test('it shows the model, tool choices and automatic memory setting before you edit', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      {
+        agentID: 'agent-sky',
+        name: 'Kite',
+        state: 'active',
+        isOriginal: false,
+        memory: false,
+        model: 'Breeze',
+        tools: ['calendar_list', 'calendar_read'],
+      },
+    ],
+    defaultAgentID: null,
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const row = await rendered.findByRole('listitem', { name: 'Kite' });
+
+  expect(row).toHaveTextContent('Breeze · 2 tools · Auto memory off');
+});
+
 test('it sends the requested persona, instructions, model, memory and tools when adding an agent', async () => {
   const ctx = setupTest();
 
@@ -662,4 +687,38 @@ test('it lists the models that the agent you edit can use, and goes back to the 
       listedFor: [{ agentID: 'agent-two' }],
     });
   });
+});
+
+test('it distinguishes usual access from empty lists when you review an agent', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      {
+        agentID: 'agent-reed',
+        name: 'Reed',
+        state: 'active',
+        isOriginal: false,
+        memory: false,
+        model: null,
+        tools: ['files_read'],
+        accounts: [],
+        skills: ['sketch'],
+      },
+    ],
+    defaultAgentID: null,
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const summary = await rendered.findByText('Review access');
+
+  await ctx.user.click(summary);
+
+  const details = rendered.getByRole('listitem', { name: 'Reed' });
+
+  expect(details).toHaveTextContent('Toolsfiles_read');
+  expect(details).toHaveTextContent('Connected accountsNone');
+  expect(details).toHaveTextContent('Skillssketch');
+  expect(details).toHaveTextContent('PlacesUsual access');
 });

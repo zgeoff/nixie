@@ -3,8 +3,14 @@ import { useState } from 'react';
 import { css } from '../../../styled-system/css';
 import type { Message, ThreadID } from '../types.ts';
 import { InspectionContext } from './inspection-context.ts';
+import { ReplyInspector } from './reply-inspector.tsx';
 import { RequestInputPane } from './request-input-pane.tsx';
-import type { InspectableTurn, InspectionSelection, ReadInspectedInput } from './types.ts';
+import type {
+  InspectableTurn,
+  InspectionSelection,
+  ReadInspectedInput,
+  ReplyDetails,
+} from './types.ts';
 
 interface RequestInspectionProps {
   readonly threadID: ThreadID;
@@ -14,6 +20,8 @@ interface RequestInspectionProps {
   readonly read: ReadInspectedInput;
   readonly children: ReactNode;
   readonly revision?: string | number;
+  readonly replies?: ReadonlyMap<string, ReplyDetails>;
+  readonly showsRecords?: boolean;
 }
 
 export function RequestInspection(props: RequestInspectionProps): ReactNode {
@@ -47,6 +55,16 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
   const [isOn, setOn] = useState(false);
   const [selection, setSelection] = useState<InspectionSelection | null>(null);
   const [selectionCount, setSelectionCount] = useState(0);
+  const replies = props.replies ?? new Map<string, ReplyDetails>();
+  const selectedReply = selection?.kind === 'reply' ? replies.get(selection.messageID) : undefined;
+
+  const foldedTurns = new Set<string>();
+
+  if (!isOn && props.showsRecords !== true) {
+    for (const reply of replies.values()) {
+      foldedTurns.add(reply.turn.turnID);
+    }
+  }
 
   const selectedTurn =
     selection?.kind === 'request'
@@ -66,11 +84,16 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
     <InspectionContext
       value={{
         isOn,
+        replies,
+        foldedTurns,
         toggle: () => {
           setSelection(null);
           setOn(!isOn);
         },
         selectedMessageID: selection?.kind === 'reply' ? selection.messageID : null,
+        closeReply: () => {
+          setSelection(null);
+        },
         selectReply: (messageID) => {
           select({ kind: 'reply', messageID });
         },
@@ -78,6 +101,22 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
     >
       <div className={split}>
         <div className={conversation}>{props.children}</div>
+        {!isOn && selectedReply !== undefined ? (
+          <ReplyInspector
+            reply={selectedReply}
+            replies={[...replies.values()]}
+            threadID={props.threadID}
+            messages={props.messages}
+            read={props.read}
+            revision={props.revision}
+            onClose={() => {
+              setSelection(null);
+            }}
+            onMove={(messageID) => {
+              select({ kind: 'reply', messageID });
+            }}
+          />
+        ) : null}
         {isOn ? (
           <aside aria-label="What the model was sent" className={pane}>
             <h2>What the model was sent</h2>

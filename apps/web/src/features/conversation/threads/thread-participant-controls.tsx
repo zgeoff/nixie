@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../../styled-system/css';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { AddThreadAgent } from './add-thread-agent.tsx';
@@ -17,7 +18,16 @@ interface ThreadParticipantControlsProps {
   readonly onRetryAgents: () => void;
 }
 
-const row = css({ alignItems: 'baseline', display: 'flex', flexWrap: 'wrap', gap: '2' });
+const row = css({
+  alignItems: 'baseline',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '2',
+  textStyle: 'menuPlace',
+  overflowWrap: 'anywhere',
+  '& details, & select': { maxWidth: 'full' },
+});
+
 const controls = css({ display: 'flex', flexDirection: 'column', gap: '2' });
 
 export function ThreadParticipantControls(props: ThreadParticipantControlsProps): ReactNode {
@@ -33,7 +43,15 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
   const isConfirming = target !== undefined && participants.length > 1;
 
   return (
-    <section aria-label="Participants">
+    <section
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: '3',
+        justifyItems: 'start',
+      })}
+      aria-label="Participants"
+    >
       <ul className={controls}>
         {participants.map((member) => {
           const agent = agents.get(member.agentID);
@@ -87,17 +105,17 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
         />
       ) : null}
       {isConfirming || adding ? null : (
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="sky"
+          size="small"
+          icon="add"
+          label="Add agent"
           disabled={props.agents === undefined}
           onClick={() => {
             setRemoving(null);
             setAdding(true);
           }}
-          type="button"
-        >
-          Add agent
-        </button>
+        />
       )}
       {isConfirming ? (
         <RemoveThreadAgent

@@ -24,6 +24,8 @@
       "@babel/core": "8.1.9",
       "@cfworker/json-schema": "4.1.9",
       "@earendil-works/pi-ai": "1.11.0",
+      "@fontsource/dm-sans": "5.3.1",
+      "@fontsource/gabarito": "5.3.1",
       "@huggingface/tokenizers": "0.2.0",
       "@impz/client": "9.0.0-rc.9",
       "@impz/testing": "9.0.0-rc.9",

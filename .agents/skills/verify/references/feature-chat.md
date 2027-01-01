@@ -10,11 +10,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 - turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
   assistant".
-- tool-calls: tools that follow each other share one closed line, which stands between the messages
-  where they ran. The line shows what each tool did, and the last line of a turn ends with the
-  turn's tokens and time. Open a line to see its tools, and open a tool to see its input and its
-  result. A text over 600 characters opens cut, with a button such as "Show all 4,812 characters".
-  The line stays after a reload.
+- tool-calls: while the agent works, open a line of tools in the conversation. After a reply, press
+  the blocks below it to see how the agent answered. Open a tool to read its input and result. For
+  text over 600 characters, press "Show all" with the character count. Reload and open the same
+  reply again.
 - memories: when a turn was shown memories, its line counts them. Open the line to see the list.
 - cut-in: when you send a message while the assistant writes, that answer ends. The words it had
   stay under a name that ends in "· unfinished", until you reload or leave the page. "This turn was
@@ -83,8 +82,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open `/` for the original conversation. For another thread, press "Threads" in the main navigation
-  and open it from the list. Type into "Message" and press "Send".
+- Press "Yap" for the original conversation. On a phone, press "Browse threads" to see the list.
+  Choose a recent thread or press "All threads". Type into "Message" and press "Send".
+- Pin a thread and reload in the same browser. Reopen it under "Pinned", then unpin it and find it
+  by subject.
 
 ## How to drive it
 

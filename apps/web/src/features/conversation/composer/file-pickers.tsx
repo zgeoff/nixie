@@ -33,6 +33,7 @@ interface FilePickerProps {
 
 const picker = css({
   borderColor: 'borderStrong',
+  borderRadius: 'full',
   borderWidth: '1px',
   cursor: 'pointer',
   alignContent: 'center',
@@ -41,6 +42,7 @@ const picker = css({
   paddingBlock: '1',
   paddingInline: '3',
   position: 'relative',
+  _hover: { backgroundColor: 'slip' },
   _focusWithin: { outlineWidth: '2px', outlineStyle: 'solid', outlineOffset: '2px' },
 });
 

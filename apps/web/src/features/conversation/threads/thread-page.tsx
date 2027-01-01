@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
@@ -7,7 +6,6 @@ import { buildOperationKey } from '../../../system/act/build-operation-query.ts'
 import { readAgain } from '../../../system/act/read-again.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
 import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { mergeMessages } from '../merge-messages.ts';
@@ -17,6 +15,7 @@ import { ThreadConversation } from '../thread-conversation.tsx';
 import type { ThreadID } from '../types.ts';
 import { useOutbox } from '../use-outbox.ts';
 import { ThreadParticipantControls } from './thread-participant-controls.tsx';
+import { ThreadsLink } from './threads-link.tsx';
 import { toThreadMessage } from './to-thread-message.ts';
 import type { Participant } from './types.ts';
 import { useThreadAgents } from './use-thread-agents.ts';
@@ -26,9 +25,9 @@ import { useThreadPreviews } from './use-thread-previews.ts';
 
 const heading = css({
   flex: '1',
-  fontWeight: 'bold',
+  textStyle: 'listTitle',
+  _phone: { textStyle: 'listTitlePhone' },
   lineClamp: '2',
-  lineHeight: 'tight',
   minWidth: '0',
   overflowWrap: 'anywhere',
 });
@@ -229,9 +228,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       }}
       header={
         <>
-          <Link className={pageStyles.link} to="/threads">
-            Threads
-          </Link>
+          <ThreadsLink />
           {thread === undefined ? null : <h1 className={heading}>{thread.subject}</h1>}
         </>
       }

@@ -562,6 +562,38 @@ test.each([
   await expect(rendered.findByRole('heading', { name: row.heading })).resolves.toBeInTheDocument();
 });
 
+test('it opens Tinker for a module without an area in a grouped build', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[
+        { name: 'garden', area: 'Stuff', nav: [{ label: 'Garden', to: '/garden' }] },
+        { name: 'shed', nav: [{ label: 'Shed', to: '/shed' }] },
+      ]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const tinker = await rendered.findByRole('link', { name: 'Tinker' });
+
+  await user.click(tinker);
+  await rendered.findByRole('searchbox', { name: 'Find a setting or service' });
+
+  expect(rendered.container.querySelector('main a[href="/shed"]')).toHaveTextContent('Shed');
+});
+
 test('it marks the entry of a page in the navigation, on a page below it too', async () => {
   const user = userEvent.setup();
 

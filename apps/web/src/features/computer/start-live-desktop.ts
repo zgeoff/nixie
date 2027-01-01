@@ -12,6 +12,7 @@ import type { LiveDesktop, ScreenViewer, StartViewer } from './types.ts';
 export interface LiveDesktopOptions {
   readonly target: HTMLElement;
   readonly startViewer: StartViewer;
+  readonly readOnly?: boolean;
   readonly onChange: (desktop: LiveDesktop) => void;
 
   // Somebody copied text on the desktop.
@@ -164,7 +165,7 @@ export function startLiveDesktop(
     const holder = news['holder'];
 
     if (holder === 'here' || holder === 'elsewhere' || holder === 'nobody') {
-      state.viewer?.setInput(holder === 'here');
+      state.viewer?.setInput(options.readOnly !== true && holder === 'here');
       show({ holder });
     }
   };
@@ -187,7 +188,11 @@ export function startLiveDesktop(
   open();
 
   return {
-    paste: (text) => state.viewer?.paste(text),
+    paste: (text) => {
+      if (options.readOnly !== true) {
+        state.viewer?.paste(text);
+      }
+    },
     stop: () => {
       state.stopTimer();
       state.connection?.close();

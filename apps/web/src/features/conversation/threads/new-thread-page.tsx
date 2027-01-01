@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { ThreadModelPicker } from '../../../system/modules/thread-model-picker.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
@@ -10,8 +11,20 @@ import { useUnsentMessages } from '../../../system/unsent/use-unsent-messages.ts
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { Composer } from '../composer/composer.tsx';
 import { buildThreadPath } from './build-thread-path.ts';
+import { ThreadsLink } from './threads-link.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
+
+const choices = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  gap: '4',
+  paddingBlock: '3',
+  '& > *': { minWidth: '0', flex: '1 1 16rem' },
+  '& label': { alignItems: 'stretch', flexDirection: 'column', fontFamily: 'name' },
+  '& select': { minWidth: '0', fontFamily: 'words', width: '100%' },
+});
 
 export function NewThreadPage(): ReactNode {
   const navigate = useNavigate();
@@ -51,29 +64,34 @@ export function NewThreadPage(): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <Link className={pageStyles.link} to="/threads">
-        Threads
-      </Link>
+      <ThreadsLink />
       <h1 className={pageStyles.heading}>New thread</h1>
-      <label className={pageStyles.check}>
-        Agent
-        <select
-          value={agentID}
-          onChange={(event) => {
-            setAgentID(event.currentTarget.value);
-            setModel('');
-          }}
-        >
-          <option value="">Default agent</option>
-          {agents
-            .filter((agent) => agent.state === 'active')
-            .map((agent) => (
-              <option value={agent.agentID} key={agent.agentID}>
-                {agent.name ?? (agent.isOriginal ? 'nixie' : agent.agentID)}
-              </option>
-            ))}
-        </select>
-      </label>
+      <div className={choices}>
+        <label className={pageStyles.check}>
+          Agent
+          <select
+            value={agentID}
+            onChange={(event) => {
+              setAgentID(event.currentTarget.value);
+              setModel('');
+            }}
+          >
+            <option value="">Default agent</option>
+            {agents
+              .filter((agent) => agent.state === 'active')
+              .map((agent) => (
+                <option value={agent.agentID} key={agent.agentID}>
+                  {agent.name ?? (agent.isOriginal ? 'nixie' : agent.agentID)}
+                </option>
+              ))}
+          </select>
+        </label>
+        <ThreadModelPicker
+          agentID={agentID === '' ? undefined : agentID}
+          model={model}
+          onChange={setModel}
+        />
+      </div>
       {listed.isError ? (
         <p role="alert">
           The agents did not load.{' '}
@@ -82,11 +100,6 @@ export function NewThreadPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      <ThreadModelPicker
-        agentID={agentID === '' ? undefined : agentID}
-        model={model}
-        onChange={setModel}
-      />
       {entries.length === 0 ? null : (
         <ol className={pageStyles.list}>
           {entries.map((entry) => (

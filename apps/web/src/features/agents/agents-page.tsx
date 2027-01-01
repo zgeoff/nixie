@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -18,7 +20,28 @@ export function AgentsPage(): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Agents</h1>
+      <div
+        className={css({
+          alignItems: 'center',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '3',
+          justifyContent: 'space-between',
+        })}
+      >
+        <h1 className={pageStyles.heading}>Agents</h1>
+        {agents !== undefined && !isAdding ? (
+          <Pressable
+            kind="sky"
+            size="large"
+            label="Add an agent"
+            onClick={() => {
+              setAdding(true);
+            }}
+            type="button"
+          />
+        ) : null}
+      </div>
       {listed.isPending ? <p role="status">Loading agents…</p> : null}
       {listed.isError ? (
         <p role="alert">
@@ -36,6 +59,15 @@ export function AgentsPage(): ReactNode {
       ) : null}
       {agents === undefined ? null : (
         <>
+          {isAdding ? (
+            <AddAgent
+              agents={agents}
+              availableTools={availableTools}
+              onClose={() => {
+                setAdding(false);
+              }}
+            />
+          ) : null}
           {agents.agents.length === 0 ? (
             <p>You have no agents yet.</p>
           ) : (
@@ -49,25 +81,6 @@ export function AgentsPage(): ReactNode {
                 />
               ))}
             </ul>
-          )}
-          {isAdding ? (
-            <AddAgent
-              agents={agents}
-              availableTools={availableTools}
-              onClose={() => {
-                setAdding(false);
-              }}
-            />
-          ) : (
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                setAdding(true);
-              }}
-              type="button"
-            >
-              Add an agent
-            </button>
           )}
         </>
       )}

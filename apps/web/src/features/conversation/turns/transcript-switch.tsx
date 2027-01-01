@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { css } from '../../../styled-system/css';
+import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 
 export interface TranscriptSwitchProps {
   readonly isOn: boolean;
@@ -8,7 +9,9 @@ export interface TranscriptSwitchProps {
 
 const label = css({
   alignItems: 'center',
-  color: 'textMuted',
+  color: 'text.muted',
+  textStyle: 'note',
+  minHeight: '44px',
   cursor: 'pointer',
   display: 'inline-flex',
   gap: '2',
@@ -17,13 +20,7 @@ const label = css({
 export function TranscriptSwitch(props: TranscriptSwitchProps): ReactNode {
   return (
     <label className={label}>
-      <input
-        checked={props.isOn}
-        onChange={(event) => {
-          props.onChange(event.target.checked);
-        }}
-        type="checkbox"
-      />
+      <TickBox label="Show transcript records" isTicked={props.isOn} onTick={props.onChange} />
       Show transcript records
     </label>
   );

@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
@@ -69,22 +70,20 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
   });
 
   return (
-    <div aria-label={confirmLabels[props.change]} className={pageStyles.confirmation} role="group">
+    <div className={pageStyles.stack} role="group" aria-label={confirmLabels[props.change]}>
       <span>
         {questions[props.change]} It applies to version {props.version}.
       </span>
-      <button
-        disabled={isCatchingUp || write.isPending}
-        onClick={() => {
+      <ConfirmButtons
+        confirmLabel={confirmLabels[props.change]}
+        cancelLabel="Keep it as it is"
+        onCancel={props.onClosed}
+        onConfirm={() => {
           write.mutate(props.change);
         }}
-        type="button"
-      >
-        {confirmLabels[props.change]}
-      </button>
-      <button disabled={write.isPending} onClick={props.onClosed} type="button">
-        Keep it as it is
-      </button>
+        disabled={isCatchingUp || write.isPending}
+        pending={write.isPending}
+      />
       {presses.map((press) => (
         <PressWait key={press.name} press={press} />
       ))}

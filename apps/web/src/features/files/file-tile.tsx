@@ -2,6 +2,8 @@ import type { OutputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
@@ -32,16 +34,25 @@ export interface FileTileProps {
 }
 
 const tile = css({
-  borderColor: 'border',
-  borderWidth: '1px',
+  backgroundColor: 'bg.card',
+  borderColor: 'border.card',
+  borderRadius: 'card',
+  borderWidth: 'picture',
+  boxShadow: 'inset 0 0 0 0.25px {colors.border.card}',
   display: 'flex',
   flexDirection: 'column',
-  gap: '1',
+  gap: '2',
   minWidth: '0',
-  padding: '2',
+  padding: '4',
+  '& > div:last-child': {
+    marginTop: 'auto',
+    paddingTop: '2',
+    alignItems: 'center',
+    columnGap: '5',
+  },
 });
 
-const nameLine = css({ fontWeight: 'semibold' });
+const nameLine = css({ textStyle: 'panelTitle' });
 
 // One file of the list. Its bytes load only once you open or download it.
 export function FileTile(props: FileTileProps): ReactNode {
@@ -94,16 +105,15 @@ export function FileTile(props: FileTileProps): ReactNode {
       ) : (
         <div className={pageStyles.actions}>
           <Download file={named} />
-          <button
-            className={pageStyles.button}
+          <TextAction
             disabled={isCatchingUp}
             onClick={() => {
               setForgetting(true);
             }}
-            type="button"
+            size="quiet"
           >
             Forget
-          </button>
+          </TextAction>
         </div>
       )}
     </li>
@@ -157,15 +167,15 @@ function Download(props: NamedFileProps): ReactNode {
 
   return (
     <>
-      <button
+      <Pressable
         aria-label={`Download ${props.file.name}`}
-        className={pageStyles.button}
         disabled={download.isPending}
+        icon="download"
+        kind="plain"
+        label="Download"
         onClick={download.start}
-        type="button"
-      >
-        Download
-      </button>
+        size="small"
+      />
       {download.failure === null ? null : (
         <FileFailure failure={download.failure} sentence="The download did not finish." />
       )}

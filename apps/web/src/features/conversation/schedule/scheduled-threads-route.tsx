@@ -10,6 +10,7 @@ import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { useNixieZone } from '../../../system/utils/use-nixie-zone.ts';
 import { buildThreadPath } from '../threads/build-thread-path.ts';
+import { ThreadsLink } from '../threads/threads-link.tsx';
 import { useThreadAgents } from '../threads/use-thread-agents.ts';
 import { ScheduledThreadsPage } from './scheduled-threads-page.tsx';
 import type { SchedulePageProps } from './types.ts';
@@ -29,11 +30,7 @@ export function ScheduledThreadsRoute(): ReactNode {
   return (
     <ScheduledThreadsPage<Repeat>
       {...(search.schedule === undefined ? {} : { focusScheduleID: search.schedule })}
-      backLink={
-        <Link className={pageStyles.link} to="/threads">
-          Threads
-        </Link>
-      }
+      backLink={<ThreadsLink />}
       formatAgent={(agentID) => names.get(agentID) ?? `Agent ${agentID}`}
       readPage={(cursor) => {
         const input = cursor === undefined ? {} : { cursor };

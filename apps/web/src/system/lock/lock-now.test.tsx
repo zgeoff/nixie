@@ -11,7 +11,7 @@ test('it locks at once when the lock ends nothing', async () => {
   const user = userEvent.setup();
   const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey()] });
   const lock = buildStubLock();
-  const rendered = render(<LockNow className="" />, { nixie: stub.nixie, lock: lock.lock });
+  const rendered = render(<LockNow />, { nixie: stub.nixie, lock: lock.lock });
 
   const lockNow = await rendered.findByRole('button', { name: 'Lock now' });
 
@@ -34,7 +34,7 @@ test('it asks first when the lock would end something, and locks once you say so
 
   const lock = buildStubLock();
 
-  const rendered = render(<LockNow className="" />, {
+  const rendered = render(<LockNow />, {
     nixie: stub.nixie,
     lock: lock.lock,
     modules: [
@@ -69,7 +69,7 @@ test('it locks nothing when you keep the browser open', async () => {
   const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey()] });
   const lock = buildStubLock();
 
-  const rendered = render(<LockNow className="" />, {
+  const rendered = render(<LockNow />, {
     nixie: stub.nixie,
     lock: lock.lock,
     modules: [{ name: 'calls', describeLock: () => Promise.resolve('Your call ends.') }],
@@ -95,7 +95,7 @@ test('it shows once nixie answers that you have a passkey, and not for one you r
     'devices.list-passkeys': [buildMockPasskey({ endedAtMs: 1_800_000_000_000 })],
   });
 
-  const rendered = render(<LockNow className="" />, { nixie: stub.nixie });
+  const rendered = render(<LockNow />, { nixie: stub.nixie });
 
   await waitFor(() => {
     expect(stub.calls).toHaveLength(1);
@@ -106,7 +106,7 @@ test('it shows once nixie answers that you have a passkey, and not for one you r
   stub.updateValue('devices.list-passkeys', [buildMockPasskey()]);
   rendered.unmount();
 
-  const again = render(<LockNow className="" />, { nixie: stub.nixie });
+  const again = render(<LockNow />, { nixie: stub.nixie });
 
   const button = await again.findByRole('button', { name: 'Lock now' });
 
@@ -116,7 +116,7 @@ test('it shows once nixie answers that you have a passkey, and not for one you r
 
 test('it stays hidden when the passkeys did not load', async () => {
   const stub = buildStubNixie({});
-  const rendered = render(<LockNow className="" />, { nixie: stub.nixie });
+  const rendered = render(<LockNow />, { nixie: stub.nixie });
 
   await waitFor(() => {
     expect(stub.calls).toHaveLength(1);

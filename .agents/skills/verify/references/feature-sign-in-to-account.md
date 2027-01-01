@@ -19,7 +19,7 @@ use the [locked-secrets map](feature-locked-secrets.md).
 
 ## How a user reaches it
 
-- "Vault" in the main menu, at `/vault`.
+- "Vault" in "Tinker", at `/vault`.
 - Ask in the conversation to sign in somewhere, or to change a password.
 
 ## How to drive it

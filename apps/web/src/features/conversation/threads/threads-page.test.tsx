@@ -27,7 +27,7 @@ test('it finds a subject and opens the public thread address', async () => {
   const rendered = renderWithRouter(<ThreadsPage />, { nixie: stub.nixie });
   const user = userEvent.setup();
 
-  const search = await rendered.findByRole('textbox', { name: 'Thread subject' });
+  const search = await rendered.findByRole('searchbox', { name: 'Thread subject' });
 
   await user.type(search, 'plants');
   await user.click(rendered.getByRole('button', { name: 'Find threads' }));

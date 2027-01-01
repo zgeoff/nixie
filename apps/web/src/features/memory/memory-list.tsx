@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -19,7 +20,14 @@ export function MemoryList(props: MemoryListProps): ReactNode {
 
   return (
     <section aria-label={props.title} className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>{props.title}</h2>
+      <div className={css({ alignItems: 'baseline', display: 'flex', flexWrap: 'wrap', gap: '3' })}>
+        <h2 className={pageStyles.subheading}>{props.title}</h2>
+        {pages.total === null || pages.total === 0 ? null : (
+          <span className={pageStyles.muted}>
+            {pages.rows.length} of {pages.total}
+          </span>
+        )}
+      </div>
       {pages.sinceMs === null ? null : (
         <p className={pageStyles.muted}>
           nixie counts what comes up since <ShownTime atMs={pages.sinceMs} />.

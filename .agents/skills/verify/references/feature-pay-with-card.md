@@ -35,7 +35,7 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 ## How a user reaches it
 
 - Ask in the conversation to buy something, or to say what was bought.
-- "Wallet" in the main menu, at `/wallet`. It links to the "Vault" page, where the cards are.
+- "Wallet" in "Tinker", at `/wallet`. It links to the "Vault" page, where the cards are.
 
 ## How to drive it
 

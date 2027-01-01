@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useIsSeen } from '../../system/utils/use-is-seen.ts';
@@ -32,14 +33,13 @@ export function OlderFiles(props: OlderFilesProps): ReactNode {
       {props.error === null ? null : (
         <p role="alert">The older files did not load. {describeRequestError(props.error)}</p>
       )}
-      <button
-        className={pageStyles.button}
+      <Pressable
         disabled={props.isReading}
+        kind="plain"
+        label="Show older files"
         onClick={onLoad}
-        type="button"
-      >
-        Show older files
-      </button>
+        size="medium"
+      />
     </div>
   );
 }

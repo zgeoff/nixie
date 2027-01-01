@@ -5,6 +5,8 @@ import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
+import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
+import { Reply } from '../../system/design/reply/reply.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -25,7 +27,36 @@ export interface MessageItemProps {
   readonly onForgotten: (messageID: string) => void;
 }
 
-const speaker = css({ display: 'block', fontWeight: 'semibold' });
+const speaker = css({
+  color: 'textMuted',
+  display: 'block',
+  fontFamily: 'name',
+  fontSize: 'sm',
+  fontWeight: 'semibold',
+  marginBottom: '1',
+});
+
+const reply = css({
+  textStyle: 'reply',
+  _phone: { textStyle: 'replyPhone' },
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+});
+
+const yours = css({
+  alignSelf: 'flex-end',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-end',
+  '@media (hover: hover) and (pointer: fine)': {
+    '& > button:last-child': { marginBottom: '-18px' },
+  },
+  marginInlineStart: 'auto',
+  maxWidth: '90%',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+});
+
 const muted = css({ color: 'textMuted' });
 const plainText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
@@ -48,8 +79,10 @@ export function MessageItem(props: MessageItemProps): ReactNode {
   }
 
   return (
-    <li id={toMessageAnchor(message.messageID)}>
-      <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
+    <li className={isYours ? yours : reply} id={toMessageAnchor(message.messageID)}>
+      <strong className={isYours ? css({ srOnly: true }) : speaker}>
+        {formatSpeaker(message, props.actors)}
+      </strong>{' '}
       {sourceThreadID === undefined ? null : (
         <MessageSource atMs={message.atMs} threadID={sourceThreadID} />
       )}
@@ -90,25 +123,51 @@ export function MessageItem(props: MessageItemProps): ReactNode {
           // Words that the model didn't write show as they came, so a code keeps its stars and a link
           // shows its address.
           const words =
-            isModels && !isCaption ? (
-              <ReplyText text={text} />
+            isYours && text !== '' ? (
+              <MessageBubble>{text}</MessageBubble>
             ) : (
               <span className={plainText}>{text}</span>
             );
 
+          const forget = (
+            <MessageForgetControl
+              messageID={present.messageID}
+              noun={isModels ? 'reply' : 'message'}
+              onForgotten={() => {
+                setForgotten(true);
+
+                props.onForgotten(present.messageID);
+              }}
+            />
+          );
+
           return (
             <>
-              {isCaption ? null : words}
-              {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
-              <MessageForgetControl
-                messageID={present.messageID}
-                noun={isModels ? 'reply' : 'message'}
-                onForgotten={() => {
-                  setForgotten(true);
-
-                  props.onForgotten(present.messageID);
-                }}
-              />
+              {isModels && !isCaption ? (
+                <Reply
+                  summary={
+                    <div
+                      className={css({
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '2',
+                      })}
+                    >
+                      <InspectReplyButton messageID={present.messageID} />
+                      {forget}
+                    </div>
+                  }
+                >
+                  <ReplyText text={text} />
+                </Reply>
+              ) : (
+                <>
+                  {isCaption ? null : words}
+                  {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
+                  {forget}
+                </>
+              )}
               {(present.files ?? []).length === 0 ? null : (
                 <div
                   className={css({

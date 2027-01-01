@@ -6,6 +6,7 @@ import { css } from '../../../styled-system/css';
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
@@ -148,21 +149,20 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
         </>
       )}
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="sky"
+          size="medium"
+          label={name === undefined || name === null ? 'Add agent' : `Add ${name}`}
           disabled={agent === undefined || add.isPending}
           type="submit"
-        >
-          {name === undefined || name === null ? 'Add agent' : `Add ${name}`}
-        </button>
-        <button
-          className={pageStyles.button}
+        />
+        <Pressable
+          kind="plain"
+          size="medium"
+          label="Cancel"
           disabled={add.isPending}
           onClick={props.onClose}
-          type="button"
-        >
-          Cancel
-        </button>
+        />
       </div>
       {add.isError ? (
         <p role="alert">{describePressError('The agent did not join.', add.error)}</p>

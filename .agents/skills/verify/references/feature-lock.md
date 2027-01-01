@@ -11,8 +11,7 @@ The user locks a browser. It then shows only a cover, until the user opens it wi
 
 ## How a user reaches it
 
-- Press "Lock now" on any page. The button shows once nixie holds a passkey. On a narrow screen,
-  such as a phone, open "Menu" to find it.
+- Once you add a passkey, open "Session controls" on any page and press "Lock now".
 - Open "Passkeys" in the main navigation to set the minutes.
 
 ## How to drive it
@@ -21,6 +20,7 @@ Add a passkey first, as the [sign-in map](feature-sign-in.md) says. Then lock th
 it:
 
 ```wringer
+bun verify browser click --role button --name 'Session controls'
 bun verify browser click --role button --name 'Lock now'
 bun verify browser click --role button --name 'Open with your passkey'
 ```

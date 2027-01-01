@@ -6,6 +6,11 @@ types it and a device name into the form, and presses Enrol. On the first visit,
 whether to allow notifications and microphone access, then presses "Continue" to open the
 conversation.
 
+- [Sub-features](#sub-features)
+- [How a user reaches it](#how-a-user-reaches-it)
+- [How to drive it](#how-to-drive-it)
+- [Gotchas](#gotchas)
+
 ## Sub-features
 
 - enrol-form: the start page shows the heading "Enrol this browser", the textboxes "Enrolment code"
@@ -22,7 +27,7 @@ conversation.
 
 - Open `/` in a browser with no session.
 - On the host, run `nixie enrol-code` for a code.
-- Press "Sign out" on any page. On a narrow screen, such as a phone, open "Menu" to find it.
+- Open "Session controls" on any page and press "Sign out".
 
 ## How to drive it
 
@@ -67,18 +72,19 @@ On `/passkeys`, [add a passkey](feature-devices.md) with a code from the host. L
 open it again. Replace `<baseline>` with the number you recorded.
 
 ```wringer
+bun verify browser click --role button --name 'Session controls'
 bun verify browser click --role button --name 'Lock now'
 bun verify browser click --role button --name 'Open with your passkey'
-bun verify browser snapshot --until-text 'button "Lock now"'
+bun verify browser snapshot --until-text 'button "Session controls"'
 bun verify db query "select seq, kind, subject_id from events_log where seq > <baseline> and kind like 'devices.passkey-%' order by seq"
 ```
 
 Expect `devices.passkey-added` followed by `devices.passkey-used` for the same `subject_id`.
 
-Sign out, and read that the form is back and the device has left the list. On a narrow screen, press
-"Menu" before "Sign out":
+Sign out and check that you see the form again and the device has left the list.
 
 ```wringer
+bun verify browser click --role button --name 'Session controls'
 bun verify browser click --role button --name 'Sign out'
 bun verify browser snapshot --until-text 'heading "Enrol this browser"'
 bun verify http request --method POST --path /control/devices

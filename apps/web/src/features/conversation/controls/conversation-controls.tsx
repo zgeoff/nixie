@@ -11,6 +11,7 @@ import { PressWait } from '../../../system/act/press-wait.tsx';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
@@ -32,7 +33,7 @@ export interface ConversationControlsProps {
 }
 
 const row = css({
-  alignItems: 'baseline',
+  alignItems: 'center',
   display: 'flex',
   flexWrap: 'wrap',
   fontSize: 'sm',
@@ -122,8 +123,10 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
         </span>
       )}
       {collectOfferedControls(state).map((control) => (
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="plain"
+          size="small"
+          label={controlLabels[control]}
           disabled={isCatchingUp || sent.isPending}
           key={control}
           onClick={() => {
@@ -133,34 +136,29 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
               sent.mutate(control);
             }
           }}
-          type="button"
-        >
-          {controlLabels[control]}
-        </button>
+        />
       ))}
       {isConfirming ? (
         <div aria-label="Stop the conversation" className={pageStyles.actions} role="group">
           <p>Stop interrupts any running turn and pauses the conversation.</p>
-          <button
-            className={pageStyles.button}
+          <Pressable
+            kind="pink"
+            size="small"
+            label="Stop the conversation"
             disabled={isCatchingUp || sent.isPending}
             onClick={() => {
               sent.mutate('stop');
             }}
-            type="button"
-          >
-            Stop the conversation
-          </button>
-          <button
-            className={pageStyles.button}
+          />
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Keep it running"
             disabled={sent.isPending}
             onClick={() => {
               setConfirming(false);
             }}
-            type="button"
-          >
-            Keep it running
-          </button>
+          />
         </div>
       ) : null}
       <PendingConversationWork disabled={isCatchingUp} inboxIDs={props.inboxIDs} />

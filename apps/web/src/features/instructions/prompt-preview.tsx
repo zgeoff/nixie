@@ -1,7 +1,10 @@
 import type { InputOf, OutputOf } from '@heynixie/contract';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -43,58 +46,71 @@ export function PromptPreview(props: PromptPreviewProps): ReactNode {
   const preview = rendered.isFetching ? undefined : rendered.data;
 
   return (
-    <section aria-label="Prompt preview" className={pageStyles.stack}>
-      <h2 className={pageStyles.heading}>Prompt preview</h2>
-      {input.draft === undefined ? null : (
-        <div className={pageStyles.actions}>
-          <span>Previewing unsaved text</span>
-          <button className={pageStyles.button} onClick={props.onClearDraft} type="button">
-            Show saved prompt
-          </button>
-        </div>
-      )}
-      {rendered.isFetching ? <p role="status">Rendering the prompt…</p> : null}
-      {rendered.isError ? <p role="alert">{describeRequestError(rendered.error)}</p> : null}
-      {preview === undefined || rendered.isError ? null : (
-        <>
-          {preview.warnings.map((warning) => (
-            <p key={warning}>{warning}</p>
-          ))}
-          <pre aria-label="Full system prompt" className={textBox}>
-            {preview.system}
-          </pre>
-          <details>
-            <summary>Prompt sources</summary>
-            <ol className={pageStyles.list}>
-              {preview.parts.map((part, position) => (
-                <li className={pageStyles.row} key={`${part.id}:${position}`}>
-                  <span>{formatPartName(part.id.slice(part.id.indexOf('.') + 1))}</span>
-                  <span className={pageStyles.muted}>
-                    {sourceNames[part.source]} · {scopeNames[part.affects]}
-                    {part.editable ? '' : ' · Read only'}
-                  </span>
-                  {part.leftOut === null ? (
-                    <pre className={textBox}>{part.text}</pre>
-                  ) : (
-                    <span>{part.leftOut}</span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </details>
-          <details>
-            <summary>Available tools ({preview.tools.length})</summary>
-            <ul className={pageStyles.list}>
-              {preview.tools.map((tool) => (
-                <li className={pageStyles.row} key={tool.name}>
-                  <code>{tool.name}</code>
-                  <span>{tool.description}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </>
-      )}
-    </section>
+    <SlippedCard variant="panel">
+      <section
+        aria-label="Prompt preview"
+        className={css({
+          display: 'flex',
+          flexDirection: 'column',
+          padding: { base: '14px', md: '22px' },
+          gap: '16px',
+        })}
+      >
+        <h2 className={css({ textStyle: 'panelTitle' })}>Prompt preview</h2>
+        {input.draft === undefined ? null : (
+          <div className={pageStyles.actions}>
+            <span>Previewing unsaved text</span>
+            <Pressable
+              kind="plain"
+              size="medium"
+              label="Show saved prompt"
+              onClick={props.onClearDraft}
+            />
+          </div>
+        )}
+        {rendered.isFetching ? <p role="status">Rendering the prompt…</p> : null}
+        {rendered.isError ? <p role="alert">{describeRequestError(rendered.error)}</p> : null}
+        {preview === undefined || rendered.isError ? null : (
+          <>
+            {preview.warnings.map((warning) => (
+              <p key={warning}>{warning}</p>
+            ))}
+            <pre aria-label="Full system prompt" className={textBox}>
+              {preview.system}
+            </pre>
+            <details>
+              <summary>Prompt sources</summary>
+              <ol className={pageStyles.list}>
+                {preview.parts.map((part, position) => (
+                  <li className={pageStyles.row} key={`${part.id}:${position}`}>
+                    <span>{formatPartName(part.id.slice(part.id.indexOf('.') + 1))}</span>
+                    <span className={pageStyles.muted}>
+                      {sourceNames[part.source]} · {scopeNames[part.affects]}
+                      {part.editable ? '' : ' · Read only'}
+                    </span>
+                    {part.leftOut === null ? (
+                      <pre className={textBox}>{part.text}</pre>
+                    ) : (
+                      <span>{part.leftOut}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </details>
+            <details>
+              <summary>Available tools ({preview.tools.length})</summary>
+              <ul className={pageStyles.list}>
+                {preview.tools.map((tool) => (
+                  <li className={pageStyles.row} key={tool.name}>
+                    <code>{tool.name}</code>
+                    <span>{tool.description}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </>
+        )}
+      </section>
+    </SlippedCard>
   );
 }

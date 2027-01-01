@@ -12,6 +12,15 @@ export const MEMORY_READS = [
 // Marks a forget of many items while it goes on, so the page can tell.
 export const MEMORY_FORGET_KEY = ['memory', 'forget-many'] as const;
 
+export const MEMORY_VIEWS = [
+  { view: 'active', label: 'All active' },
+  { view: 'self', label: "nixie's self-notes" },
+  { view: 'ending', label: 'Ending soon' },
+  { view: 'unused', label: 'Unused' },
+  { view: 'retired', label: 'Retired' },
+  { view: 'forgotten', label: 'Forgotten' },
+] as const;
+
 // The most items one move takes.
 export const MAX_MOVED = 200;
 

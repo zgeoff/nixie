@@ -65,7 +65,7 @@ export function PauseBanner(): ReactNode {
     return (
       <div className={fromTablet}>
         <div className={banner}>
-          <PauseControl className={button} holds={status.data.holds} />
+          <PauseControl holds={status.data.holds} />
         </div>
       </div>
     );

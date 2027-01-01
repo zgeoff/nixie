@@ -3,9 +3,11 @@ import { createRoute } from '@tanstack/react-router';
 import type { ReadAct, WebModule } from '../../../system/modules/types.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from './constants.ts';
 import { ScheduledThreadsRoute } from './scheduled-threads-route.tsx';
+import { UpcomingThreads } from './upcoming-threads.tsx';
 
 export const scheduledThreadsModule: WebModule<'scheduled-threads' | 'conversation' | 'timers'> = {
   name: SCHEDULED_THREADS_MODULE,
+  Glance: UpcomingThreads,
   needs: ['conversation.list-schedules'],
   routes: (root) => [
     createRoute({

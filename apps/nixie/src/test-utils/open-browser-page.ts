@@ -443,7 +443,9 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await addScript(`(() => {
         globalThis.watchedButtonTops = [];
         const look = () => {
-          const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)});
+          const button = [...document.querySelectorAll('button')].find((b) =>
+            (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)}
+          );
           const top = button?.getBoundingClientRect().top;
           if (top !== undefined && top !== globalThis.watchedButtonTops.at(-1)) globalThis.watchedButtonTops.push(top);
           requestAnimationFrame(look);

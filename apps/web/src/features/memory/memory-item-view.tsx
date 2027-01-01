@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { MemoryCard } from '../../system/design/memory-card/memory-card.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -30,8 +31,6 @@ export interface MemoryItemViewProps {
   readonly onClosed: () => void;
 }
 
-const opened = css({ borderRadius: 'lg', borderWidth: '1px', padding: '4' });
-
 // One item as memory holds it now, with each change the owner may make at the version shown. A
 // change made since comes back refused as stale, and the item reads again.
 export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
@@ -39,6 +38,12 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   const [forgotten, setForgotten] = useState<true | null>(null);
   const removed = useContext(ForgottenItemsContext);
   const isForgotten = forgotten !== null || removed.itemIDs.has(props.itemID);
+  const panel = useRef<HTMLElement>(null);
+
+  // An item opens above its list even if the link was several pages down.
+  useEffect(() => {
+    panel.current?.focus();
+  }, [props.itemID]);
 
   const read = useQuery({
     ...buildOperationQuery(nixie, 'memory.recall', {
@@ -54,7 +59,12 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   );
 
   return (
-    <section aria-label="Opened item" className={`${opened} ${pageStyles.stack}`}>
+    <MemoryCard
+      aria-label="Opened item"
+
+      ref={panel}
+      tabIndex={-1}
+    >
       <h2 className={pageStyles.subheading}>Opened item</h2>
       {isForgotten ? <p role="status">The item is forgotten.</p> : null}
       {isForgotten ? <AfterForgetLines /> : null}
@@ -80,7 +90,7 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
       <button className={pageStyles.button} onClick={props.onClosed} type="button">
         Close
       </button>
-    </section>
+    </MemoryCard>
   );
 }
 

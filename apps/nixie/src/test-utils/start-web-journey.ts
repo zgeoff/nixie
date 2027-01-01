@@ -101,15 +101,36 @@ export async function startWebJourney(plan: WebJourneyPlan) {
     // Follows the first link with this label on the open page, leaving out the menu's.
     openPageLink: (label: string): Promise<void> => openLink('main', label),
 
-    // Opens a page from the menu that every page has.
-    openPage: async (label: string): Promise<void> => {
-      await page.clickButton('Menu');
+    openPage: async (
+      label:
+        | 'Threads'
+        | 'Rules'
+        | 'Approvals'
+        | 'Activity'
+        | 'Triggers'
+        | 'Agents'
+        | 'Memory'
+        | 'Calls'
+        | 'Notebook',
+    ): Promise<void> => {
+      const area = {
+        Threads: 'Yap',
+        Calls: 'Yap',
+        Triggers: 'Yap',
+        Rules: 'Tinker',
+        Approvals: 'Gossip',
+        Activity: 'Gossip',
+        Agents: 'Friends',
+        Memory: 'Brain',
+        Notebook: 'Stuff',
+      }[label];
 
-      await openLink('dialog[aria-label=Menu][open]', label);
+      await openLink('nav[aria-label="Main"]', area);
 
-      // The menu hands focus back to its button in its close event, a task after the link closes it. A
-      // link that the next step focuses before then loses focus, and its Enter opens the menu again.
-      await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+      const place = area === 'Tinker' ? 'main' : `aside nav[aria-label="${area}"]`;
+      const link = label === 'Threads' ? 'All threads' : label;
+
+      await openLink(place, link);
     },
 
     // Types over what the field whose label starts so holds.

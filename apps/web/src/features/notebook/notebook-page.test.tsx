@@ -195,7 +195,7 @@ test('it searches for the words and tags you type, without the spaces around the
     { nixie: setupTest().nixie },
   );
 
-  const words = await rendered.findByRole('textbox', { name: 'Words' });
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await user.type(words, ' beans ');
   await user.type(rendered.getByRole('textbox', { name: 'Tags' }), ' garden, beds ');
@@ -261,7 +261,7 @@ test('it keeps the words and tags when you include retired notes', async () => {
     { nixie: setupTest().nixie },
   );
 
-  const words = await rendered.findByRole('textbox', { name: 'Words' });
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await user.type(words, 'beans');
   await user.type(rendered.getByRole('textbox', { name: 'Tags' }), 'garden');

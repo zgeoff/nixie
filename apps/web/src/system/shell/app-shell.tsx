@@ -1,9 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { Icon } from '../design/icon/icon.tsx';
+import { Pressable } from '../design/pressable/pressable.tsx';
+import { Wordmark } from '../design/wordmark/wordmark.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { FailureNotice } from '../failures/failure-notice.tsx';
 import { LockNotice } from '../lock/lock-notice.tsx';
@@ -14,18 +17,86 @@ import { RetryNotice } from '../session/retry-notice.tsx';
 import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 import { useUnsentMessages } from '../unsent/use-unsent-messages.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { AgentButton, AgentWindow, useAgentWindow } from './agent-window.tsx';
+import { AreaTabs } from './area-tabs.tsx';
+import { buildNavigation } from './build-navigation.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
 import { PauseBanner } from './pause-banner.tsx';
 import { PauseControl } from './pause-control.tsx';
-import { pickNavEntries } from './pick-nav-entries.ts';
+import { pickPause } from './pick-pause.ts';
+import { PhoneLinks, SectionLinks } from './section-links.tsx';
 import { ThemePicker } from './theme-picker.tsx';
 import { useFirstStatus } from './use-first-status.ts';
 
-const shell = css({ display: 'flex', flexDirection: 'column', minHeight: '100dvh' });
+const shell = css({
+  '--agent-panel-width': 'min(25vw, 26rem)',
+  display: 'flex',
+  flexDirection: 'column',
+  height: '100dvh',
+  overflow: 'auto',
+  color: 'text',
+  backgroundColor: 'canvas',
+});
 
 // A page that fills the window, such as the conversation, takes all of this room and no more, however
 // many rows stand above it.
-const page = css({ flexGrow: '1', position: 'relative' });
+const page = css({
+  flex: '1',
+  minHeight: '0',
+  minWidth: '0',
+  overflow: 'auto',
+  position: 'relative',
+  scrollbarWidth: 'thin',
+});
+
+const body = css({ display: 'flex', flex: '1', minWidth: '0', minHeight: '12rem' });
+const content = css({ display: 'flex', flexDirection: 'column', minWidth: '0', flex: '1' });
+
+const desktop = css({
+  display: { base: 'none', md: 'block' },
+  width: 'clamp(14rem,22vw,19rem)',
+  padding: { base: '3', xl: '5' },
+  flexShrink: '0',
+  overflowY: 'auto',
+});
+
+const logo = css({ flexShrink: '0', marginInlineEnd: { md: '2', xl: '5' } });
+
+const session = css({
+  position: 'fixed',
+  insetInlineStart: 'auto',
+  top: 'token(sizes.appBar)',
+  bottom: 'auto',
+  insetInlineEnd: '3',
+  margin: '0',
+  padding: '0',
+  color: 'text',
+  backgroundColor: 'bg.card',
+  borderColor: 'border.card',
+  borderWidth: 'block',
+  borderRadius: 'panel',
+  maxWidth: 'calc(100vw - 1.5rem)',
+  maxHeight: 'calc(100dvh - {sizes.appBar} - 1rem)',
+  width: '19rem',
+  _backdrop: { backgroundColor: 'scrim' },
+});
+
+const sessionButton = css({
+  cursor: 'pointer',
+  borderRadius: 'round',
+  backgroundColor: 'bg.raised',
+  flexShrink: '0',
+  display: 'grid',
+  placeItems: 'center',
+  width: '40px',
+  height: '40px',
+  _hover: { backgroundColor: 'bg.slip' },
+});
+
+const bottom = css({
+  height: { base: 'calc(3.75rem + env(safe-area-inset-bottom))', md: '0' },
+  flexShrink: '0',
+});
 
 // It draws no box, so what is in it sticks to the window for the length of the whole page.
 const over = css({ display: 'contents' });
@@ -33,13 +104,13 @@ const over = css({ display: 'contents' });
 const bar = css({
   alignItems: 'center',
   backgroundColor: 'canvas',
-  borderBottomWidth: '1px',
+  paddingBlock: '1',
   display: 'flex',
   flexShrink: '0',
   gap: '2',
   height: 'appBar',
-  justifyContent: 'flex-end',
-  paddingInline: '4',
+  justifyContent: 'space-between',
+  paddingInline: { base: '3', lg: '6' },
   position: 'sticky',
   top: '0',
   zIndex: '10',
@@ -56,19 +127,22 @@ const barNav = css({
 });
 
 // On a phone these stand in the menu, so the page below keeps the room.
-const barActions = css({ display: { base: 'none', md: 'flex' }, flexShrink: '0', gap: '2' });
+const barActions = css({ display: { base: 'none', xl: 'flex' }, flexShrink: '0', gap: '2' });
 
 const drawerActions = css({
   alignItems: 'flex-start',
-  display: { base: 'flex', md: 'none' },
+  display: { base: 'flex', xl: 'none' },
   flexWrap: 'wrap',
   gap: '2',
 });
 
 const menuButton = css({
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
+  backgroundColor: 'surface',
+  borderRadius: 'full',
+  fontFamily: 'name',
+  fontWeight: 'semibold',
+  minHeight: '9',
+  _hover: { backgroundColor: 'slip' },
   cursor: 'pointer',
   flexShrink: '0',
   _disabled: { cursor: 'default', opacity: 0.5 },
@@ -124,17 +198,6 @@ const drawerNav = css({
   '& > a': { _touch: { paddingBlock: '3' } },
 });
 
-const closeButton = css({
-  alignSelf: 'flex-end',
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
-  cursor: 'pointer',
-  fontSize: 'sm',
-  paddingBlock: '1',
-  paddingInline: '3',
-});
-
 const alert = css({ marginInline: 'auto', maxWidth: '3xl', paddingInline: '4', paddingTop: '2' });
 
 export interface AppShellProps {
@@ -146,7 +209,19 @@ export interface AppShellProps {
 }
 
 export function AppShell(props: AppShellProps): ReactNode {
-  const entries = pickNavEntries(useWebModules());
+  const modules = useWebModules();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const nav = buildNavigation(modules, pathname);
+  const areas = nav.areas;
+  const grouped = areas.length > 0;
+  const controls = grouped ? 'Session controls' : 'Menu';
+  const current = nav.current;
+  const entries = nav.entries;
+  const agentWindow = useAgentWindow(current?.label === 'Yap');
+  const hasWindow = areas.length > 0 && modules.some((module) => module.Glance !== undefined);
+  const threadsRef = useRef<HTMLDialogElement>(null);
+  const yap = areas.find((section) => section.label === 'Yap');
+  const [showThreads, setShowThreads] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -183,44 +258,93 @@ export function AppShell(props: AppShellProps): ReactNode {
   return (
     <div className={shell}>
       <header className={bar}>
-        <nav aria-label="Main" className={barNav}>
-          {entries.map((entry) => (
-            <Link
-              activeOptions={{ exact: entry.exact === true }}
-              className={navLink}
-              key={entry.to}
-              to={entry.to}
-            >
-              {entry.label}
-            </Link>
-          ))}
-        </nav>
-        <CatchUpNotice />
-        <div className={barActions}>
-          <LockNow className={menuButton} />
+        {yap ? (
           <button
-            className={menuButton}
-            disabled={signOut.isPending}
-            onClick={startSignOut}
+            className={css({
+              display: { base: 'block', md: 'none' },
+              padding: '2',
+              cursor: 'pointer',
+            })}
             type="button"
+            aria-label="Browse threads"
+            aria-expanded={showThreads}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setShowThreads(true);
+              threadsRef.current?.showModal();
+            }}
           >
-            Sign out
+            <Icon name="menu" size="24" />
           </button>
-        </div>
+        ) : null}
+        <Link className={logo} to="/" aria-label="nixie home">
+          <Wordmark size="small" />
+        </Link>
+        {areas.length > 0 ? (
+          <AreaTabs areas={areas} active={current?.label} />
+        ) : (
+          <nav aria-label="Main" className={barNav}>
+            {entries.map((entry) => (
+              <Link
+                activeOptions={{ exact: entry.exact === true }}
+                className={navLink}
+                key={entry.to}
+                to={entry.to}
+              >
+                {entry.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+        {hasWindow && !agentWindow.visible ? (
+          <AgentButton
+            onOpen={() => {
+              agentWindow.setVisible(true);
+            }}
+          />
+        ) : null}
+        <CatchUpNotice />
+        {holds === undefined ? null : (
+          <div className={css({ display: { base: 'none', lg: 'block' }, flexShrink: '0' })}>
+            <PauseControl holds={holds} />
+          </div>
+        )}
+        {grouped ? null : (
+          <div className={barActions}>
+            <LockNow />
+            <Pressable
+              kind="plain"
+              size="small"
+              label="Sign out"
+              disabled={signOut.isPending}
+              onClick={startSignOut}
+              type="button"
+            />
+          </div>
+        )}
         <button
           aria-expanded={isOpen}
           aria-haspopup="dialog"
-          aria-label="Menu"
-          className={menuButton}
+          aria-label={controls}
+          className={grouped ? sessionButton : menuButton}
+          title={controls}
           onClick={handleOpen}
           ref={buttonRef}
           type="button"
         >
-          Menu
+          {grouped ? (
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+              <circle cx="5" cy="12" r="2.1" />
+              <circle cx="12" cy="12" r="2.1" />
+              <circle cx="19" cy="12" r="2.1" />
+            </svg>
+          ) : (
+            'Menu'
+          )}
         </button>
         <dialog
-          aria-label="Menu"
-          className={drawer}
+          aria-label={controls}
+          className={grouped ? session : drawer}
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               closeDrawer();
@@ -235,45 +359,64 @@ export function AppShell(props: AppShellProps): ReactNode {
           ref={dialogRef}
         >
           <div className={panel}>
-            <button className={closeButton} onClick={closeDrawer} type="button">
-              Close
-            </button>
+            <div
+              className={css({
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              })}
+            >
+              <h2 className={css({ fontFamily: 'name', fontSize: 'xl' })}>{controls}</h2>
+              <Pressable
+                shape="round"
+                size="small"
+                kind="plain"
+                type="button"
+                aria-label="Close"
+                icon="close"
+                onClick={closeDrawer}
+              />
+            </div>
             <ThemePicker />
-            <div className={drawerActions}>
-              {holds === undefined ? null : (
-                <PauseControl className={menuButton} holds={holds} onPaused={closeDrawer} />
-              )}
-              <LockNow className={menuButton} />
-              <button
-                className={menuButton}
+            <div
+              className={
+                grouped ? css({ display: 'flex', flexWrap: 'wrap', gap: '2' }) : drawerActions
+              }
+            >
+              {holds === undefined ? null : <PauseControl holds={holds} onPaused={closeDrawer} />}
+              <LockNow />
+              <Pressable
+                kind="plain"
+                size="small"
+                label="Sign out"
                 disabled={signOut.isPending}
                 onClick={() => {
                   closeDrawer();
                   startSignOut();
                 }}
                 type="button"
-              >
-                Sign out
-              </button>
+              />
             </div>
-            <nav aria-label="Main" className={drawerNav}>
-              {entries.map((entry) => (
-                <Link
-                  activeOptions={{ exact: entry.exact === true }}
-                  className={navLink}
-                  key={entry.to}
-                  onClick={closeDrawer}
-                  to={entry.to}
-                >
-                  {entry.label}
-                </Link>
-              ))}
-            </nav>
+            {grouped ? null : (
+              <nav aria-label="Main" className={drawerNav}>
+                {entries.map((entry) => (
+                  <Link
+                    activeOptions={{ exact: entry.exact === true }}
+                    className={navLink}
+                    key={entry.to}
+                    onClick={closeDrawer}
+                    to={entry.to}
+                  >
+                    {entry.label}
+                  </Link>
+                ))}
+              </nav>
+            )}
           </div>
         </dialog>
       </header>
       <div>
-        <PauseBanner />
+        {holds !== undefined && pickPause(holds) !== null ? <PauseBanner /> : null}
         <ModuleNotices />
         <FailureNotice />
         <RetryNotice />
@@ -313,9 +456,54 @@ export function AppShell(props: AppShellProps): ReactNode {
       <div className={over} inert={signOut.isPending}>
         {isStatusSettled ? props.popup : null}
       </div>
-      <div className={page} inert={signOut.isPending}>
-        {isStatusSettled ? props.children : null}
+      {yap ? (
+        <dialog
+          className={drawer}
+          aria-label="Browse threads"
+          ref={threadsRef}
+          onClose={() => {
+            setShowThreads(false);
+          }}
+          onClick={(event) => {
+            if (
+              event.target === event.currentTarget ||
+              (event.target instanceof Element && event.target.closest('a'))
+            ) {
+              threadsRef.current?.close();
+            }
+          }}
+        >
+          <div className={panel}>
+            <div className={css({ alignSelf: 'flex-end' })}>
+              <Pressable
+                type="button"
+                size="small"
+                kind="plain"
+                shape="round"
+                icon="close"
+                aria-label="Close"
+                onClick={() => threadsRef.current?.close()}
+              />
+            </div>
+            {showThreads && isStatusSettled ? <SectionLinks section={yap} /> : null}
+          </div>
+        </dialog>
+      ) : null}
+      <div className={body} inert={signOut.isPending}>
+        {current && pathname !== '/tinker' && isStatusSettled ? (
+          <aside className={desktop}>
+            <SectionLinks section={current} />
+          </aside>
+        ) : null}
+        <div className={content}>
+          {current && pathname !== '/tinker' ? <PhoneLinks section={current} /> : null}
+          <div className={page}>{isStatusSettled ? props.children : null}</div>
+        </div>
+        {hasWindow && agentWindow.visible && isStatusSettled ? (
+          <AgentWindow {...agentWindow} />
+        ) : null}
       </div>
+      {areas.length > 0 ? <div className={bottom} /> : null}
     </div>
   );
 }

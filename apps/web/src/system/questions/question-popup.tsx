@@ -33,13 +33,13 @@ const anchor = cva({
 // It grows downwards from the top, so what opens on a card never moves a button you are about to press.
 const popup = cva({
   base: {
-    backgroundColor: 'canvas',
-    borderColor: 'borderStrong',
-    borderRadius: 'lg',
-    borderWidth: '1px',
+    backgroundColor: 'bg.waiting',
+    borderColor: 'border.waiting',
+    borderRadius: 'bar',
+    borderWidth: 'block',
     boxShadow: 'lg',
     insetInlineEnd: '4',
-    maxWidth: 'md',
+    maxWidth: '620px',
     overflowY: 'auto',
     overscrollBehavior: 'contain',
     width: 'calc(100% - token(spacing.8))',
@@ -76,7 +76,7 @@ const bar = css({
 });
 
 // Turns off every button of a card at once, the undo of one that ended too.
-const held = css({ minWidth: '0' });
+const held = css({ minWidth: '0', paddingInline: '10px', paddingBottom: '14px' });
 
 // The cards that came from the thread on the page, and those that pop up above every page, one at a time.
 // What you typed in a card stays while another is in front, and a card for every page stays as you change

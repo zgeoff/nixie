@@ -1,14 +1,19 @@
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
+import type { ActionRecord } from '../../../system/activity/types.ts';
 import { ERASED_EVENT_KIND } from '../../../system/live/constants.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
+import type { WebModule } from '../../../system/modules/types.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { isModelMessage } from '../is-model-message.ts';
+import { collectPlacedTools } from '../turns/collect-placed-tools.ts';
+import { collectShownItems } from '../turns/collect-shown-items.ts';
 import type { Turn } from '../turns/types.ts';
 import type { Message, ThreadID } from '../types.ts';
 import { makeInspectionReader } from './make-inspection-reader.ts';
 import { RequestInspection } from './request-inspection.tsx';
+import type { ReplyDetails } from './types.ts';
 
 interface ThreadRequestInspectionProps {
   readonly agentLabel?: string | undefined;
@@ -19,6 +24,8 @@ interface ThreadRequestInspectionProps {
   readonly revision: number;
   readonly threadID: ThreadID;
   readonly turns: readonly Turn[];
+  readonly actions: ReadonlyMap<string, ActionRecord>;
+  readonly showsRecords: boolean;
 }
 
 const turnOutcomes = {
@@ -31,7 +38,8 @@ const turnOutcomes = {
 export function ThreadRequestInspection(props: ThreadRequestInspectionProps): ReactNode {
   const nixie = useNixieClient();
   const feed = useLiveFeed();
-  const inspector = useWebModules().find((module) => module.readModelInspection !== undefined);
+  const modules = useWebModules();
+  const inspector = modules.find((module) => module.readModelInspection !== undefined);
   const readModelInspection = inspector?.readModelInspection;
   const [revision, setRevision] = useState(0);
 
@@ -72,8 +80,12 @@ export function ThreadRequestInspection(props: ThreadRequestInspectionProps): Re
     (message) => message.state === 'present' && isModelMessage(message),
   );
 
+  const replies = collectReplyDetails(props, modules);
+
   return (
     <RequestInspection
+      replies={replies}
+      showsRecords={props.showsRecords}
       threadID={props.threadID}
       latestReplyID={latestReply?.messageID ?? null}
       messages={props.messages}
@@ -103,4 +115,48 @@ export function ThreadRequestInspection(props: ThreadRequestInspectionProps): Re
       {props.children}
     </RequestInspection>
   );
+}
+
+function collectReplyDetails(
+  props: ThreadRequestInspectionProps,
+  modules: readonly WebModule<string>[],
+): ReadonlyMap<string, ReplyDetails> {
+  const completed = new Map(
+    props.turns.flatMap((turn) =>
+      turn.replyID === null || turn.endedAtMs === null ? [] : [[turn.replyID, turn] as const],
+    ),
+  );
+
+  const replies = new Map<string, ReplyDetails>();
+
+  for (const message of props.messages) {
+    if (message.state !== 'present' || !isModelMessage(message)) {
+      continue;
+    }
+
+    const turn = completed.get(message.messageID) ?? completed.get(message.sourceMessageID ?? '');
+
+    if (turn === undefined) {
+      continue;
+    }
+
+    const inboxID = props.inboxes.get(turn.turnID);
+
+    if (inboxID === undefined) {
+      continue;
+    }
+
+    const name = message.agentName ?? props.labels.get(inboxID) ?? props.agentLabel ?? 'nixie';
+
+    replies.set(message.messageID, {
+      messageID: message.messageID,
+      name,
+      inboxID,
+      turn,
+      shown: collectShownItems(turn.shownItems, modules),
+      tools: collectPlacedTools(turn, props.actions),
+    });
+  }
+
+  return replies;
 }

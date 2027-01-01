@@ -7,11 +7,13 @@ import { describeFileOrigin } from './describe-file-origin.ts';
 import { FilesPage } from './files-page.tsx';
 import { nameFileSubject } from './name-file-subject.ts';
 import { readFilesSearch } from './read-files-search.ts';
+import { RecentFiles } from './recent-files.tsx';
 import { SentFile } from './sent-file.tsx';
 
 // Files that messages carry, and the page that lists every file.
 export const filesModule: WebModule<'files'> = {
   name: 'files',
+  Glance: RecentFiles,
   nav: [{ label: 'Files', to: '/files' }],
   needs: ['files.open', 'files.list'],
   routes: (root: AnyRoute) => [

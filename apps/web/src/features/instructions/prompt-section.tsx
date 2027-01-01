@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -60,8 +61,19 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
   }
 
   return (
-    <article aria-label={name} className={pageStyles.stack}>
-      <h2 className={pageStyles.heading}>{name}</h2>
+    <article
+      aria-label={name}
+      className={css({
+        display: 'flex',
+        flexDirection: 'column',
+        minWidth: '0',
+        gap: '16px',
+        paddingBlock: '20px',
+        borderTopWidth: '1px',
+        borderColor: 'border.hairline',
+      })}
+    >
+      <h2 className={css({ textStyle: 'panelTitle' })}>{name}</h2>
       {read.isPending ? <p className={pageStyles.muted}>Loading the prompt…</p> : null}
       {read.isError ? (
         <p role="alert">The prompt did not load. {describeRequestError(read.error)}</p>

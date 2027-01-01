@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -56,7 +58,24 @@ export function InstructionsPage(): ReactNode {
       {selection === undefined ? <PersonaSection /> : null}
       {agent === undefined ? null : (
         <>
-          <div className={pageStyles.form}>
+          <div
+            className={css({
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'flex-end',
+              gap: '16px',
+              paddingBlock: '10px',
+              '& label': {
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '7px',
+                flex: '1 1 13rem',
+                minWidth: '0',
+                textStyle: 'noteStrong',
+              },
+              '& select': { minWidth: '0', maxWidth: 'full', textStyle: 'field' },
+            })}
+          >
             <label>
               Agent{' '}
               <select
@@ -89,15 +108,16 @@ export function InstructionsPage(): ReactNode {
                 ))}
               </select>
             </label>
-            <button
-              className={pageStyles.button}
+            <Pressable
+              kind="sky"
+              size="medium"
+              label={isPreviewing ? 'Hide preview' : 'Preview full prompt'}
+              aria-expanded={isPreviewing}
               onClick={() => {
                 setPreviewing(!isPreviewing);
               }}
               type="button"
-            >
-              {isPreviewing ? 'Hide preview' : 'Preview full prompt'}
-            </button>
+            />
           </div>
           {isPreviewing ? (
             <PromptPreview

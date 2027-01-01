@@ -13,70 +13,20 @@ function setupTest(plan: WebJourneyPlan) {
   return startWebJourney(plan);
 }
 
-test('it opens a page from the menu only once the menu has given focus back to its button', async () => {
+test('it keeps keyboard navigation in the main sections without opening another menu', async () => {
   const ctx = await setupTest({ conversation: [] });
 
   await ctx.openPage('Approvals');
-
-  // The page calls this binding at its first look at whether the menu is closed while the close event
-  // waits. A view runs one evaluate at a time, so the test reaches the page through raw CDP while the
-  // menu opens, and never competes with the steps that open it.
-  await ctx.view.cdp('Runtime.enable');
-  await ctx.view.cdp('Runtime.addBinding', { name: 'tellMenuAskedByTest' });
-
-  const asked = new Promise<string>((resolve) => {
-    ctx.view.addEventListener<{ name: string }>('Runtime.bindingCalled', (event) => {
-      if (event.data.name === 'tellMenuAskedByTest') {
-        resolve('waits');
-      }
-    });
-  });
-
-  // Holds back the close event of the menu, which gives focus back to its button, until the test lets
-  // it go. A look for the closed menu is one that finds nothing on the page while the event waits, but
-  // matches a detached copy of the menu's button as it is once closed, however the selector is written.
-  await ctx.view.evaluate(`(() => {
-    const query = document.querySelector.bind(document);
-    const closedMenu = query('button[aria-label="Menu"]').cloneNode();
-    closedMenu.setAttribute('aria-expanded', 'false');
-    globalThis.heldCloseByTest = null;
-    document.querySelector = (selector) => {
-      const found = query(selector);
-      if (globalThis.heldCloseByTest !== null && found === null && closedMenu.matches(selector)) {
-        globalThis.tellMenuAskedByTest('');
-      }
-      return found;
-    };
-    globalThis.addEventListener('close', (event) => {
-      if (!event.isTrusted) return;
-      event.stopImmediatePropagation();
-      globalThis.heldCloseByTest = event.target;
-    }, { capture: true });
-  })()`);
-
-  const opened = ctx.openPage('Threads');
-
-  // openPage returns while the event waits, or keeps asking whether the menu is closed.
-  const before = await Promise.race([opened.then(() => 'returned'), asked]);
-
-  // The binding fires inside an evaluate that may still be running.
-  await ctx.view.cdp('Runtime.evaluate', {
-    expression: `globalThis.heldCloseByTest?.dispatchEvent(new Event('close'))`,
-  });
-
-  await opened;
-
+  await ctx.waitForSelector('aside nav a[href="/approvals"][aria-current="page"]');
+  await ctx.openPage('Threads');
   await ctx.waitForSelector('main ul[aria-label="Threads"] a[href="/"]');
 
-  const menu: unknown = await ctx.view.evaluate(`(() => {
-    const button = document.querySelector('button[aria-label="Menu"]');
-    return { expanded: button.getAttribute('aria-expanded'), focused: document.activeElement === button };
-  })()`);
+  const navigation: unknown = await ctx.view.evaluate(`(() => ({
+    active: document.querySelector('nav[aria-label="Main"] [data-selected]')?.textContent,
+    menus: document.querySelectorAll('button[aria-label="Menu"], dialog[open]').length,
+  }))()`);
 
-  expect({ before, menu }).toStrictEqual({
-    before: 'waits',
-    menu: { expanded: 'false', focused: true },
-  });
+  expect(navigation).toStrictEqual({ active: 'Yap', menus: 0 });
 });
 
 test('it asks you as the rule that you saved says, writes the note once you approve, and shows both in the activity', async () => {
@@ -120,6 +70,7 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   await ctx.view.click('main button[name=approve]');
   await ctx.waitForText('Approved. nixie ran it.');
   await ctx.openPage('Activity');
+  await ctx.clickButton('Write a note → done');
 
   const activity = await ctx.waitForText(
     'asked you: the rule ask before notes asks before notebook.write · allowed: you approved it',
@@ -185,7 +136,7 @@ test('it opens an ordinary thread from Threads and forgets its opening by messag
   await ctx.waitForText('New thread');
   await ctx.send('Repot the basil');
   await ctx.waitForText('Use the large pot.');
-  await ctx.openPageLink('Threads');
+  await ctx.openPage('Threads');
   await ctx.openPageLink('Repot the basil');
   await ctx.waitForText('Use the large pot.');
   await ctx.view.click('ol[aria-label="Conversation"] li[id^="message-"]:first-of-type button');
@@ -562,7 +513,7 @@ test('it shows the fresh-start marker after returning to the original conversati
   await ctx.openSummary('Options');
   await ctx.clickButton('Start fresh');
   await ctx.waitForText('Started fresh at');
-  await ctx.openPageLink('Threads');
+  await ctx.openPage('Threads');
   await ctx.waitForSelector('main ul[aria-label="Threads"] li:has(a[href="/"]) span');
   await ctx.openPageLink('Conversation');
 

@@ -14,6 +14,7 @@ test.each<[string, Record<string, unknown>, MemorySearch]>([
     { topic: 'Garden', subject: 'shared' },
   ],
   ['a list', { view: 'retired' }, { view: 'retired' }],
+  ['all active memories', { view: 'active' }, { view: 'active' }],
   ['a list the page does not have', { view: 'weather', subject: 'cat' }, {}],
   ['empty words', { query: '' }, {}],
   ['an item that is not text', { item: 3 }, {}],

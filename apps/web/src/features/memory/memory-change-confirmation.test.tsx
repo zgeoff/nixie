@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
+import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -40,4 +41,32 @@ test('it does not let you forget an item while the page catches up', () => {
   );
 
   expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
+});
+
+test('it focuses the safe answer and cancels a forget on Escape', async () => {
+  const user = userEvent.setup();
+  const onClosed = mock(() => {});
+  const stub = buildStubNixie({});
+
+  const rendered = render(
+    <MemoryChangeConfirmation
+      change="forget"
+      item={buildMockMemoryItem()}
+      onClosed={onClosed}
+      onForgotten={() => {}}
+      version={1}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const safe = rendered.getByRole('button', { name: 'Keep it as it is' });
+  const hadFocus = document.activeElement === safe;
+
+  await user.keyboard('{Escape}');
+
+  expect({ hadFocus, closed: onClosed.mock.calls, calls: stub.calls }).toStrictEqual({
+    hadFocus: true,
+    closed: [[]],
+    calls: [],
+  });
 });

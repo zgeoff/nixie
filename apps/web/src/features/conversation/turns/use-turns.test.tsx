@@ -504,6 +504,100 @@ test('it shows a tool between the words around it on a page that opens after the
   ]);
 });
 
+test('it leaves the inspector open after a slow tap on a phone', async () => {
+  const ctx = setupTest();
+
+  const page = renderConversation(ctx.stub, {
+    modules: [{ name: 'observer', readModelInspection: () => Promise.resolve(null) }],
+  });
+
+  const trigger = await page.rendered.findByRole('button', { name: /How .* answered.*1 tool/u });
+
+  await ctx.user.pointer({ target: trigger, keys: '[TouchA>]' });
+
+  act(() => {
+    ctx.timer.advance(500);
+  });
+
+  await ctx.user.pointer({ keys: '[/TouchA]' });
+
+  expect(page.rendered.getByRole('dialog')).toBeVisible();
+});
+
+test('it peeks at a reply while held and leaves it open on a click', async () => {
+  const ctx = setupTest();
+
+  const page = renderConversation(ctx.stub, {
+    modules: [{ name: 'observer', readModelInspection: () => Promise.resolve(null) }],
+  });
+
+  const trigger = await page.rendered.findByRole('button', { name: /How .* answered.*1 tool/u });
+
+  await ctx.user.pointer({ target: trigger, keys: '[MouseLeft>]' });
+
+  act(() => {
+    ctx.timer.advance(500);
+  });
+
+  const panel = await page.rendered.findByRole('dialog');
+
+  expect(panel).toBeVisible();
+
+  await ctx.user.pointer({ keys: '[/MouseLeft]' });
+
+  expect(page.rendered.queryByRole('dialog')).toBeNull();
+
+  await ctx.user.click(trigger);
+
+  expect(page.rendered.getByRole('dialog')).toBeVisible();
+});
+
+test('it opens the reply’s tools and reads their contents and model request only on demand', async () => {
+  const ctx = setupTest();
+  const selections: string[] = [];
+
+  const page = renderConversation(ctx.stub, {
+    modules: [
+      {
+        name: 'observer',
+        readModelInspection: (_nixie, selection) => {
+          const id = selection.kind === 'reply' ? selection.messageID : selection.requestID;
+
+          selections.push(id);
+
+          return Promise.resolve(null);
+        },
+      },
+    ],
+  });
+
+  const trigger = await page.rendered.findByRole('button', { name: /How .* answered.*1 tool/u });
+
+  await ctx.user.click(trigger);
+
+  const detail = within(page.rendered.getByRole('dialog', { name: /How .* answered/u }));
+
+  expect(ctx.stub.calls.filter((call) => call.operation === 'kernel.result')).toStrictEqual([]);
+
+  await ctx.user.click(detail.getByRole('button', { name: /Test the soil of the ferns/u }));
+
+  const result = await detail.findByRole('region', { name: 'Result' });
+
+  expect(result).toHaveTextContent('dry');
+  expect(selections).toStrictEqual([]);
+
+  await ctx.user.click(detail.getByRole('button', { name: 'Inspect model input' }));
+
+  const notice = await detail.findByText('Model input unavailable.');
+
+  expect(notice).toBeVisible();
+  expect(selections).toStrictEqual(['msg-3']);
+
+  await ctx.user.click(detail.getByRole('button', { name: 'Close reply details' }));
+
+  expect(page.rendered.queryByRole('dialog')).toBeNull();
+});
+
 test('it shows a file that a turn sent under the reply, though it came first', async () => {
   const ctx = setupTest();
 

@@ -1,5 +1,6 @@
 import type { OutputOf } from '@heynixie/contract';
 import type { OwnedItem } from '../../system/owners/types.ts';
+import type { MEMORY_VIEWS } from './constants.ts';
 
 export type Recalled = Extract<OutputOf<'memory.recall'>, { readonly kind: 'recalled' }>;
 
@@ -29,7 +30,7 @@ export type MemoryListState = 'active' | 'retired' | 'forgotten' | 'new' | 'endi
 export type ListedMemory = OutputOf<'memory.list'>['items'][number];
 
 // A list of the page: self holds the notes about the assistant, and unused what never comes up.
-export type MemoryView = 'self' | 'ending' | 'unused' | 'retired' | 'forgotten';
+export type MemoryView = (typeof MEMORY_VIEWS)[number]['view'];
 
 // One line of a list, whichever read it came from.
 export interface MemoryRow {
