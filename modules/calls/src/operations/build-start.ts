@@ -15,7 +15,6 @@ const refusal = z.discriminatedUnion('kind', [
   CALL_REFUSALS.noAgent,
   CALL_REFUSALS.chooseAgent,
   CALL_REFUSALS.unknownAgent,
-  CALL_REFUSALS.noThread,
 ]);
 
 interface StartInput {
@@ -58,7 +57,6 @@ export function buildStart(
       }
 
       const parent = await parts.options.resolveCallParent(tx.wired, {
-        startedBy: 'you',
         threadID: given.threadID,
         ...(given.agentID === undefined ? {} : { agentID: given.agentID }),
       });

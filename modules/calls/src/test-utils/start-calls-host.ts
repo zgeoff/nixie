@@ -9,7 +9,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createCalls } from '../create-calls.ts';
 import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
-import type { CallParent, CallsOptions, ChatLine } from '../types.ts';
+import type { CallParent, CallsOptions, ChatLine, RingParent } from '../types.ts';
 import { buildTestGarden } from './build-test-garden.ts';
 import { createScriptedSpeech } from './create-scripted-speech.ts';
 import { createTestPaid } from './create-test-paid.ts';
@@ -39,8 +39,10 @@ interface World {
   // The agent that a new call rings.
   agentID: string;
 
-  // Why no call can belong to what is asked for, or null when one can.
+  // Why no call that the user starts, and no ring, can belong to what is asked for, or null when
+  // one can.
   parentRefusal: Exclude<CallParent, { readonly kind: 'found' }> | null;
+  ringRefusal: Exclude<RingParent, { readonly kind: 'found' }> | null;
   quietEndMs: number | null;
   chat: readonly ChatLine[];
   addedInstructions: string | null;
@@ -69,6 +71,7 @@ export async function startCallsHost() {
     ringable: 1,
     agentID: 'gardener',
     parentRefusal: null,
+    ringRefusal: null,
     quietEndMs: null,
     chat: [],
     addedInstructions: null,
@@ -91,12 +94,20 @@ export async function startCallsHost() {
       agentSubjectType: 'garden.agent',
 
       // Each garden thread is its own agent's inbox.
-      resolveCallParent: (_wired, ask) => {
-        const threadID =
-          ask.startedBy === 'you' ? ask.threadID : findAskingThread(ask.action.cause);
+      resolveCallParent: (_wired, ask) =>
+        Promise.resolve(
+          world.parentRefusal ?? {
+            kind: 'found',
+            threadID: ask.threadID,
+            agentID: world.agentID,
+            agentInboxID: ask.threadID,
+          },
+        ),
+      resolveRingParent: (_wired, action) => {
+        const threadID = findAskingThread(action.cause);
 
-        if (world.parentRefusal !== null || threadID === null) {
-          return Promise.resolve(world.parentRefusal ?? { kind: 'no-thread' });
+        if (world.ringRefusal !== null || threadID === null) {
+          return Promise.resolve(world.ringRefusal ?? { kind: 'no-thread' });
         }
 
         return Promise.resolve({

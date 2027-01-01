@@ -701,9 +701,6 @@ declare module '@heynixie/contract' {
               readonly agentID: string;
               readonly name: string;
             }[];
-          }
-        | {
-            readonly kind: 'no-thread';
           };
     };
 

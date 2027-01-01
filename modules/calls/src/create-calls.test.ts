@@ -1824,7 +1824,7 @@ test.each([
 test('it refuses a ring that no thread asks for, and rings nothing', async () => {
   const ctx = await setupTest();
 
-  ctx.world.parentRefusal = { kind: 'no-thread' };
+  ctx.world.ringRefusal = { kind: 'no-thread' };
 
   const rung = await ctx.actAsThread(TASK, 'calls.ring', { reason: 'Frost.' });
 

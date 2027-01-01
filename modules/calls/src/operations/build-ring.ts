@@ -29,10 +29,7 @@ const refusal = z.discriminatedUnion('kind', [
   CALL_REFUSALS.callRunning,
   CALL_REFUSALS.noBrowser,
   CALL_REFUSALS.notConnected,
-  CALL_REFUSALS.unknownThread,
   CALL_REFUSALS.noAgent,
-  CALL_REFUSALS.chooseAgent,
-  CALL_REFUSALS.unknownAgent,
   CALL_REFUSALS.noThread,
 ]);
 
@@ -56,10 +53,7 @@ export function buildRing(
         return refuse(refused);
       }
 
-      const parent = await parts.options.resolveCallParent(tx.wired, {
-        startedBy: 'nixie',
-        action: tx.action,
-      });
+      const parent = await parts.options.resolveRingParent(tx.wired, tx.action);
 
       return parent.kind === 'found' ? undefined : refuse(parent);
     },
@@ -76,10 +70,7 @@ export function buildRing(
         return refuse(refused);
       }
 
-      const parent = await parts.options.resolveCallParent(tx.wired, {
-        startedBy: 'nixie',
-        action: tx.action,
-      });
+      const parent = await parts.options.resolveRingParent(tx.wired, tx.action);
 
       if (parent.kind !== 'found') {
         return refuse(parent);

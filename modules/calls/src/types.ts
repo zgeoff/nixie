@@ -150,8 +150,10 @@ export interface CallsOptions {
   readonly threadSubjectType: `${string}.${string}`;
   readonly agentSubjectType: `${string}.${string}`;
 
-  // The thread and the agent that a new call belongs to.
+  // The thread and the agent that a new call belongs to: one that the user starts, which names its
+  // thread, and a ring, which takes both from the inbox that asks.
   readonly resolveCallParent: WiredReadPort<[ask: CallParentAsk], CallParent>;
+  readonly resolveRingParent: WiredReadPort<[action: Pick<ActionOrigin, 'cause'>], RingParent>;
 
   // The path of nixie that shows a thread.
   readonly linkThread: (threadID: string) => string;
@@ -219,11 +221,11 @@ export interface CallsOptions {
   readonly onCallEnd: WiredPort<[callID: string], void>;
 }
 
-// A call the user starts names its thread, and its agent when several are there. A ring takes both
-// from the inbox that asks.
-type CallParentAsk =
-  | { readonly startedBy: 'you'; readonly threadID: string; readonly agentID?: string }
-  | { readonly startedBy: 'nixie'; readonly action: Pick<ActionOrigin, 'cause'> };
+// A call the user starts names its thread, and its agent when several are there.
+interface CallParentAsk {
+  readonly threadID: string;
+  readonly agentID?: string;
+}
 
 interface NamedAgent {
   readonly agentID: string;
@@ -245,7 +247,11 @@ export type CallParent =
   | { readonly kind: 'unknown-thread' }
   | { readonly kind: 'no-agent' }
   | { readonly kind: 'choose-agent'; readonly agents: readonly NamedAgent[] }
-  | { readonly kind: 'unknown-agent'; readonly agents: readonly NamedAgent[] }
+  | { readonly kind: 'unknown-agent'; readonly agents: readonly NamedAgent[] };
+
+export type RingParent =
+  | FoundParent
+  | { readonly kind: 'no-agent' }
   | { readonly kind: 'no-thread' };
 
 interface CallReport {

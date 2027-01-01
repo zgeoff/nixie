@@ -7,12 +7,14 @@ import { createGrokVoice } from '@heynixie/speech-xai';
 import invariant from 'tiny-invariant';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { resolveCallParent } from '../agents/resolve-call-parent.ts';
+import { resolveRingParent } from '../agents/resolve-ring-parent.ts';
 import { buildThreadLink } from './build-thread-link.ts';
 
 type WiredHere =
   | 'threadSubjectType'
   | 'agentSubjectType'
   | 'resolveCallParent'
+  | 'resolveRingParent'
   | 'linkThread'
   | 'postReport'
   | 'pickSessionID'
@@ -36,6 +38,8 @@ export function buildNixieCalls(options: Omit<CallsOptions, WiredHere>, threads:
     agentSubjectType: AGENT_SUBJECT_TYPE,
     resolveCallParent: (wired, ask) =>
       resolveCallParent({ ordinary, registry: threads.registry }, wired, ask),
+    resolveRingParent: (wired, action) =>
+      resolveRingParent({ ordinary, registry: threads.registry }, wired, action),
     linkThread: buildThreadLink,
     postReport: async (wired, report) => {
       await ordinary.postFeatureMessage(wired, { ...report, feature: 'calls' });
