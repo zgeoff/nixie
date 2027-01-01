@@ -33,7 +33,7 @@ const dialog = css({
   maxHeight: { base: '72dvh', md: 'calc(100dvh - 2rem)' },
   maxWidth: '100vw',
   overflowWrap: 'anywhere',
-  width: { base: 'full', md: '25rem', xl: 'calc(var(--agent-panel-width, 26rem) - 1rem)' },
+  width: { base: 'full', md: '25rem', xl: 'calc(var(--reply-panel-width) - 1rem)' },
   '&[open]': { display: 'flex' },
   '&::backdrop': { backgroundColor: 'rgb(0 0 0 / 0.25)' },
 });
