@@ -154,6 +154,6 @@ export const schemas = {
   participantSchema,
   threadSchema,
   summarySchema,
-  historyMessage,
+  historyMessage: historyMessage.extend({ visibility: z.literal('transcript').exactOptional() }),
   modelHistoryPage,
 };

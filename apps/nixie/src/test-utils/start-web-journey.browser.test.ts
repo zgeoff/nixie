@@ -116,8 +116,17 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
   await ctx.waitForText('No trigger is set.');
   await ctx.openPage('Threads');
   await ctx.openPageLink('Conversation');
-  await ctx.waitForText('The beans are dry.');
 
+  const chat = await ctx.waitForText('The beans are dry.');
+
+  expect(chat).not.toInclude('The note on this trigger');
+
+  await ctx.openSummary('Options');
+  await ctx.view.click('input[aria-label="Show transcript records"]');
+
+  const transcript = await ctx.waitForText('The note on this trigger');
+
+  expect(transcript).toInclude('Water the beans');
   expect(waiting).toInclude('next at');
 });
 

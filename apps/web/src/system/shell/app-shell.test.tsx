@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { LiveProvider } from '../live/live-provider.tsx';
@@ -36,6 +36,7 @@ function setupTest() {
             {
               ...(grouped ? { area: 'Yap' as const, nav: [{ to: '/', label: 'Home' }] } : {}),
               name: 'calls',
+              Glance: () => <section>Two calls today</section>,
               describeLock: () => Promise.resolve('Your call ends.'),
             },
           ],
@@ -47,6 +48,35 @@ function setupTest() {
       ),
   };
 }
+
+test('it keeps the work window closed until asked even on a wide conversation', async () => {
+  const ctx = setupTest();
+  const wide = globalThis.matchMedia('all');
+  const media = spyOn(globalThis, 'matchMedia').mockReturnValue(wide);
+
+  onTestFinished(() => {
+    media.mockRestore();
+  });
+
+  const rendered = ctx.render(true);
+
+  await rendered.findByText('The page');
+
+  expect(rendered.queryByText('Two calls today')).toBeNull();
+
+  const button = rendered.getByRole('button', { name: 'Show what nixie is doing' });
+
+  await ctx.user.click(button);
+
+  const panel = await rendered.findByRole('dialog', { name: 'What nixie is doing' });
+
+  expect(within(panel).getByText('Two calls today')).toBeVisible();
+
+  await ctx.user.click(within(panel).getByRole('button', { name: 'Close what nixie is doing' }));
+
+  expect(rendered.queryByText('Two calls today')).toBeNull();
+  expect(button).toHaveAttribute('aria-expanded', 'false');
+});
 
 test('it closes the menu and asks about unsent messages when you sign out from it', async () => {
   const ctx = setupTest();

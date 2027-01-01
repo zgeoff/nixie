@@ -31,6 +31,7 @@ function toForgottenMessage(message: Message): Message {
     messageID: message.messageID,
     atMs: message.atMs,
     author: message.author,
+    ...(message.visibility === 'transcript' ? { visibility: 'transcript' as const } : {}),
     ...(message.sourceMessageID === undefined ? {} : { sourceMessageID: message.sourceMessageID }),
     state: 'forgotten',
   };

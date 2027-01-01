@@ -17,7 +17,7 @@ import { RetryNotice } from '../session/retry-notice.tsx';
 import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 import { useUnsentMessages } from '../unsent/use-unsent-messages.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
-import { AgentButton, AgentWindow, useAgentWindow } from './agent-window.tsx';
+import { AgentWindow } from './agent-window.tsx';
 import { AreaTabs } from './area-tabs.tsx';
 import { buildNavigation } from './build-navigation.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
@@ -217,7 +217,6 @@ export function AppShell(props: AppShellProps): ReactNode {
   const controls = grouped ? 'Session controls' : 'Menu';
   const current = nav.current;
   const entries = nav.entries;
-  const agentWindow = useAgentWindow(current?.label === 'Yap');
   const hasWindow = areas.length > 0 && modules.some((module) => module.Glance !== undefined);
   const threadsRef = useRef<HTMLDialogElement>(null);
   const yap = areas.find((section) => section.label === 'Yap');
@@ -296,13 +295,7 @@ export function AppShell(props: AppShellProps): ReactNode {
             ))}
           </nav>
         )}
-        {hasWindow && !agentWindow.visible ? (
-          <AgentButton
-            onOpen={() => {
-              agentWindow.setVisible(true);
-            }}
-          />
-        ) : null}
+        {hasWindow && isStatusSettled ? <AgentWindow /> : null}
         <CatchUpNotice />
         {holds === undefined ? null : (
           <div className={css({ display: { base: 'none', lg: 'block' }, flexShrink: '0' })}>
@@ -499,9 +492,6 @@ export function AppShell(props: AppShellProps): ReactNode {
           {current && pathname !== '/tinker' ? <PhoneLinks section={current} /> : null}
           <div className={page}>{isStatusSettled ? props.children : null}</div>
         </div>
-        {hasWindow && agentWindow.visible && isStatusSettled ? (
-          <AgentWindow {...agentWindow} />
-        ) : null}
       </div>
       {areas.length > 0 ? <div className={bottom} /> : null}
     </div>

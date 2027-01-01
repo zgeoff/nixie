@@ -41,6 +41,7 @@ export interface OrdinaryAgent {
 }
 
 export interface OrdinaryMessage {
+  readonly visibility?: 'transcript';
   readonly threadID: string;
   readonly messageID: string;
   readonly author: OrdinaryAuthor;

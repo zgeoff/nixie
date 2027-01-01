@@ -417,12 +417,10 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         sends={sends}
         startKey={conversation.messages[0]?.messageID}
       >
-        {conversation.status === 'ready' &&
-        conversation.messages.length === 0 &&
-        outbox.entries.length === 0 ? (
-          <p className={notice}>No messages yet. Write to nixie below.</p>
-        ) : null}
         <ConversationList
+          hasCompleteHistory={conversation.status === 'ready' && !conversation.hasEarlier}
+          linkedMessageID={linkedMessageID}
+          showsRecords={transcript.isOn}
           agentLabel={props.agentLabel}
           actors={actors}
           entries={outbox.entries}

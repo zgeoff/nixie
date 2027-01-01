@@ -1,11 +1,152 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { css } from '../../styled-system/css';
 import { PictureBlock } from '../design/picture-block/picture-block.tsx';
 import { Pressable } from '../design/pressable/pressable.tsx';
 import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
+
+export function AgentWindow(): ReactNode {
+  const desktop = useSyncExternalStore(subscribeWidth, readWidth);
+
+  return <WorkWindow key={desktop ? 'popover' : 'dialog'} desktop={desktop} />;
+}
+
+const wide = '(min-width: 48rem)';
+
+function subscribeWidth(update: () => void) {
+  const query = globalThis.matchMedia(wide);
+
+  query.addEventListener('change', update);
+
+  return () => {
+    query.removeEventListener('change', update);
+  };
+}
+
+function readWidth() {
+  return 'showPopover' in HTMLElement.prototype && globalThis.matchMedia(wide).matches;
+}
+
+interface WorkWindowProps {
+  readonly desktop: boolean;
+}
+
+function WorkWindow(props: WorkWindowProps): ReactNode {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const popover = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  const close = (): void => {
+    popover.current?.hidePopover();
+    dialog.current?.close();
+    setVisible(false);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Show what nixie is doing"
+        title="Show what nixie is doing"
+        aria-expanded={visible}
+        aria-haspopup="dialog"
+        popoverTarget={props.desktop ? id : undefined}
+        className={css({
+          cursor: 'pointer',
+          padding: '2',
+          borderRadius: 'xl',
+          _expanded: { backgroundColor: 'bg.slip' },
+          _hover: { backgroundColor: 'surface' },
+        })}
+        onClick={() => {
+          if (dialog.current) {
+            setVisible(true);
+
+            dialog.current.showModal();
+          }
+        }}
+      >
+        <Stack />
+      </button>
+      {props.desktop ? (
+        <div
+          id={id}
+          ref={popover}
+          role="dialog"
+          aria-label="What nixie is doing"
+          popover="auto"
+          className={css({
+            position: 'fixed',
+            bottom: 'auto',
+            insetInlineStart: 'auto',
+            borderWidth: '0',
+            top: 'token(sizes.appBar)',
+            insetInlineEnd: '3',
+            margin: '0',
+            paddingRight: 'slipX',
+            paddingBottom: 'slipY',
+            width: 'min(26rem,92vw)',
+            backgroundColor: 'transparent',
+          })}
+          onBeforeToggle={(event) => {
+            setVisible(event.newState === 'open');
+          }}
+        >
+          {visible ? <AgentPanel onClose={close} /> : null}
+        </div>
+      ) : (
+        <dialog
+          aria-label="What nixie is doing"
+          ref={dialog}
+          className={css({
+            backgroundColor: 'transparent',
+            paddingRight: 'slipX',
+            paddingBottom: 'slipY',
+            width: 'min(24rem,92vw)',
+            margin: 'auto',
+            maxHeight: '85dvh',
+            _backdrop: { backgroundColor: 'scrim' },
+          })}
+          onClose={() => {
+            setVisible(false);
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              close();
+            }
+          }}
+        >
+          {visible ? <AgentPanel onClose={close} /> : null}
+        </dialog>
+      )}
+    </>
+  );
+}
+
+const blocks = [
+  { dark: { height: 11, y: 35 }, width: 62, x: 202, y: 33 },
+  { dark: { height: 11, y: 22 }, width: 56, x: 210, y: 20 },
+  {
+    dark: { height: 11, transform: 'rotate(-4 203 9)', y: 9 },
+    transform: 'rotate(-4 203 4)',
+    width: 54,
+    x: 203,
+    y: 4,
+  },
+];
+
+function Stack(): ReactNode {
+  return (
+    <svg aria-hidden="true" width="36" height="28" viewBox="199 0 70 48">
+      {blocks.map((block) => (
+        <PictureBlock {...block} border={2} height={14} key={block.y} radius={5} tone="sky" />
+      ))}
+    </svg>
+  );
+}
 
 const card = css({
   maxHeight: 'min(80dvh, calc(100dvh - 10rem))',
@@ -20,67 +161,23 @@ const card = css({
   '& h3': { color: 'textMuted', fontSize: 'sm', fontWeight: 'medium', marginBottom: '1' },
 });
 
-const wide = '(min-width: 80rem)';
-
-export function useAgentWindow(inConversation: boolean) {
-  const [hidden, setHidden] = useState(false);
-  const [opened, setOpened] = useState(false);
-  const desktop = useSyncExternalStore(subscribeWidth, readWidth);
-  const alongside = desktop && inConversation;
-  const visible = alongside ? !hidden : opened;
-
-  return {
-    alongside,
-    visible,
-    setVisible: (value: boolean) => {
-      if (alongside) {
-        setHidden(!value);
-        setOpened(false);
-      } else {
-        setOpened(value);
-      }
-    },
-  };
+interface AgentPanelProps {
+  readonly onClose: () => void;
 }
 
-interface AgentButtonProps {
-  readonly onOpen: () => void;
-}
-
-export function AgentButton(props: AgentButtonProps): ReactNode {
-  return (
-    <button
-      type="button"
-      aria-label="Show what nixie is doing"
-      title="Show what nixie is doing"
-      className={css({
-        cursor: 'pointer',
-        padding: '2',
-        borderRadius: 'xl',
-        _hover: { backgroundColor: 'surface' },
-      })}
-      onClick={props.onOpen}
-    >
-      <Stack />
-    </button>
-  );
-}
-
-export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode {
+function AgentPanel(props: AgentPanelProps): ReactNode {
   const modules = useWebModules();
-  const alongside = props.alongside;
-  const setVisible = props.setVisible;
-  const dialog = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
-    if (!alongside) {
-      dialog.current?.showModal();
-    }
-  }, [alongside]);
-
-  const panel = (
+  return (
     <SlippedCard variant="panel">
-      <div className={card}>
+      <div
+        className={card}
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest('a')) {
+            props.onClose();
+          }
+        }}
+      >
         <div
           className={css({
             display: 'flex',
@@ -107,9 +204,7 @@ export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode
             shape="round"
             icon="close"
             aria-label="Close what nixie is doing"
-            onClick={() => {
-              setVisible(false);
-            }}
+            onClick={props.onClose}
           />
         </div>
         {modules.map((module) => (module.Glance ? <module.Glance key={module.name} /> : null))}
@@ -119,89 +214,4 @@ export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode
       </div>
     </SlippedCard>
   );
-
-  if (alongside) {
-    return (
-      <aside
-        aria-label="What nixie is doing"
-        className={css({
-          width: 'var(--agent-panel-width)',
-          display: 'flex',
-          flexDirection: 'column',
-          paddingRight: '5',
-          paddingBlock: '4',
-          minHeight: '0',
-          overflowY: 'auto',
-          flexShrink: '0',
-        })}
-      >
-        {panel}
-      </aside>
-    );
-  }
-
-  return (
-    <dialog
-      aria-label="What nixie is doing"
-      ref={dialog}
-      className={css({
-        backgroundColor: 'transparent',
-        paddingRight: 'slipX',
-        paddingBottom: 'slipY',
-        width: 'min(24rem,92vw)',
-        margin: 'auto',
-        maxHeight: '85dvh',
-        _backdrop: { backgroundColor: 'scrim' },
-      })}
-      onClose={() => {
-        setVisible(false);
-      }}
-      onClick={(event) => {
-        if (
-          event.target === event.currentTarget ||
-          (event.target instanceof Element && event.target.closest('a'))
-        ) {
-          setVisible(false);
-        }
-      }}
-    >
-      {panel}
-    </dialog>
-  );
-}
-
-const blocks = [
-  { dark: { height: 11, y: 35 }, width: 62, x: 202, y: 33 },
-  { dark: { height: 11, y: 22 }, width: 56, x: 210, y: 20 },
-  {
-    dark: { height: 11, transform: 'rotate(-4 203 9)', y: 9 },
-    transform: 'rotate(-4 203 4)',
-    width: 54,
-    x: 203,
-    y: 4,
-  },
-];
-
-function Stack(): ReactNode {
-  return (
-    <svg aria-hidden="true" width="36" height="28" viewBox="199 0 70 48">
-      {blocks.map((block) => (
-        <PictureBlock {...block} border={2} height={14} key={block.y} radius={5} tone="sky" />
-      ))}
-    </svg>
-  );
-}
-
-function subscribeWidth(update: () => void) {
-  const query = globalThis.matchMedia(wide);
-
-  query.addEventListener('change', update);
-
-  return () => {
-    query.removeEventListener('change', update);
-  };
-}
-
-function readWidth() {
-  return globalThis.matchMedia(wide).matches;
 }

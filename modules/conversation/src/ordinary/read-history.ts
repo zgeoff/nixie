@@ -339,6 +339,7 @@ function toLegacyMessage(
   return {
     threadID: query.threadID,
     messageID: entry.id,
+    ...(entry.type === 'reminders.due' ? { visibility: 'transcript' as const } : {}),
     atMs: entry.atMs,
     seq: entry.seq,
     author,

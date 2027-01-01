@@ -2,6 +2,7 @@ import { toSettledResult } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { css } from '../../../styled-system/css';
+import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
 import { buildThreadPath } from '../threads/build-thread-path.ts';
 import { toMessageAnchor } from '../to-message-anchor.ts';
@@ -23,6 +24,13 @@ type InputRead =
   | { readonly kind: 'read'; readonly input: InspectedInput };
 
 const bodyText = css({
+  backgroundColor: 'surface',
+  borderRadius: 'panelField',
+  borderColor: 'border',
+  borderWidth: '1px',
+  padding: '3',
+  fontSize: 'sm',
+  lineHeight: '1.65',
   whiteSpace: 'pre-wrap',
   overflowWrap: 'anywhere',
   userSelect: 'text',
@@ -75,36 +83,66 @@ export function RequestInputPane(props: RequestInputPaneProps): ReactNode {
   }
 
   return (
-    <>
-      <h3>
-        {input.agent} · {request.provider} {request.model}
+    <div
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: '3',
+        overflowWrap: 'anywhere',
+      })}
+    >
+      <h3 className={css({ textStyle: 'menuPlace' })}>
+        {input.agent}{' '}
+        <span className={css({ color: 'textMuted', fontWeight: 'normal' })}>
+          · {request.provider} {request.model}
+        </span>
       </h3>
-      <label>
-        Request{' '}
-        <select
-          value={input.requestID}
-          onChange={(event) => {
-            props.onPick(input.turnID, event.target.value);
-          }}
-        >
-          {input.requests.map((item, index) => (
-            <option key={item.requestID} value={item.requestID}>
-              {index + 1} of {input.requests.length} ·{' '}
-              {item.purpose === 'compaction' ? 'Summary' : 'Turn'} · {item.outcome}
-            </option>
-          ))}
-        </select>
-      </label>
-      {props.turnOutcome === undefined ? null : <p>{props.turnOutcome}</p>}
-      <p>Request {request.outcome}.</p>
-      <h4>{sourceLabels[input.source]}</h4>
-      {input.gaps.length === 0 ? null : (
-        <ul aria-label="Gaps in model input">
-          {input.gaps.map((gap) => (
-            <li key={gap}>{gap}</li>
-          ))}
-        </ul>
+      {input.requests.length === 1 ? (
+        <p className={css({ fontSize: 'sm', color: 'textMuted' })}>
+          {request.purpose === 'compaction' ? 'Summary' : 'Request'} {request.outcome}.
+        </p>
+      ) : (
+        <label className={css({ display: 'grid', gap: '1', fontSize: 'sm' })}>
+          Request
+          <select
+            className={pageStyles.select}
+            value={input.requestID}
+            onChange={(event) => {
+              props.onPick(input.turnID, event.target.value);
+            }}
+          >
+            {input.requests.map((item, index) => (
+              <option key={item.requestID} value={item.requestID}>
+                {index + 1} of {input.requests.length} ·{' '}
+                {item.purpose === 'compaction' ? 'Summary' : 'Turn'} · {item.outcome}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
+      {props.turnOutcome === undefined ? null : <p>{props.turnOutcome}</p>}
+      <div
+        className={css({
+          display: 'grid',
+          gap: '1',
+          borderInlineStartWidth: '3px',
+          borderColor: 'bright.sky',
+          paddingInlineStart: '3',
+          fontSize: 'sm',
+        })}
+      >
+        <h4 className={css({ fontWeight: 'bold' })}>{sourceLabels[input.source]}</h4>
+        {input.gaps.length === 0 ? null : (
+          <ul
+            aria-label="Gaps in model input"
+            className={css({ color: 'textMuted', display: 'grid', gap: '1' })}
+          >
+            {input.gaps.map((gap) => (
+              <li key={gap}>{gap}</li>
+            ))}
+          </ul>
+        )}
+      </div>
       {input.body === null ? null : (
         <pre aria-label="Full model request" className={bodyText}>
           {input.body}
@@ -129,13 +167,15 @@ export function RequestInputPane(props: RequestInputPaneProps): ReactNode {
 
               return (
                 <li key={messageID}>
-                  <a href={href}>{text || `Message ${messageID}`}</a>
+                  <a className={pageStyles.link} href={href}>
+                    {text || `Message ${messageID}`}
+                  </a>
                 </li>
               );
             })}
           </ul>
         </section>
       )}
-    </>
+    </div>
   );
 }

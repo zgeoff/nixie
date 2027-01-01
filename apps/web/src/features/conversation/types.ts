@@ -9,6 +9,7 @@ interface MessageHeader {
     | { readonly kind: 'actor'; readonly actorID: string }
     | { readonly kind: 'sender'; readonly sender: string; readonly threadID?: string };
   readonly agentLabel?: string;
+  readonly visibility?: 'transcript';
   readonly agentName?: string;
   readonly originThreadID?: string;
   readonly scheduleID?: string;
