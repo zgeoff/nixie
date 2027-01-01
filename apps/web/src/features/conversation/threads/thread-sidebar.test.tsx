@@ -291,3 +291,43 @@ test('it reports a failed pin when the browser refuses storage', async () => {
   expect(alert).toHaveTextContent('Allow storage in this browser to change pins.');
   expect(rendered.queryByRole('list', { name: 'Pinned' })).toBeNull();
 });
+
+test('it keeps the home conversation in reach while you search and pages past recent pins', async () => {
+  const latest = {
+    threadID: 'sails',
+    subject: 'Canvas sails',
+    participants: [],
+    membershipVersion: 1,
+    messageID: null,
+  };
+
+  const older = { ...latest, threadID: 'lap', subject: 'Lap times' };
+
+  const stub = buildStubNixie({
+    'conversation.list': { items: [latest], next: 'earlier' },
+    'conversation.find': { items: [older], next: null },
+  });
+
+  stub.nixie.storage.write('nixie:thread-pin:actor-you:sails', '1');
+
+  const user = userEvent.setup();
+
+  const rendered = renderWithRouter(<ThreadSidebar />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
+  await rendered.findByRole('link', { name: 'Canvas sails' });
+
+  stub.updateValue('conversation.list', { items: [older], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Show more threads' }));
+  await rendered.findByRole('link', { name: 'Lap times' });
+  await user.type(rendered.getByRole('searchbox', { name: 'Find a thread' }), 'lap{Enter}');
+
+  const matches = await rendered.findByRole('list', { name: 'Search results' });
+
+  await within(matches).findByRole('link', { name: 'Lap times' });
+
+  expect(rendered.getByRole('link', { name: 'Main conversation' })).toHaveAttribute('href', '/');
+});

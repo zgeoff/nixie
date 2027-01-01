@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { renderLivePages } from '../../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
+import { pickField } from '../../../system/utils/pick-field.ts';
+import { conversationModule } from '../conversation-module.tsx';
 import { scheduledThreadsModule } from '../schedule/scheduled-threads-module.ts';
 import { threadsModule } from './threads-module.tsx';
 import { ThreadsPage } from './threads-page.tsx';
@@ -27,7 +29,11 @@ test('it finds a subject and opens the public thread address', async () => {
     },
   });
 
-  const rendered = renderWithRouter(<ThreadsPage />, { nixie: stub.nixie });
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
   const user = userEvent.setup();
 
   const search = await rendered.findByRole('searchbox', { name: 'Thread subject' });
@@ -123,7 +129,11 @@ test('it shows the conversation once the threads load, so its link never moves u
   });
 
   const gate = stub.hold('conversation.list');
-  const rendered = renderWithRouter(<ThreadsPage />, { nixie: stub.nixie });
+
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
 
   await rendered.findByText('Loading threads…');
 
@@ -139,4 +149,237 @@ test('it shows the conversation once the threads load, so its link never moves u
   });
 
   expect(link).toHaveAttribute('href', '/');
+});
+
+test('it keeps the main conversation first as you load older threads', async () => {
+  const recent = {
+    threadID: 'dunes',
+    subject: 'Sand dunes',
+    membershipVersion: 1,
+    messageID: null,
+    participants: [],
+  };
+
+  const stub = buildStubNixie({
+    'conversation.list': { items: [recent], next: 'before-dunes' },
+  });
+
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
+  const user = userEvent.setup();
+
+  await rendered.findByRole('link', { name: 'Sand dunes' });
+
+  stub.updateValue('conversation.list', {
+    items: [
+      { ...recent, threadID: 'tidal', subject: 'Tidal pools' },
+      { ...recent, threadID: 'conversation', subject: 'Conversation' },
+    ],
+    next: null,
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Show more threads' }));
+  await rendered.findByRole('link', { name: 'Tidal pools' });
+
+  const rows = within(rendered.getByRole('list', { name: 'Threads' }));
+
+  expect(rows.getAllByRole('link').map((link) => link.getAttribute('href'))).toStrictEqual([
+    '/',
+    '/threads/dunes',
+    '/threads/tidal',
+  ]);
+});
+
+test('it shows pins from beyond the first page and lets you search across all threads and return', async () => {
+  const earlier = {
+    threadID: 'pond',
+    subject: 'Lily pond',
+    membershipVersion: 1,
+    participants: [],
+  };
+
+  const recent = { ...earlier, threadID: 'hedge', subject: 'Beech hedge', messageID: null };
+
+  const stub = buildStubNixie({
+    'conversation.list': { items: [recent], next: 'older' },
+    'conversation.find': { items: [recent], next: null },
+    'conversation.read-thread': { thread: earlier, messages: [], next: null },
+  });
+
+  stub.nixie.storage.write('nixie:thread-pin:actor-you:pond', '1');
+
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
+  const user = userEvent.setup();
+
+  await rendered.findByRole('link', { name: 'Beech hedge' });
+  await user.click(rendered.getByRole('button', { name: 'Pinned' }));
+
+  const pin = await rendered.findByRole('link', { name: 'Lily pond' });
+
+  expect(pin).toHaveAttribute('href', '/threads/pond');
+  expect(rendered.queryByRole('link', { name: 'Beech hedge' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Show more threads' })).toBeNull();
+
+  const search = rendered.getByRole('searchbox', { name: 'Thread subject' });
+
+  await user.type(search, 'hedge{Enter}');
+  await rendered.findByRole('link', { name: 'Beech hedge' });
+
+  expect(rendered.queryByRole('link', { name: 'Lily pond' })).toBeNull();
+
+  await user.keyboard('{Escape}');
+
+  const unpin = await rendered.findByRole('button', { name: 'Unpin Lily pond' });
+
+  await user.click(unpin);
+  await rendered.findByText(/No pinned threads/u);
+
+  expect(rendered.getByRole('button', { name: 'Pinned' })).toHaveAttribute('aria-pressed', 'true');
+
+  await user.click(rendered.getByRole('button', { name: 'All' }));
+  await rendered.findByRole('link', { name: 'Beech hedge' });
+
+  expect(rendered.queryByRole('link', { name: 'Lily pond' })).toBeNull();
+});
+
+test('it reads only the next group of older pins when you ask to see more', async () => {
+  const stub = buildStubNixie({
+    'conversation.list': { items: [], next: null },
+  });
+
+  const pins = Array.from({ length: 11 }, (_, index) => `plan-${index}`);
+
+  for (const id of pins) {
+    stub.nixie.storage.write(`nixie:thread-pin:actor-you:${id}`, '1');
+  }
+
+  stub.updateValueByInput('conversation.read-thread', (input) => {
+    const threadID = String(pickField(input, 'threadID'));
+
+    return {
+      thread: { threadID, subject: `Building ${threadID}`, membershipVersion: 1, participants: [] },
+      messages: [],
+      next: null,
+    };
+  });
+
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
+  const user = userEvent.setup();
+
+  await rendered.findByRole('link', { name: 'Conversation' });
+  await user.click(rendered.getByRole('button', { name: 'Pinned' }));
+  await rendered.findByRole('link', { name: 'Building plan-9' });
+
+  expect(stub.calls.filter((call) => call.operation === 'conversation.read-thread')).toHaveLength(
+    10,
+  );
+
+  expect(rendered.queryByRole('link', { name: 'Building plan-10' })).toBeNull();
+
+  await user.click(rendered.getByRole('button', { name: 'Show more pins' }));
+  await rendered.findByRole('link', { name: 'Building plan-10' });
+
+  expect(rendered.queryByRole('button', { name: 'Show more pins' })).toBeNull();
+});
+
+test('it lets you remove a pin for a thread you can no longer open', async () => {
+  const stub = buildStubNixie(
+    { 'conversation.list': { items: [], next: null } },
+    {
+      'conversation.read-thread': {
+        kind: 'failed',
+        actionID: 'read-lost',
+        reason: 'Thread missing',
+      },
+    },
+  );
+
+  stub.nixie.storage.write('nixie:thread-pin:actor-you:lost', '1');
+
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
+  const user = userEvent.setup();
+
+  await rendered.findByRole('link', { name: 'Conversation' });
+  await user.click(rendered.getByRole('button', { name: 'Pinned' }));
+
+  const remove = await rendered.findByRole('button', { name: 'Unpin Unavailable thread' });
+
+  expect(rendered.queryByRole('link', { name: 'Unavailable thread' })).toBeNull();
+
+  await user.click(remove);
+  await rendered.findByText(/No pinned threads/u);
+
+  expect(stub.nixie.storage.listKeys('nixie:thread-pin:')).toStrictEqual([]);
+});
+
+test('it omits the main conversation in both lists when home belongs to another module', async () => {
+  const home = {
+    threadID: 'conversation',
+    subject: 'Conversation',
+    membershipVersion: 1,
+    messageID: null,
+    participants: [],
+  };
+
+  const row = { ...home, threadID: 'market', subject: 'Market day' };
+
+  const stub = buildStubNixie({
+    'conversation.list': { items: [row], next: null },
+    'conversation.find': { items: [home], next: null },
+  });
+
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [threadsModule],
+  });
+
+  const user = userEvent.setup();
+
+  await rendered.findByRole('link', { name: 'Market day' });
+
+  expect(rendered.queryByRole('link', { name: 'Conversation' })).toBeNull();
+
+  await user.type(
+    rendered.getByRole('searchbox', { name: 'Thread subject' }),
+    'Conversation{Enter}',
+  );
+
+  await rendered.findByText('No threads found.');
+
+  expect(rendered.queryByRole('link', { name: 'Conversation' })).toBeNull();
+});
+
+test('it describes each same-named thread using its participants and model', async () => {
+  const items = ['elm', 'spruce'].map((threadID) => ({
+    threadID,
+    subject: 'Path survey',
+    membershipVersion: 1,
+    messageID: null,
+    participants: [
+      { threadID, inboxID: threadID, agentID: threadID, membershipID: threadID, model: threadID },
+    ],
+  }));
+
+  const stub = buildStubNixie({ 'conversation.list': { items, next: null } });
+  const rendered = renderWithRouter(<ThreadsPage />, { nixie: stub.nixie });
+
+  const links = await rendered.findAllByRole('link', { name: 'Path survey' });
+
+  expect(links[0]).toHaveAccessibleDescription('Agent · elm');
+  expect(links[1]).toHaveAccessibleDescription('Agent · spruce');
 });

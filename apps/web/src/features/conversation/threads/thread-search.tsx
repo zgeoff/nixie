@@ -24,6 +24,7 @@ export function ThreadSearch(props: ThreadSearchProps): ReactNode {
       }}
     >
       <SearchField
+        enterKeyHint="search"
         label={props.label}
         placeholder={props.placeholder}
         submitLabel={props.submitLabel}
@@ -31,7 +32,7 @@ export function ThreadSearch(props: ThreadSearchProps): ReactNode {
         onSearch={(words) => {
           setDraft(words);
 
-          if (words === '') {
+          if (words.trim() === '') {
             props.onSearch('');
           }
         }}

@@ -1140,6 +1140,61 @@ test('it keeps all six areas within reach on a phone and finds a setting without
   });
 });
 
+test('it finds and pins an older thread on a phone and can reopen it after a reload', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  await you.act('kernel.pause', {});
+
+  const first = await you.act('conversation.create-thread', { message: 'Plan the orchard' });
+
+  invariant(first.kind === 'done', 'could not open the first thread');
+
+  // More than one page separates the oldest thread from the recent ones.
+  await Promise.all(
+    Array.from({ length: 32 }, (_, index) =>
+      you.act('conversation.create-thread', { message: `Walk number ${index}` }),
+    ),
+  );
+
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/threads`);
+  await page.waitForText('Walk number 31');
+
+  const oldest = 'main a[aria-label="Plan the orchard"]';
+
+  const hidden = await page.view.evaluate<boolean>(`document.querySelector('${oldest}') === null`);
+
+  expect(hidden).toBe(true);
+
+  await page.writeField('main input[aria-label="Thread subject"]', 'orchard');
+  await page.view.press('Enter');
+  await page.waitForSelector(oldest);
+  await page.view.click('main button[aria-label="Pin Plan the orchard"]');
+  await page.waitForSelector('main button[aria-label="Unpin Plan the orchard"]');
+  await page.view.navigate(`${served.url}/threads`);
+  await page.clickButton('Pinned');
+  await page.waitForSelector('main ul[aria-label="Pinned threads"] a');
+  await page.view.click(oldest);
+  await page.waitForText('Plan the orchard');
+
+  const path = await page.view.evaluate<string>('location.pathname');
+
+  expect(path).toBe(`/threads/${first.value.threadID}`);
+});
+
 test('it opens the thread list over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);

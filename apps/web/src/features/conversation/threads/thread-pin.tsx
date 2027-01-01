@@ -11,7 +11,7 @@ interface ThreadPinProps {
 
 const pin = css({
   alignItems: 'center',
-  borderRadius: 'lg',
+  borderRadius: 'round',
   color: 'textMuted',
   cursor: 'pointer',
   display: 'inline-flex',
@@ -20,7 +20,13 @@ const pin = css({
   minHeight: { base: '9', _touch: '11' },
   width: { base: '9', _touch: '11' },
   _hover: { backgroundColor: 'raised', color: 'text' },
-  '&[aria-pressed=true]': { color: 'link' },
+  _focusVisible: { outline: '2px solid', outlineOffset: '-2px', outlineColor: 'border.focus' },
+  '&[aria-pressed=true] svg': {
+    color: 'text.onBright',
+    backgroundColor: 'bright.yellow',
+    transform: 'rotate(18deg)',
+  },
+  '& svg': { padding: '5px', borderRadius: 'round', width: '28px', height: '28px' },
 });
 
 export function ThreadPin(props: ThreadPinProps): ReactNode {
