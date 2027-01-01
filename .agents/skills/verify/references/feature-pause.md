@@ -13,8 +13,8 @@ banner.
 
 ## How a user reaches it
 
-- Open "Session controls" and press "Pause nixie". The banner stays in view when the user changes
-  pages. Press "Resume nixie" on the banner.
+- Open "Session controls" and press "Pause nixie" to hold turns in every thread. Change pages and
+  press "Resume nixie" on the banner to let the waiting turns start.
 
 ## How to drive it
 
