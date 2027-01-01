@@ -2,10 +2,13 @@ import type { InputOf } from '@heynixie/contract';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatPrice } from './format-price.ts';
@@ -49,8 +52,16 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
         }
       }}
     >
-      <div className={pageStyles.form}>
-        <label>
+      <ListHeading title="Model and prices" />
+      <div
+        className={css({
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,15rem),1fr))',
+          gap: '4',
+          alignItems: 'end',
+        })}
+      >
+        <label className={pageStyles.field}>
           Model{' '}
           <input
             autoComplete="off"
@@ -60,7 +71,7 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
             value={model}
           />
         </label>
-        <label>
+        <label className={pageStyles.field}>
           Dollars for a second of a recording{' '}
           <input
             autoComplete="off"
@@ -72,7 +83,7 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
             value={second}
           />
         </label>
-        <label>
+        <label className={pageStyles.field}>
           Dollars for a question{' '}
           <input
             autoComplete="off"
@@ -89,13 +100,13 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
         nixie works out what each question costs from these prices, and the Spending page shows it.
         When you change the model, give the prices of that model.
       </p>
-      <button
-        className={pageStyles.button}
-        disabled={change.isPending || model.trim() === ''}
+      <Pressable
+        kind="sky"
+        size="medium"
         type="submit"
-      >
-        {change.isPending ? 'Saving…' : 'Save'}
-      </button>
+        disabled={change.isPending || model.trim() === ''}
+        label={change.isPending ? 'Saving…' : 'Save'}
+      />
       {isRefused ? <p role="alert">Write each price in dollars, above 0, such as 0.009.</p> : null}
       <PressWait press={press} />
       {change.isError ? (

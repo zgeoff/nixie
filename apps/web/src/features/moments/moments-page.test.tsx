@@ -43,6 +43,17 @@ function setupTest() {
   };
 }
 
+test('it clears a moments search without losing the retired filter', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open({ query: 'iris', retired: true });
+
+  const clear = await rendered.findByRole('button', { name: 'Clear the search' });
+
+  await ctx.user.click(clear);
+
+  expect(ctx.onSearch).toHaveBeenCalledExactlyOnceWith({ retired: true });
+});
+
 test('it lists the moments newest first, each linked to its page', async () => {
   const ctx = setupTest();
 
@@ -145,7 +156,7 @@ test('it searches for the words you type', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();
 
-  const words = await rendered.findByRole('textbox', { name: 'Words' });
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await ctx.user.type(words, ' landing ');
   await ctx.user.click(rendered.getByRole('button', { name: 'Search' }));

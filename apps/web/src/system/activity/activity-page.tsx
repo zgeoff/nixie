@@ -16,17 +16,6 @@ import { collectLatestRecords } from './collect-latest-records.ts';
 
 const firstPage: number | null = null;
 const pageSize = 200;
-
-const page = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4',
-  marginInline: 'auto',
-  maxWidth: '3xl',
-  padding: { base: '4', md: '6' },
-  width: '100%',
-});
-
 const muted = css({ color: 'textMuted', fontSize: 'sm' });
 const list = css({ display: 'flex', flexDirection: 'column' });
 
@@ -37,7 +26,13 @@ const filters = css({
   gap: '2',
   borderBottomWidth: '1px',
   paddingBottom: '4',
-  '& select': { marginInlineStart: 'auto', maxWidth: '100%' },
+  '& select': {
+    marginInlineStart: 'auto',
+    flex: '0 1 auto',
+    minWidth: '0',
+    maxWidth: { base: '100%', md: '50%' },
+    textOverflow: 'ellipsis',
+  },
 });
 
 const filter = css({
@@ -99,14 +94,14 @@ export function ActivityPage(): ReactNode {
       : 'No matching activity.';
 
   return (
-    <main className={page}>
-      <h1 className={pageStyles.heading}>Activity</h1>
-      <p className={muted}>
-        Open an action to see what went in and what came back.{' '}
+    <main className={pageStyles.page}>
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Activity</h1>
         <Link className={pageStyles.link} to="/failures">
           What keeps failing
         </Link>
-      </p>
+      </div>
+      <p className={muted}>Open an action to see what went in and what came back.</p>
       <ActivitySearch onSearch={setQuery} />
       <div className={filters}>
         <button
@@ -152,6 +147,7 @@ export function ActivityPage(): ReactNode {
         <p role="alert">
           The activity did not load. {describeRequestError(activity.error)}{' '}
           <button
+            className={pageStyles.button}
             onClick={() => {
               void activity.refetch();
             }}

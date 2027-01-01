@@ -1026,6 +1026,19 @@ test('it keeps all six areas within reach on a phone and finds a setting without
     `[...document.querySelectorAll('main a')].map(link => link.pathname)`,
   );
 
+  await page.writeField(search, 'images');
+  await page.waitForSelector('main a[href="/drawing-settings"]');
+  await page.view.click('main a[href="/drawing-settings"]');
+  await page.waitForSelector('main a[href="/images"]');
+  await page.view.click('main a[href="/images"]');
+  await page.waitForSelector('main a[href="/drawing-settings"]');
+
+  const setupForms = await page.view.evaluate<number>(
+    'document.querySelectorAll("main input[type=password]").length',
+  );
+
+  expect(setupForms).toBe(0);
+
   expect({ visible, matches }).toStrictEqual({
     visible: ['Yap', 'Gossip', 'Brain', 'Stuff', 'Friends', 'Tinker'],
     matches: ['/passkeys'],
@@ -3018,7 +3031,9 @@ test('it answers the message that waited once you connect the first model on the
   await page.send('When should I sow the peas?');
   await page.waitForText('When should I sow the peas?');
   await page.view.navigate(`${fresh.url}/models`);
-  await page.waitForText('The shed');
+  await page.waitForSelector('main a[href="/model-providers"]');
+  await page.view.click('main a[href="/model-providers"]');
+  await page.waitForSelector('li[aria-label="The shed"] button');
   await page.view.scrollTo('li[aria-label="The shed"] button');
   await page.view.click('li[aria-label="The shed"] button');
   await page.waitForSelector('form[aria-label="Connect The shed"] input');
@@ -3026,6 +3041,9 @@ test('it answers the message that waited once you connect the first model on the
   await page.view.click('form[aria-label="Connect The shed"] input');
   await page.view.type('a-shed-key');
   await page.clickButton('Save the key');
+  await page.waitForText('Replace the key');
+  await page.view.scrollTo('main a[href="/models"]');
+  await page.view.click('main a[href="/models"]');
   await page.waitForSelector('optgroup[label="The shed"]');
   await page.updateChoice('select[aria-label=Model]', 'The shed');
   await page.clickButton('Use it');

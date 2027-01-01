@@ -34,7 +34,12 @@ export function TriggersPage(): ReactNode {
         </p>
       ) : null}
       {listed.isSuccess && triggers.length === 0 ? (
-        <p className={pageStyles.muted}>No trigger is set.</p>
+        <div>
+          <p>No trigger is set.</p>
+          <p className={pageStyles.muted}>
+            Ask nixie in a conversation to set a trigger for that thread.
+          </p>
+        </div>
       ) : null}
       <ul aria-label="Triggers" className={pageStyles.list}>
         {triggers.map((trigger) => (

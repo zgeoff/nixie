@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
 import { scheduledThreadsModule } from '../schedule/scheduled-threads-module.ts';
+import { threadsModule } from './threads-module.tsx';
 import { ThreadsPage } from './threads-page.tsx';
 
 test('it finds a subject and opens the public thread address', async () => {
@@ -54,16 +56,20 @@ test('it saves the wake limit from thread settings', async () => {
     'conversation.set-wake-limit': null,
   });
 
-  const rendered = renderWithRouter(<ThreadsPage />, { nixie: stub.nixie });
+  const rendered = renderLivePages({ module: threadsModule, path: '/threads', stub });
   const user = userEvent.setup();
 
-  const settings = await rendered.findByText('Thread settings');
+  const settings = await rendered.findByRole('link', { name: 'Thread settings' });
+
+  expect(stub.calls.some((call) => call.operation === 'conversation.read-wake-limit')).toBe(false);
 
   await user.click(settings);
 
   const limit = await rendered.findByRole('textbox', {
     name: 'Times in a row agents may wake each other',
   });
+
+  expect(rendered.router.state.location.pathname).toBe('/thread-settings');
 
   await user.clear(limit);
   await user.type(limit, '12');
@@ -80,6 +86,11 @@ test('it saves the wake limit from thread settings', async () => {
   }).toStrictEqual({ writes: [{ times: 12 }] });
 
   expect(limit).toHaveValue('13');
+
+  await user.click(rendered.getByRole('link', { name: 'Back to threads' }));
+  await rendered.findByRole('heading', { name: 'Threads' });
+
+  expect(rendered.router.state.location.pathname).toBe('/threads');
 });
 
 test('it opens scheduled threads from the thread list', async () => {

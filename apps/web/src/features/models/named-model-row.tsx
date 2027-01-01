@@ -44,56 +44,60 @@ export function NamedModelRow(props: NamedModelRowProps): ReactNode {
 
   return (
     <li className={pageStyles.row}>
-      <span>
-        {name}: {shown?.model.name ?? model.choice.model}
-      </span>
-      <span className={pageStyles.muted}>
-        {model.about} {formatPrices(shown?.model.prices ?? null)}
-      </span>
-      {model.waiting === null ? null : <span role="alert">{model.waiting}</span>}
-      {open === 'remove' ? (
-        <div aria-label={`Remove ${name}`} className={pageStyles.confirmation} role="group">
-          <span>
-            Remove {name}? Any thread using it waits on its next turn until you restore the name or
-            choose another model.
+      <div className={pageStyles.rowHeader}>
+        <div>
+          <h4>
+            {name}: {shown?.model.name ?? model.choice.model}
+          </h4>
+          <span className={pageStyles.muted}>
+            {model.about} {formatPrices(shown?.model.prices ?? null)}
           </span>
-          <button
-            disabled={saving.isPending}
-            onClick={() => {
-              saving.mutate({ agentModels: { [name]: null } });
-            }}
-            type="button"
-          >
-            Remove it
-          </button>
-          <button disabled={saving.isPending} onClick={close} type="button">
-            Keep
-          </button>
+          {model.waiting === null ? null : <span role="alert">{model.waiting}</span>}
         </div>
-      ) : (
-        <div className={pageStyles.actions}>
-          <button
-            aria-label={`Change ${name}`}
-            className={pageStyles.button}
-            onClick={() => {
-              setOpen('change');
-            }}
-            type="button"
-          >
-            Change
-          </button>
-          <button
-            aria-label={`Remove ${name}`}
-            className={pageStyles.button}
-            onClick={() => {
-              setOpen('remove');
-            }}
-            type="button"
-          >
-            Remove
-          </button>
-        </div>
-      )}
+        {open === 'remove' ? (
+          <div aria-label={`Remove ${name}`} className={pageStyles.confirmation} role="group">
+            <span>
+              Remove {name}? Any thread using it waits on its next turn until you restore the name
+              or choose another model.
+            </span>
+            <button
+              disabled={saving.isPending}
+              onClick={() => {
+                saving.mutate({ agentModels: { [name]: null } });
+              }}
+              type="button"
+            >
+              Remove it
+            </button>
+            <button disabled={saving.isPending} onClick={close} type="button">
+              Keep
+            </button>
+          </div>
+        ) : (
+          <div className={pageStyles.actions}>
+            <button
+              aria-label={`Change ${name}`}
+              className={pageStyles.button}
+              onClick={() => {
+                setOpen('change');
+              }}
+              type="button"
+            >
+              Change
+            </button>
+            <button
+              aria-label={`Remove ${name}`}
+              className={pageStyles.button}
+              onClick={() => {
+                setOpen('remove');
+              }}
+              type="button"
+            >
+              Remove
+            </button>
+          </div>
+        )}
+      </div>
       <PressWait press={saving.press} />
       {saving.isError ? (
         <p role="alert">{describePressError('It was not removed.', saving.error)}</p>

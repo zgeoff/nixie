@@ -2,8 +2,11 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
 import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
@@ -57,7 +60,10 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Moments</h1>
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Moments</h1>
+        <MomentsExport />
+      </div>
       <MomentsSearchForm onSearch={props.onSearch} search={search} />
       <WhoseFilter
         onChange={(whose) => {
@@ -67,7 +73,6 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
         }}
         whose={search.whose}
       />
-      <MomentsExport />
       {isWordsOnly ? (
         <p className={pageStyles.muted}>
           This search went by words alone, because search by meaning isn't ready yet.
@@ -117,12 +122,18 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
 }
 
 function MomentsSearchForm(props: MomentsPageProps): ReactNode {
-  const [text, setText] = useState(props.search.query ?? '');
+  const submitted = props.search.query ?? '';
+  const [draft, setDraft] = useState({ submitted, text: submitted });
+
+  // Browser history changes the submitted words without replacing the focused field.
+  if (draft.submitted !== submitted) {
+    setDraft({ submitted, text: submitted });
+  }
+
+  const text = draft.text;
   const isRetired = props.search.retired === true;
 
-  const submit = (includesRetired: boolean): void => {
-    const query = text.trim();
-
+  const submit = (includesRetired: boolean, query = text.trim()): void => {
     props.onSearch({
       ...(query === '' ? {} : { query }),
       ...(includesRetired ? { retired: true } : {}),
@@ -133,7 +144,13 @@ function MomentsSearchForm(props: MomentsPageProps): ReactNode {
   return (
     <form
       aria-label="Search moments"
-      className={pageStyles.form}
+      className={css({
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '12px',
+        alignItems: 'center',
+        '& > div': { flex: '1 1 18rem', minWidth: '0' },
+      })}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -141,25 +158,27 @@ function MomentsSearchForm(props: MomentsPageProps): ReactNode {
       }}
       role="search"
     >
-      <input
-        aria-label="Words"
+      <SearchField
+        label="Words"
+        submitLabel="Search"
         maxLength={500}
-        onChange={(event) => {
-          setText(event.target.value);
+        placeholder="Search titles, notes and reflections"
+        words={text}
+        onSearch={(words) => {
+          setDraft({ submitted, text: words });
+
+          if (words === '' && props.search.query !== undefined) {
+            submit(isRetired, '');
+          }
         }}
-        placeholder="Words in a title, a note or a reflection"
-        value={text}
       />
-      <button className={pageStyles.button} type="submit">
-        Search
-      </button>
       <label className={pageStyles.check}>
-        <input
-          checked={isRetired}
-          onChange={(event) => {
-            submit(event.target.checked);
+        <TickBox
+          label="Show retired moments"
+          isTicked={isRetired}
+          onTick={(checked) => {
+            submit(checked);
           }}
-          type="checkbox"
         />
         Show retired moments
       </label>
@@ -181,7 +200,11 @@ function MomentRow(props: MomentRowProps): ReactNode {
   return (
     <li aria-label={title} className={pageStyles.row}>
       <Link
-        className={pageStyles.link}
+        className={css({
+          textStyle: 'panelTitle',
+          color: 'text',
+          _hover: { textDecoration: 'underline', textUnderlineOffset: '4px' },
+        })}
         params={{ momentID: moment.momentID }}
         to="/moments/$momentID"
       >

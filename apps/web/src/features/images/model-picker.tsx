@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
@@ -14,22 +16,15 @@ interface ModelPickerProps {
   readonly settings: ImagesSettings;
 }
 
-const field = css({
-  backgroundColor: 'surface',
-  borderWidth: '1px',
-  borderColor: 'borderStrong',
-  padding: '2',
-  minHeight: { base: '9', _touch: '11' },
-  maxWidth: 'full',
-});
-
-const list = css({ overflowY: 'auto', maxHeight: '26rem' });
+const list = css({ overflowY: 'auto', maxHeight: 'min(26rem, 60dvh)', paddingInline: '8px' });
 
 const row = css({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: '3',
+  '& > div': { minWidth: '0' },
+  _phone: { flexDirection: 'column', alignItems: 'flex-start' },
   borderBottomWidth: '1px',
   paddingBlock: '3',
 });
@@ -76,17 +71,8 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
       {open ? (
         <>
           <div className={pageStyles.form}>
-            <input
-              type="search"
-              aria-label="Search models"
-              placeholder="Search models"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-              }}
-            />
+            <SearchField label="Search models" words={search} onSearch={setSearch} />
             <select
-              className={field}
               aria-label="Filter by provider"
               value={filter}
               onChange={(event) => {
@@ -101,7 +87,6 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
               ))}
             </select>
             <select
-              className={field}
               aria-label="Filter by capability"
               value={capability}
               onChange={(event) => {
@@ -144,9 +129,10 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
                       <p className={pageStyles.muted}>Connect {provider.name} to draw.</p>
                     )}
                   </div>
-                  <button
-                    className={pageStyles.button}
-                    type="button"
+                  <Pressable
+                    kind="plain"
+                    size="medium"
+                    label={added ? 'Added' : 'Add'}
                     disabled={saving.isPending || added || full}
                     onClick={() => {
                       saving.run({
@@ -159,9 +145,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
                         },
                       });
                     }}
-                  >
-                    {added ? 'Added' : 'Add'}
-                  </button>
+                  />
                 </li>
               );
             })}

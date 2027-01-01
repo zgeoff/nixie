@@ -31,7 +31,9 @@ export function TinkerPage(): ReactNode {
   const groups = Object.entries(
     Object.groupBy(
       links.filter((entry) =>
-        [entry.label, entry.group].some((name) => name?.toLowerCase().includes(needle) === true),
+        [entry.label, entry.group, entry.source].some(
+          (name) => name?.toLowerCase().includes(needle) === true,
+        ),
       ),
       (entry) => entry.group ?? 'Other',
     ),

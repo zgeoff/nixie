@@ -1,7 +1,9 @@
 import type { InputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { entryForm } from './entry-form.ts';
 import { GroupField } from './group-field.tsx';
 import { PasskeyWait } from './passkey-wait.tsx';
 import { readFormText } from './read-form-text.ts';
@@ -23,33 +25,39 @@ export function AddEntryForm(props: AddEntryFormProps): ReactNode {
     <form
       onChange={entryAdd.onChange}
       aria-label="Add an entry"
-      className={pageStyles.stack}
+      className={entryForm}
       onSubmit={(event) => {
         event.preventDefault();
         add.mutate();
       }}
       ref={form}
     >
-      <label>
+      <label className={pageStyles.field}>
         Label <input autoComplete="off" name="label" required />
       </label>
-      <label>
+      <label className={pageStyles.field}>
         Site, such as https://forum.example.org{' '}
         <input autoComplete="off" inputMode="url" name="site" required />
       </label>
-      <label>
+      <label className={pageStyles.field}>
         Username <input autoComplete="off" name="username" />
       </label>
-      <label>
+      <label className={pageStyles.field}>
         Password <input autoComplete="new-password" name="password" required type="password" />
       </label>
       <GroupField groups={props.groups} label="Group" />
       <label className={pageStyles.check}>
         <input name="assistant-made" type="checkbox" /> The assistant made this account
       </label>
-      <button className={pageStyles.button} disabled={add.isPending} type="submit">
-        Add entry
-      </button>
+      <div>
+        <Pressable
+          label="Add entry"
+          size="medium"
+          kind="sky"
+          disabled={add.isPending}
+          type="submit"
+        />
+      </div>
       <PasskeyWait press={press} />
       {add.isError ? (
         <p role="alert">{describePressError('The entry was not added.', add.error)}</p>

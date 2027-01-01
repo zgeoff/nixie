@@ -15,7 +15,7 @@ hold the whole text.
 
 1. Sign up at the [xAI console](https://console.x.ai), and add credit.
 2. Make a key on its [API keys page](https://console.x.ai/team/default/api-keys).
-3. On nixie's "Calls" page, paste the key in the field under "Grok Voice".
+3. In Tinker, open "Call settings" and paste the key under "Grok Voice".
 4. Press "Save the key".
 5. Under "Settings", choose a voice.
 6. In "Dollars a minute", give the price of the model that the page names, from
@@ -27,7 +27,7 @@ hold the whole text.
 
 ## Make a call
 
-1. Press "Start a call", and let the browser use the microphone. Expect: "Connected".
+1. Open "Calls" in Yap and press "Start a call". Allow microphone access and wait for "Connected".
 2. Talk. You can move to any other page of nixie during the call.
 
 When you start a call, you talk to your default agent. When you answer a ring, you talk to the agent

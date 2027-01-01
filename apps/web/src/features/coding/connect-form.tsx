@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { describeWrongTargets } from './describe-wrong-targets.ts';
@@ -85,7 +86,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         });
       }}
     >
-      <label className={pageStyles.form}>
+      <label className={pageStyles.setting}>
         Key
         <input
           autoComplete="off"
@@ -97,7 +98,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         />
       </label>
       {FIELDS.map((field) => (
-        <label className={pageStyles.form} key={field.name}>
+        <label className={pageStyles.setting} key={field.name}>
           {field.label}
           <input
             onChange={(event) => {
@@ -108,9 +109,15 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           />
         </label>
       ))}
-      <button className={pageStyles.button} disabled={connect.isPending || !isReady} type="submit">
-        {connect.isPending ? 'Connecting…' : 'Save'}
-      </button>
+      <div>
+        <Pressable
+          kind="sky"
+          size="medium"
+          label={connect.isPending ? 'Connecting…' : 'Save'}
+          disabled={connect.isPending || !isReady}
+          type="submit"
+        />
+      </div>
       <PressWait press={connect.press} />
       {isHeldBack && wrongTargets !== null ? (
         <p role="alert">The coding service was not connected. {wrongTargets}</p>

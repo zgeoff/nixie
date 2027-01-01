@@ -2,17 +2,23 @@ import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
 import { MAIL_SUBJECT_TYPE } from './constants.ts';
-import { MailboxPage } from './mailbox-page.tsx';
+import { MailboxPage, MailboxSettingsPage } from './mailbox-page.tsx';
 import { nameMailSubject } from './name-mail-subject.ts';
 
 export const mailModule: WebModule<'mail'> = {
   name: 'mail',
   nav: [{ label: 'Mailbox', to: '/mailbox' }],
+  settings: { label: 'Mailbox settings', to: '/mailbox-settings' },
 
   // nixie offers nothing that reads mail until a mailbox is connected
   needs: ['mail.connect'],
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/mailbox', component: MailboxPage }),
+    createRoute({
+      getParentRoute: () => root,
+      path: '/mailbox-settings',
+      component: MailboxSettingsPage,
+    }),
   ],
   watches: [
     {

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { Wordmark } from '../../system/design/wordmark/wordmark.tsx';
 import { useMicrophoneAccess } from '../../system/microphone/use-microphone-access.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { BrowserControl } from './browser-control.tsx';
@@ -13,16 +15,6 @@ const page = css({
   maxWidth: 'md',
   paddingInline: '5',
   paddingBlock: '8',
-});
-
-const next = css({
-  backgroundColor: 'link',
-  borderRadius: 'md',
-  color: 'canvas',
-  cursor: 'pointer',
-  fontWeight: 'semibold',
-  minHeight: '12',
-  width: 'full',
 });
 
 interface PermissionsPageProps {
@@ -37,6 +29,7 @@ export function PermissionsPage(props: PermissionsPageProps): ReactNode {
   return (
     <main aria-label="Device permissions" className={page}>
       <div className={pageStyles.stack}>
+        {props.onContinue === undefined ? null : <Wordmark size="small" />}
         <h1 className={pageStyles.heading}>Device permissions</h1>
         <p>Choose what nixie can use here. You can leave both off.</p>
         <div className={css({ borderTopWidth: '1px' })}>
@@ -89,12 +82,14 @@ export function PermissionsPage(props: PermissionsPageProps): ReactNode {
         </div>
         {props.onContinue === undefined ? null : (
           <>
-            <p className={pageStyles.muted}>
-              To change these later, open Permissions from the menu.
-            </p>
-            <button type="button" className={next} onClick={props.onContinue}>
-              Continue
-            </button>
+            <p className={pageStyles.muted}>You can change these later on the Permissions page.</p>
+            <Pressable
+              type="button"
+              label="Continue"
+              size="large"
+              kind="sky"
+              onClick={props.onContinue}
+            />
           </>
         )}
       </div>

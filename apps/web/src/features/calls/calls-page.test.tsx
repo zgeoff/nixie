@@ -1,4 +1,10 @@
 import { expect, test } from 'bun:test';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { MicrophoneContext } from '../../system/microphone/microphone-context.ts';
@@ -7,8 +13,10 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { render } from '../../system/test-utils/render.tsx';
 import { CallBrowserContext } from './call-browser-context.ts';
-import { CallsPage } from './calls-page.tsx';
+import { callsModule } from './calls-module.tsx';
+import { CallSettingsPage, CallsPage } from './calls-page.tsx';
 import { buildMockCallsRead } from './test-utils/build-mock-calls-read.ts';
 import { buildStubCallBrowser } from './test-utils/build-stub-call-browser.ts';
 
@@ -48,6 +56,45 @@ function setupTest() {
       stub.calls.filter((call) => call.operation === operation).map((call) => call.input),
   };
 }
+
+test('it links an unconnected caller to the speech service and back', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
+
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/calls'] }),
+    routeTree: root.addChildren(callsModule.routes?.(root) ?? []),
+  });
+
+  const view = render(<RouterProvider router={router} />, { nixie: ctx.nixie });
+
+  await view.findByText(/Connect Lark Voice/u);
+
+  expect(view.queryByLabelText('Key')).toBeNull();
+
+  await ctx.user.click(view.getByRole('link', { name: 'Call settings' }));
+  await view.findByLabelText('Key');
+
+  expect(router.state.location.pathname).toBe('/call-settings');
+
+  await ctx.user.click(view.getByRole('link', { name: 'Calls' }));
+  await view.findByRole('heading', { name: 'Calls' });
+
+  expect(router.state.location.pathname).toBe('/calls');
+});
+
+test('it shows the call price and voice without showing setup controls', async () => {
+  const ctx = setupTest();
+  const view = renderWithRouter(<CallsPage ring={null} />, { nixie: ctx.nixie });
+
+  await view.findByText('Next call · wren · speaker-1 · $0.25 a minute');
+
+  expect(view.queryByLabelText('Key')).toBeNull();
+  expect(view.queryByRole('combobox', { name: 'Voice' })).toBeNull();
+});
 
 test('it starts a call, shows its state and time, and hangs up', async () => {
   const ctx = setupTest();
@@ -184,7 +231,7 @@ test('it says why a call did not start, and offers another try', async () => {
   expect(text).toBe('A call is already running.');
 });
 
-test('it answers a ring from its link', async () => {
+test('it answers a ring after following its link to settings and back', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue(
@@ -201,16 +248,31 @@ test('it answers a ring from its link', async () => {
     }),
   );
 
-  const rendered = renderWithRouter(
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/calls?ring=call-7'] }),
+    routeTree: root.addChildren(callsModule.routes?.(root) ?? []),
+  });
+
+  const rendered = render(
     <MicrophoneContext value={ctx.microphone.microphone}>
       <CallBrowserContext value={ctx.sound.browser}>
-        <CallsPage ring="call-7" />
+        <RouterProvider router={router} />
       </CallBrowserContext>
     </MicrophoneContext>,
     { nixie: ctx.nixie },
   );
 
   await rendered.findByText('nixie is calling you.');
+  await ctx.user.click(rendered.getByRole('link', { name: 'Call settings' }));
+
+  const back = await rendered.findByRole('link', { name: 'Calls' });
+
+  await ctx.user.click(back);
+  await rendered.findByRole('heading', { name: 'Calls' });
+
+  expect(router.state.location.search).toStrictEqual({ ring: 'call-7' });
 
   const starts = rendered.queryAllByRole('button', { name: 'Start a call' }).length;
 
@@ -550,26 +612,20 @@ test('it turns do not disturb on', async () => {
   expect(ctx.readInputs('calls.change')).toStrictEqual([{ doNotDisturb: true }]);
 });
 
-test('it keeps a setting that you have not saved when you turn do not disturb on', async () => {
+test('it keeps a setting that you have not saved when another device turns do not disturb on', async () => {
   const ctx = setupTest();
-
-  const rendered = renderWithRouter(
-    <MicrophoneContext value={ctx.microphone.microphone}>
-      <CallBrowserContext value={ctx.sound.browser}>
-        <CallsPage ring={null} />
-      </CallBrowserContext>
-    </MicrophoneContext>,
-    { nixie: ctx.nixie },
-  );
+  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
   const voice = await rendered.findByRole('combobox', { name: 'Voice' });
 
   await ctx.user.selectOptions(voice, 'finch');
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead({ settings: { doNotDisturb: true } }));
+  globalThis.dispatchEvent(new Event('visibilitychange'));
 
-  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Do not disturb' }));
-  await rendered.findByRole('checkbox', { name: 'Do not disturb', checked: true });
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.read')).toHaveLength(2);
+  });
 
   expect(rendered.getByRole('combobox', { name: 'Voice' })).toHaveValue('finch');
 });
@@ -598,15 +654,7 @@ test('it says that the cost is unknown with no price set, and lets you call', as
 
 test('it saves only the setting that you changed', async () => {
   const ctx = setupTest();
-
-  const rendered = renderWithRouter(
-    <MicrophoneContext value={ctx.microphone.microphone}>
-      <CallBrowserContext value={ctx.sound.browser}>
-        <CallsPage ring={null} />
-      </CallBrowserContext>
-    </MicrophoneContext>,
-    { nixie: ctx.nixie },
-  );
+  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
   const voice = await rendered.findByRole('combobox', { name: 'Voice' });
 
@@ -623,14 +671,7 @@ test('it shows the key field and says what goes to the speech service before you
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
 
-  const rendered = renderWithRouter(
-    <MicrophoneContext value={ctx.microphone.microphone}>
-      <CallBrowserContext value={ctx.sound.browser}>
-        <CallsPage ring={null} />
-      </CallBrowserContext>
-    </MicrophoneContext>,
-    { nixie: ctx.nixie },
-  );
+  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
   const key = await rendered.findByLabelText('Key');
 
@@ -788,15 +829,7 @@ test('it says that your calls did not load, and loads them again', async () => {
 
 test('it asks before it erases the key', async () => {
   const ctx = setupTest();
-
-  const rendered = renderWithRouter(
-    <MicrophoneContext value={ctx.microphone.microphone}>
-      <CallBrowserContext value={ctx.sound.browser}>
-        <CallsPage ring={null} />
-      </CallBrowserContext>
-    </MicrophoneContext>,
-    { nixie: ctx.nixie },
-  );
+  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
   const disconnect = await rendered.findByRole('button', { name: 'Disconnect' });
 

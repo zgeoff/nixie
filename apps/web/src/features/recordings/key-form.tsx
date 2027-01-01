@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { RecordingsRead } from './types.ts';
@@ -49,13 +50,13 @@ export function KeyForm(props: KeyFormProps): ReactNode {
           type="password"
           value={connect.secret}
         />
-        <button
-          className={pageStyles.button}
-          disabled={connect.isPending || connect.secret.trim() === ''}
+        <Pressable
+          kind="sky"
+          size="medium"
           type="submit"
-        >
-          {connect.isPending ? 'Saving…' : 'Save'}
-        </button>
+          disabled={connect.isPending || connect.secret.trim() === ''}
+          label={connect.isPending ? 'Saving…' : 'Save'}
+        />
       </div>
       {isSaved && recordings.isConnected ? (
         <p role="status">

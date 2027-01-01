@@ -9,9 +9,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- setup: `/calls` takes the key of the speech service, then the price of a minute, the voice and the
-  other settings. No call starts before the key is saved. With no price, a call starts and its cost
-  is unknown. Another model clears the price.
+- setup: `/call-settings` takes the key of the speech service, then the price of a minute, the voice
+  and the other settings. No call starts before the key is saved. With no price, a call starts and
+  its cost is unknown. Another model clears the price.
 - call: "Start a call" connects, and the page shows the time, "Mute", "Hang up" and "Show the
   words".
 - bar: every other page shows the call's state, "Mute", "Hang up" and "Back to the call".
@@ -42,7 +42,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open "Calls" in the main navigation, and press "Start a call".
+- Open "Call settings" in Tinker to connect the speech service and choose a voice.
+- Open "Calls" in Yap and press "Start a call".
 - Ask in the conversation to be rung, then open the notification.
 
 ## How to drive it
@@ -52,7 +53,7 @@ the key is saved once a passkey is added. Then save the price, or leave it out t
 unknown cost:
 
 ```wringer
-bun verify browser goto /calls
+bun verify browser goto /call-settings
 bun verify browser type --label Key --value a-stand-in-speech-key
 bun verify browser click --role button --name 'Save the key'
 bun verify browser click --role button --name 'Add a passkey'
@@ -66,8 +67,10 @@ tool's effect, as the [rules map](feature-rules.md) says:
 
 ```wringer
 bun verify action script-reply --text 'You started a call.'
+bun verify browser goto /calls
 bun verify browser click --role button --name 'Start a call'
 bun verify browser snapshot --until-text 'Connected'
+bun verify browser click --role link --name Stuff
 bun verify browser click --role link --name Notebook
 bun verify action speak --text 'Note the garlic.' --tool '{"name":"notebook_write","input":{"title":"Garlic","body":"Two beds."}}' --reply 'It is noted.'
 ```

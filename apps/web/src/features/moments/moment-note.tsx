@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { MomentNoteForm } from './moment-note-form.tsx';
@@ -19,7 +20,15 @@ export function MomentNote(props: MomentPartProps): ReactNode {
     <section aria-label="Your note" className={pageStyles.stack}>
       <h2 className={pageStyles.subheading}>Your note</h2>
       {note === null ? null : (
-        <div>
+        <div
+          className={css({
+            backgroundColor: 'bg.kept',
+            borderRadius: 'panel',
+            padding: '16px',
+            display: 'grid',
+            gap: '8px',
+          })}
+        >
           <p className={css({ whiteSpace: 'pre-wrap' })}>{note.text}</p>
           <p className={pageStyles.muted}>
             Written <ShownTime atMs={note.atMs} />
@@ -34,15 +43,16 @@ export function MomentNote(props: MomentPartProps): ReactNode {
           onSaved={stopWriting}
         />
       ) : (
-        <button
-          className={pageStyles.button}
-          onClick={() => {
-            setWriting(true);
-          }}
-          type="button"
-        >
-          {note === null ? 'Add a note' : 'Edit the note'}
-        </button>
+        <div>
+          <Pressable
+            kind="plain"
+            size="medium"
+            label={note === null ? 'Add a note' : 'Edit the note'}
+            onClick={() => {
+              setWriting(true);
+            }}
+          />
+        </div>
       )}
     </section>
   );

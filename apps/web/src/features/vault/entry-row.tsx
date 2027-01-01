@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -56,8 +57,10 @@ export function EntryRow(props: EntryRowProps): ReactNode {
 
   return (
     <li aria-label={name} className={pageStyles.row}>
-      <strong>{name}</strong>
-      <span className={pageStyles.muted}>{formatFacts(entry, props.groups)}</span>
+      <div className={pageStyles.rowHeader}>
+        <strong className={css({ textStyle: 'panelTitle' })}>{name}</strong>
+        <span className={pageStyles.muted}>{formatFacts(entry, props.groups)}</span>
+      </div>
       {entry.warning === null ? null : <p role="note">Warning: {entry.warning}</p>}
       <div className={pageStyles.actions}>
         <EntryReveal entry={entry} onShown={setShown} shown={shown} />

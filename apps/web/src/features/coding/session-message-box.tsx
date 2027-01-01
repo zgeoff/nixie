@@ -5,6 +5,7 @@ import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useCodingRefresh } from './use-coding-refresh.ts';
@@ -14,7 +15,9 @@ export interface SessionMessageBoxProps {
 }
 
 const box = css({
-  backgroundColor: 'surface',
+  textStyle: 'field',
+  borderRadius: 'panel',
+  backgroundColor: 'bg.raised',
   borderColor: 'borderStrong',
   borderWidth: '1px',
   padding: '2',
@@ -46,6 +49,7 @@ export function SessionMessageBox(props: SessionMessageBoxProps): ReactNode {
     >
       <textarea
         aria-label="Message to the session"
+        placeholder="Message this session"
         className={box}
         disabled={send.isPending}
         onChange={(event) => {
@@ -54,13 +58,15 @@ export function SessionMessageBox(props: SessionMessageBoxProps): ReactNode {
         rows={3}
         value={text}
       />
-      <button
-        className={pageStyles.button}
-        disabled={send.isPending || text.trim() === ''}
-        type="submit"
-      >
-        {send.isPending ? 'Sending…' : 'Send'}
-      </button>
+      <div>
+        <Pressable
+          kind="pink"
+          size="medium"
+          label={send.isPending ? 'Sending…' : 'Send'}
+          disabled={send.isPending || text.trim() === ''}
+          type="submit"
+        />
+      </div>
       <PressWait press={press} />
       {send.isSuccess ? (
         <p role="status">

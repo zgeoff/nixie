@@ -20,7 +20,7 @@ export function OfferedModels(props: OfferedModelsProps): ReactNode {
 
   return (
     <details>
-      <summary className={pageStyles.muted}>Models and prices</summary>
+      <summary className={pageStyles.link}>Models and prices</summary>
       <div className={pageStyles.stack}>
         {provider.pricesFrom === null ? null : (
           <p className={pageStyles.muted}>
@@ -30,24 +30,26 @@ export function OfferedModels(props: OfferedModelsProps): ReactNode {
         <ul className={pageStyles.list}>
           {provider.models.map((model) => (
             <li className={pageStyles.row} key={model.id}>
-              <span>{model.name}</span>
-              <span className={pageStyles.muted}>
-                {model.isYours ? 'As you typed it. ' : ''}
-                {formatPrices(model.prices)}
-              </span>
-              {model.isYours ? (
-                <button
-                  aria-label={`Remove ${model.name}`}
-                  className={pageStyles.button}
-                  disabled={removing.isPending}
-                  onClick={() => {
-                    removing.mutate({ provider: provider.id, id: model.id, model: null });
-                  }}
-                  type="button"
-                >
-                  Remove it
-                </button>
-              ) : null}
+              <div className={pageStyles.rowHeader}>
+                <strong>{model.name}</strong>
+                <span className={pageStyles.muted}>
+                  {model.isYours ? 'As you typed it. ' : ''}
+                  {formatPrices(model.prices)}
+                </span>
+                {model.isYours ? (
+                  <button
+                    aria-label={`Remove ${model.name}`}
+                    className={pageStyles.button}
+                    disabled={removing.isPending}
+                    onClick={() => {
+                      removing.mutate({ provider: provider.id, id: model.id, model: null });
+                    }}
+                    type="button"
+                  >
+                    Remove it
+                  </button>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>

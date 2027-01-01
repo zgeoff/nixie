@@ -8,6 +8,7 @@ import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -33,9 +34,10 @@ const page = css({
 const screen = css({
   aspectRatio: '16 / 10',
   backgroundColor: 'canvas',
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
+  borderColor: 'border.slip',
+  borderRadius: 'panel',
+  borderWidth: 'thin',
+  boxShadow: '5px 5px {colors.bg.slip}',
   overflow: 'hidden',
   width: '100%',
 
@@ -183,45 +185,46 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
 
   return (
     <main className={page}>
-      <h1 className={pageStyles.heading}>Computer</h1>
-      <p className={pageStyles.muted} role="status">
-        {describeDesktop(desktop)}
-      </p>
-      <div className={pageStyles.actions}>
-        {isHolding ? (
-          <button
-            className={pageStyles.button}
-            disabled={handBack.isPending}
-            onClick={() => {
-              if (connectionID !== null) {
-                handBack.mutate(connectionID);
-              }
-            }}
-            type="button"
-          >
-            Hand back
-          </button>
-        ) : (
-          <button
-            className={pageStyles.button}
-            disabled={!canTakeOver || takeOver.isPending}
-            onClick={pressTakeOver}
-            type="button"
-          >
-            Take over
-          </button>
-        )}
-        {isOver ? (
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              setAttempt((earlier) => earlier + 1);
-            }}
-            type="button"
-          >
-            Watch again
-          </button>
-        ) : null}
+      <div className={pageStyles.rowHeader}>
+        <div>
+          <h1 className={pageStyles.heading}>Computer</h1>
+          <p className={pageStyles.muted} role="status">
+            {describeDesktop(desktop)}
+          </p>
+        </div>
+        <div className={pageStyles.actions}>
+          {isHolding ? (
+            <Pressable
+              kind="plain"
+              size="medium"
+              label="Hand back"
+              disabled={handBack.isPending}
+              onClick={() => {
+                if (connectionID !== null) {
+                  handBack.mutate(connectionID);
+                }
+              }}
+            />
+          ) : (
+            <Pressable
+              kind="sky"
+              size="medium"
+              label="Take over"
+              disabled={!canTakeOver || takeOver.isPending}
+              onClick={pressTakeOver}
+            />
+          )}
+          {isOver ? (
+            <Pressable
+              kind="plain"
+              size="medium"
+              label="Watch again"
+              onClick={() => {
+                setAttempt((earlier) => earlier + 1);
+              }}
+            />
+          ) : null}
+        </div>
       </div>
       {takeOver.isPending ? (
         <p role="status">The computer is yours once the assistant’s action ends.</p>
@@ -243,18 +246,17 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
       {uncopied === null ? null : (
         <p role="alert">
           The computer copied text that is not on your clipboard.{' '}
-          <button
-            className={pageStyles.button}
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Copy it"
             onClick={() => {
               ignoreRejection(
                 copyText(uncopied, newestCopy, setUncopied),
                 'the text keeps its button',
               );
             }}
-            type="button"
-          >
-            Copy it
-          </button>
+          />
         </p>
       )}
       <div

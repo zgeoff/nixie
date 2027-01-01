@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useReveal } from '../../system/secrets/use-reveal.ts';
@@ -51,7 +52,21 @@ export function EntryReveal(props: EntryRevealProps): ReactNode {
         </button>
       ) : (
         <>
-          <output aria-label={word === 'card' ? 'Card' : 'Password'}>{props.shown}</output>
+          <output
+            className={css({
+              display: 'block',
+              width: 'full',
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+              fontFamily: 'mono',
+              padding: '12px',
+              backgroundColor: 'bg.slip',
+              borderRadius: 'panelField',
+            })}
+            aria-label={word === 'card' ? 'Card' : 'Password'}
+          >
+            {props.shown}
+          </output>
           <button
             className={pageStyles.button}
             onClick={() => {

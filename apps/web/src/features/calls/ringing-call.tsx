@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatCallEnd } from './format-call-end.ts';
 import { formatRingOver } from './format-ring-over.ts';
@@ -64,24 +65,23 @@ export function RingingCall(props: RingingCallProps): ReactNode {
           : 'nixie is calling you.'}
       </p>
       <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="sky"
+          size="medium"
+          icon="call"
+          label="Answer"
           disabled={change.isPending}
           onClick={props.onAnswer}
-          type="button"
-        >
-          Answer
-        </button>
-        <button
-          className={pageStyles.button}
+        />
+        <Pressable
+          kind="pink"
+          size="medium"
+          label="Decline"
           disabled={change.isPending}
           onClick={() => {
             change.mutate({ callID: props.callID });
           }}
-          type="button"
-        >
-          Decline
-        </button>
+        />
       </div>
       <PressWait press={decline.press} />
       {change.isError ? <p role="alert">The call was not declined. Try again.</p> : null}

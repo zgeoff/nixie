@@ -1,12 +1,12 @@
 # Connect a model
 
 The assistant answers once nixie has a [sandbox host](sandbox-host.md) and a model. Connect a
-provider on the "Models" page, then choose what runs on it. You can connect several providers, and
+provider in Tinker, then choose your models in Friends. You can connect several providers, and
 choose different models for agents, threads and small requests.
 
 ## Connect a provider
 
-1. On the "Models" page, press "Connect" beside the provider.
+1. In Tinker, open "Model providers" and press "Connect" beside the provider.
 2. Get what the form asks for:
 
    | Provider      | What to bring                                                             |
@@ -30,8 +30,8 @@ which you aren't charged.
 
 ## Choose what runs on it
 
-Under "What runs on them", choose a model for each kind of work, and press "Use it". A new choice
-counts from the next turn.
+In Friends, open "Models". Under "Default models", choose a model for each kind of work and press
+"Use it". A new choice counts from the next turn.
 
 - Under **Conversation**, choose the model agents use when neither the thread nor the agent has a
   named choice.
@@ -53,5 +53,6 @@ upgrade.
    `model_key_path` from `config.yaml` or the Pulumi `settings`. Remove any matching environment
    variables. Remove the model key file mount from Compose or its entry from Pulumi `secretFiles`.
 2. Finish the [Compose](compose.md#upgrade) or [Kubernetes](kubernetes.md#upgrade) upgrade.
-3. Open "Models". If your provider is disconnected, [connect it](#connect-a-provider). If the
-   conversation has no model selected, [choose one](#choose-what-runs-on-it).
+3. Open "Model providers" in Tinker. If your provider is disconnected,
+   [connect it](#connect-a-provider). If the conversation has no model selected,
+   [choose one](#choose-what-runs-on-it).

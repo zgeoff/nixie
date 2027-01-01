@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildSettingsChange, toSettingsDraft } from './build-settings-change.ts';
@@ -43,7 +44,7 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
         }}
         value={draft.model}
       />
-      <label className={pageStyles.form}>
+      <label className={pageStyles.setting}>
         Voice{' '}
         <select
           onChange={(event) => {
@@ -58,7 +59,7 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
           ))}
         </select>
       </label>
-      <label className={pageStyles.form}>
+      <label className={pageStyles.setting}>
         Dollars a minute{' '}
         <input
           max="1000"
@@ -74,7 +75,7 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
       <p className={pageStyles.muted}>
         Another model clears the price. The cost of a call is unknown until you set one.
       </p>
-      <label className={pageStyles.form}>
+      <label className={pageStyles.setting}>
         Seconds a ring waits{' '}
         <input
           max="120"
@@ -94,13 +95,15 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
         }}
         value={draft.reconnectLine}
       />
-      <button
-        className={pageStyles.button}
-        disabled={change.isPending || Object.keys(next).length === 0}
-        type="submit"
-      >
-        Save
-      </button>
+      <div>
+        <Pressable
+          kind="sky"
+          size="medium"
+          label="Save"
+          disabled={change.isPending || Object.keys(next).length === 0}
+          type="submit"
+        />
+      </div>
       <PressWait press={save.press} />
       {change.isError ? (
         <p role="alert">{describePressError('The settings did not change.', change.error)}</p>
@@ -117,7 +120,7 @@ interface TextFieldProps {
 
 function TextField(props: TextFieldProps): ReactNode {
   return (
-    <label className={pageStyles.form}>
+    <label className={pageStyles.setting}>
       {props.label}{' '}
       <input
         onChange={(event) => {

@@ -21,11 +21,15 @@ export interface MandateRowProps {
 }
 
 const nested = css({
-  borderLeftWidth: '2px',
+  borderRadius: 'panelField',
+  backgroundColor: 'bg.card',
+  paddingInline: '14px',
+  paddingBlock: '6px',
+  gap: '8px',
+  '& > li:last-child': { borderBottomWidth: '0' },
   display: 'flex',
   flexDirection: 'column',
   listStyleType: 'none',
-  paddingInlineStart: '3',
 });
 
 export function MandateRow(props: MandateRowProps): ReactNode {
@@ -34,16 +38,18 @@ export function MandateRow(props: MandateRowProps): ReactNode {
 
   return (
     <li aria-label={title} className={pageStyles.row}>
-      <strong>{title}</strong>
-      <span className={pageStyles.muted}>
-        {formatMandateState(mandate.state)}
-        {mandate.expiresAtMs === null ? null : (
-          <>
-            {' · ends '}
-            <ShownTime atMs={mandate.expiresAtMs} />
-          </>
-        )}
-      </span>
+      <div className={pageStyles.rowHeader}>
+        <strong className={css({ textStyle: 'panelTitle' })}>{title}</strong>
+        <span className={pageStyles.muted}>
+          {formatMandateState(mandate.state)}
+          {mandate.expiresAtMs === null ? null : (
+            <>
+              {' · ends '}
+              <ShownTime atMs={mandate.expiresAtMs} />
+            </>
+          )}
+        </span>
+      </div>
       <ul className={nested}>
         {props.view.rules.length > 0
           ? props.view.rules.map((rule) => <RuleSummary key={rule.rule} rule={rule} />)

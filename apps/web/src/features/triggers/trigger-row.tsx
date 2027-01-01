@@ -8,6 +8,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
@@ -22,7 +23,7 @@ export interface TriggerRowProps {
   readonly agentNames: ReadonlyMap<string, string>;
 }
 
-const nameStyle = css({ fontWeight: 'semibold', overflowWrap: 'anywhere' });
+const nameStyle = css({ textStyle: 'panelTitle', overflowWrap: 'anywhere' });
 
 // One trigger. Whoever set it wrote its note, so the note shows as plain text. A stop takes one
 // press, because you can ask for the trigger again.
@@ -45,23 +46,34 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
 
   return (
     <li aria-label={name} className={pageStyles.row}>
-      <span className={nameStyle}>{name}</span>
-      {trigger.on === null ? (
-        <span className={pageStyles.muted}>Held · {trigger.heldReason}</span>
-      ) : (
-        <TriggerFacts agentNames={props.agentNames} trigger={trigger} />
-      )}
-      <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
+      <div className={css({ display: 'flex', gap: '12px', alignItems: 'start' })}>
+        <div
+          className={css({
+            flex: '1',
+            minWidth: '0',
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0,1fr)',
+            gap: '5px',
+            '& > *': { maxWidth: 'full', minWidth: '0' },
+            justifyItems: 'start',
+          })}
+        >
+          <span className={nameStyle}>{name}</span>
+          {trigger.on === null ? (
+            <span className={pageStyles.muted}>Held · {trigger.heldReason}</span>
+          ) : (
+            <TriggerFacts agentNames={props.agentNames} trigger={trigger} />
+          )}
+        </div>
+        <Pressable
+          kind="plain"
+          size="medium"
+          label="Stop"
           disabled={isCatchingUp || stop.isPending}
           onClick={() => {
             stop.mutate();
           }}
-          type="button"
-        >
-          Stop
-        </button>
+        />
       </div>
       <PressWait press={press} />
       {stop.isError ? (
@@ -102,7 +114,18 @@ function TriggerFacts(props: TriggerFactsProps): ReactNode {
           </>
         )}
       </span>
-      <span className={pageStyles.muted}>{describeState(trigger)}</span>
+      <span
+        className={css({
+          textStyle: 'chip',
+          borderRadius: 'chip',
+          paddingInline: '10px',
+          paddingBlock: '4px',
+          backgroundColor: trigger.canFire ? 'bright.sky' : 'bright.yellow',
+          color: 'text.onBright',
+        })}
+      >
+        {describeState(trigger)}
+      </span>
     </>
   );
 }

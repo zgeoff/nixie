@@ -257,6 +257,8 @@ interface CardOfferCheck<Feature extends string> {
 export interface WebModule<Feature extends string> {
   readonly name: Feature;
   readonly area?: NavArea;
+  readonly settings?: NavEntry;
+  readonly settingsGroup?: string;
   readonly group?: string;
   readonly Sidebar?: ComponentType;
   readonly Glance?: ComponentType;

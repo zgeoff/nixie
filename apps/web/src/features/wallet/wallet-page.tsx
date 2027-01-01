@@ -15,7 +15,7 @@ export function WalletPage(props: WalletModuleOptions): ReactNode {
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Wallet</h1>
-      <p>
+      <p className={pageStyles.muted}>
         nixie pays with an unlocked card whenever your rules allow the purchase. Your bank’s limit
         on each card caps the spending, so set one there. The figures here are nixie’s estimates in
         US dollars. Add and lock your cards in the{' '}
@@ -25,8 +25,10 @@ export function WalletPage(props: WalletModuleOptions): ReactNode {
         .
       </p>
       <section aria-labelledby="wallet-spending" className={pageStyles.stack}>
-        <h2 className={pageStyles.subheading} id="wallet-spending">
-          Spent in{' '}
+        <div className={pageStyles.rowHeader}>
+          <h2 className={pageStyles.subheading} id="wallet-spending">
+            Monthly spending
+          </h2>
           <input
             aria-label="Month"
             onChange={(event) => {
@@ -37,7 +39,7 @@ export function WalletPage(props: WalletModuleOptions): ReactNode {
             type="month"
             value={month}
           />
-        </h2>
+        </div>
         <WalletSpending month={month} />
       </section>
       <section aria-labelledby="wallet-purchases" className={pageStyles.stack}>

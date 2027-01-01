@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallsRead } from './types.ts';
@@ -15,15 +16,15 @@ export function DoNotDisturbSwitch(props: DoNotDisturbSwitchProps): ReactNode {
   return (
     <div>
       <label className={pageStyles.check}>
-        <input
-          checked={
+        <TickBox
+          label="Do not disturb"
+          isTicked={
             change.isPending ? change.variables.doNotDisturb === true : props.settings.doNotDisturb
           }
           disabled={change.isPending}
-          onChange={(event) => {
-            change.mutate({ doNotDisturb: event.currentTarget.checked });
+          onTick={(checked) => {
+            change.mutate({ doNotDisturb: checked });
           }}
-          type="checkbox"
         />
         Do not disturb
       </label>

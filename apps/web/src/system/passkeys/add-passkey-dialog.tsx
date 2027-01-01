@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Children, useState } from 'react';
+import { Fragment, createElement, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
@@ -31,29 +31,19 @@ const cover = css({
 });
 
 const box = css({
-  backgroundColor: 'canvas',
-  borderColor: 'borderStrong',
-  borderRadius: 'lg',
+  backgroundColor: 'bg.card',
+  borderColor: 'border.slip',
+  borderRadius: 'card',
+  maxHeight: 'calc(100dvh - 2rem)',
+  overflowY: 'auto',
+  overflowWrap: 'anywhere',
   borderWidth: '1px',
   display: 'flex',
   flexDirection: 'column',
   gap: '3',
   maxWidth: 'md',
-  padding: '4',
+  padding: { base: '4', md: '6' },
   width: 'full',
-});
-
-const field = css({
-  display: 'flex',
-  flexDirection: 'column',
-  fontSize: 'sm',
-  gap: '1',
-  '& input': {
-    backgroundColor: 'surface',
-    borderColor: 'borderStrong',
-    borderWidth: '1px',
-    padding: '2',
-  },
 });
 
 // Adds a passkey to this browser, with the host's code that signed it in or with one you type.
@@ -83,7 +73,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
       <div className={cover}>
         <div aria-label="Passkey added" aria-modal="true" className={box} role="dialog">
           <h2 className={pageStyles.subheading}>Passkey added</h2>
-          {Children.toArray(notes)}
+          {createElement(Fragment, null, ...notes)}
           <div className={pageStyles.actions}>
             <button
               className={pageStyles.button}
@@ -122,7 +112,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
           freedom, so nobody else can do that from a browser you left open.
         </p>
         {adding.step === 'needs-code' ? (
-          <label className={field}>
+          <label className={pageStyles.field}>
             Code from nixie enrol-code, which you run on the host
             <input
               autoComplete="one-time-code"
@@ -137,7 +127,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
         {adding.endsOthers ? (
           <p>Adding one here removes every passkey that nixie holds now.</p>
         ) : null}
-        <label className={field}>
+        <label className={pageStyles.field}>
           Name (optional)
           <input
             maxLength={64}

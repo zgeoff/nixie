@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MomentDraftConflict } from './moment-draft-conflict.tsx';
 import type { MomentPartProps } from './types.ts';
@@ -23,18 +24,19 @@ export function MomentTitle(props: MomentPartProps): ReactNode {
   }
 
   return (
-    <div className={pageStyles.stack}>
-      <h1 className={pageStyles.heading}>{moment.title}</h1>
-      {moment.isTitleYours ? null : <span className={pageStyles.muted}>Title by nixie</span>}
-      <button
-        className={pageStyles.button}
+    <div className={pageStyles.rowHeader}>
+      <div>
+        <h1 className={pageStyles.heading}>{moment.title}</h1>
+        {moment.isTitleYours ? null : <span className={pageStyles.muted}>Title by nixie</span>}
+      </div>
+      <Pressable
+        kind="plain"
+        size="medium"
+        label="Rename"
         onClick={() => {
           setEditing(true);
         }}
-        type="button"
-      >
-        Rename
-      </button>
+      />
     </div>
   );
 }
@@ -69,21 +71,20 @@ function TitleForm(props: TitleFormProps): ReactNode {
         }}
         value={draft.value}
       />
-      <button
-        className={pageStyles.button}
+      <Pressable
+        kind="sky"
+        size="medium"
+        label="Save the title"
         disabled={title === '' || isOutdated || change.isOff}
         type="submit"
-      >
-        Save the title
-      </button>
-      <button
-        className={pageStyles.button}
+      />
+      <Pressable
+        kind="plain"
+        size="medium"
+        label="Cancel"
         disabled={change.isPending}
         onClick={props.onClosed}
-        type="button"
-      >
-        Cancel
-      </button>
+      />
       {isOutdated ? (
         <MomentDraftConflict onKeepDraft={draft.keepDraft} onTakeLatest={draft.takeLatest} />
       ) : null}

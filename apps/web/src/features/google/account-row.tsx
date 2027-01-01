@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -29,8 +30,10 @@ export function AccountRow(props: AccountRowProps): ReactNode {
 
   return (
     <li aria-label={account.address} className={pageStyles.row}>
-      <span>{account.address}</span>
-      <span className={pageStyles.muted}>{account.shortID}</span>
+      <div className={pageStyles.rowHeader}>
+        <strong className={css({ textStyle: 'panelTitle' })}>{account.address}</strong>
+        <span className={pageStyles.muted}>{account.shortID}</span>
+      </div>
       <span>{formatAccountState(account, nixie.now())}</span>
       {account.endsAtMs === null ? null : (
         <span className={pageStyles.muted}>

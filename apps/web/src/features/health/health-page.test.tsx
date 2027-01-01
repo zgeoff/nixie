@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
+import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { HealthPage } from './health-page.tsx';
@@ -105,4 +106,48 @@ test('it says that it reads the health until nixie answers', async () => {
   gate.resolve();
 
   expect(waiting).toBeInTheDocument();
+});
+
+test('it refreshes the count and clears a resolved problem when you check again', async () => {
+  const ctx = setupTest({
+    status: 'degraded',
+    parts: [
+      { part: 'files', isReady: false, reason: 'waiting for disk' },
+      { part: 'models', isReady: true },
+    ],
+  });
+
+  const user = userEvent.setup();
+
+  await ctx.page.findByText('1 of 2 ready');
+
+  ctx.stub.updateValue('health.read', {
+    status: 'ready',
+    parts: [
+      { part: 'files', isReady: true },
+      { part: 'models', isReady: true },
+    ],
+  });
+
+  await user.click(ctx.page.getByRole('button', { name: 'Check again' }));
+  await ctx.page.findByText('2 of 2 ready');
+
+  expect(ctx.page.queryByRole('heading', { name: 'Not ready' })).toBeNull();
+});
+
+test('it lets you read the names behind the count without hovering', async () => {
+  const ctx = setupTest({
+    status: 'ready',
+    parts: [
+      { part: 'greenhouse', isReady: true },
+      { part: 'shed', isReady: true },
+    ],
+  });
+
+  const user = userEvent.setup();
+
+  await ctx.page.findByText('2 of 2 ready');
+  await user.click(ctx.page.getByText('Ready checks'));
+
+  expect(ctx.page.getByRole('list', { name: 'Ready checks' })).toHaveTextContent('GreenhouseShed');
 });

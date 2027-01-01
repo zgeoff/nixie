@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { collectEndedSessions } from './collect-ended-sessions.ts';
@@ -28,29 +30,94 @@ export function BrowserRow(props: BrowserRowProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
 
   return (
-    <li aria-label={name} className={pageStyles.row}>
-      <strong>{name}</strong>
-      <span className={pageStyles.muted}>{session.isThisOne ? 'This browser' : kind}</span>
+    <li
+      aria-label={name}
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr) auto',
+        columnGap: '3',
+        rowGap: '1',
+        paddingBlock: '4',
+        borderBottomWidth: '1px',
+        alignItems: 'center',
+        '& > :is([role=group],p)': { gridColumn: '1 / -1' },
+      })}
+    >
+      <strong
+        className={css({
+          textStyle: 'panelTitle',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '3',
+          minWidth: '0',
+        })}
+      >
+        <svg
+          aria-hidden="true"
+          width="42"
+          height="36"
+          viewBox="0 0 42 36"
+          fill="none"
+          className={css({ flexShrink: '0' })}
+        >
+          <rect x="2" y="3" width="38" height="26" rx="5" stroke="currentColor" strokeWidth="1.8" />
+          {session.sessionKind === 'screen' ? (
+            <path
+              d="M21 29v5m-9 0h18"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          ) : (
+            <path
+              d="M2 11h38M7 7h1m3 0h1"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+          )}
+          {session.isThisOne ? (
+            <rect
+              x="9"
+              y="17"
+              width="24"
+              height="6"
+              rx="3"
+              className={css({ fill: 'bright.sky' })}
+            />
+          ) : null}
+        </svg>
+        {name}
+      </strong>
+      <span className={css({ gridColumn: '1', textStyle: 'note', color: 'text.muted' })}>
+        {session.isThisOne ? 'This browser' : kind}
+      </span>
       {session.isThisOne ? (
-        <span className={pageStyles.muted}>
+        <span
+          className={css({
+            gridColumn: '1 / -1',
+            color: 'text.muted',
+            textStyle: 'note',
+            maxWidth: '64ch',
+          })}
+        >
           {[
-            'To sign it out, press Sign out in the page header or its Menu.',
+            'Open the controls at the top of the page and press Sign out.',
             ...listSentences(props),
           ].join(' ')}
         </span>
       ) : null}
       {session.isThisOne || isOpen ? null : (
-        <div className={pageStyles.actions}>
-          <button
+        <div className={css({ gridColumn: '2', gridRow: '1 / 3' })}>
+          <Pressable
             aria-label={`Sign out ${name}`}
-            className={pageStyles.button}
+            kind="plain"
+            size="small"
             onClick={() => {
               setOpen(true);
             }}
-            type="button"
-          >
-            Sign out
-          </button>
+            label="Sign out"
+          />
         </div>
       )}
       {isOpen ? (

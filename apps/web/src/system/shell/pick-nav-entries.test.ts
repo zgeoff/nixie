@@ -23,3 +23,13 @@ test('it shows only the system pages when the build lists no module', () => {
     { label: 'Activity', to: '/activity' },
   ]);
 });
+
+test('it keeps setup reachable in a build with a flat menu', () => {
+  const settings = { label: 'Watering', to: '/settings/watering' };
+
+  const links = pickNavEntries([
+    { name: 'garden', settings, nav: [{ label: 'Garden', to: '/garden' }] },
+  ]);
+
+  expect(links).toContainEqual(settings);
+});

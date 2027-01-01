@@ -1,40 +1,17 @@
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
 const row = css({
   display: 'grid',
-  gridTemplateColumns: '1fr auto',
+  gridTemplateColumns: 'minmax(0,1fr) auto',
   alignItems: 'center',
   columnGap: '4',
   rowGap: '2',
   paddingBlock: '4',
   borderBottomWidth: '1px',
-});
-
-const toggle = css({
-  display: 'flex',
-  alignItems: 'center',
-  cursor: 'pointer',
-  minHeight: '12',
-  _disabled: { cursor: 'default', opacity: '0.6' },
-  '& span': {
-    backgroundColor: 'borderStrong',
-    borderRadius: 'full',
-    padding: '1',
-    width: '12',
-  },
-  '& span::before': {
-    content: '""',
-    display: 'block',
-    backgroundColor: 'white',
-    borderRadius: 'full',
-    width: '5',
-    height: '5',
-  },
-  '&[aria-checked=true] span': { backgroundColor: 'link' },
-  '&[aria-checked=true] span::before': { marginInlineStart: 'auto', backgroundColor: 'canvas' },
 });
 
 interface PermissionRowProps {
@@ -59,19 +36,18 @@ export function PermissionRow(props: PermissionRowProps): ReactNode {
         </p>
       </div>
       {props.isUnknown === true ? (
-        <button
-          type="button"
-          className={pageStyles.button}
+        <Pressable
+          kind="sky"
+          size="small"
+          label="Ask"
           onClick={props.onChange}
           aria-describedby={id}
-        >
-          Ask
-        </button>
+        />
       ) : (
         <button
           type="button"
           role="switch"
-          className={toggle}
+          className={pageStyles.toggle}
           aria-checked={props.isOn}
           aria-label={props.name}
           aria-describedby={id}

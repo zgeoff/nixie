@@ -12,8 +12,9 @@ const box = css({
   borderColor: 'borderStrong',
   borderWidth: '1px',
   fontFamily: 'mono',
-  fontSize: 'xs',
-  padding: '2',
+  fontSize: { base: 'md', md: 'sm' },
+  lineHeight: '1.6',
+  padding: '3',
   width: 'full',
 });
 
@@ -28,7 +29,7 @@ export function SkillFilesForm(props: SkillFilesFormProps): ReactNode {
       <ul aria-label="Files" className={pageStyles.list}>
         {props.files.map((file, index) => (
           <li className={pageStyles.row} key={index}>
-            <label>
+            <label className={pageStyles.field}>
               Path of file {index + 1}{' '}
               <input
                 className={box}

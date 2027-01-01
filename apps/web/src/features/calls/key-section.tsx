@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallsRead } from './types.ts';
@@ -47,6 +48,7 @@ export function KeySection(props: KeySectionProps): ReactNode {
       >
         <input
           aria-label="Key"
+          placeholder="API key"
           autoComplete="off"
           onChange={(event) => {
             connect.setSecret(event.target.value);
@@ -54,13 +56,13 @@ export function KeySection(props: KeySectionProps): ReactNode {
           type="password"
           value={connect.secret}
         />
-        <button
-          className={pageStyles.button}
+        <Pressable
+          kind="sky"
+          size="medium"
+          label={read.isConnected ? 'Replace the key' : 'Save the key'}
           disabled={connect.isPending || connect.secret.trim() === ''}
           type="submit"
-        >
-          {read.isConnected ? 'Replace the key' : 'Save the key'}
-        </button>
+        />
       </form>
       <PressWait press={connect.press} />
       {connect.error === null ? null : (

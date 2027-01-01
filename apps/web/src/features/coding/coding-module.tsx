@@ -3,7 +3,7 @@ import { createRoute, useParams } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
-import { CodingPage } from './coding-page.tsx';
+import { CodingPage, CodingServicePage } from './coding-page.tsx';
 import { CODING_READS, CODING_SUBJECT_TYPE } from './constants.ts';
 import { nameSessionSubject } from './name-session-subject.ts';
 import { SessionPage } from './session-page.tsx';
@@ -11,8 +11,14 @@ import { SessionPage } from './session-page.tsx';
 export const codingModule: WebModule<'coding'> = {
   name: 'coding',
   nav: [{ label: 'Coding', to: '/coding' }],
+  settings: { label: 'Coding service', to: '/coding-service' },
   needs: ['coding.read-service'],
   routes: (root: AnyRoute) => [
+    createRoute({
+      getParentRoute: () => root,
+      path: '/coding-service',
+      component: CodingServicePage,
+    }),
     createRoute({ getParentRoute: () => root, path: '/coding', component: CodingPage }),
     createRoute({ getParentRoute: () => root, path: '/coding/$codingID', component: SessionRoute }),
   ],

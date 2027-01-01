@@ -3,6 +3,7 @@ import { pickNavEntries } from './pick-nav-entries.ts';
 
 interface SectionLink extends NavEntry {
   readonly group?: string;
+  readonly source?: string;
 }
 
 export interface Section {
@@ -42,6 +43,10 @@ export function buildNavigation(modules: readonly WebModule<string>[], pathname:
         }
       }
 
+      if (label === 'Tinker') {
+        links.push(...collectSettings(modules));
+      }
+
       const [first] = links;
 
       if (first !== undefined) {
@@ -61,4 +66,20 @@ export function buildNavigation(modules: readonly WebModule<string>[], pathname:
     ) ?? (pathname === '/' ? areas.find((section) => section.label === 'Gossip') : undefined);
 
   return { areas, current, entries };
+}
+
+function collectSettings(modules: readonly WebModule<string>[]): SectionLink[] {
+  const links: SectionLink[] = [];
+
+  for (const module of modules) {
+    if (module.settings !== undefined) {
+      links.push({
+        ...module.settings,
+        group: module.settingsGroup ?? 'Other',
+        source: module.nav?.[0]?.label ?? module.settings.label,
+      });
+    }
+  }
+
+  return links;
 }

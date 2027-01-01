@@ -1,8 +1,8 @@
 # Connect outside services
 
 Some features of nixie need something from outside before they work, such as a key, a phone number
-or a machine. Find the feature in the table, open its page in nixie, and follow its guide. A feature
-that isn't here works as soon as the assistant does.
+or a machine. Find the feature in the table, open its page in Tinker, and follow its guide. A
+feature that isn't here works as soon as the assistant does.
 
 You can also ask the assistant to set up a connection. Approve the card when it asks. For a model
 provider that signs in with a pairing code, the assistant can tell you the short-lived code. The
@@ -18,22 +18,22 @@ code can appear in the log.
 
 ## What each feature needs
 
-| Feature                                 | Page in nixie | What you bring                                  | Steps                                                |
-| --------------------------------------- | ------------- | ----------------------------------------------- | ---------------------------------------------------- |
-| The assistant itself                    | "Models"      | a sandbox host, then a plan or an API key       | [Sandbox host](sandbox-host.md), [models](models.md) |
-| Gmail, Calendar, Drive, Docs and Sheets | "Google"      | a Google client of your own                     | [Google](#google)                                    |
-| A mailbox for the assistant             | "Mailbox"     | a Fastmail account that only nixie uses         | on the page itself                                   |
-| Texts                                   | "Texts"       | a phone number at Twilio                        | [Texts](texts.md)                                    |
-| Calls                                   | "Calls"       | an API key from xAI                             | [Voice calls](voice-calls.md)                        |
-| Questions about a recording             | "Recordings"  | an API key from Google Gemini                   | [Recordings](recordings.md)                          |
-| Web search                              | "Web search"  | an API key from Kagi                            | [Web search](#web-search)                            |
-| Drawing                                 | "Images"      | an API key from OpenAI, Google Gemini or Venice | [Drawing](#drawing)                                  |
-| Notices on your phone or computer       | "Notices"     | permission in each browser                      | [Notices](notices.md)                                |
-| A wall screen                           | "Screens"     | a tablet or a monitor with a browser            | [Wall screen](wall-screen.md)                        |
-| Card payments                           | "Vault"       | a card and the assistant's computer             | [Pay with a card](wallet.md)                         |
-| Coding sessions                         | "Coding"      | an atc gateway                                  | [Coding service](coding-service.md)                  |
-| Tools of another server                 | "Servers"     | an MCP server that can sign nixie in            | [Tool servers](tool-servers.md)                      |
-| Challenges on web pages                 | none          | an API key from CapSolver                       | [Challenges](#challenges-on-web-pages)               |
+| Feature                                 | Page in nixie      | What you bring                                  | Steps                                                |
+| --------------------------------------- | ------------------ | ----------------------------------------------- | ---------------------------------------------------- |
+| The assistant itself                    | "Model providers"  | a sandbox host, then a plan or an API key       | [Sandbox host](sandbox-host.md), [models](models.md) |
+| Gmail, Calendar, Drive, Docs and Sheets | "Google"           | a Google client of your own                     | [Google](#google)                                    |
+| A mailbox for the assistant             | "Mailbox settings" | a Fastmail account that only nixie uses         | on the page itself                                   |
+| Texts                                   | "Texts"            | a phone number at Twilio                        | [Texts](texts.md)                                    |
+| Calls                                   | "Call settings"    | an API key from xAI                             | [Voice calls](voice-calls.md)                        |
+| Questions about a recording             | "Recordings"       | an API key from Google Gemini                   | [Recordings](recordings.md)                          |
+| Web search                              | "Web search"       | an API key from Kagi                            | [Web search](#web-search)                            |
+| Drawing                                 | "Drawing settings" | an API key from OpenAI, Google Gemini or Venice | [Drawing](#drawing)                                  |
+| Notices on your phone or computer       | "Notices"          | permission in each browser                      | [Notices](notices.md)                                |
+| A wall screen                           | "Screens"          | a tablet or a monitor with a browser            | [Wall screen](wall-screen.md)                        |
+| Card payments                           | "Vault"            | a card and the assistant's computer             | [Pay with a card](wallet.md)                         |
+| Coding sessions                         | "Coding service"   | an atc gateway                                  | [Coding service](coding-service.md)                  |
+| Tools of another server                 | "Servers"          | an MCP server that can sign nixie in            | [Tool servers](tool-servers.md)                      |
+| Challenges on web pages                 | none               | an API key from CapSolver                       | [Challenges](#challenges-on-web-pages)               |
 
 ## Google
 
@@ -64,7 +64,7 @@ key. The assistant has its search tool from the next turn.
 ## Drawing
 
 1. Make an API key at OpenAI, at Google for Gemini, or at Venice.
-2. On nixie's "Images" page, open "Drawing settings".
+2. In Tinker, open "Drawing settings".
 3. Under the provider, paste the key in "API key" and press "Save". Expect: "connected" beside the
    provider's name.
 4. To use Venice, press "Add model", find a model and press "Add". Each Venice model either draws a

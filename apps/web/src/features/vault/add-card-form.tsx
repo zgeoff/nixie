@@ -1,7 +1,9 @@
 import type { InputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { entryForm } from './entry-form.ts';
 import { GroupField } from './group-field.tsx';
 import { PasskeyWait } from './passkey-wait.tsx';
 import { readFormText } from './read-form-text.ts';
@@ -23,24 +25,24 @@ export function AddCardForm(props: AddCardFormProps): ReactNode {
     <form
       onChange={entryAdd.onChange}
       aria-label="Add a card"
-      className={pageStyles.stack}
+      className={entryForm}
       onSubmit={(event) => {
         event.preventDefault();
         add.mutate();
       }}
       ref={form}
     >
-      <label>
+      <label className={pageStyles.field}>
         Card label <input autoComplete="off" name="label" required />
       </label>
-      <label>
+      <label className={pageStyles.field}>
         Card number{' '}
         <input autoComplete="off" inputMode="numeric" name="number" required type="password" />
       </label>
-      <label>
+      <label className={pageStyles.field}>
         Expiry, such as 12/30 <input autoComplete="off" name="expiry" required />
       </label>
-      <label>
+      <label className={pageStyles.field}>
         Security code <input autoComplete="off" name="code" required type="password" />
       </label>
       <GroupField groups={props.groups} label="Card group" />
@@ -48,9 +50,15 @@ export function AddCardForm(props: AddCardFormProps): ReactNode {
         Set a spending limit on the card at your bank. nixie pays with the card whenever your rules
         allow it.
       </p>
-      <button className={pageStyles.button} disabled={add.isPending} type="submit">
-        Add card
-      </button>
+      <div>
+        <Pressable
+          label="Add card"
+          size="medium"
+          kind="sky"
+          disabled={add.isPending}
+          type="submit"
+        />
+      </div>
       <PasskeyWait press={press} />
       {add.isError ? (
         <p role="alert">{describePressError('The card was not added.', add.error)}</p>

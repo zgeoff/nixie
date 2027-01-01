@@ -12,7 +12,21 @@ export interface ModelCostsProps {
 const table = css({
   fontSize: 'sm',
   width: 'full',
-  '& th, & td': { paddingBlock: '1', textAlign: 'start', verticalAlign: 'top' },
+  tableLayout: 'fixed',
+  fontVariantNumeric: 'tabular-nums',
+  overflowWrap: 'anywhere',
+  '& th, & td': {
+    paddingBlock: '13px',
+    paddingInline: '5px',
+    textAlign: 'end',
+    verticalAlign: 'top',
+    borderBottomWidth: '1px',
+    borderColor: 'border.hairline',
+  },
+  '& th:first-child': { textAlign: 'start', width: '36%', paddingInlineStart: '0' },
+  '& thead': { color: 'text.muted', textStyle: 'noteStrong' },
+  '& tbody th': { textStyle: 'menuItem' },
+  '& td': { textStyle: 'listDetail', color: 'text', _phone: { fontSize: '14px' } },
 });
 
 // What each model cost, by its provider.
@@ -30,7 +44,9 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
       {byProvider.size === 0 ? <p>No model has run this month.</p> : null}
       {[...byProvider].map(([provider, models]) => (
         <table className={table} key={provider}>
-          <caption className={css({ fontWeight: 'semibold', textAlign: 'start' })}>
+          <caption
+            className={css({ textStyle: 'panelTitle', textAlign: 'start', paddingBlock: '8px' })}
+          >
             {provider}
           </caption>
           <thead>

@@ -13,7 +13,9 @@ export interface SetupStepsProps {
 const steps = css({
   display: 'flex',
   flexDirection: 'column',
-  gap: '4',
+  gap: '6',
+  '& > li': { paddingBlock: '3', borderTopWidth: '1px', paddingInlineStart: '2' },
+  '& > li::marker': { fontFamily: 'name', fontWeight: 'bold', color: 'link' },
   listStyleType: 'decimal',
   paddingInlineStart: '5',
 });
@@ -78,7 +80,7 @@ interface StepProps {
   readonly children: ReactNode;
 }
 
-const stepTitle = css({ fontWeight: 'semibold' });
+const stepTitle = css({ textStyle: 'panelTitle' });
 
 function Step(props: StepProps): ReactNode {
   return (

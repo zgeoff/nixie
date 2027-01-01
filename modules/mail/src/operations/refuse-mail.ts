@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 // Every reason an operation of mail gives for doing nothing, in the words that its caller reads.
 const WORDS = {
-  'no-mailbox': 'No mailbox is connected. The Mailbox page is where one is connected.',
+  'no-mailbox': 'No mailbox is connected. Connect one in Mailbox settings.',
   'unknown-mail': 'No mail has this ID, or it was forgotten.',
   'only-received': 'Only mail that arrived can be listed here.',
   'no-part': 'The mail has no such part. parts says how many it has.',

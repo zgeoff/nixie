@@ -1,11 +1,18 @@
 import { expect, test } from 'bun:test';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
-import { CodingPage } from './coding-page.tsx';
+import { codingModule } from './coding-module.tsx';
+import { CodingPage, CodingServicePage } from './coding-page.tsx';
 import type { ConnectedService } from './types.ts';
 
 function setupTest(service: ConnectedService | null) {
@@ -18,7 +25,7 @@ function setupTest(service: ConnectedService | null) {
 
   return {
     user: userEvent.setup(),
-    page: render(<CodingPage />, { nixie: stub.nixie }),
+    page: renderWithRouter(<CodingServicePage />, { nixie: stub.nixie }),
     loseService: () => {
       stub.updateResult('coding.read-service', {
         kind: 'unreachable',
@@ -31,6 +38,62 @@ function setupTest(service: ConnectedService | null) {
         .map((call) => ({ operation: call.operation, input: call.input })),
   };
 }
+
+test('it keeps connection details off Coding and links to the service and back', async () => {
+  const stub = buildStubNixie({
+    'coding.read-service': { service: null },
+    'coding.list': { sessions: [] },
+  });
+
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/coding'] }),
+    routeTree: root.addChildren(codingModule.routes?.(root) ?? []),
+  });
+
+  const view = render(<RouterProvider router={router} />, { nixie: stub.nixie });
+  const user = userEvent.setup();
+
+  await view.findByText('No coding service is connected.');
+
+  expect(view.queryByLabelText('Key')).toBeNull();
+
+  await user.click(view.getByRole('link', { name: 'Coding service' }));
+  await view.findByLabelText('Key');
+
+  expect(router.state.location.pathname).toBe('/coding-service');
+  expect(view.queryByRole('heading', { name: 'Open sessions' })).toBeNull();
+
+  await user.click(view.getByRole('link', { name: 'Coding' }));
+  await view.findByRole('heading', { name: 'Open sessions' });
+
+  expect(router.state.location.pathname).toBe('/coding');
+});
+
+test('it flags a refused key on Coding and keeps disconnect in the service settings', async () => {
+  const stub = buildStubNixie({
+    'coding.read-service': {
+      service: {
+        url: 'https://coding.example/',
+        within: null,
+        targets: ['studio/default'],
+        agent: null,
+        principal: 'nixie',
+        keyRefused: 'No longer valid',
+      },
+    },
+    'coding.list': { sessions: [] },
+  });
+
+  const view = renderWithRouter(<CodingPage />, { nixie: stub.nixie });
+
+  const alert = await view.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The coding service refused its key.');
+  expect(view.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+  expect(view.queryByLabelText('Key')).toBeNull();
+});
 
 test('it connects a service with the machines you list, then takes the key off the page', async () => {
   const ctx = setupTest(null);

@@ -5,6 +5,7 @@ import { buildOperationKey, buildOperationQuery } from '../../system/act/build-o
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useBrowserLock } from '../../system/lock/use-browser-lock.ts';
@@ -97,9 +98,7 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
             value={minutes}
           />
         </label>
-        <button className={pageStyles.button} disabled={save.isPending} type="submit">
-          Save
-        </button>
+        <Pressable kind="sky" size="medium" type="submit" disabled={save.isPending} label="Save" />
         {props.afterMinutes === null ? null : (
           <button
             className={pageStyles.button}

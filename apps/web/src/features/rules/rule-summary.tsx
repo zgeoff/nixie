@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatRuling } from './format-ruling.ts';
@@ -20,15 +21,45 @@ export function RuleSummary(props: RuleSummaryProps): ReactNode {
 
   return (
     <li aria-label={name} className={pageStyles.row}>
-      <Link className={pageStyles.link} params={{ rule: rule.rule }} to="/rules/$rule">
-        {name}
-      </Link>
-      {rule.body === null ? null : (
-        <span className={pageStyles.muted}>
-          {rule.state === 'retired' ? 'Retired · ' : ''}
-          {formatRuling(rule.body.ruling)}
-        </span>
-      )}
+      <div className={pageStyles.rowHeader}>
+        <Link
+          className={css({
+            textStyle: 'panelTitle',
+            color: 'text',
+            _hover: { color: 'link', textDecoration: 'underline' },
+            paddingBlock: '6px',
+          })}
+          params={{ rule: rule.rule }}
+          to="/rules/$rule"
+        >
+          {name}
+        </Link>
+        {rule.body === null ? null : (
+          <span
+            className={css({
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '7px',
+              textStyle: 'noteStrong',
+              backgroundColor: 'bg.slip',
+              borderRadius: 'round',
+              paddingInline: '12px',
+              paddingBlock: '6px',
+              '&[data-asks=true]::before': {
+                content: '""',
+                width: '14px',
+                height: '10px',
+                borderRadius: '4px',
+                backgroundColor: 'bright.pink',
+              },
+            })}
+            data-asks={rule.body.ruling === 'ask' && rule.state === 'active'}
+          >
+            {rule.state === 'retired' ? 'Retired · ' : ''}
+            {formatRuling(rule.body.ruling)}
+          </span>
+        )}
+      </div>
       {rule.words === null ? null : <RuleWordsText words={rule.words} />}
       <RuleFacts nowMs={nixie.now()} rule={rule} />
     </li>

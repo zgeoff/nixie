@@ -83,12 +83,14 @@ function SkillView(props: SkillViewProps): ReactNode {
 
   return (
     <article aria-label={skill.name} className={pageStyles.stack}>
-      <h1 className={pageStyles.heading}>{skill.name}</h1>
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>{skill.name}</h1>
+        {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
+      </div>
       <p>{skill.description}</p>
       <p className={pageStyles.muted}>
         {place === null ? null : `${place} · `}Version {formatVersion(skill.version)}
       </p>
-      {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
       {written === null ? (
         <section aria-label="Files" className={pageStyles.stack}>
           <h2 className={pageStyles.subheading}>Files</h2>

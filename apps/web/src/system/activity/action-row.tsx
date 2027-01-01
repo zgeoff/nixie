@@ -29,7 +29,7 @@ const time = css({
   color: 'textMuted',
   fontSize: { base: 'xs', md: 'sm' },
   textAlign: 'end',
-  paddingTop: '4',
+  paddingTop: '3.5',
   fontVariantNumeric: 'tabular-nums',
 });
 
@@ -37,7 +37,7 @@ const marker = css({
   alignItems: 'center',
   display: 'flex',
   flexDirection: 'column',
-  paddingTop: '5',
+  paddingTop: '4',
   gap: '2',
   'li:not(:last-child) > &': {
     _after: {
@@ -50,7 +50,7 @@ const marker = css({
   },
 });
 
-const body = css({ minWidth: '0', paddingBlock: '3', paddingBottom: '6' });
+const body = css({ minWidth: '0', paddingBlock: '3' });
 
 const opener = css({
   cursor: 'pointer',
@@ -62,7 +62,7 @@ const opener = css({
   textAlign: 'start',
   _after: { content: '"  ›"', color: 'textMuted' },
   _expanded: { _after: { content: '"  ⌄"' } },
-  _hover: { textDecoration: 'underline' },
+  _hover: { textDecoration: 'underline', textUnderlineOffset: '3px' },
 });
 
 const opened = css({
@@ -104,7 +104,10 @@ export function ActionRow(props: ActionRowProps): ReactNode {
       <span className={marker} aria-hidden="true">
         <span
           className={css({
-            backgroundColor: props.record.result === 'asked' ? 'pink' : 'sky',
+            backgroundColor: props.record.result === 'asked' ? 'bright.pink' : 'bright.sky',
+            borderWidth: '1.5px',
+            borderStyle: 'solid',
+            borderColor: 'border.block',
             borderRadius: 'full',
             width: 'full',
             height: '3',

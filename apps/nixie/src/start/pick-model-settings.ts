@@ -1,6 +1,6 @@
 import type { NixieEnvSettings } from '../types.ts';
 
-// What nixie opens the sandboxes of its models with. The user connects each model on the Models page.
+// What nixie opens the sandboxes of its models with.
 export interface NixieModelSettings {
   readonly impdURL: string;
 

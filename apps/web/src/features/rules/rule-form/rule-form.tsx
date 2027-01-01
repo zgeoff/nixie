@@ -29,17 +29,26 @@ const form = css({
   minWidth: '0',
 });
 
-const field = css({ display: 'grid', fontSize: 'sm', gap: '1' });
+const field = css({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  textStyle: 'noteStrong',
+  gap: '6px',
+  minWidth: '0',
+  paddingBlock: '4px',
+});
 
 const box = css({
   backgroundColor: 'canvas',
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
+  borderColor: 'border.slip',
+  borderRadius: 'panelField',
+  borderWidth: 'thin',
+  textStyle: 'field',
   color: 'text',
   maxWidth: 'full',
   minWidth: '0',
-  padding: '2',
+  paddingBlock: '10px',
+  paddingInline: '12px',
   width: 'full',
 });
 
@@ -49,7 +58,13 @@ const checkRow = css({
   alignItems: 'start',
   display: 'grid',
   gap: '2',
-  gridTemplateColumns: { base: 'minmax(0, 1fr)', sm: '2fr 2fr 3fr auto' },
+  gridTemplateColumns: {
+    base: 'minmax(0, 1fr)',
+    lg: 'minmax(0, 2fr) minmax(0, 2fr) minmax(0, 3fr) auto',
+  },
+  padding: '12px',
+  backgroundColor: 'bg.slip',
+  borderRadius: 'panelField',
 });
 
 const RULINGS = [
@@ -120,7 +135,16 @@ export function RuleForm(props: RuleFormProps): ReactNode {
         </>
       )}
       {props.agents.length === 0 ? null : (
-        <fieldset className={form}>
+        <fieldset
+          className={css({
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '16px',
+            minWidth: '0',
+            paddingBlock: '8px',
+            '& label': { minHeight: '44px' },
+          })}
+        >
           <legend className={field}>Agents, or any caller when none is ticked</legend>
           {props.agents.map((agent) => (
             <label className={pageStyles.check} key={agent.agentID}>

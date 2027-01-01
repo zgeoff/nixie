@@ -1528,3 +1528,23 @@ test('it makes an opened system item agent level again', async () => {
     });
   });
 });
+
+test('it keeps the selected owner when changing lists from the phone picker', async () => {
+  const user = userEvent.setup();
+  const onSearch = mock<(search: MemorySearch) => void>();
+
+  const stub = buildStubNixie({
+    'memory.list': { items: [], total: 0, after: null },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={onSearch} search={{ whose: 'system', view: 'active' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const picker = await rendered.findByRole('combobox', { name: 'Memory list' });
+
+  await user.selectOptions(picker, 'retired');
+
+  expect(onSearch.mock.calls).toStrictEqual([[{ whose: 'system', view: 'retired' }]]);
+});

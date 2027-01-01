@@ -11,7 +11,9 @@ import { useCallSnapshot } from './session/use-call-snapshot.ts';
 
 const bar = css({
   alignItems: 'center',
-  backgroundColor: 'canvas',
+  backgroundColor: 'bg.waiting',
+  textStyle: 'listWords',
+  _phone: { rowGap: '6px', textStyle: 'listWordsPhone' },
   borderBottomWidth: '1px',
   display: 'flex',
   flexWrap: 'wrap',

@@ -26,7 +26,7 @@ export function describeCallRefusal(refusal: CallRefusal): string {
   return match(refusal)
     .with(
       { kind: 'not-connected' },
-      () => "nixie can't make calls until a key is pasted on the Calls page.",
+      () => "nixie can't make calls until you save a key in Call settings.",
     )
     .with({ kind: 'call-running' }, () => 'A call is already going on or ringing.')
     .with(

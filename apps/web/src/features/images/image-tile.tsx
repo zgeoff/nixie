@@ -16,16 +16,32 @@ export interface ImageTileProps {
 
 const styles = {
   tile: css({
-    borderColor: 'border',
+    borderColor: 'border.hairline',
     borderWidth: '1px',
+    borderRadius: 'panel',
+    backgroundColor: 'bg.card',
+    _hover: { borderColor: 'border.slip' },
+    _focusWithin: { borderColor: 'border.focus' },
     display: 'flex',
     flexDirection: 'column',
     gap: '1',
     minWidth: '0',
     padding: '2',
   }),
-  open: css({ cursor: 'zoom-in', display: 'flex', flexDirection: 'column', gap: '1' }),
-  name: css({ fontWeight: 'semibold', lineClamp: '3' }),
+  open: css({
+    cursor: 'zoom-in',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    borderRadius: 'block',
+    '& > span:first-child:not(:only-child)': {
+      borderRadius: 'block',
+      backgroundColor: 'bg.slip',
+      height: 'auto',
+      aspectRatio: '4 / 3',
+    },
+  }),
+  name: css({ textStyle: 'menuPlace', _phone: { textStyle: 'menuGroup' }, lineClamp: '3' }),
 };
 
 // One image of the grid, which opens it in full size.
@@ -43,7 +59,9 @@ export function ImageTile(props: ImageTileProps): ReactNode {
         to="/images"
       >
         {image.fileID === null ? null : <Thumbnail alt={label} fileID={image.fileID} />}
-        <span className={styles.name}>{label}</span>
+        <span className={styles.name} title={label}>
+          {label}
+        </span>
       </Link>
       {marks.length === 0 ? null : <span className={pageStyles.muted}>{marks.join(' · ')}</span>}
     </li>

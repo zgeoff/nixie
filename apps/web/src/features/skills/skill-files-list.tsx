@@ -8,15 +8,24 @@ export interface SkillFilesListProps {
   readonly files: readonly SkillFile[];
 }
 
-const fileText = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });
+const fileText = css({
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  lineHeight: '1.65',
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+  padding: '4',
+  backgroundColor: 'surface',
+  borderRadius: 'panel',
+});
 
 // Every file of a skill, to read.
 export function SkillFilesList(props: SkillFilesListProps): ReactNode {
   return (
     <ul aria-label={props.label} className={pageStyles.list}>
       {props.files.map((file) => (
-        <li aria-label={file.path} key={file.path}>
-          <p>{file.path}</p>
+        <li className={pageStyles.row} aria-label={file.path} key={file.path}>
+          <h3 className={css({ textStyle: 'panelTitle' })}>{file.path}</h3>
           <pre className={fileText}>{file.text}</pre>
         </li>
       ))}

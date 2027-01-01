@@ -11,8 +11,7 @@ each picture in one library, which the user browses on the Images page.
   from" link to the picture that an edit started from.
 - forget: "Forget", then "Forget for good", takes the picture and its words. An edit of it stays,
   with "Forgotten" on its link.
-- settings: under "Drawing settings", the user saves a key for OpenAI, Google Gemini or Venice. The
-  section stays open while no provider is connected.
+- settings: the user saves a key for OpenAI, Google Gemini or Venice on "Drawing settings".
 - models: "Add model" opens a catalogue that the user searches and filters. Each model the user adds
   becomes a profile, and the user presses the star on a profile to make it the default. The page
   shows each model's catalogue price or "Price unknown", and the user can't edit it.
@@ -22,7 +21,8 @@ each picture in one library, which the user browses on the Images page.
 ## How a user reaches it
 
 - Ask in the conversation for a picture, or for a change to one.
-- Open "Images" in the main navigation.
+- Open "Images" in Stuff to browse pictures.
+- Open "Drawing settings" in Tinker to connect providers and choose models.
 
 ## How to drive it
 
@@ -32,7 +32,7 @@ picture on `local`, so any key works. Saving a key takes a passkey, so add a pas
 refs of the field "API key" and its "Save" from the snapshot:
 
 ```wringer
-bun verify browser goto /images
+bun verify browser goto /drawing-settings
 bun verify browser snapshot --until-text 'Drawing settings'
 ```
 

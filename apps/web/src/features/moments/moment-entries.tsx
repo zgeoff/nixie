@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { ActivityLink } from '../../system/activity/activity-link.tsx';
+import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
+import { Reply } from '../../system/design/reply/reply.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
@@ -43,8 +45,12 @@ interface MessageEntryProps {
   readonly entry: MomentMessage;
 }
 
-const speaker = css({ display: 'block', fontWeight: 'semibold' });
-const ownWords = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
+const speaker = css({
+  display: 'block',
+  textStyle: 'menuGroup',
+  color: 'text.muted',
+  marginBottom: '6px',
+});
 
 function MessageEntry(props: MessageEntryProps): ReactNode {
   const entry = props.entry;
@@ -52,7 +58,13 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
   const FileView = useWebModules().find((module) => module.FileView !== undefined)?.FileView;
 
   return (
-    <li>
+    <li
+      className={
+        entry.who === 'user'
+          ? css({ textAlign: 'right', '& > div': { textAlign: 'start' } })
+          : undefined
+      }
+    >
       <strong className={speaker}>{formatEntrySpeaker(entry, props.threadID)}</strong>
       {text === null ? (
         <span className={pageStyles.muted}>
@@ -60,11 +72,14 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
         </span>
       ) : (
         <>
-          {entry.who === 'user' ? (
-            <span className={ownWords}>{text}</span>
-          ) : (
-            <ReplyText text={formatOutsideText(text)} />
-          )}
+          {text !== '' &&
+            (entry.who === 'user' ? (
+              <MessageBubble>{text}</MessageBubble>
+            ) : (
+              <Reply>
+                <ReplyText text={formatOutsideText(text)} />
+              </Reply>
+            ))}
           {(entry.fileIDs ?? []).map((file) =>
             FileView === undefined ? (
               <span className={pageStyles.muted} key={file}>

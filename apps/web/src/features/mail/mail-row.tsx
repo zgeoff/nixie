@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -25,11 +27,22 @@ export function MailRow(props: MailRowProps): ReactNode {
   const [isForgetting, setForgetting] = useState(false);
 
   return (
-    <li aria-label={`Mail: ${subject}`} className={pageStyles.row}>
+    <li
+      aria-label={`Mail: ${subject}`}
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr) auto',
+        gap: '1',
+        paddingBlock: '4',
+        borderBottomWidth: '1px',
+        '& > span': { gridColumn: '1' },
+        '& > [role=group]': { gridColumn: '1 / -1' },
+      })}
+    >
       <span className={pageStyles.muted}>
         {describePeople(mail)} · <ShownTime atMs={mail.atMs} />
       </span>
-      <span>{subject}</span>
+      <span className={css({ textStyle: 'panelTitle' })}>{subject}</span>
       {state === null ? null : <span className={pageStyles.muted}>{state}</span>}
       {isForgetting ? (
         <ForgetConfirmation
@@ -46,9 +59,16 @@ export function MailRow(props: MailRowProps): ReactNode {
           subject={{ type: MAIL_SUBJECT_TYPE, id: mail.mailID }}
         />
       ) : (
-        <div className={pageStyles.actions}>
-          <button
-            className={pageStyles.button}
+        <div
+          className={css({
+            gridColumn: '2',
+            gridRow: '1 / 3',
+            alignSelf: 'center',
+            paddingInlineStart: '3',
+          })}
+        >
+          <TextAction
+            size="quiet"
             disabled={isCatchingUp}
             onClick={() => {
               setForgetting(true);
@@ -56,7 +76,7 @@ export function MailRow(props: MailRowProps): ReactNode {
             type="button"
           >
             Forget
-          </button>
+          </TextAction>
         </div>
       )}
     </li>

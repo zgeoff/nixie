@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
@@ -35,7 +37,7 @@ function SessionList(props: SessionListProps): ReactNode {
 
   return (
     <section aria-label={props.heading} className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>{props.heading}</h2>
+      <ListHeading title={props.heading} detail={listed.isSuccess ? rows.length : undefined} />
       {listed.isPending ? <p role="status">Loading sessions…</p> : null}
       {listed.isError ? (
         <CodingLoadFailure
@@ -46,7 +48,9 @@ function SessionList(props: SessionListProps): ReactNode {
           sentence="The sessions did not load."
         />
       ) : null}
-      {listed.isSuccess && rows.length === 0 ? <p>No sessions.</p> : null}
+      {listed.isSuccess && rows.length === 0 ? (
+        <p className={pageStyles.muted}>No sessions.</p>
+      ) : null}
       {rows.length === 0 ? null : (
         <ul className={pageStyles.list}>
           {rows.map((session) => {
@@ -56,7 +60,12 @@ function SessionList(props: SessionListProps): ReactNode {
             return (
               <li className={pageStyles.row} key={session.codingID}>
                 <Link
-                  className={pageStyles.link}
+                  className={css({
+                    textStyle: 'panelTitle',
+                    color: 'text',
+                    overflowWrap: 'anywhere',
+                    _hover: { textDecoration: 'underline', textUnderlineOffset: '4px' },
+                  })}
                   params={{ codingID: session.codingID }}
                   to="/coding/$codingID"
                 >

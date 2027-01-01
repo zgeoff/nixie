@@ -30,14 +30,16 @@ export function VaultGroups(props: VaultGroupsProps): ReactNode {
 
   return (
     <section aria-labelledby="vault-groups-heading" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading} id="vault-groups-heading">
+      <h2 className={pageStyles.subheading} id="vault-groups-heading" tabIndex={-1}>
         Groups
       </h2>
       <ul aria-label="Groups" className={pageStyles.list}>
         {props.groups.map((group) => (
           <li aria-label={group.name} className={pageStyles.row} key={group.groupID}>
-            <strong>{group.name}</strong>
-            <span className={pageStyles.muted}>{formatGroup(group, props.entries)}</span>
+            <div className={pageStyles.rowHeader}>
+              <strong>{group.name}</strong>
+              <span className={pageStyles.muted}>{formatGroup(group, props.entries)}</span>
+            </div>
             {group.isDefault ? null : (
               <div className={pageStyles.actions}>
                 <button

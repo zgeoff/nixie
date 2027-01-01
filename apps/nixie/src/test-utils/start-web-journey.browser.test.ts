@@ -711,9 +711,12 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   await ctx.addMicrophone();
   await ctx.openPage('Calls');
+  await ctx.openPageLink('Call settings');
   await ctx.waitForSelector('input[aria-label=Key]');
   await ctx.writeField('input[aria-label=Key]', 'plum-plum-plum-plum');
   await ctx.clickButton('Save the key');
+  await ctx.waitForText('Dollars a minute');
+  await ctx.openPageLink('Calls');
   await ctx.clickButton('Start a call');
   await ctx.waitForText('Connected');
 

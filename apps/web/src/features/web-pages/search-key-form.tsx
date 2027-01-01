@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { Connection } from './types.ts';
@@ -31,7 +32,7 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
         connect.mutate({ key: connect.secret });
       }}
     >
-      <div className={pageStyles.form}>
+      <div className={pageStyles.setting}>
         <label htmlFor="web-search-key">Key</label>
         <input
           autoComplete="off"
@@ -42,14 +43,14 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
           type="password"
           value={connect.secret}
         />
-        <button
-          className={pageStyles.button}
-          disabled={connect.isPending || connect.secret.trim() === ''}
-          type="submit"
-        >
-          {connect.isPending ? 'Saving…' : label}
-        </button>
       </div>
+      <Pressable
+        kind="sky"
+        size="medium"
+        type="submit"
+        disabled={connect.isPending || connect.secret.trim() === ''}
+        label={connect.isPending ? 'Saving…' : label}
+      />
       <PressWait press={connect.press} />
       {connect.error === null ? null : (
         <p role="alert">{describePressError('The key was not saved.', connect.error)}</p>

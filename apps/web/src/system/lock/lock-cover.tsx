@@ -57,7 +57,18 @@ export function LockCover(props: LockCoverProps): ReactNode {
 
   return (
     <main className={cover}>
-      <div className={pageStyles.page}>
+      <div
+        className={css({
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0,1fr)',
+          maxWidth: '34rem',
+          paddingInline: '5',
+          paddingBlock: 'clamp(1rem,8dvh,6rem)',
+          marginInline: 'auto',
+          gap: '5',
+          overflowWrap: 'anywhere',
+        })}
+      >
         <h1 className={pageStyles.heading}>This browser is locked</h1>
         <LockProgress state={state} />
         <CoverActions

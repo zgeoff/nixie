@@ -3,6 +3,7 @@ import { Navigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -19,17 +20,18 @@ export interface ImageDialogProps {
 
 // The dialog takes the room under the page's bar, so nothing in it covers the menu.
 const dialog = css({
-  backgroundColor: 'canvas',
-  borderColor: 'borderStrong',
-  borderRadius: 'lg',
-  borderWidth: '1px',
+  backgroundColor: 'bg.card',
+  borderColor: 'border.card',
+  borderWidth: 'block',
+  borderRadius: 'card',
   color: 'text',
   insetBlockStart: 'token(sizes.appBar)',
   margin: 'auto',
   maxHeight: 'calc(100dvh - token(sizes.appBar))',
-  maxWidth: 'min(64rem, 100vw)',
+  maxWidth: 'min(64rem, 100vw - 16px)',
   overflowWrap: 'anywhere',
   overflowY: 'auto',
+  scrollPaddingTop: '64px',
   padding: '4',
   _backdrop: { backgroundColor: 'scrim' },
 });
@@ -68,9 +70,16 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
       ref={ref}
     >
       <div className={content}>
-        <button className={pageStyles.button} onClick={props.onClose} type="button">
-          Close
-        </button>
+        <div className={css({ position: 'sticky', top: '0', alignSelf: 'flex-end', zIndex: '1' })}>
+          <Pressable
+            shape="round"
+            icon="close"
+            size="medium"
+            kind="plain"
+            aria-label="Close"
+            onClick={props.onClose}
+          />
+        </div>
         {read.isPending ? <p className={pageStyles.muted}>Loading the image…</p> : null}
         {read.isError ? (
           <p role="alert">

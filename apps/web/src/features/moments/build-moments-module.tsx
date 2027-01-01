@@ -76,7 +76,6 @@ function MomentsRoute(): ReactNode {
 
   return (
     <MomentsPage
-      key={JSON.stringify(search)}
       onSearch={(next) => {
         void navigate({ to: '/moments', search: next });
       }}

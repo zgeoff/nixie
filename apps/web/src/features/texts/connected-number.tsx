@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
@@ -38,7 +39,9 @@ export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
 
   return (
     <section aria-label="The assistant's number" className={pageStyles.stack}>
-      <p>The assistant's number is {props.number}.</p>
+      <p className={css({ textStyle: 'listTitle', fontVariantNumeric: 'tabular-nums' })}>
+        The assistant's number is {props.number}.
+      </p>
       {open === 'disconnect' ? (
         <div aria-label="Disconnect the number" className={pageStyles.confirmation} role="group">
           <span>

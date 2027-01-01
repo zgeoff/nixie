@@ -63,16 +63,19 @@ export function KeyForm(props: KeyFormProps): ReactNode {
     >
       {provider.asks === null ? null : <p>{provider.asks}</p>}
       <div className={pageStyles.form}>
-        <input
-          aria-label="Key"
-          autoComplete="off"
-          onChange={(event) => {
-            connect.setSecret(event.target.value);
-          }}
-          type="password"
-          value={connect.secret}
-        />
-        <label>
+        <label className={pageStyles.field}>
+          Key
+          <input
+            aria-label="Key"
+            autoComplete="off"
+            onChange={(event) => {
+              connect.setSecret(event.target.value);
+            }}
+            type="password"
+            value={connect.secret}
+          />
+        </label>
+        <label className={pageStyles.field}>
           Last day it works, if it has one{' '}
           <input
             onChange={(event) => {

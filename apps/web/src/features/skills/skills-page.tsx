@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -15,9 +18,18 @@ import { SkillSwitch } from './skill-switch.tsx';
 export function SkillsPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
   const listed = useQuery(buildOperationQuery(nixie, 'skills.list', {}));
   const skills = listed.data?.skills ?? [];
-  const shown = skills.filter((skill) => isAll || skill.state !== 'retired');
+
+  const shown = new Set(
+    skills.filter(
+      (skill) =>
+        (isAll || skill.state !== 'retired') &&
+        [skill.name, skill.description].some((text) => text.toLowerCase().includes(needle)),
+    ),
+  );
 
   return (
     <main className={pageStyles.page}>
@@ -26,16 +38,15 @@ export function SkillsPage(): ReactNode {
         The assistant reads a skill before work that matches it. A skill you turn off stays out of
         the conversation.
       </p>
-      <label className={pageStyles.check}>
-        <input
-          checked={isAll}
-          onChange={(event) => {
-            setAll(event.target.checked);
-          }}
-          type="checkbox"
-        />
-        Show retired skills
-      </label>
+      <div className={pageStyles.rowHeader}>
+        <div className={css({ flex: '1 1 15rem' })}>
+          <SearchField words={query} onSearch={setQuery} label="Find a skill" />
+        </div>
+        <label className={pageStyles.check}>
+          <TickBox isTicked={isAll} label="Show retired skills" onTick={setAll} />
+          Show retired skills
+        </label>
+      </div>
       {listed.isPending ? <p className={pageStyles.muted}>Loading the skills…</p> : null}
       {listed.isError ? (
         <p role="alert">
@@ -51,27 +62,39 @@ export function SkillsPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      {listed.isSuccess && shown.length === 0 ? (
-        <p className={pageStyles.muted}>No skill is in force. Add one below.</p>
+      {listed.isSuccess && shown.size === 0 ? (
+        <p role="status" className={pageStyles.muted}>
+          {needle === '' ? 'No skill is in force. Add one below.' : 'No skills match your search.'}
+        </p>
       ) : null}
       <ul aria-label="Skills" className={pageStyles.list}>
-        {shown.map((skill) => {
+        {skills.map((skill) => {
           const place = formatSkillPlace(skill);
 
           return (
-            <li className={pageStyles.row} key={skill.skillID ?? skill.name}>
-              <Link
-                className={pageStyles.link}
-                params={{ skillID: skill.skillID ?? skill.name }}
-                to="/skills/$skillID"
-              >
-                {skill.name}
-              </Link>
+            <li
+              hidden={!shown.has(skill)}
+              className={shown.has(skill) ? pageStyles.row : undefined}
+              key={skill.skillID ?? skill.name}
+            >
+              <div className={pageStyles.rowHeader}>
+                <Link
+                  className={css({
+                    textStyle: 'panelTitle',
+                    _hover: { textDecoration: 'underline' },
+                    color: 'link',
+                  })}
+                  params={{ skillID: skill.skillID ?? skill.name }}
+                  to="/skills/$skillID"
+                >
+                  {skill.name}
+                </Link>
+                {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
+              </div>
               <span>{skill.description}</span>
               <span className={pageStyles.muted}>
                 {place === null ? null : `${place} · `}Version {formatVersion(skill.version)}
               </span>
-              {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
             </li>
           );
         })}

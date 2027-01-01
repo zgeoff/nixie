@@ -36,7 +36,7 @@ The sessions run outside nixie, under atc's rules and not nixie's.
 
 ## Connect nixie
 
-1. On nixie's "Coding" page, paste the token in "Key".
+1. In Tinker, open "Coding service" and paste the token in "Key".
 2. Fill in "Address" with the gateway's address, such as `https://coding.example`.
 3. In "Machines, the usual one first", write each machine as its daemon and target, such as
    `studio/local`.
@@ -45,5 +45,5 @@ The sessions run outside nixie, under atc's rules and not nixie's.
 5. Press "Save". Expect: "Connected to", then the address and the machines that nixie may use.
 
 Try it with "Start a coding session" and the address of a repository. nixie asks you before it
-starts one. To stop the question for repositories on one site, add that site as "Known" on the
-"Places" page.
+starts one. Open "Coding" in Stuff to follow the session. To stop the question for repositories on
+one site, add that site as "Known" on the "Places" page.

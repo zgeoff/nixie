@@ -8,7 +8,6 @@ import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
-import { ThreadSettings } from '../settings/thread-settings.tsx';
 import { buildThreadPath } from './build-thread-path.ts';
 import { NewThreadLink } from './new-thread-link.tsx';
 import { ThreadParticipants } from './thread-participants.tsx';
@@ -52,7 +51,6 @@ const subject = css({
 
 export function ThreadsPage(): ReactNode {
   const [query, setQuery] = useState('');
-  const [isSettingsOpen, setSettingsOpen] = useState(false);
   const agents = useThreadAgents().agents ?? [];
   const hasSchedules = useWebModules().some((module) => module.name === SCHEDULED_THREADS_MODULE);
   const pins = useThreadPins();
@@ -79,6 +77,9 @@ export function ThreadsPage(): ReactNode {
       <div className={header}>
         <h1 className={pageStyles.heading}>Threads</h1>
         <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3' })}>
+          <Link className={pageStyles.link} to="/thread-settings">
+            Thread settings
+          </Link>
           {hasSchedules ? (
             <Link className={pageStyles.link} to={SCHEDULED_THREADS_PATH}>
               Scheduled threads
@@ -142,14 +143,6 @@ export function ThreadsPage(): ReactNode {
           }}
         />
       ) : null}
-      <details
-        onToggle={(event) => {
-          setSettingsOpen(event.currentTarget.open);
-        }}
-      >
-        <summary className={pageStyles.link}>Thread settings</summary>
-        {isSettingsOpen ? <ThreadSettings /> : null}
-      </details>
     </main>
   );
 }

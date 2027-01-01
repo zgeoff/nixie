@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -23,14 +25,63 @@ export interface CallsPageProps {
 }
 
 export function CallsPage(props: CallsPageProps): ReactNode {
+  return (
+    <main className={pageStyles.page}>
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Calls</h1>
+        <Link
+          className={pageStyles.link}
+          to="/call-settings"
+          search={props.ring === null ? {} : { ring: props.ring }}
+        >
+          Call settings
+        </Link>
+      </div>
+      <CallData ring={props.ring}>
+        {(read) => <LoadedCalls read={read} ring={props.ring} />}
+      </CallData>
+    </main>
+  );
+}
+
+export function CallSettingsPage(): ReactNode {
+  return (
+    <main className={pageStyles.page}>
+      <div className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Call settings</h1>
+        <Link className={pageStyles.link} to="/calls" search={true}>
+          Calls
+        </Link>
+      </div>
+      <CallData ring={null}>
+        {(read) => (
+          <>
+            {read.isConnected ? (
+              <SettingsForm
+                key={JSON.stringify({ ...read.settings, doNotDisturb: null })}
+                settings={read.settings}
+                voices={read.voices}
+              />
+            ) : null}
+            <KeySection read={read} />
+          </>
+        )}
+      </CallData>
+    </main>
+  );
+}
+
+interface CallDataProps extends CallsPageProps {
+  readonly children: (read: CallsRead) => ReactNode;
+}
+
+function CallData(props: CallDataProps): ReactNode {
   const nixie = useNixieClient();
   const input = props.ring === null ? {} : { callID: props.ring };
   const read = useQuery(buildOperationQuery(nixie, 'calls.read', input));
-  const calls = read.data;
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Calls</h1>
+    <>
       {read.isPending ? <p className={pageStyles.muted}>Loading your calls…</p> : null}
       {read.isError ? (
         <p role="alert">
@@ -46,8 +97,8 @@ export function CallsPage(props: CallsPageProps): ReactNode {
           </button>
         </p>
       ) : null}
-      {calls === undefined ? null : <LoadedCalls read={calls} ring={props.ring} />}
-    </main>
+      {read.data === undefined ? null : props.children(read.data)}
+    </>
   );
 }
 
@@ -61,19 +112,24 @@ function LoadedCalls(props: LoadedCallsProps): ReactNode {
   const isIdle = useCallSnapshot(session).phase === 'idle';
 
   if (!read.isConnected && isIdle) {
-    return <KeySection read={read} />;
+    return <p>Connect {read.service} in Call settings to make and receive calls.</p>;
   }
 
   return (
     <>
-      <CallPanel read={read} ring={props.ring} session={session} />
-      <DoNotDisturbSwitch settings={read.settings} />
-      <SettingsForm
-        key={JSON.stringify({ ...read.settings, doNotDisturb: null })}
-        settings={read.settings}
-        voices={read.voices}
-      />
-      <KeySection read={read} />
+      <div className={pageStyles.rowHeader}>
+        <CallPanel read={read} ring={props.ring} session={session} />
+        <DoNotDisturbSwitch settings={read.settings} />
+      </div>
+      <p className={pageStyles.muted}>
+        Next call · {read.settings.voice} · {read.settings.model}
+        {read.settings.dollarsPerMinute === null
+          ? null
+          : ` · $${String(read.settings.dollarsPerMinute)} a minute`}
+      </p>
+      {read.settings.dollarsPerMinute === null ? (
+        <p className={pageStyles.muted}>The cost of a call is unknown until you set one.</p>
+      ) : null}
     </>
   );
 }
@@ -126,14 +182,14 @@ function CallPanel(props: CallPanelProps): ReactNode {
   }
 
   return (
-    <button
-      className={pageStyles.button}
+    <Pressable
+      kind="sky"
+      size="medium"
+      icon="call"
+      label="Start a call"
       onClick={() => {
         void session.start();
       }}
-      type="button"
-    >
-      Start a call
-    </button>
+    />
   );
 }
