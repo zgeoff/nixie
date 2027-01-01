@@ -91,8 +91,30 @@ async function setupTest(
     });
 
     invariant(set.kind === 'done', () => `setting the heartbeat returned ${JSON.stringify(set)}`);
+  };
 
-    await waitForQuiet();
+  // Waits until the agent behind the inbox has ended this many turns, because a heartbeat counts
+  // from the end of one.
+  const waitForEndedTurns = (inboxID: string, count: number) =>
+    waitFor(async () => {
+      const turns = await readTurns(inboxID);
+
+      expect(turns.filter((turn) => turn.endedAtMs !== null)).toHaveLength(count);
+    });
+
+  // The same, for the first agent of the thread.
+  const waitForThreadTurns = async (turnsThreadID: string, count: number) => {
+    const read = await nixie.you.act('conversation.read-thread', {
+      threadID: field.id('conversation.thread').parse(turnsThreadID),
+    });
+
+    invariant(read.kind === 'done', () => JSON.stringify(read));
+
+    const [participant] = read.value.thread.participants;
+
+    invariant(participant !== undefined, 'an agent takes part');
+
+    await waitForEndedTurns(participant.inboxID, count);
   };
 
   // Opens a thread whose agent has had one turn there.
@@ -101,7 +123,7 @@ async function setupTest(
 
     invariant(opened.kind === 'done', () => JSON.stringify(opened));
 
-    await waitForQuiet();
+    await waitForThreadTurns(opened.value.threadID, 1);
 
     return opened.value.threadID;
   };
@@ -116,10 +138,8 @@ async function setupTest(
     return read.value.thread.heartbeatMinutes;
   };
 
-  const pass = async (minutes: number) => {
+  const pass = (minutes: number) => {
     host.advanceClock(minutes * 60_000);
-
-    await waitForQuiet();
   };
 
   // The requests that a heartbeat opened in the thread that began with these words.
@@ -267,6 +287,8 @@ async function setupTest(
     readHeartbeatMinutes,
     pass,
     readBeats,
+    waitForEndedTurns,
+    waitForThreadTurns,
     readThread,
     readTurns,
     readTimeCall,
@@ -2429,30 +2451,28 @@ test('it wakes the agent of a thread with a heartbeat after each wait, and no ot
   ctx.scripted.push(...Array.from({ length: 5 }, () => ctx.silent));
 
   await ctx.you.act('conversation.post', { text: 'Sort the yarn.' });
-
-  await waitForQuiet();
+  await ctx.waitForEndedTurns(ctx.original.inboxID, 1);
 
   const loom = await ctx.openThread('Check the loom.');
 
   await ctx.openThread('Weigh the wool.');
   await ctx.setHeartbeat(loom, 15);
-  await ctx.pass(15);
 
-  await waitFor(() => {
-    expect(ctx.readBeats('Check the loom.')).toHaveLength(1);
-  });
+  ctx.pass(15);
 
-  await ctx.pass(15);
+  await ctx.waitForThreadTurns(loom, 2);
 
-  await waitFor(() => {
-    expect(ctx.readBeats('Check the loom.')).toHaveLength(2);
-  });
+  ctx.pass(15);
+
+  await ctx.waitForThreadTurns(loom, 3);
 
   expect({
+    loom: ctx.readBeats('Check the loom.').length,
     original: ctx.readBeats('Sort the yarn.'),
     other: ctx.readBeats('Weigh the wool.'),
     words: JSON.stringify(ctx.readBeats('Check the loom.')[0]?.messages.at(-1)),
   }).toStrictEqual({
+    loom: 2,
     original: [],
     other: [],
     words: expect.stringContaining(
@@ -2467,11 +2487,10 @@ test('it gives the original conversation a heartbeat once you set one', async ()
   ctx.scripted.push(...Array.from({ length: 2 }, () => ctx.silent));
 
   await ctx.you.act('conversation.post', { text: 'Sort the yarn.' });
-
-  await waitForQuiet();
-
+  await ctx.waitForEndedTurns(ctx.original.inboxID, 1);
   await ctx.setHeartbeat(ctx.threadID, 15);
-  await ctx.pass(15);
+
+  ctx.pass(15);
 
   await waitFor(() => {
     expect(ctx.readBeats('Sort the yarn.')).toHaveLength(1);
@@ -2488,12 +2507,20 @@ test('it keeps each thread on its own interval', async () => {
 
   await ctx.setHeartbeat(loom, 15);
   await ctx.setHeartbeat(wool, 40);
-  await ctx.pass(15);
-  await ctx.pass(15);
+
+  ctx.pass(15);
+
+  await ctx.waitForThreadTurns(loom, 2);
+
+  ctx.pass(15);
+
+  await ctx.waitForThreadTurns(loom, 3);
 
   const early = [ctx.readBeats('Check the loom.').length, ctx.readBeats('Weigh the wool.').length];
 
-  await ctx.pass(10);
+  ctx.pass(10);
+
+  await ctx.waitForThreadTurns(wool, 2);
 
   expect({
     early,
@@ -2509,7 +2536,8 @@ test('it beats at once in a thread that has already sat idle for longer than the
 
   const loom = await ctx.openThread('Check the loom.');
 
-  await ctx.pass(120);
+  ctx.pass(120);
+
   await ctx.setHeartbeat(loom, 15);
 
   await waitFor(() => {
@@ -2520,39 +2548,63 @@ test('it beats at once in a thread that has already sat idle for longer than the
 test('it wakes nobody once you turn the heartbeat off before it falls due', async () => {
   const ctx = await setupTest([], { isClockStill: true });
 
-  ctx.scripted.push(...Array.from({ length: 1 }, () => ctx.silent));
+  ctx.scripted.push(...Array.from({ length: 8 }, () => ctx.silent));
 
   const loom = await ctx.openThread('Check the loom.');
+  const wool = await ctx.openThread('Weigh the wool.');
 
   await ctx.setHeartbeat(loom, 15);
-  await ctx.pass(10);
-  await ctx.setHeartbeat(loom, null);
-  await ctx.pass(60);
+  await ctx.setHeartbeat(wool, 15);
 
-  expect(ctx.scripted.requests).toHaveLength(1);
+  ctx.pass(10);
+
+  await ctx.setHeartbeat(loom, null);
+
+  // Two beats of the other thread, so the one turned off has had its chance.
+  ctx.pass(5);
+
+  await ctx.waitForThreadTurns(wool, 2);
+
+  ctx.pass(15);
+
+  await ctx.waitForThreadTurns(wool, 3);
+
+  expect(ctx.readBeats('Check the loom.')).toStrictEqual([]);
 });
 
 test('it waits the longer time when you lengthen a heartbeat before it falls due', async () => {
   const ctx = await setupTest([], { isClockStill: true });
 
-  ctx.scripted.push(...Array.from({ length: 2 }, () => ctx.silent));
+  ctx.scripted.push(...Array.from({ length: 8 }, () => ctx.silent));
 
   const loom = await ctx.openThread('Check the loom.');
+  const wool = await ctx.openThread('Weigh the wool.');
 
   await ctx.setHeartbeat(loom, 15);
-  await ctx.pass(10);
+  await ctx.setHeartbeat(wool, 15);
+
+  ctx.pass(10);
+
   await ctx.setHeartbeat(loom, 60);
-  await ctx.pass(10);
 
-  const atOldTime = ctx.scripted.requests.length;
+  // Two beats of the other thread, so the lengthened one has had its chance at the old time.
+  ctx.pass(5);
 
-  await ctx.pass(40);
+  await ctx.waitForThreadTurns(wool, 2);
+
+  ctx.pass(15);
+
+  await ctx.waitForThreadTurns(wool, 3);
+
+  const atOldTime = ctx.readBeats('Check the loom.').length;
+
+  ctx.pass(30);
 
   await waitFor(() => {
     expect(ctx.readBeats('Check the loom.')).toHaveLength(1);
   });
 
-  expect(atOldTime).toBe(1);
+  expect(atOldTime).toBe(0);
 });
 
 test('it schedules the heartbeat that an agent sets during its own turn', async () => {
@@ -2574,9 +2626,9 @@ test('it schedules the heartbeat that an agent sets during its own turn', async 
     message: 'Look in on the loom often.',
   });
 
-  await waitForQuiet();
+  await ctx.waitForThreadTurns(loom, 2);
 
-  await ctx.pass(15);
+  ctx.pass(15);
 
   await waitFor(() => {
     expect(ctx.readBeats('Check the loom.')).toHaveLength(1);
@@ -2591,7 +2643,8 @@ test('it opens no new transcript when a heartbeat is set', async () => {
   const loom = await ctx.openThread('Check the loom.');
 
   await ctx.setHeartbeat(loom, 15);
-  await ctx.pass(15);
+
+  ctx.pass(15);
 
   await waitFor(() => {
     expect(ctx.readBeats('Check the loom.')).toHaveLength(1);
@@ -2614,11 +2667,11 @@ test('it gives every agent in a thread a heartbeat of its own', async () => {
   const joined = await ctx.addGuest();
 
   await ctx.send('Both of you, look at the loom.', joined.membershipVersion);
-
-  await waitForQuiet();
-
+  await ctx.waitForEndedTurns(ctx.original.inboxID, 1);
+  await ctx.waitForEndedTurns(joined.guest.inboxID, 1);
   await ctx.setHeartbeat(ctx.threadID, 15);
-  await ctx.pass(15);
+
+  ctx.pass(15);
 
   await waitFor(() => {
     expect(ctx.scripted.requests).toHaveLength(4);
@@ -2635,19 +2688,19 @@ test('it stops giving a heartbeat to an agent that left the thread', async () =>
   const joined = await ctx.addGuest();
 
   await ctx.send('Both of you, look at the loom.', joined.membershipVersion);
-
-  await waitForQuiet();
-
+  await ctx.waitForEndedTurns(ctx.original.inboxID, 1);
+  await ctx.waitForEndedTurns(joined.guest.inboxID, 1);
   await ctx.setHeartbeat(ctx.threadID, 15);
   await ctx.removeGuest(joined.guest.membershipID);
 
-  await waitForQuiet();
+  // Two beats of the agent that stays, so the one that left has had its chance.
+  ctx.pass(15);
 
-  await ctx.pass(15);
+  await ctx.waitForEndedTurns(ctx.original.inboxID, 2);
 
-  await waitFor(() => {
-    expect(ctx.scripted.requests).toHaveLength(3);
-  });
+  ctx.pass(15);
+
+  await ctx.waitForEndedTurns(ctx.original.inboxID, 3);
 
   expect(ctx.scripted.requests.filter((request) => ctx.isGuest(request))).toHaveLength(1);
 });
