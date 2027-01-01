@@ -27,8 +27,8 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 - no-rate: nixie asks before a payment in a currency that it has no exchange rate for.
 - refusal: nixie types nothing when the amount isn't the page's total or it can't identify the card
   fields from the page and the assistant's selections.
-- page: "Wallet" shows a month's total for each card and each shop, then the purchases. "Never
-  charged" on an unconfirmed purchase takes it out of the totals.
+- page: pick a month in "Wallet" and switch between "By card" and "By shop". You can still see
+  purchases from every month below the totals, newest first.
 - forget: forget an item in Wallet and check that the amounts stay.
 - cancel: the assistant marks a repeating purchase as cancelled.
 
@@ -107,7 +107,9 @@ Open "Wallet" and find the purchase you made. Press "Forget item" on its row and
 
 To test a declined payment, use `https://tide-shop.example/checkout?way=declined`. The shop takes no
 money and asks for a card again. Check that nixie records the payment as unconfirmed because the
-card fields are still there. Press "Never charged" to clear the warning before the next payment.
+card fields are still there. In "Wallet", press "Never charged", then "Cancel". Find the same
+purchase, press "Never charged" again and confirm with "Mark as never charged". You can still see
+the purchase after you reload, but nixie leaves it out of totals and repeat payment warnings.
 
 Test a restart during payment last. Queue the same reply with
 `https://tide-shop.example/checkout?way=silent`. The fixture takes the payment and leaves the
