@@ -42,8 +42,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
   A code such as `12*34*56` keeps its stars, and a link shows its address. The page formats the
   assistant's replies.
-- trigger-note: the note of a trigger that fired shows as plain text, as it came. To set a trigger,
-  follow the [triggers map](feature-triggers.md).
+- To read a fired trigger's note, open "Options" and tick "Show transcript records". The note keeps
+  its plain text. Follow the [triggers map](feature-triggers.md) to set and stop one.
 - from another thread: read who wrote the message and follow the link to its source thread.
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.
@@ -104,14 +104,19 @@ bun verify conversation turn
 To see a tool call, have the agent open another thread from the current one. With `--say-first`, the
 scripted model writes before the call. Queue the reply for the new thread's opening message too,
 then send a message in the current thread. Give both replies the same text, because both threads ask
-at about the same time and either one can take either reply. Read the call's result for the new
-thread's ID.
+at about the same time and either one can take either reply.
 
 ```wringer
 bun verify action script-reply --say-first 'I will open a thread.' --tool-calls '{"calls":[{"name":"threads_create","input":{"message":"Find the trail markers."}}]}' --text 'I am on it.'
 bun verify action script-reply --text 'I am on it.'
 bun verify action post-message --text 'Open a thread for the trail markers.'
 ```
+
+If the call asks for approval, close the reply details, queue one more copy of the reply, and press
+"Post" on the card. The answer wakes the original thread too. Open the new thread and follow the
+link on its first message back to the sender.
+
+Read the new thread's ID in the completed call's result.
 
 To write from the first thread into the one you opened, use `threads_send` with its `threadID` and a
 `message`. Before you send the message that drives the call, queue a reply for the receiving thread,

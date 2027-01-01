@@ -9,7 +9,8 @@ and stops triggers on the Triggers page.
 - match: set a trigger with `triggers_set`, with the event and the fields it must match.
 - list: get the trigger's ID and state from `triggers_list`.
 - stop: use `triggers_stop` to end future deliveries.
-- note: with `note`, the thread shows one post with the note and who set it. No phone gets a notice.
+- To see a trigger's note and who set it, open "Options" in its thread and tick "Show transcript
+  records". No phone gets a notice.
 - recipient: with no `agentID`, every agent in the thread receives the news, one that joined later
   too. With `agentID`, only that agent does, and removing it stops the trigger. Before you confirm a
   removal in the thread's "Options", or a retirement on the Agents page, read the triggers it would
@@ -28,7 +29,8 @@ and stops triggers on the Triggers page.
 
 For a note at a time, queue `triggers_set` with a `note` and a `when` of `time.at` in
 `action script-reply --tool-calls`, and send a message. Open `/triggers`. Then queue a reply and
-move the clock past the time with `action advance-clock`.
+move the clock past the time with `action advance-clock`. Check the reply with transcript records
+off, then turn them on to read the note.
 
 For an event, use the [mail map](feature-mail.md#how-to-drive-it) or the
 [texts map](feature-texts.md#how-to-drive-it) to set and fire an event trigger with a stand-in. Wait
@@ -37,7 +39,8 @@ thread to see the reply. Read `bun verify model input` before another turn takes
 
 To stop delivery, queue `triggers_stop` in `action script-reply --tool-calls` with the `triggerID`
 the agent received from `triggers_set` or `triggers_list`. Send a message to drive the call, then
-bring another matching event after the call finishes.
+bring another matching event after the call finishes. You can also press "Stop" on the Triggers
+page. Check that the earlier note stays in the transcript and no new one arrives.
 
 ## Gotchas
 
