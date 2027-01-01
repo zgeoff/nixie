@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
+import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { ScheduleRow } from './schedule-row.tsx';
@@ -50,25 +51,41 @@ export function ScheduledThreadsPage<Repeat extends EditableRepeat>(
 
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Scheduled threads</h1>
       {props.backLink}
-      {listed.isPending ? <p className={pageStyles.muted}>Loading schedules…</p> : null}
+      <h1 className={pageStyles.heading}>Scheduled threads</h1>
+      <p className={pageStyles.muted}>
+        Each opening starts a new thread. You’ll see the most recently set schedules first.
+      </p>
+      {listed.isPending ? (
+        <p role="status" className={pageStyles.muted}>
+          Loading schedules…
+        </p>
+      ) : null}
       {listed.isError ? (
         <p role="alert">
-          The schedules did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
+          {listed.isFetchNextPageError
+            ? 'The older schedules did not load.'
+            : 'The schedules did not load.'}{' '}
+          {describeRequestError(listed.error)}{' '}
+          <Pressable
+            kind="plain"
+            size="small"
+            label="Try again"
+            disabled={listed.isFetching}
             onClick={() => {
-              void listed.refetch();
+              if (listed.isFetchNextPageError) {
+                void listed.fetchNextPage();
+              } else {
+                void listed.refetch();
+              }
             }}
-            type="button"
-          >
-            Try again
-          </button>
+          />
         </p>
       ) : null}
       {listed.isSuccess && items.length === 0 ? (
-        <p className={pageStyles.muted}>You have no scheduled threads.</p>
+        <p className={pageStyles.muted}>
+          You have no scheduled threads. Ask an agent to start one with a message and a time.
+        </p>
       ) : null}
       {focusScheduleID !== undefined &&
       listed.isSuccess &&
@@ -81,17 +98,17 @@ export function ScheduledThreadsPage<Repeat extends EditableRepeat>(
           <ScheduleRow item={item} key={item.scheduleID} page={props} />
         ))}
       </ul>
-      {listed.hasNextPage ? (
-        <button
-          className={pageStyles.button}
-          disabled={listed.isFetchingNextPage}
+      {listed.hasNextPage && !listed.isFetchNextPageError ? (
+        <Pressable
+          kind="plain"
+          size="medium"
+          label={listed.isFetchingNextPage ? 'Loading schedules…' : 'Load more schedules'}
+          disabled={listed.isFetching}
           onClick={() => {
             void listed.fetchNextPage();
           }}
           type="button"
-        >
-          Load more schedules
-        </button>
+        />
       ) : null}
     </main>
   );

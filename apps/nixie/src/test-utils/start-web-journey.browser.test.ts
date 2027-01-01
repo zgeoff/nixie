@@ -111,6 +111,9 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
 
   const waiting = await ctx.waitForText('Water the beans');
 
+  await ctx.openSummary('Timing details');
+  await ctx.waitForSelector('main details[open] time');
+
   ctx.clock.advance(2 * 3_600_000);
 
   await ctx.waitForText('No trigger is set.');

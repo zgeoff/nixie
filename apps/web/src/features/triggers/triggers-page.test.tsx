@@ -14,6 +14,7 @@ function setupTest(triggers: OutputOf<'threads.list-waits'>) {
   });
 
   return {
+    stub,
     user: userEvent.setup(),
     changes: () => stub.calls.filter((call) => call.clientActionID !== undefined),
     rendered: renderWithRouter(<TriggersPage />, {
@@ -86,4 +87,133 @@ test('it stops a trigger that cannot fire at the first press', async () => {
     ],
     text: expect.stringContaining('Cannot fire: its time passed'),
   });
+});
+
+test('it filters triggers by setter and restores held triggers when you clear the search', async () => {
+  const ctx = setupTest([
+    {
+      triggerID: 'ridge',
+      threadID: 'ridge',
+      on: 'time.at',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 0,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+      note: 'Check the weather',
+      agentID: 'heron',
+      setBy: 'Sandpiper',
+      waitsFor: 'the last tide',
+      nextAt: null,
+    },
+    {
+      triggerID: 'held',
+      threadID: null,
+      on: null,
+      match: null,
+      canFire: false,
+      heldReason: 'The original agent left.',
+    },
+  ]);
+
+  const search = await ctx.rendered.findByRole('searchbox', { name: 'Find a trigger' });
+
+  await ctx.user.type(search, 'sandPiper');
+
+  const matches = ctx.rendered
+    .getAllByRole('listitem')
+    .map((row) => row.getAttribute('aria-label'));
+
+  await ctx.user.keyboard('{Escape}');
+
+  const restored = ctx.rendered
+    .getAllByRole('listitem')
+    .map((row) => row.getAttribute('aria-label'));
+
+  expect({ matches, restored }).toStrictEqual({
+    matches: ['Check the weather'],
+    restored: ['Check the weather', 'A start from before the upgrade'],
+  });
+});
+
+test('it explains the wake interval and labels the device clock for an event trigger', async () => {
+  const ctx = setupTest([
+    {
+      triggerID: 'beacon',
+      threadID: 'conversation',
+      on: 'weather.changed',
+      match: {},
+      windowMinutes: 15,
+      until: Date.parse('2030-04-02T01:00:00Z'),
+      setAtMs: Date.parse('2030-04-01T01:00:00Z'),
+      lastWakeAtMs: Date.parse('2030-04-01T03:00:00Z'),
+      canFire: true,
+      broken: null,
+      note: 'Track fog at the coast.',
+      agentID: null,
+      setBy: 'Kite',
+      waitsFor: 'a change in the fog',
+      nextAt: null,
+    },
+  ]);
+
+  const row = await ctx.rendered.findByRole('listitem', { name: 'Track fog at the coast.' });
+
+  await ctx.user.click(within(row).getByText('Timing details'));
+
+  expect({
+    times: [...row.querySelectorAll('time')].map((time) => time.dateTime),
+    interval: within(row).getByText('At least 15 minutes between wakes.').textContent,
+    thread: within(row).queryByRole('link', { name: 'Main conversation' }),
+  }).toStrictEqual({
+    times: ['2030-04-01T01:00:00.000Z', '2030-04-01T03:00:00.000Z', '2030-04-02T01:00:00.000Z'],
+    interval: 'At least 15 minutes between wakes.',
+    thread: null,
+  });
+});
+
+test('it keeps a pending stop and its error in view while the search changes', async () => {
+  const trigger = {
+    triggerID: 'storm',
+    threadID: 'conversation',
+    on: 'weather.update',
+    match: {},
+    windowMinutes: 839_123 / 60_000,
+    until: null,
+    setAtMs: 0,
+    lastWakeAtMs: 1_900_000_000_000,
+    canFire: true,
+    broken: null,
+    note: 'Check for storms',
+    agentID: null,
+    setBy: 'Aster',
+    waitsFor: 'weather',
+    nextAt: null,
+  } as const;
+
+  const ctx = setupTest([trigger, { ...trigger, triggerID: 'tide', note: 'Check the tide' }]);
+
+  const row = await ctx.rendered.findByRole('listitem', { name: 'Check for storms' });
+
+  const gate = ctx.stub.hold('threads.stop-wait');
+
+  ctx.stub.updateResult('threads.stop-wait', { kind: 'stopped', hasBegun: false });
+
+  await ctx.user.click(within(row).getByRole('button', { name: 'Stop' }));
+  await ctx.user.type(ctx.rendered.getByRole('searchbox', { name: 'Find a trigger' }), 'tide');
+
+  expect(row).toBeVisible();
+
+  gate.resolve();
+
+  await within(row).findByRole('alert');
+
+  expect(row).toBeVisible();
+
+  await ctx.user.click(within(row).getByText('Timing details'));
+
+  expect(row).not.toHaveTextContent('Last wake');
+  expect(row).toHaveTextContent('13 minutes 59.123 seconds');
 });

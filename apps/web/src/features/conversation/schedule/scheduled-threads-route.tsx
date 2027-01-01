@@ -38,7 +38,7 @@ export function ScheduledThreadsRoute(): ReactNode {
         return runRead(nixie, 'conversation.list-schedules', input);
       }}
       renderOrigin={(threadID) => (
-        <Link className={pageStyles.link} to={buildThreadPath(threadID)}>
+        <Link className={pageStyles.sectionLink} to={buildThreadPath(threadID)}>
           Opening message source
         </Link>
       )}

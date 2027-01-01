@@ -8,6 +8,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -20,10 +21,17 @@ type Trigger = OutputOf<'threads.list-waits'>[number];
 
 export interface TriggerRowProps {
   readonly trigger: Trigger;
-  readonly agentNames: ReadonlyMap<string, string>;
+  readonly matches: boolean;
+  readonly name: string;
+  readonly wakes: string | null;
 }
 
-const nameStyle = css({ textStyle: 'panelTitle', overflowWrap: 'anywhere' });
+const nameStyle = css({
+  textStyle: 'panelTitle',
+  _phone: { textStyle: 'menuPlace' },
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+});
 
 // One trigger. Whoever set it wrote its note, so the note shows as plain text. A stop takes one
 // press, because you can ask for the trigger again.
@@ -39,42 +47,41 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
       queryClient.invalidateQueries({ queryKey: buildOperationKey('threads.list-waits') }),
   });
 
-  const name =
-    trigger.on === null
-      ? 'A start from before the upgrade'
-      : (trigger.note ?? trigger.waitsFor ?? trigger.on);
+  // A search must not cancel an outstanding confirmation or hide its failure.
+  if (!props.matches && !stop.isPending && !stop.isError) {
+    return null;
+  }
+
+  const name = props.name;
 
   return (
     <li aria-label={name} className={pageStyles.row}>
-      <div className={css({ display: 'flex', gap: '12px', alignItems: 'start' })}>
-        <div
-          className={css({
-            flex: '1',
-            minWidth: '0',
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0,1fr)',
-            gap: '5px',
-            '& > *': { maxWidth: 'full', minWidth: '0' },
-            justifyItems: 'start',
-          })}
-        >
+      <div className={pageStyles.rowHeader}>
+        {name.length > 160 || name.split('\n').length > 3 ? (
+          <Disclosure
+            className={css({ flex: '1', minWidth: '0' })}
+            label={<span className={css({ lineClamp: '2' })}>{name}</span>}
+          >
+            <p className={css({ whiteSpace: 'pre-wrap' })}>{name}</p>
+          </Disclosure>
+        ) : (
           <span className={nameStyle}>{name}</span>
-          {trigger.on === null ? (
-            <span className={pageStyles.muted}>Held · {trigger.heldReason}</span>
-          ) : (
-            <TriggerFacts agentNames={props.agentNames} trigger={trigger} />
-          )}
-        </div>
+        )}
         <Pressable
           kind="plain"
-          size="medium"
-          label="Stop"
+          size="small"
+          label={stop.isPending ? 'Stopping…' : 'Stop'}
           disabled={isCatchingUp || stop.isPending}
           onClick={() => {
             stop.mutate();
           }}
         />
       </div>
+      {trigger.on === null ? (
+        <span className={pageStyles.muted}>Held · {trigger.heldReason}</span>
+      ) : (
+        <TriggerFacts wakes={props.wakes} trigger={trigger} />
+      )}
       <PressWait press={press} />
       {stop.isError ? (
         <p role="alert">{describePressError('The trigger did not stop.', stop.error)}</p>
@@ -87,45 +94,65 @@ type StandingTrigger = Extract<Trigger, { readonly on: string }>;
 
 interface TriggerFactsProps {
   readonly trigger: StandingTrigger;
-  readonly agentNames: ReadonlyMap<string, string>;
+  readonly wakes: string | null;
 }
 
 // Where it belongs, whom it wakes, what it waits for, when it comes next and whether it can.
 function TriggerFacts(props: TriggerFactsProps): ReactNode {
   const trigger = props.trigger;
 
-  const wakes =
-    trigger.agentID === null
-      ? 'every agent in its thread'
-      : (props.agentNames.get(trigger.agentID) ?? trigger.agentID);
-
   return (
     <>
-      <TriggerThread threadID={trigger.threadID} />
-      <span className={pageStyles.muted}>
-        Wakes {wakes} · set by {trigger.setBy}
-      </span>
-      <span className={pageStyles.muted}>
-        Waits for {trigger.waitsFor ?? trigger.on}
-        {trigger.nextAt === null ? null : (
-          <>
-            {' '}
-            · next at <ShownTime atMs={trigger.nextAt} />
-          </>
-        )}
-      </span>
-      <span
-        className={css({
-          textStyle: 'chip',
-          borderRadius: 'chip',
-          paddingInline: '10px',
-          paddingBlock: '4px',
-          backgroundColor: trigger.canFire ? 'bright.sky' : 'bright.yellow',
-          color: 'text.onBright',
-        })}
-      >
-        {describeState(trigger)}
-      </span>
+      <div className={pageStyles.actions}>
+        <TriggerThread threadID={trigger.threadID} />
+        <span className={pageStyles.muted}>
+          Wakes {props.wakes} · set by {trigger.setBy}
+        </span>
+      </div>
+      <div className={pageStyles.rowHeader}>
+        <span className={css({ textStyle: 'listWords' })}>
+          Waits for {trigger.waitsFor ?? trigger.on}
+          {trigger.nextAt === null ? null : (
+            <>
+              {' '}
+              · next at <ShownTime atMs={trigger.nextAt} />
+            </>
+          )}
+        </span>
+        <span
+          className={css({
+            textStyle: 'chip',
+            borderRadius: 'chip',
+            paddingInline: '10px',
+            paddingBlock: '4px',
+            backgroundColor: trigger.canFire ? 'bright.sky' : 'bright.pink',
+            overflowWrap: 'anywhere',
+            color: 'text.onBright',
+          })}
+        >
+          {describeState(trigger)}
+        </span>
+      </div>
+      <Disclosure label="Timing details">
+        <div className={css({ display: 'grid', gap: '2', textStyle: 'note' })}>
+          <p>
+            Set <ShownTime atMs={trigger.setAtMs} />
+          </p>
+          {trigger.lastWakeAtMs === null ? null : (
+            <p>
+              Wake time <ShownTime atMs={trigger.lastWakeAtMs} />
+            </p>
+          )}
+          {trigger.windowMinutes > 0 ? (
+            <p>At least {formatInterval(trigger.windowMinutes)} between wakes.</p>
+          ) : null}
+          {trigger.until === null ? null : (
+            <p>
+              Ends <ShownTime atMs={trigger.until} />
+            </p>
+          )}
+        </div>
+      </Disclosure>
     </>
   );
 }
@@ -135,11 +162,16 @@ interface TriggerThreadProps {
 }
 
 function TriggerThread(props: TriggerThreadProps): ReactNode {
-  const linkThread = useWebModules().find((module) => module.linkThread !== undefined)?.linkThread;
+  const modules = useWebModules();
+  const linkThread = modules.find((module) => module.linkThread !== undefined)?.linkThread;
 
   if (props.threadID === CONVERSATION_THREAD_ID) {
+    if (!modules.some((module) => module.name === 'conversation')) {
+      return <span className={pageStyles.muted}>Main conversation</span>;
+    }
+
     return (
-      <Link className={pageStyles.link} to="/">
+      <Link className={pageStyles.sectionLink} to="/">
         Main conversation
       </Link>
     );
@@ -150,7 +182,7 @@ function TriggerThread(props: TriggerThreadProps): ReactNode {
   }
 
   return (
-    <Link className={pageStyles.link} to={linkThread(props.threadID)}>
+    <Link className={pageStyles.sectionLink} to={linkThread(props.threadID)}>
       Open thread
     </Link>
   );
@@ -168,4 +200,21 @@ function describeState(trigger: StandingTrigger): string {
     .with('missed', () => 'Cannot fire: its time passed')
     .with(null, () => 'Cannot fire now')
     .exhaustive();
+}
+
+function formatInterval(windowMinutes: number): string {
+  const intervalMs = Math.round(windowMinutes * 60_000);
+  const minutes = Math.floor(intervalMs / 60_000);
+  const seconds = (intervalMs % 60_000) / 1000;
+  const parts: string[] = [];
+
+  if (minutes > 0) {
+    parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
+  }
+
+  if (seconds > 0) {
+    parts.push(`${seconds} ${seconds === 1 ? 'second' : 'seconds'}`);
+  }
+
+  return parts.join(' ');
 }
