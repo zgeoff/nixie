@@ -75,6 +75,7 @@ function HealthReport(): ReactNode {
   }
 
   const parts = health.data.parts;
+  const ready = parts.filter((part) => part.isReady);
 
   const noted = parts.flatMap((part) =>
     part.isReady && part.note !== undefined ? [{ part: part.part, text: part.note }] : [],
@@ -91,7 +92,7 @@ function HealthReport(): ReactNode {
           <p className={css({ textStyle: 'panelTitle' })}>
             {parts.length === 0
               ? 'No checks reported.'
-              : `${String(parts.length - failing.length)} of ${String(parts.length)} ready`}
+              : `${String(ready.length)} of ${String(parts.length)} ready`}
           </p>
           <div aria-hidden="true" className={blocks}>
             {parts.map((part) => (
@@ -118,6 +119,30 @@ function HealthReport(): ReactNode {
         </section>
       )}
       {noted.length === 0 ? null : <PartLines label="Health" lines={noted} />}
+      {ready.length === 0 ? null : (
+        <details>
+          <summary className={pageStyles.link}>Ready checks</summary>
+          <ul
+            aria-label="Ready checks"
+            className={css({ display: 'flex', flexWrap: 'wrap', gap: '2', marginTop: '3' })}
+          >
+            {ready.map((part) => (
+              <li
+                key={part.part}
+                className={css({
+                  backgroundColor: 'bg.slip',
+                  borderRadius: 'chip',
+                  textStyle: 'noteStrong',
+                  paddingBlock: '2',
+                  paddingInline: '3',
+                })}
+              >
+                {formatSentenceStart(part.part)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }

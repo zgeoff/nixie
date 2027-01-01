@@ -134,3 +134,20 @@ test('it refreshes the count and clears a resolved problem when you check again'
 
   expect(ctx.page.queryByRole('heading', { name: 'Not ready' })).toBeNull();
 });
+
+test('it lets you read the names behind the count without hovering', async () => {
+  const ctx = setupTest({
+    status: 'ready',
+    parts: [
+      { part: 'greenhouse', isReady: true },
+      { part: 'shed', isReady: true },
+    ],
+  });
+
+  const user = userEvent.setup();
+
+  await ctx.page.findByText('2 of 2 ready');
+  await user.click(ctx.page.getByText('Ready checks'));
+
+  expect(ctx.page.getByRole('list', { name: 'Ready checks' })).toHaveTextContent('GreenhouseShed');
+});

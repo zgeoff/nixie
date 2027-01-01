@@ -23,10 +23,12 @@ export function SkillsPage(): ReactNode {
   const listed = useQuery(buildOperationQuery(nixie, 'skills.list', {}));
   const skills = listed.data?.skills ?? [];
 
-  const shown = skills.filter(
-    (skill) =>
-      (isAll || skill.state !== 'retired') &&
-      [skill.name, skill.description].some((text) => text.toLowerCase().includes(needle)),
+  const shown = new Set(
+    skills.filter(
+      (skill) =>
+        (isAll || skill.state !== 'retired') &&
+        [skill.name, skill.description].some((text) => text.toLowerCase().includes(needle)),
+    ),
   );
 
   return (
@@ -60,17 +62,21 @@ export function SkillsPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      {listed.isSuccess && shown.length === 0 ? (
+      {listed.isSuccess && shown.size === 0 ? (
         <p role="status" className={pageStyles.muted}>
           {needle === '' ? 'No skill is in force. Add one below.' : 'No skills match your search.'}
         </p>
       ) : null}
       <ul aria-label="Skills" className={pageStyles.list}>
-        {shown.map((skill) => {
+        {skills.map((skill) => {
           const place = formatSkillPlace(skill);
 
           return (
-            <li className={pageStyles.row} key={skill.skillID ?? skill.name}>
+            <li
+              hidden={!shown.has(skill)}
+              className={shown.has(skill) ? pageStyles.row : undefined}
+              key={skill.skillID ?? skill.name}
+            >
               <div className={pageStyles.rowHeader}>
                 <Link
                   className={css({

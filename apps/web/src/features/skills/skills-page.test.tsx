@@ -111,3 +111,27 @@ test('it filters the skill list by description without clearing a draft or revea
   expect(rendered.getByRole('link', { name: 'kites' })).toBeInTheDocument();
   expect(name).toHaveValue('baskets');
 });
+
+test('it keeps a pending switch and reports a failed change across searches', async () => {
+  const stub = buildStubNixie({ 'skills.list': { skills: [buildMockListedSkill()] } });
+  const gate = stub.hold('skills.switch');
+
+  stub.updateResult('skills.switch', { kind: 'unreachable', operation: 'skills.switch' });
+
+  const user = userEvent.setup();
+  const page = renderWithRouter(<SkillsPage />, { nixie: stub.nixie });
+
+  const toggle = await page.findByRole('switch', { name: 'Use kites' });
+
+  await user.click(toggle);
+  await user.type(page.getByRole('searchbox', { name: 'Find a skill' }), 'garden');
+  await user.click(page.getByRole('button', { name: 'Clear the search' }));
+
+  expect(page.getByRole('switch', { name: 'Use kites' })).toBeDisabled();
+
+  gate.resolve();
+
+  const alert = await page.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The switch did not change.');
+});

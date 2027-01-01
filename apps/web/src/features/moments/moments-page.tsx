@@ -122,7 +122,15 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
 }
 
 function MomentsSearchForm(props: MomentsPageProps): ReactNode {
-  const [text, setText] = useState(props.search.query ?? '');
+  const submitted = props.search.query ?? '';
+  const [draft, setDraft] = useState({ submitted, text: submitted });
+
+  // Browser history changes the submitted words without replacing the focused field.
+  if (draft.submitted !== submitted) {
+    setDraft({ submitted, text: submitted });
+  }
+
+  const text = draft.text;
   const isRetired = props.search.retired === true;
 
   const submit = (includesRetired: boolean, query = text.trim()): void => {
@@ -157,7 +165,7 @@ function MomentsSearchForm(props: MomentsPageProps): ReactNode {
         placeholder="Search titles, notes and reflections"
         words={text}
         onSearch={(words) => {
-          setText(words);
+          setDraft({ submitted, text: words });
 
           if (words === '' && props.search.query !== undefined) {
             submit(isRetired, '');
