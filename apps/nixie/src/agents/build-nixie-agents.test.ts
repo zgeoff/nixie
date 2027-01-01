@@ -189,21 +189,55 @@ test.each([
 
 test('it lists the installed tool catalog for the original agent and the chosen tool for a limited agent', async () => {
   const ctx = await setupTest();
+
+  const running = ctx.readRunning();
+  const nixie = running.nixie;
+
   const limitedAgent = await ctx.createAgent({ tools: ['memory_recall'] });
-  const listed = await ctx.listAgents();
 
-  const original = listed.find((agent) => agent.isOriginal);
-  const limited = listed.find((agent) => agent.agentID === limitedAgent.agentID);
+  const selectedAgentID = await nixie.host.readPorts(
+    running.built.built.assistant.agents.readDefault,
+  );
 
-  expect({
-    original: { tools: original?.tools, usesDefaultTools: original?.usesDefaultTools },
-    limited: { tools: limited?.tools, usesDefaultTools: limited?.usesDefaultTools },
-  }).toStrictEqual({
-    original: {
-      tools: expect.arrayContaining(['memory_recall', 'notebook_read', 'skills_read']),
-      usesDefaultTools: true,
+  const defaultAgentID = inputField.id('agents.agent').parse(selectedAgentID);
+
+  const listed = await nixie.you.act('agents.list', {});
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [
+      { type: 'agents.agent', id: defaultAgentID },
+      { type: 'agents.agent', id: limitedAgent.agentID },
+    ],
+    value: {
+      defaultAgentID,
+      agents: [
+        {
+          agentID: defaultAgentID,
+          shortID: expect.any(String),
+          name: nixie.actors.assistant.label,
+          state: 'active',
+          isOriginal: true,
+          model: null,
+          memory: true,
+          tools: expect.arrayContaining(['memory_recall', 'notebook_read', 'skills_read']),
+          usesDefaultTools: true,
+          pendingApprovals: [],
+        },
+        {
+          agentID: limitedAgent.agentID,
+          shortID: expect.any(String),
+          name: 'Juniper',
+          state: 'active',
+          isOriginal: false,
+          model: null,
+          memory: false,
+          tools: ['memory_recall'],
+          pendingApprovals: [],
+        },
+      ],
     },
-    limited: { tools: ['memory_recall'], usesDefaultTools: undefined },
   });
 });
 

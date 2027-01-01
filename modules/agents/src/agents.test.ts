@@ -236,9 +236,27 @@ test('it gives an agent an empty tool grant when you create it with no tools', a
   const created = await ctx.owner.act('agents.create', { name: 'Flint', tools: [] });
   const agent = await ctx.readAgent(created.agentID);
 
-  invariant(agent.kind === 'active', 'the new agent is active');
-
-  expect(agent.access).toStrictEqual({ kind: 'listed', operations: [] });
+  expect(agent).toStrictEqual({
+    kind: 'active',
+    identity: {
+      agentID: created.agentID,
+      actor: { id: expect.any(String), label: 'Flint' },
+      isOriginal: false,
+      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+    },
+    profile: {
+      name: 'Flint',
+      persona: null,
+      instructions: null,
+      model: null,
+      hasMemory: true,
+      accounts: null,
+      skills: null,
+      places: null,
+      version: 1,
+    },
+    access: { kind: 'listed', operations: [] },
+  });
 });
 
 test('it copies restricted settings when you clone an agent', async () => {
@@ -289,7 +307,7 @@ test('it copies restricted settings when you clone an agent', async () => {
   });
 });
 
-test('it lists newly offered tools for a default grant and its clone', async () => {
+test('it keeps default tools for a renamed agent and its clone as the catalog grows', async () => {
   const ctx = await setupTest();
 
   ctx.tools.push({ operation: 'kiln.inspect', toolName: 'kiln_inspect' });
@@ -297,23 +315,41 @@ test('it lists newly offered tools for a default grant and its clone', async () 
   const source = await ctx.owner.act('agents.create', { name: 'Flint' });
   const clone = await ctx.owner.act('agents.clone', { agentID: source.agentID, name: 'Opal' });
 
+  await ctx.owner.act('agents.edit', { agentID: source.agentID, name: 'Jasper' });
+
   ctx.tools.push({ operation: 'kiln.adjust', toolName: 'kiln_adjust' });
 
   const listed = await ctx.owner.act('agents.list', {});
 
-  const original = listed.agents.find((entry) => entry.agentID === source.agentID);
-  const copy = listed.agents.find((entry) => entry.agentID === clone.agentID);
-
-  expect(
-    [original, copy].map((entry) => ({
-      tools: entry?.tools,
-      usesDefaultTools: entry?.usesDefaultTools,
-      memory: entry?.memory,
-    })),
-  ).toStrictEqual([
-    { tools: ['kiln_inspect', 'kiln_adjust'], usesDefaultTools: true, memory: true },
-    { tools: ['kiln_inspect', 'kiln_adjust'], usesDefaultTools: true, memory: true },
-  ]);
+  expect(listed).toStrictEqual({
+    defaultAgentID: null,
+    agents: [
+      {
+        agentID: source.agentID,
+        shortID: expect.any(String),
+        name: 'Jasper',
+        state: 'active',
+        isOriginal: false,
+        model: null,
+        memory: true,
+        tools: ['kiln_inspect', 'kiln_adjust'],
+        usesDefaultTools: true,
+        pendingApprovals: [],
+      },
+      {
+        agentID: clone.agentID,
+        shortID: expect.any(String),
+        name: 'Opal',
+        state: 'active',
+        isOriginal: false,
+        model: null,
+        memory: true,
+        tools: ['kiln_inspect', 'kiln_adjust'],
+        usesDefaultTools: true,
+        pendingApprovals: [],
+      },
+    ],
+  });
 });
 
 test('it replaces the default grant with named tools when memory is off', async () => {
