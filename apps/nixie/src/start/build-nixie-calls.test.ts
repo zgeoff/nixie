@@ -1921,3 +1921,57 @@ test('it lets the second agent in a thread ring you, and the ring belongs to tha
     agentID: added.value.agentID,
   });
 });
+
+test('it refuses a trigger that names no thread once the agent on the call has left it', async () => {
+  const ctx = await setupTest();
+  const garden = await ctx.createGardenThread();
+  const added = await ctx.desk.act('agents.create', { name: 'Moss' });
+
+  invariant(added.kind === 'done', 'the agent was added');
+
+  const threadID = field.id('conversation.thread').parse(garden.threadID);
+
+  const joined = await ctx.desk.act('conversation.add-agent', {
+    threadID,
+    agentID: added.value.agentID,
+    share: [],
+  });
+
+  invariant(joined.kind === 'done', () => JSON.stringify(joined));
+
+  ctx.speech.script(
+    {
+      use: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'time.at', match: { at: '2030-11-04T11:00' } } },
+        },
+      ],
+    },
+    { say: 'I could not set it.' },
+  );
+
+  await ctx.startCallOn(garden.threadID, added.value.agentID);
+
+  const removed = await ctx.desk.act('conversation.remove-agent', {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(joined.value.membershipID),
+  });
+
+  invariant(removed.kind === 'done', () => JSON.stringify(removed));
+
+  ctx.speech.hear('Remind us at eleven.');
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).results).toHaveLength(1);
+  });
+
+  const waits = await ctx.nixie.you.act('threads.list-waits', {});
+
+  invariant(waits.kind === 'done', 'the waits were read');
+
+  expect({ waits: waits.value, told: ctx.readSession(0).results[0] }).toStrictEqual({
+    waits: [],
+    told: expect.stringContaining('The agent on this call has left its thread.'),
+  });
+});

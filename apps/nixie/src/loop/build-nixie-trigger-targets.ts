@@ -189,8 +189,8 @@ function isThreadSubject(subject: SubjectRef): boolean {
   return subject.type === 'threads.thread';
 }
 
-// The agent on the call, while it still takes part in the thread of the call, and the thread
-// otherwise.
+// The agent on the call. Once it has left the thread of the call, nothing is set, because waking the
+// whole thread would wake agents that the call never asked for.
 async function resolveCallTarget(
   wired: WiredRead,
   parts: Parts,
@@ -198,18 +198,21 @@ async function resolveCallTarget(
 ): Promise<ResolvedTarget> {
   const participant = await parts.readOrdinary().readParticipation(wired, call.agentInboxID);
 
-  return {
-    kind: 'found',
-    target:
-      participant === null
-        ? { kind: 'thread', threadID: call.threadID }
-        : {
-            kind: 'agent',
-            threadID: participant.threadID,
-            agentID: participant.agentID,
-            inboxID: participant.inboxID,
-          },
-  };
+  return participant === null
+    ? {
+        kind: 'refused',
+        path: 'threadID',
+        reason: `The agent on this call has left its thread. To wake every agent there, pass threadID ${call.threadID}.`,
+      }
+    : {
+        kind: 'found',
+        target: {
+          kind: 'agent',
+          threadID: participant.threadID,
+          agentID: participant.agentID,
+          inboxID: participant.inboxID,
+        },
+      };
 }
 
 function resolveAskerTarget(
