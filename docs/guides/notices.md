@@ -26,12 +26,9 @@ Safari sends notices only to a web app on the Home Screen, from iOS and iPadOS 1
 
 ## Set quiet hours
 
-From "Permissions", open "Set quiet hours". Set "From" and "Until" in nixie's time zone. If you
-choose an earlier end time, look for "the next day". Press "Save" to apply the hours to all your
-devices.
-
-Messages the assistant hasn't marked urgent arrive when quiet hours end. Urgent messages and
-[rings](voice-calls.md#let-the-assistant-ring-you) can still reach you.
+From "Permissions", open "Set quiet hours". On the "Notices" page, fill in "From" and "Until", and
+press "Save". Messages the assistant hasn't marked urgent arrive when quiet hours end. Urgent
+messages and [rings](voice-calls.md#let-the-assistant-ring-you) can still reach you.
 
 ## When no notice comes
 

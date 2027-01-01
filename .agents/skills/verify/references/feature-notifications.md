@@ -12,7 +12,7 @@ wait while the user has nixie on screen. The model can send a separate message.
 - silent change: after an answer, a push that replaces the text and makes no sound.
 - message: on a fresh install, `notifications_send` sends a message without raising a card. An
   urgent message goes through during quiet hours.
-- quiet hours: the user sets one daily interval for all devices. The page shows the saved hours and
+- quiet hours: the user sets one daily interval for all devices. nixie shows the saved hours and
   marks unsaved edits. Ordinary messages and non-urgent alerts wait until quiet hours end.
 - blocked and unsupported browsers: the page says what to do. Can't be driven: the test build's
   browser always gives its permission.
@@ -24,6 +24,9 @@ wait while the user has nixie on screen. The model can send a separate message.
 - Open "Notices" or follow "Set quiet hours" from "Permissions".
 
 ## How to drive it
+
+Start on a fresh local test build. On the first visit, press "Continue" without turning on either
+permission. Then turn on notices for this browser.
 
 ```wringer
 bun verify browser goto /permissions
@@ -45,13 +48,15 @@ decrypts it and prints what the browser would read.
 To check the silence while the user looks, move the clock by 1 minute first, and check that the log
 has no push.
 
-To check quiet hours, open `/notices`.
+To check quiet hours, open `/notices`. Start with "Quiet hours are off."
 
 - Set "From" and "Until" to the same time. Check for "Choose a different end time."
 - Set "From" to 22:00 and "Until" to 07:00. Check for "the next day" under "Unsaved changes".
 - Press "Save". Wait for "Every day from 22:00 to 07:00 the next day." Reload and check the hours.
-- If the interval leaves out the current time, save hours that include it. Raise another card. Check
-  that its alert waits. Press "Clear" and move the clock again to receive the alert.
+- In nixie's time zone, make sure the saved hours cover the next three minutes. Raise a non-urgent
+  card. Advance the clock three minutes to go past the two-minute wait for an open browser.
+- Read the log. Check that the card has no alert. Press "Clear". Advance the clock three more
+  minutes and check for the alert in the log.
 
 To check a silent change, open `/approvals` and press the button with the card's question. Press
 "Reject" once to show the note field and again to reject the card. Then move the clock.
