@@ -1,4 +1,5 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -6,7 +7,9 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
@@ -231,6 +234,9 @@ test('it drops the take-over of the banner when you leave before the desktop sho
   const cleared = { count: 0 };
 
   const request = {
+    isChecking: false,
+    isCurrent: () => true,
+    reason: null,
     isAsked: true,
     ask: () => {},
     clear: () => {
@@ -275,6 +281,9 @@ test('it takes over once by itself when the banner asked for it', async () => {
   const cleared = { count: 0 };
 
   const request = {
+    isChecking: false,
+    isCurrent: () => true,
+    reason: null,
     isAsked: true,
     ask: () => {},
     clear: () => {
@@ -609,4 +618,298 @@ test('it says that a paste left characters out', () => {
   });
 
   expect(rendered.getByRole('alert').textContent).toContain('Some characters did not reach');
+});
+
+test('it skips the desktop with Tab until this page holds it', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+
+  const desktop = rendered.getByRole('application');
+  const watching = desktop.tabIndex;
+
+  ctx.tell('here');
+
+  await user.tab();
+
+  const first = document.activeElement?.textContent;
+
+  await user.tab();
+
+  expect({ watching, first, focused: document.activeElement === desktop }).toStrictEqual({
+    watching: -1,
+    first: 'Hand back',
+    focused: true,
+  });
+
+  expect(desktop).toHaveAccessibleDescription(/Tab and Escape/u);
+});
+
+test('it gives a disconnected desktop one way back and no inactive keyboard target', () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+
+  act(() => {
+    ctx.sockets.opened[0]?.drop(1000);
+  });
+
+  expect(rendered.queryByRole('application')).toBeNull();
+
+  expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+    'Watch again',
+  ]);
+});
+
+test.each([
+  { change: 'withdrawn', ask: null },
+  { change: 'replaced', ask: { reason: 'Pick a seat', askedAtMs: 100, lapsesAtMs: 4000 } },
+])(
+  'it cancels a queued take-over if the request is $change before the desktop opens',
+  async (row) => {
+    const ctx = setupTest();
+    const user = userEvent.setup();
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    ctx.stub.updateValue('computer.read', {
+      hold: null,
+      ask: { reason: 'Choose the delivery window', askedAtMs: 100, lapsesAtMs: 4000 },
+    });
+
+    const router = createRouter({
+      routeTree: createRootRoute({
+        component: () => (
+          <>
+            <HandOverNotice />
+            <ComputerPage startViewer={ctx.viewers.startViewer} />
+          </>
+        ),
+      }),
+      history: createMemoryHistory({ initialEntries: ['/computer'] }),
+    });
+
+    const rendered = render(
+      <QueryClientProvider client={client}>
+        <ComputerProvider>
+          <RouterProvider router={router} />
+        </ComputerProvider>
+      </QueryClientProvider>,
+      ctx,
+    );
+
+    const reason = await rendered.findByText(/Choose the delivery window/u);
+
+    invariant(reason.parentElement !== null, 'the notice has a reason');
+
+    await user.click(within(reason.parentElement).getByRole('button', { name: 'Take over' }));
+
+    ctx.stub.updateValue('computer.read', { hold: null, ask: row.ask });
+
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: buildOperationKey('computer.read') });
+    });
+
+    await waitFor(() => {
+      expect(rendered.queryByText(/Choose the delivery window/u)).toBeNull();
+    });
+
+    ctx.showDesktop();
+
+    await rendered.findByText(/until you take over/u);
+
+    expect(ctx.stub.calls.filter((call) => call.operation === 'computer.take-over')).toStrictEqual(
+      [],
+    );
+  },
+);
+
+test('it explains a queued request and lets you cancel it while the desktop connects', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('computer.read', {
+    hold: null,
+    ask: { reason: 'Choose a seat', askedAtMs: 10, lapsesAtMs: 500 },
+  });
+
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <>
+          <HandOverNotice />
+          <ComputerPage startViewer={ctx.viewers.startViewer} />
+        </>
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ['/computer'] }),
+  });
+
+  const rendered = render(
+    <ComputerProvider>
+      <RouterProvider router={router} />
+    </ComputerProvider>,
+    ctx,
+  );
+
+  const reason = await rendered.findByText(/Choose a seat/u);
+
+  invariant(reason.parentElement !== null, 'the notice has a reason');
+
+  await user.click(within(reason.parentElement).getByRole('button', { name: 'Take over' }));
+
+  const queued = await rendered.findByText('Waiting for the desktop before requesting control.');
+
+  await user.click(rendered.getByRole('button', { name: 'Cancel take-over' }));
+
+  ctx.showDesktop();
+
+  await rendered.findByText(/until you take over/u);
+
+  expect(queued).not.toBeInTheDocument();
+
+  expect(ctx.stub.calls.filter((call) => call.operation === 'computer.take-over')).toStrictEqual(
+    [],
+  );
+});
+
+test.each([
+  {
+    outcome: 'withdrawn',
+    answer: { kind: 'done', actionID: 'read-2', value: { hold: null, ask: null } },
+    expected: 0,
+  },
+  {
+    outcome: 'replaced',
+    answer: {
+      kind: 'done',
+      actionID: 'read-2',
+      value: { hold: null, ask: { reason: 'Choose a seat', askedAtMs: 10, lapsesAtMs: 500 } },
+    },
+    expected: 0,
+  },
+  { outcome: 'failed', answer: { kind: 'unreachable', operation: 'computer.read' }, expected: 0 },
+  {
+    outcome: 'unchanged',
+    answer: {
+      kind: 'done',
+      actionID: 'read-2',
+      value: { hold: null, ask: { reason: 'Pick a window', askedAtMs: 10, lapsesAtMs: 500 } },
+    },
+    expected: 1,
+  },
+] as const)(
+  'it waits for a pending request refresh when the desktop opens and the result is $outcome',
+  async (row) => {
+    const ctx = setupTest();
+    const user = userEvent.setup();
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    ctx.stub.updateValue('computer.read', {
+      hold: null,
+      ask: { reason: 'Pick a window', askedAtMs: 10, lapsesAtMs: 500 },
+    });
+
+    const router = createRouter({
+      routeTree: createRootRoute({
+        component: () => (
+          <>
+            <HandOverNotice />
+            <ComputerPage startViewer={ctx.viewers.startViewer} />
+          </>
+        ),
+      }),
+      history: createMemoryHistory({ initialEntries: ['/computer'] }),
+    });
+
+    const rendered = render(
+      <QueryClientProvider client={client}>
+        <ComputerProvider>
+          <RouterProvider router={router} />
+        </ComputerProvider>
+      </QueryClientProvider>,
+      ctx,
+    );
+
+    const reason = await rendered.findByText(/Pick a window/u);
+
+    invariant(reason.parentElement !== null, 'the notice has a reason');
+
+    await user.click(within(reason.parentElement).getByRole('button', { name: 'Take over' }));
+
+    const gate = ctx.stub.hold('computer.read');
+    const refresh = client.invalidateQueries({ queryKey: buildOperationKey('computer.read') });
+
+    ctx.showDesktop();
+
+    await rendered.findByText(/until you take over/u);
+
+    const takeOvers = () =>
+      ctx.stub.calls.filter((call) => call.operation === 'computer.take-over').length;
+
+    const before = takeOvers();
+    const waiting = rendered.queryByRole('button', { name: 'Cancel take-over' }) !== null;
+
+    ctx.stub.updateResult('computer.read', row.answer);
+
+    await act(async () => {
+      gate.resolve();
+
+      await refresh;
+    });
+
+    await waitFor(() => {
+      expect(rendered.queryByRole('button', { name: 'Cancel take-over' })).toBeNull();
+    });
+
+    expect({ before, waiting, after: takeOvers() }).toStrictEqual({
+      before: 0,
+      waiting: true,
+      after: row.expected,
+    });
+  },
+);
+
+test('it moves focus from the desktop to Hand back without activating it', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+
+  const desktop = rendered.getByRole('application');
+
+  await user.click(desktop);
+  await user.keyboard('{Control>}{Alt>}[Period]{/Alt}{/Control}');
+
+  expect(rendered.getByRole('button', { name: 'Hand back' })).toHaveFocus();
+  expect(desktop).toHaveAccessibleDescription(/Ctrl\+Alt\+Period/u);
+  expect(ctx.stub.calls).toStrictEqual([]);
+});
+
+test.each([
+  '{Control>}[Period]{/Control}',
+  '{Alt>}[Period]{/Alt}',
+  '{Control>}{Alt>}{Shift>}[Period]{/Shift}{/Alt}{/Control}',
+  '{Control>}{Alt>}[Comma]{/Alt}{/Control}',
+])('it keeps focus on the desktop for %s', async (keys) => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+
+  const desktop = rendered.getByRole('application');
+
+  await user.click(desktop);
+  await user.keyboard(keys);
+
+  expect(desktop).toHaveFocus();
+  expect(ctx.stub.calls).toStrictEqual([]);
 });

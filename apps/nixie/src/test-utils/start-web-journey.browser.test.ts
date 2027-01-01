@@ -13,6 +13,33 @@ function setupTest(plan: WebJourneyPlan) {
   return startWebJourney(plan);
 }
 
+test('it keeps the unavailable computer and its retry button on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/computer`);
+  await ctx.waitForText('Watch again');
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const button = [...document.querySelectorAll('main button')]
+      .find(candidate => candidate.innerText.trim() === 'Watch again');
+    const box = button.getBoundingClientRect();
+    return button.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+      document.documentElement.scrollWidth <= innerWidth && box.top >= 0 && box.left >= 0 &&
+      box.right <= innerWidth && box.bottom <= innerHeight && !button.disabled;
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it keeps keyboard navigation in the main sections without opening another menu', async () => {
   const ctx = await setupTest({ conversation: [] });
 
