@@ -412,11 +412,17 @@ test('it tells a script of a time that the user changed on a card as a date', as
   const code = `const made = await nixie.triggers.set({ note: 'Pick the beans', when: ${JSON.stringify(monthly)} });
     return nixie.triggers.postpone({ triggerID: made.triggerID, until: '2027-01-08T10:00' })`;
 
-  const journey = await ctx.start([
-    { toolUses: [{ name: 'execute', input: { code } }] },
-    { text: 'I asked.' },
-    { text: 'It is moved.' },
-  ]);
+  // Two guest starts, one before the approval and one to replay after it, took 5.4 s on CI, over the
+  // unit lane's 5 s. The guest isn't under test here, so the script replays in-process.
+  const journey = await ctx.start(
+    [
+      { toolUses: [{ name: 'execute', input: { code } }] },
+      { text: 'I asked.' },
+      { text: 'It is moved.' },
+    ],
+    undefined,
+    'inline',
+  );
 
   await journey.writeRule('ask', 'time.postpone');
   await journey.act('conversation.post', { text: 'Come back to pick the beans.' });
