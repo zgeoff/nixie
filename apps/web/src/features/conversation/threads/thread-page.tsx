@@ -94,6 +94,11 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     ),
   );
 
+  // A retired or held agent stays in the thread, and no module can work with it.
+  const inactive = new Set(
+    (agents.agents ?? []).flatMap((agent) => (agent.state === 'active' ? [] : [agent.agentID])),
+  );
+
   const pages = (history.data?.pages ?? []).toReversed();
   const visibleMessages = pages.flatMap((page) => page.messages);
 
@@ -206,10 +211,12 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       : modules.map((module) =>
           module.ThreadPanel === undefined ? null : (
             <module.ThreadPanel
-              agents={participants.map((each) => ({
-                agentID: each.agentID,
-                name: names.get(each.agentID) ?? 'Agent',
-              }))}
+              agents={participants
+                .filter((each) => !inactive.has(each.agentID))
+                .map((each) => ({
+                  agentID: each.agentID,
+                  name: names.get(each.agentID) ?? 'Agent',
+                }))}
               key={`${module.name}/${threadID}`}
               threadID={threadID}
             />

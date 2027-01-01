@@ -254,7 +254,7 @@ interface CardOfferCheck<Feature extends string> {
 export interface ThreadPanelProps {
   readonly threadID: string;
 
-  // The agents that take part in the thread now.
+  // The agents that take part in the thread now, without those that are retired or held.
   readonly agents: readonly { readonly agentID: string; readonly name: string }[];
 }
 

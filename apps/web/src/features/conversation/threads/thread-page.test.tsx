@@ -2211,3 +2211,46 @@ test('it shows what another module has for the thread, with the agents in it', a
 
   expect(panel).toBeInTheDocument();
 });
+
+test.each(['retired', 'held'])(
+  'it leaves a %s agent out of what another module has for the thread',
+  async (state) => {
+    const ctx = setupTest(() => {}, [
+      {
+        name: 'calls',
+        ThreadPanel: (props) => (
+          <p>Panel with {props.agents.map((agent) => agent.name).join(', ')}</p>
+        ),
+      },
+    ]);
+
+    ctx.stub.updateValue('agents.list', {
+      defaultAgentID: 'agent-larch',
+      agents: [
+        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
+        { agentID: 'agent-birch', name: 'Birch', state, isOriginal: false },
+      ],
+    });
+
+    ctx.stub.updateValue('conversation.read-thread', {
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        membershipVersion: 3,
+        participants: ['larch', 'birch'].map((name) => ({
+          threadID: 'orchard',
+          inboxID: `${name}-inbox`,
+          agentID: `agent-${name}`,
+          membershipID: `${name}-member`,
+          model: 'clear',
+        })),
+      },
+      messages: [],
+      next: null,
+    });
+
+    const panel = await ctx.rendered.findByText('Panel with Larch');
+
+    expect(panel).toBeInTheDocument();
+  },
+);
