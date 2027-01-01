@@ -124,8 +124,8 @@ bun verify browser click --role button --name 'Run program'
 bun verify browser snapshot --until-text 'nixie ran it'
 ```
 
-Open the same run in "Activity" by its ref, as for a forgotten input above. Match the program and
-its output to the call you approved.
+In "Activity", open the code run by its ref with `bun verify browser click --ref <ref>`. Match the
+program and its output to the call you approved.
 
 ## Gotchas
 

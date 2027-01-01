@@ -33,9 +33,9 @@ note to it, and a model can add a reflection.
 
 ## How to drive it
 
-Send a first message whose reply saves a memory, as the [memory map](feature-memory.md) says. Queue
-the reply below, then send a second message as the [chat map](feature-chat.md) says. The number in
-`messages` counts log entries. A delivery can take a place of its own.
+Send a message and have the assistant save a memory in its reply. Follow the
+[memory map](feature-memory.md). Queue the reply below and send a second message as shown in the
+[chat map](feature-chat.md). Count log entries for `messages`. A delivery can have its own entry.
 
 ```wringer
 bun verify action script-reply --keep-moment '{"title":"How the garden gets watered","messages":4}' --text 'Kept it.'
@@ -45,8 +45,8 @@ bun verify browser snapshot --until-text 'Forget this moment'
 ```
 
 On the moment's page, look for both messages and open the tool use between them. To check what
-survives a forget, keep a stretch that includes a `memory_recall` call. Read its result, forget the
-memory, then reopen the moment and check which words and references remain.
+remains after you forget a memory, keep a moment that includes a `memory_recall` call. Read the
+result and forget the memory. Reopen the moment and check which words and references remain.
 
 To link a memory, choose one you still have.
 
