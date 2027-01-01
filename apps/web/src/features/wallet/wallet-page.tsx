@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
+import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { WalletModuleOptions } from './types.ts';
@@ -14,38 +16,61 @@ export function WalletPage(props: WalletModuleOptions): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Wallet</h1>
-      <p className={pageStyles.muted}>
-        nixie pays with an unlocked card whenever your rules allow the purchase. Your bank’s limit
-        on each card caps the spending, so set one there. The figures here are nixie’s estimates in
-        US dollars. Add and lock your cards in the{' '}
-        <Link className={pageStyles.link} to={props.cardsPage}>
+      <header className={pageStyles.rowHeader}>
+        <h1 className={pageStyles.heading}>Wallet</h1>
+        <Link className={pageStyles.sectionLink} to={props.cardsPage}>
           Vault
         </Link>
-        .
+      </header>
+      <p className={pageStyles.muted}>
+        nixie can use unlocked cards when your rules allow it. Add or lock cards in the Vault. Set
+        spending limits with your bank.
       </p>
-      <section aria-labelledby="wallet-spending" className={pageStyles.stack}>
-        <div className={pageStyles.rowHeader}>
-          <h2 className={pageStyles.subheading} id="wallet-spending">
-            Monthly spending
-          </h2>
-          <input
-            aria-label="Month"
-            onChange={(event) => {
-              if (/^\d{4}-(?:0[1-9]|1[0-2])$/u.test(event.target.value)) {
-                setMonth(event.target.value);
-              }
-            }}
-            type="month"
-            value={month}
-          />
-        </div>
-        <WalletSpending month={month} />
-      </section>
+      <SlippedCard variant="panel">
+        <section
+          aria-labelledby="wallet-spending"
+          className={css({
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0,1fr)',
+            gap: '3',
+            padding: { base: '3', md: '5' },
+          })}
+        >
+          <div className={pageStyles.rowHeader}>
+            <h2 className={pageStyles.subheading} id="wallet-spending">
+              Monthly spending
+            </h2>
+            <input
+              className={css({ minHeight: '44px', width: { base: 'full', sm: 'auto' } })}
+              aria-label="Month"
+              onChange={(event) => {
+                if (/^\d{4}-(?:0[1-9]|1[0-2])$/u.test(event.target.value)) {
+                  setMonth(event.target.value);
+                }
+              }}
+              type="month"
+              value={month}
+            />
+          </div>
+          <WalletSpending month={month} />
+        </section>
+      </SlippedCard>
       <section aria-labelledby="wallet-purchases" className={pageStyles.stack}>
-        <h2 className={pageStyles.subheading} id="wallet-purchases">
-          Purchases
-        </h2>
+        <div
+          className={css({
+            display: 'flex',
+            alignItems: 'baseline',
+            justifyContent: 'space-between',
+            gap: '2',
+            flexWrap: 'wrap',
+            paddingTop: '3',
+          })}
+        >
+          <h2 className={pageStyles.subheading} id="wallet-purchases">
+            Purchases
+          </h2>
+          <p className={pageStyles.muted}>All months, newest first</p>
+        </div>
         <WalletPurchases />
       </section>
     </main>

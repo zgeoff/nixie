@@ -6,6 +6,7 @@ const rowStyles = css({
   alignItems: 'center',
   display: 'flex',
   flexShrink: 0,
+  maxWidth: 'full',
   gap: '12px',
   flexWrap: 'wrap',
 });

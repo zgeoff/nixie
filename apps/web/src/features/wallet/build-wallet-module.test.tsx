@@ -6,7 +6,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
@@ -52,7 +52,10 @@ function setupTest() {
 
   return {
     stub,
-    openPage: (to: '/' | '/wallet') => router.navigate({ to }),
+    openPage: (to: '/' | '/wallet') =>
+      act(async () => {
+        await router.navigate({ to });
+      }),
     pushErase,
     passBurst: () => {
       timer.advance(burstQuietMs);
@@ -129,7 +132,11 @@ test('it hides an erased card label and ignores an older wallet response', async
   expect(rendered.queryByText('Travel card')).toBeNull();
 
   ctx.stub.release('wallet.read');
-  ctx.stub.updateValue('wallet.read', wallet);
+
+  ctx.stub.updateValue('wallet.read', {
+    ...wallet,
+    page: { shops: [], forgottenCards: '28.31 USD', unpriced: 0, details: [] },
+  });
 
   await ctx.readAgainAfterErase('cards.entry');
   await rendered.findByText('Forgotten cards');

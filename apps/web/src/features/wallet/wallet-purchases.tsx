@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildPurchasesQuery } from './build-purchases-query.ts';
@@ -13,7 +14,7 @@ export function WalletPurchases(): ReactNode {
   const [visitID] = useState(() => crypto.randomUUID());
   const read = useInfiniteQuery(buildPurchasesQuery(nixie, visitID));
 
-  if (read.isError) {
+  if (read.isError && !read.isFetchNextPageError) {
     return (
       <ReadProblem
         error={read.error}
@@ -26,13 +27,17 @@ export function WalletPurchases(): ReactNode {
   }
 
   if (read.data === undefined) {
-    return <p className={pageStyles.muted}>Loading the purchases…</p>;
+    return (
+      <p role="status" className={pageStyles.muted}>
+        Loading the purchases…
+      </p>
+    );
   }
 
   const purchases = read.data.pages.flatMap((page) => page.purchases);
 
   if (purchases.length === 0) {
-    return <p>nixie has made no purchase yet.</p>;
+    return <p className={pageStyles.muted}>nixie hasn’t made any purchases yet.</p>;
   }
 
   const details = new Map(
@@ -52,17 +57,27 @@ export function WalletPurchases(): ReactNode {
           />
         ))}
       </ul>
-      {read.hasNextPage ? (
-        <button
-          className={pageStyles.button}
-          type="button"
-          disabled={read.isFetching}
-          onClick={() => {
+      {read.isFetchNextPageError ? (
+        <ReadProblem
+          error={read.error}
+          sentence="The older purchases did not load."
+          onRetry={() => {
             void read.fetchNextPage();
           }}
-        >
-          Older purchases
-        </button>
+        />
+      ) : null}
+      {read.hasNextPage && !read.isFetchNextPageError ? (
+        <div>
+          <Pressable
+            kind="plain"
+            size="medium"
+            label={read.isFetchingNextPage ? 'Loading older purchases…' : 'Older purchases'}
+            disabled={read.isFetching}
+            onClick={() => {
+              void read.fetchNextPage();
+            }}
+          />
+        </div>
       ) : null}
     </>
   );

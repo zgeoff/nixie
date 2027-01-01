@@ -4,6 +4,7 @@ import { ActionFailureError } from '../act/action-failure-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
+import { ConfirmButtons } from '../design/confirm-buttons/confirm-buttons.tsx';
 import { describePressError } from '../errors/describe-press-error.ts';
 import { buildFileInfoKey } from '../files/build-file-info-key.ts';
 import { dropFileBytes } from '../files/drop-file-bytes.ts';
@@ -73,18 +74,16 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
       <span>
         {props.question} Other records and past conversations stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
-      <button
+      <ConfirmButtons
+        cancelLabel="Keep"
+        confirmLabel="Forget for good"
         disabled={isCatchingUp || forget.isPending}
-        onClick={() => {
+        pending={forget.isPending}
+        onCancel={props.onClosed}
+        onConfirm={() => {
           forget.mutate(call);
         }}
-        type="button"
-      >
-        Forget for good
-      </button>
-      <button disabled={forget.isPending} onClick={props.onClosed} type="button">
-        Keep
-      </button>
+      />
       <PressWait press={press} />
       {forget.isError ? (
         <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>

@@ -7,6 +7,9 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
@@ -27,7 +30,7 @@ export interface PurchaseRowProps {
 export function PurchaseRow(props: PurchaseRowProps): ReactNode {
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('wallet.read');
-  const [forget, setForget] = useState<'closed' | 'asking' | 'forgotten'>('closed');
+  const [forget, setForget] = useState<'closed' | 'asking' | 'kept' | 'forgotten'>('closed');
   const purchase = props.purchase;
   const item = forget === 'forgotten' ? null : purchase.item;
   const pageTotal = props.detail?.pageTotal ?? null;
@@ -37,16 +40,31 @@ export function PurchaseRow(props: PurchaseRowProps): ReactNode {
 
   return (
     <li className={pageStyles.row}>
-      <span
-        className={css({
-          textStyle: 'listWords',
-          fontVariantNumeric: 'tabular-nums',
-          '& strong': { textStyle: 'panelTitle' },
-        })}
-      >
-        <strong>{item ?? 'Something you forgot'}</strong> at {purchase.shop},{' '}
-        {purchase.charged ?? 'no figure in dollars'}, <ShownTime atMs={purchase.atMs} />
-      </span>
+      <div className={pageStyles.rowHeader}>
+        <div className={css({ flex: '1 1 50%' })}>
+          <strong className={css({ textStyle: 'panelTitle' })}>
+            {item ?? 'Something you forgot'}
+          </strong>
+          <p className={css({ textStyle: 'listDetail' })}>{purchase.shop}</p>
+        </div>
+        <div
+          className={css({
+            marginInlineStart: 'auto',
+            textAlign: 'end',
+            fontVariantNumeric: 'tabular-nums',
+          })}
+        >
+          <p className={css({ textStyle: 'panelTitle' })}>{purchase.amount}</p>
+          {purchase.charged === purchase.amount ? null : (
+            <p className={pageStyles.muted}>
+              {purchase.charged === null ? 'No USD estimate' : `About ${purchase.charged}`}
+            </p>
+          )}
+        </div>
+      </div>
+      <p className={pageStyles.muted}>
+        <ShownTime atMs={purchase.atMs} />
+      </p>
       <span className={pageStyles.muted}>
         {pageTotal === null ? 'no total found' : `page total ${pageTotal}`}
         {' · '}
@@ -56,11 +74,34 @@ export function PurchaseRow(props: PurchaseRowProps): ReactNode {
         />
         {purchase.repeats === null ? '' : ` · repeats ${purchase.repeats}`}
       </span>
-      {payer === null ? null : (
-        <Link className={pageStyles.link} to={payer.to}>
-          {payer.label}
-        </Link>
-      )}
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '4',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          '& > button': { marginInlineStart: 'auto' },
+        })}
+      >
+        {payer === null ? null : (
+          <Link className={pageStyles.sectionLink} to={payer.to}>
+            {payer.label}
+          </Link>
+        )}
+        {item !== null && forget !== 'asking' ? (
+          <TextAction
+            size="note"
+            autoFocus={forget === 'kept'}
+            disabled={isCatchingUp}
+            onClick={() => {
+              setForget('asking');
+            }}
+          >
+            Forget item
+          </TextAction>
+        ) : null}
+      </div>
       {item !== null && forget === 'asking' ? (
         <ForgetConfirmation
           label="Forget item"
@@ -69,25 +110,13 @@ export function PurchaseRow(props: PurchaseRowProps): ReactNode {
           question="Forget what you bought and its private checkout page? The shop, date and amounts stay."
           shownBy="wallet.read"
           onClosed={() => {
-            setForget('closed');
+            setForget('kept');
           }}
           onForgotten={() => {
             setForget('forgotten');
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('wallet.read') });
           }}
         />
-      ) : null}
-      {item !== null && forget === 'closed' ? (
-        <button
-          className={pageStyles.button}
-          type="button"
-          disabled={isCatchingUp}
-          onClick={() => {
-            setForget('asking');
-          }}
-        >
-          Forget item
-        </button>
       ) : null}
       {forget === 'forgotten' ? <AfterForgetLines /> : null}
       {purchase.status === 'unconfirmed' ? <NeverCharged purchaseID={purchase.purchaseID} /> : null}
@@ -98,6 +127,8 @@ export function PurchaseRow(props: PurchaseRowProps): ReactNode {
 
 function NeverCharged(props: Pick<ShownPurchase, 'purchaseID'>): ReactNode {
   const purchaseID = props.purchaseID;
+  const [confirmation, setConfirmation] = useState<'closed' | 'asking' | 'cancelled'>('closed');
+  const isCatchingUp = useCatchingUp('wallet.read');
   const press = usePress('wallet.mark-not-charged', purchaseID);
   const queryClient = useQueryClient();
 
@@ -108,8 +139,9 @@ function NeverCharged(props: Pick<ShownPurchase, 'purchaseID'>): ReactNode {
 
   return (
     <>
-      <p
-        role="status"
+      <div
+        role="group"
+        aria-label="Unconfirmed purchase"
         className={css({
           backgroundColor: 'bg.needsYou',
           borderRadius: 'panelField',
@@ -121,18 +153,45 @@ function NeverCharged(props: Pick<ShownPurchase, 'purchaseID'>): ReactNode {
           justifyContent: 'space-between',
         })}
       >
-        nixie could not tell whether the money left. Check your bank’s app.{' '}
-        <button
-          className={pageStyles.button}
-          disabled={mark.isPending}
-          onClick={() => {
-            mark.mutate();
-          }}
-          type="button"
-        >
-          Never charged
-        </button>
-      </p>
+        <p className={css({ textStyle: 'reason', flex: '1 1 18rem' })}>
+          <strong>Unconfirmed. </strong>
+          Check your bank’s app to see if the charge went through.
+        </p>
+        {confirmation === 'asking' ? (
+          <>
+            <p className={css({ textStyle: 'reason', width: 'full' })}>
+              Did your bank confirm there was no charge? nixie will drop this purchase from the
+              totals and stop warning you about paying it twice. You can’t undo this or use it to
+              cancel a payment.
+            </p>
+            <ConfirmButtons
+              cancelLabel="Cancel"
+              confirmLabel="Mark as never charged"
+              disabled={isCatchingUp || mark.isPending}
+              pending={mark.isPending}
+              onCancel={() => {
+                mark.reset();
+
+                setConfirmation('cancelled');
+              }}
+              onConfirm={() => {
+                mark.mutate();
+              }}
+            />
+          </>
+        ) : (
+          <Pressable
+            kind="pink"
+            size="small"
+            label="Never charged"
+            autoFocus={confirmation === 'cancelled'}
+            disabled={isCatchingUp}
+            onClick={() => {
+              setConfirmation('asking');
+            }}
+          />
+        )}
+      </div>
       <PressWait press={press} />
       {mark.isError ? (
         <p role="alert">{describePressError('The purchase was not marked.', mark.error)}</p>
