@@ -1605,6 +1605,8 @@ test('it forgets an action from the conversation and keeps the program’s files
   );
 
   await page.view.click(reply);
+  await page.waitForSelector('dialog[open] button[aria-label*=" tool call"]');
+  await page.view.click('dialog[open] button[aria-label*=" tool call"]');
   await page.waitForSelector('dialog[open] [aria-label="Tools"]');
 
   const layout: unknown = await page.view.evaluate(`(() => {

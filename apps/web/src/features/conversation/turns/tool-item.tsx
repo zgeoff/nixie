@@ -8,6 +8,8 @@ import type { PlacedTool } from './types.ts';
 export interface ToolItemProps {
   readonly tool: PlacedTool;
   readonly order?: number;
+  readonly expanded?: boolean;
+  readonly onExpand?: (open: boolean) => void;
 }
 
 const row = css({
@@ -73,7 +75,9 @@ const detail = css({
 // One tool of a turn. It opens in place to what it was given and what came back, which loads only
 // then. A tool that began no action has neither.
 export function ToolItem(props: ToolItemProps): ReactNode {
-  const [isOpen, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const isOpen = props.expanded ?? localOpen;
+  const setOpen = props.onExpand ?? setLocalOpen;
   const actionID = props.tool.actionID;
   const result = props.tool.record?.result ?? props.tool.outcome;
 
