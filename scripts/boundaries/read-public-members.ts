@@ -1,7 +1,8 @@
 import { collectPublicNames } from './collect-public-names.ts';
 import { readExportsMap } from './read-exports-map.ts';
 import { readSourceModules } from './read-source-modules.ts';
-import type { WorkspacePackage } from './types.ts';
+import { readWorkspaceFiles } from './read-workspace-files.ts';
+import type { SourceModule, WorkspacePackage } from './types.ts';
 
 // The public names of each module and lib but the kernel, with the members of the types that the
 // package itself declares.
@@ -11,7 +12,11 @@ export async function readPublicMembers(
 ): Promise<string[]> {
   const names: string[] = [];
 
-  // One after the other, because each reads the syntax trees of all that its entries reach.
+  const workspaceFiles = await readWorkspaceFiles(root);
+
+  const checked = new Set<string>();
+
+  // Keep the paths checked on earlier walks, and release each package's syntax trees before the next.
   for (const workspacePackage of packages) {
     const folder = workspacePackage.folder;
     const group = workspacePackage.group;
@@ -24,13 +29,23 @@ export async function readPublicMembers(
     const exportsMap = await readExportsMap(root, folder);
 
     const entries = exportsMap.filter((entry) => !entry.key.startsWith('./test-utils'));
+    const prefix = `${folder}/`;
 
     const reached = await readSourceModules(
       root,
       entries.map((entry) => entry.file),
+      { workspaceFiles, checked, prefix },
     );
 
-    const modules = new Map([...reached].filter(([file]) => file.startsWith(`${folder}/`)));
+    const modules = new Map<string, SourceModule>();
+
+    for (const [file, source] of reached) {
+      checked.add(file);
+
+      if (file.startsWith(prefix)) {
+        modules.set(file, source);
+      }
+    }
 
     names.push(
       ...collectPublicNames({ packageName: name, entries, modules, closedTypes: new Set() }),
