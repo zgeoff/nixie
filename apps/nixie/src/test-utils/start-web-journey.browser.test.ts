@@ -703,6 +703,56 @@ test('it shows the picture that you sent from another device, and opens it in fu
   expect(width).toBe(640);
 });
 
+test('it switches connection methods on a narrow phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/servers`);
+  await ctx.waitForText('No server is connected.');
+
+  const opening = 'main form[aria-label="Connect a server"]';
+
+  await ctx.waitForSelector(opening);
+  await ctx.waitForText('Client ID');
+  await ctx.clickButton('Use a key');
+  await ctx.waitForSelector(`${opening} input[type="password"]`);
+
+  const keyFields = await ctx.view.evaluate(
+    `[...document.querySelectorAll('main form label')].map(label => label.textContent.trim())`,
+  );
+
+  expect(keyFields).toContain('Key');
+  expect(keyFields).not.toContain('Client ID');
+
+  await ctx.clickButton('Sign in with OAuth');
+  await ctx.waitForText('Client ID');
+
+  const hasKeyField = await ctx.view.evaluate<boolean>(
+    "document.querySelector('main form input[type=password]') !== null",
+  );
+
+  expect(hasKeyField).toBe(false);
+
+  await ctx.waitForPaint();
+
+  const fits = await ctx.view.evaluate(`(() => {
+    const controls = [...document.querySelectorAll('main, main button, main form, main form label, main input, main fieldset')].filter((node) => node.checkVisibility());
+    return controls.length > 0 && document.documentElement.scrollWidth <= innerWidth && controls.every((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    });
+  })()`);
+
+  expect(fits).toBe(true);
+});
+
 test('it takes your call once you save the key, writes the note that you ask for, and keeps the words', async () => {
   const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
 

@@ -4,9 +4,8 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import { ReturnAddress } from './return-address.tsx';
 import type { ShownServer } from './types.ts';
 
 export interface SignInControlProps {
@@ -33,17 +32,15 @@ export function SignInControl(props: SignInControlProps): ReactNode {
 
   return (
     <>
-      {server.access === 'needs-sign-in' ? <ReturnAddress returnURL={props.returnURL} /> : null}
-      <button
-        className={pageStyles.button}
+      <Pressable
+        size="small"
+        kind={server.access === 'needs-sign-in' ? 'pink' : 'plain'}
         disabled={signIn.isPending || signIn.isSuccess || props.returnURL === null}
         onClick={() => {
           signIn.mutate();
         }}
-        type="button"
-      >
-        {pickLabel(server, signIn.isPending || signIn.isSuccess)}
-      </button>
+        label={pickLabel(server, signIn.isPending || signIn.isSuccess)}
+      />
       <PressWait press={find} />
       <PressWait press={begin} />
       {signIn.isError ? (

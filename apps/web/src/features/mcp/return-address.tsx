@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
 export interface ReturnAddressProps {
@@ -11,8 +12,18 @@ export function ReturnAddress(props: ReturnAddressProps): ReactNode {
     <p role="note">A sign-in needs nixie to have a web address of its own.</p>
   ) : (
     <p className={pageStyles.muted}>
-      Add this return address to the client that you register for nixie on the server:{' '}
-      <code>{props.returnURL}</code>
+      Register nixie as a public client on the server with this return address.
+      <code
+        className={css({
+          display: 'block',
+          userSelect: 'all',
+          color: 'text',
+          paddingBlock: '2',
+          overflowWrap: 'anywhere',
+        })}
+      >
+        {props.returnURL}
+      </code>
     </p>
   );
 }
