@@ -1,13 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { readAgain } from '../../system/act/read-again.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
+import { dropLineWords } from './drop-line-words.ts';
 
 export interface CallLineProps {
   readonly messageID: string;
@@ -22,7 +21,7 @@ export interface CallLineProps {
 export function CallLine(props: CallLineProps): ReactNode {
   const queryClient = useQueryClient();
 
-  // set by a forget on this page, which the next read can come after
+  // set by a forget on this page, which the warning about backups follows
   const [isForgottenHere, setForgottenHere] = useState(false);
 
   return (
@@ -44,7 +43,7 @@ export function CallLine(props: CallLineProps): ReactNode {
             noun="line"
             onForgotten={() => {
               setForgottenHere(true);
-              void readAgain(queryClient, buildOperationKey('threads.read'));
+              void dropLineWords(queryClient, props.messageID);
             }}
             shownBy="threads.read"
           />

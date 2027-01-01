@@ -754,7 +754,11 @@ test('it takes your call once you save the key, writes the note that you ask for
   await ctx.waitForText('Beds');
 
   expect(words).toInclude('The beds are noted.');
-  expect(kept).not.toInclude('Note the two beds.');
+
+  expect({
+    isSaidKept: kept.includes('Note the two beds.'),
+    isReplyKept: kept.includes('The beds are noted.'),
+  }).toStrictEqual({ isSaidKept: false, isReplyKept: true });
 });
 
 test.each([

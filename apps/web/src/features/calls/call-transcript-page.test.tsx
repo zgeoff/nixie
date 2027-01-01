@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import invariant from 'tiny-invariant';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { callsModule } from './calls-module.tsx';
@@ -116,7 +117,9 @@ test('it forgets one line for good once you confirm, and keeps its place', async
 
   const said = await rendered.findByText('The shed code is 4417.');
 
-  const line = said.closest('li') ?? rendered.container;
+  const line = said.closest('li');
+
+  invariant(line !== null, 'the words sit in a list item');
 
   await user.click(within(line).getByRole('button', { name: 'Forget' }));
   await user.click(within(line).getByRole('button', { name: 'Forget for good' }));
@@ -169,7 +172,7 @@ test('it offers no Forget on a line that is forgotten already', async () => {
 
   await rendered.findByText('— forgotten');
 
-  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(rendered.queryAllByRole('button', { name: 'Forget' })).toStrictEqual([]);
 });
 
 test('it says that nixie has no record of a call it does not know', async () => {

@@ -185,6 +185,53 @@ test('it keeps the words of a call closed until you ask for them, and lists what
   });
 });
 
+test('it keeps a forgotten line of a call gone when nixie cannot be read again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.forget', { erasedEvents: 1 });
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'line-1', who: 'user', atMs: 5000, text: 'The gate sticks.', isCut: false },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findCallButton();
+
+  await ctx.user.click(start);
+
+  const show = await rendered.findByRole('button', { name: 'Show the words' });
+
+  await ctx.user.click(show);
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  ctx.stub.updateResult('threads.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+  await rendered.findByText('— forgotten');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hide the words' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show the words' }));
+
+  const words = await rendered.findByRole('region', { name: 'Words of the call' });
+
+  expect({
+    line: words.textContent?.match(/The gate sticks\.|— forgotten/gu),
+    forgets: ctx.readInputs('kernel.forget'),
+  }).toStrictEqual({
+    line: ['— forgotten'],
+    forgets: [{ subject: { type: 'threads.message', id: 'line-1' } }],
+  });
+});
+
 test('it says why a call did not start, and offers another try', async () => {
   const ctx = setupTest();
 

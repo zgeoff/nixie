@@ -1,11 +1,11 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CallLine } from './call-line.tsx';
+import { CALL_WORDS_KEY } from './constants.ts';
 
 export interface CallWordsProps {
   readonly threadID: string;
@@ -24,7 +24,7 @@ export function CallWords(props: CallWordsProps): ReactNode {
   const isNewestFirst = props.isNewestFirst;
 
   const words = useInfiniteQuery({
-    queryKey: [...buildOperationKey('threads.read'), 'call', threadID, isNewestFirst],
+    queryKey: [...CALL_WORDS_KEY, threadID, isNewestFirst],
     queryFn: (context) =>
       runRead(nixie, 'threads.read', {
         threadID,
