@@ -68,11 +68,10 @@ metadata:
   replacement. Keep the old check if the replacement misses the fault.
 - Request a small page and add one extra record to test paging. Exercise a fixed limit only when the
   limit itself matters.
-- Before 1.0, fix current behaviour using fresh data. Keep older inputs for supported upgrades and
-  refusals, including the [old JSON migration tests](../../../AGENTS.md#database). Never assume
-  permission to drop data or edit a released migration. For an approved one-time conversion, prove
-  current installation data survives restart, replay and restore on disposable copies. Prove
-  rollback. Stop on unresolved work or references.
+- Before 1.0, prefer a current writer for new behaviour. Keep older inputs for supported upgrades
+  and refusals, including the [old JSON migration tests](../../../AGENTS.md#database). Never assume
+  permission to drop data or edit a released migration. For any approved conversion, check the
+  agreed data and recovery requirements on disposable copies. Stop on unresolved work or references.
 
 ## Resource lifetime
 
@@ -126,9 +125,9 @@ Use `.test.ts` or `.test.tsx` for each row. Find the named CI jobs in
   It [also guards DNS](../../../scripts/test-run/refuse-outside-request.ts) and fails tests even on
   caught fetch refusals. [Imp tests](../../../bunfig.imp.toml) omit those guards. Check redirects,
   child processes, WebSockets and raw sockets yourself.
-- Use `tmpdir()`. Remove the folder after the test. The preload can replace `TMPDIR` with
-  [a memory filesystem](../../../scripts/test-run/read-memory-tmpdir.ts) for faster SQLite commits.
-  Put fixtures of hundreds of MB under `/var/tmp` explicitly to save memory.
+- Create a folder under `tmpdir()`. Remove that child folder after the test. The preload can replace
+  `TMPDIR` with [a memory filesystem](../../../scripts/test-run/read-memory-tmpdir.ts) for faster
+  SQLite commits. Put fixtures of hundreds of MB under `/var/tmp` explicitly to save memory.
 
 ## Tests on real SQLite
 
@@ -164,8 +163,8 @@ Use `.test.ts` or `.test.tsx` for each row. Find the named CI jobs in
 - Use [`writeInstalledStore`](../../../apps/nixie/src/test-utils/write-installed-store.ts) to copy
   the installed store for each test.
   [`startAssistantTestHost`](../../../apps/nixie/src/loop/test-utils/start-assistant-test-host.ts)
-  copies the store. Install to check installation or compare distinct installs. Copies from the same
-  install share the key and installation and actor IDs.
+  copies the test installation by default. Install to check installation or compare distinct
+  installs. Copies share the key, installation ID and actor IDs.
 - Register shutdown as soon as
   [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts) returns
   `kind: 'started'`. It registers none. To inspect only the startup plan, use
@@ -179,7 +178,9 @@ Use `.test.ts` or `.test.tsx` for each row. Find the named CI jobs in
 - Use `waitFor` on
   [`scripted.requests.length`](../../../modules/agent/src/loop/test-utils/build-scripted-provider.ts)
   before polling storage because reads block the host thread. If the request proves the behaviour,
-  hold the reply with `gate` to prevent another turn.
+  hold the reply with
+  [`gate`](../../../modules/agent/src/loop/test-utils/build-scripted-provider.ts) to prevent another
+  turn.
 
 ## Import edges and lint rules
 
