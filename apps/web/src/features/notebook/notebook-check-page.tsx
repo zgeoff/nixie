@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -26,12 +28,29 @@ export function NotebookCheckPage(props: NotebookCheckPageProps): ReactNode {
     <main className={pageStyles.page}>
       <BackLink to="/notebook" label="Notebook" />
       <h1 className={pageStyles.heading}>Broken links</h1>
+      {total > 0 ? (
+        <p className={pageStyles.muted}>
+          Open a note to see where it linked to a record that’s gone.
+        </p>
+      ) : null}
       {broken.isPending ? <p className={pageStyles.muted}>Loading the links…</p> : null}
       {broken.isError ? (
-        <p role="alert">The links did not load. {describeRequestError(broken.error)}</p>
+        <p role="alert">
+          The links did not load. {describeRequestError(broken.error)}{' '}
+          <Pressable
+            label="Check again"
+            kind="plain"
+            size="small"
+            onClick={() => {
+              void broken.refetch();
+            }}
+          />
+        </p>
       ) : null}
       {broken.isSuccess && total === 0 ? (
-        <p className={pageStyles.muted}>No link is broken.</p>
+        <p role="status" className={pageStyles.muted}>
+          No link is broken.
+        </p>
       ) : null}
       {total > links.length ? (
         <p className={pageStyles.muted}>
@@ -45,7 +64,15 @@ export function NotebookCheckPage(props: NotebookCheckPageProps): ReactNode {
             key={[link.fromNoteID, link.item, link.type, link.to.type, link.to.id].join('/')}
           >
             <Link
-              className={pageStyles.link}
+              className={css({
+                textStyle: 'panelTitle',
+                _phone: { textStyle: 'menuPlace' },
+                color: 'link',
+                display: 'flex',
+                alignItems: 'center',
+                minHeight: '44px',
+                _hover: { textDecoration: 'underline' },
+              })}
               params={{ noteID: link.fromNoteID }}
               to="/notebook/$noteID"
             >

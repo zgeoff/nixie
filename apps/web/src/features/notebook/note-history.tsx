@@ -2,11 +2,13 @@ import type { InputOf } from '@heynixie/contract';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -36,8 +38,8 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
     getNextPageParam: (last) => last.next,
   });
 
-  const loadOlder = async (): Promise<void> => {
-    const loaded = await versions.fetchNextPage();
+  const loadHistory = async (older: boolean): Promise<void> => {
+    const loaded = await (older ? versions.fetchNextPage() : versions.refetch());
 
     // the note was forgotten elsewhere, so its words leave the page before it reads the note again
     if (readRefusalKind(loaded.error) === 'not-found') {
@@ -50,23 +52,47 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
   const listed = (versions.data?.pages ?? []).flatMap((page) => page.versions);
 
   return (
-    <section aria-label="History">
+    <section aria-label="History" className={pageStyles.stack}>
       <h2 className={pageStyles.subheading}>History</h2>
+      {versions.isPending ? <p role="status">Loading history…</p> : null}
       {versions.isError ? (
-        <p role="alert">The history did not load. {describeRequestError(versions.error)}</p>
+        <p role="alert">
+          The history did not load. {describeRequestError(versions.error)}{' '}
+          <Pressable
+            label="Retry history"
+            kind="plain"
+            size="small"
+            onClick={() => {
+              void loadHistory(versions.isFetchNextPageError);
+            }}
+          />
+        </p>
       ) : null}
       <ol className={pageStyles.list}>
         {listed.map((version) => (
           <li className={pageStyles.row} key={version.version}>
-            <Link
-              aria-current={version.version === props.shownVersion ? 'true' : undefined}
-              className={pageStyles.link}
-              params={{ noteID: props.noteID }}
-              search={{ version: version.version }}
-              to="/notebook/$noteID"
-            >
-              Version {version.version}
-            </Link>
+            <div className={pageStyles.rowHeader}>
+              <Link
+                aria-current={version.version === props.shownVersion ? 'true' : undefined}
+                className={css({
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '44px',
+                  width: 'fit-content',
+                  textStyle: 'menuPlace',
+                  color: 'link',
+                  _hover: { textDecoration: 'underline' },
+                })}
+                params={{ noteID: props.noteID }}
+                search={{ version: version.version }}
+                to="/notebook/$noteID"
+              >
+                Version {version.version}
+              </Link>
+              {version.version === props.shownVersion ? (
+                <strong className={css({ textStyle: 'noteStrong' })}>Reading now</strong>
+              ) : null}
+            </div>
             <span className={pageStyles.muted}>
               <ShownTime atMs={version.atMs} />
               {[
@@ -84,17 +110,16 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
           </li>
         ))}
       </ol>
-      {versions.hasNextPage ? (
-        <button
-          className={pageStyles.button}
+      {versions.hasNextPage && !versions.isFetchNextPageError ? (
+        <Pressable
+          label={versions.isFetchingNextPage ? 'Loading…' : 'Load older versions'}
+          kind="plain"
+          size="medium"
           disabled={versions.isFetchingNextPage}
           onClick={() => {
-            void loadOlder();
+            void loadHistory(true);
           }}
-          type="button"
-        >
-          {versions.isFetchingNextPage ? 'Loading…' : 'Load older versions'}
-        </button>
+        />
       ) : null}
     </section>
   );

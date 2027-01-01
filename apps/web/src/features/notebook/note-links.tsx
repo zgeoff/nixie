@@ -26,7 +26,25 @@ const labels = {
 
 const order = ['supersedes', 'disputes', 'part-of', 'cites', 'related'] as const;
 const UNTITLED_NOTE_NAME = 'A note';
-const list = css({ listStyleType: 'disc', paddingInlineStart: '5' });
+
+const list = css({
+  listStyleType: 'none',
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0,1fr)',
+  '& > li': {
+    paddingBlock: '2',
+    borderBottomWidth: '1px',
+    borderColor: 'border.hairline',
+    lineHeight: '1.65',
+  },
+  '& a': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: '44px',
+    maxWidth: 'full',
+    textStyle: 'noteStrong',
+  },
+});
 
 // A link that can't be opened has no ID, so its place in the list tells it apart.
 export function NoteLinks(props: NoteLinksProps): ReactNode {
@@ -36,7 +54,9 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
   return (
     <>
       <section aria-label="Links" className={pageStyles.stack}>
-        <h2 className={pageStyles.subheading}>Links</h2>
+        <h2 className={pageStyles.subheading}>
+          Links <span className={pageStyles.muted}>{links.length}</span>
+        </h2>
         {links.length === 0 ? (
           <p className={pageStyles.muted}>This note links to nothing.</p>
         ) : null}
@@ -45,7 +65,7 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
 
           return ofType.length === 0 ? null : (
             <div key={type}>
-              <h3>{labels[type]}</h3>
+              <h3 className={css({ textStyle: 'menuGroup' })}>{labels[type]}</h3>
               <ul aria-label={labels[type]} className={list}>
                 {ofType.map((link, index) => (
                   <li
@@ -62,7 +82,9 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
         })}
       </section>
       <section aria-label="Linked from" className={pageStyles.stack}>
-        <h2 className={pageStyles.subheading}>Linked from</h2>
+        <h2 className={pageStyles.subheading}>
+          Linked from <span className={pageStyles.muted}>{linkedFrom.length}</span>
+        </h2>
         {linkedFrom.length === 0 ? (
           <p className={pageStyles.muted}>No note links here.</p>
         ) : (

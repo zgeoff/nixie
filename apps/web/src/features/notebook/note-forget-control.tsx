@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NoteForgetConfirmation } from './note-forget-confirmation.tsx';
 import type { ReadNote } from './types.ts';
 
@@ -20,16 +20,16 @@ export function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
 
   if (asked === null) {
     return (
-      <button
-        className={pageStyles.button}
+      <Pressable
+        label="Forget this note"
+        kind="plain"
+        size="medium"
         disabled={isCatchingUp}
         onClick={() => {
           setAsked({ note: props.note });
         }}
         type="button"
-      >
-        Forget this note
-      </button>
+      />
     );
   }
 

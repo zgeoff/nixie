@@ -873,6 +873,53 @@ test('it tells you that other records stay before you forget a message', async (
   );
 });
 
+test('it keeps a narrow notebook search focused and opens a long title without side scrolling', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNote({ title: `Trail map ${'Cedar'.repeat(22)}`, body: 'Start by the bridge.' });
+
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.view.navigate(`${served.url}/notebook`);
+
+  const search = 'main input[type=search]';
+
+  await page.waitForSelector(search);
+  await page.writeField(search, 'trail');
+
+  await waitFor(async () => {
+    const words = await page.view.evaluate('new URL(location.href).searchParams.get("query")');
+
+    expect(words).toBe('trail');
+  });
+
+  await page.waitForSelector('ul[aria-label="Notes"] a');
+
+  const list: unknown = await page.view.evaluate(`({
+    focused: document.activeElement === document.querySelector('main input[type=search]'),
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  })`);
+
+  await page.view.click('ul[aria-label="Notes"] a');
+  await page.waitForText('Start by the bridge.');
+  await page.waitForPaint();
+
+  const fits = await page.view.evaluate('document.documentElement.scrollWidth <= innerWidth');
+
+  expect({ list, fits }).toStrictEqual({ list: { focused: true, fits: true }, fits: true });
+});
+
 test('it keeps the forget button of a note in place when the history loads', async () => {
   const ctx = await setupTest();
 

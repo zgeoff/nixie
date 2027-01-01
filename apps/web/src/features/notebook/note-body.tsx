@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { css } from '../../styled-system/css';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { NoteImage } from './note-image.tsx';
 
@@ -21,14 +22,18 @@ export function NoteBody(props: NoteBodyProps): ReactNode {
   return (
     <>
       {checked === null ? null : (
-        <label className={pageStyles.check}>
-          <input
-            checked={checked.isShown}
-            onChange={(event) => {
-              checked.onChange(event.target.checked);
-            }}
-            type="checkbox"
-          />
+        <label
+          className={css({
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '3',
+            minHeight: '44px',
+            width: 'fit-content',
+            textStyle: 'noteStrong',
+            cursor: 'pointer',
+          })}
+        >
+          <TickBox label="Show checked" isTicked={checked.isShown} onTick={checked.onChange} />
           Show checked
         </label>
       )}

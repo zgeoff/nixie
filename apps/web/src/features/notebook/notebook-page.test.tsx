@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, jest, onTestFinished, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -290,4 +290,46 @@ test('it refuses a search of more than 10 tags without sending it', async () => 
 
   expect(rendered.getByRole('alert')).toHaveTextContent('Search by at most 10 tags.');
   expect(searches).toStrictEqual([]);
+});
+
+test('it waits for the last tag before sending a pending word search', async () => {
+  const ctx = setupTest();
+  const searches: NotebookSearch[] = [];
+
+  const rendered = renderWithRouter(
+    <NotebookPage
+      onSearch={(search) => {
+        searches.push(search);
+      }}
+      search={{}}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
+
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
+  const user = userEvent.setup({ delay: null });
+
+  await user.type(words, 'stone');
+
+  jest.advanceTimersByTime(120);
+
+  await user.type(rendered.getByRole('textbox', { name: 'Tags' }), 'wall');
+
+  jest.advanceTimersByTime(100);
+
+  const early = [...searches];
+
+  jest.advanceTimersByTime(100);
+
+  expect({ early, searches }).toStrictEqual({
+    early: [],
+    searches: [{ query: 'stone', tags: 'wall' }],
+  });
 });
