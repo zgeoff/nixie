@@ -1,4 +1,4 @@
-import { css } from '@heynixie/design-system/css';
+import { Badge, Inline } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 
 interface NoteTagsProps {
@@ -7,26 +7,12 @@ interface NoteTagsProps {
 
 export function NoteTags(props: NoteTagsProps): ReactNode {
   return props.tags.length === 0 ? null : (
-    <div
-      aria-label="Tags"
-      role="group"
-      className={css({
-        display: 'flex',
-        gap: '1.5',
-        flexWrap: 'wrap',
-        textStyle: 'note',
-        '& span': {
-          paddingInline: '2.5',
-          paddingBlock: '1',
-          borderRadius: 'round',
-          backgroundColor: 'bg.slip',
-          overflowWrap: 'anywhere',
-        },
-      })}
-    >
+    <Inline aria-label="Tags" gap="tight" role="group">
       {props.tags.map((tag) => (
-        <span key={tag}>{tag}</span>
+        <Badge key={tag} tone="plain">
+          {tag}
+        </Badge>
       ))}
-    </div>
+    </Inline>
   );
 }

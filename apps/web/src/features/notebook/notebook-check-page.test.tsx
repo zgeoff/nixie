@@ -35,7 +35,7 @@ test('it lists each broken link with the note it starts from', async () => {
     note: rendered.getByRole('link', { name: 'Garden plan' }).getAttribute('href'),
     asked: stub.calls[0]?.input,
   }).toStrictEqual({
-    row: 'Garden planNote to self · Item 2 · links to a memory that is gone · the frost dates',
+    row: 'Garden planNote to selfItem 2 · links to a memory that is gone · the frost dates',
     note: '/notebook/note-1',
     asked: {},
   });
@@ -52,7 +52,7 @@ test('it retries a failed check from the same page', async () => {
 
   ctx.updateValue('notebook.list-broken-links', { links: [], total: 0 });
 
-  await user.click(rendered.getByRole('button', { name: 'Check again' }));
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
 
   const message = await rendered.findByText('No link is broken.');
 
