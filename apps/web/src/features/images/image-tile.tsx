@@ -4,13 +4,11 @@ import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { match } from 'ts-pattern';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { nameImage } from './name-image.ts';
 import type { ImagesSearch, ListedImage } from './types.ts';
 
-export interface ImageTileProps {
+interface ImageTileProps {
   readonly image: ListedImage;
-  readonly onOpen: (link: HTMLAnchorElement) => void;
 
   // what the address holds now, which opening an image keeps
   readonly search: ImagesSearch;
@@ -60,6 +58,7 @@ const styles = {
       aspectRatio: '4 / 3',
     },
   }),
+  marks: css({ color: 'text.muted', textStyle: 'note' }),
   name: css({ textStyle: 'menuPlace', _phone: { textStyle: 'menuGroup' }, lineClamp: '3' }),
 };
 
@@ -77,17 +76,6 @@ export function ImageTile(props: ImageTileProps): ReactNode {
         className={styles.open}
         data-picture={image.imageID}
         aria-describedby={marks.length === 0 ? undefined : marksID}
-        onClick={(event) => {
-          if (
-            event.button === 0 &&
-            !event.altKey &&
-            !event.ctrlKey &&
-            !event.metaKey &&
-            !event.shiftKey
-          ) {
-            props.onOpen(event.currentTarget);
-          }
-        }}
         search={{ ...props.search, image: image.imageID }}
         to="/images"
       >
@@ -99,7 +87,7 @@ export function ImageTile(props: ImageTileProps): ReactNode {
         </span>
       </Link>
       {marks.length === 0 ? null : (
-        <span id={marksID} className={pageStyles.muted}>
+        <span className={styles.marks} id={marksID}>
           {marks.join(' · ')}
         </span>
       )}

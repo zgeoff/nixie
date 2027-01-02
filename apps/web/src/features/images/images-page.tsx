@@ -1,37 +1,37 @@
-import { Pressable, SegmentedControl } from '@heynixie/design-system';
+import {
+  Empty,
+  LoadMore,
+  Loading,
+  Notice,
+  Page,
+  PageHeader,
+  SearchToolbar,
+  Section,
+  SegmentedControl,
+  Select,
+  Stack,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Fragment, useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ImageDialog } from './image-dialog.tsx';
 import { ImageTile } from './image-tile.tsx';
-import { OlderImages } from './older-images.tsx';
 import type { ImagesSearch } from './types.ts';
 
-export interface ImagesPageProps {
+interface ImagesPageProps {
   readonly search: ImagesSearch;
   readonly onSearch: (search: ImagesSearch) => void;
 }
 
 const pageSize = 30;
 const firstPage: string | null = null;
-
-const page = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4',
-  marginInline: 'auto',
-  maxWidth: '5xl',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-  padding: '4',
-});
 
 const grid = css({
   display: 'grid',
@@ -42,50 +42,27 @@ const grid = css({
   listStyleType: 'none',
 });
 
-const toolbar = css({
-  backgroundColor: 'canvas',
-  position: 'sticky',
-  top: '0',
-  zIndex: '2',
-  paddingBlock: '2',
-  borderBottomWidth: '1px',
-  borderColor: 'border.hairline',
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: '3',
-  justifyContent: 'space-between',
-  '& label': { minHeight: '44px', cursor: 'pointer', gap: '3', paddingInline: '2.5' },
-  '& select': { minWidth: '0', maxWidth: 'full', minHeight: '44px' },
-  '@media (max-height: 32rem)': { position: 'static' },
-});
-
 // The pinned images, the newest first, or every image.
 export function ImagesPage(props: ImagesPageProps): ReactNode {
   const nixie = useNixieClient();
-  const list = useRef<HTMLUListElement>(null);
+  const gallery = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
   const settings = useQuery(buildOperationQuery(nixie, 'images.read-settings', {}));
   const isAll = props.search.all === true;
   const openID = props.search.image;
   const closed: ImagesSearch = isAll ? { all: true } : {};
   const lastImage = useRef<string | undefined>(undefined);
 
+  const findTile = (imageID: string | undefined) =>
+    [...(gallery.current?.querySelectorAll<HTMLAnchorElement>('a[data-picture]') ?? [])].find(
+      (link) => link.dataset['picture'] === imageID,
+    );
+
+  // You may have gone on to other images since you opened the first one, so the last one shown takes
+  // the focus.
   useEffect(() => {
     if (openID === undefined && lastImage.current !== undefined) {
-      const links = list.current?.querySelectorAll<HTMLAnchorElement>('a[data-picture]') ?? [];
-
-      const previous =
-        [...links].find((link) => link.dataset['picture'] === lastImage.current) ?? opener.current;
-
-      opener.current = null;
-
-      if (previous !== null && previous.isConnected) {
-        previous.focus();
-      } else {
-        heading.current?.focus();
-      }
+      findTile(lastImage.current)?.focus();
     }
 
     lastImage.current = openID;
@@ -104,12 +81,7 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
     getNextPageParam: (part) => part.next,
   });
 
-  const fetchNextPage = listed.fetchNextPage;
-
-  const loadOlder = useCallback(() => {
-    void fetchNextPage();
-  }, [fetchNextPage]);
-
+  const canDraw = settings.data?.providers.some((provider) => provider.isConnected) === true;
   const parts = listed.data?.pages ?? [];
   const isListFailed = listed.isError && !listed.isFetchNextPageError;
   const images = isListFailed ? [] : parts.flatMap((part) => part.images);
@@ -120,47 +92,45 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
   const months = Map.groupBy(images, (image) => dates.format(image.madeAtMs));
 
   return (
-    <main className={page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading} ref={heading} tabIndex={-1}>
-          Images
-        </h1>
-        <Link to="/drawing-settings" className={pageStyles.sectionLink}>
-          Drawing settings
-        </Link>
-      </div>
-      <div className={toolbar}>
-        <SegmentedControl
-          label="Image collection"
-          options={[
-            { label: 'Pinned', value: false },
-            { label: 'All images', value: true },
-          ]}
-          value={isAll}
-          onChange={(all) => {
-            const search: ImagesSearch = all ? { all: true } : {};
+    <Page>
+      <PageHeader
+        actions={
+          <PressLink kind="plain" label="Drawing settings" size="medium" to="/drawing-settings" />
+        }
+        title="Images"
+        titleRef={heading}
+      />
+      <SearchToolbar
+        isSticky
+        search={
+          <SegmentedControl
+            label="Image collection"
+            onChange={(all) => {
+              const search: ImagesSearch = all ? { all: true } : {};
 
-            props.onSearch(search);
-          }}
-        />
+              props.onSearch(search);
+            }}
+            options={[
+              { label: 'Pinned', value: false },
+              { label: 'All images', value: true },
+            ]}
+            value={isAll}
+          />
+        }
+      >
         {months.size > 1 ? (
-          <select
-            aria-label="Jump to month"
-            value=""
+          <Select
+            label="Jump to month"
+            labelPlacement="hidden"
             onChange={(event) => {
-              const month = event.currentTarget.value;
-              const first = months.get(month)?.[0];
-
-              const links =
-                list.current?.querySelectorAll<HTMLAnchorElement>('a[data-picture]') ?? [];
-
-              const target = [...links].find((link) => link.dataset['picture'] === first?.imageID);
+              const target = findTile(months.get(event.currentTarget.value)?.[0]?.imageID);
 
               target?.focus();
               target?.scrollIntoView({ block: 'start' });
             }}
+            value=""
           >
-            <option value="" disabled>
+            <option disabled value="">
               Jump to month
             </option>
             {[...months.keys()].map((month) => (
@@ -168,97 +138,65 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
                 {month}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
-      </div>
-      {settings.isError ? (
-        <div className={pageStyles.actions}>
-          <p role="alert">Drawing settings did not load. {describeRequestError(settings.error)}</p>
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Retry settings"
-            disabled={settings.isFetching}
-            onClick={() => {
-              void settings.refetch();
-            }}
-          />
-        </div>
-      ) : null}
-      {settings.isSuccess && !settings.data.providers.some((provider) => provider.isConnected) ? (
-        <p className={pageStyles.muted}>
+      </SearchToolbar>
+      <ReadProblem read={settings}>The drawing settings did not load.</ReadProblem>
+      {settings.data !== undefined && !canDraw ? (
+        <Notice tone="plain">
           {settings.data.providers.length === 0
             ? 'No drawing providers are installed.'
-            : 'Connect a provider in Drawing settings to draw new images.'}
-        </p>
+            : 'No account can draw. Connect one from Drawing settings.'}
+        </Notice>
       ) : null}
-      {listed.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading the images…
-        </p>
-      ) : null}
-      {isListFailed ? (
-        <div className={pageStyles.stack}>
-          <p role="alert">The images did not load. {describeRequestError(listed.error)}</p>
-          <div>
-            <Pressable
-              kind="plain"
-              size="small"
-              disabled={listed.isFetching}
-              onClick={() => {
-                void listed.refetch();
-              }}
-              label="Retry gallery"
-            />
-          </div>
-        </div>
-      ) : null}
-      {listed.isSuccess && !listed.hasNextPage && images.length === 0 ? (
-        <p className={pageStyles.muted}>
+      {listed.isPending ? <Loading>Loading the images…</Loading> : null}
+      {isListFailed ? <ReadProblem read={listed}>The images did not load.</ReadProblem> : null}
+      {listed.data !== undefined && !isListFailed && !listed.hasNextPage && images.length === 0 ? (
+        <Empty>
           {isAll
-            ? 'No images yet. Images appear here when the assistant draws or imports one.'
-            : 'No image is pinned. Ask nixie to pin a favourite, or open All images.'}
-        </p>
+            ? 'No images yet. They appear here once the assistant draws or imports one.'
+            : 'No image is pinned. Ask the assistant to pin one, or open All images.'}
+        </Empty>
       ) : null}
-      <ul aria-label="Images" className={grid} ref={list}>
+      <Stack gap="loose" ref={gallery}>
         {[...months].map(([month, pictures]) => (
-          <Fragment key={month}>
-            <li role="presentation" className={css({ gridColumn: '1 / -1' })}>
-              <h2 className={pageStyles.subheading}>{month}</h2>
-            </li>
-            {pictures.map((image) => (
-              <ImageTile
-                image={image}
-                key={image.imageID}
-                search={props.search}
-                onOpen={(link) => {
-                  opener.current = link;
-                }}
-              />
-            ))}
-          </Fragment>
+          <Section key={month} title={month}>
+            <ul aria-label={month} className={grid}>
+              {pictures.map((image) => (
+                <ImageTile image={image} key={image.imageID} search={props.search} />
+              ))}
+            </ul>
+          </Section>
         ))}
-      </ul>
+      </Stack>
       {listed.hasNextPage && !isListFailed ? (
-        <OlderImages
-          error={listed.isFetchNextPageError ? listed.error : null}
-          isReading={listed.isFetching}
-          key={`${String(isAll)}-${String(parts.length)}`}
-          onLoad={loadOlder}
+        <LoadMore
+          failure={
+            listed.isFetchNextPageError
+              ? `The older images did not load. ${describeRequestError(listed.error)}`
+              : undefined
+          }
+          isLoading={listed.isFetching}
+          label="Show older images"
+          loadsOnScroll
+          onLoad={() => {
+            void listed.fetchNextPage();
+          }}
         />
       ) : null}
-
       {openID === undefined ? null : (
         <ImageDialog
           imageID={openID}
-          previous={index > 0 ? images[index - 1]?.imageID : undefined}
+          key={openID}
           next={index === -1 ? undefined : images[index + 1]?.imageID}
           onClose={() => {
             props.onSearch(closed);
           }}
+          previous={index > 0 ? images[index - 1]?.imageID : undefined}
+          returnFocusTo={heading}
           search={props.search}
         />
       )}
-    </main>
+    </Page>
   );
 }

@@ -1,88 +1,48 @@
-import { Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Dialog, Loading, Pressable, ReadFailure } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
-import { Link, Navigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
-import { useLayoutEffect, useRef } from 'react';
+import { Navigate } from '@tanstack/react-router';
+import type { ReactNode, RefObject } from 'react';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildImageQuery } from './build-image-query.ts';
 import { EditSource } from './edit-source.tsx';
 import { ImageDetails } from './image-details.tsx';
+import { nameImage } from './name-image.ts';
 import type { ImagesSearch } from './types.ts';
 
-export interface ImageDialogProps {
+interface ImageDialogProps {
   readonly imageID: string;
   readonly previous: string | undefined;
   readonly next: string | undefined;
   readonly search: ImagesSearch;
+
+  // takes the focus on closing when a link opened the image
+  readonly returnFocusTo: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
 }
 
-// The dialog takes the room under the page's bar, so nothing in it covers the menu.
-const dialog = css({
-  backgroundColor: 'bg.card',
-  borderColor: 'border.card',
-  borderWidth: 'block',
-  borderRadius: 'card',
-  color: 'text',
-  insetBlockStart: 'token(sizes.appBar)',
-  margin: 'auto',
-  maxHeight: 'calc(100dvh - token(sizes.appBar))',
-  width: 'min(64rem, 100vw - 16px)',
-  maxWidth: 'calc(100vw - 16px)',
-  overflowWrap: 'anywhere',
-  overflowY: 'auto',
-  scrollPaddingTop: '64px',
-  padding: '0',
-  _backdrop: { backgroundColor: 'scrim' },
-});
-
-const content = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '3',
-  minWidth: '0',
-  paddingInline: { base: '3', md: '5' },
-  paddingBottom: '5',
-});
-
 // One image over the page, with what nixie knows of it. Escape, Close or a tap outside closes it.
 // A link can hold the ID that the assistant uses, which finds nothing once the image is forgotten, so
-// the address then takes the whole ID.
+// the address then takes the whole ID. Give each image its own dialog, so each opens at its top.
 export function ImageDialog(props: ImageDialogProps): ReactNode {
   const nixie = useNixieClient();
-  const ref = useRef<HTMLDialogElement>(null);
+  const search = props.search;
   const read = useQuery(buildImageQuery(nixie, props.imageID));
 
   // After a read that failed, the image it had before may be forgotten.
   const found = read.isError ? undefined : read.data;
-  const close = useRef<HTMLButtonElement>(null);
+  const image = found?.kind === 'kept' ? found.image : undefined;
+  const isForgotten = found?.kind === 'forgotten';
+  const isGone = read.isError && readRefusalKind(read.error) === 'no-image';
 
-  useLayoutEffect(() => {
-    const element = ref.current;
-
-    if (element !== null && !element.open) {
-      element.showModal();
-    }
-
-    if (element !== null) {
-      element.scrollTop = 0;
-      close.current?.focus();
-    }
-  }, [props.imageID]);
+  const retry = () => {
+    void read.refetch();
+  };
 
   return (
-    <dialog
-      aria-label="Image"
-      className={dialog}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          props.onClose();
-        }
-      }}
+    <div
       onKeyDown={(event) => {
         if (
           event.defaultPrevented ||
@@ -91,7 +51,8 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
           event.metaKey ||
           event.shiftKey ||
           !(event.target instanceof Element) ||
-          event.target.closest('dialog, [role=menu]') !== event.currentTarget
+          event.target.closest('dialog, [role=menu]') !==
+            event.currentTarget.querySelector('dialog')
         ) {
           return;
         }
@@ -106,112 +67,72 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
           }
         }
       }}
-      onClose={props.onClose}
-      ref={ref}
     >
-      <div className={content}>
-        <div
-          className={css({
-            position: 'sticky',
-            top: '0',
-            backgroundColor: 'bg.card',
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '3',
-            paddingBlock: '2',
-            zIndex: '1',
-          })}
-        >
-          <span className={pageStyles.muted}>
-            {found?.kind === 'kept' ? found.image.shortID : 'Image'}
-          </span>
-          <Pressable
-            ref={close}
-            shape="round"
-            icon="close"
-            size="medium"
-            kind="plain"
-            aria-label="Close"
-            onClick={props.onClose}
-          />
-        </div>
-        {found?.kind === 'kept' && (props.previous !== undefined || props.next !== undefined) ? (
-          <nav
-            aria-label="Browse images"
-            className={css({
-              display: 'flex',
-              gap: '2',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              '& [data-previous]': {
-                flexDirection: 'row-reverse',
-                '&::after': { transform: 'rotate(-135deg)' },
-              },
-              '& [data-next]': { marginInlineStart: 'auto' },
-            })}
-          >
-            {props.previous === undefined ? null : (
-              <Link
-                replace
+      <Dialog
+        footer={
+          <>
+            <Pressable
+              data-dialog-focus=""
+              kind="plain"
+              label="Close"
+              onClick={props.onClose}
+              size="medium"
+            />
+            {image === undefined || props.previous === undefined ? null : (
+              <PressLink
                 data-previous=""
-                className={pageStyles.sectionLink}
-                to="/images"
-                search={{ ...props.search, image: props.previous }}
-              >
-                Previous image
-              </Link>
-            )}
-            {props.next === undefined ? null : (
-              <Link
+                kind="plain"
+                label="Previous image"
                 replace
-                data-next=""
-                className={pageStyles.sectionLink}
+                search={{ ...search, image: props.previous }}
+                size="medium"
                 to="/images"
-                search={{ ...props.search, image: props.next }}
-              >
-                Next image
-              </Link>
+              />
             )}
-          </nav>
+            {image === undefined || props.next === undefined ? null : (
+              <PressLink
+                data-next=""
+                kind="plain"
+                label="Next image"
+                replace
+                search={{ ...search, image: props.next }}
+                size="medium"
+                to="/images"
+              />
+            )}
+          </>
+        }
+        heading={image === undefined ? pickHeading(isForgotten) : nameImage(image)}
+        onDismiss={props.onClose}
+        returnFocusTo={props.returnFocusTo}
+        size="wide"
+      >
+        {read.isPending ? <Loading>Loading the image…</Loading> : null}
+        {read.isError ? (
+          <ReadFailure
+            isRetrying={read.isFetching}
+            onRetry={isGone ? undefined : retry}
+            reason={describeRequestError(read.error)}
+          >
+            The image did not load.
+          </ReadFailure>
         ) : null}
-        {read.isPending ? (
-          <p className={pageStyles.muted} role="status">
-            Loading the image…
+        {isForgotten && found.fromImageID !== null ? (
+          <p>
+            Edited from <EditSource imageID={found.fromImageID} search={search} />
           </p>
         ) : null}
-        {read.isError ? (
-          <div className={pageStyles.stack}>
-            <p role="alert">The image did not load. {describeRequestError(read.error)}</p>
-            {readRefusalKind(read.error) === 'no-image' ? null : (
-              <div>
-                <Pressable
-                  kind="plain"
-                  size="medium"
-                  disabled={read.isFetching}
-                  onClick={() => {
-                    void read.refetch();
-                  }}
-                  label="Retry image"
-                />
-              </div>
-            )}
-          </div>
+        {image !== undefined && image.imageID !== props.imageID ? (
+          <Navigate replace search={{ ...search, image: image.imageID }} to="/images" />
         ) : null}
-        {found?.kind === 'forgotten' ? (
-          <>
-            <h2 className={pageStyles.subheading}>Forgotten</h2>
-            <EditSource imageID={found.fromImageID} search={props.search} />
-          </>
+        {image !== undefined && image.imageID === props.imageID ? (
+          <ImageDetails image={image} search={search} />
         ) : null}
-        {found?.kind === 'kept' && found.image.imageID !== props.imageID ? (
-          <Navigate replace search={{ ...props.search, image: found.image.imageID }} to="/images" />
-        ) : null}
-        {found?.kind === 'kept' && found.image.imageID === props.imageID ? (
-          <ImageDetails image={found.image} key={found.image.imageID} search={props.search} />
-        ) : null}
-      </div>
-    </dialog>
+      </Dialog>
+    </div>
   );
+}
+
+function pickHeading(isForgotten: boolean): string {
+  return isForgotten ? 'Forgotten' : 'Image';
 }

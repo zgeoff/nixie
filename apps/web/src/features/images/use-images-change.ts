@@ -26,12 +26,15 @@ export function useImagesChange(shown: unknown) {
 
   return {
     press,
+    read,
     run: change.mutate,
 
     // Until a read that is under way, tries again or waits has worked, the page can show an old
     // setting, and a save would bring it back.
     isPending: changing > 0 || read.isError || read.fetchStatus !== 'idle',
-    isDone: change.isSuccess,
+
+    // whether nixie or the passkey sheet has the press, so nothing may close its dialog
+    isBusy: change.isPending && press.openSheet === null,
     error: change.isError ? change.error : null,
   };
 }

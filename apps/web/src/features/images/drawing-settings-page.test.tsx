@@ -29,9 +29,7 @@ test('it explains why drawing is unavailable when there are no providers', async
 
   const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
 
-  const notice = await rendered.findByText(
-    'You need a drawing provider in this installation of nixie.',
-  );
+  const notice = await rendered.findByText('This installation of nixie has no drawing provider.');
 
   expect(notice).toBeVisible();
   expect(rendered.queryByRole('button', { name: 'Add model' })).toBeNull();
@@ -55,12 +53,12 @@ test('it tells you how to use a disconnected default when another provider is co
 
   const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
 
-  const form = await rendered.findByRole('form', { name: 'Profile ink' });
+  const row = await rendered.findByRole('listitem', { name: 'ink' });
 
-  const profile = within(form);
+  const profile = within(row);
 
   expect(
-    profile.getByText('Connect Pine to use your default, or star another model.'),
+    profile.getByText('Connect Pine to use your default, or make another model the default.'),
   ).toBeVisible();
 });
 
@@ -76,14 +74,16 @@ test('it shows the unavailable provider until you choose a replacement', async (
 
   const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
 
-  const form = await rendered.findByRole('form', { name: 'Profile ink' });
+  const row = await rendered.findByRole('listitem', { name: 'ink' });
 
-  const profile = within(form);
+  const profile = within(row);
 
-  await user.click(profile.getByText('Edit settings'));
+  await user.click(profile.getByRole('button', { name: 'Edit ink' }));
 
-  expect(profile.getByLabelText('Provider')).toHaveDisplayValue('pine (unavailable)');
-  expect(profile.getByRole('button', { name: 'Save' })).toBeDisabled();
+  const dialog = within(rendered.getByRole('dialog', { name: 'Edit ink' }));
+
+  expect(dialog.getByLabelText('Provider')).toHaveDisplayValue('pine (unavailable)');
+  expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
 });
 
 test('it keeps the catalogue readable at the profile limit and disables both ways to add', async () => {
@@ -125,10 +125,10 @@ test('it keeps the catalogue readable at the profile limit and disables both way
   await user.click(add);
 
   expect(rendered.getByRole('button', { name: 'Add' })).toBeDisabled();
-  expect(rendered.getByRole('button', { name: 'Add a model manually' })).toBeDisabled();
+  expect(rendered.getByRole('button', { name: 'Add by hand' })).toBeDisabled();
 
   expect(
-    rendered.getByText('Remove a model before adding another. You can keep up to 20.'),
+    rendered.getByText('You have 20 models, which is the most. Remove one to add another.'),
   ).toBeVisible();
 });
 
@@ -149,11 +149,11 @@ test('it makes the first manually added model the default when the list is empty
   const add = await rendered.findByRole('button', { name: 'Add model' });
 
   await user.click(add);
-  await user.click(rendered.getByRole('button', { name: 'Add a model manually' }));
+  await user.click(rendered.getByRole('button', { name: 'Add by hand' }));
 
-  const form = within(rendered.getByRole('form', { name: 'Profile' }));
+  const form = within(rendered.getByRole('form', { name: 'Add a model by hand' }));
 
-  await user.type(form.getByLabelText('Profile name'), 'etch');
+  await user.type(form.getByLabelText('Name'), 'etch');
   await user.type(form.getByLabelText('Model'), 'fine-point');
   await user.keyboard('{Enter}');
 
@@ -202,7 +202,7 @@ test('it shows the prices by size after clearing the catalogue filters for an ad
 
   await user.click(add);
   await user.selectOptions(rendered.getByLabelText('Filter by capability'), 'Edit');
-  await user.click(rendered.getByRole('button', { name: 'Clear search and filters' }));
+  await user.click(rendered.getByRole('button', { name: 'Clear filters' }));
 
   const catalogue = within(rendered.getByRole('list', { name: 'Model catalogue' }));
 
@@ -230,18 +230,24 @@ test('it lets you repair only the one profile with a missing provider', async ()
 
   const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
 
-  const form = await rendered.findByRole('form', { name: 'Profile ink' });
+  const row = await rendered.findByRole('listitem', { name: 'ink' });
 
-  const profile = within(form);
-  const other = within(rendered.getByRole('form', { name: 'Profile wash' }));
+  const profile = within(row);
+  const other = within(rendered.getByRole('listitem', { name: 'wash' }));
 
-  await user.click(profile.getByText('Edit settings'));
-  await user.selectOptions(profile.getByLabelText('Provider'), 'Oak');
+  expect(other.getByRole('button', { name: 'Edit wash' })).toBeDisabled();
 
-  expect(profile.getByRole('button', { name: 'Remove' })).toBeEnabled();
-  expect(other.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await user.click(profile.getByRole('button', { name: 'Actions for ink' }));
 
-  await user.click(profile.getByRole('button', { name: 'Save' }));
+  expect(profile.getByRole('menuitem', { name: 'Remove' })).toBeEnabled();
+
+  await user.keyboard('{Escape}');
+  await user.click(profile.getByRole('button', { name: 'Edit ink' }));
+
+  const dialog = within(rendered.getByRole('dialog', { name: 'Edit ink' }));
+
+  await user.selectOptions(dialog.getByLabelText('Provider'), 'Oak');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
     expect(
@@ -275,22 +281,138 @@ test('it explains how to restore several missing providers and blocks changes to
 
   const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
 
-  const form = await rendered.findByRole('form', { name: 'Profile ink' });
+  const row = await rendered.findByRole('listitem', { name: 'ink' });
 
-  const profile = within(form);
-  const other = within(rendered.getByRole('form', { name: 'Profile chalk' }));
+  const profile = within(row);
+  const other = within(rendered.getByRole('listitem', { name: 'chalk' }));
 
-  await user.click(profile.getByText('Edit settings'));
+  await user.click(profile.getByRole('button', { name: 'Actions for ink' }));
 
   expect(
     rendered.getByText(
-      'Restore pine and birch in this installation of nixie before changing models.',
+      'Restore pine and birch in this installation of nixie before you change models.',
     ),
   ).toBeVisible();
 
-  expect(profile.getByRole('button', { name: 'Remove' })).toBeDisabled();
-  expect(profile.getByLabelText('Provider')).toBeDisabled();
-  expect(other.getByRole('button', { name: 'Make it the default' })).toBeDisabled();
-  expect(rendered.queryByText(/star another model/iu)).toBeNull();
+  expect(profile.getByRole('menuitem', { name: 'Remove' })).toBeDisabled();
+  expect(profile.getByRole('button', { name: 'Edit ink' })).toBeDisabled();
+
+  await user.keyboard('{Escape}');
+  await user.click(other.getByRole('button', { name: 'Actions for chalk' }));
+
+  expect(other.getByRole('menuitem', { name: 'Make it the default' })).toBeDisabled();
+  expect(rendered.queryByText(/make another model the default/iu)).toBeNull();
   expect(rendered.getByRole('button', { name: 'Add model' })).toBeDisabled();
+});
+
+test('it shows one pictures use for each account that a model draws with, and marks a model with none', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read-settings', {
+    defaultProfile: 'ink',
+    profiles: {
+      ink: { provider: 'oak', model: 'line', connectionID: 'account-oak' },
+      wash: { provider: 'oak', model: 'wash', connectionID: 'account-oak' },
+      chalk: { provider: 'elm', model: 'chalk', connectionID: 'account-elm' },
+      plain: { provider: 'elm', model: 'plain' },
+    },
+    providers: [
+      { id: 'oak', name: 'Oak', isConnected: true },
+      { id: 'elm', name: 'Elm', isConnected: true },
+    ],
+  });
+
+  const rendered = render(<RouterProvider router={ctx.router} />, {
+    nixie: ctx.nixie,
+    modules: [
+      {
+        name: 'models',
+        AccountControls: (props) => <p>{`${props.purpose} ${JSON.stringify(props.account)}`}</p>,
+      },
+    ],
+  });
+
+  const uses = await rendered.findAllByText(/^pictures/u);
+
+  const waiting = rendered
+    .getAllByRole('listitem')
+    .filter((row) => within(row).queryByText('Needs an account') !== null)
+    .map((row) => row.getAttribute('aria-label'));
+
+  expect(waiting).toStrictEqual(['plain']);
+
+  expect(uses.map((use) => use.textContent)).toStrictEqual([
+    'pictures {"connectionID":"account-oak"}',
+    'pictures {"connectionID":"account-elm"}',
+  ]);
+});
+
+test('it removes a model once you confirm, and takes the focus to Add model', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const settings = {
+    defaultProfile: 'wash',
+    profiles: {
+      ink: { provider: 'oak', model: 'line' },
+      wash: { provider: 'oak', model: 'wash' },
+    },
+    providers: [{ id: 'oak', name: 'Oak', isConnected: true }],
+  };
+
+  ctx.updateValue('images.read-settings', settings);
+  ctx.updateValue('images.change-settings', null);
+
+  const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
+
+  const actions = await rendered.findByRole('button', { name: 'Actions for ink' });
+
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: 'Remove' }));
+
+  ctx.updateValue('images.read-settings', {
+    ...settings,
+    profiles: { wash: settings.profiles.wash },
+  });
+
+  const question = within(rendered.getByRole('dialog', { name: 'Remove ink?' }));
+
+  await user.click(question.getByRole('button', { name: 'Remove' }));
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Add model' })).toHaveFocus();
+  });
+
+  expect(
+    ctx.calls.find((call) => call.operation === 'images.change-settings')?.input,
+  ).toStrictEqual({ profiles: { wash: { provider: 'oak', model: 'wash' } } });
+});
+
+test('it makes a model the default without sending the profiles', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.read-settings', {
+    defaultProfile: 'wash',
+    profiles: {
+      ink: { provider: 'oak', model: 'line' },
+      wash: { provider: 'oak', model: 'wash' },
+    },
+    providers: [{ id: 'oak', name: 'Oak', isConnected: true }],
+  });
+
+  ctx.updateValue('images.change-settings', null);
+
+  const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
+
+  const actions = await rendered.findByRole('button', { name: 'Actions for ink' });
+
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: 'Make it the default' }));
+
+  await waitFor(() => {
+    expect(
+      ctx.calls.find((call) => call.operation === 'images.change-settings')?.input,
+    ).toStrictEqual({ defaultProfile: 'ink' });
+  });
 });
