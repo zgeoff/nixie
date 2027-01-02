@@ -10,7 +10,7 @@ import {
   TickRow,
 } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Fragment, createElement, useEffect, useRef, useState } from 'react';
+import { Fragment, createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { PasskeyAnswer, TypedPasskey } from './create-passkey-desk.ts';
@@ -87,7 +87,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
   }, [approval.isPending]);
 
   // the button that did the next step is gone by then
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isNextDone) {
       closeButton.current?.focus();
     }

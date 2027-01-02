@@ -151,7 +151,7 @@ test('it lets a passkey added with a host code open your locked secrets, in the 
     },
   ]);
 
-  const done = rendered.getByRole('button', { name: 'Done' });
+  const done = await rendered.findByRole('button', { name: 'Done' });
 
   expect(done).toHaveFocus();
   expect(rendered.queryByRole('button', { name: 'Later' })).toBeNull();
