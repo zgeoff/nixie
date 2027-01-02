@@ -13,6 +13,9 @@ export interface MandateNews {
   readonly mandateID: SubjectID<'rules.mandate'>;
 
   readonly event: 'started' | 'ended' | 'expired';
+
+  // the action that proposed it
+  readonly actionID: string;
   readonly title: string | null;
   readonly expiresAtMs: number;
 }
@@ -21,7 +24,7 @@ export interface MandatesDeps {
   // The versions of the rules in force, by ID.
   readonly readInForce: (tx: ReadTx<RulesScope>) => Promise<ReadonlyMap<string, number>>;
 
-  // Tells the assistant in the same commit; it does nothing when nobody hears the news.
+  // Tells the proposing thread in the same commit; it does nothing when nobody hears the news.
   readonly tellNews: WiredPort<[news: MandateNews], void>;
 }
 
@@ -62,6 +65,7 @@ export function createMandates(deps: MandatesDeps): Mandates {
     await deps.tellNews(tx.wired, {
       mandateID: toTagged<SubjectID<'rules.mandate'>>(row.mandate_id),
       event: ended === 'early' ? 'ended' : 'expired',
+      actionID: row.action_id,
       title: await readTitle(tx, row.action_id),
       expiresAtMs: row.expires_at_ms,
     });
@@ -84,6 +88,7 @@ export function createMandates(deps: MandatesDeps): Mandates {
       await deps.tellNews(tx.wired, {
         mandateID: mandate.id,
         event: 'started',
+        actionID: opened.actionID,
         title: opened.title,
         expiresAtMs: opened.expiresAtMs,
       });

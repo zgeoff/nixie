@@ -75,6 +75,9 @@ test.skipIf(process.env['NIXIE_COMPUTER_IMAGE'] === undefined)(
     const ctx = await setupTest();
     const page = await ctx.openPage();
 
+    // The first open has used nothing yet, so the ask is what names the thread that hears.
+    await ctx.assistant.act('computer.hand-over', { reason: 'A code' });
+
     const opening = ctx.assistant.act('computer.browser-open', {
       url: 'http://tide-shop.example/',
     });

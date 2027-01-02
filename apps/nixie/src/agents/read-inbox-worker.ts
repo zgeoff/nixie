@@ -7,7 +7,7 @@ import type { ThreadWorker } from '@heynixie/threads';
 import type { buildNixieAgents } from './build-nixie-agents.ts';
 
 interface InboxAgents {
-  readonly registry: ReturnType<typeof buildNixieAgents>;
+  readonly registry: Pick<ReturnType<typeof buildNixieAgents>, 'readByActor' | 'resolveWorker'>;
   readonly originalActorID: string;
   readonly readParticipation?: (
     wired: WiredRead,

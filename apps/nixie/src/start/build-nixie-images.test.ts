@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import type { JsonObject } from '@heynixie/kernel';
@@ -175,7 +176,12 @@ async function setupTest() {
 
       const widgetID = z.array(z.object({ widgetID: z.string() })).parse(listed)[0]?.widgetID;
 
-      await act('screens.publish-widget', { widgetID, revision: 1 });
+      // The assistant publishes, so a tap on the page that you place goes back to the conversation.
+      await nixie.host
+        .capability(nixie.actors.assistant, ['screens.publish-widget'], {
+          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+        })
+        .actByName('screens.publish-widget', { widgetID, revision: 1 });
 
       const added = await act('screens.add-instance', { widgetID, name: 'Pond', inputs: {} });
 

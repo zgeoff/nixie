@@ -53,6 +53,12 @@ separately.
 A [wall screen](../../guides/wall-screen.md) has its own session. Anyone nearby can tap it, so a tap
 carries information from the display and supplies no proof that the user approved anything.
 
+A tap goes to the
+[thread that placed the page](../assistant/threads.md#news-goes-back-to-its-thread). When the user
+placed the page, such as by restoring a layout, the tap goes to the thread that published the
+widget, so the page's buttons keep working. When the thread that placed the page has ended, nobody
+hears the tap.
+
 A widget is a small page the assistant makes for the screen, such as a bus timetable. The assistant
 keeps its files together as a project. Edits build on the newest
 [revision](../platform/settings-and-versions.md), but the screen keeps showing the published one.

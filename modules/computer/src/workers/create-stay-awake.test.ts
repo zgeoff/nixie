@@ -419,6 +419,9 @@ test('it ends a take-over that nobody used for 30 minutes', async () => {
 
 test('it ends a take-over a minute after its page closed', async () => {
   const ctx = await setupTest();
+
+  await ctx.open();
+
   const page = await ctx.openPage();
 
   await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
@@ -470,6 +473,9 @@ test('it leaves the take-over with the page that took over after the first close
 
 test('it ends a take-over that a restart of nixie cut off', async () => {
   const ctx = await setupTest();
+
+  await ctx.open();
+
   const page = await ctx.openPage();
 
   await ctx.user.act('computer.take-over', { connectionID: page.connectionID });

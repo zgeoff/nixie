@@ -81,8 +81,9 @@ Repeated approvals can prompt a separate suggestion. A rejection among the simil
 same period suppresses that suggestion. Repetition alone never grants permission.
 
 A [mandate](../../guides/examples/rules.md#give-freedom-for-a-while) groups permissions for a
-limited time. Approval writes the rules, so later actions face the same checks as any other action.
-Expiry takes effect when the rules are read, even if nobody has cleaned up the expired items. Ending
-a mandate early retires the unchanged rules together. A rule the user has since edited has a
-different [version](../platform/settings-and-versions.md), so ending the mandate leaves that edit
-alone.
+limited time. The [thread that proposed it](../assistant/threads.md#news-goes-back-to-its-thread)
+hears when it starts and ends. Approval writes the rules, so later actions face the same checks as
+any other action. Expiry takes effect when the rules are read, even if nobody has cleaned up the
+expired items. Ending a mandate early retires the unchanged rules together. A rule the user has
+since edited has a different [version](../platform/settings-and-versions.md), so ending the mandate
+leaves that edit alone.

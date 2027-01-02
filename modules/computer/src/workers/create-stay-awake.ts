@@ -190,7 +190,7 @@ async function endLapsedAsk(plan: StayAwakePlan, context: WorkerContext): Promis
 
     const minutes = Math.round((lapsesAtMs - (now.asked_at_ms ?? lapsesAtMs)) / 60_000);
 
-    await tellThread(plan, now.ask_thread, (threadID) =>
+    await tellThread(now.ask_thread, (threadID) =>
       plan.deliver(tx.wired, threadID, 'askLapsed', {
         key: `ask-lapsed/${ended.eventID}`,
         value: { minutes },

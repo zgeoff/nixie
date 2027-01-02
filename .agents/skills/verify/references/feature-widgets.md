@@ -12,7 +12,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   own inputs.
 - change: new inputs reach an open page at once, with no reload.
 - tap: a page sends an event. An event sent with `wake: true` starts a turn, and any other waits for
-  the next turn.
+  the next turn. The event reaches the thread that placed the page or, when the user placed the
+  page, the thread that published the widget. With neither, no thread hears it.
 - saved-layout: the assistant saves a layout under a name, and puts it back later.
 - widget-row: on `/screens`, each widget opens to its instances, their inputs, where they show, and
   its files as text.

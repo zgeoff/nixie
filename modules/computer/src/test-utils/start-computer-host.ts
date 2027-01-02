@@ -7,7 +7,7 @@ import type { ExecStream, Guest } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import { threads } from '@heynixie/threads';
-import { buildBench } from '@heynixie/threads/test-utils';
+import { buildBench, openActionThreads } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createComputer } from '../create-computer.ts';
@@ -46,6 +46,7 @@ const REACH = [
 
 const saidSchema = z.object({ type: z.string(), value: z.unknown() });
 const wakesSchema = z.object({ wakes: z.boolean() });
+const toldSchema = z.object({ threadID: z.string(), type: z.string() });
 
 export interface ComputerHostOptions {
   readonly policy?: Policy;
@@ -71,6 +72,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
   onTestFinished(cleanup.disposeAsync.bind(cleanup));
 
   const outside = createOutsideStorage();
+  const actions = openActionThreads();
 
   // The running host's clock, which starts after the parts that read it.
   const running: { clock: Clock | null } = { clock: null };
@@ -108,7 +110,8 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
         now: () => readClock().now(),
         sleep: (durationMs, signal) => readClock().sleep(durationMs, signal),
       },
-      threadID: 'conversation',
+      readActionThread: actions.readActionThread,
+      readNewsInbox: (_wired, threadID) => Promise.resolve(threadID),
       ownerName: 'marlow',
       scanText: () => null,
       pageChecks: {
@@ -212,15 +215,17 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     services: parts.services,
     features: parts.features,
     actors: [USER, ASSISTANT],
+    ports: actions.ports,
     workers: options.workers ?? 'manual',
     ...(options.policy === undefined ? {} : { policy: options.policy }),
   });
 
   running.clock = testHost.clock;
 
-  await testHost.host.writePorts((wired) =>
-    parts.bench.work.open(wired, { id: 'conversation', cause: [] }),
-  );
+  await testHost.host.writePorts(async (wired) => {
+    await parts.bench.work.open(wired, { id: 'conversation', cause: [] });
+    await parts.bench.work.open(wired, { id: 'allotment', cause: [] });
+  });
 
   const buildRunning = (host: typeof testHost, started: typeof parts) => {
     const user = host.host.capability(USER, [
@@ -243,6 +248,11 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
         cause: [{ type: 'threads.thread', id: 'conversation' }],
       }),
 
+      // The assistant in a second thread.
+      allotment: host.host.capability(ASSISTANT, REACH, {
+        cause: [{ type: 'threads.thread', id: 'allotment' }],
+      }),
+
       // The assistant in other work.
       elsewhere: host.host.capability(ASSISTANT, REACH, { cause: [] }),
 
@@ -263,7 +273,22 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
         });
       },
 
-      // What the conversation heard of the desktop, oldest first.
+      // Ends a thread, as the feature that opened it does when its work is done.
+      finishThread: (threadID: 'allotment' | 'conversation') =>
+        host.host.writePorts((wired) => started.bench.work.finish(wired, threadID)),
+
+      // The types of the messages that one thread got, oldest first.
+      readTold: async (threadID: 'allotment' | 'conversation'): Promise<readonly string[]> => {
+        const log = await host.readOpenedLog();
+
+        return log
+          .filter((event) => event.envelope.kind === 'threads.delivered')
+          .map((event) => toldSchema.parse(event.envelope.clear))
+          .filter((told) => told.threadID === threadID)
+          .map((told) => told.type);
+      },
+
+      // What the threads heard of the desktop, oldest first.
       readHeard: async () => {
         const log = await host.readOpenedLog();
 

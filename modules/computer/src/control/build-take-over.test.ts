@@ -479,6 +479,9 @@ test('it answers the page that holds the desktop already with when it took over'
 
 test('it takes over once when a page asks twice at the same moment', async () => {
   const ctx = await setupTest();
+
+  await ctx.open();
+
   const page = await ctx.openPage();
 
   const guest = Promise.withResolvers<null>();
@@ -498,7 +501,7 @@ test('it takes over once when a page asks twice at the same moment', async () =>
   const heard = await ctx.readHeard();
 
   expect(taken.map((result) => result.kind)).toStrictEqual(['done', 'done']);
-  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['take-over']);
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'take-over']);
   expect(heard.map((told) => told.type)).toStrictEqual(['computer.takenOver']);
 });
 
