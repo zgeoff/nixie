@@ -47,7 +47,7 @@ If the model you want is missing, [add a named model](models.md#choose-what-runs
 **Models**. Choose a model when you start a thread. In a thread with one agent, open **Options**,
 then **Change model**. With several agents, open the control by name, such as **Change model for
 Fern**. Pick a model and press **Use this model**. Read how nixie handles a
-[model change during a turn](../architecture/assistant/models.md#what-an-empty-choice-means).
+[model change during a turn](../architecture/assistant/models.md#work-in-progress).
 
 ## Set a heartbeat
 

@@ -110,7 +110,11 @@ export const verifyFeatures = [
     summary: 'Read why an action ran, forget it, and see what a long turn is doing',
     area: 'Work',
   },
-  { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
+  {
+    name: 'models',
+    summary: 'Connect a model account, allow each use and choose models',
+    area: 'Work',
+  },
   { name: 'servers', summary: 'Connect an outside tool server, and use its tools', area: 'Work' },
   { name: 'spending', summary: 'Read what paid tools and models cost', area: 'Work' },
   {

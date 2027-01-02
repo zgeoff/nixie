@@ -9,13 +9,13 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- setup: `/call-settings` takes the key of the speech service, then the price of a minute, the voice
-  and the other settings. No call starts before the key is saved. With no price, a call starts and
-  its cost is unknown. Another model clears the price.
+- In Call settings the user chooses an account and a voice. Only an account allowed live speech can
+  start calls. The cost stays unknown until the user sets a rate, which changing accounts or models
+  clears.
 - call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
   "Mute", "Hang up" and "Show the words". With several agents in the thread, "Call" asks who. With
-  no speech key, or while a call runs for another thread, it starts nothing and opens a note that
-  says why, with a link.
+  no permission for live speech, or while a call runs for another thread, it starts nothing and
+  opens a note with the reason and a link.
 - bar: every page but the call's thread shows the call's state, "Mute", "Hang up" and "Back to the
   call".
 - ring: an agent rings, a notification comes, and its link opens the ringing agent's thread with
@@ -24,7 +24,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   forgotten line shows "— forgotten" in its place.
 - quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
-  is in progress, or the speech key is missing.
+  is in progress, or live speech is unavailable.
 - opening: nixie sends the recent chat of the call's thread to the speech model as background. For
   an agent with shared memory, the instructions end with the memory index, unless there is no active
   memory or the index is turned off.
@@ -40,8 +40,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   first, because it ends the call.
 - cost: `/spending` shows what the minutes of calls cost. A minute with no price set shows as an
   unknown price.
-- report: one message in the call's thread says how the call ended, with a summary when somebody
-  spoke. Only the agent on the call wakes for it.
+- After a call the agent gets a report. For a summary, the conversation account needs permission to
+  receive call transcripts. Without it, the user can read why on the transcript page.
 - sound: what the user hears. Can't be driven: the test browser's microphone is silent, and nothing
   listens to its speaker.
 
@@ -53,15 +53,24 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How to drive it
 
-Save the key that the stand-in for the speech service takes. The dialog "Add a passkey" opens, and
-the key is saved once a passkey is added. Then save the price, or leave it out to see a call of
-unknown cost:
+On `local`, open `/call-settings`, expand "Connect an account" and press "Connect" beside xAI by
+ref. Follow the [account setup](feature-models.md#connect-an-account) with the speech stand-in's
+key. Pick the live speech model by ref before saving.
 
 ```wringer
-bun verify browser goto /call-settings
+bun verify browser type --label 'Account name' --value 'Hillside'
 bun verify browser type --label Key --value a-stand-in-speech-key
-bun verify browser click --role button --name 'Save the key'
-bun verify browser click --role button --name 'Add a passkey'
+bun verify browser check --role checkbox --name 'Allow live speech'
+bun verify browser snapshot
+```
+
+Press "Save the key". Check the selection under "Settings". To check the assistant's approval
+instead, leave live speech off. Ask for it with `calls_allow` and the account's `connectionID`.
+Check the [card](feature-approvals.md) for the destination and what the call sends.
+
+Leave the rate blank for an unknown charge, then compare it with a zero or positive rate.
+
+```wringer
 bun verify browser type --label 'Dollars a minute' --value 0.08
 bun verify browser click --role button --name Save
 ```
@@ -80,8 +89,7 @@ bun verify action speak --text 'Note the garlic.' --tool '{"name":"notebook_writ
 ```
 
 To search on a call, save the search key before you start it, as the [web map](feature-web.md) says.
-Save the speech key before that one, because the first key asks for a passkey. Then speak once for
-the search, and once more to open its first hit:
+Speak once for the search and once more to open its first hit.
 
 ```wringer
 bun verify action speak --text 'Look for the spring tides.' --tool '{"name":"web_search","input":{"query":"spring tides"}}' --reply 'I found two.'
@@ -136,9 +144,18 @@ call ended and how many minutes it was charged for, then press "Retire" on the r
 bun verify db query "select state, ended_by, minutes from calls_calls order by opened_seq desc limit 1"
 ```
 
-Before you press "Hang up", use `action script-reply --text` to queue a reply for the report. If
-somebody spoke, queue a reply for the summary before that one, because nixie asks for the summary
-first.
+Before pressing "Hang up" or "Stop live speech", queue a reply for the report with
+`action script-reply --text`. If somebody spoke and the conversation model can summarise the call,
+queue the summary first. "Test model" can summarise calls.
+
+To check the missing permission, use the
+[OpenRouter stand-in](feature-models.md#checks-that-need-local) for conversation only. Speak on the
+call. Queue only the report reply and stop live speech on the account that carries the call. Open
+"Transcript" from the report. Check the reason beside the words and the events for this call.
+
+```wringer
+bun verify db query "select state, ended_by, minutes, summary_reason from calls_calls order by opened_seq desc limit 3"
+```
 
 To be rung, turn notices on as the [notifications map](feature-notifications.md) says. Queue the
 ring, and send a message in the conversation. Read the ID of the newest call, and open

@@ -16,9 +16,9 @@ flowchart LR
 ```
 
 During a [turn](agent.md), the assistant can use several replies to decide what to do next. For a
-single question, nixie chooses a [model](models.md) according to the job. The activity line uses the
-small model. A summary of a [voice call](../connections/calls.md) uses the conversation model. The
-user's [rules](../policy/rules.md) still govern where the question can go.
+single question, nixie checks the [permission for that job](models.md#who-chooses-the-use). The
+activity line uses the small model. A summary of a [voice call](../connections/calls.md) uses the
+conversation model. Without the corresponding permission, nixie sends no question.
 
 ## What survives a summary
 

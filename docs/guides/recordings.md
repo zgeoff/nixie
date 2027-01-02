@@ -6,18 +6,25 @@ key.
 
 ## Connect Gemini
 
-nixie sends a recording to Gemini only when the assistant asks about it. Google charges for each
-question.
+When the assistant asks a question, Google receives the whole recording, even for a question about a
+few seconds. For large recordings, nixie uploads a temporary file and asks Google to delete it
+afterwards.
 
-1. Open the [API keys page](https://aistudio.google.com/apikey) of Google AI Studio, and make a key.
-2. Set up billing for the key's Google Cloud project. Without billing, Google may use your
-   recordings to improve its products, and people at Google may listen to them. See
+1. On **Recordings**, look for a Google Gemini account under **Accounts**. You can use the account
+   you use for [drawing](connect-services.md#drawing).
+2. If you need a key, make one on the [API keys page](https://aistudio.google.com/apikey) of Google
+   AI Studio. Set up billing for the key's Google Cloud project. Without billing, Google may use
+   your recordings to improve its products, and people at Google may listen to them. See
    [Google's terms](https://aistudio.google.com/docs/terms) for how your country changes this.
-3. On nixie's "Recordings" page, paste the key in "Key" and press the "Save" beside it. Expect:
-   "nixie has the key." nixie tries the key with the first question, so a wrong key shows only then.
-4. Keep the default model and prices. For the estimate on "Spending", nixie rounds the full
-   recording length up to whole seconds, multiplies by the price per second and adds the price per
-   question.
+3. If the account is missing, open **Connect an account**. Press **Connect** beside **Google
+   Gemini**. Name the account, paste the key and press **Save the key**.
+4. Press **Allow recordings** on the account you want. Under **Model and prices**, select that
+   account and press **Save**. Choosing an account alone gives it no access.
+5. Check the model and prices. Changing the model or account clears prices you entered. To estimate
+   spending, nixie rounds the full length up to whole seconds, multiplies by the price per second
+   and adds the price per question.
+
+To stop sending audio, press **Stop recordings**. Other permitted uses keep working.
 
 The default prices assume 32 input tokens per second of audio and 3,000 per prompt. nixie requests
 at most 500 output tokens per answer.

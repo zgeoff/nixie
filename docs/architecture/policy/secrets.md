@@ -16,10 +16,10 @@ flowchart TD
     Place --> Fill[Checked page and controls]
 ```
 
-Each secret has limits on where and how nixie can use it. Together these limits form a binding. A
-sealed value needs a separate key to open its lock. The [rules](rules.md) decide whether an action
-can proceed and the [network](outside-access.md) limits where it can connect. Neither decision opens
-a sealed value.
+Each binding limits where and how nixie can use a secret. One secret can have a binding for each
+[permitted use](../assistant/models.md) of an account. A sealed value needs a separate key to open
+its lock. The [rules](rules.md) decide whether an action can proceed and the
+[network](outside-access.md) limits where it can connect. Neither decision opens a sealed value.
 
 ## The request that carries the value
 
@@ -28,11 +28,21 @@ allow only a request to submit a form at a particular address. The service uses 
 check the request and to place the value. The caller can't change the recipient after the check or
 use a password meant for typing as an API credential.
 
+The service selects one binding for the request. For example, the same OpenAI key can replace a
+stand-in for a [sandboxed text request](../assistant/agent.md#where-the-providers-reply-goes) or go
+in a header for a drawing. Permission to draw never gives the caller the text binding. When an
+upgrade moves a credential to model accounts, the former feature loses access to its reference. The
+encrypted value stays in place.
+
 A release can change the paths and methods that an API key is used for when the hosts and the way
 nixie sends the key stay the same. This covers only keys whose sites the release alone decides, such
 as an image provider's. A release never changes a site that the user entered. The binding saved with
 the key [doesn't change](../../decisions/0086-a-release-updates-where-a-key-goes.md), so a release
-can't use the key at another host until the user connects it again.
+can't use the key at another host without the user's approval.
+
+After a user stops questions about recordings, nixie can still ask the provider to delete a
+temporary copy it already uploaded. That request needs the original credential and covers only that
+file. Picture access on the same account never allows a deletion.
 
 Over plain HTTP, nixie sends a credential only within the private network specified for the contact
 or to an address on this machine that the deployment allows.

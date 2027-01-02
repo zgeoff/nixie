@@ -24,7 +24,9 @@ over the call's own thread.
 ## What the speech model starts with
 
 When a speech session opens or reconnects, nixie sends the recent chat of the parent thread and the
-call so far as background, so the caller can pick up where they left off.
+call so far as background, so the caller can pick up where they left off. Each reconnect needs the
+original [account and permission](../assistant/models.md#work-in-progress). Changing the default
+affects the next call. Stopping live speech on the original account ends the call.
 
 For an agent with memory on, the instructions end with the [memory index](../assistant/memory.md),
 read afresh for each session.
@@ -47,10 +49,12 @@ has already heard.
 The server keeps no call audio. A [recording](../../guides/recordings.md) that the user sends as a
 file has a different lifetime. The assistant can ask about that file again.
 
-When a live call ends, the server asks a model to summarise the transcript. If the user forgets a
-line while the model is writing the summary, the summary can still include it. The
-[report is a separate record](../../decisions/0072-forget-is-narrow.md). If the model gives no
-summary, the report gives counts of actions instead.
+Only the conversation account can receive the transcript for a summary, and only with permission for
+call summaries. Without that permission, the server still posts a report with counts of actions. The
+user can read why the summary is missing beside the transcript.
+
+If the user forgets a line while the model is writing the summary, the summary can still include it.
+The [report is a separate record](../../decisions/0072-forget-is-narrow.md).
 
 An answer to a question can reach the call after the speech model stops listening. The server passes
 on news the call missed and checks for further arrivals before closing the call's own thread. It

@@ -18,7 +18,7 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 - [How the assistant takes a turn](architecture/assistant/agent.md)
 - [Which tools the model can use](architecture/assistant/tools.md)
 - [Questions outside a turn](architecture/assistant/asks-and-reads.md)
-- [Model choices and spending](architecture/assistant/models.md)
+- [Model accounts, choices and spending](architecture/assistant/models.md)
 - [Request copies](architecture/assistant/request-copies.md)
 - [Threads, triggers and timers](architecture/assistant/threads.md)
 - [Scripts](architecture/assistant/scripts.md)
@@ -67,15 +67,15 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
   your own schedule, upgrade and restore.
 - [Set up the sandbox host](guides/sandbox-host.md) to run the model's sandboxes. The assistant
   needs the host before it can answer.
-- [Connect a model](guides/models.md) with a plan or an API key. Check what runs on each.
+- [Connect a model account](guides/models.md), allow each use and choose which models to use.
 - [Work in threads](guides/threads.md). Open a thread, find it again and choose its agent or model.
 - [Connect outside services](guides/connect-services.md) for web search, drawing and challenges on
   web pages. Check what each feature needs.
 - [Save and lock a password](guides/vault.md) and recover access if you lose a passkey.
 - [Pay with a card](guides/wallet.md) and check whether the shop charged your card.
 - [Give the assistant a phone number](guides/texts.md) for texts through Twilio.
-- [Talk with the assistant on a call](guides/voice-calls.md). Set up the speech key, make a first
-  call and answer a ring.
+- [Talk with the assistant on a call](guides/voice-calls.md). Allow live speech, make a call and
+  answer a ring.
 - [Ask about a recording, and talk instead of typing](guides/recordings.md). Use a Gemini key for
   recordings and the microphone for voice typing.
 - [Get notices on your phone and computer](guides/notices.md). Set up each browser, follow the extra
@@ -150,6 +150,7 @@ to the architecture at the time of the decision. For current behaviour, use the
 - [An operation has one check, before the rules](decisions/0078-one-check-before-the-rules.md)
 - [The vault owns the passkey locks, and secrets knows only that a value is sealed](decisions/0080-the-vault-owns-the-passkey-locks.md)
 - [A release updates where a key goes](decisions/0086-a-release-updates-where-a-key-goes.md)
+- [Each use of a model account needs permission](decisions/0088-each-use-of-a-model-account-needs-permission.md)
 
 ### Clients and outside services
 
