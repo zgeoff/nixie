@@ -9,13 +9,11 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- In Call settings the user chooses an account and a voice. Only an account allowed live speech can
-  start calls. The cost stays unknown until the user sets a rate, which changing accounts or models
-  clears.
-- call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
-  "Mute", "Hang up" and "Show the words". With several agents in the thread, "Call" asks who. With
-  no permission for live speech, or while a call runs for another thread, it starts nothing and
-  opens a note with the reason and a link.
+- In Call settings, choose an account and a voice. Allow live speech on that account to start calls.
+  The cost stays unknown until you set a rate. Changing accounts or models clears the rate.
+- Press "Call", the phone button at the top of a thread. If several agents share the thread, choose
+  one. During the call, check the time, "Mute", "Hang up" and "Show the words". If live speech is
+  off or a call is in progress in another thread, expect a note with the reason and a link instead.
 - bar: every page but the call's thread shows the call's state, "Mute", "Hang up" and "Back to the
   call".
 - ring: an agent rings, a notification comes, and its link opens the ringing agent's thread with

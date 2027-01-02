@@ -20,14 +20,14 @@ If you have an xAI account in nixie, open **Call settings** and start at step 5.
 3. In Tinker, open **Call settings**, then **Connect an account**. Press **Connect** beside **xAI**.
 4. Name the account and paste the key. Tick **Allow live speech**, choose a **Live speech model**
    and press **Save the key**.
-5. Under **Settings**, check the account and choose a voice. If you had an account, allow live
-   speech on it and choose it here.
+5. If you skipped steps 1 to 4, allow live speech on your account. Under **Settings**, select the
+   account and choose a voice.
 6. In **Dollars a minute**, enter the rate for that model from
    [xAI's prices](https://docs.x.ai/developers/pricing). Press **Save**.
 
-Without a price, **Spending** shows an unknown charge for each minute. Changing the model or account
-clears the rate for the next call. To end an active call and prevent further calls on the account,
-press **Stop live speech**.
+Without a price, the "Spending" page shows the cost of a call as unknown. Changing the model or
+account clears the rate for the next call. To end an active call and prevent further calls on the
+account, press **Stop live speech**.
 
 To get written summaries, press **Allow call summaries** on the
 [conversation account](models.md#choose-what-runs-on-it). This lets nixie send it the transcript.

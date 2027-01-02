@@ -146,8 +146,8 @@ a fresh message to use the queued reply.
 
 - Only `local` stands in for OpenRouter and the ChatGPT plan. In scripted mode on `preview`, choose
   "Test model" and keep requests away from real providers.
-- The ChatGPT stand-in runs no model. After sign-in, end it before sending a message on that plan.
+- End the sign-in before sending a message on the ChatGPT plan because the stand-in runs no model.
 - Leaving setup during sign-in drops the remaining steps. Check the account before allowing
   anything. When a sign-in can't prove it's the same account, replacement leaves the old one alone.
-- The events of a choice hold it sealed. Read what nixie kept from the page after a reload.
+- Reload the page to check the saved choice because nixie seals the choice in the event log.
 - Read a long snapshot in its evidence file to find the button beside a particular account.

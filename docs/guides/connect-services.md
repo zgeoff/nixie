@@ -4,10 +4,9 @@ Some features of nixie need something from outside before they work, such as a k
 or a machine. Find the feature in the table, open its page in Tinker, and follow its guide. A
 feature that isn't here works as soon as the assistant does.
 
-You can ask the assistant to set up a connection. Check the destination and use before approving.
-For a [model account](models.md) that signs in with a pairing code, the assistant can tell you the
-short-lived code. The code can appear in the log. Paste keys in the form to keep them out of the
-conversation.
+You can also ask the assistant to set up a connection. Check the destination and use before
+approving. For a [model account](models.md) that signs in with a pairing code, the assistant can
+tell you the short-lived code. The code can appear in the log.
 
 ## Before you connect anything
 

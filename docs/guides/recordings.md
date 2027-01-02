@@ -6,9 +6,8 @@ key.
 
 ## Connect Gemini
 
-When the assistant asks a question, Google receives the whole recording, even for a question about a
-few seconds. For large recordings, nixie uploads a temporary file and asks Google to delete it
-afterwards.
+nixie sends a recording to Gemini only when the assistant asks about it. Google charges for each
+question.
 
 1. On **Recordings**, look for a Google Gemini account under **Accounts**. You can use the account
    you use for [drawing](connect-services.md#drawing).
@@ -20,11 +19,13 @@ afterwards.
    Gemini**. Name the account, paste the key and press **Save the key**.
 4. Press **Allow recordings** on the account you want. Under **Model and prices**, select that
    account and press **Save**. Choosing an account alone gives it no access.
-5. Check the model and prices. Changing the model or account clears prices you entered. To estimate
-   spending, nixie rounds the full length up to whole seconds, multiplies by the price per second
-   and adds the price per question.
+5. Check the model and prices. Changing the model or account clears prices you entered. For the
+   estimate on "Spending", nixie rounds the full recording length up to whole seconds, multiplies by
+   the price per second and adds the price per question.
 
-To stop sending audio, press **Stop recordings**. Other permitted uses keep working.
+To stop sending audio, press **Stop recordings**. Other permitted uses keep working. If nixie
+uploaded a temporary copy before you stopped recordings, it can still ask Google to delete that copy
+while the account stays connected.
 
 The default prices assume 32 input tokens per second of audio and 3,000 per prompt. nixie requests
 at most 500 output tokens per answer.

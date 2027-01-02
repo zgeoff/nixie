@@ -9,8 +9,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## Sub-features
 
 - On Health, check plan sign-ins under "Models". A provider that refused a key or ended a sign-in
-  appears under "Not ready". The warning leaves out the user's account name because it can appear on
-  a locked screen.
+  appears under "Not ready". Check that nixie omits the user's account name from the warning because
+  the warning can appear on a locked screen.
 - Under "Not ready", check which parts need attention. When all parts are ready, that heading
   disappears.
 - platform issues: a line on every page for each one, which opens the page that fixes it. It shows

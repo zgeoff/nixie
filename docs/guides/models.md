@@ -39,8 +39,8 @@ conversation on the account you choose.
 Track expiry dates yourself. When a transcript opens near the last day you entered for the
 conversation account, nixie asks the assistant to warn you. The assistant can miss the warning.
 
-A plan and an API key from the same company give you separate accounts. On **Spending**, compare the
-list prices of requests even when your plan covers them.
+You get separate accounts for a plan and an API key from the same company. On **Spending**, compare
+the list prices of requests even when your plan covers them.
 
 ## Change what an account can do
 
@@ -61,8 +61,9 @@ alone. nixie stops work using that permission. It can’t take back data the pro
 
 ## Choose what runs on it
 
-On **Models**, under **Default models**, choose a model and its account. Press **Use it**. A saved
-choice with **Permission off** waits for you to allow that use. Choosing a model grants no access.
+On **Models**, under **Default models**, choose a model and its account. Press **Use it**. If
+**Permission off** appears, nixie saves your choice but waits for you to allow that use on the
+account. Choosing a model grants no access.
 
 - Under **Conversation**, choose the default for agents and threads. Call summaries use this same
   choice when you allow them.

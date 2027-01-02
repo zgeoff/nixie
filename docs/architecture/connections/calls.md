@@ -50,8 +50,7 @@ The server keeps no call audio. A [recording](../../guides/recordings.md) that t
 file has a different lifetime. The assistant can ask about that file again.
 
 Only the conversation account can receive the transcript for a summary, and only with permission for
-call summaries. Without that permission, the server still posts a report with counts of actions. The
-user can read why the summary is missing beside the transcript.
+call summaries. If the model gives no summary, the report gives counts of actions instead.
 
 If the user forgets a line while the model is writing the summary, the summary can still include it.
 The [report is a separate record](../../decisions/0072-forget-is-narrow.md).
