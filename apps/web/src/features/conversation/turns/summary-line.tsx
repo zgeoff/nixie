@@ -13,7 +13,6 @@ const line = css({
   _before: { borderTopWidth: '1px', content: '""', flex: '1' },
   alignItems: 'center',
   color: 'textMuted',
-  cursor: 'pointer',
   display: 'flex',
   fontSize: 'xs',
   gap: '2',

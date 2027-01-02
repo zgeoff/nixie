@@ -1,14 +1,12 @@
-import { Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { ErrorNote, Inline, Loading, Note, Pressable, Stack } from '@heynixie/design-system';
 import { ORPCError } from '@orpc/client';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { NoAnswerError } from '../../system/act/no-answer-error.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { MomentNoteForm } from './moment-note-form.tsx';
 import type { MomentSummary } from './types.ts';
 import { useNoteOffer } from './use-note-offer.ts';
@@ -17,30 +15,22 @@ export interface MomentNoticeProps {
   readonly moment: MomentSummary;
 }
 
-const quiet = css({
-  color: 'text.muted',
-  textStyle: 'note',
-  overflowWrap: 'anywhere',
-  '& > div': { marginTop: '2' },
-});
-
 // The line under a turn that kept a moment, with an offer to say why it matters.
 export function MomentNotice(props: MomentNoticeProps): ReactNode {
   const moment = props.moment;
   const line = `Kept a moment: ${moment.title ?? 'its title is lost'}`;
 
   return (
-    <li aria-label={line} className={quiet}>
-      <span>{line}</span>
-      {' · '}
-      <Link
-        className={pageStyles.link}
-        params={{ momentID: moment.momentID }}
-        to="/moments/$momentID"
-      >
-        Open
-      </Link>
-      {moment.title === null ? null : <OfferedNote momentID={moment.momentID} />}
+    <li aria-label={line}>
+      <Stack gap="tight">
+        <Note>
+          {line} ·{' '}
+          <InlineLink params={{ momentID: moment.momentID }} to="/moments/$momentID">
+            Open
+          </InlineLink>
+        </Note>
+        {moment.title === null ? null : <OfferedNote momentID={moment.momentID} />}
+      </Stack>
     </li>
   );
 }
@@ -56,51 +46,53 @@ function OfferedNote(props: OfferedNoteProps): ReactNode {
   if (!offer.isOpen) {
     return (
       <>
-        {stage === 'saved' ? <p role="status">Note added.</p> : null}
+        {stage === 'saved' ? <Note role="status">Note added.</Note> : null}
         {offer.isUnstored ? (
-          <p role="alert">This browser could not keep your answer, so it may offer a note again.</p>
+          <ErrorNote>
+            This browser could not keep your answer, so it may offer a note again.
+          </ErrorNote>
         ) : null}
       </>
     );
   }
 
-  if (stage === 'writing') {
-    return (
-      <NoteWriter
-        momentID={props.momentID}
-        onCancel={offer.close}
-        onSaved={() => {
-          setStage('saved');
-
-          offer.close();
-        }}
-      />
-    );
-  }
-
   return (
-    <div aria-label="Add a note" className={pageStyles.actions} role="group">
-      <Pressable
-        kind="sky"
-        size="small"
-        label="Add a note"
+    <>
+      <Inline aria-label="Add a note" role="group">
+        <Pressable
+          kind="sky"
+          size="small"
+          label="Add a note"
+          onClick={() => {
+            setStage('writing');
+          }}
+        />
+        <Pressable kind="plain" size="small" label="Skip" onClick={offer.close} />
+      </Inline>
+      {stage === 'writing' ? (
+        <NoteWriter
+          momentID={props.momentID}
+          onClose={() => {
+            setStage('offered');
+          }}
+          onSaved={() => {
+            setStage('saved');
 
-        onClick={() => {
-          setStage('writing');
-        }}
-        type="button"
-      />
-      <Pressable kind="plain" size="small" label="Skip" onClick={offer.close} type="button" />
-    </div>
+            offer.close();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
 interface NoteWriterProps {
   readonly momentID: string;
   readonly onSaved: () => void;
-  readonly onCancel: () => void;
+  readonly onClose: () => void;
 }
 
+// A read that nixie did not answer keeps the form, and your words in it, on the page.
 function NoteWriter(props: NoteWriterProps): ReactNode {
   const read = useVisitRead({
     operation: 'moments.read',
@@ -109,36 +101,17 @@ function NoteWriter(props: NoteWriterProps): ReactNode {
   });
 
   if (read.data === null) {
-    return <p role="alert">This moment is no longer available.</p>;
+    return <ErrorNote>This moment is no longer available.</ErrorNote>;
   }
 
-  return (
-    <>
-      {read.isError ? (
-        <p role="alert">
-          The moment did not load. {describeRequestError(read.error)}{' '}
-          <Pressable
-            label="Try again"
-            kind="plain"
-            size="small"
-            onClick={() => {
-              void read.refetch();
-            }}
-          />
-        </p>
-      ) : null}
-      {read.isPending ? <p>Loading the moment…</p> : null}
-      {read.data === undefined || (read.isError && !isTemporaryFailure(read.error)) ? null : (
-        <div hidden={read.isError}>
-          <MomentNoteForm
-            cancelLabel="Skip"
-            moment={read.data}
-            onCancel={props.onCancel}
-            onSaved={props.onSaved}
-          />
-        </div>
-      )}
-    </>
+  if (read.isPending) {
+    return <Loading>Loading the moment…</Loading>;
+  }
+
+  return read.data === undefined || (read.isError && !isTemporaryFailure(read.error)) ? (
+    <ReadProblem read={read}>The moment did not load.</ReadProblem>
+  ) : (
+    <MomentNoteForm moment={read.data} onClose={props.onClose} onSaved={props.onSaved} />
   );
 }
 

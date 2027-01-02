@@ -1,10 +1,14 @@
-import { TextAction } from '@heynixie/design-system';
+import { Loading, Note } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { buildOperationQuery } from '../../../system/act/build-operation-query.ts';
+import { ReadProblem } from '../../../system/act/read-problem.tsx';
 import { RecordedTool } from '../../../system/activity/action-contents.tsx';
-import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
+import {
+  formatToolInput,
+  formatToolResult,
+} from '../../../system/activity/format-action-contents.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
@@ -43,23 +47,11 @@ export function TranscriptCall(props: TranscriptCallProps): ReactNode {
   }, [isShort, limit, read.isError]);
 
   if (read.isError) {
-    return (
-      <div role="alert">
-        <p>{describeRequestError(read.error)}</p>
-        <TextAction
-          size="detail"
-          onClick={() => {
-            void read.refetch();
-          }}
-        >
-          Try again
-        </TextAction>
-      </div>
-    );
+    return <ReadProblem read={read}>The call did not load.</ReadProblem>;
   }
 
   if (records === undefined || isShort) {
-    return <p role="status">Loading…</p>;
+    return <Loading>Loading…</Loading>;
   }
 
   const call = findTranscriptCall(records, props.turn, props.index);
@@ -67,10 +59,16 @@ export function TranscriptCall(props: TranscriptCallProps): ReactNode {
   const result = parsePart(call?.result?.text, 'text');
 
   if (call === null || input === undefined || typeof result !== 'string') {
-    return <p>The full call isn’t available.</p>;
+    return <Note>The full call isn’t available.</Note>;
   }
 
-  return <RecordedTool name={call.name} input={input} result={result} />;
+  return (
+    <RecordedTool
+      name={call.name}
+      input={formatToolInput(input)}
+      result={formatToolResult(result)}
+    />
+  );
 }
 
 function parsePart(text: string | null | undefined, key: string): unknown {

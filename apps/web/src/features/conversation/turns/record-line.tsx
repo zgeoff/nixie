@@ -1,4 +1,4 @@
-import { css } from '@heynixie/design-system/css';
+import { CodeBlock } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
@@ -10,17 +10,6 @@ export interface RecordLineProps {
   readonly threadID?: InboxID | undefined;
 }
 
-const words = css({
-  backgroundColor: 'surface',
-  fontFamily: 'mono',
-  fontSize: 'xs',
-  maxHeight: '96',
-  overflow: 'auto',
-  overflowWrap: 'anywhere',
-  padding: '2',
-  whiteSpace: 'pre-wrap',
-});
-
 // One record of what the model was sent and what it answered, as the agent keeps it.
 export function RecordLine(props: RecordLineProps): ReactNode {
   const record = props.record;
@@ -30,11 +19,9 @@ export function RecordLine(props: RecordLineProps): ReactNode {
   return (
     <>
       <details>
-        <summary className={css({ cursor: 'pointer' })}>
-          Model record: {record.kind.replaceAll('-', ' ')}
-        </summary>
-        <pre className={words}>{JSON.stringify(record.detail, null, 2)}</pre>
-        {record.text === null ? null : <pre className={words}>{record.text}</pre>}
+        <summary>Model record: {record.kind.replaceAll('-', ' ')}</summary>
+        <CodeBlock label="Record">{JSON.stringify(record.detail, null, 2)}</CodeBlock>
+        {record.text === null ? null : <CodeBlock label="Text">{record.text}</CodeBlock>}
       </details>
       {typeof requestID === 'string'
         ? modules.map((module) =>

@@ -1,19 +1,23 @@
-import { Disclosure, MessageBubble, Reply } from '@heynixie/design-system';
+import { MessageBubble, Note, Reply } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { RecordedTool } from '../../system/activity/action-contents.tsx';
 import { ActivityLink } from '../../system/activity/activity-link.tsx';
+import { describeToolOutcome } from '../../system/activity/describe-tool-outcome.ts';
+import type { Contents } from '../../system/activity/format-action-contents.ts';
+import { formatToolInput, formatToolResult } from '../../system/activity/format-action-contents.ts';
+import { ToolRow } from '../../system/activity/tool-row.tsx';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { MessageActions } from '../../system/messages/message-actions.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
-import { SourceCode } from '../../system/text/source-code.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
@@ -29,8 +33,8 @@ const list = css({
   display: 'flex',
   flexDirection: 'column',
   gap: '5',
-  listStyleType: 'none',
   minWidth: '0',
+  textStyle: 'note',
 });
 
 // The conversation the moment holds, in order, with a gap where something was forgotten.
@@ -41,7 +45,12 @@ export function MomentEntries(props: MomentEntriesProps): ReactNode {
         'messageID' in entry ? (
           <MessageEntry entry={entry} key={entry.messageID} threadID={props.threadID} />
         ) : (
-          <ToolUseEntry entry={entry} key={entry.actionID ?? `tool-use-${String(index)}`} />
+          <ToolRow
+            key={entry.actionID ?? `tool-use-${String(index)}`}
+            label={`${entry.name} → ${entry.outcome === null ? 'still running when saved' : describeToolOutcome(entry.outcome)}`}
+          >
+            <KeptToolUse entry={entry} />
+          </ToolRow>
         ),
       )}
     </ol>
@@ -94,9 +103,10 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
     >
       <strong className={speaker}>{formatEntrySpeaker(entry, props.threadID)}</strong>
       {text === null ? (
-        <span className={pageStyles.muted}>
-          This part is gone. It was forgotten, and the moment keeps its place.
-        </span>
+        <>
+          <Note>This part is gone. It was forgotten, and the moment keeps its place.</Note>
+          {forgotten ? <AfterForgetLines /> : null}
+        </>
       ) : (
         <>
           {mine && text !== '' ? (
@@ -106,16 +116,12 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
           ) : null}
           {(entry.fileIDs ?? []).map((file) =>
             FileView === undefined ? (
-              <span className={pageStyles.muted} key={file}>
-                A file · This nixie opens no files
-              </span>
+              <Note key={file}>A file · This nixie opens no files</Note>
             ) : (
               <FileView file={file} key={file} />
             ),
           )}
-          {entry.isCut ? (
-            <span className={pageStyles.muted}>Only part of this message is shown.</span>
-          ) : null}
+          {entry.isCut ? <Note>Only part of this message is shown.</Note> : null}
           {mine ? (
             <div className={css({ display: 'flex', justifyContent: 'flex-end' })}>{actions}</div>
           ) : (
@@ -152,88 +158,52 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
   );
 }
 
-interface ToolUseEntryProps {
+interface KeptToolUseProps {
   readonly entry: MomentToolUse;
 }
 
-function ToolUseEntry(props: ToolUseEntryProps): ReactNode {
+// What the moment kept of a tool use, which stays after nixie drops the action's own words.
+function KeptToolUse(props: KeptToolUseProps): ReactNode {
   const entry = props.entry;
-  const [open, setOpen] = useState(false);
 
   return (
-    <li>
-      <Disclosure
-        label={
-          <span>
-            Tool <code>{entry.name}</code>
-          </span>
-        }
-        detail={entry.outcome ?? 'Still running when saved'}
-        onToggle={(event) => {
-          setOpen(event.currentTarget.open);
-        }}
-      >
-        {open ? (
-          <div
-            className={css({
-              display: 'grid',
-              gap: '3',
-              gridTemplateColumns: 'minmax(0,1fr)',
-              padding: '3',
-            })}
-          >
-            <p className={pageStyles.muted}>
-              Tool call <ShownTime atMs={entry.atMs} />
-              {entry.isCut ? ' · Partially shown' : null}
-            </p>
-            <KeptWords text={entry.input} title="Input" />
-            <KeptWords
-              text={entry.result === null ? null : formatOutsideText(entry.result)}
-              title="Result"
-            />
-            {entry.actionID === null ? null : (
-              <ActivityLink actionID={entry.actionID}>See it in the activity</ActivityLink>
-            )}
-          </div>
-        ) : null}
-      </Disclosure>
-    </li>
-  );
-}
-
-interface KeptWordsProps {
-  readonly title: string;
-
-  // null when the words were forgotten, or gone before the moment was kept
-  readonly text: string | null;
-}
-
-const words = css({
-  backgroundColor: 'surface',
-  borderRadius: 'md',
-  fontFamily: 'mono',
-  fontSize: 'sm',
-  maxHeight: 'min(45dvh, 24rem)',
-  overflow: 'auto',
-  overflowWrap: 'anywhere',
-  padding: '2',
-  whiteSpace: 'pre-wrap',
-});
-
-function KeptWords(props: KeptWordsProps): ReactNode {
-  return (
-    <section aria-label={props.title}>
-      <p className={speaker}>{props.title}</p>
-      {props.text === null ? (
-        <p className={pageStyles.muted}>The moment holds no words of this.</p>
-      ) : (
-        <pre className={words}>
-          <SourceCode
-            text={props.text}
-            language={/^[\s]*[[{]/u.test(props.text) ? 'json' : 'plaintext'}
-          />
-        </pre>
+    <>
+      <RecordedTool
+        name={entry.name}
+        input={formatKeptWords(entry.input, formatToolInput)}
+        result={formatKeptWords(entry.result, formatToolResult)}
+      />
+      <Note>
+        Tool call <ShownTime atMs={entry.atMs} />
+        {entry.isCut ? ' · Partially shown' : null}
+      </Note>
+      {entry.actionID === null ? null : (
+        <ActivityLink actionID={entry.actionID}>See it in the activity</ActivityLink>
       )}
-    </section>
+    </>
   );
+}
+
+// text: null when the words were forgotten, or gone before the moment was kept.
+function formatKeptWords(text: string | null, format: (value: unknown) => Contents): Contents {
+  if (text === null) {
+    return { kind: 'sentence', text: 'The moment holds no words of this.' };
+  }
+
+  const value = parseKeptWords(formatOutsideText(text));
+
+  return format(value);
+}
+
+// Words that are no JSON object or list, such as those nixie cut short, stay as they are.
+function parseKeptWords(words: string): unknown {
+  if (!/^\s*[[{]/u.test(words)) {
+    return words;
+  }
+
+  try {
+    return JSON.parse(words);
+  } catch {
+    return words;
+  }
 }

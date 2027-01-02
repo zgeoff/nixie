@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubDevice } from '../../system/test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -151,7 +152,24 @@ test('it closes the offer on a skip that the browser cannot store, and says so',
   expect(rendered.queryByRole('button', { name: 'Add a note' })).toBeNull();
 });
 
-test('it keeps an inline note through an interrupted save and refresh', async () => {
+test('it offers the note again when you close its form without saving', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  const form = await rendered.findByRole('dialog', { name: 'Your note' });
+
+  await ctx.user.click(within(form).getByRole('button', { name: 'Cancel' }));
+
+  expect(form).not.toBeInTheDocument();
+  expect(add).toHaveFocus();
+  expect(ctx.device.texts.get('nixie.moments.answered-offers')).toBeUndefined();
+});
+
+test('it keeps your words through an interrupted save and refresh', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();
 
@@ -168,18 +186,25 @@ test('it keeps an inline note through an interrupted save and refresh', async ()
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
 
-  const retry = await rendered.findByRole('button', { name: 'Try again' });
+  const alert = await rendered.findByRole('alert');
+
+  const kept = box.isConnected;
 
   ctx.stub.updateValue('moments.read', buildMockMomentRead({ version: 3 }));
+  ctx.stub.updateValue('moments.note', { version: 4 });
 
-  await ctx.user.click(retry);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+  await rendered.findByText('Note added.');
 
-  const restored = await rendered.findByRole('textbox');
+  expect(alert).toHaveTextContent('The change did not save.');
+  expect(kept).toBeTrue();
 
-  expect(restored).toHaveValue('Pack the red notebook.');
+  expect(ctx.stub.calls.findLast((call) => call.operation === 'moments.note')?.input).toStrictEqual(
+    { momentID: 'moment-1', version: 3, text: 'Pack the red notebook.' },
+  );
 });
 
-test('it clears the inline note if the moment disappears', async () => {
+test('it closes the note form if the moment disappears', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();
 
