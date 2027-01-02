@@ -30,11 +30,18 @@ can't release the second page's hold.
 
 ## What the assistant learns
 
+The desktop is shared, so each piece of news about it goes to
+[one thread](../assistant/threads.md#news-goes-back-to-its-thread). While an ask to take over
+stands, that is the thread that asked. With no ask, it is the thread that used the computer last, so
+each view keeps the action that made it. The thread that hears of a take-over or of the user
+watching also hears how it ended, even when another thread has used the computer since. An ask from
+no thread still ends with a take-over, and nobody hears of it.
+
 When the user hands the computer back, the assistant can pick up from the window the user left in
-front. The server checks the sites against the [rules](../policy/rules.md) that apply to the
-assistant. The assistant doesn't get the names of sites a rule denies. If a site the assistant can
-visit includes a frame from one it can't, nixie withholds the text of the whole page when the user
-hands back control.
+front. The server checks the sites against the [rules](../policy/rules.md) that apply to the agent
+it tells. That agent doesn't get the names of sites a rule denies. If a site the assistant can visit
+includes a frame from one it can't, nixie withholds the text of the whole page when the user hands
+back control.
 
 If the sandbox can't report what the user did, the server can still return control and tell the
 assistant. Even after a restart, the server can end a take-over without the original connection.
