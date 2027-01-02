@@ -142,7 +142,7 @@ function RuleView(props: RuleViewProps): ReactNode {
       {rule.words === null ? (
         <p>This rule would not open, so it can't be shown.</p>
       ) : (
-        <RuleWordsText words={rule.words} effects={rule.body?.effects} />
+        <RuleWordsText words={rule.words} rule={rule.body} />
       )}
       <RuleFacts nowMs={props.nowMs} rule={rule} />
       <Disclosure label="Details">

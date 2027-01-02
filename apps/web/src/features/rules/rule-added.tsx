@@ -13,10 +13,10 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import type { RuleAddedProps } from '../../system/modules/types.ts';
 import type { SavedRule } from '../../system/questions/find-rule-offer.ts';
 import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
+import { useRuleNames } from '../../system/questions/use-rule-names.ts';
 import { buildNarrowedRule } from './build-narrowed-rule.ts';
 import { collectRulePlaces } from './collect-rule-places.ts';
 import type { RuleInput } from './rule-form/types.ts';
-import { useRuleNames } from './use-rule-names.ts';
 
 // The rule that Always allow added, with a way to take it back or to make it cover fewer places.
 export function RuleAdded(props: RuleAddedProps): ReactNode {
@@ -42,7 +42,7 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
 
   const isForgotten = listed.data?.some((rule) => rule.rule === held.rule) === false;
   const words = current?.words?.words ?? held.words;
-  const names = useRuleNames(words);
+  const names = useRuleNames(words, held.body);
 
   const readAgain = (): Promise<unknown> =>
     queryClient.invalidateQueries({ queryKey: buildOperationKey('rules.list') });

@@ -1,20 +1,24 @@
 import { CodeBlock, Disclosure, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
+import type { RuleNameFields } from '../../system/questions/collect-rule-subjects.ts';
+import type { OfferedRule } from '../../system/questions/find-rule-offer.ts';
 import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
+import { useRuleNames } from '../../system/questions/use-rule-names.ts';
 import { RulePatterns } from './rule-patterns.tsx';
 import type { RuleWords } from './types.ts';
-import { useRuleNames } from './use-rule-names.ts';
 
 export interface RuleWordsTextProps {
   readonly words: RuleWords;
-  readonly effects?: readonly string[] | undefined;
+
+  // the rule itself, when the page has it, which says what its IDs stand for
+  readonly rule?: (RuleNameFields & Pick<OfferedRule, 'effects'>) | null | undefined;
 }
 
 // A rule in words. A condition shows its note first, then what it says, then itself behind a control.
 export function RuleWordsText(props: RuleWordsTextProps): ReactNode {
-  const names = useRuleNames(props.words.words);
+  const names = useRuleNames(props.words.words, props.rule ?? {});
   const condition = props.words.condition;
-  const effects = props.effects ?? [];
+  const effects = props.rule?.effects ?? [];
   const sentence = describeActions(props.words.words, effects);
 
   return (

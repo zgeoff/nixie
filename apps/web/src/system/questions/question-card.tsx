@@ -539,10 +539,10 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           {offer === null ? null : (
             <PermissionOffer
               isDisabled={areChoicesOff || isDeferring}
+              offer={offer}
               onAllow={() => {
                 answer.mutate({ choice: 'approve', offer });
               }}
-              words={offer.words}
             />
           )}
         </>
