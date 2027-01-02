@@ -34,7 +34,7 @@ export const pageStyles = {
     overflowWrap: 'anywhere',
     padding: { base: '4', md: '6' },
     width: '100%',
-    '& > a': { _touch: { paddingBlock: '2.5' } },
+    '& > a:not(:has(svg))': { _touch: { paddingBlock: '2.5' } },
   }),
   heading: css({ textStyle: 'pageTitle', _phone: { textStyle: 'pageTitlePhone' } }),
   subheading: css({ textStyle: 'listTitle', _phone: { textStyle: 'listTitlePhone' } }),
@@ -135,7 +135,7 @@ export const pageStyles = {
     overflowWrap: 'anywhere',
     gap: '2',
     paddingBlock: '4',
-    '& > a': { _touch: { paddingBlock: '2' } },
+    '& > a:not(:has(svg))': { _touch: { paddingBlock: '2' } },
   }),
   confirmation: css({
     alignItems: 'center',
@@ -165,7 +165,7 @@ export const pageStyles = {
     display: 'flex',
     flexWrap: 'wrap',
     gap: '2',
-    '& > a': { _touch: { paddingBlock: '2.5' } },
+    '& > a:not(:has(svg))': { _touch: { paddingBlock: '2.5' } },
   }),
   stack: css({ display: 'flex', flexDirection: 'column', gap: '4', minWidth: '0' }),
 };
