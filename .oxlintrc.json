@@ -423,6 +423,18 @@
       "rules": { "nixie/keep-forms": "error" }
     },
     {
+      "files": ["apps/web/**", "libs/design-system/**"],
+      "rules": { "nixie/use-shared-parts": "error" }
+    },
+    {
+      // No shared part is a whole picture that you press, or a choice of one row in a long list.
+      "files": [
+        "apps/web/src/features/files/picture-button.tsx",
+        "apps/web/src/features/moments/moment-edges.tsx"
+      ],
+      "rules": { "nixie/use-shared-parts": "off" }
+    },
+    {
       // A package writes each line to the log it is given, which holds no words and no secret.
       "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "testing/**"],
       "rules": { "no-console": "error" }
