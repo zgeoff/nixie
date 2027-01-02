@@ -10,7 +10,8 @@ send a separate message.
 - alert: a push with each card's question, sent once no page has been on screen for 2 minutes. A tap
   opens `/approvals`. Can't be driven: the test build's browser shows no notification, so nobody can
   tap one.
-- platform issue: a push with the issue's text, which opens the page that fixes it.
+- platform issue: a push with the issue's text. A tap opens the page that fixes it when everything
+  waiting shares that page, and `/approvals` otherwise.
 - silent change: after an answer, a push that replaces the text and makes no sound.
 - message: on a fresh install, `notifications_send` sends a message without raising a card. An
   urgent message goes through during quiet hours.
