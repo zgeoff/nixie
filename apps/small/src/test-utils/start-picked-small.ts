@@ -121,6 +121,7 @@ export async function startPickedSmall(picked: PickedSmall) {
 
     const you = host.capability(started.actors.owner, [
       'conversation.post',
+      'health.read',
       'kernel.answer',
       'kernel.questions',
       'threads.list-waits',
@@ -148,6 +149,17 @@ export async function startPickedSmall(picked: PickedSmall) {
         await waitFor(() => {
           invariant(scripted.countLeft() === 0, 'the model has answers left');
         });
+      },
+
+      // Each open platform issue, after half a minute more, so a round of health checks has come.
+      readIssuesLater: async () => {
+        parts.clock.advance(30_000);
+
+        const read = await you.actByName('health.read', {});
+
+        invariant(read.kind === 'done', `the health read ended ${read.kind}`);
+
+        return read.value;
       },
 
       // The sentence of each open card.

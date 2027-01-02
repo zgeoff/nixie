@@ -162,6 +162,9 @@ export function buildSmall(
     checks: [
       ...options.checks,
       ...boxes.map((box) => box.healthCheck),
+
+      // It serves no page of a thread, so a turn's issue opens the health page.
+      running.healthCheck,
       createWorkCheck(ports.readStatus),
     ],
     clock: options.clock,
