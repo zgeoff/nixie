@@ -172,7 +172,9 @@ export async function runStep(
     );
 
   const origin = capability.origin;
+
   const reaches = await readReaches(deps, ctx);
+
   const scoped = origin.work !== undefined || reaches.some((reach) => reach.scope !== undefined);
 
   const opened = await deps.openNetwork({

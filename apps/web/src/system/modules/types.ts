@@ -133,7 +133,7 @@ export interface AccountPickerProps {
   ) => void;
 }
 
-export interface AccountChoice {
+interface AccountChoice {
   readonly connectionID: string;
   readonly provider: string;
   readonly model: string;
@@ -141,7 +141,7 @@ export interface AccountChoice {
 }
 
 // The feature supplies its own change, including the settings to preserve on a partial edit.
-export interface AccountUse<Feature extends string> {
+interface AccountUse<Feature extends string> {
   readonly purpose: string;
   readonly read: OperationOf<Feature>;
   readonly event: NameFor<Feature>;

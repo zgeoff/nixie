@@ -86,7 +86,7 @@ export interface AccountTables {
   };
 }
 
-export interface Route {
+interface Route {
   readonly connectionID: string;
   readonly grantID: string;
   readonly model: string;
@@ -120,7 +120,7 @@ export type Resolution =
       readonly message: string;
     };
 
-export interface CatalogueContext {
+interface CatalogueContext {
   readonly network: FeatureNetwork;
   readonly signal: AbortSignal;
   readonly secret: SealedSecret;
