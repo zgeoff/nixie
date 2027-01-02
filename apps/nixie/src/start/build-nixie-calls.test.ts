@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { renderSafetyText } from '@heynixie/instructions';
 import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
@@ -17,6 +16,7 @@ import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { openTestThread } from '../test-utils/open-test-thread.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
@@ -105,6 +105,20 @@ async function setupTest() {
   await desk.act('calls.allow', { connectionID });
   await desk.act('calls.change', { connectionID, dollarsPerMinute: 0.08 });
 
+  // The thread that the test calls, opened and answered before it starts.
+  const mainThread = await openTestThread(desk, 'Good morning.');
+
+  await waitFor(async () => {
+    const read = await desk.act('conversation.read-thread', {
+      threadID: field.id('conversation.thread').parse(mainThread.threadID),
+    });
+
+    invariant(read.kind === 'done' && read.value.messages.length === 2, 'the thread is answered');
+  });
+
+  turns.splice(0);
+  noted.requests.splice(0);
+
   const readSession = (index: number) => {
     const session = speech.sessions[index];
 
@@ -116,6 +130,7 @@ async function setupTest() {
   return {
     nixie,
     desk,
+    thread: mainThread,
     connectionID,
     speech,
 
@@ -150,7 +165,7 @@ async function setupTest() {
     summaries,
     readSession,
 
-    startCall: () => startTestCall(nixie, signedIn.sessionID),
+    startCall: () => startTestCall(nixie, signedIn.sessionID, { threadID: mainThread.threadID }),
     answerRing: (callID: string) =>
       startTestCall(nixie, signedIn.sessionID, { ringCallID: callID }),
 
@@ -226,7 +241,7 @@ test('it closes a pending price change when the selected account rotates, even w
     getTestAgent(ctx.nixie),
     ['calls.change', 'recordings.change'],
     {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      cause: ctx.thread.cause,
     },
   );
 
@@ -268,7 +283,7 @@ test('it names the missing speech permission on both the call settings and a ref
 
   const started = await ctx.desk.act('calls.start', {
     tabID: 'tab-speech',
-    threadID: CONVERSATION_THREAD_ID,
+    threadID: ctx.thread.threadID,
   });
 
   expect(read).toMatchObject({
@@ -387,7 +402,7 @@ test('it completes a report and explains why it sent no transcript without summa
   });
 
   const thread = await ctx.desk.act('conversation.read-thread', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: field.id('conversation.thread').parse(ctx.thread.threadID),
   });
 
   invariant(thread.kind === 'done', thread.kind);
@@ -466,7 +481,7 @@ test('it sets a trigger asked on a call in the thread of the call', async () => 
     invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
 
     expect(listed.value).toMatchObject([
-      { threadID: CONVERSATION_THREAD_ID, note: 'Turn the compost.' },
+      { threadID: ctx.thread.threadID, note: 'Turn the compost.' },
     ]);
   });
 });
@@ -533,7 +548,7 @@ test('it finds and runs the agent list through deferred call tools', async () =>
 test('it discovers and changes ordinary thread membership and its own model during a call', async () => {
   const ctx = await setupTest();
 
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const threadID = field.id('conversation.thread').parse(ctx.thread.threadID);
 
   const guest = await ctx.desk.act('agents.create', { name: 'Violet', tools: [] });
 
@@ -729,7 +744,7 @@ test('it finds and runs a deferred spending tool on a call', async () => {
 test('it gives a new speech session the recent chat as background', async () => {
   const ctx = await setupTest();
 
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const threadID = field.id('conversation.thread').parse(ctx.thread.threadID);
 
   const thread = await ctx.desk.act('conversation.read-thread', { threadID });
 
@@ -770,6 +785,8 @@ test('it gives a new speech session the recent chat as background', async () => 
 
   expect(told).toBe(
     'The latest of your chat with Marlow, oldest first:\n' +
+      '{"who":"user","text":"Good morning."}\n' +
+      '{"who":"assistant","text":"Noted."}\n' +
       '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
       '{"who":"assistant","text":"Noted."}',
   );
@@ -778,7 +795,7 @@ test('it gives a new speech session the recent chat as background', async () => 
 test('it keeps failed turns out of speech and attributes another agent’s cross-thread post', async () => {
   const ctx = await setupTest();
 
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const threadID = field.id('conversation.thread').parse(ctx.thread.threadID);
 
   ctx.scripted.push({ text: 'The brushes are drying by the sink.' });
 
@@ -961,12 +978,12 @@ test('it gives a call the called agent’s tools and prompt', async () => {
 test('it opens a call with the memory index, and leaves out a text that its short line doesn’t hold', async () => {
   const ctx = await setupTest();
 
-  const remembered = await buildAssistantMemory(ctx.nixie).act('memory.remember', {
+  const remembered = await buildAssistantMemory(ctx.nixie, ctx.thread).act('memory.remember', {
     text: 'Set the oven to 220 degrees for rolls, with a tray of water below them.',
     gist: 'Oven settings for rolls',
     topic: 'Baking',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
+    sourceIDs: [{ type: 'threads.thread', id: ctx.thread.inboxID }],
   });
 
   invariant(remembered.kind === 'done', `the memory ended ${remembered.kind}`);
@@ -999,12 +1016,12 @@ test.each([
 ])('it $name', async (row) => {
   const ctx = await setupTest();
 
-  const remembered = await buildAssistantMemory(ctx.nixie).act('memory.remember', {
+  const remembered = await buildAssistantMemory(ctx.nixie, ctx.thread).act('memory.remember', {
     text: 'Keep the blue bowl on the lower shelf.',
     gist: 'The blue bowl goes on the lower shelf',
     topic: 'Kitchen',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
+    sourceIDs: [{ type: 'threads.thread', id: ctx.thread.inboxID }],
     isSystem: true,
   });
 
@@ -1103,7 +1120,7 @@ test('it starts a call with no price set, and asks nobody because of it', async 
 
   const started = await ctx.desk.act('calls.start', {
     tabID: 'tab-one-1',
-    threadID: CONVERSATION_THREAD_ID,
+    threadID: ctx.thread.threadID,
   });
 
   expect(started).toStrictEqual({
@@ -1111,7 +1128,7 @@ test('it starts a call with no price set, and asks nobody because of it', async 
     value: {
       callID: expect.any(String),
       threadID: expect.any(String),
-      parentThreadID: CONVERSATION_THREAD_ID,
+      parentThreadID: ctx.thread.threadID,
     },
     actionID: expect.any(String),
     changed: '',
@@ -1302,7 +1319,7 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
 
   invariant(rule.kind === 'done');
 
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const threadID = field.id('conversation.thread').parse(ctx.thread.threadID);
 
   const read = await ctx.desk.act('conversation.read-thread', { threadID });
 
@@ -1626,7 +1643,7 @@ test('it marks no screen while a call still connects', async () => {
 
   await ctx.desk.act('calls.start', {
     tabID: 'tab-one-1',
-    threadID: CONVERSATION_THREAD_ID,
+    threadID: ctx.thread.threadID,
   });
 
   const onCall = await ctx.readOnCall();
@@ -1662,7 +1679,7 @@ test('it lets a thread’s agent ring you with no price set, and asks nobody bec
 
   const rung = await ctx.nixie.host
     .capability(getTestAgent(ctx.nixie), ['calls.ring'], {
-      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
+      cause: ctx.thread.cause,
     })
     .act('calls.ring', { reason: 'The frost comes tonight.' });
 
@@ -1697,7 +1714,7 @@ test('it keeps the agent that rang when you choose another default before answer
 
   const rung = await ctx.nixie.host
     .capability(getTestAgent(ctx.nixie), ['calls.ring'], {
-      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
+      cause: ctx.thread.cause,
     })
     .act('calls.ring', { reason: 'The greenhouse door is open.' });
 
@@ -1770,7 +1787,7 @@ test('it ends a retired agent’s live call and keeps its transcript when anothe
     previous: expect.objectContaining({
       threadID: live.threadID,
       connectionID: ctx.connectionID,
-      parentThreadID: CONVERSATION_THREAD_ID,
+      parentThreadID: ctx.thread.threadID,
       agentID: listed.value.defaultAgentID,
       state: 'ended',
       endedBy: 'nixie',
@@ -1789,7 +1806,7 @@ test('it lets a thread’s agent ring you, and says when no browser can', async 
 
   const rung = await ctx.nixie.host
     .capability(getTestAgent(ctx.nixie), ['calls.ring'], {
-      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
+      cause: ctx.thread.cause,
     })
     .act('calls.ring', { reason: 'The frost comes tonight.' });
 
@@ -1952,7 +1969,7 @@ test('it keeps everything of a call from a second thread in that thread', async 
   });
 
   const original = await ctx.desk.act('conversation.read-thread', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: field.id('conversation.thread').parse(ctx.thread.threadID),
   });
 
   invariant(waits.kind === 'done', 'the waits were read');
@@ -1966,8 +1983,8 @@ test('it keeps everything of a call from a second thread in that thread', async 
     reports: thread.value.messages.flatMap((message) =>
       message.about === undefined ? [] : [[message.author, message.about]],
     ),
-    original: original.value.messages,
-    originalInbox: await ctx.readLines(CONVERSATION_THREAD_ID),
+    original: original.value.messages.map((message) => message.text),
+    originalInbox: await ctx.readLines(ctx.thread.inboxID),
   }).toStrictEqual({
     waits: [expect.objectContaining({ threadID: garden.threadID, agentID: garden.agentID })],
     sentFromCall: 1,
@@ -1977,8 +1994,11 @@ test('it keeps everything of a call from a second thread in that thread', async 
         { type: 'calls.call', id: call.callID },
       ],
     ],
-    original: [],
-    originalInbox: [],
+    original: ['Good morning.', 'Noted.'],
+    originalInbox: [
+      ['user', null],
+      ['assistant', 'Noted.'],
+    ],
   });
 });
 
