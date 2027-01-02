@@ -20,7 +20,6 @@
     "@heynixie/events": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@heynixie/test-distribution": "workspace:*",
-    "@heynixie/timers": "workspace:*",
-    "@zgeoff/testing": "catalog:"
+    "@heynixie/timers": "workspace:*"
   }
 }

@@ -816,7 +816,6 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/test-distribution": "workspace:*",
         "@heynixie/timers": "workspace:*",
-        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/http-surface": {
