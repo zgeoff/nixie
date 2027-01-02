@@ -741,10 +741,34 @@ test('it shares a model account between pictures and recordings and stops just o
 
   invariant(during.kind === 'done');
 
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
   await ctx.view.reload();
-  await ctx.waitForText('Fern studio');
+
+  const reloaded = await ctx.waitForText('Stop recordings');
+
+  expect(reloaded).toContain('Fern studio');
+
+  const layout: unknown = await ctx.view.evaluate(`(() => {
+    const main = document.querySelector('main');
+    const button = Array.from(main.querySelectorAll('button')).find(item => item.textContent.trim() === 'Stop recordings');
+    const box = button.getBoundingClientRect();
+
+    return {
+      fits: main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+      reachable: box.left >= 0 && box.right <= innerWidth,
+    };
+  })()`);
+
+  expect(layout).toStrictEqual({ fits: true, reachable: true });
+
   await ctx.clickButton('Stop recordings');
-  await ctx.waitForText('Allow recordings');
+  await ctx.waitForText('Allow recordings for this account');
 
   const after = await other.act('recordings.read', {});
   const accounts = await other.act('models.read', {});
