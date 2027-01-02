@@ -152,7 +152,10 @@ test('it shows the line of a fresh start below the old message once you press th
     expect.stringMatching(/^Started fresh at /u),
   ]);
 
-  expect(rendered.getByRole('button', { name: 'Start fresh' })).toBeDisabled();
+  expect(rendered.getByRole('button', { name: 'Start fresh' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 });
 
 test('it reads the transcript again after your fresh start while its first read is on its way', async () => {

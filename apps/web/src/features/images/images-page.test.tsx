@@ -914,7 +914,7 @@ test('it keeps what you typed when the settings fail to load again, and loads th
   const again = await dialog.findByRole('button', { name: 'Try again' });
 
   // The form can hold an old setting, so it saves nothing until the settings load.
-  expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(dialog.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
 
   ctx.updateValue('images.read-settings', ctx.settings);
 

@@ -426,7 +426,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await addScript(`(() => {
         globalThis.wasPressable = false;
         const look = () => {
-          globalThis.wasPressable ||= [...document.querySelectorAll('button')].some((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && !b.disabled);
+          globalThis.wasPressable ||= [...document.querySelectorAll('button')].some((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && !b.matches(':disabled, [aria-disabled=true]'));
           requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
@@ -467,7 +467,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await waitFor(
         async () => {
           const isOn: unknown = await view.evaluate(
-            `[...document.querySelectorAll('button')].some((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && !b.disabled)`,
+            `[...document.querySelectorAll('button')].some((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && !b.matches(':disabled, [aria-disabled=true]'))`,
           );
 
           expect(isOn).toBe(true);

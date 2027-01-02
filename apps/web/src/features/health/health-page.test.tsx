@@ -177,7 +177,7 @@ test('it keeps the last result on screen during a reload', async () => {
 
   gate.resolve();
 
-  expect(waiting).toBeDisabled();
+  expect(waiting).toHaveAttribute('aria-disabled', 'true');
   expect(ctx.page.getByText('1 of 1 ready')).toBeInTheDocument();
 });
 

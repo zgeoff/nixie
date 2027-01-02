@@ -1278,7 +1278,10 @@ test('it keeps a group and says why nixie refused to remove it', async () => {
 
   await within(market).findByText('1 entry');
 
-  expect(shown.rendered.getByRole('button', { name: 'Remove group' })).toBeDisabled();
+  expect(shown.rendered.getByRole('button', { name: 'Remove group' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 });
 
 test('it keeps the entry you were typing when it can no longer read the vault', async () => {

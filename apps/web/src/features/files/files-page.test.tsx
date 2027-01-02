@@ -680,7 +680,7 @@ test('it discards a download that finishes after the file was erased', async () 
   await userEvent.click(button);
 
   await waitFor(() => {
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
   });
 
   ctx.pushErases(1, 'plan');

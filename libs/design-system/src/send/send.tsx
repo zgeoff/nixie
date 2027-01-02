@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
+import { PressButton } from '../press-button/press-button.tsx';
 import { pressShellStyles } from '../press-travel/press-shell-styles.ts';
 import { pressTravelStyles } from '../press-travel/press-travel-styles.ts';
 import { Sheen } from '../sheen/sheen.tsx';
@@ -58,9 +59,8 @@ type SendProps = Omit<ComponentProps<'button'>, 'children' | 'className' | 'styl
 
 export function Send(props: SendProps) {
   return (
-    <button
+    <PressButton
       aria-label="Send"
-      type="button"
       {...props}
       className={cx(pressTravelStyles, focusRingStyles, buttonStyles)}
     >
@@ -76,6 +76,6 @@ export function Send(props: SendProps) {
           <Sheen size="38" tone="bright" />
         </span>
       </span>
-    </button>
+    </PressButton>
   );
 }

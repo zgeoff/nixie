@@ -688,7 +688,7 @@ test('it moves the switch of a use only once nixie answers', async () => {
   await ctx.user.click(use);
 
   expect(use).not.toBeChecked();
-  expect(use).toBeDisabled();
+  expect(use).toHaveAttribute('aria-disabled', 'true');
 
   ctx.stub.updateValue('models.read', {
     ...ctx.models,

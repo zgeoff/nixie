@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PressButton } from '../press-button/press-button.tsx';
 import { css } from '../styled-system/css';
 
 interface SegmentedControlProps<Value> {
@@ -40,7 +41,9 @@ const segment = css({
   overflowWrap: 'anywhere',
   _disabled: { cursor: 'not-allowed', opacity: '0.45' },
   _hoverable: {
-    '&:hover:not([aria-pressed=true], :disabled)': { backgroundColor: 'bg.raised' },
+    '&:hover:not([aria-pressed=true], :disabled, [aria-disabled=true])': {
+      backgroundColor: 'bg.raised',
+    },
   },
   _pressed: {
     backgroundColor: 'bright.sky',
@@ -57,9 +60,8 @@ export function SegmentedControl<Value>(props: SegmentedControlProps<Value>): Re
   return (
     <div role="group" aria-label={props.label} className={track}>
       {props.options.map((option) => (
-        <button
+        <PressButton
           key={option.label}
-          type="button"
           className={segment}
           aria-pressed={option.value === props.value}
           disabled={props.isDisabled}
@@ -68,7 +70,7 @@ export function SegmentedControl<Value>(props: SegmentedControlProps<Value>): Re
           }}
         >
           {option.label}
-        </button>
+        </PressButton>
       ))}
     </div>
   );

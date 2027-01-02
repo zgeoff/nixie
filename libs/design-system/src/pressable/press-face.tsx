@@ -127,8 +127,8 @@ const quietStyles = css({
   '--press-lip': 'transparent',
   '--press-sheen': 'transparent',
   '--press-words': '{colors.text.muted}',
-  _hoverable: { '&:hover:not(:disabled)': shownFace },
-  '&:active:not(:disabled)': shownFace,
+  _hoverable: { '&:hover:not(:disabled, [aria-disabled=true])': shownFace },
+  '&:active:not(:disabled, [aria-disabled=true])': shownFace,
 });
 
 interface PressLook {

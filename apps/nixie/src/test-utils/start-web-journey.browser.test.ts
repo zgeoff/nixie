@@ -2669,7 +2669,11 @@ test('it keeps a typed price through do not disturb and a reload, and fits the c
   await ctx.view.click('main [role=switch][aria-label="Do not disturb"]');
   await ctx.waitForSelector('main [aria-label="Do not disturb"][aria-checked=false]');
   await ctx.clickButton('Save');
-  await ctx.waitForSelector('main form[aria-label="Call settings"] button[type=submit]:disabled');
+
+  await ctx.waitForSelector(
+    'main form[aria-label="Call settings"] button[type=submit][aria-disabled=true]',
+  );
+
   await ctx.view.reload();
   await ctx.waitForSelector('main input[placeholder=Unknown]');
 
