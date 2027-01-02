@@ -15,7 +15,7 @@ const entryID = field.id(ENTRY_SUBJECT_TYPE).describe('The ID of the vault entry
 
 // A field of the other kind of entry, which this kind refuses.
 const none = z.never().exactOptional();
-const label = z.string().min(1).max(200);
+const label = z.string().min(1).max(200, 'Use at most 200 characters.');
 const username = z.string().min(1).max(320);
 
 const passwordEntry = z.strictObject({

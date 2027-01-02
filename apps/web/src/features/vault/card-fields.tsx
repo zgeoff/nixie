@@ -17,7 +17,7 @@ interface CardFieldsProps {
 
 // A payment card.
 export function CardFields(props: CardFieldsProps): ReactNode {
-  const pickError = (field: string): string | undefined =>
+  const pickError = (field: CardIssue['field']): string | undefined =>
     props.issue?.field === field ? props.issue.message : undefined;
 
   return (
@@ -25,6 +25,7 @@ export function CardFields(props: CardFieldsProps): ReactNode {
       <FieldGrid>
         <TextField
           autoComplete="off"
+          error={pickError('label')}
           label="Card label"
           name="label"
           placeholder="Everyday card"
