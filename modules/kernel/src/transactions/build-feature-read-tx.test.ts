@@ -1,9 +1,5 @@
 import { expect, test } from 'bun:test';
-import {
-  seedDamagedAttachment,
-  seedDamagedClear,
-  seedDamagedPayload,
-} from '@heynixie/events/test-utils';
+import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -145,18 +141,11 @@ async function setupTest() {
           subject,
 
           payload: { crop },
-          attachments: [
-            {
-              attachmentID: crypto.randomUUID(),
-              bytes: new TextEncoder().encode(`photo of ${crop}`),
-            },
-          ],
         });
 
         return {
           bedID: subject.id,
           eventID: envelope.eventID,
-          attachmentID: envelope.attachments[0]?.attachmentID ?? 'none',
         };
       }),
     writeTool: (tool: string) =>
@@ -230,16 +219,6 @@ async function setupTest() {
       testHost.write(shed, (tx) => tx.stopCause({ type: 'shed.tool', id: toolID })),
     readCauseState: (cause: readonly SubjectRef[]) =>
       testHost.read(garden, (tx) => tx.readCauseState(cause)),
-    readAttachment: (eventID: string, attachmentID: string) =>
-      testHost.read(garden, (tx) => tx.readAttachment(eventID, attachmentID)),
-    readAttachmentText: (eventID: string, attachmentID: string) =>
-      testHost.read(garden, async (tx) => {
-        const read = await tx.readAttachment(eventID, attachmentID);
-
-        return read.kind === 'present'
-          ? { kind: 'present', text: new TextDecoder().decode(read.bytes) }
-          : read;
-      }),
   };
 }
 
@@ -580,59 +559,6 @@ test('#readPayloads counts the subjects read directly, in the order of the event
   });
 });
 
-test('#readAttachment opens an attachment of its own event', async () => {
-  const ctx = await setupTest();
-  const sown = await ctx.sow('fennel');
-  const read = await ctx.readAttachmentText(sown.eventID, sown.attachmentID);
-
-  expect(read).toStrictEqual({ kind: 'present', text: 'photo of fennel' });
-});
-
-test('#readAttachment reads an attachment of an erased event as erased', async () => {
-  const ctx = await setupTest();
-  const sown = await ctx.sow('fennel');
-
-  await ctx.forgetBed(sown.bedID);
-
-  const read = await ctx.readAttachmentText(sown.eventID, sown.attachmentID);
-
-  expect(read).toStrictEqual({ kind: 'erased' });
-});
-
-test('#readAttachment reports a damaged attachment as a value', async () => {
-  const ctx = await setupTest();
-  const sown = await ctx.sow('fennel');
-
-  await seedDamagedAttachment(ctx.store, sown.attachmentID);
-
-  const read = await ctx.readAttachmentText(sown.eventID, sown.attachmentID);
-
-  expect(read).toStrictEqual({ kind: 'damaged', detail: expect.any(String) });
-});
-
-test('#readAttachment refuses an attachment that belongs to another event', async () => {
-  const ctx = await setupTest();
-  const fennel = await ctx.sow('fennel');
-  const dill = await ctx.sow('dill');
-
-  const reading = ctx.readAttachmentText(fennel.eventID, dill.attachmentID);
-
-  await expect(reading).rejects.toThrow(
-    `the attachment ${dill.attachmentID} does not belong to the event ${fennel.eventID}`,
-  );
-});
-
-test("#readAttachment refuses an attachment of another feature's event", async () => {
-  const ctx = await setupTest();
-  const eventID = await ctx.writeTool('trowel');
-
-  const reading = ctx.readAttachmentText(eventID, 'none');
-
-  await expect(reading).rejects.toThrow(
-    `garden may not read the event ${eventID}, which another owner holds`,
-  );
-});
-
 test('#readSubjectState reads a subject the log holds as present, and an ID it never held as unknown', async () => {
   const ctx = await setupTest();
   const bed = await ctx.digBed();
@@ -663,15 +589,6 @@ test("#readPayload refuses the kernel's own event to a feature", async () => {
   const eventID = await ctx.readKernelEventID();
 
   await expect(ctx.readPayload(eventID)).rejects.toThrow(
-    `garden may not read the event ${eventID}, which another owner holds`,
-  );
-});
-
-test("#readAttachment refuses an attachment of the kernel's own event to a feature", async () => {
-  const ctx = await setupTest();
-  const eventID = await ctx.readKernelEventID();
-
-  await expect(ctx.readAttachment(eventID, 'any-attachment')).rejects.toThrow(
     `garden may not read the event ${eventID}, which another owner holds`,
   );
 });

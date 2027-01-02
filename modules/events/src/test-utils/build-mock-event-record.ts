@@ -1,6 +1,6 @@
 import type { EventRecord } from '../log/write-event-record.ts';
 
-// A native record of one note, with no short ID, reference, clear field or attachment.
+// A native record of one note, with no short ID, reference or clear field.
 export function buildMockEventRecord(fields: Partial<EventRecord> = {}): EventRecord {
   return {
     eventID: 'e-9',
@@ -12,7 +12,6 @@ export function buildMockEventRecord(fields: Partial<EventRecord> = {}): EventRe
     references: [],
     clear: {},
     payload: { text: 'oil the hinge' },
-    attachments: [],
     ...fields,
   };
 }

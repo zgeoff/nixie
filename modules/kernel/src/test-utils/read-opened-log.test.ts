@@ -29,7 +29,7 @@ async function setupTest() {
 
   return {
     ...testHost,
-    writeNote: (id: string, parts: Pick<NewEvent, 'payload' | 'attachments'>) =>
+    writeNote: (id: string, parts: Pick<NewEvent, 'payload'>) =>
       testHost.write(garden, (tx) =>
         tx.append({
           kind: 'garden.noted',
@@ -64,14 +64,11 @@ async function setupTest() {
   };
 }
 
-test('it opens the payload, the attachments and the derived parts of an event', async () => {
+test('it opens the payload and the derived parts of an event', async () => {
   const ctx = await setupTest();
 
   const noted = await ctx.writeNote('gate', {
     payload: { text: 'The gate is green.' },
-    attachments: [
-      { attachmentID: 'sketch', bytes: new TextEncoder().encode('A sketch of the gate.') },
-    ],
   });
 
   await ctx.writeDerived(noted.eventID, 'green gate');
@@ -81,7 +78,7 @@ test('it opens the payload, the attachments and the derived parts of an event', 
   expect(events).toStrictEqual([
     {
       envelope: expect.objectContaining({ eventID: noted.eventID, kind: 'garden.noted' }),
-      texts: ['{"text":"The gate is green."}', 'A sketch of the gate.', 'green gate'],
+      texts: ['{"text":"The gate is green."}', 'green gate'],
     },
   ]);
 });

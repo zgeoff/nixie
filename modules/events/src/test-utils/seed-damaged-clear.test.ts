@@ -30,10 +30,6 @@ async function setupTest() {
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
       payload: { text: 'x' },
-      attachments: [
-        { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
-        { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
-      ],
     });
   });
 

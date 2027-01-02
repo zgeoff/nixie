@@ -12,7 +12,7 @@ import { KEYED_OWNER, buildKeyedProjection } from './test-utils/build-keyed-proj
 import { NOTES_OWNER, buildNotesProjection } from './test-utils/build-notes-projection.ts';
 import type { NotesTables } from './test-utils/build-notes-projection.ts';
 import {
-  seedDamagedAttachment,
+  seedAttachments,
   seedDamagedClear,
   seedDamagedPayload,
   seedErasedFlag,
@@ -22,6 +22,7 @@ import {
 } from './test-utils/index.ts';
 import type {
   AppendDraft,
+  AttachmentInfo,
   EventEnvelope,
   EventLog,
   EventsTables,
@@ -34,13 +35,14 @@ import type {
 async function setupTest() {
   const otherRootKey = crypto.getRandomValues(new Uint8Array(32));
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
+  const keyRing = openLocalKeyRing(rootKey);
   const ids = { uuid: () => crypto.randomUUID() };
   const notes = buildNotesProjection(1);
 
   const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER, KEYED_OWNER]);
 
   const log = openEventLog({
-    keyRing: openLocalKeyRing(rootKey),
+    keyRing,
     ids,
     projections: [buildOwnedProjections(NOTES_OWNER, [notes])],
     inMemory: [],
@@ -71,6 +73,8 @@ async function setupTest() {
         projections,
         inMemory: [],
       }),
+    writeAttachments: (eventID: string, attachments: readonly AttachmentInfo[]) =>
+      seedAttachments(store, keyRing, eventID, attachments),
     readNotes: () =>
       store.withReadTransaction((tx) =>
         NOTES_OWNER.toTables(tx).selectFrom('notes_items').selectAll().orderBy('seq').execute(),
@@ -193,7 +197,7 @@ test('it applies an appended event to the projection that lists its kind in the 
   expect(inside).toStrictEqual([{ event_id: 'e-1', seq: 1, text: 'hello', label: null }]);
 });
 
-test('it decrypts the payload and attachments it sealed', async () => {
+test('it decrypts the payload it sealed', async () => {
   const ctx = await setupTest();
 
   await ctx.write((tx) =>
@@ -204,27 +208,18 @@ test('it decrypts the payload and attachments it sealed', async () => {
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
       payload: { text: 'sealed words', nested: { list: [1, true, null] } },
-      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([0, 1, 2, 250]) }],
     }),
   );
 
-  const read = await ctx.read(async (tx) => ({
-    payload: await ctx.log.readPayload(tx, 'e-1'),
-    attachment: await ctx.log.readAttachment(tx, 'a-1'),
-    envelope: await ctx.log.readEnvelope(tx, 'e-1'),
-  }));
+  const payload = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
 
-  expect(read).toStrictEqual({
-    payload: {
-      kind: 'present',
-      payload: { text: 'sealed words', nested: { list: [1, true, null] } },
-    },
-    attachment: { kind: 'present', bytes: new Uint8Array([0, 1, 2, 250]) },
-    envelope: expect.objectContaining({ attachments: [{ attachmentID: 'a-1', sizeBytes: 4 }] }),
+  expect(payload).toStrictEqual({
+    kind: 'present',
+    payload: { text: 'sealed words', nested: { list: [1, true, null] } },
   });
 });
 
-test("it stores no plaintext payload or attachment in the log's rows", async () => {
+test("it stores no plaintext payload in the log's rows", async () => {
   const ctx = await setupTest();
 
   await ctx.write((tx) =>
@@ -235,21 +230,15 @@ test("it stores no plaintext payload or attachment in the log's rows", async () 
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
       payload: { secret: 'plaintext-marker-payload' },
-      attachments: [
-        { attachmentID: 'a-1', bytes: new TextEncoder().encode('plaintext-marker-attachment') },
-      ],
     }),
   );
 
   const bytes = await ctx.readRowBytes();
 
-  expect([
-    bytes.includes('plaintext-marker-payload'),
-    bytes.includes('plaintext-marker-attachment'),
-  ]).toStrictEqual([false, false]);
+  expect(bytes.includes('plaintext-marker-payload')).toBe(false);
 });
 
-test('it leaves no event, key, short ID, reference or attachment when the transaction rolls back', async () => {
+test('it leaves no event, key, short ID or reference when the transaction rolls back', async () => {
   const ctx = await setupTest();
 
   const attempt = ctx.write(async (tx) => {
@@ -262,7 +251,6 @@ test('it leaves no event, key, short ID, reference or attachment when the transa
       shortID: 'nte_1abc',
       references: [{ role: 'cause', target: { type: 'triggers.trigger', id: 'r-1' } }],
       payload: { text: 'never kept' },
-      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1]) }],
     });
 
     throw new Error('the feature failed after appending');
@@ -270,18 +258,12 @@ test('it leaves no event, key, short ID, reference or attachment when the transa
 
   await expect(attempt).rejects.toThrow('the feature failed after appending');
 
-  const tables = [
-    'events_log',
-    'events_keys',
-    'events_short_ids',
-    'events_references',
-    'events_attachments',
-  ] as const;
+  const tables = ['events_log', 'events_keys', 'events_short_ids', 'events_references'] as const;
 
   const counts = await Promise.all(tables.map((table) => ctx.countRows(table)));
   const notes = await ctx.readNotes();
 
-  expect({ counts, notes }).toStrictEqual({ counts: [0, 0, 0, 0, 0], notes: [] });
+  expect({ counts, notes }).toStrictEqual({ counts: [0, 0, 0, 0], notes: [] });
 });
 
 test.each([
@@ -300,16 +282,6 @@ test.each([
   ],
   ['a subject type with no owner', { subject: { type: 'note', id: 'n-1' } }, /set subject.type/u],
   ['an empty short ID', { shortID: '' }, /set shortID/u],
-  [
-    'a repeated attachment ID',
-    {
-      attachments: [
-        { attachmentID: 'a', bytes: new Uint8Array() },
-        { attachmentID: 'a', bytes: new Uint8Array() },
-      ],
-    },
-    /appears twice/u,
-  ],
 ])('it refuses to append %s', async (_name, change, message) => {
   const ctx = await setupTest();
 
@@ -641,7 +613,7 @@ test('it reports a subject as erased only once every event of it is erased', asy
   });
 });
 
-test('it refuses to read a payload or attachment under a key ring the log was not bound to', async () => {
+test('it refuses to read a payload under a key ring the log was not bound to', async () => {
   const ctx = await setupTest();
 
   const other = ctx.openOtherLog([]);
@@ -659,10 +631,6 @@ test('it refuses to read a payload or attachment under a key ring the log was no
 
   await expect(ctx.read((tx) => other.readPayload(tx, 'e-1'))).rejects.toThrow(
     'cannot read a payload: the key ring is not the one this log was bound to',
-  );
-
-  await expect(ctx.read((tx) => other.readAttachment(tx, 'a-1'))).rejects.toThrow(
-    'cannot read an attachment: the key ring is not the one this log was bound to',
   );
 });
 
@@ -813,10 +781,6 @@ test('#readPayloads gives each event of a mixed batch its own outcome, once for 
         kind: 'notes.written',
         subject: { type: 'notes.note', id: note },
         payload: { text: note },
-        attachments: [
-          { attachmentID: `${note}-z`, bytes: new Uint8Array([1]) },
-          { attachmentID: `${note}-a`, bytes: new Uint8Array([2]) },
-        ],
       });
     }
 
@@ -824,6 +788,12 @@ test('#readPayloads gives each event of a mixed batch its own outcome, once for 
   });
 
   await seedDamagedPayload(ctx.store, 'flipped');
+
+  await ctx.writeAttachments('stripped', [
+    { attachmentID: 'stripped-z', sizeBytes: 1 },
+    { attachmentID: 'stripped-a', sizeBytes: 1 },
+  ]);
+
   await seedLostAttachment(ctx.store, 'stripped-a');
 
   const payloads = await ctx.read((tx) =>
@@ -920,18 +890,6 @@ test('#readPayloads throws a store error, and never reads it as damage', async (
   );
 });
 
-test('#readAttachment throws a store error, and never reads it as damage', async () => {
-  const ctx = await setupTest();
-
-  await ctx.write((tx) =>
-    EVENTS_OWNER.toTables(tx).schema.dropTable('events_attachments').execute(),
-  );
-
-  await expect(ctx.read((tx) => ctx.log.readAttachment(tx, 'a-1'))).rejects.toThrow(
-    'no such table: events_attachments',
-  );
-});
-
 test('#readEnvelopes gives each event the envelope that reading it alone gives, and leaves out an ID the log does not hold', async () => {
   const ctx = await setupTest();
 
@@ -949,10 +907,6 @@ test('#readEnvelopes gives each event the envelope that reading it alone gives, 
       ],
       clear: { label: 'seeds' },
       payload: { text: 'sow the beans' },
-      attachments: [
-        { attachmentID: 'z-first', bytes: new Uint8Array([1]) },
-        { attachmentID: 'a-second', bytes: new Uint8Array([2, 3]) },
-      ],
     });
 
     await ctx.log.append(tx, {
@@ -966,6 +920,11 @@ test('#readEnvelopes gives each event the envelope that reading it alone gives, 
 
     await ctx.log.erase(tx, { eventID: 'e-2' }, { actorID: 'actor-a', atMs: 3 });
   });
+
+  await ctx.writeAttachments('e-1', [
+    { attachmentID: 'z-first', sizeBytes: 1 },
+    { attachmentID: 'a-second', sizeBytes: 2 },
+  ]);
 
   const reads = await ctx.read(async (tx) => ({
     batch: await ctx.log.readEnvelopes(tx, ['e-2', 'absent', 'e-1']),
@@ -1028,12 +987,11 @@ test('#readEnvelopes throws when one record of the batch is damaged', async () =
         kind: 'notes.written',
         subject: { type: 'notes.note', id: eventID },
         payload: { text: 'x' },
-        attachments: [{ attachmentID: `photo-of-${eventID}`, bytes: new Uint8Array([1]) }],
       });
     }
   });
 
-  await seedLostAttachment(ctx.store, 'photo-of-e-2');
+  await seedDamagedClear(ctx.store, 'e-2');
 
   await expect(ctx.read((tx) => ctx.log.readEnvelopes(tx, ['e-1', 'e-2']))).rejects.toThrow(
     'event e-2 is damaged',
@@ -1148,9 +1106,10 @@ test('it erases one event, keeping its envelope and clear fields, and records th
       subject: { type: 'notes.note', id: 'n-1' },
       clear: { label: 'kept' },
       payload: { text: 'gone' },
-      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([7]) }],
     }),
   );
+
+  await ctx.writeAttachments('e-1', [{ attachmentID: 'a-1', sizeBytes: 1 }]);
 
   const result = await ctx.write((tx) =>
     ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'owner-1', atMs: 50 }),
@@ -1161,7 +1120,6 @@ test('it erases one event, keeping its envelope and clear fields, and records th
   const read = await ctx.read(async (tx) => ({
     events: await ctx.log.read(tx, {}),
     payload: await ctx.log.readPayload(tx, 'e-1'),
-    attachment: await ctx.log.readAttachment(tx, 'a-1'),
   }));
 
   expect(read).toStrictEqual({
@@ -1196,13 +1154,17 @@ test('it erases one event, keeping its envelope and clear fields, and records th
       },
     ],
     payload: { kind: 'erased', erasedAtMs: 50, why: 'forget' },
-    attachment: { kind: 'missing' },
   });
 
   expect({
     keys: await ctx.countRows('events_keys'),
+    attachments: await ctx.countRows('events_attachments'),
     notes: await ctx.readNotes(),
-  }).toStrictEqual({ keys: 1, notes: [{ event_id: 'e-1', seq: 1, text: null, label: 'kept' }] });
+  }).toStrictEqual({
+    keys: 1,
+    attachments: 0,
+    notes: [{ event_id: 'e-1', seq: 1, text: null, label: 'kept' }],
+  });
 });
 
 test('it erases a subject and leaves all other events including copies', async () => {
@@ -1300,9 +1262,6 @@ test("it leaves no erased key, ciphertext or plaintext in the log's rows after e
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
       payload: { text: 'erase-marker-payload' },
-      attachments: [
-        { attachmentID: 'a-1', bytes: new TextEncoder().encode('erase-marker-attachment') },
-      ],
     }),
   );
 
@@ -1312,15 +1271,9 @@ test("it leaves no erased key, ciphertext or plaintext in the log's rows after e
     const key = await db.selectFrom('events_keys').select('wrapped').executeTakeFirstOrThrow();
     const log = await db.selectFrom('events_log').select('payload').executeTakeFirstOrThrow();
 
-    const attachment = await db
-      .selectFrom('events_attachments')
-      .select('content')
-      .executeTakeFirstOrThrow();
-
     return {
       wrapped: Buffer.from(key.wrapped),
       payload: Buffer.from(log.payload ?? []),
-      attachment: Buffer.from(attachment.content),
     };
   });
 
@@ -1331,12 +1284,10 @@ test("it leaves no erased key, ciphertext or plaintext in the log's rows after e
   expect({
     wrappedKey: bytes.includes(sealed.wrapped),
     sealedPayload: bytes.includes(sealed.payload),
-    sealedAttachment: bytes.includes(sealed.attachment),
     plaintext: bytes.includes('erase-marker'),
   }).toStrictEqual({
     wrappedKey: false,
     sealedPayload: false,
-    sealedAttachment: false,
     plaintext: false,
   });
 });
@@ -1771,30 +1722,27 @@ test('it refuses to append a draft whose reference is not an object', async () =
   );
 });
 
-test.each(['references', 'attachments'])(
-  'it refuses to append a draft whose %s array has a hole',
-  async (field) => {
-    const ctx = await setupTest();
+test('it refuses to append a draft whose references array has a hole', async () => {
+  const ctx = await setupTest();
 
-    const holey: unknown[] = [];
+  const holey: unknown[] = [];
 
-    const draft: AppendDraft = {
-      eventID: 'e-1',
-      atMs: 1,
-      actorID: 'actor-a',
-      kind: 'notes.written',
-      subject: { type: 'notes.note', id: 'n-1' },
-      payload: {},
-    };
+  const draft: AppendDraft = {
+    eventID: 'e-1',
+    atMs: 1,
+    actorID: 'actor-a',
+    kind: 'notes.written',
+    subject: { type: 'notes.note', id: 'n-1' },
+    payload: {},
+  };
 
-    holey.length = 1;
+  holey.length = 1;
 
-    // An untyped caller can send a sparse array, whose hole a plain every() would skip.
-    const untyped = Object.assign(draft, { [field]: holey });
+  // An untyped caller can send a sparse array, whose hole a plain every() would skip.
+  const untyped = Object.assign(draft, { references: holey });
 
-    await expect(ctx.write((tx) => ctx.log.append(tx, untyped))).rejects.toThrow(/give each/u);
-  },
-);
+  await expect(ctx.write((tx) => ctx.log.append(tx, untyped))).rejects.toThrow(/give each/u);
+});
 
 test('it calls forget once for a live erasure, and not again at the next sync', async () => {
   const ctx = await setupTest();
@@ -1926,9 +1874,10 @@ test('it reads the payload of an event marked erased that still holds an attachm
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
       payload: { text: 'still sealed' },
-      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1]) }],
     });
   });
+
+  await ctx.writeAttachments('e-1', [{ attachmentID: 'a-1', sizeBytes: 1 }]);
 
   await seedErasedFlag(ctx.store, 'e-1');
   await seedStaleProjections(ctx.store);
@@ -1967,27 +1916,22 @@ test('it reads an event whose attachment row was lost as damaged, naming the eve
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
       payload: { text: 'with two files' },
-      attachments: [
-        { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
-        { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
-      ],
     });
   });
+
+  await ctx.writeAttachments('e-1', [
+    { attachmentID: 'a-1', sizeBytes: 1 },
+    { attachmentID: 'a-2', sizeBytes: 1 },
+  ]);
 
   await seedLostAttachment(ctx.store, 'a-2');
   await seedStaleProjections(ctx.store);
 
   const damage = 'event e-1 is damaged: it was written with 2 attachments but 1 remain';
 
-  const reads = await ctx.read(async (tx) => ({
-    payload: await ctx.log.readPayload(tx, 'e-1'),
-    attachment: await ctx.log.readAttachment(tx, 'a-1'),
-  }));
+  const payload = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
 
-  expect(reads).toStrictEqual({
-    payload: { kind: 'damaged', detail: damage },
-    attachment: { kind: 'damaged', detail: damage },
-  });
+  expect(payload).toStrictEqual({ kind: 'damaged', detail: damage });
 
   await expect(ctx.read((tx) => ctx.log.readEnvelope(tx, 'e-1'))).rejects.toThrow(damage);
   await expect(ctx.read((tx) => ctx.log.read(tx, {}))).rejects.toThrow(damage);
@@ -2032,39 +1976,6 @@ test('it refuses to bind a key ring to a log that holds sealed keys but lost its
   expect(checkAgain).toStrictEqual({ kind: 'unbound' });
 });
 
-test('it reads an attachment with a flipped bit as damaged, and keeps the payload readable', async () => {
-  const ctx = await setupTest();
-
-  await ctx.write((tx) =>
-    ctx.log.append(tx, {
-      eventID: 'e-1',
-      atMs: 1,
-      actorID: 'actor-a',
-      kind: 'notes.written',
-      subject: { type: 'notes.note', id: 'n-1' },
-      payload: { text: 'x' },
-      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1, 2]) }],
-    }),
-  );
-
-  await seedDamagedAttachment(ctx.store, 'a-1');
-
-  const reads = await ctx.read(async (tx) => ({
-    attachment: await ctx.log.readAttachment(tx, 'a-1'),
-    payload: await ctx.log.readPayload(tx, 'e-1'),
-  }));
-
-  expect(reads).toStrictEqual({
-    attachment: {
-      kind: 'damaged',
-      detail: expect.stringMatching(
-        /^event e-1 is damaged: its attachment a-1 could not be opened/u,
-      ),
-    },
-    payload: { kind: 'present', payload: { text: 'x' } },
-  });
-});
-
 test.each([
   ['a payload with a flipped bit', 'flipped', {}],
   ['a lost attachment row', 'lost-attachment', {}],
@@ -2082,10 +1993,11 @@ test.each([
         subject: { type: 'notes.note', id: 'n-1' },
         clear: { label: 'chores' },
         payload: { text: 'sweep the porch' },
-        attachments: [{ attachmentID: `of-${eventID}`, bytes: new Uint8Array([1]) }],
       });
     }
   });
+
+  await ctx.writeAttachments('e-2', [{ attachmentID: 'of-e-2', sizeBytes: 1 }]);
 
   const seeds: Record<string, () => Promise<void>> = {
     flipped: () => seedDamagedPayload(ctx.store, 'e-2'),
@@ -2312,7 +2224,6 @@ test('#eraseQuotes leaves a damaged event that quotes the subject, erases the ot
     for (const [eventID, subjectID] of [
       ['e-torn-payload', 'n-2'],
       ['e-torn-clear', 'n-3'],
-      ['e-torn-photo', 'n-5'],
       ['e-quote', 'n-4'],
     ] as const) {
       await ctx.log.append(tx, {
@@ -2323,14 +2234,12 @@ test('#eraseQuotes leaves a damaged event that quotes the subject, erases the ot
         subject: { type: 'notes.note', id: subjectID },
         references: [{ role: 'quotes', target: { type: 'notes.note', id: 'n-1' } }],
         payload: { text: eventID },
-        attachments: [{ attachmentID: `of-${eventID}`, bytes: new Uint8Array([1]) }],
       });
     }
   });
 
   await seedDamagedPayload(ctx.store, 'e-torn-payload');
   await seedDamagedClear(ctx.store, 'e-torn-clear');
-  await seedDamagedAttachment(ctx.store, 'of-e-torn-photo');
 
   const subject = { type: 'notes.note', id: 'n-1' };
 
@@ -2344,9 +2253,9 @@ test('#eraseQuotes leaves a damaged event that quotes the subject, erases the ot
     quoting: {
       erasedEventIDs: ['e-quote'],
       erasedSubjectTypes: ['notes.note'],
-      leftEventIDs: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo'],
+      leftEventIDs: ['e-torn-payload', 'e-torn-clear'],
     },
-    quotes: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo', 'e-quote'],
+    quotes: ['e-torn-payload', 'e-torn-clear', 'e-quote'],
   });
 });
 
@@ -2517,9 +2426,10 @@ test('it erases a subject when its own event is marked erased but still holds an
       kind: 'notes.written',
       subject,
       payload: { text: 'sweep the porch' },
-      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1]) }],
     }),
   );
+
+  await ctx.writeAttachments('e-1', [{ attachmentID: 'a-1', sizeBytes: 1 }]);
 
   await seedErasedFlag(ctx.store, 'e-1');
 

@@ -472,9 +472,6 @@
 @heynixie/kernel NetworkSocketRequest.secret
 @heynixie/kernel NetworkSocketRequest.signal
 @heynixie/kernel NewEvent
-@heynixie/kernel NewEvent.attachments
-@heynixie/kernel NewEvent.attachments.attachmentID
-@heynixie/kernel NewEvent.attachments.bytes
 @heynixie/kernel NewEvent.clear
 @heynixie/kernel NewEvent.kind
 @heynixie/kernel NewEvent.payload
@@ -864,10 +861,6 @@
 @heynixie/kernel ReadTx.derived.read.producer
 @heynixie/kernel ReadTx.fingerprint
 @heynixie/kernel ReadTx.nowMs
-@heynixie/kernel ReadTx.readAttachment
-@heynixie/kernel ReadTx.readAttachment.bytes
-@heynixie/kernel ReadTx.readAttachment.detail
-@heynixie/kernel ReadTx.readAttachment.kind
 @heynixie/kernel ReadTx.readCauseState
 @heynixie/kernel ReadTx.readCauseState.held
 @heynixie/kernel ReadTx.readCauseState.held.scope

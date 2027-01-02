@@ -12,6 +12,5 @@ test('it builds a native record of a note, with the given fields in place of its
     references: [],
     clear: {},
     payload: { text: 'oil the hinge' },
-    attachments: [],
   });
 });

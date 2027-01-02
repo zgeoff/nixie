@@ -3,7 +3,6 @@ import { buildSealContext } from '../crypto/build-seal-context.ts';
 import { createContentKey } from '../crypto/create-content-key.ts';
 import { sealBytes } from '../crypto/seal-bytes.ts';
 import type {
-  AttachmentDraft,
   EventEnvelope,
   IDSource,
   JsonObject,
@@ -27,7 +26,6 @@ export interface EventRecord {
   readonly references: readonly Reference[];
   readonly clear: JsonObject;
   readonly payload: JsonObject;
-  readonly attachments: readonly AttachmentDraft[];
 }
 
 export interface RecordWriter {
@@ -35,8 +33,8 @@ export interface RecordWriter {
   readonly ids: IDSource;
 }
 
-// Writes the row, its short ID, its references, its wrapped key and its sealed attachments, and
-// returns the envelope.
+// Writes the row, its short ID, its references and its wrapped key, and returns the
+// envelope.
 export async function writeEventRecord(
   tx: WriteTransaction,
   writer: RecordWriter,
@@ -64,15 +62,9 @@ export async function writeEventRecord(
       .execute();
   }
 
-  const attachments = record.attachments.map((attachment) => ({
-    event_id: record.eventID,
-    attachment_id: attachment.attachmentID,
-    size_bytes: attachment.bytes.byteLength,
-  }));
-
   const shortID = await readRecordShortID(tx, record);
 
-  return openEnvelope(row, { references, attachments, shortID });
+  return openEnvelope(row, { references, attachments: [], shortID });
 }
 
 async function writePresentEvent(
@@ -86,37 +78,15 @@ async function writePresentEvent(
 
   const plain = new TextEncoder().encode(JSON.stringify(record.payload));
 
-  const payloadContext = buildSealContext(record.eventID, record.kind, {
-    attachmentIDs: record.attachments.map((attachment) => attachment.attachmentID),
-  });
-
   const row = await writeLogRow(tx, record, {
     keyID,
-    sealedPayload: sealBytes(dataKey, plain, payloadContext),
+    sealedPayload: sealBytes(dataKey, plain, buildSealContext(record.eventID, record.kind, [])),
   });
 
   await db
     .insertInto('events_keys')
     .values({ key_id: keyID, wrapped: writer.keyRing.wrap(keyID, dataKey) })
     .execute();
-
-  for (const [position, attachment] of record.attachments.entries()) {
-    const context = buildSealContext(record.eventID, record.kind, {
-      attachmentID: attachment.attachmentID,
-      position,
-    });
-
-    await db
-      .insertInto('events_attachments')
-      .values({
-        attachment_id: attachment.attachmentID,
-        event_id: record.eventID,
-        position,
-        size_bytes: attachment.bytes.byteLength,
-        content: sealBytes(dataKey, attachment.bytes, context),
-      })
-      .execute();
-  }
 
   return row;
 }
@@ -145,7 +115,7 @@ async function writeLogRow(
     erased: 0,
     erased_at_ms: null,
     erased_why: null,
-    attachment_count: record.attachments.length,
+    attachment_count: 0,
   };
 
   const inserted = await EVENTS_OWNER.toTables(tx)

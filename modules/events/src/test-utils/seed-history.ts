@@ -7,7 +7,7 @@ import type { RecordWriter } from '../log/write-event-record.ts';
 import { writeAbsentProjectionsStale } from '../projections/write-absent-projections-stale.ts';
 import type { AppendDraft, JsonObject } from '../types.ts';
 
-export interface HistoryRecord extends Omit<AppendDraft, 'payload' | 'attachments'> {
+export interface HistoryRecord extends Omit<AppendDraft, 'payload'> {
   readonly content:
     | { readonly kind: 'present'; readonly payload: JsonObject }
     | { readonly kind: 'erased'; readonly erasedAtMs: number | null };
@@ -49,7 +49,6 @@ export async function seedHistory(
       shortID: draft.shortID ?? null,
       references: draft.references ?? [],
       clear: draft.clear ?? {},
-      attachments: [],
     });
 
     if (content.kind === 'erased') {

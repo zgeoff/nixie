@@ -7,7 +7,7 @@ export interface OpenedEvent {
   // Never sealed, so its subject, references and clear fields can hold words of their own.
   readonly envelope: EventEnvelope;
 
-  // The payload as JSON, then each attachment and each derived part, as the log's keys open them.
+  // The payload as JSON, then each derived part, as the log's keys open them.
   readonly texts: readonly string[];
 }
 
@@ -49,14 +49,6 @@ async function readTexts(
   const payload = await log.readPayload(tx, eventID);
 
   const texts = [...toPayloadTexts(payload, eventID)];
-
-  for (const info of envelope.attachments) {
-    const attachment = await log.readAttachment(tx, info.attachmentID);
-
-    invariant(attachment.kind === 'present', `an attachment of event ${eventID} does not open`);
-
-    texts.push(toText(attachment.bytes));
-  }
 
   const derived = await EVENTS_OWNER.toTables(tx)
     .selectFrom('events_derived')

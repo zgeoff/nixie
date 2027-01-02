@@ -191,7 +191,7 @@ function buildNextContent(
   return { clear, payload: nextPayload };
 }
 
-// Seals under the event's own key, so its attachments still open and an erasure still ends both.
+// Seals under the event's own key, so an erasure still ends it.
 function sealAgain(keyRing: KeyRing, record: SealedRecord, payload: JsonObject): Uint8Array {
   const row = record.row;
 
@@ -200,7 +200,7 @@ function sealAgain(keyRing: KeyRing, record: SealedRecord, payload: JsonObject):
   return sealBytes(
     keyRing.unwrap(row.key_id, record.wrappedKey),
     new TextEncoder().encode(JSON.stringify(payload)),
-    buildSealContext(row.event_id, row.kind, { attachmentIDs: record.attachmentIDs }),
+    buildSealContext(row.event_id, row.kind, record.attachmentIDs),
   );
 }
 
