@@ -19,9 +19,9 @@ The page is `/servers`.
 - disconnect: confirm to remove the server, its tools and its sign-in.
 - use: the assistant finds a server's tool by search. A read runs at once, and a change waits for
   the user's approval.
-- changed tools: check new and changed tools on "Servers". Expect no message in the conversation.
-  If a tool changes while a call waits for approval, nixie asks again after the user approves the call. Check
-  the second card for what the tool does now.
+- changed tools: look for new tools on "Servers". Expect no message in the conversation. If a tool
+  changes while a call waits, approve the call and check that a second card asks you again with the
+  new description.
 - answer with mismatched data: if a tool's structured data fails its output schema, the assistant
   still gets any usable text. An unusable reply from a tool that changes things can raise a "Did it
   happen?" card.
