@@ -228,9 +228,16 @@ test('it marks what waits as reworded once its text changes, and for no other ch
 
   const reworded = await health.readWaiting();
 
+  const item = {
+    subject: { type: 'health.issue', id: expect.any(String) },
+    sinceMs: expect.any(Number),
+    level: 'alert' as const,
+    page: '/health',
+  };
+
   expect([escalated.items, reworded.items]).toStrictEqual([
-    [expect.not.objectContaining({ rewordedAtMs: expect.anything() })],
-    [expect.objectContaining({ text: 'The pump is cracked.', rewordedAtMs: expect.any(Number) })],
+    [{ ...item, text: 'The pump is dry.' }],
+    [{ ...item, text: 'The pump is cracked.', rewordedAtMs: expect.any(Number) }],
   ]);
 });
 
