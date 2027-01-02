@@ -204,6 +204,7 @@ test('it shows the reported status even when no checks ran and reloads the repor
 
   ctx.stub.updateValue('health.read', {
     status: 'ready',
+    issues: [],
     parts: [{ part: 'pump', isReady: true }],
   });
 
@@ -253,6 +254,7 @@ test('it removes the previous report warning and shows the new result on retry',
 
   ctx.stub.updateValue('health.read', {
     status: 'ready',
+    issues: [],
     parts: [{ part: 'pump', isReady: true }],
   });
 
