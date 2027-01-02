@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
@@ -434,11 +434,11 @@ test('it shows each entry with its group and its marks, and names a forgotten on
     .map((row) => [row.getAttribute('aria-label'), row.textContent]);
 
   expect(facts).toStrictEqual([
+    ['Garden card', 'Garden cardGroup market · CardReveal cardLock'],
     [
       'Tide shop',
       'Tide shopGroup default · Locked · Pending, no sign-in yet · https://tide.example · marlowReveal passwordUnlock',
     ],
-    ['Garden card', 'Garden cardGroup market · CardReveal cardLock'],
     ['Forgotten entry acc_p7w2', 'Forgotten entry'],
   ]);
 });
@@ -690,6 +690,11 @@ test('it asks for a passkey first when you lock an entry and have none', async (
 
 test('it sets up your locks at the first lock, locks the entry, and shows the recovery code even once the vault fails to load', async () => {
   const ctx = setupTest();
+  const scroll = spyOn(Element.prototype, 'scrollIntoView');
+
+  onTestFinished(() => {
+    scroll.mockRestore();
+  });
 
   ctx.addPasskey();
   ctx.stub.updateValue('vault.set-up-lock', { publicKeyDigest: 'digest-1', recoveryVersion: 1 });
@@ -765,6 +770,7 @@ test('it sets up your locks at the first lock, locks the entry, and shows the re
 
   await shown.rows.findByRole('button', { name: 'Unlock' });
 
+  expect(scroll.mock.contexts).toSatisfyAny((target) => target.contains(code));
   expect(code.textContent).toMatch(/^(?:[A-Z2-7]{4} ){12}[A-Z2-7]{4}$/u);
 
   await waitFor(() => {
@@ -1054,6 +1060,90 @@ test('it adds a card', async () => {
   ]);
 });
 
+test.each([
+  {
+    label: 'Card number',
+    result: {
+      kind: 'invalid' as const,
+      issues: [{ path: ['number'], message: 'Check the card number.' }],
+    },
+    words: 'Check the card number.',
+  },
+  {
+    label: 'Security code',
+    result: {
+      kind: 'invalid' as const,
+      issues: [{ path: ['code'], message: 'Write the digits of the code.' }],
+    },
+    words: 'Write the digits of the code.',
+  },
+  {
+    label: /^Expiry/u,
+    result: {
+      kind: 'invalid' as const,
+      issues: [{ path: ['expiry'], message: 'This card has expired.' }],
+    },
+    words: 'This card has expired.',
+  },
+])('it says at the field why nixie refused a card: $words', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('vault.add', row.result);
+
+  const rendered = ctx.show();
+
+  const open = await rendered.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
+  await userEvent.click(rendered.getByRole('button', { name: 'Card' }));
+
+  const fields = within(rendered.getByRole('dialog', { name: 'Add an item' }));
+
+  await userEvent.type(fields.getByLabelText('Card label'), 'Garden card');
+  await userEvent.type(fields.getByLabelText('Card number'), '4000000000000002');
+  await userEvent.type(fields.getByLabelText(/^Expiry/u), '09/21');
+  await userEvent.type(fields.getByLabelText('Security code'), '123');
+  await userEvent.click(fields.getByRole('button', { name: 'Add card' }));
+
+  const field = fields.getByLabelText(row.label);
+
+  await waitFor(() => {
+    expect(field).toBeInvalid();
+  });
+
+  expect(field).toHaveAccessibleDescription(row.words);
+  expect(fields.getAllByText(row.words, { exact: false })).toHaveLength(1);
+
+  await userEvent.type(field, '1');
+
+  expect(field).toBeValid();
+});
+
+test('it keeps the place of an entry when nixie lists it last after a lock', async () => {
+  const ctx = setupTest();
+  const alder = ctx.buildEntry({ label: 'Alder' });
+  const birch = ctx.buildEntry({ entryID: 'entry-2', label: 'Birch' });
+  const cedar = ctx.buildEntry({ entryID: 'entry-3', label: 'Cedar' });
+
+  ctx.stub.updateValue('vault.lock', {});
+
+  const shown = await ctx.showEntries(alder, birch, cedar);
+
+  ctx.stub.updateValue('vault.read-entries', {
+    ...ctx.vault,
+    entries: [birch, cedar, { ...alder, isLocked: true }],
+  });
+
+  const row = within(shown.rows.getByRole('listitem', { name: 'Alder' }));
+
+  await userEvent.click(row.getByRole('button', { name: 'Lock' }));
+  await row.findByRole('button', { name: 'Unlock' });
+
+  expect(
+    shown.rows.getAllByRole('listitem').map((item) => item.getAttribute('aria-label')),
+  ).toStrictEqual(['Alder', 'Birch', 'Cedar']);
+});
+
 test('it offers no card form while nixie takes no cards', async () => {
   const ctx = setupTest();
 
@@ -1208,6 +1298,10 @@ test('it adds a group, makes one the default and removes one', async () => {
   await market.findByText('Default · 0 entries');
 
   expect(market.queryByRole('button', { name: 'Actions for market' })).toBeNull();
+
+  await waitFor(() => {
+    expect(rendered.getByRole('heading', { name: 'Groups' })).toHaveFocus();
+  });
 
   ctx.stub.updateValue('vault.read-entries', { ...ctx.vault, groups: updated });
 

@@ -9,7 +9,7 @@ import {
 } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
@@ -36,6 +36,7 @@ export function MandateForm(props: MandateFormProps): ReactNode {
   const queryClient = useQueryClient();
   const choices = useAgentChoices();
   const press = usePress('rules.propose-mandate', 'new');
+  const addButton = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -56,6 +57,16 @@ export function MandateForm(props: MandateFormProps): ReactNode {
         queryClient.invalidateQueries({ queryKey: buildOperationKey('rules.list') }),
       ]),
   });
+
+  // A problem is with the mandate as it was sent, so a change to the mandate takes it away.
+  const updateDraft = (changed: Partial<MandateDraft>): void => {
+    setDraft({ ...draft, ...changed });
+    setProblem(null);
+
+    if (start.isError) {
+      start.reset();
+    }
+  };
 
   const error = problem ?? (start.isError ? describeMandateError(start.error, props.zone) : null);
 
@@ -98,7 +109,7 @@ export function MandateForm(props: MandateFormProps): ReactNode {
           label="Title"
           maxLength={120}
           onChange={(event) => {
-            setDraft({ ...draft, title: event.target.value });
+            updateDraft({ title: event.target.value });
           }}
           placeholder="Handle invitations"
           value={draft.title}
@@ -108,7 +119,7 @@ export function MandateForm(props: MandateFormProps): ReactNode {
           hint="Leave empty to end at the next midnight."
           label={`Ends (${props.zone})`}
           onChange={(event) => {
-            setDraft({ ...draft, ends: event.target.value });
+            updateDraft({ ends: event.target.value });
           }}
           type="datetime-local"
           value={draft.ends}
@@ -138,9 +149,10 @@ export function MandateForm(props: MandateFormProps): ReactNode {
             icon="add"
             kind="plain"
             label="Add a rule"
+            ref={addButton}
             onClick={() => {
               setSelected(draft.rules.length);
-              setDraft({ ...draft, rules: [...draft.rules, buildEmptyRuleDraft()] });
+              updateDraft({ rules: [...draft.rules, buildEmptyRuleDraft()] });
             }}
             size="small"
           />
@@ -152,7 +164,12 @@ export function MandateForm(props: MandateFormProps): ReactNode {
             label={`Remove rule ${String(selected + 1)}`}
             onClick={() => {
               setSelected(Math.max(0, selected - 1));
-              setDraft({ ...draft, rules: draft.rules.toSpliced(selected, 1) });
+              updateDraft({ rules: draft.rules.toSpliced(selected, 1) });
+
+              // the last rule takes this button away
+              if (draft.rules.length === 2) {
+                addButton.current?.focus();
+              }
             }}
             size="small"
           />
@@ -170,7 +187,7 @@ export function MandateForm(props: MandateFormProps): ReactNode {
             key={index}
             label={`Rule ${String(index + 1)}`}
             onDraft={(next) => {
-              setDraft({ ...draft, rules: draft.rules.with(index, next) });
+              updateDraft({ rules: draft.rules.with(index, next) });
             }}
             zone={props.zone}
           />

@@ -2,6 +2,7 @@ import type { InputOf } from '@heynixie/contract';
 import { FieldGrid, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { GroupField } from './group-field.tsx';
+import type { CardIssue } from './pick-card-issue.ts';
 import { readFieldText } from './read-field-text.ts';
 import type { VaultGroup } from './types.ts';
 
@@ -10,10 +11,15 @@ interface CardFieldsProps {
 
   // false while another kind of item shows, so the form sends without these
   readonly isShown: boolean;
+
+  readonly issue: CardIssue | null;
 }
 
 // A payment card.
 export function CardFields(props: CardFieldsProps): ReactNode {
+  const pickError = (field: string): string | undefined =>
+    props.issue?.field === field ? props.issue.message : undefined;
+
   return (
     <>
       <FieldGrid>
@@ -26,6 +32,7 @@ export function CardFields(props: CardFieldsProps): ReactNode {
         />
         <TextField
           autoComplete="off"
+          error={pickError('number')}
           inputMode="numeric"
           label="Card number"
           name="number"
@@ -34,6 +41,7 @@ export function CardFields(props: CardFieldsProps): ReactNode {
         />
         <TextField
           autoComplete="off"
+          error={pickError('expiry')}
           label="Expiry"
           name="expiry"
           placeholder="MM/YY"
@@ -41,6 +49,7 @@ export function CardFields(props: CardFieldsProps): ReactNode {
         />
         <TextField
           autoComplete="off"
+          error={pickError('code')}
           inputMode="numeric"
           label="Security code"
           name="code"

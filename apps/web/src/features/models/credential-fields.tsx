@@ -9,6 +9,9 @@ interface CredentialFieldsProps {
   readonly isDisabled: boolean;
   readonly secret: string;
   readonly lastDay: string;
+
+  // whether that day is before today
+  readonly isOver: boolean;
   readonly onSecret: (secret: string) => void;
   readonly onLastDay: (lastDay: string) => void;
 }
@@ -34,6 +37,7 @@ export function CredentialFields(props: CredentialFieldsProps): ReactNode {
         />
         <TextField
           disabled={props.isDisabled}
+          error={props.isOver ? 'This day is over. Choose today or later.' : undefined}
           hint="Leave blank for no end date."
           label="Expires"
           onChange={(event) => {

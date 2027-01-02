@@ -20,6 +20,7 @@ import { usePress } from '../../system/act/use-press.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { DisconnectControl } from './disconnect-control.tsx';
 import { formatServerAccess } from './format-server-access.ts';
+import { hasConnectionChanged } from './has-connection-changed.ts';
 import { ReturnAddress } from './return-address.tsx';
 import { ServerForm } from './server-form.tsx';
 import type { ShownServer } from './types.ts';
@@ -41,15 +42,17 @@ export function ServerRow(props: ServerRowProps): ReactNode {
   // Asks the server where to sign in, then opens that site in this tab. The site sends the browser
   // back to nixie, which opens this page again.
   const signIn = useMutation({
-    mutationFn: async () => {
-      await runOperation(find, { server: server.name });
+    mutationFn: async (tried: ShownServer) => {
+      await runOperation(find, { server: tried.name });
 
-      const begun = await runForValue(begin, { server: server.name });
+      const begun = await runForValue(begin, { server: tried.name });
 
       globalThis.location.assign(begun.authorizeURL);
     },
   });
 
+  // The problem of a sign-in says nothing of the connection that took its place.
+  const signInError = hasConnectionChanged(signIn.variables ?? null, server) ? null : signIn.error;
   const isOpening = signIn.isPending || signIn.isSuccess;
 
   const close = () => {
@@ -79,7 +82,7 @@ export function ServerRow(props: ServerRowProps): ReactNode {
               kind={needsSignIn ? 'pink' : 'plain'}
               label={isOpening ? 'Opening the sign-in site…' : pickSignInLabel(server)}
               onClick={() => {
-                signIn.mutate();
+                signIn.mutate(server);
               }}
               size="small"
             />
@@ -117,7 +120,7 @@ export function ServerRow(props: ServerRowProps): ReactNode {
       <Stack>
         <PressWait press={find} />
         <PressWait press={begin} />
-        <PressError error={signIn.error}>The sign-in did not start.</PressError>
+        <PressError error={signInError}>The sign-in did not start.</PressError>
         {server.trouble === null ? null : (
           <div role="status">
             <Notice tone="yellow">

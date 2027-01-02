@@ -215,9 +215,8 @@ function SessionBody(props: SessionBodyProps): ReactNode {
                 </Notice>
               </section>
             )}
-            {session.isFollowed ? (
-              <SessionMessageBox codingID={session.codingID} />
-            ) : (
+            {session.isFollowed ? <SessionMessageBox codingID={session.codingID} /> : null}
+            {session.isFollowed || session.state === 'starting' ? null : (
               <Note>nixie isn’t following this session.</Note>
             )}
             {session.brief === null || session.brief === '' ? null : (

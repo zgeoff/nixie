@@ -12,7 +12,7 @@ import {
 } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -34,6 +34,24 @@ export function VaultGroups(props: VaultGroupsProps): ReactNode {
   const setDefault = usePress('vault.set-default-group', props.groups);
   const [name, setName] = useState('');
   const [dialog, setDialog] = useState<'add' | VaultGroup | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // the group you made the default here, until the list shows it
+  const madeDefault = useRef<string | null>(null);
+
+  // The default group has no menu, so the menu that made it the default goes, and the focus with it.
+  useEffect(() => {
+    const current = props.groups.find((group) => group.isDefault);
+
+    if (current !== undefined && current.groupID === madeDefault.current) {
+      madeDefault.current = null;
+
+      if (document.activeElement === document.body) {
+        heading.current?.focus();
+      }
+    }
+  }, [props.groups]);
+
   const removing = dialog === null || dialog === 'add' ? null : dialog;
 
   const canRemove =
@@ -77,6 +95,7 @@ export function VaultGroups(props: VaultGroupsProps): ReactNode {
         />
       }
       id="vault-groups-heading"
+      ref={heading}
       tabIndex={-1}
       title="Groups"
     >
@@ -98,7 +117,16 @@ export function VaultGroups(props: VaultGroupsProps): ReactNode {
                         label: 'Make default',
                         disabled: change.isPending,
                         onSelect: () => {
-                          change.mutate(() => runOperation(setDefault, { groupID: group.groupID }));
+                          madeDefault.current = group.groupID;
+
+                          change.mutate(
+                            () => runOperation(setDefault, { groupID: group.groupID }),
+                            {
+                              onError: () => {
+                                madeDefault.current = null;
+                              },
+                            },
+                          );
                         },
                       },
                       {

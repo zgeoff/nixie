@@ -692,6 +692,8 @@ test('it shows a pending start without saying the session runs', async () => {
   await expect(
     rendered.findByText('Awaiting confirmation from the service'),
   ).resolves.toBeInTheDocument();
+
+  expect(rendered.queryByText('nixie isn’t following this session.')).toBeNull();
 });
 
 test('it leaves a released session’s last question in history only', async () => {

@@ -4,6 +4,7 @@ import type { RuleNameFields } from '../../system/questions/collect-rule-subject
 import type { OfferedRule } from '../../system/questions/find-rule-offer.ts';
 import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
 import { useRuleNames } from '../../system/questions/use-rule-names.ts';
+import { dropRuleEnd } from './drop-rule-end.ts';
 import { RulePatterns } from './rule-patterns.tsx';
 import type { RuleWords } from './types.ts';
 
@@ -14,17 +15,18 @@ export interface RuleWordsTextProps {
   readonly rule?: (RuleNameFields & Pick<OfferedRule, 'effects'>) | null | undefined;
 }
 
-// A rule in words. A condition shows its note first, then what it says, then itself behind a control.
+// A rule in words, without its end, which each page shows beside them. A condition shows its note first, then what it says, then itself behind a control.
 export function RuleWordsText(props: RuleWordsTextProps): ReactNode {
-  const names = useRuleNames(props.words.words, props.rule ?? {});
+  const whole = dropRuleEnd(props.words.words);
+  const names = useRuleNames(whole, props.rule ?? {});
   const condition = props.words.condition;
   const effects = props.rule?.effects ?? [];
-  const sentence = describeActions(props.words.words, effects);
+  const sentence = describeActions(whole, effects);
 
   return (
     <Stack gap="tight">
       <p>
-        <RuleSentence names={names} sentence={sentence ?? props.words.words} />
+        <RuleSentence names={names} sentence={sentence ?? whole} />
       </p>
       {condition === undefined ? null : (
         <>

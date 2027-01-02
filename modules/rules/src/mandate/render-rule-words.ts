@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import { FEATURE_ACTOR_PREFIX } from '../callers/constants.ts';
 import type { Callers, MatchFields, RuleCheck, RulingKind, UseNames } from '../types.ts';
+import { formatCardTime } from './format-card-time.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
 import { renderAddress } from './render-address.ts';
 import { renderCodeSpan } from './render-code-span.ts';
@@ -22,6 +23,11 @@ type RenderValue = (text: string) => string;
 const VALUES: Readonly<Record<RuleWording, RenderValue>> = {
   marked: renderCodeSpan,
   plain: renderPlainValue,
+};
+
+const ENDS: Readonly<Record<RuleWording, (atMs: number, zone: string) => string>> = {
+  marked: formatZonedISO,
+  plain: formatCardTime,
 };
 
 export interface RenderOptions {
@@ -75,9 +81,10 @@ export function renderRuleWords(rule: WordedRule, options: RenderOptions): strin
 
   const phrases = collectPhrases({ ...rule, effects: undefined }, isAllow, renderers);
   const when = phrases.length === 0 ? '' : ` when ${joinAnd(phrases)}`;
+  const formatEnd = ENDS[wording];
 
   const until =
-    rule.expiresAtMs === undefined ? '' : `, until ${formatZonedISO(rule.expiresAtMs, zone)}`;
+    rule.expiresAtMs === undefined ? '' : `, until ${formatEnd(rule.expiresAtMs, zone)}`;
 
   const condition = rule.condition === undefined ? '' : ', when its condition holds';
 

@@ -2,7 +2,9 @@ import { FormDialog, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CredentialFields } from './credential-fields.tsx';
+import { isDayOver } from './is-day-over.ts';
 import { pickQuestionID } from './pick-question-id.ts';
 import { PressFeedback } from './press-feedback.tsx';
 import type { NewAccount, ShownProvider } from './types.ts';
@@ -19,11 +21,13 @@ interface SignInDialogProps {
 
 // Adds an account and never changes another one. What you paste goes with the dialog.
 export function SignInDialog(props: SignInDialogProps): ReactNode {
+  const nixie = useNixieClient();
   const provider = props.provider;
   const isPasted = provider.connect === 'paste';
   const refresh = useAccountRefresh();
   const [label, setLabel] = useState('');
   const [lastDay, setLastDay] = useState('');
+  const isOver = isPasted && isDayOver(lastDay, nixie.now());
 
   const connect = useSecretSave('models.connect', provider, {
     onSaved: (saved, result) => {
@@ -51,7 +55,10 @@ export function SignInDialog(props: SignInDialogProps): ReactNode {
   return (
     <FormDialog
       canSubmit={
-        !connect.isPending && label.trim() !== '' && (!isPasted || connect.secret.trim() !== '')
+        !connect.isPending &&
+        !isOver &&
+        label.trim() !== '' &&
+        (!isPasted || connect.secret.trim() !== '')
       }
       heading={`Connect ${provider.name}`}
       isPending={connect.isPending && connect.press.openSheet === null}
@@ -86,6 +93,7 @@ export function SignInDialog(props: SignInDialogProps): ReactNode {
       {isPasted ? (
         <CredentialFields
           isDisabled={connect.isPending}
+          isOver={isOver}
           lastDay={lastDay}
           onLastDay={setLastDay}
           onSecret={connect.setSecret}

@@ -268,6 +268,33 @@ test('it sends the pasted key with its last day, then takes the key off the page
   ]);
 });
 
+test('it connects no key that expired before today, and takes one that expires today', async () => {
+  const ctx = setupTest('/model-providers', {});
+
+  const today = new Date(1_800_000_000_000).toISOString().slice(0, 10);
+
+  await ctx.openSignIn('Grove', 'a-key-to-paste');
+
+  const expires = ctx.page.getByLabelText('Expires');
+
+  const connect = within(ctx.page.getByRole('dialog', { name: 'Connect The orchard' })).getByRole(
+    'button',
+    { name: 'Connect' },
+  );
+
+  await ctx.user.type(expires, '2020-09-01');
+
+  expect(expires).toBeInvalid();
+  expect(expires).toHaveAccessibleDescription(/This day is over/u);
+  expect(connect).toBeDisabled();
+
+  await ctx.user.clear(expires);
+  await ctx.user.type(expires, today);
+
+  expect(expires).toBeValid();
+  expect(connect).toBeEnabled();
+});
+
 test('it forgets what you typed once the dialog closes', async () => {
   const ctx = setupTest('/model-providers', {});
 

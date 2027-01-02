@@ -9,6 +9,7 @@ import { CHANGES_MODELS } from '../constants.ts';
 import { writeConnected } from '../providers/write-connected.ts';
 import { writeAsked } from '../sign-in/write-asked.ts';
 import type { ModelsDeps, ModelsScope } from '../types.ts';
+import { checkLastDay } from './check-last-day.ts';
 import { keyInput } from './key-input.ts';
 
 const input = z.strictObject({
@@ -44,6 +45,7 @@ export function buildReplace(
         ? 'Check the sign-in method. Paste a key only for an API account.'
         : 'Read the account again. Connect a new account if it was disconnected.',
     secret: { input: ['key'] },
+    check: checkLastDay,
     impact: async (given, tx) => {
       const row = await readAccount(tx, given.connectionID);
 
