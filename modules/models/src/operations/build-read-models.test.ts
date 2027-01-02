@@ -75,7 +75,6 @@ async function setupTest() {
           clear: {
             ref: kept.ref,
             revision: 1,
-            actionID: 'action-1',
             lastDay: null,
             fingerprint: 'a1b2c3d4',
             refusedAtMs: null,

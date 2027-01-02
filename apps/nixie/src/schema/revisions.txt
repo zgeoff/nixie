@@ -94,8 +94,12 @@ kernel event 0 add-action-work
 kernel event 1 add-reach-actor
 threads event 0 use-account-operations
 agent event 0 name-request-account
+rules event 0 drop-mandate-rule-end
 models event 0 drop-imported-event-id
+models event 1 drop-activation-action
 spending event 0 record-inference-cost
 images event 0 drop-saved-prices
+vault event 0 drop-page-file
 computer event 0 add-view-action
 agents event 0 record-actor-source
+scripts event 0 drop-start-action

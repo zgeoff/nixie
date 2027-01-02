@@ -72,6 +72,7 @@ import { writeLockCopy } from './lock/write-lock-copy.ts';
 import { writeLockPartEnd } from './lock/write-lock-part-end.ts';
 import { writeLock } from './lock/write-lock.ts';
 import { writeOldPagesEnd } from './page/write-old-pages-end.ts';
+import { dropPageFile } from './schema/drop-page-file.ts';
 import { VAULT_MIGRATIONS } from './schema/vault-migrations.ts';
 import { ENTRIES_PROJECTION } from './state/entries-projection.ts';
 import { GROUPS_PROJECTION } from './state/groups-projection.ts';
@@ -152,6 +153,7 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
       page: { shortIDPrefix: 'svp', forget: 'plain' },
     },
     migrations: VAULT_MIGRATIONS,
+    eventMigrations: [dropPageFile],
     uses: {
       entries: secrets.sealable.use({
         type: 'entry',

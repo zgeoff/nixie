@@ -26,7 +26,6 @@ test('it keeps the place of a missing answer and a finished script closed after 
       kind: SCRIPT_KINDS.started,
       subject,
       clear: {
-        actionID: 'action-1',
         starterID: 'thread-1',
         startedAtMs: 1000,
         cause: [],

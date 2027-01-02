@@ -46,6 +46,7 @@ import { readCheckedProviders } from './providers/read-checked-providers.ts';
 import { renderPlansLine } from './providers/render-plans-line.ts';
 import { writeKeyResult } from './providers/write-key-result.ts';
 import type { EndedRequest } from './providers/write-key-result.ts';
+import { dropActivationAction } from './schema/drop-activation-action.ts';
 import { dropImportedEventID } from './schema/drop-imported-event-id.ts';
 import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
 import { addedModelSchema } from './settings/added-model-schema.ts';
@@ -142,7 +143,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       copy: { shortIDPrefix: 'cpy', forget: 'never' },
     },
     migrations: MODELS_MIGRATIONS,
-    eventMigrations: [dropImportedEventID],
+    eventMigrations: [dropImportedEventID, dropActivationAction],
     uses: { ...providerUses, ...(copies === null ? {} : { files: copyFiles }) },
   });
 

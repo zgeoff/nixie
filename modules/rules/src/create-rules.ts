@@ -56,6 +56,7 @@ import { buildSuggestionsMigration } from './schema/build-suggestions-migration.
 import { buildSuggestionsProjection } from './schema/build-suggestions-projection.ts';
 import { listInputSchema, listOutputSchema } from './schema/constants.ts';
 import type { LaterTimes } from './schema/constants.ts';
+import { dropMandateRuleEnd } from './schema/drop-mandate-rule-end.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { buildSuggestRule } from './suggest/build-suggest-rule.ts';
@@ -161,6 +162,7 @@ export function createRules(options: RulesOptions) {
       suggestion: { shortIDPrefix: 'sug', forget: 'plain' },
       mandate: { shortIDPrefix: 'man', forget: 'plain' },
     },
+    eventMigrations: [dropMandateRuleEnd],
     migrations: [
       ...core.migrations,
       buildLapsesMigration(),

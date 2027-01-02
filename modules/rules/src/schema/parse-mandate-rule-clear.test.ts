@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { UnreadableEventError } from '@heynixie/kernel';
 import { parseMandateRuleClear } from './parse-mandate-rule-clear.ts';
 
-test('it reads which mandate wrote the rule, and drops every other field', () => {
-  const clear = parseMandateRuleClear({ actionID: 'a-1', version: 1, expiresAtMs: 9 });
+test('it reads which mandate wrote the rule', () => {
+  const clear = parseMandateRuleClear({ actionID: 'a-1', version: 1 });
 
   expect(clear).toStrictEqual({ actionID: 'a-1', version: 1 });
 });
