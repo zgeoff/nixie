@@ -1,7 +1,6 @@
 import type { HostPlan } from '@heynixie/kernel';
 import { withSecrets } from '@heynixie/secrets';
 import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
-import { makeAccountUpgrade } from '../accounts/make-account-upgrade.ts';
 import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
 import { makeStarterRules } from '../rules/make-starter-rules.ts';
 import type { NixieFeatures } from './build-nixie-features.ts';
@@ -33,33 +32,7 @@ export function assembleNixie(
     capabilities,
     policy: built.assistant.agents.guardPolicy(guarded),
     findGrant: built.assistant.agents.directory.findGrant,
-    importActors: () =>
-      built.assistant.agents.directory
-        .listAgents()
-        .filter((agent) => agent.actorSource !== 'kernel')
-        .map((agent) => {
-          const actor = { id: agent.actorID, label: 'an agent' };
-          const state = agent.state;
-
-          if (agent.actorSource !== 'installation') {
-            return { actor, state };
-          }
-
-          return {
-            actor,
-            state,
-            role: 'assistant',
-            onImport: (wired) =>
-              built.assistant.writePreAgentItems(
-                wired,
-                plan.features,
-                agent.registeredSeq,
-                agent.agentID,
-              ),
-          };
-        }),
     formerOperations: new Map([['calls.connect', 'calls']]),
-    upgrade: makeAccountUpgrade(built),
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     authority: {

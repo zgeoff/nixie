@@ -87,18 +87,7 @@ export interface PaidPort {
   readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
 }
 
-interface ListenerRow {
-  // Always 1, so there is one row at most.
-  id: number;
-  subject_id: string;
-  key_ref: string;
-  action_id: string | null;
-  event_id: string | null;
-}
-
-export type RecordingsTables = SettingsTables<'recordings', 'settings'> & {
-  readonly recordings_listener: ListenerRow;
-};
+export type RecordingsTables = SettingsTables<'recordings', 'settings'>;
 
 export interface RecordingsScope {
   readonly name: 'recordings';

@@ -1,6 +1,5 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import { LISTENER_PROJECTION } from './listener/listener-projection.ts';
 import { buildAsk } from './operations/build-ask.ts';
 import { buildChange } from './operations/build-change.ts';
 import { buildRead } from './operations/build-read.ts';
@@ -53,28 +52,7 @@ export function createRecordings(options: RecordingsOptions) {
       'recordings.read': kit.operation(buildRead(listener, settings)),
       'recordings.change': kit.operation(buildChange(settings, listener)),
     },
-    projections: [kit.projection(settings.projection), kit.projection(LISTENER_PROJECTION)],
-  });
-
-  const readLegacy = kit.readPort(async (tx) => {
-    const row = await tx.db.selectFrom('recordings_listener').selectAll().executeTakeFirst();
-
-    return row === undefined
-      ? null
-      : {
-          ref: row.key_ref,
-          actionID: row.action_id,
-          eventID: row.event_id,
-          subjectID: row.subject_id,
-        };
-  });
-
-  const bindLegacy = kit.port(async (tx, connectionID: string) => {
-    const changed = await settings.change(tx, { connectionID });
-
-    if (changed.kind === 'invalid') {
-      throw new Error('Could not bind the listener account.');
-    }
+    projections: [kit.projection(settings.projection)],
   });
 
   const readSelection = kit.readPort(async (tx) => {
@@ -83,5 +61,5 @@ export function createRecordings(options: RecordingsOptions) {
     return current.values;
   });
 
-  return { feature, readLegacy, bindLegacy, readSelection };
+  return { feature, readSelection };
 }

@@ -23,8 +23,6 @@ import { toStoredRule } from './callers/to-stored-rule.ts';
 import { buildChangeRule } from './change/build-change-rule.ts';
 import { buildRuleHistory } from './change/build-rule-history.ts';
 import { createRuleItems } from './change/create-rule-items.ts';
-import { upgradeEffects } from './change/upgrade-effects.ts';
-import type { ConvertEffects } from './change/upgrade-effects.ts';
 import { LATER_TIMES, READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { collectWiderPlaces } from './grant/collect-wider-places.ts';
@@ -482,7 +480,6 @@ export function createRules(options: RulesOptions) {
   return {
     feature,
     policy,
-    upgradeEffects: kit.port((tx, convert: ConvertEffects) => upgradeEffects(tx, items, convert)),
     parseGrantPlaces: (lines: readonly string[]) =>
       parseGrantPlaces(lines, {
         placeLists: new Set(Object.keys(placeLists)),

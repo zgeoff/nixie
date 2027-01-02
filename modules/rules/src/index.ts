@@ -1,6 +1,4 @@
 export { isPatternMatch } from './match/is-pattern-match.ts';
-export { isCheckMet } from './match/is-fields-match.ts';
-export type { RuleBody, MatchFields } from './types.ts';
 export { createRules } from './create-rules.ts';
 export { ruleInputSchema } from './schema/rule-body-schema.ts';
 export type { CallerSource, ListedAgent } from './callers/read-callers.ts';

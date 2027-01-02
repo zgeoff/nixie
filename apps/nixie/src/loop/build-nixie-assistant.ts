@@ -4,7 +4,7 @@ import type { CallsOptions } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { DEFAULT_OWNER_NAME, renderAgentIdentity, renderSafetyText } from '@heynixie/instructions';
-import type { Actor, Feature, Policy, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { Actor, Policy, WiredRead } from '@heynixie/kernel';
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
@@ -471,22 +471,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     inspection,
     isCodeFile: coding.isCodeFile,
     agents: registry,
-    writePreAgentItems: async (
-      wired: WiredTx,
-      installed: readonly Feature[],
-      registeredSeq: number,
-      importedAgentID: string,
-    ) => {
-      if (installed.includes(instructing.withRender)) {
-        await instructing.writePersonaAssignment(wired, importedAgentID);
-      }
-
-      for (const area of [remembering, keeping, momentKeeping]) {
-        if (installed.includes(area.feature)) {
-          await area.writeSystemBefore(wired, registeredSeq);
-        }
-      }
-    },
     readParticipation: inboxes.readParticipation,
     threads: threading,
     agent: running,

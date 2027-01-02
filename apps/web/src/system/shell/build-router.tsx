@@ -26,6 +26,7 @@ import { AppShell } from './app-shell.tsx';
 import { BrokenPage } from './broken-page.tsx';
 import { buildNavigation } from './build-navigation.ts';
 import { collectSettingsPages } from './collect-settings-pages.ts';
+import { PAGE_SCROLL_ID } from './constants.ts';
 import { MissingPage } from './missing-page.tsx';
 import { SettingsPage } from './settings-page.tsx';
 import { TinkerPage } from './tinker-page.tsx';
@@ -106,13 +107,31 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
     ...moduleRoutes,
   ]);
 
-  return createRouter({
+  const navigation = { isNewPage: true };
+
+  const router = createRouter({
     context,
     routeTree,
     scrollRestoration: true,
+
+    // The router carries the scroll of any panel but the window over to the next page, so a page
+    // that a link on a long page opened would start part-way down. Going back still restores the
+    // panel. A change of the search alone, such as opening an image of the gallery, keeps it.
+    scrollToTopSelectors: [
+      () =>
+        navigation.isNewPage
+          ? document.querySelector(`[data-scroll-restoration-id="${PAGE_SCROLL_ID}"]`)
+          : null,
+    ],
     defaultErrorComponent: BrokenPage,
     defaultNotFoundComponent: MissingPage,
   });
+
+  router.subscribe('onBeforeLoad', (event) => {
+    navigation.isNewPage = event.pathChanged;
+  });
+
+  return router;
 }
 
 function Root(): ReactNode {

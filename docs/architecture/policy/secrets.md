@@ -30,9 +30,7 @@ use a password meant for typing as an API credential.
 
 The service selects one binding for the request. For example, the same OpenAI key can replace a
 stand-in for a [sandboxed text request](../assistant/agent.md#where-the-providers-reply-goes) or go
-in a header for a drawing. Permission to draw never gives the caller the text binding. When an
-upgrade moves a credential to model accounts, the former feature loses access to its reference. The
-encrypted value stays in place.
+in a header for a drawing. Permission to draw never gives the caller the text binding.
 
 A release can change the paths and methods that an API key is used for when the hosts and the way
 nixie sends the key stay the same. This covers only keys whose sites the release alone decides, such

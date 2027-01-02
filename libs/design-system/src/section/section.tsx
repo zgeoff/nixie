@@ -4,7 +4,13 @@ import type { ListHeadingProps } from '../list-heading/list-heading.tsx';
 import { ListHeading } from '../list-heading/list-heading.tsx';
 import { css } from '../styled-system/css';
 
-const sectionStyles = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
+const sectionStyles = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '3',
+  minWidth: '0',
+  '* + &': { marginTop: '4' },
+});
 
 interface SectionProps extends ListHeadingProps {
   readonly children: ReactNode;

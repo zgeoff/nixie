@@ -13,8 +13,6 @@ import { identityClearSchema, replacedLifetimeSchema } from '../schema/identity-
 import type { DirectoryAgent, HeldDirectory } from '../types.ts';
 
 interface Held {
-  readonly registeredSeq: number;
-  readonly actorSource: DirectoryAgent['actorSource'];
   readonly actorID: string;
   readonly lifetimeID: string;
 
@@ -67,8 +65,6 @@ export function createAgentDirectory(): HeldDirectory {
 
     held.set(agentID, {
       actorID: clear.actorID,
-      registeredSeq: event.seq,
-      actorSource: clear.actorSource,
       lifetimeID: clear.lifetimeID,
       lifetimeSeq: event.seq,
       isRetired: false,
@@ -142,8 +138,6 @@ export function createAgentDirectory(): HeldDirectory {
       [...held].map(([agentID, entry]): DirectoryAgent => ({
         agentID,
         actorID: entry.actorID,
-        registeredSeq: entry.registeredSeq,
-        actorSource: entry.actorSource,
         name: entry.name ?? UNREADABLE_LABEL,
         state: entry.isRetired || entry.isForgotten ? 'retired' : 'active',
       })),

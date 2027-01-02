@@ -210,7 +210,7 @@ test('it keeps an explicit historical lapse without giving news or guessing from
         actorID: 'system/barrel',
         kind: 'memory.item-retired',
         subject: { type: 'memory.item', id: retired.itemID },
-        clear: { versions: { change: 'retire', version: 1 } },
+        clear: { versions: { change: 'retire', version: 1 }, memory: {} },
         content: { kind: 'present', payload: {} },
       },
     ]),

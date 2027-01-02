@@ -2,7 +2,6 @@ import { agent } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, Actor, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import { findAskingThread, threads } from '@heynixie/threads';
-import invariant from 'tiny-invariant';
 import { createBrowsers } from './browser/create-browsers.ts';
 import type { BrowserHandlers, BrowserSocket } from './browser/create-browsers.ts';
 import { parseListened } from './browser/parse-listened.ts';
@@ -29,20 +28,12 @@ import { isCallThreadID } from './state/is-call-thread-id.ts';
 import { readCall } from './state/read-call.ts';
 import { readRunningCall } from './state/read-running-call.ts';
 import { readSpeech } from './state/read-speech.ts';
-import { SPEECH_PROJECTION } from './state/speech-projection.ts';
 import { toCallID } from './state/to-call-id.ts';
 import { TOOL_USES_PROJECTION } from './state/tool-uses-projection.ts';
-import { writeSpeechChoice } from './state/write-speech-choice.ts';
 import { runCallStep } from './step/run-call-step.ts';
 import type { CallParts, CallsOptions, CallsScope, CallsTables } from './types.ts';
 
 const HEAR_STOP_EVERY_MS = 60 * 60 * 1000;
-
-interface SpeechPermission {
-  readonly provider: string;
-  readonly origin: string;
-  readonly grantID: string;
-}
 
 // How many browsers a ring reached.
 interface Rung {
@@ -147,7 +138,6 @@ export function createCalls(options: CallsOptions) {
     projections: [
       kit.projection(settings.projection),
       kit.projection(CALLS_PROJECTION),
-      kit.projection(SPEECH_PROJECTION),
       kit.projection(TOOL_USES_PROJECTION),
     ],
     workers: [
@@ -188,29 +178,6 @@ export function createCalls(options: CallsOptions) {
       const current = await settings.read(tx);
 
       return current.values;
-    }),
-    readLegacy: kit.readPort(async (tx) => {
-      const row = await tx.db.selectFrom('calls_speech').selectAll().executeTakeFirst();
-
-      return row === undefined
-        ? null
-        : {
-            ref: row.key_ref,
-            actionID: row.action_id,
-            subjectID: row.subject_id,
-            eventID: row.event_id,
-          };
-    }),
-    bindLegacy: kit.port(async (tx, connectionID: string, permission: SpeechPermission | null) => {
-      const updated = await settings.change(tx, { connectionID });
-
-      invariant(updated.kind !== 'invalid', 'Could not bind the speech account.');
-
-      const running = await readRunningCall(tx);
-
-      if (running !== null && running.grant_id === null && permission !== null) {
-        await writeSpeechChoice(tx, running.call_id, { connectionID, ...permission });
-      }
     }),
     endForGrant: kit.port(async (tx, grantID: string, actor: Actor) => {
       const running = await readRunningCall(tx);

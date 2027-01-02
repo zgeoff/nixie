@@ -1,8 +1,3 @@
-export const LISTENER_KINDS = {
-  connected: 'recordings.connected',
-  disconnected: 'recordings.disconnected',
-} as const;
-
 export const MOST_RECORDING_BYTES = 50 * 1024 * 1024;
 export const MOST_RECORDING_SECONDS = 20 * 60;
 export const MOST_QUESTION_CHARS = 2000;

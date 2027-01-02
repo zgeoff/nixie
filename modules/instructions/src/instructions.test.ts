@@ -1483,7 +1483,7 @@ test('it keeps saved conversation and task history without widening either promp
   });
 });
 
-test('it assigns the old persona to its agent and keeps it out of other prompts', async () => {
+test('it keeps the persona of an agent out of other prompts, and old prompt edits out of its thread', async () => {
   const ctx = await setupTest();
 
   await ctx.writeSaved({
@@ -1502,7 +1502,12 @@ test('it assigns the old persona to its agent and keeps it out of other prompts'
     reason: null,
   });
 
-  await ctx.writeSaved({ kind: 'persona', text: 'You are a cheerful gardener.', reason: null });
+  await ctx.writeSaved({
+    kind: 'persona',
+    agentID: 'bee',
+    text: 'You are a cheerful gardener.',
+    reason: null,
+  });
 
   await ctx.owner.act('instructions.edit', {
     prompt: 'label',
@@ -1534,10 +1539,6 @@ test('it assigns the old persona to its agent and keeps it out of other prompts'
   ctx.threads.set(JSON.stringify(['bee', 'bed']), facts);
 
   const host = await ctx.testHost.restart([ctx.instructing.feature]);
-
-  await host.host.writePorts((wired) =>
-    ctx.instructing.writePersonaAssignment(wired, profile.agentID),
-  );
 
   const preview = await host.capability().act('instructions.render', {
     agentID: 'bee',
@@ -1577,7 +1578,7 @@ test('it assigns the old persona to its agent and keeps it out of other prompts'
     ],
     sources: [
       { prompt: 'profile', version: 1 },
-      { prompt: 'persona', version: 2 },
+      { prompt: 'persona', version: 1 },
     ],
     duringTurn: preview.value.system,
     conversationEditInTurn: false,

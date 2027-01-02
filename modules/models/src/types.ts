@@ -210,30 +210,6 @@ export interface ModelsDeps<Profile> {
 
 export type ModelsValues = z.infer<typeof modelsValuesSchema>;
 
-export interface ProviderRow {
-  provider: string;
-  subject_id: string;
-
-  // 1 from a connect until a disconnect.
-  is_connected: number;
-
-  // The place of the last connect in the log, or null before the first.
-  connected_seq: number | null;
-
-  // The action that authorized the current connection, or null while disconnected.
-  action_id: string | null;
-
-  last_day: string | null;
-
-  fingerprint: string | null;
-
-  // When it refused the credential it has now.
-  refused_at_ms: number | null;
-
-  // The last connect, whose event seals which account signed in.
-  account_event_id: string | null;
-}
-
 // Each account's last try to sign in with a code, until it is kept.
 interface SignInRow {
   subject_id: string;
@@ -256,7 +232,6 @@ export type ModelsTables = SettingsTables<'models', 'settings'> &
       connection_id: string;
       revision: number;
     };
-    readonly models_providers: ProviderRow;
     readonly models_copies: CopyRow;
   };
 

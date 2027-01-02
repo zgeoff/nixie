@@ -17,7 +17,6 @@ import { buildReadSettings } from './operations/build-read-settings.ts';
 import { buildRead } from './operations/build-read.ts';
 import { IMAGES_MIGRATIONS } from './schema/images-migrations.ts';
 import { buildImagesSettings } from './settings/build-images-settings.ts';
-import { CATALOGUES_PROJECTION } from './state/catalogues-projection.ts';
 import { IMAGES_PROJECTION } from './state/images-projection.ts';
 import { makeIsPhoto } from './state/make-is-photo.ts';
 import type {
@@ -79,11 +78,7 @@ export function createImages(options: ImagesOptions) {
       'images.read-settings': kit.operation(buildReadSettings(profiles)),
       'images.change-settings': kit.operation(buildChangeSettings(profiles)),
     },
-    projections: [
-      kit.projection(settings.projection),
-      kit.projection(IMAGES_PROJECTION),
-      kit.projection(CATALOGUES_PROJECTION),
-    ],
+    projections: [kit.projection(settings.projection), kit.projection(IMAGES_PROJECTION)],
   });
 
   const save = kit.port(
@@ -94,57 +89,9 @@ export function createImages(options: ImagesOptions) {
     ): Promise<KeptPicture> => writeKept(kit.uses.files, tx, staged, keep),
   );
 
-  const readLegacy = kit.readPort((tx) =>
-    tx.db
-      .selectFrom('images_keys as k')
-      .leftJoin('images_catalogues as c', 'c.provider', 'k.provider')
-      .select([
-        'k.provider',
-        'k.subject_id as subjectID',
-        'k.ref',
-        'c.connected_event as eventID',
-        'c.models',
-      ])
-      .execute(),
-  );
-
-  const bindLegacy = kit.port(
-    async (
-      tx,
-      bindings: ReadonlyMap<string, { provider: string; connectionID: string | null }>,
-    ) => {
-      const current = await settings.read(tx);
-
-      const updated = Object.fromEntries(
-        Object.entries(current.values.profiles).map(([name, profile]) => {
-          const bound = bindings.get(profile.provider);
-
-          if (bound === undefined || profile.connectionID !== undefined) {
-            return [name, profile];
-          }
-
-          return [
-            name,
-            {
-              ...profile,
-              provider: bound.provider,
-              ...(bound.connectionID === null ? {} : { connectionID: bound.connectionID }),
-            },
-          ];
-        }),
-      );
-
-      const changed = await settings.change(tx, { profiles: updated });
-
-      invariant(changed.kind !== 'invalid', 'Could not bind picture profiles.');
-    },
-  );
-
   return {
     feature,
-    readLegacy,
     readSelections: kit.readPort((tx) => readProfiles(tx, profiles)),
-    bindLegacy,
 
     // For another feature that keeps a picture here, such as a wall screen's preview. stage runs in its
     // prepare, and save in the apply that follows.

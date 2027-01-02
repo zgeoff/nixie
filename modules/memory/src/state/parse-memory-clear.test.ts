@@ -68,7 +68,7 @@ test.each([
   ['memory.item-retired', { memory: { byOwner: true, stale: true } }, 'owner'],
   ['memory.item-restored', { memory: { byOwner: false } }, 'assistant'],
   ['memory.item-retired', { memory: { lapse: true } }, 'end-time'],
-  ['memory.item-retired', { versions: { version: 2 } }, 'undefined'],
+  ['memory.item-retired', { memory: {} }, 'undefined'],
 ])('it reads who chose a %s from %o', (kind, clear, madeBy) => {
   const parsed = parseMemoryClear(kind, clear);
 

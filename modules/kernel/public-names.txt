@@ -278,11 +278,6 @@
 @heynixie/kernel HostPlan.findGrant.label
 @heynixie/kernel HostPlan.findGrant.subject
 @heynixie/kernel HostPlan.formerOperations
-@heynixie/kernel HostPlan.importActors
-@heynixie/kernel HostPlan.importActors.actor
-@heynixie/kernel HostPlan.importActors.onImport
-@heynixie/kernel HostPlan.importActors.role
-@heynixie/kernel HostPlan.importActors.state
 @heynixie/kernel HostPlan.log
 @heynixie/kernel HostPlan.network
 @heynixie/kernel HostPlan.onAnswered
@@ -297,7 +292,6 @@
 @heynixie/kernel HostPlan.scrubPayload
 @heynixie/kernel HostPlan.scrubText
 @heynixie/kernel HostPlan.services
-@heynixie/kernel HostPlan.upgrade
 @heynixie/kernel HostPlan.whenUnknown
 @heynixie/kernel HostPlan.whenUnknown.change
 @heynixie/kernel HostPlan.whenUnknown.read
@@ -1343,7 +1337,6 @@
 @heynixie/kernel/test-utils TestHostOptions.findGrant
 @heynixie/kernel/test-utils TestHostOptions.formerOperations
 @heynixie/kernel/test-utils TestHostOptions.ids
-@heynixie/kernel/test-utils TestHostOptions.importActors
 @heynixie/kernel/test-utils TestHostOptions.log
 @heynixie/kernel/test-utils TestHostOptions.network
 @heynixie/kernel/test-utils TestHostOptions.onAnswered
@@ -1359,7 +1352,6 @@
 @heynixie/kernel/test-utils TestHostOptions.scrubText
 @heynixie/kernel/test-utils TestHostOptions.services
 @heynixie/kernel/test-utils TestHostOptions.startMs
-@heynixie/kernel/test-utils TestHostOptions.upgrade
 @heynixie/kernel/test-utils TestHostOptions.whenUnknown
 @heynixie/kernel/test-utils TestHostOptions.workers
 @heynixie/kernel/test-utils buildMarket

@@ -18,6 +18,7 @@ import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { AreaTabs } from './area-tabs.tsx';
 import { buildNavigation } from './build-navigation.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
+import { PAGE_SCROLL_ID } from './constants.ts';
 import { PageToolsContext } from './page-tools-context.ts';
 import { PauseBanner } from './pause-banner.tsx';
 import { PauseControl } from './pause-control.tsx';
@@ -474,7 +475,7 @@ export function AppShell(props: AppShellProps): ReactNode {
         ) : null}
         <div className={content}>
           {current && pathname !== '/tinker' ? <PhoneLinks section={current} /> : null}
-          <div className={page}>
+          <div className={page} data-scroll-restoration-id={PAGE_SCROLL_ID}>
             <RequestSignOutContext value={startSignOut}>
               <PageToolsContext value={grouped && wide ? setDestination : null}>
                 {isStatusSettled ? props.children : null}

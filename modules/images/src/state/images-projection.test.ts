@@ -9,12 +9,7 @@ function setupTest() {
   return createProjectionStore({
     owner: buildOwner<ImagesTables>('images', IMAGES_MIGRATIONS),
     projection: IMAGES_PROJECTION,
-    readRows: async (db) => {
-      const images = await db.selectFrom('images_images').selectAll().orderBy('seq').execute();
-      const keys = await db.selectFrom('images_keys').select(['provider', 'ref']).execute();
-
-      return [...images, ...keys];
-    },
+    readRows: (db) => db.selectFrom('images_images').selectAll().orderBy('seq').execute(),
   });
 }
 
@@ -48,33 +43,4 @@ test('it keeps a forgotten picture in its place with no words, the same live and
   ]);
 
   expect(rows.rebuilt).toStrictEqual(rows.live);
-});
-
-test('it holds the latest key of a provider until it is disconnected', async () => {
-  const ctx = await setupTest();
-
-  const main = { type: 'images.connection', id: 'connection-1' };
-  const second = { type: 'images.connection', id: 'connection-2' };
-
-  await ctx.append(
-    { kind: 'images.connected', subject: main, clear: { provider: 'main', ref: 'key-1' } },
-    1000,
-  );
-
-  await ctx.append(
-    { kind: 'images.connected', subject: second, clear: { provider: 'second', ref: 'key-2' } },
-    2000,
-  );
-
-  await ctx.append(
-    { kind: 'images.disconnected', subject: main, clear: { provider: 'main' } },
-    3000,
-  );
-
-  const rows = await ctx.readLiveAndRebuilt();
-
-  expect(rows).toStrictEqual({
-    live: [{ provider: 'second', ref: 'key-2' }],
-    rebuilt: [{ provider: 'second', ref: 'key-2' }],
-  });
 });

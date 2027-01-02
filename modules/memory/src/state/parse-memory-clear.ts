@@ -29,9 +29,7 @@ const storedMemory = z.object({
 });
 
 const storedVersion = z.object({ [MEMORY_CLEAR_KEY]: storedMemory });
-
-// Older retirements can lack memory fields.
-const storedStateChange = z.object({ [MEMORY_CLEAR_KEY]: z.object(storedMaker).optional() });
+const storedStateChange = z.object({ [MEMORY_CLEAR_KEY]: z.object(storedMaker) });
 
 // Who made a change here, or null when the event names no maker.
 interface ChangeMaker {
@@ -59,7 +57,7 @@ export function parseMemoryClear(eventKind: string, clear: unknown): ParsedClear
   if (eventKind !== WRITTEN_KIND && eventKind !== EDITED_KIND) {
     const stored = parseStored(eventKind, storedStateChange, clear);
 
-    return { kind: 'state-change', maker: pickMaker(stored[MEMORY_CLEAR_KEY] ?? {}) };
+    return { kind: 'state-change', maker: pickMaker(stored[MEMORY_CLEAR_KEY]) };
   }
 
   const stored = parseStored(eventKind, storedVersion, clear);

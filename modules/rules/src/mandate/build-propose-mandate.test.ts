@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
+import type { JsonObject } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -72,14 +73,30 @@ async function setupTest() {
 
   return {
     clock: testHost.clock,
-    upgrade: () =>
-      testHost.host.writePorts((wired) =>
-        rules.upgradeEffects(wired, (body) => ({
-          body: { ...body, effects: ['notebook.write'] },
-          review: true,
-          extra: null,
-        })),
-      ),
+
+    // Gives the one mandate rule a second version with this body, as an earlier release stored it.
+    writeStoredVersion: (body: JsonObject) =>
+      testHost.write(rules.feature, async (tx) => {
+        const held = await tx.db
+          .selectFrom('rules_mandate_rules')
+          .selectAll()
+          .executeTakeFirstOrThrow();
+
+        const subject = { type: 'rules.rule', id: held.item_id } as const;
+
+        await tx.append({
+          kind: 'rules.rule-edited',
+          subject,
+          clear: { versions: { change: 'edit', version: 2 } },
+          payload: { body },
+        });
+
+        await tx.append({
+          kind: 'rules.mandate-rule-written',
+          subject,
+          clear: { actionID: held.action_id, expiresAtMs: held.expires_at_ms, version: 2 },
+        });
+      }),
     owner,
     propose: (input: Record<string, unknown>) =>
       assistant.actByName('rules.propose-mandate', input),
@@ -114,7 +131,7 @@ async function setupTest() {
   };
 }
 
-test('it keeps a converted rule with its mandate, flags it for review and ends it with the mandate', async () => {
+test('it flags a stored rule that needs review and ends it with its mandate', async () => {
   const ctx = await setupTest();
 
   await ctx.propose({
@@ -123,7 +140,13 @@ test('it keeps a converted rule with its mandate, flags it for review and ends i
   });
 
   await ctx.answer('approve');
-  await ctx.upgrade();
+
+  await ctx.writeStoredVersion({
+    name: 'Spring notes',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+    needsReview: true,
+  });
 
   const result = await ctx.owner.act('rules.list', {});
 

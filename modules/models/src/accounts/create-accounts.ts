@@ -94,7 +94,6 @@ export function createAccounts(
       ...input,
       sites: use.sites,
       actionID: action.id,
-      importedEventID: null,
     });
 
     return null;
@@ -163,21 +162,11 @@ export function createAccounts(
       ),
       resolveQueued: kit.readPort(
         async (tx, permission: string, model: string): Promise<Resolution> => {
-          // A queued job from before the upgrade names the exact reference of the imported grant.
           const grant = await tx.db
-            .selectFrom('models_grants as g')
-            .innerJoin('models_connections as c', 'c.connection_id', 'g.connection_id')
-            .select(['g.connection_id', 'g.grant_id'])
-            .where('g.purpose', '=', purpose)
-            .where((builder) =>
-              builder.or([
-                builder('g.grant_id', '=', permission),
-                builder.and([
-                  builder('g.imported_event_id', 'is not', null),
-                  builder('c.ref', '=', permission),
-                ]),
-              ]),
-            )
+            .selectFrom('models_grants')
+            .select(['connection_id', 'grant_id'])
+            .where('purpose', '=', purpose)
+            .where('grant_id', '=', permission)
             .executeTakeFirst();
 
           if (grant === undefined) {

@@ -3192,7 +3192,9 @@ test('it sends a recording picked again after removal and keeps it after disconn
   await page.openSummary('Attach or dictate');
   await page.view.click(`label:has(${picker})`);
   await page.waitForSelector(`${picker}[data-cancelled]`);
-  await page.openSummary('Attach or dictate');
+
+  // The menu stays open after the picker is cancelled, and covers the attached file.
+  await page.view.click('details[open] > summary[aria-label="Attach or dictate"]');
   await page.view.click('[aria-label="Take off robin.wav"]');
   await page.waitForSelector('body:not(:has([aria-label="Attached files"]))');
   await page.updateFileField(picker, robin);

@@ -1,9 +1,6 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
-import { checkUpgradeContact } from '../act/check-upgrade-contact.ts';
 import { readRuledContacts } from '../act/read-ruled-contacts.ts';
-import { writeStopCause } from '../act/write-stop-cause.ts';
-import { writeActor } from '../actors/write-actor.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
 import { portsKey } from '../feature-kit/ports-key.ts';
@@ -11,7 +8,6 @@ import { readIsAllHeld, readRestoredCopyID } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
-import { expireChangedQuestions } from '../questions/expire-changed-questions.ts';
 import { createClosedNetwork } from '../reach/create-closed-network.ts';
 import { openWorkNetwork } from '../reach/open-work-network.ts';
 import { readDoneAction } from '../reach/read-done-action.ts';
@@ -323,24 +319,6 @@ async function runStart<
 
   releases.push(...bindUses(plan.features, start.services, bindingDeps));
 
-  const missing = store.imports.filter((entry) => !directory.has(entry.actor.id));
-
-  if (missing.length > 0) {
-    await opened.context.write(async (ktx) => {
-      for (const entry of missing) {
-        const actor = entry.actor;
-
-        await writeActor(ktx, actor, true);
-
-        await entry.onImport?.(ktx.wired);
-
-        if (entry.state === 'retired') {
-          await writeStopCause(opened, ktx, { type: 'kernel.actor', id: actor.id });
-        }
-      }
-    });
-  }
-
   const shortIDs = buildShortIDs(opened);
 
   // A service reads and writes as its owner.
@@ -445,18 +423,6 @@ async function runStart<
   // Before any sweep settles a result, so nothing acts or is kept before a service can do its part,
   // such as cut the secrets it loads.
   await waitForServices(running, plan.clock, plan.log);
-
-  const upgrade = plan.upgrade;
-
-  if (upgrade !== undefined) {
-    await opened.context.write((tx) =>
-      upgrade(
-        tx.wired,
-        expireChangedQuestions(tx, opened.parts),
-        checkUpgradeContact(tx, opened.context.log),
-      ),
-    );
-  }
 
   // Before any sweep or worker: what was about to go out may have gone since the copy was taken.
   if (store.copy !== null) {
