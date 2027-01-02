@@ -27,7 +27,7 @@ export async function runCarriedCall(
   const work = new Set<Promise<void>>();
 
   const endAsDropped = async (): Promise<void> => {
-    const isDenied = await readIsRuledOut(step, parts.options.speech.origin);
+    const isDenied = call.origin === null ? false : await readIsRuledOut(step, call.origin);
 
     await step.commit((tx) =>
       writeCallEnd(tx, parts, {
@@ -41,7 +41,7 @@ export async function runCarriedCall(
   const done = new AbortController();
 
   const startMinutes = (): void => {
-    work.add(runMinutes(parts, step, call.call_id, AbortSignal.any([over, done.signal])));
+    work.add(runMinutes(parts, step, call, AbortSignal.any([over, done.signal])));
   };
 
   let isLive = call.live_at_ms !== null;

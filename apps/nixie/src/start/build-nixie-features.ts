@@ -231,7 +231,9 @@ export function buildNixieFeatures(
     readPlaceScope: (wired, actorID) => readAgentPlaces(wired, actorID, assistant.agents),
   });
 
-  const media = buildMediaProviders(parts.clock);
+  const media = buildMediaProviders(parts.clock, (wired, grantID, actor) =>
+    calls.endForGrant(wired, grantID, actor),
+  );
 
   const modelChoice = buildNixieModels({
     media,
@@ -435,6 +437,8 @@ export function buildNixieFeatures(
       paid: spending.paidFor('calls.minute'),
     },
     { ordinary: assistant.conversation.ordinary, registry: assistant.agents },
+    media,
+    modelChoice,
   );
 
   const health = makeNixieHealth({

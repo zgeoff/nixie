@@ -368,8 +368,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'calls.listen': ['you'],
     'calls.read': ['you', ...callers],
     'calls.change': ['you', ...callers],
-    'calls.connect': ['you', ...callers],
-    'calls.disconnect': ['you', ...callers],
+    'calls.allow': ['you', ...callers],
 
     'calls.ring': callers,
     'calls.brief': callers,

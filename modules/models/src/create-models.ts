@@ -190,7 +190,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     'models.allow': kit.operation(buildPermission(accounts, true)),
     'models.revoke': kit.operation(buildPermission(accounts, false)),
     'models.replace': kit.operation(buildReplace(deps)),
-    'models.disconnect': kit.operation(buildDisconnect(deps)),
+    'models.disconnect': kit.operation(buildDisconnect(deps, accounts)),
     'models.choose': kit.operation(buildChoose(deps)),
     'models.set-model': kit.operation(buildSetModel(deps)),
     'models.list': kit.operation(buildList(deps, options.readAgentModelAccess)),
@@ -302,6 +302,8 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     quoteListening: (seconds: number, prices: ListeningPrices) =>
       prices.dollarsPerQuestion + seconds * prices.dollarsPerSecond,
     quoteDrawing,
+    quoteSpeech: (dollarsPerMinute: number | null) => dollarsPerMinute,
+    noteRequestEnded,
     forPurpose: accounts.forPurpose,
     withInspection: (inspection: ModelInspection) => {
       const reply = buildInspectReply(inspection, copyPorts);

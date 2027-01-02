@@ -20,6 +20,14 @@ const opened = z.object({
   ringEndsAtMs: z.int().nullable(),
 });
 
+const speech = z.object({
+  connectionID: z.string(),
+  grantID: z.string(),
+  provider: z.string(),
+  origin: z.string(),
+});
+
+const noSummary = z.object({ reason: z.string() });
 const answered = z.object({ sessionID: z.string().nullable(), tabID: z.string() });
 const connected = z.object({ isFirst: z.boolean() });
 const minuteStarted = z.object({ minute: z.int() });
@@ -28,7 +36,7 @@ const ended = z.object({ endedBy: z.enum(CALL_ENDS) });
 // One row for each call. It holds no words, so a forget leaves it.
 export const CALLS_PROJECTION: Projection<CallsTables> = {
   name: 'calls',
-  version: 3,
+  version: 4,
   kinds: Object.values(CALL_KINDS),
   reset: async (db) => {
     await db.deleteFrom('calls_calls').execute();
@@ -64,6 +72,11 @@ async function writeEvent(
           agent_inbox_id: clear.agentInboxID,
           session_id: clear.sessionID,
           tab_id: clear.tabID,
+          connection_id: null,
+          grant_id: null,
+          provider: null,
+          origin: null,
+          summary_reason: null,
           model: clear.model,
           voice: clear.voice,
           dollars_per_minute: clear.dollarsPerMinute,
@@ -74,6 +87,23 @@ async function writeEvent(
           ended_by: null,
         })
         .execute();
+    })
+    .with(CALL_KINDS.bound, async (kind) => {
+      const account = parseStored(kind, speech, event.clear);
+
+      await change
+        .set({
+          connection_id: account.connectionID,
+          grant_id: account.grantID,
+          provider: account.provider,
+          origin: account.origin,
+        })
+        .execute();
+    })
+    .with(CALL_KINDS.noSummary, async (kind) => {
+      const skipped = parseStored(kind, noSummary, event.clear);
+
+      await change.set({ summary_reason: skipped.reason }).execute();
     })
     .with(CALL_KINDS.answered, async (kind) => {
       const clear = parseStored(kind, answered, event.clear);

@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { CALL_ENDS, CALL_SUBJECT_TYPE } from '../constants.ts';
 import { CALLS_VALUES } from '../settings/build-calls-settings.ts';
 import { readCall } from '../state/read-call.ts';
-import { readHasKey } from '../state/read-has-key.ts';
 import { readRunningCall } from '../state/read-running-call.ts';
 import { toSubjectID } from '../state/to-subject-id.ts';
 import type { CallParts, CallRow, CallsScope } from '../types.ts';
@@ -42,6 +41,8 @@ const askedCall = z.object({
   // Whether the browser that asks carries it or carried it. False without a browser.
   isHere: z.boolean(),
   wasLive: z.boolean(),
+  connectionID: z.string().nullable(),
+  summaryReason: z.string().nullable(),
 });
 
 const output = z.object({
@@ -61,7 +62,7 @@ const output = z.object({
 export function buildRead(
   parts: CallParts,
 ): Operation<CallsScope, z.infer<typeof input>, z.infer<typeof output>> {
-  const speech = parts.options.speech;
+  const service = parts.options.speech;
 
   return {
     description:
@@ -73,13 +74,21 @@ export function buildRead(
     describe: () => ({ sentence: 'Read the call and its settings', fields: [] }),
     apply: async (tx, given) => {
       const settings = await parts.settings.read(tx);
+
+      const connectionID = settings.values.connectionID;
+
+      const access =
+        connectionID === undefined ? null : await service.describe(tx.wired, connectionID);
+
+      const speech = access?.speaker ?? service.suggestion;
+
       const call = await readRunningCall(tx);
 
       const asked = given.callID === undefined ? null : await readCall(tx, given.callID);
       const sessionID = parts.options.pickSessionID(tx.action.cause);
 
       return done({
-        isConnected: await readHasKey(tx),
+        isConnected: (await service.resolve(tx.wired, settings.values)) !== null,
         service: speech.name,
         company: speech.company,
         origin: speech.origin,
@@ -98,6 +107,8 @@ export function buildRead(
                 endedBy: asked.ended_by,
                 isHere: isCarriedBy(asked, sessionID),
                 wasLive: asked.live_at_ms !== null,
+                connectionID: asked.connection_id,
+                summaryReason: asked.summary_reason,
               },
       });
     },

@@ -1,16 +1,19 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { readKey } from '../state/read-key.ts';
 import { readRunningCall } from '../state/read-running-call.ts';
-import type { CallsScope } from '../types.ts';
+import { readSpeech } from '../state/read-speech.ts';
+import type { CallParts, CallsScope } from '../types.ts';
 import type { CallRefusal } from './call-refusals.ts';
 
 type StartRefusal = Extract<CallRefusal, { readonly kind: 'not-connected' | 'call-running' }>;
 
 // The first reason that no call can start now, or null.
-export async function readStartRefusal(tx: ReadTx<CallsScope>): Promise<StartRefusal | null> {
-  const key = await readKey(tx);
+export async function readStartRefusal(
+  tx: ReadTx<CallsScope>,
+  parts: Pick<CallParts, 'options' | 'settings'>,
+): Promise<StartRefusal | null> {
+  const account = await readSpeech(tx, parts);
 
-  if (key === null) {
+  if (account === null) {
     return { kind: 'not-connected' };
   }
 

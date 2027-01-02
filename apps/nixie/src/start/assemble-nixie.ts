@@ -57,6 +57,7 @@ export function assembleNixie(
               ),
           };
         }),
+    formerOperations: new Map([['calls.connect', 'calls']]),
     upgrade: async (wired) => {
       await built.modelChoice.importText(wired);
 
@@ -89,6 +90,26 @@ export function assembleNixie(
 
       if (bindings.size > 0) {
         await built.imaging.bindLegacy(wired, bindings);
+      }
+
+      const speech = await built.calls.readLegacy(wired);
+
+      if (speech !== null) {
+        const result = await built.modelChoice.importKey(
+          wired,
+          {
+            ...speech,
+            slot: 'live-speech',
+            from: 'calls/speech-key/',
+            provider: 'xai',
+            purpose: 'live-speech',
+          },
+          built.secretsService.transfer,
+        );
+
+        if (result.kind === 'converted' && result.connectionID !== null) {
+          await built.calls.bindLegacy(wired, result.connectionID);
+        }
       }
 
       const old = await built.recordings.readLegacy(wired);

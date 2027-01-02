@@ -225,7 +225,6 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'calls.ring': { reason: 'The beans need water.' },
     'calls.brief': { callID: 'call-1', text: 'The beans have water now.' },
     'calls.decline': { callID: 'call-1' },
-    'calls.disconnect': {},
     'calls.hang-up': { callID: 'call-1' },
     'devices.enrol': { code: 'BEANS-PEAS1', name: 'Laptop' },
     'devices.issue-operator-code': {},
@@ -321,7 +320,6 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'images.forget': { imageID: 'image-1' },
     'mcp.disconnect': { server: 'orchard' },
     'models.choose': { conversation: { provider: 'orchard', model: 'pine-1' } },
-    'models.disconnect': { connectionID: 'account-1' },
     'models.keep-copies': { forHours: 2 },
     'models.set-model': {
       provider: 'orchard',

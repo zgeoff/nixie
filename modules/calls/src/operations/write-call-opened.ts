@@ -1,6 +1,8 @@
 import type { ApplyTx, NoIntent, SubjectID } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { CALL_KINDS, CALL_SUBJECT_TYPE } from '../constants.ts';
 import { toCallThreadID } from '../state/to-call-thread-id.ts';
+import { writeSpeechChoice } from '../state/write-speech-choice.ts';
 import type { CallParts, CallsScope, FoundParent } from '../types.ts';
 
 interface NewCall {
@@ -46,7 +48,7 @@ export async function writeCallOpened(
       agentInboxID: parent.agentInboxID,
       model: values.model,
       voice: values.voice,
-      dollarsPerMinute: values.dollarsPerMinute,
+      dollarsPerMinute: parts.options.speech.quote(values.dollarsPerMinute),
       ringEndsAtMs: call.ringEndsAtMs,
     },
   };
@@ -54,7 +56,13 @@ export async function writeCallOpened(
   const event =
     call.reason === undefined ? opened : { ...opened, payload: { reason: call.reason } };
 
+  const account = await parts.options.speech.resolve(tx.wired, values);
+
+  invariant(account !== null, 'a call needs an approved account');
+
   await tx.append(event);
+
+  await writeSpeechChoice(tx, subject.id, account);
 
   // The agent's inbox starts the call, so the call holds that inbox's limits, and a result that comes
   // after it ended climbs back there.

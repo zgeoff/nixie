@@ -2,6 +2,7 @@ import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { ACCOUNT_KINDS } from '../accounts/accounts-projection.ts';
+import type { createAccounts } from '../accounts/create-accounts.ts';
 import { listUses } from '../accounts/list-uses.ts';
 import { readAccount } from '../accounts/read-account.ts';
 import { readLabel } from '../accounts/read-label.ts';
@@ -16,6 +17,7 @@ const input = z.strictObject({
 
 export function buildDisconnect(
   deps: AccountDeps,
+  accounts: ReturnType<typeof createAccounts>,
 ): Operation<ModelsScope, z.infer<typeof input>, boolean> {
   return {
     description:
@@ -45,6 +47,10 @@ export function buildDisconnect(
 
       if (row === undefined) {
         return done(false);
+      }
+
+      for (const purpose of await listUses(tx, connectionID)) {
+        await accounts.revoke(tx, { connectionID, purpose }, tx.action.actor);
       }
 
       const signIn = await readSignIn(tx, connectionID);

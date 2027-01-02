@@ -1,4 +1,4 @@
-import type { ActionID, FeatureKit, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { ActionID, Actor, FeatureKit, ReadTx, WriteTx } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
 import { readCatalogues } from '../catalogue/read-catalogues.ts';
 import { readConnection } from '../providers/read-connection.ts';
@@ -33,6 +33,8 @@ export function createAccounts(
     const grant = await readGrant(tx, input);
 
     return {
+      providerID: product?.id ?? null,
+      uses: row === undefined ? [] : [{ type: 'models.connection', id: row.connection_id }],
       label: row === undefined ? input.connectionID : await readLabel(tx, row),
       provider: product?.name ?? row?.provider ?? 'Unknown provider',
       origin: use?.origin ?? null,
@@ -72,13 +74,18 @@ export function createAccounts(
     return null;
   };
 
-  const revoke = async (tx: WriteTx<ModelsScope>, input: Access) => {
+  const revoke = async (tx: WriteTx<ModelsScope>, input: Access, actor: Actor) => {
     const grant = await readGrant(tx, input);
     const row = await readAccount(tx, input.connectionID);
 
     if (row === undefined || grant === undefined) {
       return;
     }
+
+    const product = deps.products.find((candidate) => candidate.id === row.provider);
+    const use = product?.purposes.find((candidate) => candidate.id === input.purpose);
+
+    await use?.stop?.(tx.wired, grant.grant_id, actor);
 
     await tx.append({
       kind: ACCOUNT_KINDS.revoked,

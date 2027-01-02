@@ -8,7 +8,7 @@ import { createGrokVoice } from '@heynixie/speech-xai';
 
 export type MediaProviders = ReturnType<typeof buildMediaProviders>;
 
-export function buildMediaProviders(clock: Clock) {
+export function buildMediaProviders(clock: Clock, stop: NonNullable<Purpose['stop']>) {
   const drawings = [
     { ...createOpenAIImages(), id: 'openai-key' },
     createGeminiImages(),
@@ -54,6 +54,7 @@ export function buildMediaProviders(clock: Clock) {
         sites: adapter.keySites,
         models: [adapter.defaults.model],
         allowOperation: 'calls.allow',
+        stop,
         disclosure:
           'Send live microphone audio, conversation context and tool results to speak on a call.',
       }),

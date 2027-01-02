@@ -31,7 +31,7 @@ export function describeCallRefusal(refusal: CallRefusal): string {
   return match(refusal)
     .with(
       { kind: 'not-connected' },
-      () => "nixie can't make calls until you save a key in Call settings.",
+      () => 'Choose a connected account in Call settings and allow live speech on it.',
     )
     .with({ kind: 'call-running' }, () => 'A call is already going on or ringing.')
     .with(

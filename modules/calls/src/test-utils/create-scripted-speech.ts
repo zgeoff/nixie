@@ -1,11 +1,18 @@
+import type { ActionID, SealedSecret } from '@heynixie/kernel';
+import { createTestAccounts } from '@heynixie/secrets/test-utils';
 import type {
   Opened,
   Opening,
+  Speaker,
   SpeechContext,
   SpeechEvent,
   SpeechService,
   ToolText,
 } from '../types.ts';
+
+interface AdapterContext extends SpeechContext {
+  readonly secret: SealedSecret;
+}
 
 interface ScriptedSession {
   readonly opening: Opening;
@@ -43,7 +50,7 @@ export function createScriptedSpeech() {
   const sessions: ScriptedSession[] = [];
   const state: { next: NextOpening } = { next: 'opens' };
 
-  const open = async (opening: Opening, context: SpeechContext): Promise<Opened> => {
+  const open = async (opening: Opening, context: AdapterContext): Promise<Opened> => {
     if (state.next === 'key-refused') {
       return { kind: 'key-refused' };
     }
@@ -141,22 +148,77 @@ export function createScriptedSpeech() {
     };
   };
 
-  const service: SpeechService = {
+  const speaker: Speaker = {
     name: 'Test Speech',
     company: 'Test Speech Company',
     origin: 'https://speech.test',
-    keySites: {
-      origins: ['https://speech.test'],
-      methods: ['GET'],
-      placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-    },
     defaults: { model: 'speaker-2' },
     voices: ['fern', 'moss'],
-    open,
+  };
+
+  const sites = {
+    origins: [speaker.origin],
+    methods: ['GET'],
+    placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+  } as const;
+
+  const approved = new Map<string, ActionID>();
+
+  const buildService = () => {
+    const accounts = createTestAccounts([sites]);
+
+    const service: SpeechService = {
+      suggestion: speaker,
+      quote: (dollars) => dollars,
+      describe: (_wired, connectionID) =>
+        Promise.resolve({
+          label: connectionID,
+          provider: speaker.company,
+          origin: speaker.origin,
+          uses: [],
+          disclosure: 'Test calls.',
+          basis: connectionID,
+          speaker,
+        }),
+      allow: async (wired, connectionID, actionID) => {
+        await accounts.connect(wired, { connectionID, sites, value: 'thistle-key-77' });
+
+        approved.set(connectionID, actionID);
+
+        return null;
+      },
+      resolve: async (wired, selection) => {
+        const connectionID = selection.connectionID;
+
+        if (connectionID === undefined) {
+          return null;
+        }
+
+        const account = await accounts.resolve(wired, connectionID, selection.grantID);
+
+        const actionID = approved.get(connectionID);
+
+        if (account === null || actionID === undefined) {
+          return null;
+        }
+
+        return {
+          ...account,
+          connectionID,
+          provider: 'speech',
+          actionID,
+          origin: speaker.origin,
+          refused: () => Promise.resolve(),
+          open: (opening, context) => open(opening, { ...context, secret: account.secret }),
+        };
+      },
+    };
+
+    return { accounts, service };
   };
 
   return {
-    service,
+    buildService,
     sessions,
     setNext: (next: NextOpening) => {
       state.next = next;

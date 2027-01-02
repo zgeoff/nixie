@@ -10,6 +10,7 @@ const input = CALLS_VALUES.partial().strict();
 const refusal = CALL_REFUSALS.noVoice;
 
 const LABELS = {
+  connectionID: 'Account',
   model: 'Model',
   voice: 'Voice',
   dollarsPerMinute: 'Dollars for a minute',
@@ -36,10 +37,20 @@ export function buildChange(
     output: CALLS_VALUES,
     refusal,
     describeRefusal: describeCallRefusal,
-    check: (given) =>
-      given.voice === undefined || speech.voices.includes(given.voice)
+    check: async (given, tx) => {
+      const current = await parts.settings.read(tx);
+
+      const connectionID = given.connectionID ?? current.values.connectionID;
+
+      const access =
+        connectionID === undefined ? null : await speech.describe(tx.wired, connectionID);
+
+      const service = access?.speaker ?? speech.suggestion;
+
+      return given.voice === undefined || service.voices.includes(given.voice)
         ? undefined
-        : refuse({ kind: 'no-voice' as const }),
+        : refuse({ kind: 'no-voice' as const });
+    },
     impact: () => CALL_IMPACTS.settles,
     describe: (given) => ({
       sentence: 'Change how calls work',
@@ -51,7 +62,9 @@ export function buildChange(
     apply: async (tx, given) => {
       const before = await parts.settings.read(tx);
 
-      const isNewModel = given.model !== undefined && given.model !== before.values.model;
+      const isNewModel =
+        (given.model !== undefined && given.model !== before.values.model) ||
+        (given.connectionID !== undefined && given.connectionID !== before.values.connectionID);
 
       // The price is that of one model, so another has none until the user says.
       await parts.settings.change(tx, {

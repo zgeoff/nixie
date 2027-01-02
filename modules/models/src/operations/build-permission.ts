@@ -58,7 +58,7 @@ export function buildPermission(
     },
     apply: async (tx, given) => {
       if (!allow) {
-        await accounts.revoke(tx, given);
+        await accounts.revoke(tx, given, tx.action.actor);
 
         return done(null);
       }

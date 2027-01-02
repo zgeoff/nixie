@@ -1,4 +1,11 @@
-import type { ActionID, FeatureNetwork, SealedSecret, WiredReadPort } from '@heynixie/kernel';
+import type {
+  ActionID,
+  Actor,
+  FeatureNetwork,
+  SealedSecret,
+  WiredPort,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { ScopedHandle, Sites } from '@heynixie/secrets';
 import type { Provider } from '../types.ts';
 
@@ -11,6 +18,7 @@ export interface Purpose {
   readonly allowOperation?: string;
   readonly models?: readonly string[];
   readonly catalogue?: Catalogue;
+  readonly stop?: WiredPort<[grantID: string, actor: Actor], void>;
 }
 
 export interface Product {

@@ -23,5 +23,5 @@ export async function readRingRefusal(
     browsers: await parts.options.countRingable(tx.wired),
   });
 
-  return refusal ?? readStartRefusal(tx);
+  return refusal ?? readStartRefusal(tx, parts);
 }

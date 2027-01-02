@@ -1,7 +1,7 @@
 import type { ToolSurface } from '@heynixie/agent';
 import { toErrorFields } from '@heynixie/logger';
 import { CONTEXT_LINES, REOPEN_EVERY_MS } from '../constants.ts';
-import { readKey } from '../state/read-key.ts';
+import { readSpeech } from '../state/read-speech.ts';
 import type { CallParts, CallRow, SpeechSession } from '../types.ts';
 import { isRuledOut } from './is-ruled-out.ts';
 import { pickContext } from './pick-context.ts';
@@ -67,7 +67,7 @@ async function tryOpenSpeech(
     const tools = await options.tools.readTools({ wired: tx.wired, canLoad: true, carried: [] });
 
     return {
-      key: await readKey(tx),
+      account: await readSpeech(tx, parts, call),
       instructions: await parts.options.renderInstructions(
         tx.wired,
         step.capability.actor.id,
@@ -83,7 +83,9 @@ async function tryOpenSpeech(
     };
   });
 
-  if (read.key === null) {
+  const account = read.account;
+
+  if (account === null) {
     return { kind: 'no-key' };
   }
 
@@ -97,7 +99,7 @@ async function tryOpenSpeech(
       : `${read.instructions}\n\n${read.opening.addedInstructions}`;
 
   try {
-    const opened = await parts.options.speech.open(
+    const opened = await account.open(
       {
         model: call.model,
         instructions,
@@ -108,11 +110,12 @@ async function tryOpenSpeech(
       {
         connect: step.network.connect,
         fetch: step.network.fetch,
-        secret: parts.keys.seal(read.key.ref),
       },
     );
 
     if (opened.kind === 'key-refused') {
+      await step.commit((tx) => account.refused(tx.wired));
+
       return opened;
     }
 

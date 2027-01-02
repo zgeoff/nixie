@@ -1,9 +1,8 @@
 import { agent } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { ActionID, ActionOrigin, SubjectRef, WiredReadPort } from '@heynixie/kernel';
-import { secrets } from '@heynixie/secrets';
+import type { ActionOrigin, Actor, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import { findAskingThread, threads } from '@heynixie/threads';
-import { toTagged } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { createBrowsers } from './browser/create-browsers.ts';
 import type { BrowserHandlers, BrowserSocket } from './browser/create-browsers.ts';
 import { parseListened } from './browser/parse-listened.ts';
@@ -11,12 +10,11 @@ import { MOST_WAITING_BYTES } from './constants.ts';
 import { writeCallEnd } from './end/write-call-end.ts';
 import { writeOldRingsEnded } from './end/write-old-rings-ended.ts';
 import { CALL_MESSAGE_TYPES } from './messages/call-message-types.ts';
+import { buildAllow } from './operations/build-allow.ts';
 import { buildAnswer } from './operations/build-answer.ts';
 import { buildBrief } from './operations/build-brief.ts';
 import { buildChange } from './operations/build-change.ts';
-import { buildConnect } from './operations/build-connect.ts';
 import { buildDecline } from './operations/build-decline.ts';
-import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildGoodbye } from './operations/build-goodbye.ts';
 import { buildHangUp } from './operations/build-hang-up.ts';
 import { buildList } from './operations/build-list.ts';
@@ -24,17 +22,19 @@ import { buildListen } from './operations/build-listen.ts';
 import { buildRead } from './operations/build-read.ts';
 import { buildRing } from './operations/build-ring.ts';
 import { buildStart } from './operations/build-start.ts';
+import { addSpeechAccount } from './schema/add-speech-account.ts';
 import { createCallsTables } from './schema/create-calls-tables.ts';
 import { createToolUsesTable } from './schema/create-tool-uses-table.ts';
 import { buildCallsSettings } from './settings/build-calls-settings.ts';
 import { CALLS_PROJECTION } from './state/calls-projection.ts';
 import { isCallThreadID } from './state/is-call-thread-id.ts';
 import { readCall } from './state/read-call.ts';
-import { readKey } from './state/read-key.ts';
 import { readRunningCall } from './state/read-running-call.ts';
+import { readSpeech } from './state/read-speech.ts';
 import { SPEECH_PROJECTION } from './state/speech-projection.ts';
 import { toCallID } from './state/to-call-id.ts';
 import { TOOL_USES_PROJECTION } from './state/tool-uses-projection.ts';
+import { writeSpeechChoice } from './state/write-speech-choice.ts';
 import { runCallStep } from './step/run-call-step.ts';
 import type { CallParts, CallsOptions, CallsScope, CallsTables } from './types.ts';
 
@@ -50,12 +50,11 @@ interface Rung {
 // assistant can ring them.
 export function createCalls(options: CallsOptions) {
   const speech = options.speech;
-  const settings = buildCallsSettings(speech);
+  const settings = buildCallsSettings(speech.suggestion);
 
   const kit = defineFeature<CallsTables>()({
     name: 'calls',
 
-    // Only the call owner can hang up the live session. Forgetting settings would leave the key behind.
     subjects: {
       call: { shortIDPrefix: 'cal', forget: 'never' },
       settings: { shortIDPrefix: 'cst', forget: 'never' },
@@ -65,6 +64,7 @@ export function createCalls(options: CallsOptions) {
       ...settings.migrations,
       { name: 'create-calls', up: createCallsTables },
       { name: 'create-tool-uses', up: createToolUsesTable },
+      { name: 'add-speech-account', up: addSpeechAccount },
     ],
     uses: {
       calls: threads.runners.use<CallsScope>({
@@ -74,17 +74,16 @@ export function createCalls(options: CallsOptions) {
         // The user goes on talking while nixie is paused.
         runsWhileHeld: true,
         reaches: async (tx) => {
-          const key = await readKey(tx);
+          const running = await readRunningCall(tx);
 
-          return key === null
-            ? []
-            : [{ origin: speech.origin, coveredBy: toTagged<ActionID>(key.actionID) }];
+          const account = running === null ? null : await readSpeech(tx, parts, running);
+
+          return account === null ? [] : [{ origin: account.origin, coveredBy: account.actionID }];
         },
         runStep: (step) => runCallStep(parts, step),
       }),
       messages: threads.messages.use(CALL_MESSAGE_TYPES),
       asks: agent.asks.use<CallsScope>(),
-      keys: secrets.use({ type: 'speech-key', releaseSites: [speech.keySites] }),
     },
   });
 
@@ -103,7 +102,6 @@ export function createCalls(options: CallsOptions) {
     threads: kit.uses.calls,
     messages: kit.uses.messages,
     asks: kit.uses.asks,
-    keys: kit.uses.keys,
     browsers,
     stopping: stopping.signal,
     goodbyes: new Set(),
@@ -121,8 +119,7 @@ export function createCalls(options: CallsOptions) {
       'calls.listen': kit.operation(buildListen(parts)),
       'calls.read': kit.operation(buildRead(parts)),
       'calls.change': kit.operation(buildChange(parts)),
-      'calls.connect': kit.operation(buildConnect(parts)),
-      'calls.disconnect': kit.operation(buildDisconnect(parts)),
+      'calls.allow': kit.operation(buildAllow(speech)),
       'calls.ring': kit.operation(buildRing(parts)),
       'calls.brief': kit.operation(buildBrief(parts)),
       'calls.list': kit.operation(buildList(parts)),
@@ -168,6 +165,42 @@ export function createCalls(options: CallsOptions) {
 
   return {
     feature,
+    readLegacy: kit.readPort(async (tx) => {
+      const row = await tx.db.selectFrom('calls_speech').selectAll().executeTakeFirst();
+
+      return row === undefined
+        ? null
+        : {
+            ref: row.key_ref,
+            actionID: row.action_id,
+            subjectID: row.subject_id,
+            eventID: row.event_id,
+          };
+    }),
+    bindLegacy: kit.port(async (tx, connectionID: string) => {
+      const updated = await settings.change(tx, { connectionID });
+
+      invariant(updated.kind !== 'invalid', 'Could not bind the speech account.');
+
+      const running = await readRunningCall(tx);
+
+      if (running !== null && running.grant_id === null) {
+        const account = await speech.resolve(tx.wired, { connectionID, model: running.model });
+
+        if (account !== null) {
+          await writeSpeechChoice(tx, running.call_id, account);
+        }
+      }
+    }),
+    endForGrant: kit.port(async (tx, grantID: string, actor: Actor) => {
+      const running = await readRunningCall(tx);
+
+      if (running?.grant_id === grantID) {
+        const endedBy = parts.options.isOwner(actor) ? 'you' : 'nixie';
+
+        await writeCallEnd(tx, parts, { callID: running.call_id, endedBy });
+      }
+    }),
     endForAgent: kit.port(
       async (
         tx,

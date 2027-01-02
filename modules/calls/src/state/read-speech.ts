@@ -1,0 +1,28 @@
+import type { ReadTx } from '@heynixie/kernel';
+import type { CallParts, CallRow, CallsScope } from '../types.ts';
+
+export async function readSpeech(
+  tx: ReadTx<CallsScope>,
+  parts: Pick<CallParts, 'options' | 'settings'>,
+  call?: CallRow,
+) {
+  const speech = parts.options.speech;
+
+  if (call === undefined) {
+    const saved = await parts.settings.read(tx);
+
+    return speech.resolve(tx.wired, saved.values);
+  }
+
+  if (call.connection_id === null || call.grant_id === null) {
+    return null;
+  }
+
+  const account = await speech.resolve(tx.wired, {
+    connectionID: call.connection_id,
+    grantID: call.grant_id,
+    model: call.model,
+  });
+
+  return account?.origin === call.origin && account.provider === call.provider ? account : null;
+}

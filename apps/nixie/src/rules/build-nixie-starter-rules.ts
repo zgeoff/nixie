@@ -273,12 +273,10 @@ export function buildNixieStarterRules(solverHost: string): readonly RuleInput[]
       ruling: 'allow',
       effects: [
         'notifications.send',
-        'calls.disconnect',
         'calls.hang-up',
         'calls.decline',
         'models.choose',
         'models.set-model',
-        'models.disconnect',
         'models.keep-copies',
         'models.revoke',
         'web.disconnect',
