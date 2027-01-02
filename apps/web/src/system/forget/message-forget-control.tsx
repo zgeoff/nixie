@@ -11,7 +11,13 @@ export interface MessageForgetControlProps {
 
   // what the question calls it
   readonly noun: 'message' | 'reply' | 'line';
-  readonly call: ForgetCall;
+
+  // the forget of the module that owns messages, when left out
+  readonly call?: ForgetCall | undefined;
+
+  // what goes and what stays, for a page that holds more than the message
+  readonly question?: string;
+  readonly otherRecords?: string;
 
   // the read that showed the message, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
@@ -36,7 +42,8 @@ export function MessageForgetControl(props: MessageForgetControlProps): ReactNod
             setOpen(false);
           }}
           onForgotten={props.onForgotten}
-          question="Nixie erases the text."
+          {...(props.otherRecords === undefined ? {} : { otherRecords: props.otherRecords })}
+          question={props.question ?? 'Nixie erases the text.'}
           shownBy={props.shownBy}
           subject={{ type: MESSAGE_SUBJECT_TYPE, id: props.messageID }}
         />

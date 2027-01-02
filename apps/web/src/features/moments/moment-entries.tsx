@@ -11,8 +11,7 @@ import type { Contents } from '../../system/activity/format-action-contents.ts';
 import { formatToolInput, formatToolResult } from '../../system/activity/format-action-contents.ts';
 import { ToolRow } from '../../system/activity/tool-row.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
-import { useCatchingUp } from '../../system/live/use-catching-up.ts';
+import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
 import { MessageActions } from '../../system/messages/message-actions.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -72,23 +71,37 @@ const speaker = css({
 function MessageEntry(props: MessageEntryProps): ReactNode {
   const entry = props.entry;
   const [original, setOriginal] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [forgotten, setForgotten] = useState(false);
   const text = forgotten ? null : entry.text;
   const mine = entry.who === 'user';
   const FileView = useWebModules().find((module) => module.FileView !== undefined)?.FileView;
-  const isCatchingUp = useCatchingUp('moments.read');
   const queryClient = useQueryClient();
   const subject = { type: MESSAGE_SUBJECT_TYPE, id: entry.messageID };
 
   const actions = (
-    <MessageActions
-      disabled={isCatchingUp}
-      onForget={() => {
-        setAsking(true);
+    <MessageForgetControl
+      call={
+        props.threadID === CONVERSATION_THREAD_ID
+          ? undefined
+          : { operation: 'kernel.forget', input: { subject } }
+      }
+      messageID={entry.messageID}
+      noun="message"
+      onForgotten={() => {
+        setForgotten(true);
+        void queryClient.invalidateQueries({ queryKey: buildOperationKey('moments.read') });
       }}
-      atMs={entry.atMs}
-      original={mine && text !== '' ? { isShown: original, onChange: setOriginal } : undefined}
+      otherRecords="The rest of the conversation stays."
+      question="This erases the message text from the original conversation and this moment."
+      renderActions={(onForget, disabled) => (
+        <MessageActions
+          disabled={disabled}
+          onForget={onForget}
+          atMs={entry.atMs}
+          original={mine && text !== '' ? { isShown: original, onChange: setOriginal } : undefined}
+        />
+      )}
+      shownBy="moments.read"
     />
   );
 
@@ -133,25 +146,6 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
               )}
             </Reply>
           )}
-          {asking ? (
-            <ForgetConfirmation
-              {...(props.threadID === CONVERSATION_THREAD_ID
-                ? {}
-                : { call: { operation: 'kernel.forget' as const, input: { subject } } })}
-              label="Forget this message"
-              onClosed={() => {
-                setAsking(false);
-              }}
-              onForgotten={() => {
-                setForgotten(true);
-                void queryClient.invalidateQueries({ queryKey: buildOperationKey('moments.read') });
-              }}
-              question="This erases the message text from the original conversation and this moment."
-              otherRecords="The rest of the conversation stays."
-              shownBy="moments.read"
-              subject={subject}
-            />
-          ) : null}
         </>
       )}
     </li>

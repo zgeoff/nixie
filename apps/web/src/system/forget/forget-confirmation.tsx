@@ -25,7 +25,7 @@ export interface ForgetConfirmationProps {
   readonly question: string;
   readonly otherRecords?: string;
 
-  readonly call?: ForgetCall;
+  readonly call?: ForgetCall | undefined;
 
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
