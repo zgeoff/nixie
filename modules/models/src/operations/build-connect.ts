@@ -10,6 +10,7 @@ import { CHANGES_MODELS } from '../constants.ts';
 import { writeConnected } from '../providers/write-connected.ts';
 import { writeAsked } from '../sign-in/write-asked.ts';
 import type { ModelsScope } from '../types.ts';
+import { checkLastDay } from './check-last-day.ts';
 import { keyInput } from './key-input.ts';
 
 const input = z.strictObject({
@@ -51,6 +52,7 @@ export function buildConnect(
         .with({ kind: 'takes-no-key' }, (given) => `${given.name} takes no key here.`)
         .with({ kind: 'needs-key' }, (given) => `${given.name} needs a key. ${given.asks}`)
         .exhaustive(),
+    check: checkLastDay,
     impact: (given) => {
       const product = find(given.provider);
 

@@ -186,6 +186,40 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
   };
 }
 
+test('it connects and replaces no key whose last day is over, and takes one that ends today', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('orchard', 'pear-key-one');
+
+  ctx.clock.advance(Date.UTC(2031, 2, 4, 12) - ctx.clock.now());
+
+  const connect = (lastDay: string) =>
+    ctx.act('models.connect', {
+      provider: 'meadow',
+      label: 'Grove',
+      key: 'pear-key-two',
+      lastDay,
+    });
+
+  const replaced = await ctx.act('models.replace', {
+    connectionID: ctx.account('orchard'),
+    expectedRevision: 1,
+    sameAccount: true,
+    key: 'pear-key-two',
+    lastDay: '2031-03-03',
+  });
+
+  const past = await connect('2031-03-03');
+  const today = await connect('2031-03-04');
+
+  const refused = {
+    kind: 'invalid',
+    issues: [{ path: ['lastDay'], message: expect.stringContaining('is over') }],
+  };
+
+  expect([replaced, past, today]).toMatchObject([refused, refused, { kind: 'done' }]);
+});
+
 test('it waits for a choice when nothing is chosen or set up', async () => {
   const ctx = await setupTest();
 

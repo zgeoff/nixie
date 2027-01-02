@@ -2,7 +2,9 @@ import { FormDialog, TickRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CredentialFields } from './credential-fields.tsx';
+import { isDayOver } from './is-day-over.ts';
 import { nameCredential } from './name-credential.ts';
 import { namePurpose } from './name-purpose.ts';
 import { PressFeedback } from './press-feedback.tsx';
@@ -18,12 +20,14 @@ interface ReplaceDialogProps {
 // Gives an account a new credential or a new sign-in. The tick holds for the account as the dialog
 // shows it, so a change from elsewhere takes it off.
 export function ReplaceDialog(props: ReplaceDialogProps): ReactNode {
+  const nixie = useNixieClient();
   const provider = props.provider;
   const account = props.account;
   const isPasted = provider.connect === 'paste';
   const credential = nameCredential(provider);
   const refresh = useAccountRefresh();
   const [lastDay, setLastDay] = useState('');
+  const isOver = isPasted && isDayOver(lastDay, nixie.now());
   const [confirmed, setConfirmed] = useState<string | null>(null);
   const basis = JSON.stringify([account.revision, account.permissions, account.choices]);
   const isConfirmed = confirmed === basis;
@@ -33,7 +37,9 @@ export function ReplaceDialog(props: ReplaceDialogProps): ReactNode {
 
   return (
     <FormDialog
-      canSubmit={!replace.isPending && isConfirmed && (!isPasted || replace.secret.trim() !== '')}
+      canSubmit={
+        !replace.isPending && !isOver && isConfirmed && (!isPasted || replace.secret.trim() !== '')
+      }
       heading={
         isPasted
           ? `Replace the ${credential} of ${account.label}`
@@ -76,6 +82,7 @@ export function ReplaceDialog(props: ReplaceDialogProps): ReactNode {
       {isPasted ? (
         <CredentialFields
           isDisabled={replace.isPending}
+          isOver={isOver}
           lastDay={lastDay}
           onLastDay={setLastDay}
           onSecret={replace.setSecret}
