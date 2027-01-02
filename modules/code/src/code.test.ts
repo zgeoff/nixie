@@ -917,7 +917,7 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
   });
 });
 
-test('it finishes the program when only its thread history is forgotten', async () => {
+test('it finishes the program when the thread opening and assignment are forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.openThread('tasks/seed-order');
@@ -957,7 +957,7 @@ test('it finishes the program when only its thread history is forgotten', async 
     .task('seed-order')
     .act('code.run', { language: 'bash', program: 'echo 2' });
 
-  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 2 } });
   expect(result.kind).toBe('done');
   expect(forgottenPrograms).toContainEqual(expect.stringContaining('bash /opt/nixie/main.sh'));
   expect(again.kind).toBe('done');
