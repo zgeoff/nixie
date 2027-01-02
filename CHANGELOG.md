@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.228.0](https://github.com/zgeoff/nixie/compare/v0.227.0...v0.228.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **kernel:** drop shapes that only older releases used ([#3211](https://github.com/zgeoff/nixie/issues/3211))
+
+### Code Refactoring
+
+* **kernel:** drop shapes that only older releases used ([#3211](https://github.com/zgeoff/nixie/issues/3211)) ([d378164](https://github.com/zgeoff/nixie/commit/d3781642f0b070b6af21edd5b5df0edcb8d9f7d5))
+
+## [0.227.0](https://github.com/zgeoff/nixie/compare/v0.226.0...v0.227.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **models:** share accounts and allow each use separately ([#3205](https://github.com/zgeoff/nixie/issues/3205))
+
+### Features
+
+* **models:** share accounts and allow each use separately ([#3205](https://github.com/zgeoff/nixie/issues/3205)) ([19a030b](https://github.com/zgeoff/nixie/commit/19a030b4ffe80ee0aca8946c460ab5cf68c90ad6))
+
 ## [0.226.0](https://github.com/zgeoff/nixie/compare/v0.225.0...v0.226.0) (2027-01-02)
 
 

@@ -219,7 +219,7 @@ export interface ListedFile {
   readonly madeWith: SubjectRef | null;
 }
 
-// Where a file or a message came from, such as: From the task “Seed order”
+// Where a file or a message came from, such as: From “Seed order”
 export interface Origin {
   readonly label: string;
   readonly to?: string;
@@ -364,8 +364,8 @@ export interface WebModule<Feature extends string> {
     readonly operations: readonly OperationOf<CoreFeature | Feature>[];
   })[];
 
-  // Names subjects this module's feature owns, such as a task a question came from or a rule an
-  // answer credits, as a noun phrase: the task “Seed order”.
+  // Names subjects this module's feature owns, such as a call a question came from or a rule an
+  // answer credits, as a noun phrase: the rule “Seed orders”.
   readonly subjects?: SubjectNamer & { readonly types: readonly NameFor<Feature>[] };
 
   // This module's own forget of a subject whose type its subjects name. Left out, the page runs

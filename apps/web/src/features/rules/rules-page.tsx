@@ -11,7 +11,6 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectMandateViews } from './collect-mandate-views.ts';
 import { MandatesSection } from './mandates-section.tsx';
 import { RuleSummary } from './rule-summary.tsx';
-import { useNamedRules } from './use-rule-name.ts';
 
 const decisions = [
   { value: 'all', label: 'All' },
@@ -33,18 +32,15 @@ export function RulesPage(): ReactNode {
   const standing = useQuery(buildOperationQuery(nixie, 'rules.list-standing', {}));
   const groups = collectMandateViews(standing.data?.mandates ?? [], listed.data ?? []);
 
-  const rules = useNamedRules(groups.rest).toSorted((left, right) => {
-    const aName = left.name ?? `Rule ${left.rule.rule}, which would not open`;
-    const bName = right.name ?? `Rule ${right.rule.rule}, which would not open`;
+  const rules = groups.rest.toSorted((left, right) => {
+    const aName = left.body?.name ?? `Rule ${left.rule}, which would not open`;
+    const bName = right.body?.name ?? `Rule ${right.rule}, which would not open`;
 
-    return byName.compare(aName, bName) || left.rule.rule.localeCompare(right.rule.rule);
+    return byName.compare(aName, bName) || left.rule.localeCompare(right.rule);
   });
 
-  const found = rules.filter((item) => {
-    const rule = item.rule;
-
-    return [
-      item.name,
+  const found = rules.filter((rule) =>
+    [
       rule.rule,
       rule.body?.name,
       rule.body?.note,
@@ -52,12 +48,10 @@ export function RulesPage(): ReactNode {
       rule.words?.condition?.words,
       rule.words?.condition?.note,
       ...(rule.body?.effects ?? []),
-    ].some((part) => part?.toLowerCase().includes(query) === true);
-  });
-
-  const matching = found.filter(
-    (item) => decision === 'all' || item.rule.body?.ruling === decision,
+    ].some((part) => part?.toLowerCase().includes(query) === true),
   );
+
+  const matching = found.filter((rule) => decision === 'all' || rule.body?.ruling === decision);
 
   return (
     <main className={pageStyles.page}>
@@ -116,7 +110,7 @@ export function RulesPage(): ReactNode {
               const count =
                 option.value === 'all'
                   ? found.length
-                  : found.filter((item) => item.rule.body?.ruling === option.value).length;
+                  : found.filter((rule) => rule.body?.ruling === option.value).length;
 
               return { value: option.value, label: `${option.label} ${String(count)}` };
             })}
@@ -160,8 +154,8 @@ export function RulesPage(): ReactNode {
         </div>
       ) : null}
       <ul aria-label="Rules" className={pageStyles.list}>
-        {matching.map((item) => (
-          <RuleSummary key={item.rule.rule} {...item} isSearching={query !== ''} />
+        {matching.map((rule) => (
+          <RuleSummary key={rule.rule} rule={rule} isSearching={query !== ''} />
         ))}
       </ul>
     </main>

@@ -10,7 +10,6 @@ import { OutsideDeniedError } from './outside-denied-error.ts';
 import { OutsideFailedError } from './outside-failed-error.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
-import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import type { ActDeps, ActionAsker, WaitMarks } from './types.ts';
 import { writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
@@ -39,7 +38,10 @@ export async function runOutside(deps: ActDeps, request: OutsideRequest): Promis
       : { kind: 'value' as const, value: ran.storedValue.value };
 
   return deps.context.write(async (ktx) => {
-    const isForgotten = await readIsActionForgotten(deps.context.log, ktx, request.actionID);
+    const isForgotten = await deps.context.log.readIsErased(ktx.tx, {
+      type: 'kernel.action',
+      id: request.actionID,
+    });
 
     if (isForgotten) {
       return { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON };

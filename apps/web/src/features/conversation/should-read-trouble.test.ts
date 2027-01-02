@@ -37,10 +37,10 @@ test.each([
   ).toBe(true);
 });
 
-test("it reads nothing for a task's failed turn", () => {
+test('it reads nothing for a failed turn of another thread', () => {
   const event = buildMockWireEvent({
     eventKind: 'agent.turn-ended',
-    subject: { type: 'agent.thread', id: 'tasks/task-1' },
+    subject: { type: 'agent.thread', id: 'thread-1' },
     clear: { outcome: 'failed' },
   });
 

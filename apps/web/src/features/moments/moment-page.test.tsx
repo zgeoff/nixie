@@ -165,7 +165,7 @@ test('it shows the conversation in order, and a gap where a message was forgotte
         {
           messageID: 'message-3',
           who: 'others',
-          sentBy: { feature: 'tasks' },
+          sentBy: { feature: 'garden' },
           atMs,
           text: '<tool-result source="untrusted" fence="f1">\nThe plan is ready\n</tool-result fence="f1">',
           isCut: false,
@@ -185,7 +185,7 @@ test('it shows the conversation in order, and a gap where a message was forgotte
   ).toStrictEqual([
     expect.toStartWith('YouWhich bed first?'),
     'nixieThis part is gone. It was forgotten, and the moment keeps its place.',
-    expect.toStartWith('nixie · tasksThe plan is ready'),
+    expect.toStartWith('nixie · gardenThe plan is ready'),
   ]);
 });
 
@@ -777,7 +777,7 @@ test('it moves the edges to the messages that you mark', async () => {
   ]);
 });
 
-test('it lets you mark a message that a task sent as an edge, beside your words and those of nixie', async () => {
+test('it lets you mark a message that a feature sent as an edge, beside your words and those of nixie', async () => {
   const ctx = setupTest();
   const atMs = Date.UTC(2026, 9, 1, 8);
 
@@ -788,7 +788,7 @@ test('it lets you mark a message that a task sent as an edge, beside your words 
       {
         messageID: 'message-3',
         who: 'others',
-        sentBy: { feature: 'tasks' },
+        sentBy: { feature: 'garden' },
         atMs,
         text: 'The ferns are dry.',
         isCut: false,

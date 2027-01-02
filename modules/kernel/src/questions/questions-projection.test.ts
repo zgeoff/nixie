@@ -298,15 +298,6 @@ test('it gives the same question and notice rows after a rebuild', async () => {
 
 test.each([
   {
-    name: 'the reason in the clear, as a store from before sealing holds it',
-    reasonJSON: JSON.stringify({
-      kind: 'ruling',
-      reason: { text: 'the rule ferns asks before pump.sow', credits: [] },
-      sendID: null,
-    }),
-    payload: {},
-  },
-  {
     name: 'a sealed reason of the wrong shape',
     reasonJSON: JSON.stringify({ kind: 'ruling', credits: [], sendID: null }),
     payload: { reasonJSON: JSON.stringify({ words: 'ferns' }) },

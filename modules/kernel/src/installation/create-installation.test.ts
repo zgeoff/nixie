@@ -169,15 +169,6 @@ async function setupTest() {
       }),
     start: (...additional: Feature[]) =>
       startInstalledHost(store, { ...opening, features: [orchard, ...additional] }),
-    seed: {
-      summary: (summary: string) =>
-        opened.withWriteTransaction(async (tx) => {
-          await KERNEL_OWNER.toTables(tx)
-            .updateTable('kernel_installation')
-            .set({ summary })
-            .execute();
-        }),
-    },
     readInstallation: () => readInstallation(opened),
     readTreeNames: () =>
       opened.withReadTransaction(async (tx) => {
@@ -226,7 +217,6 @@ test('#createInstallation mints an actor for each role, builds the plan for them
       state: 'active',
       createdAtMs: 0,
       activatedAtMs: 0,
-      summary: null,
     },
     closes: ['closed'],
   });
@@ -587,24 +577,15 @@ test('#start sweeps a started send left on the staged store after activation', a
   expect(state).toBe('unknown');
 });
 
-test('#openInstallation keeps the actors and summary of an existing migrated store', async () => {
+test('#openInstallation keeps the actors of an existing migrated store', async () => {
   const ctx = await setupTest();
   const created = await ctx.create();
 
-  const summary = '{ "archive": 7, "unknown": [true] }';
-
-  await ctx.seed.summary(summary);
+  invariant(created.kind === 'created');
 
   const opened = await ctx.open();
-  const installation = await ctx.readInstallation();
 
-  expect({
-    actors: opened.kind === 'opened' && opened.actors,
-    summary: installation?.summary,
-  }).toStrictEqual({
-    actors: created.kind === 'created' && created.actors,
-    summary,
-  });
+  expect(opened).toMatchObject({ kind: 'opened', actors: created.actors });
 });
 
 test('#createInstallation prevents a retained operation from writing after activation', async () => {

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockWireEvent } from './build-mock-wire-event.ts';
 
-test('it builds a native event that nothing erased', () => {
+test('it builds an event that nothing erased', () => {
   expect(buildMockWireEvent()).toStrictEqual({
     seq: 1,
     atMs: 1_800_000_000_000,
@@ -11,7 +11,6 @@ test('it builds a native event that nothing erased', () => {
     shortID: null,
     references: [],
     clear: {},
-    origin: 'native',
     erased: false,
   });
 });

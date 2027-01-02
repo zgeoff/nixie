@@ -182,7 +182,7 @@ test('it names only the approvals and sends cancelled by this stop outside the v
 
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'stop-1', value: { stopped: ['send-1'] } },
-    input: { kind: 'present', value: { sendIDs: ['send-1'] } },
+    input: { kind: 'present', value: { threadID: 'conversation', sendIDs: ['send-1'] } },
   });
 
   const page = renderConversation(ctx.stub);
@@ -260,7 +260,7 @@ test('it shows a cancelled approval once when a late answer finds its card close
         }
       : {
           result: { kind: 'done', actionID: 'stop-1', value: { stopped: [] } },
-          input: { kind: 'present', value: { sendIDs: [] } },
+          input: { kind: 'present', value: { threadID: 'conversation', sendIDs: [] } },
         },
   );
 
@@ -343,7 +343,7 @@ test('it shows no cancellation for an approval you rejected with the same note a
         }
       : {
           result: { kind: 'done', actionID: 'stop-1', value: { stopped: [] } },
-          input: { kind: 'present', value: { sendIDs: [] } },
+          input: { kind: 'present', value: { threadID: 'conversation', sendIDs: [] } },
         },
   );
 
@@ -392,7 +392,7 @@ test('it names the approval that a stop cancelled while the page was open', asyn
 
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'stop-1', value: { stopped: [] } },
-    input: { kind: 'present', value: { sendIDs: [] } },
+    input: { kind: 'present', value: { threadID: 'conversation', sendIDs: [] } },
   });
 
   ctx.stub.updateValueByInput('kernel.questions', (input) =>
@@ -509,7 +509,7 @@ test('it says which queued send you cancelled, and stops nothing in saying so', 
 
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'cancel-1', value: { stopped: ['send-1'] } },
-    input: { kind: 'present', value: { sendIDs: ['send-1'] } },
+    input: { kind: 'present', value: { threadID: 'conversation', sendIDs: ['send-1'] } },
   });
 
   const page = renderConversation(ctx.stub);

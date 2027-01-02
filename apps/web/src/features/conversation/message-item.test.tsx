@@ -10,7 +10,7 @@ import { scheduledThreadsModule } from './schedule/scheduled-threads-module.ts';
 import { threadsModule } from './threads/threads-module.tsx';
 import { toThreadMessage } from './threads/to-thread-message.ts';
 
-test("it shows the last error in a failed task's message without the marks for the model", () => {
+test('it shows the last error in a message about a failure without the marks for the model', () => {
   const stub = buildStubNixie({});
 
   const rendered = render(
@@ -19,9 +19,9 @@ test("it shows the last error in a failed task's message without the marks for t
       message={{
         messageID: 'msg-1',
         atMs: 1_800_000_000_000,
-        author: { kind: 'sender', sender: 'tasks' },
+        author: { kind: 'sender', sender: 'threads' },
         state: 'present',
-        text: 'The task "Compare kettles" failed and did no more work.\n\nThe last error:\n<tool-result source="untrusted" fence="3f9a51c07be2">\nthe kettle model refused it\n</tool-result fence="3f9a51c07be2">',
+        text: 'The thread "Compare kettles" failed and did no more work.\n\nThe last error:\n<tool-result source="untrusted" fence="3f9a51c07be2">\nthe kettle model refused it\n</tool-result fence="3f9a51c07be2">',
       }}
       onForgotten={() => {}}
     />,
@@ -31,7 +31,7 @@ test("it shows the last error in a failed task's message without the marks for t
   const error = rendered.getByText(/The last error:/u);
 
   expect(error.textContent).toBe(
-    'The task "Compare kettles" failed and did no more work.\n\nThe last error:\nthe kettle model refused it',
+    'The thread "Compare kettles" failed and did no more work.\n\nThe last error:\nthe kettle model refused it',
   );
 });
 
@@ -152,8 +152,8 @@ test.each(['mail', 'google', 'texts', 'coding', 'mcp', 'beehive'])(
 test.each([
   { name: 'a reply of the assistant', author: { kind: 'sender', sender: 'assistant' } },
   {
-    name: "a task's report",
-    author: { kind: 'sender', sender: 'tasks', threadID: 'tasks/task-1' },
+    name: 'what another thread said',
+    author: { kind: 'sender', sender: 'agent', threadID: 'thread-1' },
   },
 ] as const)('it formats the words of $name', async (row) => {
   const stub = buildStubNixie({});
@@ -178,7 +178,7 @@ test.each([
   expect(word.tagName).toBe('STRONG');
 });
 
-test("it shows a provider's words in a failed task's message as they came", async () => {
+test("it shows a provider's words in another thread's message as they came", async () => {
   const stub = buildStubNixie({});
 
   const rendered = renderWithRouter(
@@ -187,7 +187,7 @@ test("it shows a provider's words in a failed task's message as they came", asyn
       message={{
         messageID: 'msg-1',
         atMs: 1_800_000_000_000,
-        author: { kind: 'sender', sender: 'tasks', threadID: 'tasks/task-1' },
+        author: { kind: 'sender', sender: 'agent', threadID: 'thread-1' },
         state: 'present',
         text: 'The last error:\n<tool-result source="untrusted" fence="3f9a51c07be2">\nlimit 12*34*56\n</tool-result fence="3f9a51c07be2">',
       }}

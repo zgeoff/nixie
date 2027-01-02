@@ -1356,7 +1356,7 @@ test('it interrupts a later turn under a new ID after an interrupt that got no a
   });
 });
 
-test('it pops up a card that came from the conversation over it, and leaves out one from a task', async () => {
+test('it pops up a card that came from the conversation over it, and leaves out one from another thread', async () => {
   const stub = buildStubNixie({
     'conversation.read-thread': buildMockThreadRead(),
     'agent.transcript': [],
@@ -1373,7 +1373,7 @@ test('it pops up a card that came from the conversation over it, and leaves out 
       }),
       buildMockQuestion({
         id: 'question-2',
-        cause: [{ type: 'threads.thread', id: 'task-thread' }],
+        cause: [{ type: 'threads.thread', id: 'thread-1' }],
       }),
     ],
   });

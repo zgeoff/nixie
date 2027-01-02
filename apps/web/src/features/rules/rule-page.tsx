@@ -21,7 +21,6 @@ import { RuleStateControls } from './rule-state-controls.tsx';
 import { RuleWordsText } from './rule-words-text.tsx';
 import type { ListedRule } from './types.ts';
 import { useAgentChoices } from './use-agent-choices.ts';
-import { useRuleName } from './use-rule-name.ts';
 
 export interface RulePageProps {
   readonly rule: string;
@@ -137,7 +136,7 @@ const code = css({
 
 function RuleView(props: RuleViewProps): ReactNode {
   const rule = props.rule;
-  const name = useRuleName(rule);
+  const name = rule.body?.name;
 
   return (
     <article aria-label={name ?? rule.rule} className={pageStyles.stack}>

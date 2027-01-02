@@ -3,7 +3,7 @@ import { THREAD_SUBJECT_TYPE } from '../subjects/constants.ts';
 import { pickSubjectNamer } from '../subjects/pick-subject-namer.ts';
 import type { Question } from './types.ts';
 
-// What a question came from, such as a task: the first subject of its cause that a page names, or the
+// What a question came from, such as a call: the first subject of its cause that a page names, or the
 // first one when none does. A thread comes after any other, because it says less than what it works
 // for. null for a question with no cause.
 export function pickQuestionSource(

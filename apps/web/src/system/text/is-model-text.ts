@@ -1,7 +1,7 @@
 export interface SaidText {
   readonly text: string;
 
-  // Whether a conversation or a task said it, and not a person or a feature such as mail.
+  // Whether a thread said it, and not a person or a feature such as mail.
   readonly isFromThread: boolean;
 }
 

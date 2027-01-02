@@ -308,24 +308,16 @@ test('it says that an asked action has not finished when nixie cannot say whethe
   expect(result.textContent).toBe('ResultThis has not finished.');
 });
 
-test.each([
-  {
-    cause: 'an older store erased only its result',
-    reason: 'the record of this action was forgotten',
-    shown: 'The record of this action was forgotten.',
-  },
-  {
-    cause: 'its result expired',
-    reason:
-      'the result of this action expired: it is old enough that it was removed, which is no error',
-    shown:
-      'The result of this action expired: it is old enough that it was removed, which is no error.',
-  },
-])('it keeps the action input when $cause', async (row) => {
+test('it keeps the action input when its result expired', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'failed', actionID: 'action-1', reason: row.reason },
+    result: {
+      kind: 'failed',
+      actionID: 'action-1',
+      reason:
+        'the result of this action expired: it is old enough that it was removed, which is no error',
+    },
     input: { kind: 'present', value: { program: 'a = 9' } },
   });
 
@@ -336,7 +328,10 @@ test.each([
 
   const result = await rendered.findByRole('region', { name: 'Result' });
 
-  expect(result).toHaveTextContent(row.shown);
+  expect(result).toHaveTextContent(
+    'The result of this action expired: it is old enough that it was removed, which is no error.',
+  );
+
   expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('a = 9');
   expect(rendered.getByRole('button', { name: 'Tool actions' })).toBeVisible();
 });

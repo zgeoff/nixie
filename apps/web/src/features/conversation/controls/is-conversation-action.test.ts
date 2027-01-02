@@ -13,10 +13,10 @@ test.each([
     true,
   ],
   [
-    'a task that the conversation started asked for',
+    'a thread that the conversation started asked for',
     [
       ['threads.thread', 'conversation'],
-      ['threads.thread', 'task-1'],
+      ['threads.thread', 'thread-1'],
     ],
     false,
   ],

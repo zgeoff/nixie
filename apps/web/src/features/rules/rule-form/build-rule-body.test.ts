@@ -22,7 +22,7 @@ test('it reads a type alone and a type with an ID, and joins the places of one k
     {
       ...buildEmptyRuleDraft(),
       name: 'seeds',
-      partOf: 'tasks.run\ntasks.task seed-order',
+      partOf: 'code.run\ngarden.bed seed-order',
       places: 'address sam@shop.example\nhost seeds.example\naddress  ines@shop.example',
     },
     'UTC',
@@ -33,8 +33,8 @@ test('it reads a type alone and a type with an ID, and joins the places of one k
     body: {
       name: 'seeds',
       ruling: 'allow',
-      cause: ['tasks.run'],
-      subjects: [{ type: 'tasks.task', id: 'seed-order' }],
+      cause: ['code.run'],
+      subjects: [{ type: 'garden.bed', id: 'seed-order' }],
       impact: {
         destinations: [
           { kind: 'address', in: ['sam@shop.example', 'ines@shop.example'] },

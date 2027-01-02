@@ -1516,7 +1516,7 @@ test('it marks a card that always asks, and says how long it has left by the clo
   expect(rendered.getByRole('region')).toHaveTextContent(/Always asks.*Expires in 3 daysJan 18/u);
 });
 
-test('it lists each step from the starting message to the task that asked, by name', async () => {
+test('it lists each step from the starting message to the plan that asked, by name', async () => {
   const ctx = setupTest();
 
   const rendered = render(
@@ -1527,7 +1527,7 @@ test('it lists each step from the starting message to the task that asked, by na
       question={buildMockQuestion({
         cause: [
           { type: 'garden.message', id: 'message-1' },
-          { type: 'garden.task', id: 'task-1' },
+          { type: 'garden.plan', id: 'plan-1' },
         ],
       })}
     />,
@@ -1537,7 +1537,7 @@ test('it lists each step from the starting message to the task that asked, by na
         {
           name: 'garden',
           subjects: {
-            types: ['garden.message', 'garden.task'],
+            types: ['garden.message', 'garden.plan'],
             name: (subject) =>
               Promise.resolve(`the ${subject.type.replace('garden.', '')} ${subject.id}`),
           },
@@ -1546,13 +1546,13 @@ test('it lists each step from the starting message to the task that asked, by na
     },
   );
 
-  await rendered.findByText('the task task-1');
+  await rendered.findByText('the plan plan-1');
 
   const steps = rendered.getAllByRole('listitem', { hidden: true }).map((step) => step.textContent);
 
   expect(steps).toStrictEqual([
     'the message message-1garden.message message-1',
-    'the task task-1garden.task task-1',
+    'the plan plan-1garden.plan plan-1',
   ]);
 });
 

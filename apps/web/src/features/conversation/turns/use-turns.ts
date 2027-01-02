@@ -10,7 +10,6 @@ import type { ActionRecord } from '../../../system/activity/types.ts';
 import { ERASED_EVENT_KIND } from '../../../system/live/constants.ts';
 import { createReadBatcher } from '../../../system/live/create-read-batcher.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { InboxID, NixieClient, WireEvent } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
@@ -254,8 +253,7 @@ async function readStops(nixie: NixieClient, read: StopRead): Promise<readonly S
 
         const input = contents.input.kind === 'present' ? contents.input.value : null;
 
-        // A stop with no thread is from an earlier release, which stopped the conversation alone.
-        if ((pickField(input, 'threadID') ?? CONVERSATION_THREAD_ID) !== read.threadID) {
+        if (pickField(input, 'threadID') !== read.threadID) {
           continue;
         }
 

@@ -322,7 +322,6 @@ export type UnknownReason =
   | 'probe-unknown'
   | 'retries-exhausted'
   | 'intent-missing'
-  | 'attempt-closed'
   | 'operation-gone'
   | 'refused'
   | 'restored';

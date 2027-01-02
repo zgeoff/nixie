@@ -4,9 +4,9 @@ import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { pickQuestionGroup } from './pick-question-group.ts';
 
 function setupTest() {
-  const tasks: WebModule<string> = {
-    name: 'tasks',
-    subjects: { types: ['tasks.task'], name: () => Promise.resolve('the task') },
+  const garden: WebModule<string> = {
+    name: 'garden',
+    subjects: { types: ['garden.bed'], name: () => Promise.resolve('the bed') },
   };
 
   const conversation: WebModule<string> = {
@@ -14,7 +14,7 @@ function setupTest() {
     subjects: { types: ['threads.thread'], name: () => Promise.resolve(null) },
   };
 
-  return { modules: [conversation, tasks] };
+  return { modules: [conversation, garden] };
 }
 
 test.each([
@@ -22,9 +22,9 @@ test.each([
     name: 'the subject that a page names, before the thread that works for it',
     cause: [
       { type: 'threads.thread', id: 'thread-1' },
-      { type: 'tasks.task', id: 'shed' },
+      { type: 'garden.bed', id: 'shed' },
     ],
-    expected: 'tasks.task shed',
+    expected: 'garden.bed shed',
   },
   {
     name: 'its thread when a page names nothing else',

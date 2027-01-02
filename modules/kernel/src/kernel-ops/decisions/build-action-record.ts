@@ -31,7 +31,7 @@ interface SendFact {
   readonly sendID: SendID;
   readonly state: SendState;
 
-  // What the send's outcome event says. An event from before the field says nothing, so it is false.
+  // What the send's outcome event says. An event leaves out a field that is false.
   readonly mayHaveGone: boolean;
   readonly tooLate: boolean;
 }

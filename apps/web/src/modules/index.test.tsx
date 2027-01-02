@@ -356,13 +356,13 @@ test('it refreshes file reads and widget text without refreshing unrelated lists
   ]);
 });
 
-test('it forgets a task message in a moment even when the conversation is installed', async () => {
+test("it forgets another thread's message in a moment even when the conversation is installed", async () => {
   const user = userEvent.setup();
   const memory = { module: 'memory', type: 'memory.item', to: '/memory' };
 
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'moments.read': buildMockMomentRead({ threadID: 'tasks/task-1' }),
+    'moments.read': buildMockMomentRead({ threadID: 'thread-1' }),
     'kernel.forget': { erasedEvents: 1 },
   });
 

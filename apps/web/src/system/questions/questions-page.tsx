@@ -32,8 +32,8 @@ const parted = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 const idleList = css({ fontSize: 'sm' });
 
 // Everything that waits for you: what needs your passkey to go on, what nixie can't tell the outcome of,
-// what always asks, what is routine under its task, and what you put off. Each card is one line that
-// opens, but for the first two parts.
+// what always asks, what is routine under what it came from, and what you put off. Each card is one
+// line that opens, but for the first two parts.
 export function QuestionsPage(): ReactNode {
   const isCatchingUp = useCatchingUp('kernel.questions');
   const page = useQuestionCards({ state: 'open' });

@@ -2,7 +2,6 @@ import { toTagged } from '@zgeoff/std';
 import type { EventLog } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, Reach } from '../types.ts';
-import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import { readRuledContacts } from './read-ruled-contacts.ts';
 
 export type CheckUpgradeContact = (
@@ -29,7 +28,7 @@ export function checkUpgradeContact(tx: KernelWriteTx, log: EventLog): CheckUpgr
       return false;
     }
 
-    const forgotten = await readIsActionForgotten(log, tx, actionID);
+    const forgotten = await log.readIsErased(tx.tx, { type: 'kernel.action', id: actionID });
 
     if (forgotten) {
       return false;

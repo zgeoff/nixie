@@ -11,7 +11,6 @@ export function buildMockWireEvent(overrides: Partial<WireEvent> = {}): WireEven
     shortID: null,
     references: [],
     clear: {},
-    origin: 'native',
     erased: false,
     ...overrides,
   };

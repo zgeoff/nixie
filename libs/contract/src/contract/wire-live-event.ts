@@ -15,7 +15,6 @@ export const wireEvent = z.object({
   shortID: z.string().nullable(),
   references: z.array(referenceSchema).readonly(),
   clear: z.record(z.string(), z.unknown()),
-  origin: z.enum(['native', 'imported']),
   erased: z.boolean(),
 });
 

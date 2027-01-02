@@ -13,7 +13,7 @@ export interface TextSectionProps {
   readonly agentID?: string | undefined;
   readonly onPreview?: OnPromptPreview | undefined;
 
-  // What names the text among every other one of the page, such as safety in Tasks.
+  // What names the text among every other one of the page, such as safety in Conversation.
   readonly name: string;
   readonly text: ShownText;
   readonly version: number | null;

@@ -14,8 +14,8 @@ test.each<[string, RuleInput]>([
         destinations: [{ kind: 'address', in: ['sam@shop.example', '*@garden.example'] }],
         price: { atMost: 12.5 },
       },
-      cause: ['tasks.run'],
-      subjects: [{ type: 'tasks.task', id: 'seed order' }],
+      cause: ['code.run'],
+      subjects: [{ type: 'garden.bed', id: 'seed order' }],
       expiresAtMs: Date.UTC(2031, 5, 4, 8, 30),
       checks: [
         { arg: 'account', op: 'eq', value: 'work' },
