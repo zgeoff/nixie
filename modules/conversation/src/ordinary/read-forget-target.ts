@@ -1,11 +1,10 @@
 import type { ReadTx } from '@heynixie/kernel';
-import type { ReadRecord } from '@heynixie/threads';
 import type { ChatScope } from '../chat/types.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readKeptMessage } from './read-kept-message.ts';
+import type { KeptMessageReads } from './read-kept-message.ts';
 
-interface ForgetTargetReads {
-  readonly readRecord: ReadRecord;
+interface ForgetTargetReads extends KeptMessageReads {
   readonly scrubText: (text: string) => string;
 }
 
@@ -17,7 +16,7 @@ export async function readForgetTarget(
   let row = await readTarget(tx, messageID);
 
   if (row === undefined) {
-    const delivery = await readKeptMessage(tx, messageID, reads.readRecord);
+    const delivery = await readKeptMessage(tx, messageID, reads);
 
     if (delivery?.reference?.type !== 'conversation.message') {
       return null;

@@ -400,6 +400,7 @@ export function createConversation(options: CreateConversationOptions) {
   const parts: ChatThread = {
     // With ordinary threads, no operation opens the conversation.
     open: ordinary === undefined ? open : () => Promise.resolve(),
+    readIsOpen,
     readHasThread: (wired, threadID) =>
       ordinary === undefined
         ? Promise.resolve(threadID === CONVERSATION_THREAD_ID)

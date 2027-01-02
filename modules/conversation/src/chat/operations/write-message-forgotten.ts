@@ -10,7 +10,7 @@ export async function writeMessageForgotten(
   tx: WriteTx<ChatScope>,
   messageID: string,
 ) {
-  const kept = await readKeptMessage(tx, messageID, chat.readRecord);
+  const kept = await readKeptMessage(tx, messageID, chat);
 
   if (kept === null) {
     return refuse({ kind: 'not-found' } as const);

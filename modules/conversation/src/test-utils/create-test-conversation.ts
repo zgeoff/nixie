@@ -104,7 +104,7 @@ export function createTestConversation(options: TestConversationOptions) {
   // inbox messages that an installation from before threads holds.
   const feature = {
     ...chat.feature,
-    operations: { ...chat.legacyFeature.operations, ...chat.feature.operations },
+    operations: { ...chat.singleThreadFeature.operations, ...chat.feature.operations },
   };
 
   return {

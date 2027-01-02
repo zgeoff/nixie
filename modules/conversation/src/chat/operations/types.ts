@@ -15,6 +15,9 @@ import type { ChatScope } from '../types.ts';
 export interface ChatThread {
   readonly open: (wired: WiredTx) => Promise<void>;
 
+  // Whether the store holds the inbox of the one conversation.
+  readonly readIsOpen: (wired: WiredRead) => Promise<boolean>;
+
   // The one conversation's thread counts before anything opened it.
   readonly readHasThread: (wired: WiredRead, threadID: string) => Promise<boolean>;
 

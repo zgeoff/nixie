@@ -504,9 +504,12 @@ export function createThreadsService(
     };
   }
 
+  // A message that stands for another has no words of its own, so the record shows the other alone.
   const listWordTypes = () => [
     TEXT_TYPE,
-    ...[...known.types].flatMap(([name, type]) => (type.hasWords === true ? [name] : [])),
+    ...[...known.types].flatMap(([name, type]) =>
+      type.hasWords === true && type.readValue === undefined ? [name] : [],
+    ),
   ];
 
   const read = kit.operation(

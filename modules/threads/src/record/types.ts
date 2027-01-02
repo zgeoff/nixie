@@ -1,4 +1,4 @@
-import type { SubjectRef, WiredRead, WiredReadPort, WiredTx } from '@heynixie/kernel';
+import type { WiredRead, WiredReadPort, WiredTx } from '@heynixie/kernel';
 import type { SearchQueries } from '@heynixie/search';
 import type { PastedSpan, Text } from '../messages/types.ts';
 import type { Message } from '../types.ts';
@@ -147,7 +147,6 @@ export interface RecordQuery {
   // Only the user's own messages, and what a runner heard them say.
   readonly isFromUser?: true;
   readonly omitsReferenceTypes?: true;
-  readonly includesReference?: true;
   readonly limit: number;
 }
 
@@ -161,8 +160,6 @@ export interface RecordedMessage extends Message {
   // The feature that delivered it, or the thread's runner for what the thread said.
   readonly sender: string;
 
-  // The source of a delivery that refers to words stored on another subject.
-  readonly reference?: SubjectRef;
   readonly state: 'present' | 'forgotten' | 'damaged';
 }
 

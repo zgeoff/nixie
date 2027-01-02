@@ -416,7 +416,11 @@ export function createOrdinaryThreads(deps: Dependencies) {
       readInboxMessage(tx, input, readHistoryPage),
     ),
     readForgetTarget: kit.readPort((tx, messageID: string) =>
-      readForgetTarget(tx, messageID, { ...options, readRecord: chat.readRecord }),
+      readForgetTarget(tx, messageID, {
+        scrubText: options.scrubText,
+        readRecord: chat.readRecord,
+        readIsOpen: deps.readIsOpen,
+      }),
     ),
     forgetMessage: kit.port(async (tx, input: ThreadMessageQuery) => {
       const row = await tx.db

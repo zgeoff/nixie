@@ -162,7 +162,7 @@ async function readShownText(
   tx: ReadTx<ChatScope>,
   messageID: string,
 ): Promise<string> {
-  const message = await readKeptMessage(tx, messageID, chat.readRecord);
+  const message = await readKeptMessage(tx, messageID, chat);
 
   if (message === null || message.state === 'forgotten') {
     return GONE;

@@ -23,6 +23,7 @@ export function toMessage(
     ...(row.wake_limit_reached === 1 ? { wakeLimitReached: true } : {}),
     ...(dueAtMs === null ? {} : { dueAtMs }),
     from: toSender(row),
+    ...(said?.reference === undefined ? {} : { reference: said.reference }),
     ...(said?.isCutShort === true ? { isCutShort: true } : {}),
     [typeKey]: types.get(row.type) ?? null,
   };

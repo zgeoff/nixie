@@ -39,7 +39,10 @@ export function makeMessageWording(parts: SurfaceParts): OpenedSurfaces['wordMes
       source: `message ${message.id}`,
       ...(reader.triesOnce === true ? { maxTries: 1 } : {}),
       word: async () => {
-        held.shortID = await parts.host.shortIDs.readShortID(base.source, wired);
+        held.shortID = await parts.host.shortIDs.readShortID(
+          message.reference ?? base.source,
+          wired,
+        );
 
         const said = await resolveAuthored(parts, message, { ...reader, wired });
 

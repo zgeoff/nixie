@@ -54,6 +54,7 @@ async function setupTest() {
     defaultAgent,
     openInbox: () => host.write(feature, (tx) => conversation.openInbox(tx.wired)),
     adopt: () => host.write(feature, (tx) => conversation.adopt(tx.wired)),
+    forget: (messageID: string) => host.capability().act('conversation.forget', { messageID }),
     listThreadIDs: async () => {
       const listed = await host.capability().act('conversation.list', {});
 
@@ -70,6 +71,13 @@ test('it makes no thread where there is no conversation from before threads', as
   const listed = await ctx.listThreadIDs();
 
   expect(listed).toStrictEqual([]);
+});
+
+test('it finds nothing to forget under an unknown ID where there is no conversation from before threads', async () => {
+  const ctx = await setupTest();
+  const forgotten = await ctx.forget('no-such-message');
+
+  expect(forgotten).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
 });
 
 test('it makes a thread of the conversation from before threads, once', async () => {
@@ -97,6 +105,23 @@ test('it leaves the conversation from before threads alone while there is no def
   expect(listed).toStrictEqual([]);
 });
 
+test('it makes a thread of the conversation from before threads at the next start that has a default agent', async () => {
+  const ctx = await setupTest();
+
+  ctx.defaultAgent.id = null;
+
+  await ctx.openInbox();
+  await ctx.adopt();
+
+  ctx.defaultAgent.id = 'first-agent';
+
+  await ctx.adopt();
+
+  const listed = await ctx.listThreadIDs();
+
+  expect(listed).toStrictEqual([CONVERSATION_THREAD_ID]);
+});
+
 test('it leaves posting and reading one conversation to a distribution without threads', () => {
   const chat = createConversation({
     readPrompt: () => Promise.resolve({ system: 'Answer briefly.' }),
@@ -111,7 +136,7 @@ test('it leaves posting and reading one conversation to a distribution without t
       (name) => name in chat.feature.operations,
     ),
     withoutThreads: ['conversation.post', 'conversation.read'].filter(
-      (name) => name in chat.legacyFeature.operations,
+      (name) => name in chat.singleThreadFeature.operations,
     ),
   }).toStrictEqual({
     withThreads: [],
