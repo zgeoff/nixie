@@ -383,11 +383,12 @@ test('it exports a forgotten message as a gap and keeps the separate transcript'
   expect(ctx.readBytes().includes('under the blue pot')).toBe(true);
 
   const rows = ctx.readRows();
+  const delivered = rows.filter((row) => row['kind'] === 'threads.delivered');
 
   // The inbox of the thread's agent names the message and never held its words.
   expect({
     posted: rows.filter((row) => row['kind'] === 'conversation.message-posted'),
-    delivered: rows.filter((row) => row['kind'] === 'threads.delivered'),
+    delivered: delivered.map((row) => JSON.stringify(row).includes('under the blue pot')),
   }).toMatchObject({
     posted: [
       {
@@ -398,7 +399,7 @@ test('it exports a forgotten message as a gap and keeps the separate transcript'
         erased_by: 'forget',
       },
     ],
-    delivered: [{ payload: expect.not.stringContaining('under the blue pot') }],
+    delivered: [false],
   });
 });
 

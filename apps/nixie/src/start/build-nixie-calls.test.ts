@@ -1995,10 +1995,7 @@ test('it keeps everything of a call from a second thread in that thread', async 
       ],
     ],
     original: ['Good morning.', 'Noted.'],
-    originalInbox: [
-      ['user', null],
-      ['assistant', 'Noted.'],
-    ],
+    originalInbox: [['assistant', 'Noted.']],
   });
 });
 
