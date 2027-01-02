@@ -443,7 +443,7 @@ export interface KernelPlan<
   readonly actors: readonly ActorRole[];
 }
 
-export interface QuestionOrigin {
+interface QuestionOrigin {
   readonly actorID: string;
   readonly operation: string;
   readonly cause: readonly SubjectRef[];
