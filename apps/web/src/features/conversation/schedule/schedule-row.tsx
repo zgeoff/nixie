@@ -53,7 +53,10 @@ export function ScheduleRow<Repeat extends EditableRepeat>(props: Props<Repeat>)
   const queryClient = useQueryClient();
   const actions = page.useActions(item);
   const [dialog, setDialog] = useState<'edit' | 'cancel' | null>(null);
-  const close = () => setDialog(null);
+
+  const close = () => {
+    setDialog(null);
+  };
 
   const readAgain = () =>
     queryClient.invalidateQueries({ queryKey: buildOperationKey('conversation.list-schedules') });
@@ -123,12 +126,16 @@ export function ScheduleRow<Repeat extends EditableRepeat>(props: Props<Repeat>)
               {
                 label: 'Edit schedule',
                 disabled: isDisabled || zone === null,
-                onSelect: () => setDialog('edit'),
+                onSelect: () => {
+                  setDialog('edit');
+                },
               },
               {
                 label: 'Cancel schedule',
                 disabled: isDisabled,
-                onSelect: () => setDialog('cancel'),
+                onSelect: () => {
+                  setDialog('cancel');
+                },
               },
             ]}
           />
@@ -189,7 +196,9 @@ export function ScheduleRow<Repeat extends EditableRepeat>(props: Props<Repeat>)
             isDisabled={isDisabled}
             item={item}
             onClose={dismiss}
-            onEdit={(change) => edit.mutate(change)}
+            onEdit={(change) => {
+              edit.mutate(change);
+            }}
             zone={zone}
           />
           {actions.wait}
@@ -219,7 +228,9 @@ export function ScheduleRow<Repeat extends EditableRepeat>(props: Props<Repeat>)
             disabled={isDisabled}
             pending={cancel.isPending}
             onCancel={dismiss}
-            onConfirm={() => cancel.mutate()}
+            onConfirm={() => {
+              cancel.mutate();
+            }}
           />
         </ConfirmationDialog>
       ) : null}

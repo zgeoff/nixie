@@ -55,7 +55,9 @@ export function MessageForgetControl(props: MessageForgetControlProps): ReactNod
         <ForgetConfirmation
           call={props.call}
           label={`Forget this ${props.noun}`}
-          onClosed={() => setOpen(false)}
+          onClosed={() => {
+            setOpen(false);
+          }}
           onForgotten={props.onForgotten}
           question="Nixie erases the text."
           shownBy={props.shownBy}

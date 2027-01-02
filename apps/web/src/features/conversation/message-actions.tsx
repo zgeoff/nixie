@@ -44,7 +44,9 @@ export function MessageActions(props: MessageActionsProps): ReactNode {
       : [
           {
             label: original.isShown ? 'Show formatted' : 'Show original',
-            onSelect: () => original.onChange(!original.isShown),
+            onSelect: () => {
+              original.onChange(!original.isShown);
+            },
           },
           forget,
         ];

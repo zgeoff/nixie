@@ -127,7 +127,9 @@ export function PendingConversationWork(props: PendingConversationWorkProps): Re
             size="note"
             aria-label={`Cancel outgoing send, ${send.label}`}
             disabled={isDisabled}
-            onClick={() => cancelled.mutate({ kind: 'send', id: send.id })}
+            onClick={() => {
+              cancelled.mutate({ kind: 'send', id: send.id });
+            }}
           >
             Cancel
           </TextAction>
@@ -171,7 +173,9 @@ export function PendingConversationWork(props: PendingConversationWorkProps): Re
               size="note"
               aria-label={`Cancel timer, ${label}`}
               disabled={isDisabled}
-              onClick={() => cancelled.mutate({ kind: 'timer', id: timer.triggerID })}
+              onClick={() => {
+                cancelled.mutate({ kind: 'timer', id: timer.triggerID });
+              }}
             >
               Cancel
             </TextAction>

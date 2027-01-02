@@ -17,7 +17,7 @@ export function ThreadModelPicker(props: ThreadModelPickerProps): ReactNode {
   const input = props.agentID === undefined ? {} : { agentID: props.agentID };
   const models = useQuery(buildOperationQuery(nixie, 'models.list', input));
   const choices = models.data?.models ?? [];
-  const busy = props.disabled || (props.inline && models.isPending);
+  const busy = props.disabled === true || (props.inline === true && models.isPending);
   const chosen = props.model !== '';
   const found = choices.some((model) => model.name === props.model);
   const checked = models.isSuccess && !models.isFetching;
@@ -31,11 +31,11 @@ export function ThreadModelPicker(props: ThreadModelPickerProps): ReactNode {
   return (
     <div>
       <label className={pageStyles.check}>
-        <span className={props.inline ? css({ srOnly: true }) : name}>
+        <span className={props.inline === true ? css({ srOnly: true }) : name}>
           {props.label ?? 'Model'}
         </span>
         <select
-          className={props.inline ? pageStyles.select : select}
+          className={props.inline === true ? pageStyles.select : select}
           disabled={busy}
           aria-busy={busy}
           value={props.model}

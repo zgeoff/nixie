@@ -800,6 +800,8 @@ test('it marks pasted text for the model and sends a BMP as a file', async () =>
     'li[id^="message-"] img[alt="seed-swap.bmp"],li[id^="message-"] button[aria-label^="Download seed-swap.bmp"]',
   );
 
+  await page.waitForSelector('button[aria-label^="How "][aria-label*=" answered"]');
+
   const button = 'button[aria-label="Message actions"]';
 
   const readLayout = () =>

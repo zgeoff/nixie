@@ -152,7 +152,13 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
         {isConfirming ? (
           <ConfirmationDialog
             heading="Stop this thread?"
-            onDismiss={sent.isPending ? null : () => setConfirming(false)}
+            onDismiss={
+              sent.isPending
+                ? null
+                : () => {
+                    setConfirming(false);
+                  }
+            }
           >
             <p>
               Agents stop their current turns now and wait until you resume this thread. You can
@@ -166,14 +172,18 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
                 label="Cancel"
                 data-dialog-focus=""
                 disabled={sent.isPending}
-                onClick={() => setConfirming(false)}
+                onClick={() => {
+                  setConfirming(false);
+                }}
               />
               <Pressable
                 kind="pink"
                 size="medium"
                 label="Stop thread"
                 disabled={isCatchingUp || sent.isPending || !offered.includes('stop')}
-                onClick={() => sent.mutate('stop')}
+                onClick={() => {
+                  sent.mutate('stop');
+                }}
               />
             </div>
           </ConfirmationDialog>

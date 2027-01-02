@@ -479,7 +479,9 @@ test.each([
 
   await user.type(search, ' g');
 
-  act(() => timer.advance(300));
+  act(() => {
+    timer.advance(300);
+  });
 
   await waitFor(() => {
     expect(stub.calls.filter((call) => call.operation === 'conversation.find')).toHaveLength(2);

@@ -47,7 +47,9 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
 
   const stop = useMutation({
     mutationFn: () => runOperation(press, { triggerID: trigger.triggerID }),
-    onSuccess: () => setConfirming(false),
+    onSuccess: () => {
+      setConfirming(false);
+    },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('threads.list-waits') }),
   });
@@ -90,7 +92,9 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
             {
               label: 'Stop trigger',
               disabled: isCatchingUp || stop.isPending,
-              onSelect: () => setConfirming(true),
+              onSelect: () => {
+                setConfirming(true);
+              },
             },
           ]}
         />
@@ -110,7 +114,9 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
             disabled={isCatchingUp || stop.isPending}
             pending={stop.isPending}
             onCancel={dismiss}
-            onConfirm={() => stop.mutate()}
+            onConfirm={() => {
+              stop.mutate();
+            }}
           />
         </ConfirmationDialog>
       ) : null}

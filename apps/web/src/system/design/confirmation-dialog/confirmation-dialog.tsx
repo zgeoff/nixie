@@ -70,7 +70,7 @@ export function ConfirmationDialog(props: ConfirmationDialogProps): ReactNode {
     const element = ref.current;
 
     if (element === null) {
-      return;
+      return () => {};
     }
 
     const trigger = element.ownerDocument.activeElement;

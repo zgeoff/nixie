@@ -24,7 +24,8 @@ export async function readThreadSummary(
     readTitle(tx, row.title_event_id),
   ]);
 
-  const words = title === null ? await readAutomaticTitle(tx, row.opening_id) : title;
+  const words = await (title ?? readAutomaticTitle(tx, row.opening_id));
+
   const fallback = row.thread_id === CONVERSATION_THREAD_ID ? 'Conversation' : 'Thread';
 
   return {

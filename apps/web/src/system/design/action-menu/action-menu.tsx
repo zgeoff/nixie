@@ -80,13 +80,13 @@ export function ActionMenu(props: ActionMenuProps): ReactNode {
     const menu = panelRef.current;
 
     if (start === null || menu === null || button === null) {
-      return;
+      return () => {};
     }
 
     const view = button.ownerDocument.defaultView;
 
     if (view === null) {
-      return;
+      return () => {};
     }
 
     const position = () => {
@@ -121,7 +121,13 @@ export function ActionMenu(props: ActionMenuProps): ReactNode {
 
     (items.at(index) ?? menu).focus({ preventScroll: true });
 
-    const unsubscribe = subscribeToDismissal(menu, () => setStart(null), button);
+    const unsubscribe = subscribeToDismissal(
+      menu,
+      () => {
+        setStart(null);
+      },
+      button,
+    );
 
     view.addEventListener('scroll', position, true);
     view.addEventListener('resize', position);

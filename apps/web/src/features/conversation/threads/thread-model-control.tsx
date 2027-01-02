@@ -36,7 +36,13 @@ export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
       <ThreadModelPicker
         inline
         label={`Model for ${props.name}`}
-        emptyLabel={props.defaultModel ? `${props.defaultModel} (default)` : 'Agent’s default'}
+        emptyLabel={
+          props.defaultModel === null ||
+          props.defaultModel === undefined ||
+          props.defaultModel === ''
+            ? 'Agent’s default'
+            : `${props.defaultModel} (default)`
+        }
         fallback={
           <span className={pageStyles.muted}>
             {participant.model ?? props.defaultModel ?? 'Default model'}

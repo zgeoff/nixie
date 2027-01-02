@@ -930,7 +930,9 @@ test('it keeps matching places visible but prevents changes while the new search
 
   await ctx.user.type(search, 'seeds');
 
-  act(() => ctx.timer.advance(500));
+  act(() => {
+    ctx.timer.advance(500);
+  });
 
   await waitFor(() => {
     expect(ctx.calls.at(-1)?.input).toHaveProperty('query', 'seeds');

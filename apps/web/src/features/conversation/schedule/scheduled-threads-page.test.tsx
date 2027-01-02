@@ -160,7 +160,9 @@ test('it sends a time-only edit without replacing the message', async () => {
 
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
 
-  await waitFor(() => expect(ctx.rendered.queryByRole('dialog')).toBeNull());
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('dialog')).toBeNull();
+  });
 
   expect(ctx.edits).toStrictEqual([{ when: { at: Date.parse('2032-04-21T10:00:00Z') } }]);
 });
@@ -207,7 +209,9 @@ test('it keeps the message and the start date that another tab saved when you ch
 
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
 
-  await waitFor(() => expect(ctx.rendered.queryByRole('dialog')).toBeNull());
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('dialog')).toBeNull();
+  });
 
   expect(ctx.edits).toStrictEqual([
     {
@@ -253,7 +257,9 @@ test('it keeps the message that another tab saved after you typed in yours and p
 
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
 
-  await waitFor(() => expect(ctx.rendered.queryByRole('dialog')).toBeNull());
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('dialog')).toBeNull();
+  });
 
   expect(ctx.edits).toStrictEqual([{ when: { at: Date.parse('2032-04-21T10:00:00Z') } }]);
 });
@@ -295,7 +301,9 @@ test('it sends the start date for an hourly interval and keeps the saved recurre
 
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
 
-  await waitFor(() => expect(ctx.rendered.queryByRole('dialog')).toBeNull());
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('dialog')).toBeNull();
+  });
 
   expect(ctx.edits).toStrictEqual([
     {
@@ -405,7 +413,9 @@ test('it keeps the exact next opening when turning a repeat into a single date',
 
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
 
-  await waitFor(() => expect(ctx.rendered.queryByRole('dialog')).toBeNull());
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('dialog')).toBeNull();
+  });
 
   expect(ctx.edits).toStrictEqual([{ when: { at: nextAtMs } }]);
 });
@@ -568,7 +578,9 @@ test('it drops a hidden start date after restoring the original hourly interval'
 
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
 
-  await waitFor(() => expect(ctx.rendered.queryByRole('dialog')).toBeNull());
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('dialog')).toBeNull();
+  });
 
   expect(ctx.edits).toStrictEqual([{ message: 'Open the gates. Lock up afterwards.' }]);
 });
