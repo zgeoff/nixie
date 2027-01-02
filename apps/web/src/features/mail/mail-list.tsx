@@ -62,7 +62,7 @@ export function MailList(): ReactNode {
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('mail.list'), 'pages', filter],
-    ...buildSearchOptions(box),
+    ...buildSearchOptions(),
     enabled: !search.isTyping,
     queryFn: (page) =>
       runRead(nixie, 'mail.list', {

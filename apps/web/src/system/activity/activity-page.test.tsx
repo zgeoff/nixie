@@ -1137,7 +1137,7 @@ test('it keeps the last activity when a new search fails', async () => {
   expect(entry).toBeVisible();
 });
 
-test('it keeps the activity in view while searching but never across a change of status', async () => {
+test('it keeps the activity in view while a search or a change of status loads', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
 
@@ -1157,7 +1157,45 @@ test('it keeps the activity in view while searching but never across a change of
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Still open' }));
 
-  expect(entry).not.toBeInTheDocument();
+  expect(entry).toBeVisible();
+
+  expect(rendered.getByRole('list', { name: 'Activity' }).parentElement).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
 
   gate.resolve();
+
+  await rendered.findByText('No matching activity.');
+
+  expect(entry).not.toBeInTheDocument();
+});
+
+test('it keeps the activity in view until a chosen day arrives, and drops it when the day fails', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const entry = await rendered.findByText(/Run a program/u);
+
+  const gate = ctx.stub.hold('kernel.activity');
+
+  ctx.stub.updateResult('kernel.activity', { kind: 'stopped', hasBegun: false });
+
+  await ctx.user.type(rendered.getByLabelText('Date'), '2026-09-06');
+
+  expect(entry).toBeVisible();
+
+  gate.resolve();
+
+  await rendered.findByRole('alert');
+
+  expect(entry).not.toBeInTheDocument();
 });

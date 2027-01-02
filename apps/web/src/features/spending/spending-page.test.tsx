@@ -148,6 +148,34 @@ test('it opens the charges of a tool, for each period you press, and closes them
   });
 });
 
+test('it keeps the charges of the last period on screen until the next period arrives', async () => {
+  const ctx = setupTest({}, '/spending?tool=web.search&period=day');
+
+  ctx.stub.updateValue('spending.list-charges', {
+    charges: [{ key: 'action-1', dollars: 0.25, atMs: 1_800_000_000_000, isCredited: false }],
+    isCut: false,
+  });
+
+  const charge = await ctx.page.findByText('$0.25');
+
+  const gate = ctx.stub.hold('spending.list-charges');
+
+  ctx.stub.updateValue('spending.list-charges', { charges: [], isCut: false });
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'This month' }));
+
+  const list = ctx.page.getByRole('list', { name: 'Charges for Web search, newest first' });
+
+  expect(charge).toBeVisible();
+  expect(list).toHaveAttribute('aria-busy', 'true');
+
+  gate.resolve();
+
+  await ctx.page.findByText('No charges.');
+
+  expect(charge).not.toBeInTheDocument();
+});
+
 test('it shows each model under its provider, and says how much of a cost it knows', async () => {
   const ctx = setupTest({
     models: [

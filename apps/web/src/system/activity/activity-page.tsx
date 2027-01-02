@@ -85,7 +85,7 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
 
   const activity = useInfiniteQuery({
     queryKey: [...buildOperationKey('kernel.activity'), 'pages', query, isOpenOnly, day, firstPage],
-    ...buildSearchOptions(...scope),
+    ...buildSearchOptions(props.actionID),
     enabled: !waiting,
     queryFn: (context) =>
       runRead(
@@ -136,6 +136,8 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
     activity.isSuccess &&
     !activity.isPlaceholderData &&
     filtered.length === 0;
+
+  const isLoading = activity.isPending || (activity.isPlaceholderData && filtered.length === 0);
 
   const clearFilters = (): void => {
     search.field.onSearch('');
@@ -215,7 +217,7 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
         </div>
       </SearchToolbar>
       <Stack
-        key={JSON.stringify([actorID, isOpenOnly, day, anchor?.id])}
+        key={JSON.stringify([actorID, anchor?.id])}
         aria-busy={waiting || activity.isPlaceholderData}
       >
         {waiting ? <Loading>Loading the action…</Loading> : null}
@@ -223,7 +225,7 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
           <ReadProblem read={linked}>The action did not load.</ReadProblem>
         )}
         {isLinkedMissing ? <Empty isSearch>nixie has no record of this action.</Empty> : null}
-        {!waiting && activity.isPending && anchor === undefined ? (
+        {!waiting && isLoading && anchor === undefined ? (
           <Loading>Loading the activity…</Loading>
         ) : null}
         {waiting || activity.isFetchNextPageError ? null : (
