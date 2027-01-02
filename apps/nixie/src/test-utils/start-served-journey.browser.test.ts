@@ -1706,7 +1706,7 @@ test('it finds and pins an older thread on a phone and can reopen it after a rel
   await page.view.navigate(`${served.url}/threads`);
   await page.waitForText('Walk number 31');
 
-  const oldest = 'main a[aria-label="Plan the orchard"]';
+  const oldest = `main a[href="/threads/${first.value.threadID}"]`;
 
   const hidden = await page.view.evaluate<boolean>(`document.querySelector('${oldest}') === null`);
 
@@ -2194,8 +2194,7 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   await page.waitForSelector(reply);
   await page.view.click(reply);
-  await page.waitForSelector('dialog[open] button[aria-label*=" tool call"]');
-  await page.view.click('dialog[open] button[aria-label*=" tool call"]');
+  await page.clickButton('3 tool calls');
   await page.waitForText('Send you a file');
 
   const conversation = await page.view.evaluate<string>(
@@ -2267,8 +2266,7 @@ test('it forgets an action from the conversation and keeps the program’s files
   );
 
   await page.view.click(reply);
-  await page.waitForSelector('dialog[open] button[aria-label*=" tool call"]');
-  await page.view.click('dialog[open] button[aria-label*=" tool call"]');
+  await page.clickButton('2 tool calls');
   await page.waitForSelector('dialog[open] [aria-label="Tools"]');
 
   const layout: unknown = await page.view.evaluate(`(() => {
@@ -2788,7 +2786,7 @@ test('it never lets you press Interrupt for a turn that ended while the tab was 
 
   await page.signIn();
   await page.send('How do the beans look?');
-  await page.waitForText('Interrupt');
+  await page.waitForButton('Interrupt');
   await page.hide();
   await page.watchPressable('Interrupt');
   await page.holdReplies('conversation.read-thread');
