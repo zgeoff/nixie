@@ -430,18 +430,27 @@ test('it keeps a stretch that ends at a tool use, and shows a gap for a message 
     'Kept.',
   );
 
+  const before = await ctx.readOnlyMoment();
+
+  const [kept] = before.entries;
+
+  invariant(kept !== undefined && 'messageID' in kept, 'the moment begins at a message');
+
   await ctx.you.act('conversation.forget', { messageID });
 
   const moment = await ctx.readOnlyMoment();
 
-  expect(moment).toMatchObject({
-    title: 'The shady bed',
-    recordCount: 2,
-    last: { subject: { type: 'kernel.action' } },
-    entries: [
-      { who: 'user', text: null },
-      { name: 'memory_remember', outcome: 'done' },
-    ],
+  expect({ kept: kept.text, moment }).toMatchObject({
+    kept: 'The beans want shade.',
+    moment: {
+      title: 'The shady bed',
+      recordCount: 2,
+      last: { subject: { type: 'kernel.action' } },
+      entries: [
+        { messageID: kept.messageID, who: 'user', text: null },
+        { name: 'memory_remember', outcome: 'done' },
+      ],
+    },
   });
 });
 

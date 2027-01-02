@@ -2,7 +2,6 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import type { TapPurpose } from '@heynixie/devices';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
@@ -642,7 +641,7 @@ test('it links a notice to the thread whose agent sent it', async () => {
 
   await notified.passUntil(() => phone.listReceived().length > 0);
 
-  await sendFrom(CONVERSATION_THREAD_ID, 'The fern has water.');
+  await sendFrom('garden-inbox', 'The fern has water.');
 
   await notified.passUntil(() => phone.listReceived().length > 1);
 

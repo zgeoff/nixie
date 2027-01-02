@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { startGarden } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { instructions } from '@heynixie/instructions';
 import type { PromptProfile, ThreadPromptPorts } from '@heynixie/instructions';
 import invariant from 'tiny-invariant';
@@ -69,7 +68,7 @@ async function setupTest(asks: readonly string[] = []) {
     },
   });
 
-  await ctx.openPlot(CONVERSATION_THREAD_ID);
+  await ctx.openPlot('north-plot');
 
   return { ...ctx, copied, secret };
 }
@@ -77,7 +76,7 @@ async function setupTest(asks: readonly string[] = []) {
 test('it shows the signed form and renders the same prompt as the client for a selected thread', async () => {
   const ctx = await setupTest();
 
-  const input = { agentID: 'assistant', threadID: CONVERSATION_THREAD_ID };
+  const input = { agentID: 'assistant', threadID: 'north-plot' };
 
   const client = await ctx.act('instructions.render', input);
 

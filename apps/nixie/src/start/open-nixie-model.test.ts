@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
@@ -9,6 +8,7 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { readTestMessages } from '../test-utils/read-test-messages.ts';
+import { readTestThread } from '../test-utils/read-test-thread.ts';
 import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts';
 import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
@@ -150,7 +150,16 @@ async function setupTest(
         isNew: true,
       }),
 
-    // Waits until the conversation shows this many messages.
+    // The thread that last had a message.
+    readThread: async () => {
+      const thread = await readTestThread(host.you);
+
+      invariant(thread !== null, 'a thread is open');
+
+      return thread;
+    },
+
+    // Waits until the thread shows this many messages.
     waitForTexts: (count: number) =>
       waitFor(async () => {
         const read = await host.readTexts();
@@ -238,7 +247,19 @@ test('it ends a wake that never answers when you interrupt the turn, and answers
     expect(ctx.woken).toHaveLength(1);
   });
 
-  await ctx.you.act('agent.interrupt', { threadID: CONVERSATION_THREAD_ID });
+  const thread = await ctx.readThread();
+
+  await ctx.you.act('agent.interrupt', { threadID: thread.inboxID });
+
+  // Your next message ends the turn too, so it waits until the interrupt has.
+  await waitFor(async () => {
+    const turns = await ctx.you.act('agent.turns', { threadID: thread.inboxID, sinceMs: 0 });
+
+    invariant(turns.kind === 'done', `the turns read ended ${turns.kind}`);
+
+    expect(turns.value.map((turn) => turn.outcome)).toStrictEqual(['finished', 'interrupted']);
+  });
+
   await ctx.post('And the onions?');
 
   const texts = await ctx.waitForTexts(5);
@@ -579,7 +600,7 @@ test('it tries each new key once and at once, says that it waits after each refu
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
       invariant(ctx.shedRequests.length > index, 'the key was not tried yet');
       invariant(read.value.conversation.waiting !== null, 'the page shows no wait yet');
-      invariant(shown !== undefined, 'the conversation shows no wait yet');
+      invariant(shown !== undefined, 'the thread shows no wait yet');
 
       return { page: read.value.conversation.waiting, conversation: shown.waitsFor };
     });
@@ -654,7 +675,8 @@ test('it keeps a copy of what it sent to the model even after the message it quo
 
   await ctx.waitForTexts(2);
 
-  const listed = await ctx.you.act('models.read-copies', { threadID: CONVERSATION_THREAD_ID });
+  const thread = await ctx.readThread();
+  const listed = await ctx.you.act('models.read-copies', { threadID: thread.inboxID });
 
   invariant(listed.kind === 'done', 'the copies were refused');
 
@@ -673,7 +695,12 @@ test('it keeps a copy of what it sent to the model even after the message it quo
 });
 
 test('it shows a saved reply request with the same bytes the provider received and the draft previewed', async () => {
-  const ctx = await setupTest(['Use the narrow row.']);
+  const ctx = await setupTest(['Morning.', 'Use the narrow row.']);
+
+  await ctx.post('Good morning.');
+  await ctx.waitForTexts(2);
+
+  const thread = await ctx.readThread();
   const choices = await ctx.you.act('instructions.list', {});
 
   invariant(
@@ -685,7 +712,7 @@ test('it shows a saved reply request with the same bytes the provider received a
 
   const preview = await ctx.you.act('instructions.render', {
     agentID: choices.value.selection.defaultAgentID,
-    threadID: CONVERSATION_THREAD_ID,
+    threadID: thread.threadID,
     draft,
   });
 
@@ -695,15 +722,15 @@ test('it shows a saved reply request with the same bytes the provider received a
 
   await ctx.you.act('models.keep-copies', { forHours: 'always' });
   await ctx.post('Which row should I weed?');
-  await ctx.waitForTexts(2);
+  await ctx.waitForTexts(4);
 
   const messages = await readTestMessages(ctx.you);
 
-  invariant(messages.kind === 'done', 'the conversation can be read');
+  invariant(messages.kind === 'done', 'the thread can be read');
 
   const reply = messages.value.at(-1);
 
-  invariant(reply, 'the conversation has a reply');
+  invariant(reply, 'the thread has a reply');
 
   const messageID = field.id('threads.message').parse(reply.messageID);
 
@@ -725,7 +752,7 @@ test('it shows a saved reply request with the same bytes the provider received a
 
   expect({
     source: read.value.source,
-    providerBytesMatch: read.value.body === ctx.requests[0]?.body,
+    providerBytesMatch: read.value.body === ctx.requests[1]?.body,
     previewMatches: system === preview.value.system,
     promptLogged: ctx.logLines.some((line) => line.includes(draft.body)),
   }).toStrictEqual({

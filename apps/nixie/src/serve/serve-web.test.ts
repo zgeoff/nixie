@@ -34,7 +34,6 @@ import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
-import { readTestMessages } from '../test-utils/read-test-messages.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { serveWeb } from './serve-web.ts';
 
@@ -130,6 +129,25 @@ async function setupTest() {
 
     signIn,
     buildClient,
+
+    // How many messages of yours every thread holds, so a second thread counts as a second post.
+    countPosts: async (client: NixieClient) => {
+      const listed = await client.act('conversation.list', {});
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      const counts = await Promise.all(
+        listed.value.items.map(async (item) => {
+          const read = await client.act('conversation.read-thread', { threadID: item.threadID });
+
+          invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+          return read.value.messages.filter((message) => message.author.kind === 'user').length;
+        }),
+      );
+
+      return counts.reduce((total, count) => total + count, 0);
+    },
 
     // Signs a wall screen in, as the code that you made for it does.
     signInScreen: async (nixie: NixieHost) => {
@@ -440,11 +458,11 @@ test('it acts once for a press that a page sends twice at once, and answers both
     );
 
   const [first, second] = await Promise.all([press(), press()]);
-  const read = await readTestMessages(phone.client);
+  const posted = await ctx.countPosts(phone.client);
 
   expect({
     isSame: Bun.deepEquals(first, second),
-    posted: read.value.filter((message) => message.author.kind === 'user').length,
+    posted,
   }).toStrictEqual({
     isSame: true,
     posted: 1,
@@ -477,12 +495,12 @@ test('it posts once when the answer was lost, nixie restarted and the page sent 
   ctx.attach(restarted);
 
   const again = await press();
-  const read = await readTestMessages(phone.client);
+  const posted = await ctx.countPosts(phone.client);
 
   expect({
     lost: lost.status,
     again: again.kind,
-    posted: read.value.filter((message) => message.author.kind === 'user').length,
+    posted,
   }).toStrictEqual({
     lost: 'rejected',
     again: 'done',
@@ -531,11 +549,11 @@ test('it takes one client action ID from two sessions as two presses', async () 
 
   await laptop.client.act('conversation.create-thread', { message: 'Water the moss.' }, press);
 
-  const read = await readTestMessages(phone.client);
+  const posted = await ctx.countPosts(phone.client);
 
   expect({
     found,
-    posted: read.value.filter((message) => message.author.kind === 'user').length,
+    posted,
   }).toStrictEqual({ found: null, posted: 2 });
 });
 
@@ -574,11 +592,11 @@ test('it finds nothing for a press that never reached nixie, and posts nothing b
 
   const phone = await ctx.signIn(nixie, 'phone');
   const found = await phone.client.find('conversation.create-thread', 'press-1');
-  const read = await readTestMessages(phone.client);
+  const posted = await ctx.countPosts(phone.client);
 
   expect({
     found,
-    posted: read.value.filter((message) => message.author.kind === 'user').length,
+    posted,
   }).toStrictEqual({ found: null, posted: 0 });
 });
 
@@ -672,17 +690,17 @@ test('it posts nothing for a browser signed out before its message commits, and 
     phone.client.act('conversation.create-thread', { message: 'Water the ferns.' }),
   );
 
-  const read = await readTestMessages(nixie.you);
+  const listed = await nixie.you.act('conversation.list', {});
 
   invariant(refused.status === 'rejected', 'the post is refused');
 
-  expect({ status: readErrorStatus(refused.reason), read }).toMatchObject({
+  expect({ status: readErrorStatus(refused.reason), listed }).toMatchObject({
     status: 401,
-    read: { kind: 'done', value: [] },
+    listed: { kind: 'done', value: { items: [] } },
   });
 });
 
-test('it lets a reader token read the conversation, and lists nothing else', async () => {
+test('it lets a reader token list the threads, and lists nothing else', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.startHost();
 
@@ -702,7 +720,7 @@ test('it lets a reader token read the conversation, and lists nothing else', asy
     read,
   }).toMatchObject({
     operations: ['conversation.list'],
-    read: { kind: 'done', value: { items: [{ subject: expect.any(String) }] } },
+    read: { kind: 'done', value: { items: [{ subject: 'Water the ferns.' }] } },
   });
 });
 

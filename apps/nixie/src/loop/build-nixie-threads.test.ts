@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
 import type { ActionID } from '@heynixie/kernel';
@@ -15,7 +14,6 @@ import invariant from 'tiny-invariant';
 import { systemIDs } from '../start/system-ids.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
-import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 import type { AssistantTestHostOptions } from './test-utils/start-assistant-test-host.ts';
 
@@ -24,7 +22,6 @@ async function setupTest(
   options: Pick<AssistantTestHostOptions, 'isClockStill' | 'scripts' | 'startAtMs'> = {},
 ) {
   const silent = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
   const membershipIDField = field.id('conversation.membership');
   const messageIDField = field.id('conversation.message');
 
@@ -32,6 +29,13 @@ async function setupTest(
 
   const scripted = host.scripted;
   let nixie = host.nixie;
+
+  // A thread can't open without a message, and the message wakes its agent for a turn.
+  scripted.push(silent);
+
+  const openedThread = await host.openThread();
+
+  const threadID = openedThread.threadID;
   const guestName = 'Kestrel';
 
   const created = await nixie.you.act('agents.create', { name: guestName, tools: [...tools] });
@@ -40,7 +44,7 @@ async function setupTest(
 
   const guestID = created.value.agentID;
 
-  const readThread = async () => {
+  const readWholeThread = async () => {
     const result = await nixie.you.act('conversation.read-thread', { threadID });
 
     invariant(result.kind === 'done', () => `thread read returned ${JSON.stringify(result)}`);
@@ -48,7 +52,19 @@ async function setupTest(
     return result.value;
   };
 
-  const initial = await readThread();
+  const initial = await readWholeThread();
+
+  const openingMessageIDs = new Set(initial.messages.map((message) => message.messageID));
+
+  // The thread without the message that opened it, so a test reads only what it did itself.
+  const readThread = async () => {
+    const page = await readWholeThread();
+
+    return {
+      ...page,
+      messages: page.messages.filter((message) => !openingMessageIDs.has(message.messageID)),
+    };
+  };
 
   const [original] = initial.thread.participants;
 
@@ -155,12 +171,29 @@ async function setupTest(
   const send = (message: string, membershipVersion: number) =>
     nixie.you.act('conversation.send', { threadID, message, membershipVersion });
 
-  const readTurns = async (inboxID: string) => {
+  const readAllTurns = async (inboxID: string) => {
     const result = await nixie.you.act('agent.turns', { threadID: inboxID, sinceMs: 0 });
 
     invariant(result.kind === 'done', () => `turn read returned ${JSON.stringify(result)}`);
 
     return result.value;
+  };
+
+  const openingTurnIDs = await waitFor(async () => {
+    const turns = await readAllTurns(original.inboxID);
+
+    expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished']);
+
+    return turns.map((turn) => turn.turnID);
+  });
+
+  scripted.requests.splice(0);
+
+  // The turns without the one that the opening message woke.
+  const readTurns = async (inboxID: string) => {
+    const turns = await readAllTurns(inboxID);
+
+    return turns.filter((turn) => !openingTurnIDs.includes(turn.turnID));
   };
 
   const readTurnsHealth = async () => {
@@ -613,14 +646,14 @@ test('it interrupts overlapping drafts at the canonical human and peer posts and
 
   expect(ctx.scripted.requests).toHaveLength(5);
 
-  const opened = ctx.scripted.requests.find(ctx.isOriginal)?.messages.at(0);
+  const told = ctx.scripted.requests.find(ctx.isOriginal)?.messages;
 
-  expect(opened).toMatchObject({
-    text: expect.stringContaining('The other agent in this thread is Kestrel.'),
-  });
+  expect(JSON.stringify(told)).toContain(
+    'Kestrel joined this thread. The other agent in this thread is Kestrel.',
+  );
 });
 
-test('it stops the turn of every agent in the conversation, and wakes none until you resume it', async () => {
+test('it stops the turn of every agent in a thread, and wakes none until you resume it', async () => {
   const ctx = await setupTest(['threads_send']);
   const joined = await ctx.addGuest();
 
@@ -633,18 +666,16 @@ test('it stops the turn of every agent in the conversation, and wakes none until
 
   // What the page does on Stop and on Resume.
   const holds = [
-    { type: 'conversation.thread', id: CONVERSATION_THREAD_ID },
-    { type: 'threads.thread', id: 'garden-inbox' },
+    { type: 'conversation.thread', id: ctx.threadID },
+    { type: 'threads.thread', id: ctx.original.inboxID },
+    { type: 'threads.thread', id: joined.guest.inboxID },
   ];
 
   for (const only of holds) {
     await you.act('kernel.pause', { only });
   }
 
-  await you.act('conversation.stop', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
-    sendIDs: [],
-  });
+  await you.act('conversation.stop', { threadID: ctx.threadID, sendIDs: [] });
 
   await waitFor(async () => {
     const turns = await Promise.all([
@@ -682,13 +713,18 @@ test.each([
   { title: 'the pause of its inbox alone', held: ['threads.thread'] },
   { title: 'the pause of its thread alone', held: ['conversation.thread'] },
   { title: 'a pause pressed twice', held: ['conversation.thread', 'conversation.thread'] },
-])('it wakes the original agent again when you resume after $title', async (row) => {
+] as const)('it wakes the original agent again when you resume after $title', async (row) => {
   const ctx = await setupTest([]);
 
   const you = ctx.readNixie().you;
 
+  const ids = {
+    'conversation.thread': ctx.threadID,
+    'threads.thread': ctx.original.inboxID,
+  };
+
   for (const type of row.held) {
-    await you.act('kernel.pause', { only: { type, id: CONVERSATION_THREAD_ID } });
+    await you.act('kernel.pause', { only: { type, id: ids[type] } });
   }
 
   ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal });
@@ -701,11 +737,11 @@ test.each([
 
   // What the page does on Resume.
   const thread = await you.act('kernel.resume', {
-    only: { type: 'conversation.thread', id: CONVERSATION_THREAD_ID },
+    only: { type: 'conversation.thread', id: ctx.threadID },
   });
 
   const inbox = await you.act('kernel.resume', {
-    only: { type: 'threads.thread', id: 'garden-inbox' },
+    only: { type: 'threads.thread', id: ctx.original.inboxID },
   });
 
   await waitFor(() => {
@@ -1435,6 +1471,7 @@ test('it names each message by the same short ID when an agent reads a thread or
   expect(shown).toStrictEqual({
     thread: {
       items: [
+        expect.objectContaining({ text: 'Good morning.' }),
         expect.objectContaining({ messageID: asked, text: 'How many oars are left?' }),
         expect.objectContaining({
           messageID: expect.stringMatching(/^cvm_/u),
@@ -1445,9 +1482,11 @@ test('it names each message by the same short ID when an agent reads a thread or
       next: null,
     },
     log: {
-      entries: expect.arrayContaining([
+      entries: [
+        expect.objectContaining({ text: 'Good morning.' }),
         expect.objectContaining({ messageID: asked, text: 'How many oars are left?' }),
-      ]),
+        expect.objectContaining({ text: 'Are you sure?' }),
+      ],
       next: null,
     },
   });
@@ -1697,7 +1736,7 @@ test('it tells an agent with memory and no memory tool that it can read memory',
   );
 });
 
-test('it gives a heartbeat to every agent in the conversation', async () => {
+test('it gives a heartbeat to every agent in a thread', async () => {
   const ctx = await setupTest([], { isClockStill: true });
   const joined = await ctx.addGuest();
 
@@ -1776,7 +1815,7 @@ test('it gives the heartbeat to the agent that stays once the first one leaves',
   expect(left).toStrictEqual([]);
 });
 
-test('it wakes every agent in the conversation once it goes quiet, whichever one set the trigger', async () => {
+test('it wakes every agent in a thread once it goes quiet, whichever one set the trigger', async () => {
   const ctx = await setupTest(['triggers_set'], {
     isClockStill: true,
     startAtMs: Date.parse('2027-03-02T23:00:00Z'),
@@ -1881,7 +1920,7 @@ test.each([
   },
 );
 
-test('it counts a message to the agent that took over as activity in the conversation', async () => {
+test('it counts a message to the agent that took over as activity in the thread', async () => {
   const ctx = await setupTest([], {
     isClockStill: true,
     startAtMs: Date.parse('2027-03-02T23:00:00Z'),
@@ -2063,7 +2102,7 @@ test('it counts quiet from when you wrote a message, never from when you shared 
 
     const quiet = page.messages.find((message) => message.author.kind === 'feature');
 
-    invariant(quiet !== undefined, 'the conversation went quiet');
+    invariant(quiet !== undefined, 'the thread went quiet');
 
     return quiet;
   });
@@ -2204,15 +2243,15 @@ test('it shows a file that an agent sends in the thread the agent works in', asy
     .actByName('code.send-file', { fileID, caption: 'The loom, marked up' });
 
   const there = await readShown(threadID);
-  const main = await readShown(ctx.threadID);
+  const other = await ctx.readThread();
 
-  expect({ sent: sent.kind, there: there.shown, main: main.shown }).toStrictEqual({
+  expect({ sent: sent.kind, there: there.shown, other: other.messages }).toStrictEqual({
     sent: 'done',
     there: [
       { text: 'Here is the loom sketch.', fileIDs: [fileID] },
       { text: 'The loom, marked up', fileIDs: [fileID] },
     ],
-    main: [],
+    other: [],
   });
 });
 
@@ -2400,7 +2439,7 @@ test.each([
   });
 });
 
-test('it leaves the failing turn of the first agent in the conversation out of health once you retire it, a restart included', async () => {
+test('it leaves the failing turn of the first agent in a thread out of health once you retire it, a restart included', async () => {
   const ctx = await setupTest([]);
   const joined = await ctx.addGuest();
 
@@ -2456,8 +2495,7 @@ test('it wakes the agent of a thread with a heartbeat after each wait, and no ot
 
   ctx.scripted.push(...Array.from({ length: 5 }, () => ctx.silent));
 
-  await postTestMessage(ctx.you, { message: 'Sort the yarn.' });
-
+  await ctx.send('Sort the yarn.', 1);
   await ctx.waitForEndedTurns(ctx.original.inboxID, 1);
 
   const loom = await ctx.openThread('Check the loom.');
@@ -2488,13 +2526,12 @@ test('it wakes the agent of a thread with a heartbeat after each wait, and no ot
   });
 });
 
-test('it gives the original conversation a heartbeat once you set one', async () => {
+test('it gives a thread a heartbeat once you set one', async () => {
   const ctx = await setupTest([], { isClockStill: true });
 
   ctx.scripted.push(...Array.from({ length: 2 }, () => ctx.silent));
 
-  await postTestMessage(ctx.you, { message: 'Sort the yarn.' });
-
+  await ctx.send('Sort the yarn.', 1);
   await ctx.waitForEndedTurns(ctx.original.inboxID, 1);
   await ctx.setHeartbeat(ctx.threadID, 15);
 

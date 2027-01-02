@@ -26,7 +26,7 @@ async function setupTest() {
       stack.defer(() => opened.store.close());
 
       const sealed = await readSealedPayload(opened.store, {
-        kind: 'threads.delivered',
+        kind: 'conversation.message-posted',
         subjectID: messageID,
       });
 

@@ -7,6 +7,7 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { openBrowserPage } from './open-browser-page.ts';
+import { openTestThread } from './open-test-thread.ts';
 import { parsePushPayload } from './parse-push-payload.ts';
 import { setupBrowserPush } from './setup-browser-push.ts';
 import { startNotifiedJourney } from './start-notified-journey.ts';
@@ -127,6 +128,9 @@ test('it drops a registration that the browser made with another key, and turns 
 
 test('it shows a ring beside the notice of what waits, and its tap opens the call', async () => {
   const ctx = await setupTest();
+  const thread = await openTestThread(ctx.you);
+
+  const ring = `/threads/${thread.threadID}?ring=cq4t7w`;
 
   await ctx.stubPushService(ctx.registration, null);
   await ctx.page.signIn();
@@ -142,13 +146,13 @@ test('it shows a ring beside the notice of what waits, and its tap opens the cal
 
   await ctx.deliverPush({
     text: 'nixie is calling',
-    link: `${ctx.url}/?ring=cq4t7w`,
+    link: `${ctx.url}${ring}`,
     isLoud: true,
   });
 
   const notices = await ctx.readNotices();
 
-  await ctx.tapNotice(`${ctx.url}/?ring=cq4t7w`);
+  await ctx.tapNotice(`${ctx.url}${ring}`);
 
   // The thread of the ring says what became of it.
   await ctx.page.waitForText('This call is no longer ringing.');
@@ -156,7 +160,7 @@ test('it shows a ring beside the notice of what waits, and its tap opens the cal
   const path = await waitFor(async () => {
     const shown: unknown = await ctx.page.view.evaluate('location.pathname + location.search');
 
-    expect(shown).toBe('/?ring=cq4t7w');
+    expect(shown).toBe(ring);
 
     return shown;
   });
@@ -164,9 +168,9 @@ test('it shows a ring beside the notice of what waits, and its tap opens the cal
   expect([notices, path]).toStrictEqual([
     JSON.stringify([
       ['Water the tomatoes', false, `${ctx.url}/approvals`],
-      ['nixie is calling', false, `${ctx.url}/?ring=cq4t7w`],
+      ['nixie is calling', false, `${ctx.url}${ring}`],
     ]),
-    '/?ring=cq4t7w',
+    ring,
   ]);
 });
 

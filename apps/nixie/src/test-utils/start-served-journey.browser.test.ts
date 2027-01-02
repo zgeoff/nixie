@@ -29,6 +29,7 @@ import { buildSearchTurn } from './build-search-turn.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
 import { getTestAgent } from './get-test-agent.ts';
 import { openBrowserPage } from './open-browser-page.ts';
+import { openTestThread } from './open-test-thread.ts';
 import { postTestMessage } from './post-test-message.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readTestMessages } from './read-test-messages.ts';
@@ -73,6 +74,30 @@ async function setupTest() {
     clock,
     store,
     runtime,
+
+    // Opens a thread called "Good morning." from a phone, which the web client then opens at '/'.
+    openThread: async (served: ServedJourney) => {
+      const phone = await served.enrol('Phone');
+
+      return openTestThread(served.client(phone.token));
+    },
+
+    // Opens one too, and waits for the model's first answer, so the next turn is the test's own.
+    openAnsweredThread: async (served: ServedJourney) => {
+      const phone = await served.enrol('Phone');
+
+      const client = served.client(phone.token);
+
+      const thread = await openTestThread(client);
+
+      await waitFor(async () => {
+        const read = await readTestMessages(client);
+
+        expect(read.value).toHaveLength(2);
+      });
+
+      return thread;
+    },
     copiesFolder: join(folder, 'request-copies'),
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, running),
 
@@ -150,7 +175,7 @@ async function setupTest() {
     },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
 
-    // The ID of the action that posted the one message of the conversation.
+    // The ID of the action that sent the one message after the thread's opening.
     readPostID: async (client: ReturnType<ServedJourney['client']>): Promise<string> => {
       const activity = await client.act('kernel.activity', { newestFirst: true, limit: 50 });
 
@@ -421,7 +446,13 @@ test('it offers only the resume of all of nixie in a restored store that was pau
   const first = await ctx.start(model);
   const enrolled = await first.enrol('Laptop');
 
-  await first.client(enrolled.token).act('kernel.pause', {});
+  const you = first.client(enrolled.token);
+
+  // a paused nixie starts no turn for the thread
+  await you.act('kernel.pause', {});
+
+  await openTestThread(you);
+
   await first.stop();
 
   const restored = await ctx.restore();
@@ -530,11 +561,17 @@ test('it shows you, in Chrome on the served web client, the reply the model give
 test('it shows the exact saved model request beside the reply in a served ordinary thread', async () => {
   const ctx = await setupTest();
 
+  const answer = Promise.withResolvers<void>();
+
   const model = await ctx.writeModel([
-    () => ({
-      blocks: [{ type: 'text', text: 'The wheelbarrow is by the gate.' }],
-      stopReason: 'end_turn',
-    }),
+    async () => {
+      await answer.promise;
+
+      return {
+        blocks: [{ type: 'text', text: 'The wheelbarrow is by the gate.' }],
+        stopReason: 'end_turn',
+      };
+    },
   ]);
 
   const served = await ctx.start({
@@ -546,13 +583,19 @@ test('it shows the exact saved model request beside the reply in a served ordina
     },
   });
 
+  const laptop = await served.enrol('Laptop');
+
+  await openTestThread(served.client(laptop.token), 'Where is the wheelbarrow?');
+
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.openSummary('Options');
   await page.clickButton('Show what the model was sent');
   await page.waitForText('Choose a reply or a turn.');
-  await page.send('Where is the wheelbarrow?');
+
+  answer.resolve();
+
   await page.waitForText('The wheelbarrow is by the gate.');
   await page.waitForSelector('pre[aria-label="Full model request"]');
 
@@ -577,8 +620,15 @@ test('it shows the exact saved model request beside the reply in a served ordina
 
 test('it opens the work window without moving the conversation or its model input', async () => {
   const ctx = await setupTest();
-  const model = await ctx.writeModel([]);
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
+  ]);
+
   const served = await ctx.start(model);
+
+  await ctx.openAnsweredThread(served);
+
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.view.cdp('Emulation.setDeviceMetricsOverride', {
@@ -768,8 +818,12 @@ test.each([
 
     await page.signIn();
     await page.waitForText('The last bed');
-    await page.view.navigate(`${served.url}/?message=${first.value.messageID}`);
-    await page.waitForText('The first bed');
+
+    await page.view.navigate(
+      `${served.url}/threads/${first.value.threadID}?message=${first.value.messageID}`,
+    );
+
+    await page.waitForSelector(`#message-${first.value.messageID}`);
 
     const layout: unknown = await page.view.evaluate(`(() => {
       const message = document.querySelector('#message-${first.value.messageID}');
@@ -1068,10 +1122,10 @@ test('it scrolls a show that is longer than a phone to its last line, below the 
   });
 });
 
-test('it leaves full screen for the conversation when you close the screen', async () => {
+test('it leaves full screen for the thread you had open when you close the screen', async () => {
   const ctx = await setupTest();
-  const model = await ctx.writeModel([]);
-  const served = await ctx.start(model);
+  const served = await ctx.start(null);
+  const opened = await ctx.openThread(served);
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
@@ -1089,7 +1143,7 @@ test('it leaves full screen for the conversation when you close the screen', asy
     '[location.pathname, document.fullscreenElement === null]',
   );
 
-  expect(left).toStrictEqual(['/', true]);
+  expect(left).toStrictEqual([`/threads/${opened.threadID}`, true]);
 });
 
 test('it keeps all six areas within reach on a phone and finds a setting without scrolling sideways', async () => {
@@ -1230,6 +1284,7 @@ test('it leaves session controls free beside a card that pops up on a phone', as
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
     () => ({
       blocks: [
         {
@@ -1245,6 +1300,9 @@ test('it leaves session controls free beside a card that pops up on a phone', as
   ]);
 
   const served = await ctx.start(model);
+
+  await ctx.openAnsweredThread(served);
+
   const page = await openBrowserPage(served.url, served.issueCode);
   const enrolled = await served.enrol('Laptop');
 
@@ -1263,6 +1321,7 @@ test('it leaves session controls free beside a card that pops up on a phone', as
   });
 
   await page.signIn();
+  await page.waitForText('Morning.');
 
   await postTestMessage(laptop, { message: 'Note when to water the tomatoes.' });
 
@@ -1282,6 +1341,7 @@ test('it keeps the place of a card that pops up, with room to grow, as you open 
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
     () => ({
       blocks: [
         {
@@ -1297,6 +1357,9 @@ test('it keeps the place of a card that pops up, with room to grow, as you open 
   ]);
 
   const served = await ctx.start(model);
+
+  await ctx.openAnsweredThread(served);
+
   const page = await openBrowserPage(served.url, served.issueCode);
   const enrolled = await served.enrol('Laptop');
 
@@ -1315,6 +1378,7 @@ test('it keeps the place of a card that pops up, with room to grow, as you open 
   });
 
   await page.signIn();
+  await page.waitForText('Morning.');
 
   await postTestMessage(laptop, { message: 'Note when to water the tomatoes.' });
 
@@ -1545,11 +1609,9 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   const listed = await page.waitForText('No files yet.');
 
-  await page.view.click('nav[aria-label="Main"] a[href="/"]');
-  await page.waitForSelector('aside nav a[href="/threads"]');
-  await page.view.click('aside nav a[href="/threads"]');
-  await page.waitForSelector('main a[href="/"]');
-  await page.view.click('main a[href="/"]');
+  await page.view.click('nav[aria-label="Main"] a[href="/threads"]');
+  await page.waitForSelector('main ul[aria-label="Threads"] a');
+  await page.view.click('main ul[aria-label="Threads"] a');
   await page.waitForText('I sent you the plan.');
 
   const reply = '[aria-label="Conversation"] button[aria-haspopup="dialog"][aria-label^="How "]';
@@ -1790,10 +1852,15 @@ test('it says that a turn waits for its model, after a reload too, and tries at 
 
   const answered = await page.waitForText('The beans need water.');
 
+  // the page shows the opening words as the thread's name too
+  const messages = await page.view.evaluate<string>(
+    'document.querySelector(\'ol[aria-label="Conversation"]\').innerText',
+  );
+
   expect({
     isExplained: /nixie failed to answer: .+\. It tries again at/u.test(reloaded),
     isNoticeGone: !answered.includes('It tries again at'),
-    messages: answered.match(/How do the beans look\?/gu)?.length,
+    messages: messages.match(/How do the beans look\?/gu)?.length,
   }).toStrictEqual({ isExplained: true, isNoticeGone: true, messages: 1 });
 });
 
@@ -1910,6 +1977,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
     () => ({
       blocks: [
         {
@@ -1936,16 +2004,13 @@ test('it lets you press an old approval or forget old words only after a tab you
     body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
   });
 
-  const threadID = 'conversation';
   const text = 'The key is under the blue pot.';
 
-  const history = await laptop.act('conversation.read-thread', { threadID });
-
-  invariant(history.kind === 'done', 'the laptop can read the conversation');
+  const thread = await ctx.openAnsweredThread(served);
 
   const sent = await laptop.act('conversation.send', {
-    threadID,
-    membershipVersion: history.value.thread.membershipVersion,
+    threadID: thread.threadID,
+    membershipVersion: thread.membershipVersion,
     message: text,
   });
 
@@ -2071,7 +2136,7 @@ test('it never lets you press Interrupt for a turn that ended while the tab was 
   const laptop = served.client(enrolled.token);
 
   await waitFor(async () => {
-    const read = await laptop.act('conversation.read-thread', { threadID: 'conversation' });
+    const read = await readTestMessages(laptop);
 
     expect(JSON.stringify(read)).toInclude('The beans need water.');
   });
@@ -2337,7 +2402,7 @@ test('it sends a recording picked again after removal and keeps it after disconn
 
   await Promise.all([
     settings.waitForText('nixie can’t listen to recordings yet.'),
-    page.waitForText('No messages yet.'),
+    page.waitForText('Start thread'),
   ]);
 
   await ctx.connectListener(settings, 'Bird hide');
@@ -2376,11 +2441,9 @@ test('it sends a recording picked again after removal and keeps it after disconn
 
   const client = served.client(laptop.token);
 
-  const messages = await client.act('conversation.read-thread', { threadID: 'conversation' });
+  const messages = await readTestMessages(client);
 
-  invariant(messages.kind === 'done', `the read ended ${messages.kind}`);
-
-  const sent = messages.value.messages.find((message) => message.fileIDs !== undefined);
+  const sent = messages.value.find((message) => message.fileIDs !== undefined);
 
   invariant(sent?.fileIDs !== undefined, 'the message has a file');
 
@@ -2447,7 +2510,7 @@ test('it keeps a recording Chrome cannot play until you remove it and attach a p
   await page.waitForSelector('[aria-label="Take off robin.wav"]');
 });
 
-test('it shows the recorded reply author, peer origin and wake limit on the original Conversation', async () => {
+test('it shows the recorded reply author, peer origin and wake limit in a thread', async () => {
   const ctx = await setupTest();
 
   const provider = createJourneyResponder([
@@ -2476,9 +2539,8 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
   const nixie = seeded.nixie;
   const you = nixie.you;
   const threadIDField = field.id('conversation.thread');
-  const original = threadIDField.parse('conversation');
 
-  const readThread = async (threadID: typeof original) => {
+  const readThread = async (threadID: ReturnType<typeof threadIDField.parse>) => {
     const read = await you.act('conversation.read-thread', { threadID });
 
     invariant(read.kind === 'done');
@@ -2486,6 +2548,7 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
     return read.value;
   };
 
+  let originalID: string;
   let sourceID: string;
 
   try {
@@ -2506,13 +2569,14 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
 
     const named = await you.act('agents.edit', { agentID, name: 'Cedar' });
     const limit = await you.act('conversation.set-wake-limit', { times: 1 });
-    const posted = await postTestMessage(you, { message: 'Which gate is open?' });
+    const original = await openTestThread(you, 'Which gate is open?');
 
     invariant(rules.kind === 'done' && named.kind === 'done' && limit.kind === 'done');
-    invariant(posted.kind === 'done');
+
+    originalID = original.threadID;
 
     await waitFor(async () => {
-      const history = await readThread(original);
+      const history = await readThread(original.threadID);
 
       expect(history.messages.at(-1)?.text).toBe('The west gate is open.');
     });
@@ -2520,7 +2584,7 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
     const renamed = await you.act('agents.edit', { agentID, name: 'Juniper' });
 
     const fromRoot = nixie.host.capability(getTestAgent(nixie), ['conversation.create'], {
-      cause: [{ type: 'threads.thread', id: original }],
+      cause: original.cause,
     });
 
     const opened = await fromRoot.act('conversation.create', { message: 'Tide path survey' });
@@ -2548,7 +2612,7 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
     });
 
     const capped = await peer.act('conversation.post-thread', {
-      threadID: original,
+      threadID: original.threadID,
       message: 'The path by the pond is clear.',
     });
 
@@ -2563,6 +2627,7 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
+  await page.view.navigate(`${served.url}/threads/${originalID}`);
   await page.waitForText('The path by the pond is clear.');
   await page.waitForText('No agent woke for the post.');
 
@@ -2584,7 +2649,7 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
   });
 });
 
-test('it cancels a quiet timer from the original Conversation without stopping the thread', async () => {
+test('it cancels a quiet timer from its thread without stopping the thread', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -2654,11 +2719,15 @@ test('it posts once a message whose answer was lost, after nixie restarted and t
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
     () => ({ blocks: [{ type: 'text', text: 'The ferns thank you.' }], stopReason: 'end_turn' }),
     () => ({ blocks: [{ type: 'text', text: 'You said that twice.' }], stopReason: 'end_turn' }),
   ]);
 
   const served = await ctx.start(model);
+
+  await ctx.openAnsweredThread(served);
+
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
@@ -2681,24 +2750,27 @@ test('it posts once a message whose answer was lost, after nixie restarted and t
 
   const shown = await page.waitForText('I watered the ferns.');
   const laptop = await restarted.enrol('Laptop');
-
-  const read = await restarted.client(laptop.token).act('conversation.read-thread', {
-    threadID: 'conversation',
-  });
-
-  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+  const read = await readTestMessages(restarted.client(laptop.token));
 
   expect({
-    messages: read.value.messages.length,
+    messages: read.value.map((message) => message.text),
     requests: model.requests.length,
     timesShown: shown.split('I watered the ferns.').length - 1,
     offersDiscard: shown.includes('Discard'),
-  }).toStrictEqual({ messages: 2, requests: 1, timesShown: 1, offersDiscard: false });
+  }).toStrictEqual({
+    messages: ['Good morning.', 'Morning.', 'I watered the ferns.', 'The ferns thank you.'],
+    requests: 2,
+    timesShown: 1,
+    offersDiscard: false,
+  });
 });
 
 test('it drops the copy of a message whose answer was lost, once you had nixie forget the post', async () => {
   const ctx = await setupTest();
   const served = await ctx.start(null);
+
+  await ctx.openThread(served);
+
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
@@ -2734,6 +2806,9 @@ test('it drops the copy of a message whose answer was lost, once you had nixie f
 test('it says that a message may have been sent, and offers no second send, once the result of its post expired', async () => {
   const ctx = await setupTest();
   const served = await ctx.start(null);
+
+  await ctx.openThread(served);
+
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
@@ -2777,11 +2852,15 @@ test('it posts once a message you wrote while nixie was stopped, with two tabs o
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
     () => ({ blocks: [{ type: 'text', text: 'The ferns thank you.' }], stopReason: 'end_turn' }),
     () => ({ blocks: [{ type: 'text', text: 'You said that twice.' }], stopReason: 'end_turn' }),
   ]);
 
   const served = await ctx.start(model);
+
+  await ctx.openAnsweredThread(served);
+
   const page = await openBrowserPage(served.url, served.issueCode);
   const other = await openBrowserPage(served.url, served.issueCode);
 
@@ -2800,18 +2879,17 @@ test('it posts once a message you wrote while nixie was stopped, with two tabs o
   await other.waitForText('The ferns thank you.');
 
   const laptop = await restarted.enrol('Laptop');
-
-  const read = await restarted.client(laptop.token).act('conversation.read-thread', {
-    threadID: 'conversation',
-  });
-
-  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+  const read = await readTestMessages(restarted.client(laptop.token));
 
   expect({
     offersDiscard: heard.includes('Discard'),
-    messages: read.value.messages.length,
+    messages: read.value.map((message) => message.text),
     requests: model.requests.length,
-  }).toStrictEqual({ offersDiscard: true, messages: 2, requests: 1 });
+  }).toStrictEqual({
+    offersDiscard: true,
+    messages: ['Good morning.', 'Morning.', 'I watered the ferns.', 'The ferns thank you.'],
+    requests: 2,
+  });
 });
 
 test('it takes one passkey tap for the rules you widen in ten minutes, for the sign-in that tapped alone', async () => {
@@ -3154,12 +3232,13 @@ test('it answers the message that waited once you connect the first model on the
 test('it expires a minimized tab after 90 seconds and counts it again on return', async () => {
   const ctx = await setupTest();
   const fresh = await ctx.startNew('Sow the peas in March.');
+  const thread = await openTestThread(fresh.you);
   const first = await ctx.openHTTP2Page(fresh);
   const second = await openBrowserPage(fresh.url, fresh.issueCode);
 
   const waitForWatchers = (count: number) =>
     waitFor(() => {
-      expect(fresh.live?.watchers.read('conversation')).toBe(count);
+      expect(fresh.live?.watchers.read(thread.inboxID)).toBe(count);
     });
 
   await first.signIn();
@@ -3183,17 +3262,15 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
 
   await waitForWatchers(0);
 
-  await first.view.click('nav[aria-label="Main"] a[href="/"]');
-  await first.waitForSelector('aside nav a[href="/threads"]');
-  await first.view.click('aside nav a[href="/threads"]');
-  await first.waitForSelector('main a[href="/"]');
-  await first.view.click('main a[href="/"]');
+  await first.view.click('nav[aria-label="Main"] a[href="/threads"]');
+  await first.waitForSelector('main ul[aria-label="Threads"] a');
+  await first.view.click('main ul[aria-label="Threads"] a');
 
   await waitForWatchers(1);
 
   await first.hide();
 
-  const beforeExpiry = fresh.live?.watchers.read('conversation');
+  const beforeExpiry = fresh.live?.watchers.read(thread.inboxID);
 
   fresh.clock.advance(90_001);
 

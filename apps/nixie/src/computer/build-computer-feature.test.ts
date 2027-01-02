@@ -8,6 +8,7 @@ import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { openAnsweredThread } from '../test-utils/open-answered-thread.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { startComputerJourney } from './test-utils/start-computer-journey.ts';
 
@@ -29,13 +30,16 @@ async function setupTest() {
     store: await writeInstalledStore(folder),
     clock,
     webDir: null,
-    replies: [{ text: 'Thank you.' }],
+    replies: [],
   });
 
   opened.stop = started.stop;
 
+  const assistant = await started.openAssistant();
+
   return {
     ...started,
+    assistant,
 
     // Opens your page with the live view, and gives the ID that a take-over names.
     openLiveView: async () => {
@@ -61,7 +65,7 @@ async function setupTest() {
 
       started.desktop.reply = (ask) => (ask.kind === 'open' ? held.promise : null);
 
-      const opening = started.assistant.act('computer.browser-open', {
+      const opening = assistant.act('computer.browser-open', {
         url: 'https://tide.example/',
       });
 
@@ -78,7 +82,7 @@ async function setupTest() {
       };
     },
     readView: async () => {
-      const shot = await started.assistant.act('computer.screenshot', {});
+      const shot = await assistant.act('computer.screenshot', {});
 
       invariant(shot.kind === 'done', () => `no picture came: ${JSON.stringify(shot)}`);
 
@@ -88,12 +92,16 @@ async function setupTest() {
 }
 
 test('it starts a turn when nobody takes over the computer within the hour', async () => {
-  const testHost = await startAssistantTestHost([{ text: 'I will try again tomorrow.' }]);
+  const testHost = await startAssistantTestHost();
 
   const nixie = testHost.nixie;
 
+  const thread = await openAnsweredThread(nixie.you, testHost.scripted);
+
+  testHost.scripted.push({ text: 'I will try again tomorrow.' });
+
   const assistant = nixie.host.capability(getTestAgent(nixie), ['computer.hand-over'], {
-    cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
+    cause: thread.cause,
   });
 
   await assistant.act('computer.hand-over', { reason: 'The shop asks for a code' });
@@ -189,6 +197,7 @@ test('it keeps a page from the assistant, and closes its tab, when a site redire
 test('it names no words of a place you blocked when you hand the computer back', async () => {
   const ctx = await setupTest();
 
+  ctx.scripted.push({ text: 'Thank you.' });
   ctx.desktop.web.set('https://tide.example/', {});
 
   await ctx.nixie.you.act('places.block', { place: 'reef.example' });

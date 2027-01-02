@@ -1,6 +1,7 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import type { AgentService, ContextSource, Outage } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
 import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear, seedStaleProjections } from '@heynixie/events/test-utils';
@@ -31,6 +32,7 @@ import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import type { Actors } from '../../start/types.ts';
 import { buildDevices } from './build-devices.ts';
 import { buildScriptedModel } from './build-scripted-model.ts';
+import { buildThreadClient } from './build-thread-client.ts';
 import { COLUMNS, WORK } from './constants.ts';
 import { pickLastInput } from './pick-last-input.ts';
 
@@ -50,6 +52,8 @@ const ACTORS: Actors = {
   screen: { id: 'screen', label: 'Screen' },
 };
 
+// The one agent, which the assistant acts as.
+const AGENT = { id: 'first-agent', name: 'Assistant' };
 const ZONE = 'Europe/London';
 
 // A Tuesday, when London's clocks read UTC.
@@ -78,8 +82,9 @@ interface Facts {
   readonly outage: Outage | null;
 }
 
-// The conversation on the real threads, agent, timers and files services, with the regular tools and a
-// scripted model. The worker loops run on the manual clock.
+// One ordinary thread on the real threads, agent, timers and files services, with the regular tools and
+// a scripted model. The user's first post opens the thread, and each later one goes to it. The worker
+// loops run on the manual clock.
 export async function startAssistantHost(options: AssistantHostOptions = {}) {
   const kernelPorts = createKernelPorts();
   const scripted = buildScriptedProvider();
@@ -108,10 +113,25 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       readPrompt: () => Promise.resolve({ system: 'You help your human.' }),
       ownerName: 'your human',
       readZone,
-      wordForUser: (wired, message) => {
+      ordinary: {
+        isUser: (actorID) => actorID === USER.id,
+        initialAgentID: AGENT.id,
+        readAgentID: (_wired, actorID) => {
+          const agentID = actorID === ASSISTANT.id ? AGENT.id : null;
+
+          return Promise.resolve(agentID);
+        },
+        readAgentName: () => Promise.resolve(AGENT.name),
+        resolveAgent: () => Promise.resolve({ agentID: AGENT.id }),
+        giveWithoutRecipients: () => Promise.resolve(null),
+        scrubText: (text) => text,
+        stopMembershipTriggers: () => Promise.resolve([]),
+        readMembershipTriggers: () => Promise.resolve([]),
+      },
+      wordForUser: (wired, message, inboxID) => {
         invariant(held.agent !== null, 'nixie has not started');
 
-        return held.agent.wordForUser(wired, message, 'conversation');
+        return held.agent.wordForUser(wired, message, inboxID);
       },
       readDeviceName: (_wired, cause) =>
         Promise.resolve(cause.find((one) => one.type === 'devices.session')?.id ?? null),
@@ -121,6 +141,12 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         return held.agent.readToolUses(wired, query);
       },
     });
+
+    const readRecord = () => {
+      invariant(chat.ordinary !== undefined, 'the host has ordinary threads');
+
+      return chat.ordinary.recordLookup;
+    };
 
     const time = createTime({
       readZone,
@@ -155,6 +181,22 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       isKindNamed: () => true,
       wakeLimit: { times: (wired) => chat.readWakeLimit(wired) },
       isRecordSearchable: true,
+      recordLookup: {
+        participant: {
+          field: 'agentID',
+          subjectType: AGENT_SUBJECT_TYPE,
+          filterDescription: 'Limits a read to threads this agent takes part in.',
+        },
+        threadType: 'conversation.thread',
+        messageType: 'conversation.message',
+        search: {
+          encodeQuery: (text) => readRecord().search.encodeQuery(text),
+          readHits: (request) => readRecord().search.readHits(request),
+        },
+        readThread: (wired, inboxID) => readRecord().readThread(wired, inboxID),
+        readPlaces: (wired, query) => readRecord().readPlaces(wired, query),
+        readTexts: (wired, messageIDs) => readRecord().readTexts(wired, messageIDs),
+      },
       scrubText: (text) => text,
       giveFiles: filing.give,
     });
@@ -260,8 +302,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   const clock = testHost.clock;
 
-  await testHost.host.writePorts((wired) => parts.chat.open(wired));
-
   // Does one action as the user, and returns how it came out.
   const attempt = async (operation: string, input: unknown, cause: readonly SubjectRef[] = []) => {
     const reach = listAllReach<OperationsOf<typeof parts.features, typeof parts.services>>(
@@ -293,6 +333,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   if (options.wakeLimit !== undefined) {
     await act('conversation.set-wake-limit', { times: options.wakeLimit });
   }
+
+  const client = buildThreadClient(act);
 
   const readQuestions = async () => {
     const reader = testHost.host.capability(USER, ['kernel.questions']);
@@ -360,6 +402,22 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       return events.findLast((event) => event.envelope.kind === 'conversation.quiet-armed')
         ?.envelope.subject;
     },
+
+    // The ID under which the thread's agent got a message that was posted to the thread.
+    readDeliveryID: async (messageID: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .innerJoin('events_references', 'events_references.event_id', 'events_log.event_id')
+          .select('events_log.subject_id')
+          .where('kind', '=', 'threads.delivered')
+          .where('target_type', '=', 'conversation.message')
+          .where('target_id', '=', messageID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      return row.subject_id;
+    },
     readLateMessageID: async () => {
       const row = await testHost.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)
@@ -409,13 +467,17 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       await waitForQuiet();
     },
 
-    // Posts as the user, and returns the message's ID.
-    post: async (input: object, cause: readonly SubjectRef[] = []) => {
-      const posted = await act('conversation.post', input, cause);
+    ...client,
 
-      return z.object({ messageID: z.string() }).parse(posted).messageID;
+    // Opens the thread with "Good morning.", which the model answers with "Morning.", and then forgets
+    // that request, for a test whose own first act is not a post. Call it before the script.
+    openThread: async () => {
+      scripted.push({ text: 'Morning.' });
+
+      await client.post({ text: 'Good morning.' });
+
+      scripted.requests.splice(0);
     },
-    read: (input: object = {}) => act('conversation.read', input),
 
     // Uploads a picture as the user, and returns its file ID.
     upload: async (name: string) => {
@@ -429,10 +491,12 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       return fileID;
     },
 
-    // Posts a message to the conversation, as a feature of its own, in words that name atMs.
+    // Sends a message to the thread's agent, as a feature of its own, in words that name atMs.
     nudge: async (about: string, dueAtMs = clock.now(), atMs = dueAtMs) => {
+      const thread = await client.readThread();
+
       await testHost.host.writePorts((wired) =>
-        parts.devices.messages.deliver(wired, 'conversation', 'nudge', {
+        parts.devices.messages.deliver(wired, thread.inboxID, 'nudge', {
           key: about,
           value: { atMs, about },
 
@@ -444,14 +508,21 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       await waitForQuiet();
     },
 
-    // What a new wait of the conversation just missed, in words.
-    wordRecent: (recent: Recent) =>
-      testHost.host.writePorts((wired) => parts.running.wordMessage(wired, recent, 'conversation')),
+    // What a new wait of the thread's agent just missed, in words.
+    wordRecent: async (recent: Recent) => {
+      const thread = await client.readThread();
 
-    // Passes on words to the conversation, as a feature of its own, with the parts that were pasted.
+      return testHost.host.writePorts((wired) =>
+        parts.running.wordMessage(wired, recent, thread.inboxID),
+      );
+    },
+
+    // Passes on words to the thread's agent, as a feature of its own, with the parts that were pasted.
     relay: async (text: string, pasted: readonly PastedSpan[]) => {
+      const thread = await client.readThread();
+
       await testHost.host.writePorts((wired) =>
-        parts.devices.messages.deliver(wired, 'conversation', 'text', {
+        parts.devices.messages.deliver(wired, thread.inboxID, 'text', {
           key: text,
           value: { text, pasted: [...pasted] },
 

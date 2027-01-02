@@ -113,6 +113,7 @@ export async function startNotifiedJourney(plan: NotifiedJourneyPlan) {
 
     return {
       url,
+      you: nixie.you,
       posted,
       issueCode: async (): Promise<string> => {
         const issued = await commands.issueCode();

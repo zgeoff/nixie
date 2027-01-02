@@ -36,7 +36,7 @@ async function setupTest() {
 
   const coding = buildCodeFeature({
     runner: { runtime: docker.runtime, image },
-    readShownInboxID: () => Promise.resolve('conversation'),
+    readShownInboxID: () => Promise.resolve('garden-inbox'),
     clock,
     onFailure: () => {},
     ...desk.ports,
@@ -94,7 +94,7 @@ async function setupTest() {
     clock,
     skills: desk.skills,
     run: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['code.run'], {
-      cause: [{ type: 'threads.thread', id: 'conversation' }],
+      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
     }),
     open: (file: string) =>
       testHost.host
@@ -252,7 +252,7 @@ test('it puts each skill under /skills, where the program reads it and can neith
   const ctx = await setupTest();
 
   ctx.skills.set('screens:widgets', {
-    threadID: 'conversation',
+    threadID: 'garden-inbox',
     skill: {
       files: new Map([
         ['SKILL.md', 'Draw beds.\n'],

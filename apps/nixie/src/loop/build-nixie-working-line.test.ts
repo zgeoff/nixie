@@ -4,13 +4,17 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { openAnsweredThread } from '../test-utils/open-answered-thread.ts';
 import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { readTestMessages } from '../test-utils/read-test-messages.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
-// A whole nixie with one page on the conversation, which keeps each line that nixie sends it.
+// A whole nixie with one page on an answered thread, which keeps each line that nixie sends it.
 async function setupTest() {
   const lines: unknown[] = [];
+
+  const watched = new Set<string>();
+
   const code = createFakeCodeRuntime(runFakeLines);
 
   const testHost = await startAssistantTestHost([], {
@@ -18,7 +22,7 @@ async function setupTest() {
     codeRunner: { runtime: code.runtime, image: 'code-test' },
     live: {
       watchers: {
-        read: (threadID) => (threadID === 'conversation' ? 1 : 0),
+        read: (threadID) => (watched.has(threadID) ? 1 : 0),
         subscribe: () => () => {},
       },
       previewsFor: (name) => (preview) => {
@@ -29,11 +33,19 @@ async function setupTest() {
   });
 
   const you = testHost.nixie.you;
+
+  const thread = await openAnsweredThread(you, testHost.scripted);
+
+  watched.add(thread.inboxID);
+
+  const opening = await readTestMessages(you);
+
   const instructions = 'Write one short status phrase';
   const isAsk = (request: ModelRequest) => request.system.includes(instructions);
 
   return {
     lines,
+    inboxID: thread.inboxID,
     codeGate: code.gate,
     advanceClock: testHost.advanceClock,
     requests: testHost.scripted.requests,
@@ -72,12 +84,16 @@ async function setupTest() {
       return posted.value.messageID;
     },
     forgetMessage: (messageID: string) => you.act('conversation.forget', { messageID }),
+
+    // The words of each message since the thread's first answer.
     readTexts: async () => {
       const read = await readTestMessages(you);
 
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-      return read.value.flatMap((message) => (message.text === null ? [] : [message.text]));
+      return read.value
+        .slice(opening.value.length)
+        .flatMap((message) => (message.text === null ? [] : [message.text]));
     },
   };
 }
@@ -120,8 +136,8 @@ test('it uses the working agent’s persona on the small model after a default c
 
   expect({ lines: ctx.lines, ask: ctx.listAsks()[0], texts }).toStrictEqual({
     lines: [
-      { name: 'workingline', threadID: 'conversation', value: 'Looking through the notes…' },
-      { name: 'workingline', threadID: 'conversation', value: null },
+      { name: 'workingline', threadID: ctx.inboxID, value: 'Looking through the notes…' },
+      { name: 'workingline', threadID: ctx.inboxID, value: null },
     ],
     ask: expect.objectContaining({
       system: expect.stringContaining(
@@ -237,8 +253,8 @@ test('it keeps the current working line when you forget an earlier message', asy
 
   expect({ lines: ctx.lines, asks: ctx.listAsks().length }).toStrictEqual({
     lines: [
-      { name: 'workingline', threadID: 'conversation', value: 'Looking through the notes…' },
-      { name: 'workingline', threadID: 'conversation', value: null },
+      { name: 'workingline', threadID: ctx.inboxID, value: 'Looking through the notes…' },
+      { name: 'workingline', threadID: ctx.inboxID, value: null },
     ],
     asks: 1,
   });

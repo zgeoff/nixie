@@ -1,14 +1,15 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { signInDevice } from '../../start/test-utils/sign-in-device.ts';
+import { openAnsweredThread } from '../../test-utils/open-answered-thread.ts';
 import { postTestMessage } from '../../test-utils/post-test-message.ts';
 import { readTestMessages } from '../../test-utils/read-test-messages.ts';
+import { readTestThread } from '../../test-utils/read-test-thread.ts';
 import { startAssistantTestHost } from './start-assistant-test-host.ts';
 
 function setupTest() {
@@ -18,25 +19,26 @@ function setupTest() {
   });
 }
 
-test('it previews the same original conversation prompt the model receives', async () => {
+test('it previews the same prompt for a thread that the model receives there', async () => {
   const ctx = await setupTest();
+  const opened = await openAnsweredThread(ctx.nixie.you, ctx.scripted);
 
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const threadID = opened.threadID;
 
   const thread = await ctx.nixie.you.act('conversation.read-thread', { threadID });
 
-  invariant(thread.kind === 'done', 'the original conversation can be read');
+  invariant(thread.kind === 'done', 'the thread can be read');
 
   const [participant] = thread.value.thread.participants;
 
-  invariant(participant !== undefined, 'the original conversation has a participant');
+  invariant(participant !== undefined, 'the thread has a participant');
 
   const preview = await ctx.nixie.you.act('instructions.render', {
     agentID: field.id('agents.agent').parse(participant.agentID),
     threadID,
   });
 
-  invariant(preview.kind === 'done', 'the original conversation prompt is available');
+  invariant(preview.kind === 'done', 'the prompt of the thread is available');
 
   ctx.scripted.push({ text: 'I have the map.' });
 
@@ -45,7 +47,7 @@ test('it previews the same original conversation prompt the model receives', asy
   const system = await waitFor(() => {
     const [request] = ctx.scripted.requests;
 
-    invariant(request !== undefined, 'the conversation asked the model');
+    invariant(request !== undefined, 'the thread asked the model');
 
     return request.system;
   });
@@ -55,6 +57,7 @@ test('it previews the same original conversation prompt the model receives', asy
 
 test('it starts ordinary chat with thread list, find and send and returns the signed pages to the model', async () => {
   const ctx = await setupTest();
+  const desk = await openAnsweredThread(ctx.nixie.you, ctx.scripted);
 
   const models = await ctx.nixie.you.act('models.choose', {
     agentModels: {
@@ -104,7 +107,7 @@ test('it starts ordinary chat with thread list, find and send and returns the si
     'turn_end_silently',
   ]);
 
-  expect(ctx.usedModels).toStrictEqual(['orchard-small']);
+  expect(ctx.usedModels).toStrictEqual(['orchard-large', 'orchard-small']);
 
   ctx.scripted.push(
     {
@@ -117,9 +120,13 @@ test('it starts ordinary chat with thread list, find and send and returns the si
     { text: 'I found the crossing notes.' },
   );
 
-  const sent = await postTestMessage(ctx.nixie.you, { message: 'Find my canal notes.' });
+  const sent = await ctx.nixie.you.act('conversation.send', {
+    threadID: desk.threadID,
+    membershipVersion: desk.membershipVersion,
+    message: 'Find my canal notes.',
+  });
 
-  invariant(sent.kind === 'done', 'the Conversation message was posted');
+  invariant(sent.kind === 'done', 'the message to the other thread was posted');
 
   const answered = await waitFor(() => {
     const request = ctx.scripted.requests.at(2);
@@ -193,8 +200,12 @@ test('it lets the assistant end a heartbeat without a reply or notification', as
 
   expect(testHost.scripted.requests).toHaveLength(1);
 
+  const thread = await readTestThread(testHost.nixie.you);
+
+  invariant(thread !== null, 'the message opened a thread');
+
   const set = await testHost.nixie.you.act('conversation.set-heartbeat', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: thread.threadID,
     minutes: 1,
   });
 
@@ -237,7 +248,7 @@ test('it lets the assistant end a heartbeat without a reply or notification', as
 
   const after = await readTestMessages(testHost.nixie.you);
 
-  invariant(before.kind === 'done' && after.kind === 'done', 'the conversation read failed');
+  invariant(before.kind === 'done' && after.kind === 'done', 'the thread read failed');
 
   expect(after.value).toStrictEqual(before.value);
   expect(events.filter((kind) => kind.startsWith('notifications.'))).toStrictEqual([]);

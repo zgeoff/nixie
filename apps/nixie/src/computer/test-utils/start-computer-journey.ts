@@ -12,6 +12,8 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { startDesktopNixie } from '../../start/test-utils/start-desktop-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { getTestAgent } from '../../test-utils/get-test-agent.ts';
+import { openAnsweredThread } from '../../test-utils/open-answered-thread.ts';
+import type { TestThread } from '../../test-utils/read-test-thread.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 
 export interface ComputerJourneyPlan {
@@ -80,17 +82,11 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
       commands,
     });
 
-    return {
-      url,
-      nixie,
-      desktop: started.desktop,
-      scripted,
+    // The assistant, acting from a thread when a cause names one.
+    const buildAssistant = (cause?: TestThread['cause']) => {
+      const from = cause === undefined ? {} : { cause };
 
-      // Each line that nixie logged.
-      logged,
-
-      // The assistant in the conversation.
-      assistant: nixie.host.capability(
+      return nixie.host.capability(
         getTestAgent(nixie),
         [
           'computer.browser-open',
@@ -102,8 +98,29 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
           'computer.cancel-hand-over',
           'places.block',
         ],
-        { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
-      ),
+        from,
+      );
+    };
+
+    return {
+      url,
+      nixie,
+      desktop: started.desktop,
+      scripted,
+
+      // Each line that nixie logged.
+      logged,
+
+      // The assistant, acting from no thread.
+      assistant: buildAssistant(),
+
+      // Opens a thread and gives the assistant in it, whose agent hears what becomes of its asks. Call
+      // it while the script holds no reply.
+      openAssistant: async () => {
+        const thread = await openAnsweredThread(nixie.you, scripted);
+
+        return buildAssistant(thread.cause);
+      },
       issueCode: async (): Promise<string> => {
         const issued = await commands.issueCode();
 

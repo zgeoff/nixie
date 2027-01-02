@@ -184,7 +184,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
     hasCodeRun: true,
     ran: expect.stringMatching(/^\{"kind":"ran","run":"\w+","exitCode":0,/u),
     sent: {
-      author: { kind: 'agent', agentID: expect.any(String) },
+      author: { kind: 'feature', feature: 'code' },
       text: 'The sowing plan',
       files: 1,
     },

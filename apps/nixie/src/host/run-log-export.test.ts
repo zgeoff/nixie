@@ -382,17 +382,24 @@ test('it exports a forgotten message as a gap and keeps the separate transcript'
 
   expect(ctx.readBytes().includes('under the blue pot')).toBe(true);
 
-  const delivered = ctx.readRows().filter((row) => row['kind'] === 'threads.delivered');
+  const rows = ctx.readRows();
 
-  expect(delivered).toMatchObject([
-    {
-      subject_id: posted.value.messageID,
-      payload: null,
-      payload_status: 'erased',
-      erased_at: expect.any(String),
-      erased_by: 'forget',
-    },
-  ]);
+  // The inbox of the thread's agent names the message and never held its words.
+  expect({
+    posted: rows.filter((row) => row['kind'] === 'conversation.message-posted'),
+    delivered: rows.filter((row) => row['kind'] === 'threads.delivered'),
+  }).toMatchObject({
+    posted: [
+      {
+        subject_id: posted.value.messageID,
+        payload: null,
+        payload_status: 'erased',
+        erased_at: expect.any(String),
+        erased_by: 'forget',
+      },
+    ],
+    delivered: [{ payload: expect.not.stringContaining('under the blue pot') }],
+  });
 });
 
 test('it writes no file when you deny the export', async () => {

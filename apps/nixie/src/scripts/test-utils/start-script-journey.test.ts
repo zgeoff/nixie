@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -227,7 +225,9 @@ test('it stops the script when you interrupt the turn that waits for it', async 
     expect(ctx.office.sent).toHaveLength(1);
   });
 
-  await ctx.act('agent.interrupt', { threadID: 'conversation' });
+  const thread = await ctx.readThread();
+
+  await ctx.act('agent.interrupt', { threadID: thread.inboxID });
 
   // how soon nixie stops the script of an interrupted turn
   ctx.clock.advance(1000);
@@ -280,8 +280,10 @@ test('it calls off a parcel that a script queued when you stop the turn, through
     return sends;
   });
 
+  const thread = await ctx.readThread();
+
   await ctx.act('conversation.stop', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: thread.threadID,
     sendIDs: queued,
   });
 
@@ -341,7 +343,9 @@ test('it stops the script when nixie restarts right after you interrupt the turn
     expect(read).toMatchObject({ state: 'waits' });
   });
 
-  await ctx.act('agent.interrupt', { threadID: 'conversation' });
+  const thread = await ctx.readThread();
+
+  await ctx.act('agent.interrupt', { threadID: thread.inboxID });
   await ctx.restart();
 
   const outcome = await waitFor(async () => {
@@ -617,7 +621,7 @@ test('it keeps the earlier result of a note that a script read once you forget t
   });
 });
 
-test('it reads the conversation when a script that the conversation started leaves out the thread', async () => {
+test('it reads its own thread when a script that a thread started leaves out the thread', async () => {
   const ctx = await setupTest([
     { toolUses: [{ name: 'execute', input: { code: 'return nixie.log.read({})' } }] },
     { text: 'You asked about marrows.' },

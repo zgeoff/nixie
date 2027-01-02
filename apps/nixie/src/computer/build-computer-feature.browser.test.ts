@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { openBrowserPage } from '../test-utils/open-browser-page.ts';
@@ -10,7 +9,7 @@ import { writeJourneyStore } from '../test-utils/write-journey-store.ts';
 import { writeWebClientBuild } from '../test-utils/write-web-client-build.ts';
 import { startComputerJourney } from './test-utils/start-computer-journey.ts';
 
-async function setupTest(replies: readonly ScriptedReply[]) {
+async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-hand-over-'));
 
   registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
@@ -22,7 +21,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     store: await writeJourneyStore(folder),
     webDir: await writeWebClientBuild(folder),
     clock,
-    replies,
+    replies: [],
   });
 
   registerTestCleanup(started.stop);
@@ -31,10 +30,14 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
   await browser.signInWithPasskey();
 
+  const assistant = await started.openAssistant();
+
   return {
     ...started,
+    assistant,
     clock,
     browser,
+
     waitForNotice: () =>
       browser.waitForText('asks you to take over the computer: the shop wants a code'),
     waitForNoNotice: () => browser.waitForSelector('body:not(:has([role=status] button))'),
@@ -42,7 +45,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 }
 
 test('it clears the notice of an open page once the assistant withdraws its ask', async () => {
-  const ctx = await setupTest([]);
+  const ctx = await setupTest();
 
   await ctx.assistant.act('computer.hand-over', { reason: 'the shop wants a code' });
   await ctx.waitForNotice();
@@ -55,7 +58,9 @@ test('it clears the notice of an open page once the assistant withdraws its ask'
 });
 
 test('it clears the notice of an open page once the ask lapses', async () => {
-  const ctx = await setupTest([{ text: 'I will try again tomorrow.' }]);
+  const ctx = await setupTest();
+
+  ctx.scripted.push({ text: 'I will try again tomorrow.' });
 
   await ctx.assistant.act('computer.hand-over', { reason: 'the shop wants a code' });
   await ctx.waitForNotice();
@@ -71,11 +76,13 @@ test('it clears the notice of an open page once the ask lapses', async () => {
 
 test('it takes over from the notice, and tells the assistant once you hand back', async () => {
   // the live view, the take-over and the hand-back may each start a turn
-  const ctx = await setupTest([
+  const ctx = await setupTest();
+
+  ctx.scripted.push(
     { text: 'You are watching.' },
     { text: 'You have it.' },
     { text: 'Thanks, I carry on.' },
-  ]);
+  );
 
   ctx.desktop.screen = { width: 40, height: 20 };
 

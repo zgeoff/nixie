@@ -1,5 +1,4 @@
 import type { ToolUse } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import type { ActionID, ActionResult, JsonObject, Listing, SubjectRef } from '@heynixie/kernel';
 import type { QuestionID, SendID } from '@heynixie/kernel/test-utils';
@@ -215,7 +214,7 @@ const MESSAGES: Readonly<Record<string, Message>> = {
   'its own words': buildMessage({
     declaredBy: text,
     value: { text: 'I dug it.' },
-    from: { kind: 'thread', threadID: CONVERSATION_THREAD_ID },
+    from: { kind: 'thread', threadID: 'garden-inbox' },
   }),
   'words that were forgotten': buildMessage({ declaredBy: text, value: null, from: FROM_USER }),
   'a feature sends the user’s words': buildMessage({
@@ -286,7 +285,7 @@ export async function readModelWords(): Promise<string> {
   await readUse('a use of a tool it lacks', { ...buildUse({}), name: 'garden_burn' }, STOPPED);
 
   for (const [name, message] of Object.entries(MESSAGES)) {
-    const threadID = name === 'its own words' ? CONVERSATION_THREAD_ID : 'reader';
+    const threadID = name === 'its own words' ? 'garden-inbox' : 'reader';
 
     await readMessage(`a message: ${name}`, message, { threadID, listing: LISTING });
   }
@@ -361,7 +360,7 @@ function buildSent(
 
 function buildUse(input: unknown): ToolUse {
   return {
-    threadID: CONVERSATION_THREAD_ID,
+    threadID: 'garden-inbox',
     toolUseID: 'use-1',
     name: LISTING.toolName,
     input,

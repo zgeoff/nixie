@@ -73,7 +73,7 @@ export async function startModelWords(listing: Listing) {
 
   const openTools = (result: ActionResult) =>
     surface.forStep({
-      thread: { id: 'conversation', run: null, openedAtMs: 0 },
+      thread: { id: 'garden-inbox', run: null, openedAtMs: 0 },
       stopped: new AbortController().signal,
       capability: {
         actor: { id: 'assistant', label: 'Assistant' },

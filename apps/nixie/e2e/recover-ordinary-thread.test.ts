@@ -10,7 +10,6 @@ import type { ProcessHandle } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { startNixieHost } from '../src/start/start-nixie-host.ts';
 import { systemIDs } from '../src/start/system-ids.ts';
-import { readTestMessages } from '../src/test-utils/read-test-messages.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 import { removeContainers } from '../src/test-utils/recover/remove-containers.ts';
 import { startTurnModel } from '../src/test-utils/recover/start-turn-model.ts';
@@ -116,12 +115,14 @@ test.each([
     return history;
   });
 
-  const original = await readTestMessages(you);
+  const listed = await you.act('conversation.list', {});
+
+  invariant(listed.kind === 'done', JSON.stringify(listed));
 
   expect({
     threads: threads.map((entry) => entry.subject),
     messages: messages.map((entry) => [entry.text, entry.author.kind]),
-    original,
+    listed: listed.value.items.map((entry) => entry.threadID),
     programRuns: ctx.countProgramRuns(),
   }).toStrictEqual({
     threads: ['Watering'],
@@ -129,7 +130,7 @@ test.each([
       [message, 'user'],
       [answer, 'agent'],
     ],
-    original: expect.objectContaining({ kind: 'done', value: [] }),
+    listed: [thread.threadID],
     programRuns: 1,
   });
 });

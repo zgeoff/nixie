@@ -26,6 +26,7 @@ import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { postTestMessage } from '../../test-utils/post-test-message.ts';
 import { readTestMessages } from '../../test-utils/read-test-messages.ts';
+import { readTestThread } from '../../test-utils/read-test-thread.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { createPostOffice } from './create-post-office.ts';
@@ -98,6 +99,15 @@ export async function startScriptJourney(
     return became.value;
   };
 
+  // The thread that last had a message.
+  const readThread = async () => {
+    const thread = await readTestThread(current.nixie.you);
+
+    invariant(thread !== null, 'a thread is open');
+
+    return thread;
+  };
+
   const listQuestions = async () => {
     const open = await current.nixie.you.act('kernel.questions', { state: 'open' });
 
@@ -109,6 +119,7 @@ export async function startScriptJourney(
   return {
     act,
     post: (text: string) => postTestMessage(current.nixie.you, { message: text }),
+    readThread,
     clock,
     script: scripted.push,
 
@@ -145,18 +156,18 @@ export async function startScriptJourney(
     office,
     listQuestions,
 
-    // Waits until the conversation shows this reply, so its turn is over.
+    // Waits until the thread shows this reply, so its turn is over.
     waitForReply: (text: string) =>
       waitFor(async () => {
         const read = await readTestMessages(current.nixie.you);
 
-        invariant(read.kind === 'done', `the conversation read ended ${read.kind}`);
+        invariant(read.kind === 'done', `the thread read ended ${read.kind}`);
 
         const isShown = read.value.some(
           (message) => message.text !== null && message.text === text,
         );
 
-        invariant(isShown, `the conversation does not show: ${text}`);
+        invariant(isShown, `the thread does not show: ${text}`);
       }),
 
     // What became of the one script.
@@ -172,10 +183,12 @@ export async function startScriptJourney(
       return act('scripts.result', { scriptID: script?.id });
     },
 
-    // The sends that wait in the conversation's queue.
+    // The sends that wait in the queue of the thread's agent.
     readQueuedSends: async () => {
+      const thread = await readThread();
+
       const read = await current.nixie.you.act('kernel.activity', {
-        about: { type: 'threads.thread', id: 'conversation' },
+        about: { type: 'threads.thread', id: thread.inboxID },
         state: 'open',
       });
 

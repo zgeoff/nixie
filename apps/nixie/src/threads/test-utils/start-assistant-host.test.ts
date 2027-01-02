@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { Changed } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field, toBroughtReach } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { buildRecent } from '@heynixie/threads/test-utils';
@@ -17,14 +16,15 @@ async function setupTest(options: AssistantHostOptions = {}) {
   const readTexts = async () => {
     const read = await host.read();
 
-    const page = z.array(z.object({ text: z.string().optional() })).parse(read);
+    const page = z.array(z.object({ text: z.string().nullable() })).parse(read);
 
-    return page.map((message) => message.text ?? null);
+    return page.map((message) => message.text);
   };
 
-  // Why each of the conversation's transcripts opened.
+  // Why each transcript of the thread's agent opened.
   const readOpenings = async () => {
-    const read = await host.act('agent.transcript', { threadID: 'conversation' });
+    const thread = await host.readThread();
+    const read = await host.act('agent.transcript', { threadID: thread.inboxID });
 
     const detail = z.object({ reason: z.string().optional() });
     const records = z.array(z.object({ kind: z.string(), detail })).parse(read);
@@ -47,15 +47,26 @@ test('it keeps what the user wrote and what the assistant said', async () => {
     {
       messageID,
       atMs: ctx.startMs,
-      author: { kind: 'actor', actorID: 'user' },
-      state: 'present',
+      author: { kind: 'user' },
+      originThreadID: null,
+      scheduleID: null,
+      replyTo: null,
+      recipientMembershipIDs: [expect.any(String)],
+      turnID: null,
+      sourceMessageID: null,
       text: 'The beans look dry.',
     },
     {
       messageID: expect.any(String),
       atMs: ctx.startMs,
-      author: { kind: 'sender', sender: 'assistant' },
-      state: 'present',
+      author: { kind: 'agent', agentID: 'first-agent' },
+      replyAuthor: { name: 'Assistant', model: 'orchard-large' },
+      originThreadID: null,
+      scheduleID: null,
+      replyTo: null,
+      recipientMembershipIDs: [],
+      turnID: null,
+      sourceMessageID: expect.any(String),
       text: 'Water them tonight.',
     },
   ]);
@@ -73,7 +84,7 @@ test('it shows the model a message with its short ID, its device and the time si
     { type: 'devices.session', id: 'kitchen tablet' },
   ]);
 
-  const shortID = await ctx.readShortID({ type: 'threads.message', id: messageID });
+  const shortID = await ctx.readShortID({ type: 'conversation.message', id: messageID });
 
   expect(ctx.readLastInput()).toBe(
     `<owner-message id="${String(shortID)}" from="your human" sent="Tue 2 Mar, 21:00, London" session="kitchen tablet" since-your-last-turn="3 h" since-owner-last-wrote="3 h">\nDone.\n</owner-message>`,
@@ -178,20 +189,17 @@ test('it forgets a message without a turn, and keeps its words in the transcript
   });
 });
 
-test.each(['afterMessageID', 'beforeMessageID'])(
-  'it answers a read from an ID in %s that the conversation does not hold with an empty page',
-  async (cursor) => {
-    const ctx = await setupTest();
+test('it answers a read from before an ID that the thread does not hold with an empty page', async () => {
+  const ctx = await setupTest();
 
-    ctx.script({ text: 'Hello.' });
+  ctx.script({ text: 'Hello.' });
 
-    await ctx.post({ text: 'Hi.' });
+  await ctx.post({ text: 'Hi.' });
 
-    const page = await ctx.read({ [cursor]: 'gone' });
+  const page = await ctx.read({ beforeMessageID: 'gone' });
 
-    expect(page).toStrictEqual([]);
-  },
-);
+  expect(page).toStrictEqual([]);
+});
 
 test('it goes on from a summary once the transcript is too long, with every message still on the record', async () => {
   const ctx = await setupTest();
@@ -239,8 +247,13 @@ test('it tells the user why a turn failed, and never as words of the assistant',
       {
         messageID: expect.any(String),
         atMs: ctx.startMs,
-        author: { kind: 'sender', sender: 'conversation' },
-        state: 'present',
+        author: { kind: 'agent', agentID: 'first-agent' },
+        originThreadID: null,
+        scheduleID: null,
+        replyTo: null,
+        recipientMembershipIDs: [],
+        turnID: expect.any(String),
+        sourceMessageID: null,
         text: 'nixie could not answer: the model provider refused the request for the account (billing, quota or account limits). Check the provider account, then write again.',
       },
     ],
@@ -255,9 +268,9 @@ test('it tries again after a failed turn once the user presses Retry, and adds n
 
   await ctx.post({ text: 'Are you there?' });
 
-  await ctx.act('conversation.retry', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
-  });
+  const thread = await ctx.readThread();
+
+  await ctx.act('conversation.retry', { threadID: thread.threadID });
 
   const asked = ctx.requests
     .at(-1)
@@ -279,10 +292,9 @@ test('it tries at once when the user presses Retry while a turn waits for its mo
   await ctx.post({ text: 'Are you there?' });
 
   const waiting = await ctx.readTexts();
+  const thread = await ctx.readThread();
 
-  await ctx.act('conversation.retry', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
-  });
+  await ctx.act('conversation.retry', { threadID: thread.threadID });
 
   expect({ waiting, texts: await ctx.readTexts() }).toStrictEqual({
     waiting: ['Are you there?'],
@@ -301,10 +313,9 @@ test('it sends the model nothing from before a fresh start, and keeps every old 
 
   await ctx.post({ text: 'The beans are in the shed.' });
 
-  await ctx.act('conversation.start-fresh', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
-  });
+  const thread = await ctx.readThread();
 
+  await ctx.act('conversation.start-fresh', { threadID: thread.threadID });
   await ctx.post({ text: 'Hi.' });
 
   const first = JSON.stringify(ctx.requests[1]?.messages);
@@ -328,8 +339,15 @@ test('it sends the model nothing from before a fresh start, and keeps every old 
       {
         messageID: expect.any(String),
         atMs: ctx.startMs,
-        author: { kind: 'sender', sender: 'conversation' },
+        author: { kind: 'feature', feature: 'conversation' },
+        originThreadID: null,
+        scheduleID: null,
+        replyTo: null,
+        recipientMembershipIDs: [],
+        turnID: null,
+        sourceMessageID: null,
         state: 'fresh-start',
+        text: null,
       },
       expect.objectContaining({ text: 'Hi.' }),
       expect.objectContaining({ text: 'They are in the shed.' }),
@@ -339,6 +357,8 @@ test('it sends the model nothing from before a fresh start, and keeps every old 
 
 test('it shows the user and the model a nudge that came through a pause of nixie', async () => {
   const ctx = await setupTest();
+
+  await ctx.openThread();
 
   ctx.script({ text: 'Time to water.' });
 
@@ -353,7 +373,12 @@ test('it shows the user and the model a nudge that came through a pause of nixie
   expect({ paused, input: ctx.readLastInput(), texts: await ctx.readTexts() }).toStrictEqual({
     paused: 0,
     input: expect.stringMatching(/<system-message[^>]*trigger[\s\S]*water the beans/u),
-    texts: [expect.stringContaining('water the beans'), 'Time to water.'],
+    texts: [
+      'Good morning.',
+      'Morning.',
+      expect.stringContaining('water the beans'),
+      'Time to water.',
+    ],
   });
 });
 
@@ -380,7 +405,7 @@ test('it starts no turn in a pause of nixie for a nudge that came while the mode
   expect({ paused, resumed: ctx.requests.length }).toStrictEqual({ paused: 1, resumed: 2 });
 });
 
-test('it holds a message of the user through a pause of nixie until you let the conversation through', async () => {
+test('it holds a message of the user through a pause of nixie until you let its thread through', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'In March.' });
@@ -390,7 +415,9 @@ test('it holds a message of the user through a pause of nixie until you let the 
 
   const paused = ctx.requests.length;
 
-  await ctx.act('kernel.resume', { only: { type: 'threads.thread', id: 'conversation' } });
+  const thread = await ctx.readThread();
+
+  await ctx.act('kernel.resume', { only: { type: 'threads.thread', id: thread.inboxID } });
   await ctx.settle();
 
   expect({ paused, texts: await ctx.readTexts() }).toStrictEqual({
@@ -399,10 +426,8 @@ test('it holds a message of the user through a pause of nixie until you let the 
   });
 });
 
-test('it never wakes the conversation for a timer that a stop ended', async () => {
+test('it never wakes a thread for a timer that a stop ended', async () => {
   const ctx = await setupTest();
-
-  const conversation = { type: 'threads.thread', id: 'conversation' };
 
   ctx.script(
     {
@@ -422,15 +447,14 @@ test('it never wakes the conversation for a timer that a stop ended', async () =
 
   const [wait] = z.array(z.object({ triggerID: z.string() })).parse(listed);
 
-  await ctx.act('kernel.pause', { only: conversation });
+  const thread = await ctx.readThread();
 
-  await ctx.act('conversation.stop', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
-    sendIDs: [],
-  });
+  const inbox = { type: 'threads.thread', id: thread.inboxID };
 
+  await ctx.act('kernel.pause', { only: inbox });
+  await ctx.act('conversation.stop', { threadID: thread.threadID, sendIDs: [] });
   await ctx.act('threads.stop-wait', { triggerID: wait?.triggerID });
-  await ctx.act('kernel.resume', { only: conversation });
+  await ctx.act('kernel.resume', { only: inbox });
 
   const asked = ctx.requests.length;
 
@@ -445,6 +469,8 @@ test('it never wakes the conversation for a timer that a stop ended', async () =
 test('it goes on, and says so, when nixie can not word a message', async () => {
   const ctx = await setupTest();
 
+  await ctx.openThread();
+
   ctx.script({ text: 'Hello.' });
 
   await ctx.nudge('water the beans', ctx.startMs, Number.MAX_SAFE_INTEGER);
@@ -452,10 +478,16 @@ test('it goes on, and says so, when nixie can not word a message', async () => {
 
   const texts = await ctx.readTexts();
 
-  expect(texts).toStrictEqual(['nixie could not show this message.', 'Hello.', 'Hi.']);
+  expect(texts).toStrictEqual([
+    'Good morning.',
+    'Morning.',
+    'nixie could not show this message.',
+    'Hello.',
+    'Hi.',
+  ]);
 });
 
-test('it holds the conversation for 3 steps while a read of a message fails, and no longer', async () => {
+test('it holds a thread for 3 steps while a read of a message fails, and no longer', async () => {
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');
 
@@ -510,11 +542,14 @@ test('it shows a file of a message to the user, the model and a read of the reco
   const [message] = ctx.requests[0]?.messages.slice(-1) ?? [];
 
   expect({
-    page: await ctx.read({ limit: 1 }),
+    page: await ctx.read(),
     message,
     result,
   }).toStrictEqual({
-    page: [expect.objectContaining({ text: 'Look.', files: [file] })],
+    page: [
+      expect.objectContaining({ text: 'Look.', fileIDs: [file] }),
+      expect.objectContaining({ text: 'Nice beans.' }),
+    ],
     message: {
       role: 'user',
       text: expect.stringMatching(
@@ -538,7 +573,7 @@ test('it shows a file of a message to the user, the model and a read of the reco
   });
 });
 
-test('it reads back what the user and the assistant said as it is, and fences what others said', async () => {
+test('it reads back what the user said as it is, marks what the assistant said, and fences what others said', async () => {
   const ctx = await setupTest();
 
   ctx.script(
@@ -563,17 +598,20 @@ test('it reads back what the user and the assistant said as it is, and fences wh
     page: {
       entries: [
         {
-          messageID: expect.stringMatching(/^msg_/u),
+          messageID: expect.stringMatching(/^cvm_/u),
           who: 'user',
           at: expect.any(String),
           text: 'Water the beans?',
           isCut: false,
         },
         {
-          messageID: expect.stringMatching(/^msg_/u),
+          messageID: expect.stringMatching(/^cvm_/u),
           who: 'assistant',
+          sentBy: { agentID: 'first-agent' },
           at: expect.any(String),
-          text: 'Tonight, then.',
+          text: expect.stringMatching(
+            /^\(text from a model, in the block [0-9a-f]{12}-model-1\)$/u,
+          ),
           isCut: false,
         },
         {
@@ -588,14 +626,17 @@ test('it reads back what the user and the assistant said as it is, and fences wh
           isCut: false,
         },
         {
-          messageID: expect.stringMatching(/^msg_/u),
+          messageID: expect.stringMatching(/^cvm_/u),
           who: 'assistant',
+          sentBy: { agentID: 'first-agent' },
           at: expect.any(String),
-          text: 'Noted.',
+          text: expect.stringMatching(
+            /^\(text from a model, in the block [0-9a-f]{12}-model-2\)$/u,
+          ),
           isCut: false,
         },
         {
-          messageID: expect.stringMatching(/^msg_/u),
+          messageID: expect.stringMatching(/^cvm_/u),
           who: 'user',
           at: expect.any(String),
           text: 'What did we say?',
@@ -610,7 +651,36 @@ test('it reads back what the user and the assistant said as it is, and fences wh
       ),
       'The gate is open',
       expect.stringMatching(/^<\/tool-result fence="[0-9a-f]{12}-1">$/u),
+      expect.stringMatching(
+        /^<model-text id="(?<id>[0-9a-f]{12}-model-1)">Tonight, then\.<\/model-text id="\k<id>">$/u,
+      ),
+      expect.stringMatching(
+        /^<model-text id="(?<id>[0-9a-f]{12}-model-2)">Noted\.<\/model-text id="\k<id>">$/u,
+      ),
     ],
+  });
+});
+
+test('it reads a message by the ID that an older transcript shows, under the ID that its thread shows', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Tonight, then.' });
+
+  const messageID = await ctx.post({ text: 'Water the beans?' });
+  const deliveryID = await ctx.readDeliveryID(messageID);
+  const read = await ctx.act('threads.read', { messageID: deliveryID });
+
+  expect(read).toStrictEqual({
+    entries: [
+      {
+        messageID,
+        who: 'user',
+        atMs: ctx.startMs,
+        text: 'Water the beans?',
+        isCut: false,
+      },
+    ],
+    next: null,
   });
 });
 
@@ -634,7 +704,7 @@ test('it says at the first read that fails that it could not show what a wait mi
   });
 });
 
-test('it brings the conversation a result that waited for the user, with a file it can open', async () => {
+test('it brings a thread a result that waited for the user, with a file it can open', async () => {
   const ctx = await setupTest({ asks: ['shed.order'] });
 
   ctx.script(
@@ -712,6 +782,8 @@ test('it answers a photo that comes with no words', async () => {
 
 test('it marks the parts of a passed on message that were pasted', async () => {
   const ctx = await setupTest();
+
+  await ctx.openThread();
 
   ctx.script({ text: 'Noted.' });
 
@@ -804,7 +876,8 @@ test('it finds a message by its words, from the user and not from a feature', as
 
   await ctx.nudge('beans need water');
 
-  const answered = await ctx.act('threads.read', { threadID: 'conversation', query: 'beans' });
+  const thread = await ctx.readThread();
+  const answered = await ctx.act('threads.read', { threadID: thread.threadID, query: 'beans' });
 
   expect(answered).toStrictEqual({
     entries: [
@@ -835,6 +908,8 @@ test('it tells the model once how long nixie was off while a nudge waited', asyn
 test('it says nothing of a time nixie was off when nothing waited', async () => {
   const ctx = await setupTest();
 
+  await ctx.openThread();
+
   ctx.script({ text: 'Hello.' });
 
   await ctx.sleep(2 * 3_600_000);
@@ -843,7 +918,7 @@ test('it says nothing of a time nixie was off when nothing waited', async () => 
   expect(JSON.stringify(ctx.requests[0]?.messages)).not.toContain('You were held');
 });
 
-test('it fires once the conversation is quiet inside the window, counted from what the user wrote', async () => {
+test('it fires once every thread is quiet inside the window, counted from what the user wrote', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Good night.' }, { text: 'Remember the beans.' });
@@ -939,6 +1014,10 @@ test('it takes the result of a tool out of the transcript a year on', async () =
     after: [
       {
         role: 'user',
+        text: expect.stringContaining('No other agents are in this thread.'),
+      },
+      {
+        role: 'user',
         text: expect.stringMatching(
           /These are the recent messages(?<asked>[\s\S]*What time is it\?)[\s\S]*It is six\./u,
         ),
@@ -1025,7 +1104,7 @@ test.each([
   });
 });
 
-test('it wakes the conversation for what its model waits for, and offers the model the three trigger tools', async () => {
+test('it wakes a thread for what its model waits for, and offers the model the three trigger tools', async () => {
   const ctx = await setupTest();
 
   const atMs = ctx.startMs + 3_600_000;
@@ -1060,7 +1139,7 @@ test('it wakes the conversation for what its model waits for, and offers the mod
   });
 });
 
-test('it wakes the conversation for a time before the end of its wait that comes after that end', async () => {
+test('it wakes a thread for a time before the end of its wait that comes after that end', async () => {
   const ctx = await setupTest();
 
   ctx.script(
