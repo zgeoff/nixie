@@ -22,6 +22,7 @@ import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { postTestMessage } from '../../test-utils/post-test-message.ts';
+import { readTestThread } from '../../test-utils/read-test-thread.ts';
 import { buildStandInNetwork } from '../../test-utils/recover/build-stand-in-network.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
@@ -335,6 +336,15 @@ export async function startWebJourney(
       await act('kernel.forget', { subject });
     },
     ask: (text: string) => postTestMessage(nixie.you, { message: text }),
+
+    // The thread that the last message is in.
+    readThreadID: async () => {
+      const thread = await readTestThread(nixie.you);
+
+      invariant(thread !== null, 'a thread is open');
+
+      return thread.threadID;
+    },
 
     // Waits until the model has read this many requests, and gives the last result in the last one.
     waitForResult: (count: number) =>

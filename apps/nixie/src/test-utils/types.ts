@@ -9,6 +9,7 @@ export type TestClient =
   | NixieClient;
 
 type TestOperation =
+  | 'agent.transcript'
   | 'conversation.create-thread'
   | 'conversation.list'
   | 'conversation.read-thread'
