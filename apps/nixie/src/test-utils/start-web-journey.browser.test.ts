@@ -786,6 +786,25 @@ test('it shares a model account between pictures and recordings and stops just o
   ]);
 });
 
+test('it opens Tinker at its top from a page that you scrolled to its end', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  const panel = '[data-scroll-restoration-id="page"]';
+
+  await ctx.openPage('Call settings');
+  await ctx.waitForText('Connect an account');
+  await ctx.view.evaluate(`document.querySelector('${panel}').scrollTo(0, 100_000)`);
+  await ctx.view.click('nav[aria-label="Main"] a[href="/tinker"]');
+  await ctx.waitForSelector('main a[href="/call-settings"]');
+
+  const shown: unknown = await ctx.view.evaluate(`(() => {
+    const page = document.querySelector('${panel}');
+    return { isTall: page.scrollHeight > page.clientHeight, scrollTop: page.scrollTop };
+  })()`);
+
+  expect(shown).toStrictEqual({ isTall: true, scrollTop: 0 });
+});
+
 test('it takes your call once you save the key, writes the note that you ask for, and keeps the words', async () => {
   const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
 

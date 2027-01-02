@@ -153,6 +153,36 @@ test('it clicks a button that the page pushes out of view once the button is fou
   expect(shown.match(/Sown/gu)).toHaveLength(1);
 });
 
+test('it opens a summary that a scrolled panel holds above its view', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<main style='height: 300px; overflow: auto'><details><summary>Connect an account</summary><p>Sunroom</p></details><div style='height: 3000px'></div></main><script>document.querySelector('main').scrollTop = 2000</script>",
+  );
+
+  await page.openSummary('Connect an account');
+
+  const isOpen: unknown = await page.view.evaluate("document.querySelector('details').open");
+
+  expect(isOpen).toBe(true);
+});
+
+test('it opens a summary that the page draws anew once the summary is found', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<details><summary>Connect an account</summary><p>Sunroom</p></details><script>new MutationObserver(() => { if (globalThis.isDrawnAnew) return; globalThis.isDrawnAnew = true; document.querySelector('details').replaceWith(document.createRange().createContextualFragment('<details><summary>Connect an account</summary><p>Sunroom</p></details>')); }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-opened-by-test'] })</script>",
+  );
+
+  await page.openSummary('Connect an account');
+
+  const shown: unknown = await page.view.evaluate(
+    "[globalThis.isDrawnAnew, document.querySelector('details').open]",
+  );
+
+  expect(shown).toStrictEqual([true, true]);
+});
+
 test('it clicks again when the page moves the button from under the pointer', async () => {
   const ctx = setupTest();
 

@@ -403,22 +403,32 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       })()`);
     },
 
-    // Opens what stands folded under a summary with these words.
+    // Opens what stands folded under a summary with these words, as a person who scrolls to it does.
+    // A click waits for a summary out of view, or one that the page has drawn anew, until the test
+    // times out, so each try finds the summary again and scrolls to it, until its fold is open.
     openSummary: async (label: string) => {
+      const readFold = (): Promise<unknown> =>
+        view.evaluate(`(() => {
+          document.querySelector('[data-opened-by-test]')?.removeAttribute('data-opened-by-test');
+          const summary = [...document.querySelectorAll('summary')].find((s) => (s.getAttribute('aria-label') ?? s.textContent) === ${JSON.stringify(label)});
+          summary?.setAttribute('data-opened-by-test', '');
+          summary?.scrollIntoView({ block: 'nearest' });
+          if (summary === undefined) return 'missing';
+          return summary.parentElement?.open === true ? 'open' : 'folded';
+        })()`);
+
       await waitFor(
         async () => {
-          const isFound: unknown = await view.evaluate(`(() => {
-            const summary = [...document.querySelectorAll('summary')].find((s) => (s.getAttribute('aria-label') ?? s.textContent) === ${JSON.stringify(label)});
-            summary?.setAttribute('data-opened-by-test', ${JSON.stringify(label)});
-            return summary !== undefined;
-          })()`);
+          if ((await readFold()) === 'folded') {
+            await view.click('[data-opened-by-test]', { timeout: clickTryMs });
+          }
 
-          expect(isFound).toBe(true);
+          const fold = await readFold();
+
+          expect(fold).toBe('open');
         },
         { label },
       );
-
-      await view.click(`[data-opened-by-test=${JSON.stringify(label)}]`);
     },
 
     // Resolves once a button with this label can be pressed.

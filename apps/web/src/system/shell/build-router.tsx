@@ -25,6 +25,7 @@ import { FinishSignInPage } from '../sign-in/finish-sign-in-page.tsx';
 import { AppShell } from './app-shell.tsx';
 import { BrokenPage } from './broken-page.tsx';
 import { buildNavigation } from './build-navigation.ts';
+import { PAGE_SCROLL_ID } from './constants.ts';
 import { MissingPage } from './missing-page.tsx';
 import { TinkerPage } from './tinker-page.tsx';
 
@@ -99,6 +100,10 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
     context,
     routeTree,
     scrollRestoration: true,
+
+    // The router carries the scroll of any panel but the window over to the next page, so a page
+    // that a link on a long page opened would start part-way down.
+    scrollToTopSelectors: ['window', `[data-scroll-restoration-id="${PAGE_SCROLL_ID}"]`],
     defaultErrorComponent: BrokenPage,
     defaultNotFoundComponent: MissingPage,
   });
