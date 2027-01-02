@@ -3,7 +3,7 @@ import type { Actor, FeatureNetwork, WiredRead } from '@heynixie/kernel';
 import type { DefaultSignIn, ScopedHandle, Sites } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { z } from 'zod';
-import type { AccountTables, Product } from './accounts/types.ts';
+import type { AccountTables, Product, Selection } from './accounts/types.ts';
 import type { CopyRow } from './copies/types.ts';
 import type { addedModelSchema } from './settings/added-model-schema.ts';
 import type { modelsValuesSchema } from './settings/models-values-schema.ts';
@@ -194,6 +194,7 @@ export type Credentials = Readonly<Record<string, ScopedHandle>>;
 
 // What every read of a choice needs of the start.
 export interface ModelsDeps<Profile> {
+  readonly readSelections?: (wired: WiredRead) => Promise<readonly Selection[]>;
   readonly providers: readonly Provider<Profile>[];
   readonly credentials: Credentials;
   readonly products: readonly Product[];

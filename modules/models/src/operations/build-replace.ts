@@ -3,13 +3,12 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { buildAccountEffects } from '../accounts/build-account-effects.ts';
 import { listUses } from '../accounts/list-uses.ts';
+import { readAccountImpact } from '../accounts/read-account-impact.ts';
 import { readAccount } from '../accounts/read-account.ts';
-import { readLabel } from '../accounts/read-label.ts';
-import type { AccountDeps } from '../accounts/types.ts';
 import { CHANGES_MODELS } from '../constants.ts';
 import { writeConnected } from '../providers/write-connected.ts';
 import { writeAsked } from '../sign-in/write-asked.ts';
-import type { ModelsScope } from '../types.ts';
+import type { ModelsDeps, ModelsScope } from '../types.ts';
 import { keyInput } from './key-input.ts';
 
 const input = z.strictObject({
@@ -29,7 +28,7 @@ const input = z.strictObject({
 const refusal = z.object({ kind: z.enum(['changed', 'missing', 'credential']) });
 
 export function buildReplace(
-  deps: AccountDeps,
+  deps: ModelsDeps<unknown>,
 ): Operation<ModelsScope, z.infer<typeof input>, null, z.infer<typeof refusal>> {
   const effects = buildAccountEffects(deps.products, 'models.replace');
 
@@ -64,20 +63,19 @@ export function buildReplace(
       };
     },
     describe: async (given, tx) => {
-      const row = await readAccount(tx, given.connectionID);
-      const uses = await listUses(tx, given.connectionID);
+      const impact = await readAccountImpact(tx, deps, given.connectionID);
 
       return {
-        sentence: `Replace the credential for ${row === undefined ? given.connectionID : await readLabel(tx, row)}`,
+        sentence: `Replace the credential for ${impact.name}`,
         fields: [
-          { label: 'Uses', value: uses.join(', ') || 'None' },
+          ...impact.fields,
           {
             label: 'Waiting requests',
             value: 'All waiting requests will use this same account with its new credential.',
           },
           { label: 'Last day', value: given.lastDay ?? 'Not set' },
         ],
-        basis: JSON.stringify([row?.revision, uses]),
+        basis: impact.basis,
       };
     },
     apply: async (tx, given) => {

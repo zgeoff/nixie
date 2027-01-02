@@ -5,19 +5,18 @@ import { ACCOUNT_KINDS } from '../accounts/accounts-projection.ts';
 import { buildAccountEffects } from '../accounts/build-account-effects.ts';
 import type { createAccounts } from '../accounts/create-accounts.ts';
 import { listUses } from '../accounts/list-uses.ts';
+import { readAccountImpact } from '../accounts/read-account-impact.ts';
 import { readAccount } from '../accounts/read-account.ts';
-import { readLabel } from '../accounts/read-label.ts';
-import type { AccountDeps } from '../accounts/types.ts';
 import { CHANGES_MODELS, SIGN_IN_SUBJECT_TYPE } from '../constants.ts';
 import { readSignIn } from '../sign-in/read-sign-in.ts';
-import type { ModelsScope } from '../types.ts';
+import type { ModelsDeps, ModelsScope } from '../types.ts';
 
 const input = z.strictObject({
   connectionID: z.string().min(1).describe('The account ID from models_read.'),
 });
 
 export function buildDisconnect(
-  deps: AccountDeps,
+  deps: ModelsDeps<unknown>,
   accounts: ReturnType<typeof createAccounts>,
 ): Operation<ModelsScope, z.infer<typeof input>, boolean> {
   const effects = buildAccountEffects(deps.products, 'models.disconnect');
@@ -39,15 +38,19 @@ export function buildDisconnect(
       };
     },
     describe: async (given, tx) => {
-      const connectionID = given.connectionID;
-
-      const row = await readAccount(tx, connectionID);
-      const uses = await listUses(tx, connectionID);
+      const impact = await readAccountImpact(tx, deps, given.connectionID);
 
       return {
-        sentence: `Disconnect ${row === undefined ? connectionID : await readLabel(tx, row)} permanently`,
-        fields: [{ label: 'Uses that will stop', value: uses.join(', ') || 'None' }],
-        basis: JSON.stringify([row?.revision, uses]),
+        sentence: `Disconnect ${impact.name} permanently`,
+        fields: [
+          ...impact.fields,
+          {
+            label: 'Waiting requests',
+            value:
+              'Requests on this account will stop. Choose another account for each affected use.',
+          },
+        ],
+        basis: impact.basis,
       };
     },
     apply: async (tx, given) => {

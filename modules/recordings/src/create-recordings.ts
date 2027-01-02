@@ -77,5 +77,11 @@ export function createRecordings(options: RecordingsOptions) {
     }
   });
 
-  return { feature, readLegacy, bindLegacy };
+  const readSelection = kit.readPort(async (tx) => {
+    const current = await settings.read(tx);
+
+    return current.values;
+  });
+
+  return { feature, readLegacy, bindLegacy, readSelection };
 }

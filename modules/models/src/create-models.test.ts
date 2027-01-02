@@ -90,6 +90,18 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
   return {
     connect,
     account,
+    conversationScope: (provider: string) => ({
+      input: {
+        connectionID: account(provider),
+        model: 'pear-1',
+        provider,
+        purpose: 'conversation',
+      },
+      uses: [
+        { type: 'models.connection', id: account(provider) },
+        { type: 'models.permission', id: expect.any(String) },
+      ],
+    }),
     rotate: (provider: string, key: string) =>
       testHost.capability().act('models.replace', {
         connectionID: account(provider),
@@ -213,7 +225,13 @@ test('it uses the conversation model once you select its permitted account', asy
       connectedSeq: expect.any(Number),
       profile: { provider: 'orchard', model: 'pear-1', effort: 'high' },
       owner: 'models',
-      reaches: [{ origin: 'https://orchard.test', coveredBy: connected.actionID }],
+      reaches: [
+        {
+          origin: 'https://orchard.test',
+          coveredBy: connected.actionID,
+          scope: ctx.conversationScope('orchard'),
+        },
+      ],
       send: expect.any(Function),
     })),
   );
@@ -366,7 +384,11 @@ test('it covers the place of a provider by the action that allowed the use', asy
   invariant('actionID' in connected && model?.kind === 'ready', 'the provider did not connect');
 
   expect(model.reaches).toStrictEqual([
-    { origin: 'https://orchard.test', coveredBy: connected.actionID },
+    {
+      origin: 'https://orchard.test',
+      coveredBy: connected.actionID,
+      scope: ctx.conversationScope('orchard'),
+    },
   ]);
 });
 
@@ -1012,7 +1034,13 @@ test('it approves the private range that a distribution provider uses for model 
 
   invariant('actionID' in connected && model?.kind === 'ready', 'the provider did not connect');
 
-  expect(model.reaches).toStrictEqual([{ ...place, coveredBy: connected.actionID }]);
+  expect(model.reaches).toStrictEqual([
+    {
+      ...place,
+      coveredBy: connected.actionID,
+      scope: ctx.conversationScope(provider.id),
+    },
+  ]);
 
   expect(rulings.at(-1)).toMatchObject({
     kind: 'present',

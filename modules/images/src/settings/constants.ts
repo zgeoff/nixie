@@ -6,7 +6,7 @@ const MOST_PROFILES = 20;
 
 const dollars = z
   .number()
-  .positive('a price is above 0')
+  .nonnegative('A price cannot be negative.')
   .max(MOST_DOLLARS)
   .nullable()
   .describe('What one picture of this size costs, in dollars, such as 0.04, or null when unknown.');

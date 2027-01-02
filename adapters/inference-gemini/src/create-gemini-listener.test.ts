@@ -212,6 +212,31 @@ test.each(['files/../models', 'files/a?b=c', 'models/fern', 'files/'])(
   },
 );
 
+test('it reports a file left behind when the permission ends before its receipt arrives', async () => {
+  const ctx = setupTest();
+  const send = ctx.line.fetch;
+
+  ctx.line.fetch = async (url, init) => {
+    const receipt = await send(url, init);
+
+    if (url.includes('upload_id=')) {
+      await receipt.body?.cancel();
+
+      throw new SendRefusedError('Permission ended.', { changed: 'unknown' });
+    }
+
+    return receipt;
+  };
+
+  await expect(ctx.ask(ctx.large)).rejects.toMatchObject({ changed: 'nothing', canClear: false });
+
+  expect([ctx.failures, ctx.gemini.listFiles(), ctx.listPaths()]).toStrictEqual([
+    ['delete'],
+    ['files/fern-1'],
+    ['POST /upload/v1beta/files', 'POST /upload/v1beta/files?upload_id=fern'],
+  ]);
+});
+
 test('it deletes the upload that Gemini could not read, and bills nothing', async () => {
   const ctx = setupTest();
 

@@ -23,6 +23,7 @@ import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import { createWallet } from '@heynixie/wallet';
+import { readMediaSelections } from '../accounts/read-media-selections.ts';
 import { buildAgentModelAccess } from '../agents/build-agent-model-access.ts';
 import { readAgentPlaces } from '../agents/read-agent-places.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
@@ -236,6 +237,7 @@ export function buildNixieFeatures(
   );
 
   const modelChoice = buildNixieModels({
+    readSelections: (wired) => readMediaSelections(wired, { imaging, recordings, calls }),
     media,
     parts,
     scrubText: secretsService.scrubText,

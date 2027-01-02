@@ -1,4 +1,12 @@
-export type { Product, Purpose, Route, Resolution, ResolveGrant } from './accounts/types.ts';
+export type {
+  Product,
+  Purpose,
+  Route,
+  Resolution,
+  ResolveGrant,
+  Selection,
+} from './accounts/types.ts';
+
 export { TEXT_USES } from './accounts/build-products.ts';
 export { createModels } from './create-models.ts';
 export type { ModelsOptions } from './create-models.ts';

@@ -30,6 +30,14 @@ export interface Product {
   readonly purposes: readonly Purpose[];
 }
 
+export interface Selection {
+  readonly name: string;
+  readonly purpose: string;
+  readonly model: string;
+  readonly connectionID: string;
+  readonly rates: readonly { readonly unit: string; readonly dollars: number | null }[];
+}
+
 export interface AccountDeps {
   readonly products: readonly Product[];
   readonly credentials: Readonly<Record<string, ScopedHandle>>;

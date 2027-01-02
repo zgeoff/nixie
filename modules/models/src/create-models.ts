@@ -59,6 +59,7 @@ import type {
   AskedFor,
   FirstModel,
   ModelAgentTarget,
+  ModelsDeps,
   ModelsTables,
   Provider,
   ReadAgentModelAccess,
@@ -73,6 +74,7 @@ export interface ModelsOptions<Profile> {
   // Where models may run, in the order the page shows them.
   readonly providers: readonly Provider<Profile>[];
   readonly media?: readonly Product[];
+  readonly readSelections?: NonNullable<ModelsDeps<Profile>['readSelections']>;
   readonly textUses?: readonly Pick<Purpose, 'id' | 'disclosure' | 'requires'>[];
 
   // What the distribution sets up. Left out, everything waits until the user chooses a model.
@@ -124,6 +126,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   );
 
   const deps = {
+    ...(options.readSelections === undefined ? {} : { readSelections: options.readSelections }),
     products,
     providers,
     credentials,

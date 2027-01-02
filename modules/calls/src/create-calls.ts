@@ -191,6 +191,11 @@ export function createCalls(options: CallsOptions) {
 
   return {
     feature,
+    readSelection: kit.readPort(async (tx) => {
+      const current = await settings.read(tx);
+
+      return current.values;
+    }),
     readLegacy: kit.readPort(async (tx) => {
       const row = await tx.db.selectFrom('calls_speech').selectAll().executeTakeFirst();
 

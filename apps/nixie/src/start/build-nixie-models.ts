@@ -7,6 +7,7 @@ import type { NixieParts } from './types.ts';
 
 interface Options {
   readonly media: MediaProviders;
+  readonly readSelections: NonNullable<ModelsOptions<ProviderProfile>['readSelections']>;
   readonly parts: Pick<NixieParts, 'model' | 'requestCopies' | 'keyWarnDays'>;
   readonly ownerActorID: string;
   readonly scrubText: RequestCopiesOptions['scrubText'];
@@ -43,6 +44,7 @@ export function buildNixieModels(options: Options) {
       requires: callers[use.id],
     })),
     media: options.media.products,
+    readSelections: options.readSelections,
     providers: [...listShippedProviders(), ...(parts.model?.providers ?? [])],
     ...(first === undefined ? {} : { first }),
     ...(requestCopies === undefined ? {} : { copies: requestCopies }),

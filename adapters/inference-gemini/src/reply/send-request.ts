@@ -12,6 +12,7 @@ export interface GeminiRequest {
 
   // Whether Gemini bills for it, so one that broke off after it left may have cost money.
   readonly isBilled: boolean;
+  readonly mayLeaveFile?: boolean;
 }
 
 export interface GeminiReply {
@@ -53,6 +54,15 @@ async function readReply(line: GeminiLine, request: GeminiRequest) {
 
     return { status: response.status, headers: response.headers, text: await response.text() };
   } catch (error) {
+    // A lost receipt leaves no name to delete by. Never guess which upload to remove.
+    if (
+      request.mayLeaveFile === true &&
+      !(error instanceof PlaceRefusedError) &&
+      !(error instanceof SendRefusedError && error.changed === 'nothing')
+    ) {
+      line.noteRemovalFailed();
+    }
+
     if (line.signal.aborted) {
       throw error;
     }

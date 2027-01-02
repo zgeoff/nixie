@@ -1,6 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
+import { readLabel } from '../accounts/read-label.ts';
 import { readChoices } from '../choices/read-choices.ts';
 import { READS_MODELS } from '../constants.ts';
 import { findKeyWarning } from '../providers/find-key-warning.ts';
@@ -34,10 +35,12 @@ export function buildReadWarning<Profile>(
 
       const connection = await readConnection(tx, connectionID, deps.credentials);
 
+      const label = connection.row === null ? provider.name : await readLabel(tx, connection.row);
+
       return done({
         warning: findKeyWarning(
           {
-            name: provider.name,
+            name: label === provider.name ? label : `${label} (${provider.name})`,
             state: connection.state,
             lastDay: connection.row?.last_day ?? null,
             warnDays: deps.warnDays,

@@ -54,7 +54,7 @@ export const imageModel = z.object({
   description: z.string(),
   generate: z.boolean(),
   edit: z.boolean(),
-  maxReferences: z.number(),
+  maxReferences: z.int().nonnegative(),
   dollars: profileSchema.shape.dollars.unwrap(),
   includedReferences: z.int().nonnegative().optional(),
   extraReference: z.number().nonnegative().max(100).optional(),
@@ -67,6 +67,7 @@ export const imageModel = z.object({
 });
 
 const listedProfile = z.object({
+  connectionID: z.string().optional(),
   profile: z.string(),
   provider: z.string(),
   ...imageModel.shape,

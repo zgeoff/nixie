@@ -116,6 +116,7 @@ async function setupTest(hasRecordings = true) {
 
   return {
     gemini,
+    clock,
     scripted,
     you,
     connect: async (key = 'pear-pear-pear-pear') => {
@@ -185,6 +186,41 @@ test('it offers only pictures and refuses permission to upload audio when record
     uses: ['pictures'],
     denied: { kind: 'refused', refusal: { kind: 'unsupported' } },
   });
+});
+
+test('it lists each selection and its price on the account even when the permission is off', async () => {
+  const ctx = await setupTest();
+  const connectionID = await ctx.connect();
+
+  await ctx.you.act('recordings.change', { dollarsPerQuestion: 0, dollarsPerSecond: 0 });
+
+  await ctx.you.act('images.change-settings', {
+    defaultProfile: 'poster',
+    profiles: { poster: { provider: 'gemini', connectionID, model: 'paper' } },
+  });
+
+  await ctx.you.act('models.revoke', { connectionID, purpose: 'recordings' });
+
+  const shown = await ctx.you.act('models.read', {});
+
+  invariant(shown.kind === 'done', shown.kind);
+
+  expect(shown.value.connections).toMatchObject([
+    {
+      connectionID,
+      permissions: [],
+      choices: [
+        { purpose: 'pictures', name: 'poster', model: 'paper' },
+        {
+          purpose: 'recordings',
+          rates: [
+            { unit: 'second', dollars: 0 },
+            { unit: 'question', dollars: 0 },
+          ],
+        },
+      ],
+    },
+  ]);
 });
 
 test('it shares a Gemini key without sharing permission to upload recordings', async () => {
@@ -308,12 +344,20 @@ test('it deletes only the outstanding upload when permission ends before the aud
   const connectionID = await ctx.connect();
   const sent = await ctx.sendRecording('The draft from last week.', 950);
 
-  ctx.gemini.holdUploads(3);
+  ctx.gemini.holdUploads(Number.POSITIVE_INFINITY);
+  ctx.gemini.replyTo('GET /v1beta/files/fern-1', () => new Promise<Response>(() => {}));
 
   const asking = ctx.askIn(CONVERSATION_THREAD_ID, sent);
 
   await waitFor(() => {
-    expect(ctx.gemini.listFiles()).toStrictEqual(['files/fern-1']);
+    // Only the receipt tells nixie which temporary file it may delete.
+    ctx.clock.advance(1000);
+
+    expect(
+      ctx.gemini.requests.some(
+        (one) => one.method === 'GET' && one.path === '/v1beta/files/fern-1',
+      ),
+    ).toBe(true);
   });
 
   await ctx.you.act('models.revoke', { connectionID, purpose: 'recordings' });

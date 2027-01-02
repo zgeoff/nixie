@@ -18,12 +18,12 @@ export const LISTENER_VALUES = z.object({
     .describe("The ID of the model that listens, as the listener's service names it."),
   dollarsPerSecond: z
     .number()
-    .positive()
+    .nonnegative()
     .max(MOST_DOLLARS)
     .describe('What a second of a recording costs at most.'),
   dollarsPerQuestion: z
     .number()
-    .positive()
+    .nonnegative()
     .max(MOST_DOLLARS)
     .describe('What a question costs at most, beside the seconds of its recording.'),
 });

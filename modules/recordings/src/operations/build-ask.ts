@@ -90,6 +90,13 @@ export function buildAsk(
         basis: JSON.stringify([target?.grantID, target?.revision, kept.values]),
         sentence: `Ask ${target?.label ?? listener.name} about a recording`,
         fields: [
+          { label: 'Destination', value: target?.origin ?? 'Unavailable' },
+          { label: 'Model', value: kept.values.model },
+          {
+            label: 'Audio',
+            value:
+              'The provider receives the entire recording, even when the question covers only part of it.',
+          },
           { label: 'Question', value: input.question },
           { label: 'Recording', file: { type: FILE_SUBJECT_TYPE, id: input.fileID } },
           { label: 'Part', value: `${input.from ?? 'the start'} to ${input.to ?? 'the end'}` },

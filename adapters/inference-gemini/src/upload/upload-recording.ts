@@ -38,12 +38,14 @@ export async function uploadRecording(line: GeminiLine, asked: Asked): Promise<U
     url: address.href,
     headers: { 'x-goog-upload-offset': '0', 'x-goog-upload-command': 'upload, finalize' },
     body: asked.bytes,
+    mayLeaveFile: true,
     isBilled: false,
   });
 
   const parsed = uploadReply.safeParse(parseJSONText(sent.text));
 
   if (!parsed.success) {
+    line.noteRemovalFailed();
     throw failures.notTaken();
   }
 

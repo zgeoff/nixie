@@ -3,6 +3,7 @@ import { defineFeature } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { IMAGE_SUBJECT_TYPE } from './constants.ts';
 import { buildDraw } from './draw/build-draw.ts';
+import { readProfiles } from './draw/read-profiles.ts';
 import { makeStage } from './library/make-stage.ts';
 import { writeKept } from './library/write-kept.ts';
 import { buildChangeSettings } from './operations/build-change-settings.ts';
@@ -142,6 +143,7 @@ export function createImages(options: ImagesOptions) {
   return {
     feature,
     readLegacy,
+    readSelections: kit.readPort((tx) => readProfiles(tx, profiles)),
     bindLegacy,
 
     // For another feature that keeps a picture here, such as a wall screen's preview. stage runs in its

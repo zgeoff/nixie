@@ -123,6 +123,8 @@ export function buildDraw(
         fields: [
           { label: 'Provider', value: plan.provider.name },
           { label: 'Account', value: plan.account.label },
+          { label: 'Destination', value: plan.provider.host },
+          { label: 'Model', value: plan.model },
           { label: 'Prompt', value: input.prompt },
           {
             label: 'Size',

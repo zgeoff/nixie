@@ -38,6 +38,7 @@ export async function readProfiles(
 
     listed.push({
       ...spec,
+      ...(facts.connectionID === undefined ? {} : { connectionID: facts.connectionID }),
       profile,
       provider: facts.provider,
       name: spec?.name ?? facts.model,

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { isInstalled } from '../accounts/is-installed.ts';
 import { readHasApproval } from '../accounts/read-has-approval.ts';
 import { readLabel } from '../accounts/read-label.ts';
+import { readSelections } from '../accounts/read-selections.ts';
 import type { AccountRow } from '../accounts/types.ts';
 import { readCatalogues } from '../catalogue/read-catalogues.ts';
 import { listOffered } from '../choices/list-offered.ts';
@@ -80,7 +81,17 @@ const shownCatalogue = z.object({
   models: z.array(z.string()),
 });
 
+const selectionRate = z.object({ unit: z.string(), dollars: z.number().nullable() });
+
+const selectionOutput = z.object({
+  name: z.string(),
+  model: z.string(),
+  purpose: z.string(),
+  rates: z.array(selectionRate),
+});
+
 const connectionOutput = z.object({
+  choices: z.array(selectionOutput),
   catalogues: z.array(shownCatalogue),
   connectionID: z.string(),
   label: z.string(),
@@ -296,6 +307,8 @@ async function readConnections<Profile>(
 
   const shown = [];
 
+  const selected = await readSelections(tx, deps);
+
   for (const row of accounts) {
     const connectionID = row.connection_id;
 
@@ -327,6 +340,14 @@ async function readConnections<Profile>(
     }
 
     shown.push({
+      choices: selected
+        .filter((choice) => choice.connectionID === connectionID)
+        .map((choice) => ({
+          name: choice.name,
+          purpose: choice.purpose,
+          model: choice.model,
+          rates: [...choice.rates],
+        })),
       connectionID,
       provider: row.provider,
       revision: row.revision,
