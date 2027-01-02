@@ -31,8 +31,8 @@ test.each<readonly [string, Partial<EventRecord>]>([
     'references, in the order given',
     {
       references: [
-        { role: 'copies', target: { type: 'tasks.task', id: 't-2' } },
-        { role: 'cause', target: { type: 'tasks.task', id: 't-1' } },
+        { role: 'copies', target: { type: 'plants.plant', id: 'p-2' } },
+        { role: 'cause', target: { type: 'plants.plant', id: 'p-1' } },
       ],
     },
   ],

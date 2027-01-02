@@ -1,7 +1,7 @@
 # 0084: Mark memories, notes and moments as system to share them
 
 - Date: 2026-12-30
-- Updated: 2027-01-02
+- Updated: 2027-01-03
 - Decided by: the user
 - Status: decided
 
@@ -9,8 +9,8 @@
 
 Each agent can see the
 [memories, notes and moments](../architecture/assistant/memory.md#who-sees-an-item) it made and any
-item marked system. The user sees everything. When nixie imports agents, it marks items that predate
-them as system and keeps the record of who wrote each item.
+item marked system. The user sees everything. When nixie imported agents, it marked items that
+predated them as system and kept the record of who wrote each item.
 
 ## Why
 

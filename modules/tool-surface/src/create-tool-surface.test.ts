@@ -189,11 +189,11 @@ async function setupTest() {
 
   const send = kit.operation({
     ...plain,
-    description: 'Sends a message to the task that started this one.',
+    description: 'Sends a message to the thread that started this one.',
     toolName: 'garden_message',
     input: z.strictObject({ text: z.string() }),
     output: z.strictObject({ to: z.string() }),
-    apply: () => done({ to: 'parent task' }),
+    apply: () => done({ to: 'parent thread' }),
   });
 
   const dig = kit.operation({
@@ -583,7 +583,7 @@ test('it runs the operation that each capability names by a shared alias', async
 
   expect(outcomes.map((outcome) => outcome.text)).toStrictEqual([
     '{"to":"gardener"}',
-    '{"to":"parent task"}',
+    '{"to":"parent thread"}',
   ]);
 });
 

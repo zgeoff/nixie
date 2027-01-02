@@ -18,14 +18,14 @@ test.each([
   [
     'a caller the table knows nothing of',
     [{ name: 'market', usableBy: ['you'] }],
-    ['tasks'],
+    ['helpers'],
     'market lets you use what it brings, and the capabilities table knows no you',
   ],
   [
     'a table made with a market that other callers may use',
-    [{ name: 'market', usableBy: ['tasks'] }],
-    ['you', 'tasks'],
-    'market lets you use what it brings, and the capabilities table was made with a market that lets tasks use it',
+    [{ name: 'market', usableBy: ['helpers'] }],
+    ['you', 'helpers'],
+    'market lets you use what it brings, and the capabilities table was made with a market that lets helpers use it',
   ],
 ])('it answers %s', (_name, bringers, callers, issue) => {
   const features = [buildStall({ name: 'stall', words: ['wave'] }), buildMarket()];

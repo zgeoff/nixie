@@ -1923,7 +1923,7 @@ test('it keeps everything of a call from a second thread in that thread', async 
     expect(lines).toContainEqual(['assistant', 'All are asked for.']);
   });
 
-  ctx.summaries.push({ text: 'A reminder was set.' });
+  ctx.summaries.push({ text: 'The beds were noted.' });
 
   await ctx.desk.act('calls.hang-up', { callID: call.callID });
 
