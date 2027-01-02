@@ -6,6 +6,11 @@ import type { ListenerValues, RecordingsSettings, RecordingsTables } from '../ty
 const MOST_DOLLARS = 100;
 
 export const LISTENER_VALUES = z.object({
+  connectionID: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe('The model account permitted to listen, or null to clear the choice.'),
   model: z
     .string()
     .trim()

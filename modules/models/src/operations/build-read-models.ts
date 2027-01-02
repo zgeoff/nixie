@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { listUses } from '../accounts/list-uses.ts';
 import { readLabel } from '../accounts/read-label.ts';
 import type { AccountRow } from '../accounts/types.ts';
+import { readCatalogues } from '../catalogue/read-catalogues.ts';
 import { listOffered } from '../choices/list-offered.ts';
 import type { ShownModel } from '../choices/list-offered.ts';
 import { pickEffort } from '../choices/pick-effort.ts';
@@ -72,7 +73,14 @@ const signInOutput = z.object({
 
 const shownSignIn = signInOutput.nullable();
 
+const shownCatalogue = z.object({
+  purpose: z.string(),
+  isStale: z.boolean(),
+  models: z.array(z.string()),
+});
+
 const connectionOutput = z.object({
+  catalogues: z.array(shownCatalogue),
   connectionID: z.string(),
   label: z.string(),
   provider: z.string(),
@@ -86,6 +94,7 @@ const connectionOutput = z.object({
 });
 
 const purposeOutput = z.object({
+  models: z.array(z.string()),
   id: z.string(),
   disclosure: z.string(),
   origin: z.string(),
@@ -237,6 +246,7 @@ function listProviders<Profile>(
           ? []
           : listOffered(provider, read.added).map((model) => toModelOutput(provider, model)),
       purposes: product.purposes.map((use) => ({
+        models: [...(use.models ?? [])],
         id: use.id,
         origin: use.origin,
         disclosure: use.disclosure,
@@ -281,6 +291,7 @@ async function readConnections<Profile>(
     const connectionID = row.connection_id;
 
     const connection = await readConnection(tx, connectionID, deps.credentials);
+    const catalogues = await readCatalogues(tx, { connectionID });
 
     shown.push({
       connectionID,
@@ -293,6 +304,13 @@ async function readConnections<Profile>(
       fingerprint: row.fingerprint,
       lastDay: row.last_day,
       permissions: await listUses(tx, connectionID),
+      catalogues: catalogues
+        .filter((one) => one.hasResult)
+        .map((one) => ({
+          purpose: one.purpose,
+          isStale: one.isStale,
+          models: one.models.map((item) => item.model),
+        })),
     });
   }
 

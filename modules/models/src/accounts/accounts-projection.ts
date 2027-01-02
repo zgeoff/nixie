@@ -5,6 +5,7 @@ import type { ModelsTables } from '../types.ts';
 
 export const ACCOUNT_KINDS = {
   created: 'models.account-created',
+  catalogue: 'models.catalogue',
   activated: 'models.account-activated',
   refused: 'models.account-refused',
   retired: 'models.account-retired',
@@ -13,6 +14,7 @@ export const ACCOUNT_KINDS = {
   imported: 'models.account-imported',
 } as const;
 
+const catalogue = z.object({ digest: z.string().nullable() });
 const created = z.object({ provider: z.string() });
 
 const activated = z.object({
@@ -78,7 +80,30 @@ export const ACCOUNTS_PROJECTION: Projection<ModelsTables> = {
       return;
     }
 
+    if (kind === ACCOUNT_KINDS.catalogue) {
+      const data = parseStored(kind, catalogue, clear);
+
+      const update =
+        data.digest === null
+          ? { stale: 1 }
+          : { stale: 0, catalogue_event_id: eventID, catalogue_digest: data.digest };
+
+      await db
+        .updateTable('models_grants')
+        .set(update)
+        .where('grant_id', '=', subject.id)
+        .execute();
+
+      return;
+    }
+
     if (kind === ACCOUNT_KINDS.activated) {
+      await db
+        .updateTable('models_grants')
+        .set({ catalogue_event_id: null, catalogue_digest: null, stale: 0 })
+        .where('connection_id', '=', subject.id)
+        .execute();
+
       const data = parseStored(kind, activated, clear);
 
       await db
@@ -128,6 +153,9 @@ export const ACCOUNTS_PROJECTION: Projection<ModelsTables> = {
         .insertInto('models_grants')
         .values({
           grant_id: subject.id,
+          catalogue_event_id: null,
+          catalogue_digest: null,
+          stale: 0,
           connection_id: grant.connectionID,
           purpose: grant.purpose,
           event_id: eventID,

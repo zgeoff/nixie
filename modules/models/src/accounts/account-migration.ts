@@ -28,6 +28,9 @@ export const ACCOUNT_MIGRATION: Migration = {
       .addColumn('event_id', 'text', (column) => column.notNull())
       .addColumn('action_id', 'text')
       .addColumn('imported_event_id', 'text')
+      .addColumn('catalogue_event_id', 'text')
+      .addColumn('catalogue_digest', 'text')
+      .addColumn('stale', 'integer', (column) => column.notNull())
       .addUniqueConstraint('one_permission', ['connection_id', 'purpose'])
       .execute();
 

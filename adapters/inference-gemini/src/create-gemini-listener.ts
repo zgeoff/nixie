@@ -1,11 +1,6 @@
 import type { Clock } from '@heynixie/kernel';
-import {
-  ANSWER_LIMIT_MS,
-  API_REVISION,
-  GEMINI_DEFAULTS,
-  GEMINI_URL,
-  KEY_HEADER,
-} from './constants.ts';
+import { buildInteractionRequest } from './build-interaction-request.ts';
+import { ANSWER_LIMIT_MS, GEMINI_DEFAULTS, GEMINI_URL, KEY_HEADER } from './constants.ts';
 import { failures } from './failures.ts';
 import { buildInteraction } from './question/build-interaction.ts';
 import { isInline } from './question/is-inline.ts';
@@ -84,10 +79,7 @@ async function askWithin(
 
   const ask = async (source: SoundSource) => {
     const reply = await sendRequest(line, {
-      method: 'POST',
-      url: `${line.url}/interactions`,
-      headers: { 'content-type': 'application/json', 'api-revision': API_REVISION },
-      body: JSON.stringify(buildInteraction(question, source)),
+      ...buildInteractionRequest(line.url, buildInteraction(question, source)),
       isBilled: true,
     });
 

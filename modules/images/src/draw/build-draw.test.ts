@@ -270,7 +270,7 @@ test('it gives the money back when a rate limit is followed by a disconnect', as
 
   await waitForQuiet();
 
-  await ctx.you('images.disconnect', { provider: 'main' });
+  await ctx.disconnect('main');
 
   ctx.host.clock.advance(5000);
 
@@ -506,7 +506,7 @@ test('it draws at a price that nobody has set, and tells the rules and the charg
   });
 
   await ctx.you('images.change-settings', {
-    profiles: { main: { provider: 'main', model: 'unlisted' } },
+    profiles: { main: { connectionID: 'main', provider: 'main', model: 'unlisted' } },
   });
 
   const drawn = await ctx.assistant('images.draw', { prompt: 'a cove' });
@@ -610,7 +610,7 @@ test('it is offered only while a provider is connected, and the library stays', 
   const ctx = await startImagesHost({ connect: ['main'] });
 
   await ctx.draw({ prompt: 'a cove' });
-  await ctx.you('images.disconnect', { provider: 'main' });
+  await ctx.disconnect('main');
 
   const refused = await ctx.assistant('images.draw', { prompt: 'one more cove' });
   const listed = await ctx.assistant('images.list', {});
@@ -643,6 +643,12 @@ test('it only charges for references beyond the ones included in the base price'
   };
 
   const ctx = await startImagesHost({ models: [entry] });
+
+  await ctx.you('images.change-settings', {
+    defaultProfile: 'lantern',
+    profiles: { lantern: { connectionID: 'main', provider: 'main', model: 'model-a' } },
+  });
+
   const image = await ctx.draw({ prompt: 'A lantern' });
 
   await ctx.draw({

@@ -1,13 +1,12 @@
 import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
+import { buildInteractionRequest } from '../build-interaction-request.ts';
+import { GEMINI_URL, KEY_HEADER } from '../constants.ts';
 import { parseGeminiReply } from './parse-gemini-reply.ts';
 import type { DrawRequest, ImageProvider, ImageSize } from './types.ts';
 
-const HOST = 'generativelanguage.googleapis.com';
-const PATH = '/v1beta/interactions';
+const api = new URL(GEMINI_URL);
 
-// The revision of the API that the request and the reply here follow.
-const API_REVISION = '2026-05-20';
 const modelEntry = z.object({ name: z.string() });
 
 const catalogue = z.object({
@@ -68,7 +67,7 @@ export function createGeminiImages() {
   return {
     id: 'gemini',
     name: 'Google Gemini',
-    host: HOST,
+    host: api.host,
     models: MODELS,
     listModels: async (context) => {
       const names = new Set<string>();
@@ -79,7 +78,7 @@ export function createGeminiImages() {
       while (!seen.has(page)) {
         seen.add(page);
 
-        const url = new URL(`https://${HOST}/v1beta/models?pageSize=1000`);
+        const url = new URL(`${GEMINI_URL}/models?pageSize=1000`);
 
         if (page !== '') {
           url.searchParams.set('pageToken', page);
@@ -137,16 +136,16 @@ export function createGeminiImages() {
     },
     takes: { source: true, references: true },
     keySites: {
-      origins: [`https://${HOST}`],
-      paths: [PATH, '/v1beta/models'],
+      origins: [api.origin],
+      paths: [`${api.pathname}/interactions`, `${api.pathname}/models`],
       methods: ['POST', 'GET'],
-      placement: { kind: 'header', header: 'x-goog-api-key' },
+      placement: { kind: 'header', header: KEY_HEADER },
     },
     draw: async (request, context) => {
-      const response = await context.network.fetch(`https://${HOST}${PATH}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'api-revision': API_REVISION },
-        body: JSON.stringify(buildInteraction(request)),
+      const { url, ...init } = buildInteractionRequest(GEMINI_URL, buildInteraction(request));
+
+      const response = await context.network.fetch(url, {
+        ...init,
         secret: context.secret,
         signal: context.signal,
       });

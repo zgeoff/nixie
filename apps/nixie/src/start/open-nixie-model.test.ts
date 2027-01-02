@@ -280,7 +280,7 @@ test('it runs the new guest script in a kept sandbox after a restart with anothe
   });
 });
 
-test('it starts with five built-in connections and waits for the user to choose a model', async () => {
+test('it starts with the built-in providers and waits for the user to choose a model', async () => {
   const host = await startModelHost({
     runtime: setupProcessSandboxes(),
     baseURL: 'http://127.0.0.1:9',
@@ -306,6 +306,9 @@ test('it starts with five built-in connections and waits for the user to choose 
       { id: 'anthropic-key', connect: 'paste' },
       { id: 'openai-key', connect: 'paste' },
       { id: 'openrouter', connect: 'paste' },
+      { id: 'gemini', connect: 'paste' },
+      { id: 'venice', connect: 'paste' },
+      { id: 'xai', connect: 'paste' },
     ],
     choice: null,
   });
@@ -462,7 +465,7 @@ test('it goes on with a turn whose key was refused once you replace the key in M
 });
 
 test('it tries each new key once and at once, says that it waits after each refusal, and answers on the first good key', async () => {
-  const badKeys = ['bad-1', 'bad-2'];
+  const badKeys = ['bad-key-1', 'bad-key-2'];
 
   const ctx = await setupTest(
     [],
@@ -480,7 +483,7 @@ test('it tries each new key once and at once, says that it waits after each refu
   );
 
   const fresh = await ctx.startNew();
-  const connectionID = await fresh.connect('shed', badKeys[0] ?? 'bad-1');
+  const connectionID = await fresh.connect('shed', badKeys[0] ?? 'bad-key-1');
 
   await fresh.you.act('models.choose', {
     conversation: { connectionID, provider: 'shed', model: 'claude-sonnet-5-5', effort: 'low' },

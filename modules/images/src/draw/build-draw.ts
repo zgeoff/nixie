@@ -1,6 +1,6 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { DRAW_TIMES } from '../constants.ts';
 import { drawnImage } from '../operations/constants.ts';
@@ -11,8 +11,8 @@ import type { DrawInput, DrawRefusal } from './constants.ts';
 import { describeDrawRefusal } from './describe-draw-refusal.ts';
 import { drawIntent } from './draw-intent.ts';
 import type { DrawIntent } from './draw-intent.ts';
-import { makeReadHasConnection } from './make-read-has-connection.ts';
 import { readDrawPlan } from './read-draw-plan.ts';
+import { readProfiles } from './read-profiles.ts';
 import type { ProfileDeps } from './read-profiles.ts';
 import { runDrawAttempt } from './run-draw-attempt.ts';
 import type { SentDraw } from './run-draw-attempt.ts';
@@ -35,6 +35,12 @@ export function buildDraw(
   DrawIntent,
   SentDraw
 > {
+  const readOffered = async (tx: ReadTx<ImagesScope>) => {
+    const rows = await readProfiles(tx, profiles);
+
+    return rows.some((row) => row.isConnected);
+  };
+
   return {
     description:
       'Draws or edits a picture, saves it and returns its imageID and fileID. A direct call shows you the picture automatically. In a script, use await nixie.scripts.show({ file: result.fileID }). To show it to {{ owner.name }}, send the file with files_send. To edit a saved picture, pass its imageID as fromImageID. Use images_import first for a photo or a picture from code. Editing a photo sends it to the provider. If the provider refuses, choose whether to retry with another listed profile.',
@@ -44,7 +50,7 @@ export function buildDraw(
     refusal: drawRefusal,
     describeRefusal: describeDrawRefusal,
     effects: [DRAW, SEND_PHOTO],
-    isOffered: makeReadHasConnection(parts.options.providers),
+    isOffered: readOffered,
     check: async (input, tx) => {
       if (
         input.size !== undefined &&
@@ -81,6 +87,7 @@ export function buildDraw(
 
       return {
         ...base,
+        uses: plan.account.uses,
         destinations: [{ kind: 'host', id: plan.provider.host }],
         effects: plan.hasPhoto ? [DRAW, SEND_PHOTO] : [DRAW],
         price: plan.dollars,
@@ -115,6 +122,7 @@ export function buildDraw(
             : `Change a picture with ${plan.provider.name}`,
         fields: [
           { label: 'Provider', value: plan.provider.name },
+          { label: 'Account', value: plan.account.label },
           { label: 'Prompt', value: input.prompt },
           {
             label: 'Size',
@@ -129,7 +137,14 @@ export function buildDraw(
         approveLabel: 'Draw',
 
         // An answer to a card drawn before the profile changed is out of date.
-        basis: JSON.stringify([plan.provider.id, plan.model, plan.dollars, plan.format]),
+        basis: JSON.stringify([
+          plan.account.grantID,
+          plan.account.revision,
+          plan.provider.id,
+          plan.model,
+          plan.dollars,
+          plan.format,
+        ]),
       };
     },
     apply: async (tx, input) => {
@@ -139,7 +154,17 @@ export function buildDraw(
         return refuse(plan.refusal);
       }
 
-      await parts.options.paid.charge(tx.wired, { key: tx.action.id, dollars: plan.dollars });
+      await parts.options.paid.charge(tx.wired, {
+        key: tx.action.id,
+        dollars: plan.dollars,
+        inference: {
+          connectionID: plan.account.connectionID,
+          provider: plan.provider.id,
+          model: plan.model,
+          purpose: 'pictures',
+          priceBasis: plan.priceBasis,
+        },
+      });
 
       return tx.send({
         chargeKey: tx.action.id,
@@ -149,7 +174,7 @@ export function buildDraw(
         profile: plan.profile,
         provider: plan.provider.id,
         model: plan.model,
-        keyRef: plan.keyRef,
+        keyRef: plan.account.grantID,
         source:
           plan.source === null
             ? null

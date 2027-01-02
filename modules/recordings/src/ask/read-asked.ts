@@ -1,21 +1,22 @@
 import type { Files } from '@heynixie/files';
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { MOST_RECORDING_SECONDS } from '../constants.ts';
-import { readConnection } from '../listener/read-connection.ts';
 import { findRangeRefusal } from '../range/find-range-refusal.ts';
 import { parseClockTime } from '../range/parse-clock-time.ts';
-import type { RecordingsScope, RecordingsSettings } from '../types.ts';
+import type { Listener, Listening, RecordingsScope, RecordingsSettings } from '../types.ts';
 import type { AskInput } from './ask-input.ts';
 import type { AskRefusal } from './ask-refusal.ts';
 
 export interface AskDeps {
+  readonly listener: Listener;
   readonly files: Files;
   readonly settings: RecordingsSettings;
 }
 
 export interface AskableQuestion {
   readonly kind: 'askable';
-  readonly keyRef: string;
+  readonly listening: Listening;
+  readonly priceBasis: string;
   readonly model: string;
 
   // null for an end that the question left out.
@@ -34,7 +35,8 @@ export async function readAsked(
   deps: AskDeps,
   input: AskInput,
 ): Promise<AskableQuestion | AskRefusal> {
-  const connection = await readConnection(tx);
+  const kept = await deps.settings.read(tx);
+  const connection = await deps.listener.resolve(tx.wired, kept.values);
 
   if (connection === null) {
     return { kind: 'not-connected' };
@@ -67,14 +69,17 @@ export async function readAsked(
     return refusal;
   }
 
-  const kept = await deps.settings.read(tx);
-
   return {
     kind: 'askable',
-    keyRef: connection.keyRef,
+    listening: connection,
+    priceBasis: JSON.stringify({
+      seconds,
+      dollarsPerSecond: kept.values.dollarsPerSecond,
+      dollarsPerQuestion: kept.values.dollarsPerQuestion,
+    }),
     model: kept.values.model,
     fromMs: part.fromSeconds === null ? null : part.fromSeconds * 1000,
     toMs: part.toSeconds === null ? null : part.toSeconds * 1000,
-    dollars: kept.values.dollarsPerQuestion + seconds * kept.values.dollarsPerSecond,
+    dollars: deps.listener.quote(seconds, kept.values),
   };
 }

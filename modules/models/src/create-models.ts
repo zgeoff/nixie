@@ -7,8 +7,10 @@ import { ACCOUNTS_PROJECTION } from './accounts/accounts-projection.ts';
 import { TEXT_USES, buildProducts } from './accounts/build-products.ts';
 import { createAccounts } from './accounts/create-accounts.ts';
 import { importAccounts } from './accounts/import-accounts.ts';
+import { quoteDrawing } from './accounts/quote-drawing.ts';
 import { readGrantSites } from './accounts/read-grant-sites.ts';
 import type { Product, Purpose } from './accounts/types.ts';
+import { buildCatalogueWorker } from './catalogue/build-catalogue-worker.ts';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
 import { findAdded } from './choices/find-added.ts';
@@ -61,6 +63,11 @@ import type {
   Provider,
   ReadAgentModelAccess,
 } from './types.ts';
+
+interface ListeningPrices {
+  readonly dollarsPerSecond: number;
+  readonly dollarsPerQuestion: number;
+}
 
 export interface ModelsOptions<Profile> {
   // Where models may run, in the order the page shows them.
@@ -204,6 +211,11 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     ],
     workers: [
       watchPlans,
+      ...(products.some((product) =>
+        product.purposes.some((purpose) => purpose.catalogue !== undefined),
+      )
+        ? [kit.worker(buildCatalogueWorker(deps))]
+        : []),
       ...(signInRunner.hasCodes ? [runSignIns] : []),
       ...(copies === null ? [] : [buildCopiesWorker(kit, copies)]),
     ],
@@ -287,6 +299,9 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
 
   return {
     ...importAccounts(kit, deps),
+    quoteListening: (seconds: number, prices: ListeningPrices) =>
+      prices.dollarsPerQuestion + seconds * prices.dollarsPerSecond,
+    quoteDrawing,
     forPurpose: accounts.forPurpose,
     withInspection: (inspection: ModelInspection) => {
       const reply = buildInspectReply(inspection, copyPorts);

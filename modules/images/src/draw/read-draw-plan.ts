@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { parseImageSize } from '../pictures/parse-image-size.ts';
 import { pickEditSize } from '../pictures/pick-edit-size.ts';
 import { readKeptImage } from '../state/read-kept-image.ts';
-import type { ImageProvider, ImageRow, ImageSize, ImagesScope } from '../types.ts';
+import type { Drawing, ImageProvider, ImageRow, ImageSize, ImagesScope } from '../types.ts';
 import { alternatives } from './constants.ts';
 import type { DrawInput, DrawRefusal } from './constants.ts';
 import type { DrawIntent } from './draw-intent.ts';
@@ -16,7 +16,8 @@ export type DrawPlan =
       readonly profile: string;
       readonly provider: ImageProvider;
       readonly model: string;
-      readonly keyRef: string;
+      readonly account: Drawing;
+      readonly priceBasis: string;
 
       // the size the provider draws at
       readonly format?: DrawIntent['format'];
@@ -70,15 +71,11 @@ export async function readDrawPlan(
     return { kind: 'refused', refusal: { kind: 'no-profile', profile, profiles } };
   }
 
-  const provider = deps.providers.find((candidate) => candidate.id === facts.provider);
+  const provider = deps.drawing.providers.find((candidate) => candidate.id === facts.provider);
 
-  const key = await tx.db
-    .selectFrom('images_keys')
-    .select('ref')
-    .where('provider', '=', facts.provider)
-    .executeTakeFirst();
+  const account = await deps.drawing.resolve(tx.wired, facts);
 
-  if (provider === undefined || key === undefined) {
+  if (provider === undefined || account === null || account.provider !== provider.id) {
     return { kind: 'refused', refusal: { kind: 'not-connected', profile, profiles } };
   }
 
@@ -189,20 +186,23 @@ export async function readDrawPlan(
       ? selected.dollars[priceSize]
       : (selected.resolutions?.[resolution] ?? null);
 
+  const quote = {
+    dollars: price,
+    references: references.length,
+    included: selected.includedReferences ?? 0,
+    extra: selected.extraReference ?? 0,
+  };
+
   return {
     kind: 'ready',
     format,
     profile,
     provider,
     model: facts.model,
-    keyRef: key.ref,
+    account,
+    priceBasis: JSON.stringify(quote),
     size,
-    dollars:
-      price === null
-        ? null
-        : price +
-          Math.max(0, references.length - (selected.includedReferences ?? 0)) *
-            (selected.extraReference ?? 0),
+    dollars: deps.drawing.quote(quote),
     source,
     references,
     hasPhoto: rows.some((row) => row.has_photo === 1),

@@ -21,3 +21,25 @@ test('it says what to paste when a provider that takes a key gets none', async (
     refusal: { kind: 'needs-key', asks: 'Paste a key from the test.' },
   });
 });
+
+test.each([
+  { problem: 'a short key', provider: 'orchard', key: 'short', kind: 'invalid' },
+  { problem: 'a numeric key', provider: 'orchard', key: '0123456789', kind: 'invalid' },
+  {
+    problem: 'a key with two lines',
+    provider: 'orchard',
+    key: 'one-key\ntwo-key',
+    kind: 'invalid',
+  },
+  { problem: 'an unknown provider', provider: 'easel', key: 'easel-key-1', kind: 'refused' },
+])('it refuses $problem', async (row) => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.owner.attempt('models.connect', {
+    provider: row.provider,
+    key: row.key,
+    label: 'Plantings',
+  });
+
+  expect(refused.kind).toBe(row.kind);
+});

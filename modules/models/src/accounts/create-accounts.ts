@@ -1,5 +1,6 @@
 import type { ActionID, FeatureKit, ReadTx, WriteTx } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
+import { readCatalogues } from '../catalogue/read-catalogues.ts';
 import { readConnection } from '../providers/read-connection.ts';
 import type { ModelsScope } from '../types.ts';
 import { ACCOUNT_KINDS } from './accounts-projection.ts';
@@ -97,8 +98,43 @@ export function createAccounts(
     allow,
     revoke,
     forPurpose: (purpose: string) => ({
+      list: kit.readPort((tx) => readCatalogues(tx, { purpose })),
       resolve: kit.readPort((tx, selection: Selection) =>
         resolveAccount(tx, deps, { ...selection, purpose }),
+      ),
+      resolveQueued: kit.readPort(
+        async (tx, permission: string, model: string): Promise<Resolution> => {
+          // A queued job from before the upgrade names the exact reference of the imported grant.
+          const grant = await tx.db
+            .selectFrom('models_grants as g')
+            .innerJoin('models_connections as c', 'c.connection_id', 'g.connection_id')
+            .select(['g.connection_id', 'g.grant_id'])
+            .where('g.purpose', '=', purpose)
+            .where((builder) =>
+              builder.or([
+                builder('g.grant_id', '=', permission),
+                builder.and([
+                  builder('g.imported_event_id', 'is not', null),
+                  builder('c.ref', '=', permission),
+                ]),
+              ]),
+            )
+            .executeTakeFirst();
+
+          if (grant === undefined) {
+            return {
+              kind: 'disallowed',
+              message: 'Permission to use the account ended. Start another request.',
+            };
+          }
+
+          return resolveAccount(tx, deps, {
+            connectionID: grant.connection_id,
+            grantID: grant.grant_id,
+            model,
+            purpose,
+          });
+        },
       ),
       describe: kit.readPort((tx, connectionID: string) => describe(tx, { connectionID, purpose })),
       allow: kit.port((tx, connectionID: string, actionID: ActionID, operation: string) =>
@@ -163,6 +199,11 @@ export async function resolveAccount(
   return {
     kind: 'ready',
     provider: row.provider,
+    label: await readLabel(tx, row),
+    uses: [
+      { type: 'models.connection', id: connectionID },
+      { type: 'models.permission', id: grant.grant_id },
+    ],
     revision: row.revision,
     connectedSeq: row.connected_seq ?? 0,
     origin: use.origin,

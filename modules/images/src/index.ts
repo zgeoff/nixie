@@ -1,2 +1,3 @@
 export { createImages } from './create-images.ts';
-export type { ImagesOptions } from './types.ts';
+export { imageModel } from './draw/constants.ts';
+export type { Drawing, DrawingService, ImagesOptions } from './types.ts';

@@ -57,7 +57,60 @@ export function assembleNixie(
               ),
           };
         }),
-    upgrade: built.modelChoice.importText,
+    upgrade: async (wired) => {
+      await built.modelChoice.importText(wired);
+
+      const pictures = await built.imaging.readLegacy(wired);
+
+      const bindings = new Map<string, { provider: string; connectionID: string | null }>();
+
+      for (const key of pictures) {
+        const provider = key.provider === 'openai' ? 'openai-key' : key.provider;
+
+        const imported = await built.modelChoice.importKey(
+          wired,
+          {
+            ref: key.ref,
+            eventID: key.eventID,
+            subjectID: key.subjectID,
+            slot: `pictures/${key.provider}`,
+            provider,
+            purpose: 'pictures',
+            from: 'images/provider-key/',
+            actionID: null,
+          },
+          built.secretsService.transfer,
+        );
+
+        if (imported.kind === 'converted') {
+          bindings.set(key.provider, { provider, connectionID: imported.connectionID });
+        }
+      }
+
+      if (bindings.size > 0) {
+        await built.imaging.bindLegacy(wired, bindings);
+      }
+
+      const old = await built.recordings.readLegacy(wired);
+
+      if (old !== null) {
+        const result = await built.modelChoice.importKey(
+          wired,
+          {
+            ...old,
+            slot: 'recordings',
+            from: 'recordings/listener-key/',
+            provider: 'gemini',
+            purpose: 'recordings',
+          },
+          built.secretsService.transfer,
+        );
+
+        if (result.kind === 'converted' && result.connectionID !== null) {
+          await built.recordings.bindLegacy(wired, result.connectionID);
+        }
+      }
+    },
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     authority: {

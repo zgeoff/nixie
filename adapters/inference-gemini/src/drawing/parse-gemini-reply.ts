@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseJSON } from './parse-json.ts';
+import { parseJSONText } from '../reply/parse-json-text.ts';
 import { parseRetryAfterMs } from './parse-retry-after-ms.ts';
 import type { DrawReply } from './types.ts';
 
@@ -14,7 +14,7 @@ export function parseGeminiReply(
   text: string,
   model?: string,
 ): DrawReply {
-  const body = parseJSON(text);
+  const body = parseJSONText(text);
 
   if (response.status === 200) {
     const reply = parseInteraction(body);

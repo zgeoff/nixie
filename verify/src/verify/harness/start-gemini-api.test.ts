@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
+import { startStandInGemini } from '@heynixie/inference-gemini/test-utils';
 import { startGeminiAPI } from './start-gemini-api.ts';
 import { startImageAPI } from './start-image-api.ts';
 

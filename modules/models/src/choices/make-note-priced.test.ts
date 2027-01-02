@@ -50,7 +50,7 @@ async function setupTest() {
 
   const connected = await ctx.owner.act('models.connect', {
     provider: 'orchard',
-    key: 'key-1',
+    key: 'garden-key-1',
     label: 'Cherry',
   });
 

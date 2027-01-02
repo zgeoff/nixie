@@ -319,10 +319,9 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'vault.lock': { entryID: 'entry-1' },
     'images.draw': { prompt: 'A heron in a pond' },
     'images.forget': { imageID: 'image-1' },
-    'images.disconnect': { provider: 'orchard' },
     'mcp.disconnect': { server: 'orchard' },
     'models.choose': { conversation: { provider: 'orchard', model: 'pine-1' } },
-    'models.disconnect': { provider: 'orchard' },
+    'models.disconnect': { connectionID: 'account-1' },
     'models.keep-copies': { forHours: 2 },
     'models.set-model': {
       provider: 'orchard',
@@ -332,7 +331,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'moments.remove-reflection': { momentID: 'moment-1', version: 1, reflectionID: 'reflection-1' },
     'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
     'notifications.send': { text: 'The beans have water now.' },
-    'recordings.disconnect': {},
+    'models.revoke': { connectionID: 'account-1', purpose: 'recordings' },
     'web.disconnect': {},
   };
 

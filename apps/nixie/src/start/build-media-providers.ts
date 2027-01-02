@@ -1,0 +1,73 @@
+import { createOpenAIImages } from '@heynixie/image-openai';
+import { createVeniceImages } from '@heynixie/image-venice';
+import { imageModel } from '@heynixie/images';
+import { createGeminiImages, createGeminiListener } from '@heynixie/inference-gemini';
+import type { Clock } from '@heynixie/kernel';
+import type { Product, Purpose } from '@heynixie/models';
+import { createGrokVoice } from '@heynixie/speech-xai';
+
+export type MediaProviders = ReturnType<typeof buildMediaProviders>;
+
+export function buildMediaProviders(clock: Clock) {
+  const drawings = [
+    { ...createOpenAIImages(), id: 'openai-key' },
+    createGeminiImages(),
+    createVeniceImages(),
+  ];
+
+  const listeners = [{ id: 'gemini', ...createGeminiListener({ clock }) }] as const;
+  const speakers = [{ id: 'xai', ...createGrokVoice({ clock }) }] as const;
+
+  const products: Product[] = [
+    ...drawings.map((adapter) =>
+      buildProduct(adapter.id, adapter.name, {
+        id: 'pictures',
+        origin: `https://${adapter.host}`,
+        sites: adapter.keySites,
+        models: adapter.models.map((model) => model.model),
+        catalogue: {
+          list: adapter.listModels,
+          validate: (rows) => {
+            const result = imageModel.array().min(1).max(500).safeParse(rows);
+
+            return result.success ? JSON.stringify(result.data) : null;
+          },
+        },
+        disclosure:
+          'Send prompts, source pictures and references to draw or edit pictures. Check available models daily.',
+      }),
+    ),
+    ...listeners.map((adapter) =>
+      buildProduct(adapter.id, adapter.name, {
+        id: 'recordings',
+        origin: adapter.origin,
+        sites: adapter.keySites,
+        models: [adapter.defaults.model],
+        disclosure:
+          'Send the entire audio file and question, including when asking about part of it. Upload large recordings temporarily and delete them afterwards.',
+      }),
+    ),
+    ...speakers.map((adapter) =>
+      buildProduct(adapter.id, adapter.company, {
+        id: 'live-speech',
+        origin: adapter.origin,
+        sites: adapter.keySites,
+        models: [adapter.defaults.model],
+        allowOperation: 'calls.allow',
+        disclosure:
+          'Send live microphone audio, conversation context and tool results to speak on a call.',
+      }),
+    ),
+  ];
+
+  return { drawings, listeners, speakers, products };
+}
+
+function buildProduct(id: string, name: string, purpose: Purpose): Product {
+  return {
+    id,
+    name,
+    connect: { kind: 'paste', sites: purpose.sites, asks: `Paste an API key from ${name}.` },
+    purposes: [purpose],
+  };
+}

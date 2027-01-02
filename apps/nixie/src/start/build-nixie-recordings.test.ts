@@ -6,8 +6,8 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { buildWAVBytes, createShed } from '@heynixie/files/test-utils';
+import { startStandInGemini } from '@heynixie/inference-gemini/test-utils';
 import { checkNetworkPass } from '@heynixie/kernel';
-import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -101,7 +101,23 @@ async function setupTest() {
     gemini,
     scripted,
     you,
-    connect: () => you.act('recordings.connect', { key: 'pear-pear-pear-pear' }),
+    connect: async (key = 'pear-pear-pear-pear') => {
+      const connected = await you.act('models.connect', { provider: 'gemini', label: 'Fern', key });
+
+      invariant(connected.kind === 'done', connected.kind);
+
+      const connectionID = connected.value.connectionID;
+
+      const allowed = await you.act('models.allow', { connectionID, purpose: 'recordings' });
+
+      invariant(allowed.kind === 'done', allowed.kind);
+
+      const chosen = await you.act('recordings.change', { connectionID });
+
+      invariant(chosen.kind === 'done');
+
+      return connectionID;
+    },
 
     // Sends the recording to the conversation, and gives its ID.
     sendRecording: async (text: string) => {
@@ -125,6 +141,42 @@ async function setupTest() {
     },
   };
 }
+
+test('it shares a Gemini key without sharing permission to upload recordings', async () => {
+  const ctx = await setupTest();
+
+  const account = await ctx.you.act('models.connect', {
+    provider: 'gemini',
+    label: 'Studio',
+    key: 'pear-pear-pear-pear',
+  });
+
+  invariant(account.kind === 'done', account.kind);
+
+  const connectionID = account.value.connectionID;
+
+  await ctx.you.act('models.allow', { connectionID, purpose: 'pictures' });
+  await ctx.you.act('recordings.change', { connectionID });
+
+  const before = await ctx.you.act('recordings.read', {});
+
+  await ctx.you.act('models.allow', { connectionID, purpose: 'recordings' });
+
+  const during = await ctx.you.act('recordings.read', {});
+
+  await ctx.you.act('models.revoke', { connectionID, purpose: 'recordings' });
+
+  const after = await ctx.you.act('recordings.read', {});
+  const listed = await ctx.you.act('models.read', {});
+
+  invariant(listed.kind === 'done');
+
+  expect(
+    [before, during, after].map((item) => item.kind === 'done' && item.value.isConnected),
+  ).toStrictEqual([false, true, false]);
+
+  expect(listed.value.connections.map((item) => item.permissions)).toStrictEqual([['pictures']]);
+});
 
 test('it lets the assistant answer from a part of a recording that you sent', async () => {
   const ctx = await setupTest();
@@ -221,7 +273,14 @@ test('it keeps the charge of a question that Gemini has when you disconnect', as
     expect(ctx.gemini.requests).toHaveLength(1);
   });
 
-  await ctx.you.act('recordings.disconnect', {});
+  const selection = await ctx.you.act('recordings.read', {});
+
+  invariant(selection.kind === 'done' && selection.value.connectionID !== null);
+
+  await ctx.you.act('models.revoke', {
+    connectionID: selection.value.connectionID,
+    purpose: 'recordings',
+  });
 
   const asked = await asking;
   const used = await ctx.readRecordingsUsed();
@@ -235,7 +294,7 @@ test('it keeps the charge of a question that Gemini has when you disconnect', as
 test('it tells the assistant at once what Gemini said of a wrong key, and gives the money back', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('recordings.connect', { key: 'pear-pear-wrong' });
+  await ctx.connect('pear-pear-wrong');
 
   const sent = await ctx.sendRecording('Keep this.');
   const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);

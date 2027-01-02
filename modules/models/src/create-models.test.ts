@@ -187,7 +187,7 @@ test('it uses the conversation model once you select its permitted account', asy
   const choice = { provider: 'orchard', model: 'pear-1', effort: 'high' };
 
   const ctx = await setupTest({ first: { choice } });
-  const connected = await ctx.connect('orchard', 'key-1');
+  const connected = await ctx.connect('orchard', 'garden-key-1');
 
   invariant('actionID' in connected, 'the provider did not connect');
 
@@ -224,7 +224,7 @@ test('it runs the first model at its usual effort when it no longer offers the c
     first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'max' } },
   });
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.restart({
     first: {
@@ -355,7 +355,7 @@ test('it keeps your choice across a restart when the first model no longer offer
 
 test('it covers the place of a provider by the action that allowed the use', async () => {
   const ctx = await setupTest();
-  const connected = await ctx.connect('orchard', 'key-1');
+  const connected = await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.act('models.choose', {
     conversation: { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pear-1' },
@@ -489,7 +489,7 @@ test('it turns tool loading off for a model pinned to one upstream', async () =>
     ],
   });
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.act('models.choose', {
     conversation: {
@@ -519,7 +519,7 @@ test('it turns tool loading off for a model pinned to one upstream', async () =>
 test('it runs a provider that no longer needs a key after its old key was refused', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'sample');
+  await ctx.connect('orchard', 'sample-token');
   await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
   await ctx.endRequest('orchard');
 
@@ -549,7 +549,7 @@ test('it records no key refusal for a provider that takes no key', async () => {
 test('it makes a refused key wait for an hour, or until the provider is connected again', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.act('models.choose', {
     conversation: { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pear-1' },
@@ -567,7 +567,7 @@ test('it makes a refused key wait for an hour, or until the provider is connecte
 
   const again = await ctx.readModel({ role: 'conversation' });
 
-  await ctx.rotate('orchard', 'key-2');
+  await ctx.rotate('orchard', 'garden-key-2');
 
   const connected = await ctx.readModel({ role: 'conversation' });
 
@@ -584,14 +584,14 @@ test('it makes a refused key wait for an hour, or until the provider is connecte
       text: 'The provider refused this key. Check the account.',
     },
     kinds: ['ready', 'waiting', 'ready'],
-    sent: ['Bearer key-2'],
+    sent: ['Bearer garden-key-2'],
   });
 });
 
 test('it marks nothing for a request that began before the key was replaced, or that failed for another reason', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.act('models.choose', {
     conversation: { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pear-1' },
@@ -599,7 +599,7 @@ test('it marks nothing for a request that began before the key was replaced, or 
 
   const startedSeq = await ctx.readHeadSeq();
 
-  await ctx.rotate('orchard', 'key-2');
+  await ctx.rotate('orchard', 'garden-key-2');
   await ctx.endRequest('orchard', { startedSeq });
   await ctx.endRequest('orchard', { error: 'model_not_found' });
 
@@ -634,8 +634,8 @@ test('it reports a refused key until a request with it works, past the hourly re
 test('it tells two providers with the same model name apart in a refusal', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'key-1');
-  await ctx.connect('meadow', 'key-2');
+  await ctx.connect('orchard', 'garden-key-1');
+  await ctx.connect('meadow', 'garden-key-2');
 
   await ctx.act('models.choose', {
     conversation: { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pear-1' },
@@ -660,7 +660,7 @@ test('it tells two providers with the same model name apart in a refusal', async
 test('it sends a replaced key with the next request, also from a step that read its model before', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.act('models.choose', {
     conversation: { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pear-1' },
@@ -669,19 +669,19 @@ test('it sends a replaced key with the next request, also from a step that read 
   const model = await ctx.readModel({ role: 'conversation' });
 
   await ctx.send(model);
-  await ctx.rotate('orchard', 'key-2');
+  await ctx.rotate('orchard', 'garden-key-2');
   await ctx.send(model);
 
   expect(ctx.sent.map((request) => request.authorization)).toStrictEqual([
-    'Bearer key-1',
-    'Bearer key-2',
+    'Bearer garden-key-1',
+    'Bearer garden-key-2',
   ]);
 });
 
 test('it tells where in the log the provider was last connected', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.act('models.choose', {
     conversation: { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pear-1' },
@@ -690,7 +690,7 @@ test('it tells where in the log the provider was last connected', async () => {
   const first = await ctx.readModel({ role: 'conversation' });
   const betweenSeq = await ctx.readHeadSeq();
 
-  await ctx.rotate('orchard', 'key-2');
+  await ctx.rotate('orchard', 'garden-key-2');
 
   const second = await ctx.readModel({ role: 'conversation' });
 
@@ -707,7 +707,7 @@ test('it tells where in the log the provider was last connected', async () => {
 test('it waits once a provider is disconnected, and keeps the choice', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.act('models.choose', {
     conversation: { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pear-1' },
@@ -740,11 +740,11 @@ test('#readStoredFingerprint reads a new fingerprint once the key is replaced', 
     return /"fingerprint":"(?<print>[0-9a-f]{8})"/u.exec(JSON.stringify(read))?.groups?.['print'];
   };
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   const first = await readFingerprint();
 
-  await ctx.rotate('orchard', 'key-2');
+  await ctx.rotate('orchard', 'garden-key-2');
 
   const second = await readFingerprint();
 
@@ -757,7 +757,7 @@ test('it shows no last day for a key that you connected without one', async () =
     first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } },
   });
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.act('models.choose', {
     conversation: {
@@ -815,7 +815,7 @@ test('it keeps a provider that you disconnected apart from the first choice acro
 
   const ctx = await setupTest({ first });
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
   await ctx.act('models.disconnect', { connectionID: ctx.account('orchard') });
   await ctx.restart({ first });
 
@@ -850,7 +850,7 @@ test('it finds no price for a model whose provider sets none, and the price of t
 test("it holds a request to the smaller of the window you set and the model's own, using the same context limit for named agent models", async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
   await ctx.act('models.allow', { connectionID: ctx.account('orchard'), purpose: 'activity' });
 
   const choice = { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pear-1' };
@@ -880,7 +880,7 @@ test("it holds a request to the smaller of the window you set and the model's ow
 test('it keeps the concrete model for a turn after you remove its named agent choice', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   const choice = { provider: 'orchard', model: 'pear-1', effort: 'high' };
   const agentModel = 'steady';
@@ -923,7 +923,7 @@ test('it keeps the concrete model for a turn after you remove its named agent ch
 test('it reads a changed window for a turn that has begun, and gives the whole one back', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect('orchard', 'key-1');
+  await ctx.connect('orchard', 'garden-key-1');
 
   await ctx.act('models.choose', {
     conversation: { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pear-1' },
@@ -993,7 +993,7 @@ test('it approves the private range that a distribution provider uses for model 
     first: { choice: { provider: provider.id, model: 'pear-1', effort: 'medium' } },
   });
 
-  const connected = await ctx.connect(provider.id, 'key-1');
+  const connected = await ctx.connect(provider.id, 'garden-key-1');
 
   await ctx.restart({
     providers: [provider],
@@ -1031,8 +1031,8 @@ test('it says how each plan that you connected stands, and of one whose key a re
   const ctx = await setupTest(plans);
   const none = await ctx.check();
 
-  await ctx.connect('orchard', 'key-1');
-  await ctx.connect('meadow', 'key-2');
+  await ctx.connect('orchard', 'garden-key-1');
+  await ctx.connect('meadow', 'garden-key-2');
 
   await waitForQuiet();
 

@@ -1,4 +1,4 @@
-import type { AttemptContext, ReadTx } from '@heynixie/kernel';
+import type { AttemptContext } from '@heynixie/kernel';
 import { SendRefusedError } from '@heynixie/kernel';
 import { z } from 'zod';
 import { convertToPNG } from '../pictures/convert-to-png.ts';
@@ -27,17 +27,6 @@ export async function runDrawAttempt(
   intent: DrawIntent,
   context: AttemptContext<ImagesScope>,
 ): Promise<SentDraw> {
-  const provider = parts.options.providers.find((candidate) => candidate.id === intent.provider);
-
-  const keyRef = await context.read((tx) => readKeyRef(tx, intent.provider));
-
-  // A provider that is connected again has another key, and this draw was for the one before.
-  if (provider === undefined || keyRef !== intent.keyRef) {
-    throw new SendRefusedError('the provider was disconnected before the draw left', {
-      changed: 'nothing',
-    });
-  }
-
   const source =
     intent.source === null ? null : await readPicture(parts, intent.source.fileID, context);
 
@@ -62,12 +51,19 @@ export async function runDrawAttempt(
   };
 
   const reply = await runDrawTries(
-    () =>
-      provider.draw(request, {
-        network: context.network,
-        secret: parts.keys.seal(intent.keyRef),
-        signal: context.signal,
-      }),
+    async () => {
+      const account = await context.read((tx) =>
+        parts.options.drawing.resolveQueued(tx.wired, intent.provider, intent.keyRef, intent.model),
+      );
+
+      if (account === null) {
+        throw new SendRefusedError('the provider was disconnected before the draw left', {
+          changed: 'nothing',
+        });
+      }
+
+      return account.draw(request, { network: context.network, signal: context.signal });
+    },
     parts.options.clock,
     context.signal,
   );
@@ -81,19 +77,6 @@ export async function runDrawAttempt(
   return reply.reportedDollars === undefined
     ? staged
     : { ...staged, reportedDollars: reply.reportedDollars };
-}
-
-async function readKeyRef(
-  tx: Pick<ReadTx<ImagesScope>, 'db'>,
-  provider: string,
-): Promise<string | null> {
-  const row = await tx.db
-    .selectFrom('images_keys')
-    .select('ref')
-    .where('provider', '=', provider)
-    .executeTakeFirst();
-
-  return row?.ref ?? null;
 }
 
 async function readPicture(

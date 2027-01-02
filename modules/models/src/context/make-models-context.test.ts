@@ -58,7 +58,7 @@ test('it tells the model that the key it runs on ends soon, once the warning tim
 
   const connected = await ctx.owner.act('models.connect', {
     provider: 'orchard',
-    key: 'key-1',
+    key: 'garden-key-1',
     label: 'Pear trees',
     lastDay: '2027-03-04',
   });
@@ -85,7 +85,7 @@ test('it tells the model nothing of a key that is more than the warning time fro
 
   const connected = await ctx.owner.act('models.connect', {
     provider: 'orchard',
-    key: 'key-1',
+    key: 'garden-key-1',
     label: 'Pear trees',
     lastDay: '2027-03-05',
   });
@@ -98,7 +98,7 @@ test('it tells the model nothing of a key that is more than the warning time fro
 
   await ctx.owner.act('models.connect', {
     provider: 'meadow',
-    key: 'key-2',
+    key: 'garden-key-2',
     label: 'Wildflowers',
     lastDay: '2027-03-02',
   });

@@ -54,7 +54,7 @@ export function buildChangeSettings(
             : buildPricedProfiles(input.profiles, current.values.profiles),
       };
 
-      const known = new Set(deps.providers.map((provider) => provider.id));
+      const known = new Set(deps.drawing.providers.map((provider) => provider.id));
 
       const stray = Object.values(next.profiles).find((profile) => !known.has(profile.provider));
 
@@ -86,7 +86,11 @@ function buildPricedProfiles(
   return Object.fromEntries(
     Object.entries(profiles).map(([name, profile]) => {
       const before = saved[name];
-      const isSameModel = before?.provider === profile.provider && before.model === profile.model;
+
+      const isSameModel =
+        before?.provider === profile.provider &&
+        before.model === profile.model &&
+        before.connectionID === profile.connectionID;
 
       return [
         name,

@@ -11,7 +11,6 @@
     "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/logger": "workspace:*",
-    "@heynixie/secrets": "workspace:*",
     "@heynixie/settings": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
@@ -20,6 +19,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/secrets": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }

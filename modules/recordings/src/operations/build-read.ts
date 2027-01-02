@@ -1,12 +1,12 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { readConnection } from '../listener/read-connection.ts';
 import type { Listener, RecordingsScope, RecordingsSettings } from '../types.ts';
 
 const readInput = z.strictObject({});
 
 const readOutput = z.object({
+  connectionID: z.string().nullable(),
   isConnected: z.boolean().describe('Whether nixie has a key to listen with.'),
   listener: z.string(),
   origin: z.string().describe('Where a recording goes when a question is asked about it.'),
@@ -32,13 +32,13 @@ export function buildRead(
     }),
     describe: () => ({ sentence: 'Read how nixie listens to recordings', fields: [] }),
     apply: async (tx) => {
-      const connection = await readConnection(tx);
       const kept = await settings.read(tx);
+      const connection = await listener.resolve(tx.wired, kept.values);
 
       return done({
         isConnected: connection !== null,
-        listener: listener.name,
-        origin: listener.origin,
+        listener: connection?.label ?? listener.name,
+        origin: connection?.origin ?? listener.origin,
         ...kept.values,
       });
     },

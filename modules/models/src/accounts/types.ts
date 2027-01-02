@@ -9,6 +9,8 @@ export interface Purpose {
   readonly sites: Sites;
   readonly within?: string;
   readonly allowOperation?: string;
+  readonly models?: readonly string[];
+  readonly catalogue?: Catalogue;
 }
 
 export interface Product {
@@ -39,7 +41,17 @@ export interface AccountRow {
   refused_at_ms: number | null;
 }
 
+export interface Catalogue {
+  readonly list: (
+    context: CatalogueContext,
+  ) => Promise<readonly unknown[] | { readonly status: number }>;
+  readonly validate: (rows: readonly unknown[]) => string | null;
+}
+
 export interface GrantRow {
+  catalogue_event_id: string | null;
+  catalogue_digest: string | null;
+  stale: number;
   grant_id: string;
   connection_id: string;
   purpose: string;
@@ -66,6 +78,8 @@ export interface Route {
 
 export interface ActiveGrant {
   readonly kind: 'ready';
+  readonly label: string;
+  readonly uses: readonly { readonly type: string; readonly id: string }[];
   readonly route: Route;
   readonly provider: string;
   readonly origin: string;

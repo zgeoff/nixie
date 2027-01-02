@@ -1,14 +1,11 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { IMAGE_SUBJECT_TYPE } from './constants.ts';
 import { buildDraw } from './draw/build-draw.ts';
 import { makeStage } from './library/make-stage.ts';
 import { writeKept } from './library/write-kept.ts';
 import { buildChangeSettings } from './operations/build-change-settings.ts';
-import { buildConnect } from './operations/build-connect.ts';
-import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildForget } from './operations/build-forget.ts';
 import { buildImport } from './operations/build-import.ts';
 import { buildList } from './operations/build-list.ts';
@@ -30,7 +27,6 @@ import type {
   KeptPicture,
   StagedPicture,
 } from './types.ts';
-import { buildCatalogueWorker } from './workers/build-catalogue-worker.ts';
 
 // Draws pictures and keeps them in one library that every thread shares. Each call builds its own kit, so
 // every host installs a fresh images feature.
@@ -54,10 +50,6 @@ export function createImages(options: ImagesOptions) {
     migrations: [...settings.migrations, ...IMAGES_MIGRATIONS],
     uses: {
       files: files.use(),
-      keys: secrets.use({
-        type: 'provider-key',
-        releaseSites: options.providers.map((provider) => provider.keySites),
-      }),
     },
   });
 
@@ -66,11 +58,10 @@ export function createImages(options: ImagesOptions) {
   const parts: ImagesParts = {
     options,
     files: kit.uses.files,
-    keys: kit.uses.keys,
     isPhoto,
   };
 
-  const profiles = { settings, providers: options.providers };
+  const profiles = { settings, drawing: options.drawing };
 
   const feature = kit.feature({
     about: 'draw and edit pictures, and configure the service that draws them.',
@@ -86,15 +77,12 @@ export function createImages(options: ImagesOptions) {
       'images.profiles': kit.operation(buildProfiles(profiles)),
       'images.read-settings': kit.operation(buildReadSettings(profiles)),
       'images.change-settings': kit.operation(buildChangeSettings(profiles)),
-      'images.connect': kit.operation(buildConnect(parts)),
-      'images.disconnect': kit.operation(buildDisconnect(parts)),
     },
     projections: [
       kit.projection(settings.projection),
       kit.projection(IMAGES_PROJECTION),
       kit.projection(CATALOGUES_PROJECTION),
     ],
-    workers: [kit.worker(buildCatalogueWorker(parts))],
   });
 
   const save = kit.port(
@@ -105,8 +93,56 @@ export function createImages(options: ImagesOptions) {
     ): Promise<KeptPicture> => writeKept(kit.uses.files, tx, staged, keep),
   );
 
+  const readLegacy = kit.readPort((tx) =>
+    tx.db
+      .selectFrom('images_keys as k')
+      .leftJoin('images_catalogues as c', 'c.provider', 'k.provider')
+      .select([
+        'k.provider',
+        'k.subject_id as subjectID',
+        'k.ref',
+        'c.connected_event as eventID',
+        'c.models',
+      ])
+      .execute(),
+  );
+
+  const bindLegacy = kit.port(
+    async (
+      tx,
+      bindings: ReadonlyMap<string, { provider: string; connectionID: string | null }>,
+    ) => {
+      const current = await settings.read(tx);
+
+      const updated = Object.fromEntries(
+        Object.entries(current.values.profiles).map(([name, profile]) => {
+          const bound = bindings.get(profile.provider);
+
+          if (bound === undefined || profile.connectionID !== undefined) {
+            return [name, profile];
+          }
+
+          return [
+            name,
+            {
+              ...profile,
+              provider: bound.provider,
+              ...(bound.connectionID === null ? {} : { connectionID: bound.connectionID }),
+            },
+          ];
+        }),
+      );
+
+      const changed = await settings.change(tx, { profiles: updated });
+
+      invariant(changed.kind !== 'invalid', 'Could not bind picture profiles.');
+    },
+  );
+
   return {
     feature,
+    readLegacy,
+    bindLegacy,
 
     // For another feature that keeps a picture here, such as a wall screen's preview. stage runs in its
     // prepare, and save in the apply that follows.

@@ -1,3 +1,4 @@
+export { createTestAccounts } from './create-test-accounts.ts';
 export { openSealedValue } from '../key-holder/open-sealed-value.ts';
 export { buildFoundPage } from './build-found-page.ts';
 export { buildKey } from './build-key.ts';

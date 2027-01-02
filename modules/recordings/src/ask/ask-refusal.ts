@@ -18,7 +18,7 @@ export function describeAskRefusal(refusal: AskRefusal): string {
   return match(refusal)
     .with(
       { kind: 'not-connected' },
-      () => "nixie can't listen to recordings until a key is pasted on the Recordings page.",
+      () => 'Choose a model account and allow it to listen to recordings.',
     )
     .with({ kind: 'no-file' }, () => 'This recording is no longer here.')
     .with(
