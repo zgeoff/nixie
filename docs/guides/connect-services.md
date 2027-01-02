@@ -32,7 +32,7 @@ tell you the short-lived code. The code can appear in the log.
 | Web search                              | "Web search"       | an API key from Kagi                            | [Web search](#web-search)                            |
 | Drawing                                 | "Drawing settings" | an API key from OpenAI, Google Gemini or Venice | [Drawing](#drawing)                                  |
 | Notices on your phone or computer       | "Notices"          | permission in each browser                      | [Notices](notices.md)                                |
-| A wall screen                           | "Screens"          | a tablet or a monitor with a browser            | [Wall screen](wall-screen.md)                        |
+| A wall screen                           | "All screens"      | a tablet or a monitor with a browser            | [Wall screen](wall-screen.md)                        |
 | Card payments                           | "Vault"            | a card and the assistant's computer             | [Pay with a card](wallet.md)                         |
 | Coding sessions                         | "Coding service"   | an atc gateway                                  | [Coding service](coding-service.md)                  |
 | Tools of another server                 | "Servers"          | an MCP server that can sign nixie in            | [Tool servers](tool-servers.md)                      |
