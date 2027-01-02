@@ -154,3 +154,26 @@ test('it records a tap that no thread caused, tells nobody, and wakes nobody', a
 
   expect(heard).toStrictEqual({ conversation: 0, allotment: 0 });
 });
+
+test('it takes a tap on a page whose placing thread has ended, and tells nobody', async () => {
+  const ctx = await setupTest();
+  const widget = await ctx.addWidget();
+
+  await ctx.allotment.run('screens.place', {
+    screenID: ctx.screenID,
+    region: 'main',
+    instanceID: widget.instanceID,
+  });
+
+  const shownID = await ctx.waitForPage();
+
+  await ctx.finishThread('allotment');
+
+  const result = await ctx.tap(shownID);
+
+  expect(result).toMatchObject({ kind: 'done' });
+
+  const heard = await ctx.readEachThread();
+
+  expect(heard).toStrictEqual({ conversation: 0, allotment: 0 });
+});

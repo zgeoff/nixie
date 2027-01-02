@@ -447,6 +447,10 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     },
 
     // Every message of one thread, the conversation unless another is named, in order.
+    // Ends a thread, as the feature that opened it does when its work is done.
+    finishThread: (threadID: 'allotment' | 'conversation') =>
+      running.host.host.writePorts((wired) => running.parts.bench.work.finish(wired, threadID)),
+
     readMessages: async (threadID: 'allotment' | 'conversation' = 'conversation') => {
       const shown = await running.host.read(running.parts.bench.feature, (tx) =>
         running.parts.bench.work.readRecord(tx.wired, threadID, { limit: 100 }),

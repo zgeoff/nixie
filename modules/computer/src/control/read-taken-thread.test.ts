@@ -109,6 +109,32 @@ test('it takes over and hands back a computer that no thread used, and tells nob
   expect(heard).toStrictEqual({ conversation: [], allotment: [] });
 });
 
+test('it takes over, hands back and shows a computer whose last thread has ended, and tells nobody', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('computer.run', { command: 'ls' });
+  await ctx.allotment.act('computer.run', { command: 'ls' });
+  await ctx.finishThread('allotment');
+
+  const page = await ctx.openPage();
+
+  await ctx.runWorker('computer.tell-watching');
+
+  const taken = await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+  const handed = await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
+
+  page.close();
+  ctx.clock.advance(2000);
+
+  await ctx.runWorker('computer.tell-watching');
+
+  expect([taken.kind, handed.kind]).toStrictEqual(['done', 'done']);
+
+  const heard = await ctx.readEachTold();
+
+  expect(heard).toStrictEqual({ conversation: [], allotment: [] });
+});
+
 test('it tells that nobody watches to the thread that heard of the start, whoever used the computer since', async () => {
   const ctx = await setupTest();
 

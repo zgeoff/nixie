@@ -272,6 +272,10 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
         });
       },
 
+      // Ends a thread, as the feature that opened it does when its work is done.
+      finishThread: (threadID: 'allotment' | 'conversation') =>
+        host.host.writePorts((wired) => started.bench.work.finish(wired, threadID)),
+
       // The types of the messages that one thread got, oldest first.
       readTold: async (threadID: 'allotment' | 'conversation'): Promise<readonly string[]> => {
         const log = await host.readOpenedLog();

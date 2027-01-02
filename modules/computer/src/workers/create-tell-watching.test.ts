@@ -175,7 +175,7 @@ test('it tells that nobody watches once the page that loaded again closes before
 });
 
 test('it says nothing of a page that asked for the live view and never opened it', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
 
   await ctx.user.act('computer.watch', {});
   await ctx.runWorker('computer.tell-watching');
