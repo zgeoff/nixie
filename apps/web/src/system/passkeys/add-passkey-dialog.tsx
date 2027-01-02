@@ -14,6 +14,7 @@ import { Fragment, createElement, useEffect, useRef, useState } from 'react';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { PasskeyAnswer, TypedPasskey } from './create-passkey-desk.ts';
+import { PasskeyStepContext } from './passkey-step-context.ts';
 import { readPasskeyNotes } from './read-passkey-notes.ts';
 import type { AddWithPasskey, PressChoice } from './types.ts';
 import { useAddPasskey } from './use-add-passkey.ts';
@@ -40,6 +41,8 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
 
   // what to do next, once the new passkey is stored
   const [next, setNext] = useState<ReactNode>(null);
+  const [isNextDone, setNextDone] = useState(false);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const typedCode = typed?.code ?? null;
   const [needsReplace, setNeedsReplace] = useState(false);
   const canAllow = addWithPasskey !== undefined && typedCode === null && !needsReplace;
@@ -83,6 +86,13 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
     }
   }, [approval.isPending]);
 
+  // the button that did the next step is gone by then
+  useEffect(() => {
+    if (isNextDone) {
+      closeButton.current?.focus();
+    }
+  }, [isNextDone]);
+
   if (next !== null) {
     return (
       <Dialog
@@ -90,8 +100,9 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
           <Pressable
             data-dialog-focus=""
             kind="plain"
-            label="Later"
+            label={isNextDone ? 'Done' : 'Later'}
             onClick={finish}
+            ref={closeButton}
             size="medium"
           />
         }
@@ -100,7 +111,13 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
         onDismiss={finish}
         size="form"
       >
-        {next}
+        <PasskeyStepContext
+          value={() => {
+            setNextDone(true);
+          }}
+        >
+          {next}
+        </PasskeyStepContext>
       </Dialog>
     );
   }
