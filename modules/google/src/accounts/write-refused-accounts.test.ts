@@ -26,7 +26,7 @@ async function setupTest() {
   };
 }
 
-test('it tells once of an account that Gmail refuses though its sign-in renews, and of its return', async () => {
+test('it notes once that Gmail refuses an account though its sign-in renews, and its return', async () => {
   const ctx = await setupTest();
 
   ctx.refuse([
@@ -39,28 +39,17 @@ test('it tells once of an account that Gmail refuses though its sign-in renews, 
   await ctx.advance(120_000);
 
   const broken = await ctx.readAccount();
-  const news = await ctx.readNews();
+  const changesWhileBroken = await ctx.countEvents('google.account-changed');
 
   ctx.google.answers.clear();
 
   await ctx.advance(240_000);
 
-  const back = await ctx.readAccount();
-  const later = await ctx.readNews();
-
-  expect({ broken, back }).toStrictEqual({
+  expect({ broken, changesWhileBroken, back: await ctx.readAccount() }).toStrictEqual({
     broken: [{ state: 'failing', why: 'unauthorised' }],
+    changesWhileBroken: 1,
     back: [{ state: 'working', why: null }],
   });
-
-  expect(news).toHaveLength(1);
-
-  expect(news[0]).toStartWith(
-    'A Google account stopped working. Google refuses its sign-in, though it still renews, and nixie keeps trying.',
-  );
-
-  expect(later).toHaveLength(2);
-  expect(later[1]).toStartWith('A Google account works again.');
 });
 
 test('it hears of the refusal from a call of a tool too', async () => {
@@ -125,7 +114,7 @@ test.each([
   },
 );
 
-test('it tells of no break when Google takes the sign-in again by the next call', async () => {
+test('it notes no break when Google takes the sign-in again by the next call', async () => {
   const ctx = await setupTest();
 
   ctx.refuse(['https://www.googleapis.com/calendar/v3/users/me/calendarList']);
@@ -138,10 +127,10 @@ test('it tells of no break when Google takes the sign-in again by the next call'
   await ctx.advance(120_000);
 
   const accounts = await ctx.readAccount();
-  const news = await ctx.readNews();
+  const changes = await ctx.countEvents('google.account-changed');
 
   expect(accounts).toStrictEqual([{ state: 'working', why: null }]);
-  expect(news).toStrictEqual([]);
+  expect(changes).toBe(0);
 });
 
 test('it goes on looking for new mail while another service refuses the sign-in', async () => {
@@ -181,8 +170,8 @@ test('it forgets a refusal of the sign-in that you replaced', async () => {
   await ctx.advance(120_000);
 
   const accounts = await ctx.readAccount();
-  const news = await ctx.readNews();
+  const changes = await ctx.countEvents('google.account-changed');
 
   expect(accounts).toStrictEqual([{ state: 'working', why: null }]);
-  expect(news).toStrictEqual([]);
+  expect(changes).toBe(0);
 });

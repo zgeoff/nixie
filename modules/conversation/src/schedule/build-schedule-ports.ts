@@ -37,11 +37,5 @@ export function buildSchedulePorts(
         ? { kind: 'opened' }
         : { kind: 'unavailable', reason: 'The agent chosen for this schedule is unavailable.' };
     },
-    writeHeldNotice: (wired, notice) =>
-      ordinary.writeTimedNotice(wired, {
-        key: `schedule-held/${notice.key}`,
-        scheduleID: notice.scheduleID,
-        text: `The scheduled thread is held. ${notice.reason}`,
-      }),
   };
 }

@@ -114,7 +114,6 @@ async function setupTest() {
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         }),
     },
-    watchedThreadID: 'bed',
     scrubber: { scrubText: (text) => text, scanText: () => null },
     startsLoaded: 'all',
     surfaces: [createToolSurface()],

@@ -49,6 +49,7 @@ function setupTest() {
     actionProposals: () => note('actionProposals', { proposals: [] }),
     devices: () => note('devices', { devices: [] }),
     deliverGmail: () => note('deliverGmail', { account: 'fern@example.org' }),
+    endGoogleSignIn: () => note('endGoogleSignIn', { account: 'fern@example.org' }),
     gmailSent: () => note('gmailSent', { sent: [] }),
     calendarWritten: () => note('calendarWritten', { events: [] }),
     driveFiles: () => note('driveFiles', { files: [] }),

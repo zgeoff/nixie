@@ -6,12 +6,12 @@ import { SCHEDULE_KINDS } from './schedule-projection.ts';
 import { SCHEDULE_TIMER_PREFIX } from './to-schedule-timer-key.ts';
 import type { SchedulePorts, ScheduleWriteTx } from './types.ts';
 
-// The ordinary opening, notice or held mark commits with the timer's progress. Throws roll back
+// The ordinary opening or held mark commits with the timer's progress. Throws roll back
 // the handler's writes so the timers service can retry.
 export async function writeDueSchedule(
   tx: ScheduleWriteTx,
   due: DueTime,
-  ports: Pick<SchedulePorts, 'timers' | 'open' | 'writeHeldNotice'>,
+  ports: Pick<SchedulePorts, 'timers' | 'open'>,
 ): Promise<void> {
   const scheduleID = due.key.slice(SCHEDULE_TIMER_PREFIX.length);
 
@@ -43,12 +43,6 @@ export async function writeDueSchedule(
   if (result.kind === 'unavailable') {
     await ports.timers.cancel(tx.wired, due.key);
     await tx.append({ kind: SCHEDULE_KINDS.held, subject, clear: { reason: result.reason } });
-
-    await ports.writeHeldNotice(tx.wired, {
-      scheduleID,
-      reason: result.reason,
-      key,
-    });
   } else if (content !== null && 'at' in content.when) {
     await tx.append({ kind: SCHEDULE_KINDS.opened, subject });
     await tx.withdrawQuestions(subject);

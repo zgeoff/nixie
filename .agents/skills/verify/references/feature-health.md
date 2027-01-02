@@ -1,6 +1,7 @@
 # health
 
 The user opens `/health` to read how their plan sign-ins stand, and which part of nixie isn't ready.
+Every page also shows each platform issue, which is something nixie can't do until it is fixed.
 
 ## Sub-features
 
@@ -8,11 +9,17 @@ The user opens `/health` to read how their plan sign-ins stand, and which part o
   sign-in". With none, "No plan is signed in."
 - not ready: each part that isn't ready, with its reason, under the heading "Not ready". The heading
   is gone while every part is ready. A model part puts its line after its reason.
+- platform issues: a line on every page for each one, which opens the page that fixes it. It shows
+  and goes without a reload. One that only the user can fix shows at the first check, and any other
+  after 10 minutes. A browser with notices on gets it in the notice of waiting cards.
+- issue triggers: an agent can set a trigger for platform issues, and then hears when one starts and
+  clears.
 - addresses: `/health/ready` answers one word to whatever runs nixie, and never names a part.
 
 ## How a user reaches it
 
 - Press "Health" in the main navigation.
+- Read the line for a platform issue on any page, and press it.
 
 ## How to drive it
 
@@ -45,6 +52,21 @@ wait with `action advance-clock --minutes 2`. From the third failure in a row, l
 the page. To clear it, queue a reply, set the service back with `--state on`, and move the clock
 past the next wait.
 
+For a platform issue that shows at once, end a Google sign-in as the [google map](feature-google.md)
+says. For one that waits 10 minutes, turn the tool server off as the
+[servers map](feature-servers.md) says, and move the clock by 5 minutes 3 times. Turns that keep
+failing show one too. In a thread other than the main conversation, its line opens that thread, and
+so does its push when nothing else waits. To make the turn give up, leave a reply out of the queue
+and press "Retry". To clear the issue, queue a reply and press "Retry".
+
+To have an agent hear of issues, queue this call in the thread, send a message, and look for the
+trigger on `/triggers`. Queue a reply for each thread that watches before an issue starts or clears.
+The news that an issue cleared can wait 15 minutes after the news that it started.
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"triggers_set","input":{"note":"Look into it.","when":{"on":"health.issue","match":{}}}}]}' --text 'I am watching.'
+```
+
 To see each part as not checked yet, restart nixie on the same store with
 `action advance-clock --minutes 1 --off`, and open the page at once.
 
@@ -58,6 +80,7 @@ other command gives a whole store again.
 
 ## Gotchas
 
+- Read the open issues with `db query "select part, text, needs_user from health_issues"`.
 - After a change, open the page again with `browser goto /health` until it shows the change, because
   the page never reads on a timer. nixie checks each part about twice a minute.
 - When nixie gives no answer, or says that it is stopping, the web client tries the read again for

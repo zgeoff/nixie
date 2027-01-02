@@ -1,5 +1,6 @@
 import type { CoveredItem, NoticeLevel, WaitingItem } from '../types.ts';
 import { buildItemKey } from './build-item-key.ts';
+import { hasReworded } from './has-reworded.ts';
 import { markItems } from './mark-items.ts';
 import { pickHoldUntilMs } from './pick-hold-until-ms.ts';
 import type { HoldFacts } from './pick-hold-until-ms.ts';
@@ -104,6 +105,10 @@ function isSilentDue(facts: PlanFacts): boolean {
   const waiting = markItems(facts.items, []);
 
   if (facts.delivered.some((covers) => pickOthers(covers, waiting).length > 0)) {
+    return true;
+  }
+
+  if (!facts.isAlertPending && hasReworded(facts.items, facts.covered)) {
     return true;
   }
 

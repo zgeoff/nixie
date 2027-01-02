@@ -3,12 +3,10 @@ import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import { isRefused } from '../accounts/is-refused.ts';
 import type { CallAccount } from '../accounts/make-account-caller.ts';
-import type { ReadAccountShortID } from '../accounts/make-short-id-read.ts';
 import { toAccountReach } from '../accounts/to-account-reach.ts';
 import type { AccountMemory, BreakParts } from '../accounts/types.ts';
 import { readUnnotedEnds, writeEndedAccounts } from '../accounts/write-ended-accounts.ts';
 import { writeRefusedAccounts } from '../accounts/write-refused-accounts.ts';
-import { writeWorksAgain } from '../accounts/write-works-again.ts';
 import {
   ACCOUNT_KINDS,
   ACCOUNT_SUBJECT_TYPE,
@@ -27,8 +25,7 @@ import { PROBE_REQUESTS } from './probe-requests.ts';
 
 interface CheckParts extends BreakParts {
   readonly callAccount: CallAccount;
-  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'refused' | 'retries' | 'shortIDs'>;
-  readonly readShortID: ReadAccountShortID;
+  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'refused' | 'retries'>;
 }
 
 // Makes one cheap read for each permission of each account that is on, once a day and right after a
@@ -97,10 +94,6 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
           checked.reason instanceof SendRefusedError ? checked.reason.retryAfterMs : null;
 
         failures.push(checked.reason);
-
-        const shortID = await context.read((tx) => parts.readShortID(tx, account.accountID));
-
-        parts.memory.shortIDs.set(account.accountID, shortID);
 
         retries.set(
           account.accountID,
@@ -206,8 +199,6 @@ async function checkAccount(
         subject,
         clear: { now: 'working', why: null, lastWorkedAtMs: tx.nowMs },
       });
-
-      await writeWorksAgain(tx, parts.desk, now);
     }
   });
 }

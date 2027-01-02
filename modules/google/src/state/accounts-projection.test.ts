@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import type { JsonObject } from '@heynixie/kernel';
 import { createProjectionStore } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { GOOGLE_MIGRATIONS } from '../schema/google-migrations.ts';
@@ -19,13 +18,9 @@ async function setupTest() {
 
   const subject = { type: 'google.account', id: 'acc-1' };
 
-  const write = (kind: string, atMs: number, clear: JsonObject) =>
-    store.append({ kind, subject, clear }, atMs);
-
   return {
     ...store,
     subject,
-    write,
     signIn: (signInRef: string, atMs: number) =>
       store.append(
         {
@@ -44,18 +39,23 @@ async function setupTest() {
         atMs,
       ),
     change: (now: string, atMs: number) =>
-      write('google.account-changed', atMs, { now, why: null, lastWorkedAtMs: 900 }),
+      store.append(
+        {
+          kind: 'google.account-changed',
+          subject,
+          clear: { now, why: null, lastWorkedAtMs: 900 },
+        },
+        atMs,
+      ),
   };
 }
 
-test('it counts a break from its start, with the calls in it', async () => {
+test('it counts a break from its start', async () => {
   const ctx = await setupTest();
   const signedIn = await ctx.signIn('ref-1', 1000);
 
   await ctx.change('failing', 2000);
-  await ctx.write('google.call-failed', 2500, {});
   await ctx.change('ended', 3000);
-  await ctx.write('google.call-failed', 3500, {});
   await ctx.change('off', 4000);
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -77,7 +77,6 @@ test('it counts a break from its start, with the calls in it', async () => {
         state: 'ended' as const,
         why: null,
         broken_since_ms: 2000,
-        failed_calls: 2,
         last_worked_at_ms: 900,
         checked: null,
         checked_at_ms: null,
@@ -93,7 +92,6 @@ test('it starts an account afresh once you sign in again, and leaves it off', as
   const first = await ctx.signIn('ref-1', 1000);
 
   await ctx.change('ended', 2000);
-  await ctx.write('google.call-failed', 2500, {});
   await ctx.change('off', 2600);
 
   const again = await ctx.signIn('ref-2', 3000);
@@ -107,7 +105,6 @@ test('it starts an account afresh once you sign in again, and leaves it off', as
     is_off: 1,
     state: 'working',
     broken_since_ms: null,
-    failed_calls: 0,
   };
 
   expect(rows).toMatchObject({

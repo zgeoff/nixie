@@ -80,6 +80,15 @@ export function createNotifications(options: NotificationsOptions) {
   return {
     feature,
 
+    // Says that what waits changed, for a source that names no subject type to wake on, such as one of a
+    // feature that a distribution may leave out.
+    noteWaitingChanged: kit.port(async (tx): Promise<void> => {
+      await tx.append({
+        kind: 'notifications.waiting-changed',
+        subject: tx.newSubject('notifications.notice'),
+      });
+    }),
+
     // Forgets the browser of a session that ends, in the same commit.
     handleSessionEnd: kit.port(async (tx, sessionID: string): Promise<void> => {
       const browser = await readBrowser(tx, 'session_id', sessionID);

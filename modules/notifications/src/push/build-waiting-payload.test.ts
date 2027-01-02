@@ -10,7 +10,7 @@ test.each([
   },
 ])('it says "$text" for what waits', (row) => {
   const payload = buildWaitingPayload({
-    texts: row.texts,
+    items: row.texts.map((text) => ({ text })),
     isLoud: false,
     origin: 'https://nixie.example.org',
   });
@@ -18,14 +18,32 @@ test.each([
   expect(payload.text).toBe(row.text);
 });
 
-test('it links the approvals, also when nothing waits', () => {
-  const links = [[], ['Send the seed order']].map(
-    (texts) =>
-      buildWaitingPayload({ texts, isLoud: true, origin: 'https://nixie.example.org' }).link,
-  );
+test.each([
+  { title: 'the approvals when nothing waits', pages: [], path: '/approvals' },
+  { title: 'the approvals for what names no page', pages: [undefined], path: '/approvals' },
+  { title: 'the page that the one thing names', pages: ['/google'], path: '/google' },
+  { title: 'the page that every thing names', pages: ['/google', '/google'], path: '/google' },
+  {
+    title: 'the approvals when the pages differ',
+    pages: ['/google', '/servers'],
+    path: '/approvals',
+  },
+  {
+    title: 'the approvals when one thing names none',
+    pages: ['/google', undefined],
+    path: '/approvals',
+  },
+])('it opens $title', (row) => {
+  const items = row.pages.map((page) => ({
+    text: 'A waiting thing',
+    ...(page === undefined ? {} : { page }),
+  }));
 
-  expect(links).toStrictEqual([
-    'https://nixie.example.org/approvals',
-    'https://nixie.example.org/approvals',
-  ]);
+  const payload = buildWaitingPayload({
+    items,
+    isLoud: true,
+    origin: 'https://nixie.example.org',
+  });
+
+  expect(payload.link).toBe(`https://nixie.example.org${row.path}`);
 });

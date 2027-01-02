@@ -48,6 +48,9 @@ If you connected your account before nixie added Docs and Sheets support, press 
 on nixie's "Google" page. Use your passkey to approve the start of sign-in. Finish signing in on
 Google's page so nixie can use your existing Drive permission with the Docs and Sheets APIs.
 
+When Google ends an account's sign-in, every page shows a line that opens "Google", and a browser
+with [notices](notices.md) on gets a notice. Press "Sign in again" for that account.
+
 ## Web search
 
 When the assistant has a page's address, it can open the page without a key. To search the web, it

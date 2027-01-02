@@ -96,13 +96,16 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
           provider,
           model: 'pear-1',
           startedSeq: end.startedSeq ?? headSeq,
-          error: end.error ?? 'auth',
+          error: end.error === undefined ? 'auth' : end.error,
           usage: null,
           isFree: true,
         });
       }),
     readHeadSeq: () => testHost.read(built.feature, (tx) => tx.readHeadSeq()),
-    check: () => built.models.check.check(),
+    check: () =>
+      built.models.check.check(new AbortController().signal, (port) =>
+        testHost.host.readPorts(port),
+      ),
     send: (model: ReadModel<TestProfile> | null, headers: Record<string, string> = {}) => {
       if (model?.kind !== 'ready') {
         throw new Error('the model waits');
@@ -500,6 +503,29 @@ test('it marks nothing for a request that began before the key was replaced, or 
   expect(model?.kind).toBe('ready');
 });
 
+test('it reports a refused key until a request with it works, past the hourly retry', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'sample' });
+  await ctx.endRequest('orchard');
+
+  ctx.clock.advance(2 * 60 * 60_000);
+
+  const later = await ctx.check();
+
+  await ctx.endRequest('orchard', { error: null });
+
+  expect({ later, worked: await ctx.check() }).toMatchObject({
+    later: {
+      isReady: false,
+      issues: [
+        { key: 'orchard', text: expect.stringContaining('refused its key'), needsUser: true },
+      ],
+    },
+    worked: { isReady: true },
+  });
+});
+
 test('it tells two providers with the same model name apart in a refusal', async () => {
   const ctx = await setupTest();
 
@@ -827,7 +853,7 @@ test('it approves the private range that a distribution provider uses for model 
   });
 });
 
-test('it says how each plan that you connected stands, and nothing of a key', async () => {
+test('it says how each plan that you connected stands, and of one whose key a request was refused on', async () => {
   const plans = {
     providers: [
       buildTestProvider({ id: 'orchard', isPlan: true }),
@@ -852,6 +878,9 @@ test('it says how each plan that you connected stands, and nothing of a key', as
   expect([none, signedIn, await ctx.check()]).toStrictEqual([
     { isReady: true, note: 'No plan is signed in.' },
     { isReady: true, note: 'The orchard: signed in.' },
-    { isReady: true, note: 'The orchard: needs a new sign-in.' },
+    {
+      isReady: false,
+      issues: [{ key: 'orchard', text: 'The orchard refused its key.', needsUser: true }],
+    },
   ]);
 });

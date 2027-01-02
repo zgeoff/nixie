@@ -107,7 +107,6 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
       asks: { readModel: outside.model.readAskedModel },
     },
     scrubber: secretsService,
-    watchedThreadID: options.threadID,
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone, files: filing.readThreadFile }),
     files: filing.readThreadFile,

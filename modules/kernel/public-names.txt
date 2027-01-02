@@ -236,6 +236,7 @@
 @heynixie/kernel HealthCheck
 @heynixie/kernel HealthCheck.check
 @heynixie/kernel HealthCheck.everyMs
+@heynixie/kernel HealthCheck.explains
 @heynixie/kernel HealthCheck.part
 @heynixie/kernel HealthCheck.weight
 @heynixie/kernel HealthPort
@@ -746,10 +747,15 @@
 @heynixie/kernel ParsedFile.maxBytes
 @heynixie/kernel ParsedFile.mediaTypes
 @heynixie/kernel ParsedFile.value
+@heynixie/kernel PartIssue
+@heynixie/kernel PartIssue.key
+@heynixie/kernel PartIssue.needsUser
+@heynixie/kernel PartIssue.text
+@heynixie/kernel PartIssue.threadID
 @heynixie/kernel PartReport
 @heynixie/kernel PartReport.isReady
+@heynixie/kernel PartReport.issues
 @heynixie/kernel PartReport.note
-@heynixie/kernel PartReport.reason
 @heynixie/kernel PassNetwork
 @heynixie/kernel PassNetwork.connect
 @heynixie/kernel PassNetwork.fetch
@@ -902,6 +908,7 @@
 @heynixie/kernel ReadTx.readPayloads
 @heynixie/kernel ReadTx.readSubjectState
 @heynixie/kernel ReadTx.wired
+@heynixie/kernel ReadWired
 @heynixie/kernel RestoredCopy
 @heynixie/kernel RestoredCopy.copyID
 @heynixie/kernel RestoredCopy.takenAtMs

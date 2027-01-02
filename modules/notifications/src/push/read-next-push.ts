@@ -3,6 +3,7 @@ import { toExactOptional } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { hasReworded } from '../decide/has-reworded.ts';
 import { hasUrgentBrought } from '../decide/has-urgent-brought.ts';
 import { markItems } from '../decide/mark-items.ts';
 import { pickHoldUntilMs } from '../decide/pick-hold-until-ms.ts';
@@ -194,7 +195,12 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
     return { kind: 'nothing' };
   }
 
-  if (prior?.length === count && markItems(items, prior).every((item) => !item.isNew)) {
+  const isSaid =
+    prior?.length === count &&
+    markItems(items, prior).every((item) => !item.isNew) &&
+    !hasReworded(items, prior);
+
+  if (isSaid) {
     return { kind: 'nothing' };
   }
 
@@ -215,7 +221,7 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
   return {
     kind: 'said',
     payload: buildWaitingPayload({
-      texts: items.map((item) => item.text),
+      items,
       isLoud,
       origin: parts.origin,
     }),

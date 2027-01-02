@@ -27,7 +27,9 @@ function setupTest() {
     openStore: () => openTestStore(dataPath, { owners: [demoOwner], onCommitHookError: () => {} }),
     createCheck: (store: SqliteStore) => {
       const created = createStoreCheck(store);
-      const check = () => created.check(signal);
+
+      const check = () =>
+        created.check(signal, () => Promise.reject(new Error('this check reads no store')));
 
       return {
         check,
@@ -79,12 +81,12 @@ test.each([
   {
     title: 'an index',
     damaged: 'sqlite_autoindex_demo_items_1',
-    reason: /^the integrity check found \d+ problems?$/u,
+    reason: /^The integrity check of the store found \d+ problems?\.$/u,
   },
   {
     title: 'a table',
     damaged: 'demo_items',
-    reason: /^the integrity check found damage that it could not read past$/u,
+    reason: /^The integrity check of the store found damage that it could not read past\.$/u,
   },
 ])('it tells of a damaged page of $title that the store opens with', async (row) => {
   const ctx = setupTest();
@@ -103,7 +105,10 @@ test.each([
 
   const report = await part.check();
 
-  expect(report).toStrictEqual({ isReady: false, reason: expect.stringMatching(row.reason) });
+  expect(report).toStrictEqual({
+    isReady: false,
+    issues: [{ key: 'damage', text: expect.stringMatching(row.reason), needsUser: true }],
+  });
 });
 
 test('it throws after it could not read the whole store, until a later read can', async () => {

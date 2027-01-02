@@ -20,7 +20,6 @@ export const ACCOUNT_KINDS = {
   signedIn: SIGN_IN_KINDS.signedIn,
   changed: 'google.account-changed',
   checked: 'google.checked',
-  callFailed: 'google.call-failed',
 } as const;
 
 export const SEEN_KIND = 'google.seen';
@@ -65,6 +64,9 @@ export const PERMISSION_SCOPES = {
 // renew.
 export const FAILING_REASONS = ['denied', 'refused', 'busy', 'no-answer', 'unauthorised'] as const;
 export const DAY_MS = 24 * 60 * 60_000;
+
+// How long before the end of a sign-in it counts as about to end.
+export const ENDING_MS = 3 * DAY_MS;
 
 // How long nixie keeps the words of an item after it last showed the item.
 export const KEEP_SEEN_MS = 90 * DAY_MS;

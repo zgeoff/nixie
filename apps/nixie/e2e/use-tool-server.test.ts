@@ -117,7 +117,7 @@ async function setupTest(speaks: 'current' | 'older') {
 }
 
 test.each(['current', 'older'] as const)(
-  'it connects a server that speaks the %s form, signs in, uses it, says what it changed and disconnects it',
+  'it connects a server that speaks the %s form, signs in, uses it, lists its changed tools and disconnects it',
   async (speaks) => {
     const ctx = await setupTest(speaks);
 
@@ -154,24 +154,32 @@ test.each(['current', 'older'] as const)(
 
     const later = ctx.nixie.connect(second, token);
 
-    const news = await waitFor(async () => {
-      const read = await later.act('conversation.read', {});
+    const listed = await waitFor(async () => {
+      const read = await later.act('mcp.list-servers', {});
 
-      invariant(read.kind === 'done' && read.value.length === 3, JSON.stringify(read));
+      invariant(
+        read.kind === 'done' && read.value.servers[0]?.tools?.length === 2,
+        JSON.stringify(read),
+      );
 
-      return read.value.at(-1);
+      return read;
     });
+
+    const posted = await later.act('conversation.read', {});
 
     await later.act('mcp.disconnect', { server: 'orchard' });
 
     const left = await later.act('mcp.list-servers', {});
 
-    expect({ turn, news, left }).toMatchObject({
+    expect({ turn, listed, posted, left }).toMatchObject({
       turn: {
         texts: ['How many trees are in row 3?', 'Twelve of them.'],
         toolUses: ['done', 'done'],
       },
-      news: { state: 'present', text: expect.stringContaining('list_rows') },
+      listed: { value: { servers: [{ tools: [{ name: 'count_trees' }, { name: 'list_rows' }] }] } },
+      posted: {
+        value: [{ text: 'How many trees are in row 3?' }, { text: 'Twelve of them.' }],
+      },
       left: { kind: 'done', value: { servers: [] } },
     });
   },

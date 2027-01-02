@@ -165,7 +165,6 @@ export async function startGarden(options: GardenOptions = {}) {
         },
         asks: buildGardenAsks({ model, send: sendBytes }),
       },
-      watchedThreadID: 'bed',
       scrubber: {
         scrubText: (text) => (secret === undefined ? text : text.replaceAll(secret, '[secret]')),
         scanText: (text) =>
@@ -417,7 +416,7 @@ export async function startGarden(options: GardenOptions = {}) {
     stopPlot: (threadID: string) => write((wired) => parts.stopPlot(wired, threadID)),
     interrupt: () => write((wired) => parts.work.interrupt(wired, 'bed')),
     interruptByName: () => testHost.capability().actByName('agent.interrupt', { threadID: 'bed' }),
-    startFresh: () => write((wired) => parts.work.startFresh(wired, 'bed')),
+    startFresh: (threadID = 'bed') => write((wired) => parts.work.startFresh(wired, threadID)),
     startFreshAndCrash: () =>
       write(async (wired) => {
         await parts.work.startFresh(wired, 'bed');
@@ -495,7 +494,10 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost.capability().act('kernel.pause', { only: { type: 'threads.thread', id: 'bed' } }),
     resumeThread: () =>
       testHost.capability().act('kernel.resume', { only: { type: 'threads.thread', id: 'bed' } }),
-    checkHealth: () => parts.running.healthCheck.check(new AbortController().signal),
+    checkHealth: () =>
+      parts.running.healthCheck.check(new AbortController().signal, () =>
+        Promise.reject(new Error('this check reads no store')),
+      ),
 
     // Holds nixie as a start on a restored store does, until the user resumes.
     writeRestored: () => writeRestoredFrom('copy-1'),

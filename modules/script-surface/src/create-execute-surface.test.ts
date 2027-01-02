@@ -287,7 +287,6 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
       harness: null,
       model: { readModel: () => Promise.reject(new Error('no thread here has a model')) },
       scrubber: { scrubText: (text) => text, scanText: () => null },
-      watchedThreadID: 'home',
       startsLoaded: ['shed.look'],
       surfaces: [execute.surface],
       toolWording,

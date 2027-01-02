@@ -17,11 +17,6 @@ async function setupTest() {
     accountID,
     mailbox: host.google.gmail.open('robin@library.example'),
     listAddress: 'https://gmail.googleapis.com/gmail/v1/users/me/messages',
-    countFailedCalls: async () => {
-      const events = await host.getHost().readOpenedLog();
-
-      return events.filter((event) => event.envelope.kind === 'google.call-failed').length;
-    },
   };
 }
 
@@ -84,22 +79,23 @@ test('it waits out a short wait that Google asks for, and ends at a long one wit
   expect(ended.tookMs).toBe(30_000);
 });
 
-test('it asks for a new sign-in when Google ended this one, and counts the call that failed', async () => {
+test('it asks for a new sign-in when Google ended this one, and asks Google for nothing', async () => {
   const ctx = await setupTest();
 
   ctx.google.endGrants('robin@library.example');
 
   await ctx.advance(DAY_MS);
 
+  const sent = ctx.google.requests.length;
+
   const ended = await ctx.act('google.mail-search', { query: 'ladder' });
-  const count = await ctx.countFailedCalls();
 
   expect(ended).toMatchObject({
     kind: 'refused',
     refusal: { kind: 'sign-in-again', accountID: ctx.accountID },
   });
 
-  expect(count).toBe(1);
+  expect(ctx.google.requests.slice(sent)).toStrictEqual([]);
 });
 
 test('it reads nothing of an account that is off, and says so', async () => {

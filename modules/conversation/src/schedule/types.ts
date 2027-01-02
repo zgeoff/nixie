@@ -72,12 +72,6 @@ interface ScheduledOpening extends Omit<ScheduledThread, 'when'> {
   readonly key: string;
 }
 
-interface HeldScheduleNotice {
-  readonly scheduleID: string;
-  readonly reason: string;
-  readonly key: string;
-}
-
 export interface SchedulePorts {
   readonly agentSubjectType?: `${string}.${string}`;
   readonly timers: Pick<FeatureTimers, 'at' | 'repeat' | 'readNext' | 'cancel'>;
@@ -105,7 +99,4 @@ export interface SchedulePorts {
   ) => Promise<
     { readonly kind: 'opened' } | { readonly kind: 'unavailable'; readonly reason: string }
   >;
-
-  // Record a user-visible notice, with no model delivery, in the caller's transaction.
-  readonly writeHeldNotice: (wired: WiredTx, notice: HeldScheduleNotice) => Promise<void>;
 }

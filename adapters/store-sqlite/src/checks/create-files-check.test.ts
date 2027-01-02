@@ -25,7 +25,9 @@ function setupTest() {
               uploadedAtMs: Date.UTC(2026, 2, 4),
             })),
           ),
-      }).check(new AbortController().signal),
+      }).check(new AbortController().signal, () =>
+        Promise.reject(new Error('this check reads no store')),
+      ),
   };
 }
 
@@ -70,7 +72,13 @@ test.each([
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason: `nixie can't find complete copies of ${String(row.missing)} of the 2 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup. Missing: ${row.listed}`,
+    issues: [
+      {
+        key: 'missing',
+        text: `nixie can't find complete copies of ${String(row.missing)} of the 2 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup. Missing: ${row.listed}.`,
+        needsUser: false,
+      },
+    ],
   });
 });
 
@@ -82,7 +90,11 @@ test('it lists the first five missing files, and counts the others', async () =>
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason: expect.stringMatching(/Missing: beans, [^;]+; fern, .*; rain, [^;]+; and 2 more$/u),
+    issues: [
+      expect.objectContaining({
+        text: expect.stringMatching(/Missing: beans, [^;]+; fern, .*; rain, [^;]+; and 2 more\.$/u),
+      }),
+    ],
   });
 });
 
@@ -95,7 +107,11 @@ test('it counts a file as missing when a folder has its name', async () => {
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason: expect.stringMatching(/^nixie can't find complete copies of 1 of the 1 files /u),
+    issues: [
+      expect.objectContaining({
+        text: expect.stringMatching(/^nixie can't find complete copies of 1 of the 1 files /u),
+      }),
+    ],
   });
 });
 
@@ -116,7 +132,12 @@ test('it says to set the folder when nixie keeps files in one and none is set', 
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason:
-      'nixie keeps files in a folder (2), and NIXIE_FILES_DIR is unset; set it to that folder, then start nixie again',
+    issues: [
+      {
+        key: 'missing',
+        text: 'nixie keeps files in a folder (2), and NIXIE_FILES_DIR is unset; set it to that folder, then start nixie again.',
+        needsUser: false,
+      },
+    ],
   });
 });

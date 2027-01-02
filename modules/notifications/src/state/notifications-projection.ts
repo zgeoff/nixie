@@ -60,6 +60,9 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
         })
         .execute();
     })
+
+    // It only wakes the worker, which reads the sources again.
+    .with({ kind: 'notifications.waiting-changed' }, () => Promise.resolve())
     .with({ kind: 'notifications.registered-again' }, async () => {
       await db
         .updateTable('notifications_browsers')

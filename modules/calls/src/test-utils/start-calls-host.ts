@@ -209,7 +209,6 @@ export async function startCallsHost() {
           readModel: () => Promise.resolve(small),
           asks: { readModel: () => Promise.resolve(small) },
         },
-        watchedThreadID: GARDEN_CHAT,
         scrubber: { scrubText: (words) => words, scanText: () => null },
         startsLoaded: 'all',
         surfaces: [],

@@ -5,7 +5,6 @@ import type { OfferedTriggers } from '@heynixie/threads';
 import { z } from 'zod';
 import type { CallAccount } from '../../accounts/make-account-caller.ts';
 import { readAccountChoice } from '../../accounts/read-account-choice.ts';
-import { writeFailedCall } from '../../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { buildItemDigest } from '../../items/build-item-digest.ts';
 import { readSeen } from '../../items/read-seen.ts';
@@ -372,10 +371,6 @@ export function buildSendOperation<Input>(
           await tx.append({ ...gone, subject });
         }
 
-        if (!isDone) {
-          return writeFailedCall(tx, intent.accountID);
-        }
-
         const seen =
           sent === null || isErased
             ? null
@@ -413,13 +408,15 @@ export function buildSendOperation<Input>(
 
         const waitID = untilMs === null ? null : intent.waitID;
 
-        return done({
-          accountID: accountIDSchema.parse(intent.accountID),
-          messageID: seen?.messageID ?? sendOutput.shape.messageID.parse(intent.messageID),
-          threadID: seen?.threadID ?? null,
-          replyTriggerID: sendOutput.shape.replyTriggerID.parse(waitID),
-          replyWakesUntilMs: untilMs,
-        });
+        return isDone
+          ? done({
+              accountID: accountIDSchema.parse(intent.accountID),
+              messageID: seen?.messageID ?? sendOutput.shape.messageID.parse(intent.messageID),
+              threadID: seen?.threadID ?? null,
+              replyTriggerID: sendOutput.shape.replyTriggerID.parse(waitID),
+              replyWakesUntilMs: untilMs,
+            })
+          : undefined;
       },
     },
   };

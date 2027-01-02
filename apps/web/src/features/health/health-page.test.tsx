@@ -5,8 +5,8 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { HealthPage } from './health-page.tsx';
 
-function setupTest(report: OutputOf<'health.read'>) {
-  const stub = buildStubNixie({ 'health.read': report });
+function setupTest(report: Omit<OutputOf<'health.read'>, 'issues'>) {
+  const stub = buildStubNixie({ 'health.read': { ...report, issues: [] } });
   const page = renderWithRouter(<HealthPage />, { nixie: stub.nixie });
 
   return {
@@ -122,6 +122,7 @@ test('it refreshes the count and clears a resolved problem when you check again'
   await ctx.page.findByText('1 of 2 ready');
 
   ctx.stub.updateValue('health.read', {
+    issues: [],
     status: 'ready',
     parts: [
       { part: 'files', isReady: true },

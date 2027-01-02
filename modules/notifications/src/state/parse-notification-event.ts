@@ -11,6 +11,9 @@ const storedCover = z.object({
   type: z.string(),
   id: z.string(),
   sinceMs: z.int(),
+
+  // Left out for an item whose words never changed while it waited.
+  rewordedAtMs: z.int().optional(),
   isNew: z.boolean(),
 });
 
@@ -61,12 +64,14 @@ export const NOTIFICATION_KINDS = [
   'notifications.message-asked',
   'notifications.message-deferred',
   'notifications.pushed',
+  'notifications.waiting-changed',
 ] as const;
 
 export type NotificationClear =
   | { readonly kind: 'notifications.keys-made'; readonly clear: z.infer<typeof storedKeys> }
   | { readonly kind: 'notifications.turned-on'; readonly clear: z.infer<typeof storedOn> }
   | { readonly kind: 'notifications.registered-again' }
+  | { readonly kind: 'notifications.waiting-changed' }
   | { readonly kind: 'notifications.turned-off'; readonly clear: z.infer<typeof storedOff> }
   | { readonly kind: 'notifications.decided'; readonly clear: z.infer<typeof storedDecided> }
   | { readonly kind: 'notifications.held'; readonly clear: z.infer<typeof storedHeld> }
@@ -91,6 +96,7 @@ export function parseNotificationEvent(kind: string, clear: JsonObject): Notific
       clear: parseStored(named, storedOn, clear),
     }))
     .with('notifications.registered-again', (named) => ({ kind: named }))
+    .with('notifications.waiting-changed', (named) => ({ kind: named }))
     .with('notifications.turned-off', (named) => ({
       kind: named,
       clear: parseStored(named, storedOff, clear),

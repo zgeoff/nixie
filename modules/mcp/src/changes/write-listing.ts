@@ -9,25 +9,18 @@ import { collectUnchanged } from './collect-unchanged.ts';
 import { isSameListing } from './is-same-listing.ts';
 import { toToolNames } from './to-tool-names.ts';
 import type { toolsChanged } from './tools-changed.ts';
-import type { toolsListed } from './tools-listed.ts';
 
-type ToolMessages = Threads<{
-  readonly 'tools-listed': typeof toolsListed;
-  readonly 'tools-changed': typeof toolsChanged;
-}>;
+type ToolMessages = Threads<{ readonly 'tools-changed': typeof toolsChanged }>;
 
 export interface ListingNews {
   readonly messages: Pick<ToolMessages, 'deliver' | 'readThreadsThatMay'>;
-
-  // The thread where the user reads what changed.
-  readonly threadID: string;
 
   // The tools that a listing gives the assistant.
   readonly pickOffer: PickOffer;
 }
 
-// Keeps a listing that says something new, and in the same commit tells the user what changed and each
-// thread that may use a changed tool. Nobody wakes for it, and nobody hears of the first listing.
+// Keeps a listing that says something new, and in the same commit tells each thread that may use a
+// changed tool. Nobody wakes for it, and nobody hears of the first listing.
 export async function writeListing(
   tx: WriteTx<MCPScope>,
   news: ListingNews,
@@ -54,10 +47,15 @@ export async function writeListing(
       ? null
       : collectToolChanges(news.pickOffer(server), news.pickOffer({ ...server, listing }));
 
-  const changed = (changes?.changed ?? []).map((name) => `${server.name}.${name}`);
+  const changed = changes?.changed ?? [];
 
   const readers =
-    changed.length === 0 ? [] : await news.messages.readThreadsThatMay(tx.wired, changed);
+    changed.length === 0
+      ? []
+      : await news.messages.readThreadsThatMay(
+          tx.wired,
+          changed.map((name) => `${server.name}.${name}`),
+        );
 
   const listed = await tx.append({
     kind: MCP_KINDS.listed,
@@ -77,30 +75,11 @@ export async function writeListing(
     await tx.dropWords({ type: LISTING_SUBJECT_TYPE, id: server.listingID });
   }
 
-  if (
-    changes === null ||
-    changes.added.length + changes.changed.length + changes.gone.length === 0
-  ) {
-    return;
-  }
-
-  const delivery = { key: listed.eventID, wake: false } as const;
-
-  await news.messages.deliver(tx.wired, news.threadID, 'tools-listed', {
-    ...delivery,
-    value: {
-      server: server.name,
-      added: toToolNames(changes.added),
-      changed: toToolNames(changes.changed),
-      gone: toToolNames(changes.gone),
-    },
-  });
-
   for (const threadID of readers) {
     await news.messages.deliver(tx.wired, threadID, 'tools-changed', {
-      ...delivery,
       key: `${listed.eventID}:changed`,
-      value: { server: server.name, changed: toToolNames(changes.changed) },
+      wake: false,
+      value: { server: server.name, changed: toToolNames(changed) },
     });
   }
 }

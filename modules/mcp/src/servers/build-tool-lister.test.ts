@@ -114,7 +114,7 @@ test('it keeps no record of a listing that gives the same tools in another order
   });
 });
 
-test('it tells the user every change of the tools, and each thread that may use one which changed', async () => {
+test('it tells each thread that may use a changed tool which tools changed', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -134,18 +134,7 @@ test('it tells the user every change of the tools, and each thread that may use 
     task: await ctx.readNews('task'),
   }).toStrictEqual({
     tools: ['orchard.prune', 'orchard.graft'],
-    home: expect.toIncludeSameMembers([
-      {
-        type: 'mcp.tools-listed',
-        value: {
-          server: 'orchard',
-          added: { named: ['graft'], more: 0 },
-          changed: { named: ['prune'], more: 0 },
-          gone: { named: ['water'], more: 0 },
-        },
-      },
-      toldThread,
-    ]),
+    home: [toldThread],
     task: [toldThread],
   });
 });

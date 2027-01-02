@@ -146,7 +146,6 @@ export function buildSmall(
     harness: options.model?.harness ?? null,
     model: { readModel: () => Promise.resolve(options.model?.chosen ?? NO_MODEL) },
     scrubber: secretsService,
-    watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: () => Promise.resolve([]),
     words,
     ownerName: OWNER_NAME,
@@ -163,6 +162,9 @@ export function buildSmall(
     checks: [
       ...options.checks,
       ...boxes.map((box) => box.healthCheck),
+
+      // It serves no page of a thread, so a turn's issue opens the health page.
+      running.healthCheck,
       createWorkCheck(ports.readStatus),
     ],
     clock: options.clock,
@@ -181,7 +183,7 @@ export function buildSmall(
   // A missing or unknown row is a type error. A trigger has a row too.
   const capabilities = defineCapabilities<
     OperationsOf<typeof features, typeof services> &
-      Readonly<Record<'conversation.quiet' | 'time.at' | 'time.repeats', unknown>>
+      Readonly<Record<'conversation.quiet' | 'health.issue' | 'time.at' | 'time.repeats', unknown>>
   >(features)(CALLERS);
 
   const runsFreely = new Set([actors.owner.id, actors.host.id, actors['sign-in'].id]);

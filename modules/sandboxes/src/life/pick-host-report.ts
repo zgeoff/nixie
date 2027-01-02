@@ -12,14 +12,26 @@ export interface HostFacts {
 // What health says of the sandboxes. It names an image or a kind, and quotes no error.
 export function pickHostReport(facts: HostFacts): PartReport {
   if (!facts.isReady) {
-    return { isReady: false, reason: 'The sandbox host does not answer.' };
+    return {
+      isReady: false,
+      issues: [{ key: 'host', text: 'The sandbox host does not answer.', needsUser: false }],
+    };
   }
 
-  const reasons = [
-    ...facts.kindIssues,
-    ...facts.refusedImages.map((image) => `The sandbox host refused the image ${image}.`),
-    ...facts.failedKinds.map((kind) => `The last open of the sandbox ${kind} failed.`),
+  // Only a change of the host or of nixie's setup mends a kind or an image that the host refuses.
+  const [first, ...rest] = [
+    ...facts.kindIssues.map((text) => ({ key: `kind:${text}`, text, needsUser: true })),
+    ...facts.refusedImages.map((image) => ({
+      key: `image:${image}`,
+      text: `The sandbox host refused the image ${image}.`,
+      needsUser: true,
+    })),
+    ...facts.failedKinds.map((kind) => ({
+      key: `open:${kind}`,
+      text: `The last open of the sandbox ${kind} failed.`,
+      needsUser: false,
+    })),
   ];
 
-  return reasons.length === 0 ? { isReady: true } : { isReady: false, reason: reasons.join(' ') };
+  return first === undefined ? { isReady: true } : { isReady: false, issues: [first, ...rest] };
 }

@@ -75,6 +75,7 @@ test('it gives chat and calls the same tool reach, with goodbye reserved for cal
     'models.inspect-request-reference',
     'models.inspect-reply-reference',
     'instructions.render-reference',
+    'health.issue',
     'calls.goodbye',
   ]);
 
@@ -219,6 +220,7 @@ test('it keeps the internal operations outside the signed-in client capability',
     'conversation.add-agent-to-thread',
     'conversation.remove-agent-from-thread',
     'instructions.render-reference',
+    'health.issue',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',

@@ -11,7 +11,9 @@ function setupTest() {
         Promise.resolve({ holds: [], failing: [], leftOut: [], refusedPlaces: [], ...status }),
       );
 
-      return check.check(new AbortController().signal);
+      return check.check(new AbortController().signal, () =>
+        Promise.reject(new Error('this check reads no store')),
+      );
     },
   };
 }
@@ -24,7 +26,7 @@ test('it is ready when nothing fails', async () => {
   expect(report).toStrictEqual({ isReady: true });
 });
 
-test('it names each worker that keeps failing once, and never why', async () => {
+test('it finds one issue for each worker that keeps failing, and never says why', async () => {
   const ctx = setupTest();
 
   const report = await ctx.readReport({
@@ -37,8 +39,31 @@ test('it names each worker that keeps failing once, and never why', async () => 
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason: 'this work keeps failing: mail.poll, kernel.sends',
+    issues: [
+      { key: 'mail.poll', text: 'Background work keeps failing: mail.poll.', needsUser: false },
+      {
+        key: 'kernel.sends',
+        text: 'Background work keeps failing: kernel.sends.',
+        needsUser: false,
+      },
+    ],
   });
+});
+
+test.each([
+  { title: 'waits for a restart', failure: { untilRestart: true } },
+  { title: 'waits for a rebuild', failure: { needsRebuild: true } },
+  { title: 'is never tried again', failure: { notRetried: true } },
+])('it says that only you can mend work that $title', async (row) => {
+  const ctx = setupTest();
+
+  const report = await ctx.readReport({
+    failing: [
+      { worker: 'mail.poll', times: 3, sinceMs: 1000, reason: 'the rules broke', ...row.failure },
+    ],
+  });
+
+  expect(report).toMatchObject({ issues: [{ key: 'mail.poll', needsUser: true }] });
 });
 
 test('it stays ready, with a note, while the rules keep work from a place', async () => {
@@ -57,16 +82,26 @@ test('it stays ready, with a note, while the rules keep work from a place', asyn
   });
 });
 
-test('it counts what the kernel left out, and never names it', async () => {
+test('it finds one issue for a feature left out, and one that counts the operations left out of a feature', async () => {
   const ctx = setupTest();
 
   const report = await ctx.readReport({
-    failing: [{ worker: 'mail.poll', times: 3, sinceMs: 1000, reason: 'the rules broke' }],
-    leftOut: [{ name: 'orchard', reason: 'its name is taken' }],
+    leftOut: [
+      { name: 'orchard', reason: 'its name is taken' },
+      { name: 'shed.prune-everything', reason: 'its name is taken' },
+      { name: 'shed.lock', reason: 'its name is taken' },
+    ],
   });
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason: 'this work keeps failing: mail.poll; features or operations left out: 1',
+    issues: [
+      { key: 'left-out:orchard', text: 'nixie left out the feature orchard.', needsUser: true },
+      {
+        key: 'left-out-operations:shed',
+        text: 'nixie left out 2 operations of shed.',
+        needsUser: true,
+      },
+    ],
   });
 });

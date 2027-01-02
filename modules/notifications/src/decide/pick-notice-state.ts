@@ -31,7 +31,7 @@ export interface NoticeState {
 }
 
 // What the last notice leaves to do. One that was held back and reached nobody told nothing, so the
-// items that it brought are new again.
+// items that it brought are new again, and an item whose words changed still shows the old ones.
 export function pickNoticeState(notice: ToldNotice | null): NoticeState {
   if (notice === null) {
     return {
@@ -48,10 +48,20 @@ export function pickNoticeState(notice: ToldNotice | null): NoticeState {
   const isMissed = !notice.isTold && !isPending && notice.pushes.includes('held');
 
   return {
-    covered: isMissed ? notice.covers.filter((item) => !item.isNew) : notice.covers,
+    covered: isMissed ? dropUntold(notice.covers) : notice.covers,
     unheard: isAlert && isPending ? notice.covers.filter((item) => item.isNew) : [],
     isAlertHeld: notice.isAlertHeld ?? (isAlert && isMissed),
     isAlertPending: isAlert && isPending,
     isMissed,
   };
+}
+
+function dropUntold(covers: readonly CoveredItem[]): readonly CoveredItem[] {
+  return covers
+    .filter((item) => !item.isNew)
+    .map((item) => {
+      const { rewordedAtMs: _, ...told } = item;
+
+      return told;
+    });
 }

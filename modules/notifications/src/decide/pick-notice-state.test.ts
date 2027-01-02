@@ -91,6 +91,18 @@ test.each([
   });
 });
 
+test('it forgets when the words of an item changed once a held notice could not bring them', () => {
+  expect(
+    pickNoticeState({
+      level: 'silent',
+      covers: [{ ...COVERED_BED, rewordedAtMs: 90 }],
+      pushes: ['held'],
+      isTold: false,
+      isAlertHeld: null,
+    }).covered,
+  ).toStrictEqual([COVERED_BED]);
+});
+
 test('it names what an alert on its way brought, while no browser has got it', () => {
   expect(
     pickNoticeState({

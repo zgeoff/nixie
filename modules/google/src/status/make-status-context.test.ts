@@ -63,7 +63,7 @@ test('it opens a transcript with a line on an account that is broken, and how to
   expect(blocks).toStrictEqual([
     {
       title: 'Google accounts',
-      text: "The Google account robin@library.example doesn't work. Google ended its sign-in, so only a new sign-in helps. It broke at Tue 2 Mar 2027, 09:00, UTC. It last worked at Mon 1 Mar 2027, 09:00, UTC. Wren can sign in to it again on the Google page, at /google. Tell Wren about an account when a request needs it or Wren asks. Tell of a long break once, when the news says so. Mention a sign-in that ends soon only when it matters to the request or Wren asks. Say each of these once in a session.",
+      text: "The Google account robin@library.example doesn't work. Google ended its sign-in, so only a new sign-in helps. It broke at Tue 2 Mar 2027, 09:00, UTC. It last worked at Mon 1 Mar 2027, 09:00, UTC. Wren can sign in to it again on the Google page, at /google. Tell Wren about an account when a request needs it or Wren asks. Mention a sign-in that ends soon only when it matters to the request or Wren asks. Say each of these once in a session.",
       isStatus: true,
     },
   ]);

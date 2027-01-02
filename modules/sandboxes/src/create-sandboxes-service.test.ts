@@ -150,7 +150,10 @@ function setupTest() {
     settings,
     lines,
     readHost: () => getService().readHost(),
-    readHealth: () => getService().healthCheck.check(new AbortController().signal),
+    readHealth: () =>
+      getService().healthCheck.check(new AbortController().signal, () =>
+        Promise.reject(new Error('this check reads no store')),
+      ),
     getClock: () => getHost().clock,
 
     // Moves the clock a second at a time, so each wait that a round starts ends too.
@@ -820,7 +823,16 @@ test('it starts with one image refused, opens a sandbox of another, and is well 
     isReady: ctx.readHost().isReady,
     failures: ctx.failures,
   }).toStrictEqual({
-    refused: { isReady: false, reason: 'The sandbox host refused the image kind:refused.' },
+    refused: {
+      isReady: false,
+      issues: [
+        {
+          key: 'image:kind:refused',
+          text: 'The sandbox host refused the image kind:refused.',
+          needsUser: true,
+        },
+      ],
+    },
     opened: 'fulfilled',
     taken: { isReady: true },
     isReady: true,
@@ -845,7 +857,10 @@ test('it is not well while the host is silent, and names no error', async () => 
 
   const report = await ctx.readHealth();
 
-  expect(report).toStrictEqual({ isReady: false, reason: 'The sandbox host does not answer.' });
+  expect(report).toStrictEqual({
+    isReady: false,
+    issues: [{ key: 'host', text: 'The sandbox host does not answer.', needsUser: false }],
+  });
 });
 
 test('it is not well from a persistent sandbox that would not open until one opens', async () => {
@@ -867,7 +882,16 @@ test('it is not well from a persistent sandbox that would not open until one ope
   const opened = await ctx.readHealth();
 
   expect({ failed, opened }).toStrictEqual({
-    failed: { isReady: false, reason: 'The last open of the sandbox kinds.box failed.' },
+    failed: {
+      isReady: false,
+      issues: [
+        {
+          key: 'open:kinds.box',
+          text: 'The last open of the sandbox kinds.box failed.',
+          needsUser: false,
+        },
+      ],
+    },
     opened: { isReady: true },
   });
 });
@@ -1060,7 +1084,16 @@ test('it gives a host an hour to take an image, and tries again a minute later',
 
   expect({ within, over, taken }).toStrictEqual({
     within: { isReady: true },
-    over: { isReady: false, reason: 'The sandbox host refused the image kind:1.' },
+    over: {
+      isReady: false,
+      issues: [
+        {
+          key: 'image:kind:1',
+          text: 'The sandbox host refused the image kind:1.',
+          needsUser: true,
+        },
+      ],
+    },
     taken: { isReady: true },
   });
 });

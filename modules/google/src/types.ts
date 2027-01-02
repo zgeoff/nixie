@@ -12,9 +12,6 @@ import type { SecretHandle, SignInHandle } from '@heynixie/secrets';
 import type { FAILING_REASONS, PERMISSIONS } from './constants.ts';
 
 export interface GoogleOptions {
-  // The thread that hears that an account broke, works again or was turned off.
-  readonly news: { readonly threadID: string };
-
   // The user's configured name.
   readonly ownerName: string;
 
@@ -43,9 +40,6 @@ export interface GoogleOptions {
 
   // How often nixie looks for new mail.
   readonly gmailPollIntervalMs: number;
-
-  // How long an account is broken before the news says so again.
-  readonly breakNoticeMs: number;
 
   // How long an answer to a mail wakes whoever sent the mail, when they name no time.
   readonly replyExpiryMs: number;
@@ -100,7 +94,6 @@ export interface Account {
   readonly state: AccountState;
   readonly why: FailingReason | null;
   readonly brokenSinceMs: number | null;
-  readonly failedCalls: number;
   readonly lastWorkedAtMs: number | null;
   readonly endsAtMs: number | null;
 
@@ -150,9 +143,6 @@ interface AccountsTable {
   state: AccountState;
   why: FailingReason | null;
   broken_since_ms: number | null;
-
-  // The calls that failed since it broke.
-  failed_calls: number;
   last_worked_at_ms: number | null;
 
   // JSON: what the last check since the sign-in found of each permission, or null before one.

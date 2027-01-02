@@ -146,7 +146,7 @@ test("it keeps the words of an event marked as outside words when they copy nixi
   }
 });
 
-test('it says that only a new sign-in helps when Google refuses the sign-in, and counts the call', async () => {
+test('it says that only a new sign-in helps when Google refuses the sign-in', async () => {
   const ctx = await setupTest();
 
   ctx.google.endGrants(ctx.address);
@@ -155,16 +155,10 @@ test('it says that only a new sign-in helps when Google refuses the sign-in, and
 
   const refused = await ctx.list();
 
-  await ctx.connect({ subject: '1001', address: ctx.address }, { accountID: ctx.accountID });
-
-  const news = await ctx.readNews();
-
   expect(refused).toMatchObject({
     kind: 'refused',
     refusal: { kind: 'sign-in-again', accountID: ctx.accountID },
   });
-
-  expect(news.at(-1)).toContain('1 call failed');
 });
 
 test('it says that no answer came when Google stays silent, and asks you nothing', async () => {

@@ -159,7 +159,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const running = agent.create({
       harness: () => scripted.provider,
-      watchedThreadID: 'conversation',
       files: filing.readThreadFile,
       scrubber: { scrubText: (text) => text, scanText: () => null },
       model: {

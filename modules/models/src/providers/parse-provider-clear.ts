@@ -15,14 +15,14 @@ const connected = z.strictObject({
 });
 
 const refused = z.object({ provider: z.string(), atMs: z.int() });
-const disconnected = z.object({ provider: z.string() });
+const providerAlone = z.object({ provider: z.string() });
 
 export type ProviderClear =
   | { readonly kind: typeof PROVIDER_KINDS.connected; readonly clear: z.infer<typeof connected> }
   | { readonly kind: typeof PROVIDER_KINDS.keyRefused; readonly clear: z.infer<typeof refused> }
   | {
-      readonly kind: typeof PROVIDER_KINDS.disconnected;
-      readonly clear: z.infer<typeof disconnected>;
+      readonly kind: typeof PROVIDER_KINDS.keyAccepted | typeof PROVIDER_KINDS.disconnected;
+      readonly clear: z.infer<typeof providerAlone>;
     };
 
 // The one reader of what the events of a provider keep in the clear.
@@ -37,9 +37,9 @@ export function parseProviderClear(kind: string, clear: unknown): ProviderClear 
       kind: named,
       clear: parseStored(named, refused, clear),
     }))
-    .with(PROVIDER_KINDS.disconnected, (named) => ({
-      kind: named,
-      clear: parseStored(named, disconnected, clear),
+    .with(PROVIDER_KINDS.keyAccepted, PROVIDER_KINDS.disconnected, (matched) => ({
+      kind: matched,
+      clear: parseStored(matched, providerAlone, clear),
     }))
     .otherwise(() => {
       throw new Error(`${kind} is not an event kind of a model provider`);

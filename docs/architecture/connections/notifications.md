@@ -2,7 +2,8 @@
 
 Two questions can arrive while the user is away, and one can expire before the phone lights up. Just
 before sending a notice, nixie checks which cards still need an answer and includes each card's
-question. The assistant can send a separate message.
+question. The same notice tells of each open
+[platform issue](../server/starting.md#platform-issues). The assistant can send a separate message.
 
 ```mermaid
 flowchart LR
@@ -25,7 +26,9 @@ when to ring. The user can [turn on notices](../../guides/notices.md) in several
 nixie encrypts each push for one browser, so the push service cannot read the text. The phone
 displays the text even when locked, unless its settings hide notification previews.
 
-Waiting cards share one notice, with one question per line. Each update replaces that notice. Each
+Waiting cards and open platform issues share one notice, with one line for each. A tap opens the
+page that fixes them when they all share a page, and the approvals page otherwise. Each update
+replaces that notice. When the text of an open issue changes, the replacement makes no sound. Each
 message has its own notice, so updating the cards leaves messages in place.
 
 The server remembers which cards the previous notice covered. If a new question replaces one the

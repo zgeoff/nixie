@@ -8,7 +8,6 @@ import { Icon } from '../design/icon/icon.tsx';
 import { Pressable } from '../design/pressable/pressable.tsx';
 import { Wordmark } from '../design/wordmark/wordmark.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
-import { FailureNotice } from '../failures/failure-notice.tsx';
 import { LockNotice } from '../lock/lock-notice.tsx';
 import { LockNow } from '../lock/lock-now.tsx';
 import { ModuleNotices } from '../modules/module-notices.tsx';
@@ -410,7 +409,6 @@ export function AppShell(props: AppShellProps): ReactNode {
       <div>
         {holds !== undefined && pickPause(holds) !== null ? <PauseBanner /> : null}
         <ModuleNotices />
-        <FailureNotice />
         <RetryNotice />
         <LockNotice className={alert} />
         {isAsking && lost > 0 ? (

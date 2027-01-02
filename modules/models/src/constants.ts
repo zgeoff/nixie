@@ -13,6 +13,7 @@ export const PROVIDER_SUBJECT_TYPE = 'models.provider';
 export const PROVIDER_KINDS = {
   connected: 'models.connected',
   keyRefused: 'models.key-refused',
+  keyAccepted: 'models.key-accepted',
   disconnected: 'models.disconnected',
 } as const;
 

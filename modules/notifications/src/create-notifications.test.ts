@@ -254,6 +254,15 @@ async function setupTest(options: NotificationsOptions = {}) {
     },
     touchBeds,
 
+    // Says that what waits changed, as a source that wakes on no subject type has to.
+    noteWaitingChanged: async () => {
+      await ctx.kernel.write(readParts().garden, (tx) =>
+        readParts().notifications.noteWaitingChanged(tx.wired),
+      );
+
+      await waitForQuiet();
+    },
+
     // Moves the clock a second at a time, so each worker wakes at its own time.
     pass: async (seconds: number) => {
       for (let second = 0; second < seconds; second += 1) {
@@ -368,6 +377,28 @@ test('it gives a line to what waits in every source', async () => {
 
   expect(ctx.listReceived(phone)).toStrictEqual([
     { text: 'roses\ngravel', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+  ]);
+});
+
+test('it reads the sources again when told that what waits changed', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  ctx.world.paths.push({
+    subject: { type: 'garden.bed', id: 'gravel' },
+    sinceMs: ctx.now(),
+    level: 'alert',
+    text: 'gravel',
+  });
+
+  await ctx.noteWaitingChanged();
+  await ctx.pass(30);
+
+  expect(ctx.listReceived(phone)).toStrictEqual([
+    { text: 'gravel', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
   ]);
 });
 
@@ -1174,6 +1205,80 @@ test('it sends a same-count silent replacement once when an alert retries after 
   });
 });
 
+test('it silently replaces the notice once when a waiting item says something new', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'roses', text: 'The roses are dry.' });
+  await ctx.pass(30);
+
+  const sinceMs = ctx.world.beds[0]?.sinceMs ?? 0;
+
+  ctx.world.beds = [
+    {
+      subject: { type: 'garden.bed', id: 'roses' },
+      sinceMs,
+      rewordedAtMs: ctx.now(),
+      level: 'alert',
+      text: 'The roses need a gardener.',
+    },
+  ];
+
+  await ctx.touchBeds();
+  await ctx.pass(30);
+  await ctx.skip(2 * HOUR_MS);
+
+  expect(ctx.listReceived(phone)).toStrictEqual([
+    { text: 'The roses are dry.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    { text: 'The roses need a gardener.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+  ]);
+});
+
+test('it replaces new words for a browser whose late alert brought the old ones', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.set(
+    PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  await ctx.addBed({ id: 'beans' });
+  await ctx.pass(30);
+
+  const fern: WaitingItem = {
+    subject: { type: 'garden.bed', id: 'fern' },
+    sinceMs: ctx.now(),
+    level: 'silent',
+    text: 'Move the fern',
+  };
+
+  ctx.world.beds = [fern];
+
+  await ctx.touchBeds();
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  await ctx.pass(120);
+
+  ctx.world.beds = [{ ...fern, rewordedAtMs: ctx.now(), text: 'Water the fern' }];
+
+  await ctx.touchBeds();
+  await ctx.pass(30);
+
+  expect(ctx.listReceived(phone).slice(2)).toStrictEqual([
+    { text: 'Move the fern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    { text: 'Water the fern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+  ]);
+});
+
 test('it sends a same-count replacement to the browser whose alert retry is held', async () => {
   const ctx = await setupTest();
 
@@ -1352,6 +1457,52 @@ test('it sends no second try while a call is live, and tells the browser afterwa
   await ctx.pass(90);
 
   expect([during, ctx.posted.length]).toStrictEqual([1, 2]);
+});
+
+test('it brings new words after a call that held them back', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'roses', text: 'The roses are dry.' });
+  await ctx.pass(30);
+
+  const sinceMs = ctx.world.beds[0]?.sinceMs ?? 0;
+
+  ctx.answers.set(
+    PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  ctx.world.beds = [
+    {
+      subject: { type: 'garden.bed', id: 'roses' },
+      sinceMs,
+      rewordedAtMs: ctx.now(),
+      level: 'alert',
+      text: 'The roses need a gardener.',
+    },
+  ];
+
+  await ctx.touchBeds();
+  await ctx.pass(30);
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  ctx.world.isCallLive = true;
+
+  await ctx.pass(90);
+
+  ctx.world.isCallLive = false;
+
+  await ctx.pass(90);
+
+  expect(ctx.listReceived(phone).at(-1)).toStrictEqual({
+    text: 'The roses need a gardener.',
+    link: `${NIXIE_ORIGIN}/approvals`,
+    isLoud: false,
+  });
 });
 
 test('it never repeats a push that the push service refuses for good', async () => {

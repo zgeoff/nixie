@@ -3,14 +3,7 @@ import type { AttemptContext, Operation, WriteTx, done } from '@heynixie/kernel'
 import { z } from 'zod';
 import type { CallAccount } from '../../accounts/make-account-caller.ts';
 import { readAccountChoice } from '../../accounts/read-account-choice.ts';
-import { writeFailedCall } from '../../accounts/write-failed-call.ts';
-import {
-  ACCOUNT_KINDS,
-  ACCOUNT_SUBJECT_TYPE,
-  GMAIL_ORIGIN,
-  READS_ACCOUNTS,
-  SEEN_KIND,
-} from '../../constants.ts';
+import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN, READS_ACCOUNTS, SEEN_KIND } from '../../constants.ts';
 import { readSeen } from '../../items/read-seen.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import type { GoogleOptions, GoogleScope } from '../../types.ts';
@@ -122,7 +115,7 @@ export function buildGmailRead<Input extends ReadInput, Output, Found>(
     output: shape.output,
     refusal: gmailRefusal,
     describeRefusal: (refusal) => describeGmailRefusal(refusal, deps.options.ownerName),
-    recordsUse: [SEEN_KIND, ACCOUNT_KINDS.callFailed],
+    recordsUse: [SEEN_KIND],
     isOffered: readHasGmail,
     check: async (input, tx) => {
       const choice = await readAccountChoice(tx, toAsk(input, tx.action.onlyUses));
@@ -177,7 +170,7 @@ export function buildGmailRead<Input extends ReadInput, Output, Found>(
           return toReadEnd(error);
         }
       },
-      record: async (tx, asked, outcome) => {
+      record: (tx, asked, outcome) => {
         const end = outcome.kind === 'done' ? outcome.sent : null;
 
         if (end?.kind === 'found') {
@@ -185,17 +178,18 @@ export function buildGmailRead<Input extends ReadInput, Output, Found>(
         }
 
         if (end?.kind === 'refused') {
-          return refuse(end.refusal);
+          return Promise.resolve(refuse(end.refusal));
         }
 
-        await writeFailedCall(tx, asked.accountID);
+        const signInAgain =
+          end === null
+            ? undefined
+            : refuse<GmailRefusal>({
+                kind: 'sign-in-again',
+                accountID: accountIDSchema.parse(asked.accountID),
+              });
 
-        return end === null
-          ? undefined
-          : refuse<GmailRefusal>({
-              kind: 'sign-in-again',
-              accountID: accountIDSchema.parse(asked.accountID),
-            });
+        return Promise.resolve(signInAgain);
       },
     },
   };

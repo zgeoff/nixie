@@ -2,6 +2,7 @@ export { buildCancelSchedule } from './build-cancel-schedule.ts';
 export { buildEditSchedule } from './build-edit-schedule.ts';
 export { buildListSchedules } from './build-list-schedules.ts';
 export { buildScheduleThread } from './build-schedule-thread.ts';
+export { createScheduleCheck, readHeldSchedules } from './create-schedule-check.ts';
 export { SCHEDULE_MIGRATION } from './schedule-migration.ts';
 export { SCHEDULE_PROJECTION } from './schedule-projection.ts';
 export { SCHEDULE_TIMER_PREFIX } from './to-schedule-timer-key.ts';

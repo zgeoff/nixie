@@ -7,7 +7,6 @@ import type { GiveFiles } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import { createConversation } from '../chat/create-conversation.ts';
 import type { CreateConversationOptions } from '../chat/types.ts';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
 
 export interface TestConversationOptions {
   readonly ownerID: string;
@@ -79,7 +78,6 @@ export function createTestConversation(options: TestConversationOptions) {
     harness: () => scripted.provider,
     model: { readModel: () => Promise.resolve(modelRead) },
     scrubber: { scrubText: (text) => text, scanText: () => null },
-    watchedThreadID: CONVERSATION_THREAD_ID,
     startsLoaded: 'all',
     surfaces: options.surfaces ?? [],
     readContext: () => Promise.resolve([]),

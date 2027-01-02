@@ -219,6 +219,7 @@ test.each([
     'NIXIE_WAKE_AFTER',
     { hint: expect.stringMatching(/^each thread now has a heartbeat of its own: set Heartbeat /u) },
   ],
+  ['NIXIE_GOOGLE_BREAK_NOTICE', { hint: expect.stringMatching(/ so remove this setting$/u) }],
 ])('it lists %s as unknown without its value', (name, hint) => {
   expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({
     kind: 'read',
@@ -229,8 +230,6 @@ test.each([
 
 test.each([
   ['NIXIE_OWNER_ZONE', 'Garden/Shed', 'must be an IANA time zone, such as Australia/Sydney'],
-  ['NIXIE_GOOGLE_BREAK_NOTICE', '15', 'must be a duration such as 500ms, 5s, 10m or 24h'],
-  ['NIXIE_GOOGLE_BREAK_NOTICE', '0m', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_VAULT_PENDING_NOTICE_AFTER', '7', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_VAULT_DUMPS_KEPT', '0', 'must be a whole number from 1, such as 50'],
   ['NIXIE_VAULT_DUMPS_KEPT', '2.5', 'must be a whole number from 1, such as 50'],
