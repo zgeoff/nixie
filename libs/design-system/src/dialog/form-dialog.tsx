@@ -18,6 +18,9 @@ export interface FormDialogProps {
   // Cancel, when left out
   readonly cancelLabel?: string | undefined;
 
+  // for a form that opens unasked, so a phone shows no keyboard over it
+  readonly startsAtCancel?: boolean | undefined;
+
   // the sky or the pink submit button; main, when left out
   readonly tone?: 'destructive' | 'main' | undefined;
   readonly isPending: boolean;
@@ -74,6 +77,7 @@ export function FormDialog(props: FormDialogProps): ReactNode {
               type="submit"
             />
             <Pressable
+              data-dialog-focus={props.startsAtCancel === true ? '' : undefined}
               disabled={isPending}
               kind="plain"
               label={props.cancelLabel ?? 'Cancel'}

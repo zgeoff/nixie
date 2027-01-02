@@ -39,6 +39,13 @@ test('it submits on Enter in a field', async () => {
   expect(ctx.handleSubmit).toHaveBeenCalledTimes(1);
 });
 
+test('it gives its cancel button the focus when its caller asks for that', () => {
+  const ctx = setupTest();
+  const page = ctx.renderForm({ startsAtCancel: true });
+
+  expect(page.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+});
+
 test('it closes on a press outside while nothing is typed', async () => {
   const ctx = setupTest();
   const page = ctx.renderForm();

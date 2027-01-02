@@ -51,10 +51,12 @@ const dialog = cva({
       centre: {
         margin: 'auto',
         maxHeight: 'calc(100dvh - 1.5rem)',
-        maxWidth: 'calc(100% - 1.5rem)',
         paddingBottom: 'slipY',
         paddingInlineEnd: 'slipX',
         width: '28rem',
+
+        // stronger than a width that the dialog's parent sets on each of its children
+        '&[open]': { maxWidth: 'calc(100% - 1.5rem)' },
         '&[data-size=form]': { width: '42rem' },
         '&[data-size=wide]': { width: '60rem' },
       },
