@@ -1702,7 +1702,7 @@ test('it finds and pins an older thread on a phone and can reopen it after a rel
 
   await page.signIn();
   await page.view.navigate(`${served.url}/threads`);
-  await page.waitForText('Walk number 31');
+  await page.waitForSelector('main ul[aria-label="Threads"] a');
 
   const oldest = `main a[href="/threads/${first.value.threadID}"]`;
 
