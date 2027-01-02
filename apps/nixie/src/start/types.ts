@@ -201,7 +201,6 @@ export interface GoogleSettings {
   readonly gmailPollIntervalMs: number;
 
   // how long an account stays broken before the assistant hears of it again
-  readonly breakNoticeMs: number;
 }
 
 // How the waits for news from outside behave, whichever feature the news comes from.

@@ -2,7 +2,7 @@
   "name": "@heynixie/google",
   "version": "0.0.0",
   "private": true,
-  "description": "the user's Google accounts: the sign-ins, which account an action uses, the news of one that breaks, and the tools for Gmail, Google Calendar and Google Drive",
+  "description": "the user's Google accounts: the sign-ins, which account an action uses, which of them stopped working, and the tools for Gmail, Google Calendar and Google Drive",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -19,7 +19,6 @@
     "@heynixie/sandboxes": "workspace:*",
     "@heynixie/secrets": "workspace:*",
     "@heynixie/threads": "workspace:*",
-    "@heynixie/timers": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
@@ -28,6 +27,7 @@
   },
   "devDependencies": {
     "@heynixie/storage": "workspace:*",
+    "@heynixie/timers": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

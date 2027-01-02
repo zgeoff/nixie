@@ -459,6 +459,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'files.open': ['you', ...callers],
     'files.list': ['you', ...callers],
     'health.read': ['you', ...callers],
+    'health.issue': callers,
     'files.look': callers,
 
     // The codes that sign a device in while nobody can.

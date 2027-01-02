@@ -1,7 +1,6 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import type { NewsDesk } from '../accounts/types.ts';
 import { ACCOUNT_SUBJECT_TYPE, TOKEN_ORIGIN } from '../constants.ts';
 import { readAccount } from '../state/read-account.ts';
 import type { GoogleScope, GoogleSignIns } from '../types.ts';
@@ -11,7 +10,6 @@ import { NO_ACCOUNT_WORDS, noAccount } from './no-account.ts';
 // Ends the sign-in, which tells Google, and erases what nixie holds of the account in the same commit.
 export function buildForgetAccount(
   signIns: Pick<GoogleSignIns, 'remove'>,
-  desk: Pick<NewsDesk, 'tell'>,
 ): Operation<GoogleScope, z.infer<typeof accountInput>, null, z.infer<typeof noAccount>> {
   return {
     description:
@@ -50,19 +48,6 @@ export function buildForgetAccount(
 
       await signIns.remove(tx, account.signInRef);
       await tx.forget({ type: ACCOUNT_SUBJECT_TYPE, id: account.accountID });
-
-      await desk.tell(tx, `forgotten/${tx.newID()}`, {
-        event: 'forgotten',
-        accountID: null,
-        state: 'working',
-        why: null,
-        brokenSinceMs: null,
-        lastWorkedAtMs: null,
-        endsAtMs: null,
-        permissions: [],
-        failedCalls: 0,
-        address: null,
-      });
 
       return done(null);
     },

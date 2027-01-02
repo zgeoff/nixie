@@ -1,7 +1,6 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ProbeResult, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { writeFailedCall } from '../../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
 import { makeSilences } from '../../sends/make-silences.ts';
@@ -205,7 +204,7 @@ export function buildMailDraft(
       foundID: (sent) => sent.draftGoogleID,
       record: async (tx, intent, outcome) => {
         if (outcome.kind !== 'done') {
-          return writeFailedCall(tx, intent.accountID);
+          return;
         }
 
         const written = outcome.sent;

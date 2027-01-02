@@ -75,6 +75,7 @@ export const NIXIE_TRIGGERS = [
   'google.mail-arrived',
   'screens.changed',
   'mail.arrived',
+  'health.issue',
 ] as const;
 
 // What a host command does, as a rule's effects: issue the codes that sign a device in while
@@ -191,7 +192,6 @@ export const RULE_SETTINGS = {
 // The settings of Google that a deployment leaves out: 2 minutes and 2 days.
 export const GOOGLE_SETTINGS = {
   gmailPollIntervalMs: 2 * 60 * 1000,
-  breakNoticeMs: 2 * 24 * 60 * 60 * 1000,
 } as const satisfies GoogleSettings;
 
 // The settings of the waits for news from outside that a deployment leaves out: 15 minutes and 7 days.
@@ -264,6 +264,15 @@ export const FAILED_PAGES_KEPT = 50;
 
 // How long nixie keeps what each action returned before it erases it.
 export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
+
+// The page that fixes an issue of each part of health. A part left out opens the health page.
+export const HEALTH_PAGES = {
+  work: '/failures',
+  google: '/google',
+  'tool-servers': '/servers',
+  models: '/model-providers',
+  schedules: '/threads/scheduled',
+} as const;
 
 // How much of a volume that nixie writes to is used, in percent, from which health says it is full.
 export const DISK_FULL_PERCENT = 90;

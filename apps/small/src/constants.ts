@@ -82,6 +82,9 @@ export const CALLERS = {
   'devices.sign-out-all': ['host'],
   'devices.enrol': ['sign-in'],
   'health.read': ['you'],
+
+  // Only you may read the health here, so no agent may wait for a platform issue.
+  'health.issue': [],
   'kernel.activity': ['you'],
   'kernel.actors': ['you'],
   'kernel.answer': ['you'],

@@ -53,7 +53,6 @@ export async function startOrchardHost(options: OrchardOptions) {
     const mcp = createMCP({
       usableBy: ['owner', 'yard'],
       clock,
-      news: { threadID: 'home' },
       returnURL: RETURN_URL,
       ...options.mcp,
     });

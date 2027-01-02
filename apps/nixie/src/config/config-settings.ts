@@ -277,11 +277,6 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: 'How often nixie looks for new mail in each Google account, such as 5m. 2m by default.',
   },
-  NIXIE_GOOGLE_BREAK_NOTICE: {
-    shape: 'text',
-    about:
-      'How long a Google account stays broken before nixie tells you once more, such as 36h. 2d by default.',
-  },
   NIXIE_WAKE_RULES_WINDOW: {
     shape: 'text',
     about:

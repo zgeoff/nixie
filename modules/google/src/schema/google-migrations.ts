@@ -64,4 +64,10 @@ export const GOOGLE_MIGRATIONS: readonly Migration[] = [
         polled_at_ms INTEGER NOT NULL) STRICT`.execute(db);
     },
   },
+  {
+    name: 'drop-failed-calls',
+    up: async (db) => {
+      await sql`ALTER TABLE google_accounts DROP COLUMN failed_calls`.execute(db);
+    },
+  },
 ];

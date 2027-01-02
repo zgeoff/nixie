@@ -206,7 +206,6 @@ export function pickNixieSettings(
 
   const google = toExactOptional({
     gmailPollIntervalMs: settings.NIXIE_GOOGLE_GMAIL_POLL_INTERVAL,
-    breakNoticeMs: settings.NIXIE_GOOGLE_BREAK_NOTICE,
   });
 
   const solver = settings.NIXIE_CAPTCHA_SOLVER;

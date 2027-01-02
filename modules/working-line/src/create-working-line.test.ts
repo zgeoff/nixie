@@ -137,7 +137,6 @@ async function setupTest() {
       readModel: () => Promise.resolve(small),
       asks: { readModel: () => Promise.resolve(small) },
     },
-    watchedThreadID: 'bed',
     scrubber: { scrubText: (text) => text, scanText: () => null },
     surfaces: [],
     startsLoaded: 'all',

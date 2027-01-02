@@ -39,5 +39,5 @@ export function parseAccountEvent(event: Pick<EventEnvelope, 'clear' | 'kind'>) 
     return { is: 'checked', ...parseStored(kind, checkedClear, clear) } as const;
   }
 
-  return { is: 'call-failed' } as const;
+  throw new Error(`${kind} is not an event kind of a Google account`);
 }

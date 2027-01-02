@@ -6,7 +6,7 @@ import { parseAccountEvent } from './parse-account-event.ts';
 
 type AccountChange = Partial<GoogleTables['google_accounts']>;
 
-const WORKING = { state: 'working', why: null, broken_since_ms: null, failed_calls: 0 } as const;
+const WORKING = { state: 'working', why: null, broken_since_ms: null } as const;
 
 // Every account. A forgotten one keeps its sign-in's ref, so the page can say what Google answered.
 export const accountsProjection: Projection<GoogleTables> = {
@@ -52,13 +52,6 @@ export const accountsProjection: Projection<GoogleTables> = {
           last_worked_at_ms: event.atMs,
         }),
       )
-      .with({ is: 'call-failed' }, async () => {
-        await db
-          .updateTable('google_accounts')
-          .set((eb) => ({ failed_calls: eb('failed_calls', '+', 1) }))
-          .where('account_id', '=', accountID)
-          .execute();
-      })
       .exhaustive();
   },
   forget: async (db, event) => {

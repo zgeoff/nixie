@@ -139,10 +139,6 @@ export interface LoopServiceOptions<Profile> {
   readonly model: AgentModel<Profile>;
   readonly scrubber: AgentScrubber;
 
-  // The thread whose failing turns the health check tells of even once they gave up, which is the
-  // conversation. It tells of any other thread's while its turn still tries again.
-  readonly watchedThreadID: string;
-
   // Hears of each transcript that a thread opens, in the transaction that does it. When it throws, its own writes are undone and the record is kept.
   readonly onTranscriptOpened?: (wired: WiredTx, opened: OpenedTranscript) => Promise<void>;
 
@@ -195,8 +191,8 @@ export interface AgentOptions<Profile>
 export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>, AgentReads {
   readonly owner: LoopFeature;
 
-  // Not ready once a turn of the conversation gives up, or at the first credential a provider refuses,
-  // until the model answers again or the thread's agent is gone.
+  // Not ready while the open turn of any thread keeps failing, or its latest turn gave up, until the
+  // model answers, a newer turn opens, the thread starts afresh or its agent is gone.
   readonly healthCheck: HealthCheck;
 
   // The thread's open turn, which runs or waits to go on, or null when none is open.

@@ -45,16 +45,12 @@ async function setupTest() {
       };
     },
 
-    // The first sentence of each piece of news.
-    readTopics: async () => {
-      const news = await host.readNews();
-
-      return news.map((words) => words.split('. ')[0]);
-    },
+    // The events that noted a change of an account, turning it off and on included.
+    countChanges: () => host.countEvents('google.account-changed'),
   };
 }
 
-test('it ends an account at the end of its sign-in, and tells of it once, though Google still renews it', async () => {
+test('it ends an account at the end of its sign-in, and notes it once, though Google still renews it', async () => {
   const ctx = await setupTest();
 
   await ctx.connect(ctx.robin, { lastsMs: 60 * 60_000 });
@@ -68,18 +64,11 @@ test('it ends an account at the end of its sign-in, and tells of it once, though
 
   await ctx.advance(DAY_MS);
 
-  const news = await ctx.readNews();
-
-  expect({ before, after }).toStrictEqual({
+  expect({ before, after, changes: await ctx.countChanges() }).toStrictEqual({
     before: [{ state: 'working', brokenSinceMs: null }],
     after: [{ state: 'ended', brokenSinceMs: Date.parse('2027-03-01T10:00:00Z') }],
+    changes: 1,
   });
-
-  expect(news).toHaveLength(2);
-
-  expect(news[1]).toStartWith(
-    'A Google account stopped working. Google ended its sign-in, so only a new sign-in helps. It broke at 2027-03-01T10:00:00.000Z.',
-  );
 });
 
 test.each([
@@ -121,34 +110,11 @@ test('it notes an end that came while nixie was down, from the time of the end',
   await ctx.crash();
 
   const account = await ctx.readAccount();
-  const topics = await ctx.readTopics();
 
-  expect(account).toStrictEqual([
-    { state: 'ended', brokenSinceMs: Date.parse('2027-03-01T10:00:00Z') },
-  ]);
-
-  expect(topics.filter((topic) => topic === 'A Google account stopped working')).toHaveLength(1);
-});
-
-test('it tells once more after 2 days, and of the return with your next sign-in', async () => {
-  const ctx = await setupTest();
-  const accountID = await ctx.connect(ctx.robin, { lastsMs: 60 * 60_000 });
-
-  await ctx.advance(60 * 60_000);
-  await ctx.advance(2 * DAY_MS);
-  await ctx.connect(ctx.robin, { accountID });
-  await ctx.advance(DAY_MS);
-
-  const account = await ctx.readAccount();
-  const topics = await ctx.readTopics();
-
-  expect(account).toStrictEqual([{ state: 'working', brokenSinceMs: null }]);
-
-  expect(topics.slice(1)).toStrictEqual([
-    'A Google account stopped working',
-    "A Google account still doesn't work after 2 days",
-    'A Google account works again',
-  ]);
+  expect({ account, changes: await ctx.countChanges() }).toStrictEqual({
+    account: [{ state: 'ended', brokenSinceMs: Date.parse('2027-03-01T10:00:00Z') }],
+    changes: 1,
+  });
 });
 
 test('it refuses a change that waited for your yes past the end, and writes nothing', async () => {
@@ -237,7 +203,7 @@ test('it shows the whole mail when it asks you, after the end, whether the mail 
   ]);
 });
 
-test('it tells once of an end that you turn the account on after, while a check of another is out', async () => {
+test('it notes once an end that you turn the account on after, while a check of another is out', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin, { lastsMs: DAY_MS + 5000 });
 
@@ -258,12 +224,13 @@ test('it tells once of an end that you turn the account on after, while a check 
 
   await ctx.advance(60_000);
 
-  const topics = await ctx.readTopics();
+  // Off, on, and the one end.
+  const changes = await ctx.countChanges();
 
-  expect(topics.filter((topic) => topic === 'A Google account stopped working')).toHaveLength(1);
+  expect(changes).toBe(3);
 });
 
-test('it tells of no return when you sign in again before the end was told', async () => {
+test('it leaves an account working when you sign in again before its end was noted', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin, { lastsMs: DAY_MS + 5000 });
 
@@ -291,13 +258,11 @@ test('it tells of no return when you sign in again before the end was told', asy
   await ctx.advance(60_000);
 
   const account = await ctx.readAccount();
-  const topics = await ctx.readTopics();
 
   expect(account).toStrictEqual([{ state: 'working', brokenSinceMs: null }]);
-  expect(topics).not.toContain('A Google account works again');
 });
 
-test('it keeps one that failed before its end as one break, and never as working again', async () => {
+test('it keeps one that failed before its end as one break', async () => {
   const ctx = await setupTest();
 
   await ctx.connect(ctx.robin, { lastsMs: DAY_MS + 4 * 60 * 60_000 });
@@ -319,31 +284,21 @@ test('it keeps one that failed before its end as one break, and never as working
   await ctx.advance(DAY_MS);
 
   const ended = await ctx.readAccount();
-  const topics = await ctx.readTopics();
 
   expect(failing).toMatchObject([{ state: 'failing' }]);
   expect(ended).toMatchObject([{ state: 'ended', brokenSinceMs: failing[0]?.brokenSinceMs }]);
-  expect(topics).not.toContain('A Google account works again');
 });
 
-test('it keeps the news of an end for the time you turn the account on', async () => {
+test('it keeps an end that comes while the account is off for the time you turn it on', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin, { lastsMs: 60 * 60_000 });
 
   await ctx.act('google.turn-off', { accountID });
   await ctx.advance(60 * 60_000);
-
-  const whileOff = await ctx.readTopics();
-
   await ctx.act('google.turn-on', { accountID });
   await ctx.settle();
 
-  const topics = await ctx.readTopics();
+  const account = await ctx.readAccount();
 
-  expect(whileOff).not.toContain('A Google account stopped working');
-
-  expect(topics.slice(whileOff.length)).toStrictEqual([
-    'Wren turned a Google account on again',
-    'A Google account stopped working',
-  ]);
+  expect(account).toMatchObject([{ state: 'ended' }]);
 });

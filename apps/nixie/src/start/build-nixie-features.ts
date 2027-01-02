@@ -4,7 +4,6 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import { ACCOUNT_SUBJECT_TYPE } from '@heynixie/google';
-import { createHealth, createWorkCheck } from '@heynixie/health';
 import { buildSignInReturnURL } from '@heynixie/http-surface';
 import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
 import { createKernelPorts } from '@heynixie/kernel';
@@ -32,6 +31,7 @@ import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieGoogle } from '../google/build-nixie-google.ts';
+import { buildNixieHealth } from '../health/build-nixie-health.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
@@ -246,7 +246,6 @@ export function buildNixieFeatures(
   const mcp = createMCP({
     usableBy: ['you', 'conversation', 'calls'],
     clock: parts.clock,
-    news: { threadID: CONVERSATION_THREAD_ID },
     returnURL,
     settings: parts.mcp ?? {},
     localOrigins: (parts.networkSettings?.localOrigins ?? []).filter(
@@ -427,31 +426,35 @@ export function buildNixieFeatures(
     { ordinary: assistant.conversation.ordinary, registry: assistant.agents },
   );
 
+  const readLink = makeNoticeLinkRead(assistant.conversation.ordinary, (wired, threadID) =>
+    calls.readCallParent(wired, threadID),
+  );
+
+  const health = buildNixieHealth({
+    checks: [
+      ...own.checks,
+      assistant.agent.healthCheck,
+      modelChoice.check,
+      google.check,
+      mcp.check,
+      ...assistant.conversation.scheduleChecks,
+    ],
+    readStatus: ports.readStatus,
+    parts,
+    readLink,
+  });
+
   const notifications = createNotifications({
-    sources: [ruling.waiting, computer.waiting, vault.waiting],
+    sources: [ruling.waiting, computer.waiting, vault.waiting, health.waiting],
     origin,
     readZone,
     batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
     presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-    readLink: makeNoticeLinkRead(assistant.conversation.ordinary, (wired, threadID) =>
-      calls.readCallParent(wired, threadID),
-    ),
+    readLink,
     isSessionLive: devices.isSessionLive,
     readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
     calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },
-  });
-
-  const health = createHealth({
-    checks: [
-      ...(parts.checks ?? []),
-      ...own.checks,
-      assistant.agent.healthCheck,
-      modelChoice.check,
-      google.check,
-      createWorkCheck(ports.readStatus),
-    ],
-    clock: parts.clock,
   });
 
   const logExport = createLogExport({

@@ -10,7 +10,6 @@ import type {
 import { z } from 'zod';
 import type { CallContext } from '../accounts/make-account-caller.ts';
 import { readIsOffered } from '../accounts/read-is-offered.ts';
-import { writeFailedCall } from '../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, APIS_ORIGIN } from '../constants.ts';
 import type { Account, AccountID, GoogleScope, Permission } from '../types.ts';
 import { makeAskGoogle } from '../wire/make-ask-google.ts';
@@ -318,10 +317,6 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
           }),
       record: async (tx, intent, outcome) => {
         const sent = outcome.kind === 'done' ? outcome.sent : null;
-
-        if (outcome.kind !== 'done') {
-          await writeFailedCall(tx, intent.accountID);
-        }
 
         return sent === null
           ? undefined

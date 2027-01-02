@@ -208,8 +208,9 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           context.read((tx) =>
             loop.readPort(tx.wired, (ltx) =>
               readTurnsReport(ltx, {
-                watchedThreadID: options.watchedThreadID,
-                openThreadIDs: knownTurns.keys(),
+                openThreadIDs: [...knownTurns]
+                  .filter(([, turn]) => turn.waitsFor?.kind !== 'model')
+                  .map(([threadID]) => threadID),
                 failureLimit: settings.unansweredLimit,
               }),
             ),

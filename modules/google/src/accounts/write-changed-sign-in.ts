@@ -5,7 +5,6 @@ import { readAccounts } from '../state/read-accounts.ts';
 import type { GoogleScope } from '../types.ts';
 import type { BreakParts } from './types.ts';
 import { writeBrokenAccount } from './write-broken-account.ts';
-import { writeWorksAgain } from './write-works-again.ts';
 
 // Notes that the sign-in of an account began to fail, works again, or was ended by Google.
 export async function writeChangedSignIn(
@@ -44,6 +43,4 @@ export async function writeChangedSignIn(
       lastWorkedAtMs: parts.memory.lastWorkedAtMs.get(account.accountID) ?? account.lastWorkedAtMs,
     },
   });
-
-  await writeWorksAgain(tx, parts.desk, account);
 }

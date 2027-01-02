@@ -3,7 +3,6 @@ import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { readAccountChoice } from '../../accounts/read-account-choice.ts';
 import type { AccountChoice } from '../../accounts/read-account-choice.ts';
-import { writeFailedCall } from '../../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { readSeen } from '../../items/read-seen.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
@@ -198,9 +197,9 @@ export function buildMailLabel(
             : toChangeError(error, intent.accountID, options.ownerName);
         }
       },
-      record: (tx, intent, outcome) => {
+      record: (_tx, intent, outcome) => {
         if (outcome.kind !== 'done') {
-          return writeFailedCall(tx, intent.accountID);
+          return Promise.resolve(undefined);
         }
 
         const labelled = done({

@@ -1784,7 +1784,9 @@ test('it refuses a different attachment of the right size while file health repo
   const log = `${ctx.dataPath}-wal`;
   const logBefore = readFileSync(log);
 
-  const fileHealth = await health.check(new AbortController().signal);
+  const fileHealth = await health.check(new AbortController().signal, () =>
+    Promise.reject(new Error('this check reads no store')),
+  );
 
   const ended = await ctx.restore('complete', openWriterLock, destination, () =>
     Promise.resolve(kept),

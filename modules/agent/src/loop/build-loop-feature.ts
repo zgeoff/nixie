@@ -8,6 +8,7 @@ import { buildReadResults } from './operations/build-read-results.ts';
 import { buildReadTranscript } from './operations/build-read-transcript.ts';
 import { buildReadTurns } from './operations/build-read-turns.ts';
 import { addErasedIndex } from './state/add-erased-index.ts';
+import { addFailedEndIndex } from './state/add-failed-end-index.ts';
 import { buildAsksProjection } from './state/build-asks-projection.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
 import { createAsksTable } from './state/create-asks-table.ts';
@@ -106,6 +107,7 @@ function defineLoopKit(guest: GuestUse | null) {
       { name: 'create-records', up: createLoopTables },
       { name: 'create-asks', up: createAsksTable },
       { name: 'add-erased-index', up: addErasedIndex },
+      { name: 'add-failed-end-index', up: addFailedEndIndex },
     ],
     uses: guest === null ? {} : { guest },
   });

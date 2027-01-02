@@ -1,11 +1,10 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import type { Clock } from '@heynixie/kernel';
+import type { Clock, HealthCheck } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import type { CallParts, WaitingAsk } from './call/types.ts';
 import { toolsChanged } from './changes/tools-changed.ts';
-import { toolsListed } from './changes/tools-listed.ts';
 import { MCP_KINDS, SERVER_SHORT_ID_PREFIX, SERVER_SUBJECT_TYPE } from './constants.ts';
 import { makeOfferPicker } from './corrections/make-offer-picker.ts';
 import { buildConnect } from './operations/build-connect.ts';
@@ -17,6 +16,7 @@ import { buildToolLister } from './servers/build-tool-lister.ts';
 import { createServerList } from './servers/create-server-list.ts';
 import { findTrouble } from './servers/find-trouble.ts';
 import { makeServerFeatures } from './servers/make-server-features.ts';
+import { pickServerIssues } from './servers/pick-server-issues.ts';
 import { buildSignInHooks } from './sign-in/build-sign-in-hooks.ts';
 import { buildServerFeature } from './tools/build-server-feature.ts';
 import type { MCPScope, ToolCorrections } from './types.ts';
@@ -38,9 +38,6 @@ export interface MCPOptions {
 
   // Times each listing and each call.
   readonly clock: Clock;
-
-  // The thread where the user reads which tools a server changed.
-  readonly news: { readonly threadID: string };
 
   // Where each sign-in site sends the user's browser back to, or null while nixie has no web address.
   readonly returnURL: string | null;
@@ -72,10 +69,7 @@ export function createMCP(options: MCPOptions) {
     uses: {
       signIns: secrets.signIns.use<MCPScope>({ type: 'sign-in', ...buildSignInHooks(list) }),
       keys: secrets.use({ type: 'server-key' }),
-      messages: threads.messages.use({
-        'tools-listed': toolsListed,
-        'tools-changed': toolsChanged,
-      }),
+      messages: threads.messages.use({ 'tools-changed': toolsChanged }),
       files: files.use(),
     },
   });
@@ -107,7 +101,7 @@ export function createMCP(options: MCPOptions) {
   const lister = buildToolLister({
     list,
     secrets: serverSecrets,
-    news: { messages: kit.uses.messages, threadID: options.news.threadID, pickOffer },
+    news: { messages: kit.uses.messages, pickOffer },
     clock,
     listingMs: (settings.listingTimeoutSeconds ?? 10) * 1000,
   });
@@ -127,5 +121,12 @@ export function createMCP(options: MCPOptions) {
     workers: [kit.worker(lister)],
   });
 
-  return { feature };
+  const check: HealthCheck = {
+    part: 'tool-servers',
+    weight: 'advice',
+    explains: ['mcp.list-tools'],
+    check: () => Promise.resolve(pickServerIssues(list.list())),
+  };
+
+  return { feature, check };
 }

@@ -77,7 +77,6 @@ function renderLine(account: StatusAccount, zone: string, ownerName: string): st
 function renderRules(ownerName: string): string {
   return [
     `Tell ${ownerName} about an account when a request needs it or ${ownerName} asks.`,
-    'Tell of a long break once, when the news says so.',
     `Mention a sign-in that ends soon only when it matters to the request or ${ownerName} asks.`,
     'Say each of these once in a session.',
   ].join(' ');

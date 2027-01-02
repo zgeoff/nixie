@@ -42,7 +42,13 @@ export function createDiskCheck(
       if (fullest !== undefined && fullest.percent >= options.fullPercent) {
         return {
           isReady: false,
-          reason: `the volume that holds ${fullest.name} is ${String(fullest.percent)}% full`,
+          issues: [
+            {
+              key: 'full',
+              text: `The volume that holds ${fullest.name} is ${String(fullest.percent)}% full.`,
+              needsUser: false,
+            },
+          ],
         };
       }
 

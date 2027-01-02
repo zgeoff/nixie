@@ -1,20 +1,13 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { SignedIn } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
-import { ACCOUNT_KINDS, ACCOUNT_SUBJECT_TYPE, DAY_MS } from '../constants.ts';
+import { ACCOUNT_KINDS, ACCOUNT_SUBJECT_TYPE } from '../constants.ts';
 import { readAccount } from '../state/read-account.ts';
 import { toAccountAddress } from '../state/to-account-address.ts';
 import type { GoogleScope, GoogleSignIns } from '../types.ts';
-import { toTimerKey } from './to-timer-key.ts';
-import type { NewsDesk } from './types.ts';
-import { writeWorksAgain } from './write-works-again.ts';
-
-// How long before the end of a sign-in the news says so.
-export const ENDING_MS = 3 * DAY_MS;
 
 export interface SignedInParts {
   readonly signIns: Pick<GoogleSignIns, 'remove'>;
-  readonly desk: NewsDesk;
 }
 
 // Keeps an account that you signed in to. One that nixie has already keeps its ID and stays off if you
@@ -43,7 +36,7 @@ export async function writeSignedIn(
 
   const row = await tx.db
     .selectFrom('google_accounts')
-    .select(['account_id', 'broken_since_ms'])
+    .select('account_id')
     .where('event_id', 'is not', null)
     .where('identity_digest', '=', identityDigest)
     .executeTakeFirst();
@@ -72,21 +65,4 @@ export async function writeSignedIn(
     },
     payload: { address: toAccountAddress(identity.email) },
   });
-
-  // Nothing told of an end that no worker noted yet, so nothing tells of the return either.
-  if (known !== null && typeof row?.broken_since_ms === 'number') {
-    await writeWorksAgain(tx, parts.desk, known);
-  }
-
-  if (known !== null && known.endsAtMs !== null) {
-    await parts.desk.cancelTimer(tx, toTimerKey('ending', known.accountID, known.endsAtMs));
-  }
-
-  if (signedIn.endsAtMs !== null) {
-    await parts.desk.setTimer(tx, {
-      key: toTimerKey('ending', subject.id, signedIn.endsAtMs),
-      dueAtMs: Math.max(tx.nowMs, signedIn.endsAtMs - ENDING_MS),
-      accountID: subject.id,
-    });
-  }
 }

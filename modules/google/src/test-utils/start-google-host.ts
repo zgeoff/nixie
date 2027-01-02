@@ -25,8 +25,6 @@ import { buildBench, buildChores } from '@heynixie/threads/test-utils';
 import { timers } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { makeAccountNews } from '../accounts/make-account-news.ts';
-import { DAY_MS } from '../constants.ts';
 import { createGoogle } from '../create-google.ts';
 import type { mailMatch } from '../gmail/arrivals/mail-match.ts';
 import { mailArrived } from '../gmail/arrivals/mail-offers.ts';
@@ -78,7 +76,7 @@ const connectedSchema = z.object({ authorizeURL: z.string() });
 const storedNews = z.object({ value: z.unknown() });
 
 // A host with the Google feature on a stand-in Google, whose workers run on the manual clock. A thread
-// named home hears the news.
+// named home hears of mail.
 export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   const google = startStandInGoogle();
 
@@ -93,7 +91,6 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
 
   const options: GoogleOptions = {
     ...buildGmailOptions(gmail),
-    news: { threadID: 'home' },
     ownerName: 'Wren',
     clock: {
       now: () => running.clock.now(),
@@ -102,7 +99,6 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     readZone: () => Promise.resolve('Pacific/Auckland'),
     readShortID: (wired, subject) => now.host.host.shortIDs.readShortID(subject, wired),
     returnURL: 'https://nixie.example.org/sign-in/return',
-    breakNoticeMs: 2 * DAY_MS,
     ...changed,
   };
 
@@ -493,25 +489,11 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       await settle();
     },
 
-    // The words of the news, oldest first, with each time as an ISO date.
-    readNews: async () => {
-      const said = await now.host.readKindPayloads('threads.delivered');
-
-      const accountNews = makeAccountNews(options);
-      const formatWords = accountNews.formatWords;
-
-      invariant(formatWords !== undefined, 'the news has words');
-
-      return said.flatMap((payload) => {
-        if (payload.kind !== 'present') {
-          return [];
-        }
-
-        const value = accountNews.value.parse(storedNews.parse(payload.payload).value);
-
-        return [formatWords({ ...value, ...toShownTimes(value) })];
-      });
-    },
+    // What health hears of the accounts.
+    checkHealth: () =>
+      now.parts.feature.check.check(new AbortController().signal, (port) =>
+        now.host.host.readPorts(port),
+      ),
     crash: async () => {
       const next = createParts();
 
@@ -524,22 +506,4 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       await settle();
     },
   };
-}
-
-interface Times {
-  readonly brokenSinceMs: number | null;
-  readonly lastWorkedAtMs: number | null;
-  readonly endsAtMs: number | null;
-}
-
-function toShownTimes(times: Times) {
-  return {
-    brokenSinceMs: toShown(times.brokenSinceMs),
-    lastWorkedAtMs: toShown(times.lastWorkedAtMs),
-    endsAtMs: toShown(times.endsAtMs),
-  };
-}
-
-function toShown(atMs: number | null): string | null {
-  return atMs === null ? null : new Date(atMs).toISOString();
 }

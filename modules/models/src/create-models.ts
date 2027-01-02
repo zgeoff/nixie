@@ -1,7 +1,7 @@
 import type { ModelChoice, ModelUsage } from '@heynixie/agent';
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import type { PartReport, WiredTx } from '@heynixie/kernel';
+import type { PartReport, ReadWired, WiredTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
@@ -33,7 +33,10 @@ import { buildReadWarning } from './operations/build-read-warning.ts';
 import { buildSetModel } from './operations/build-set-model.ts';
 import { buildCredentials } from './providers/build-credentials.ts';
 import { createPlansWatch } from './providers/create-plans-watch.ts';
+import { pickProviderIssues } from './providers/pick-provider-issues.ts';
 import { PROVIDERS_PROJECTION } from './providers/providers-projection.ts';
+import { readCheckedProviders } from './providers/read-checked-providers.ts';
+import { writeKeyAccepted } from './providers/write-key-accepted.ts';
 import { writeKeyRefused } from './providers/write-key-refused.ts';
 import type { RefusedRequest } from './providers/write-key-refused.ts';
 import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
@@ -68,6 +71,9 @@ export interface ModelsOptions<Profile> {
 // How a request ended, as the agent tells it.
 interface EndedRequest extends RefusedRequest {
   readonly error: string | null;
+
+  // What cut it off, when something did.
+  readonly cutBy?: string;
 }
 
 // What ends a wait for a model: a provider that was connected, a choice, or a sign-in's own change.
@@ -195,22 +201,38 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   );
 
   const writeRefusal = kit.port((tx, end: EndedRequest) => writeKeyRefused(tx, deps, end));
+  const writeAccepted = kit.port(writeKeyAccepted);
 
-  // For the write that ends a request, so what waits next reads the refusal.
+  // For the write that ends a request, so what waits next reads the refusal, or that it is over.
   const noteRequestEnded = async (wired: WiredTx, end: EndedRequest): Promise<void> => {
     if (end.error === 'auth') {
       await writeRefusal(wired, end);
     }
+
+    // No error and no cut is an answer, so the credential works.
+    if (end.error === null && end.cutBy === undefined) {
+      await writeAccepted(wired, end);
+    }
   };
 
-  // Says how each plan stands.
+  const readChecked = kit.readPort((tx) => readCheckedProviders(tx, deps));
+
+  // Says which provider only you can put right, and how each plan stands.
   const check = {
     part: 'models',
     weight: 'advice',
-    check: (): Promise<PartReport> => {
+    check: async (_signal: AbortSignal, read: ReadWired): Promise<PartReport> => {
+      const checked = await read((wired) => readChecked(wired));
+
+      const report = pickProviderIssues(checked);
+
+      if (!report.isReady) {
+        return report;
+      }
+
       const plans = plansWatch.getLine();
 
-      return Promise.resolve({ isReady: true, ...(plans === null ? {} : { note: plans }) });
+      return { isReady: true, ...(plans === null ? {} : { note: plans }) };
     },
     hasLooked: () => plansWatch.getLine() !== null,
   } as const;

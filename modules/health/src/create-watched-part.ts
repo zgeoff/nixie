@@ -1,22 +1,32 @@
-import type { Clock, HealthCheck, Log, PartReport } from '@heynixie/kernel';
+import type { Clock, HealthCheck, Log, PartReport, ReadWired } from '@heynixie/kernel';
 import { toErrorFields } from '@heynixie/logger';
 import { DEFAULT_EVERY_MS } from './constants.ts';
-import type { PartCheck } from './types.ts';
+import type { CheckOutcome } from './issues/types.ts';
+import type { HealthReport, PartCheck } from './types.ts';
 
 interface CheckRound {
   // Aborts when nixie begins to stop, which no part failed for.
   readonly closing: AbortSignal;
   readonly log: Log;
+  readonly read: ReadWired;
+
+  // The workers whose failure another part reports now.
+  readonly explained: ReadonlySet<string>;
 }
 
+type PartLine = HealthReport['parts'][number];
+
 export interface WatchedPart extends Pick<HealthCheck, 'part' | 'weight'> {
+  readonly explains: readonly string[];
+  readonly reportsWorkers: boolean;
   readonly dueAtMs: () => number;
 
-  // Runs the check, or cuts it off, then keeps its answer and logs a change. Never rejects.
-  readonly check: (round: CheckRound) => Promise<void>;
+  // Runs the check, or cuts it off, then keeps its answer and logs a change. It gives what the run
+  // says of the part's issues, or null when nixie is stopping. Never rejects.
+  readonly check: (round: CheckRound) => Promise<CheckOutcome | null>;
 
   // The last answer, from memory.
-  readonly read: () => PartReport;
+  readonly read: () => PartLine;
 }
 
 const CHECK_TIMEOUT_MS = 2000;
@@ -25,9 +35,14 @@ const STALE_AFTER_INTERVALS = 3;
 // How soon a part whose first look has not ended is checked again.
 const FIRST_LOOK_EVERY_MS = 1000;
 
+// A check that ended, or why it didn't.
+type Answer =
+  | { readonly kind: 'ended'; readonly report: PartReport }
+  | { readonly kind: 'failed'; readonly reason: string };
+
 interface PartState {
   dueAtMs: number;
-  answer: { readonly report: PartReport; readonly atMs: number } | null;
+  answer: { readonly answer: Answer; readonly atMs: number } | null;
 
   // The reason of the last line that said the part broke, until one says it is ready again.
   loggedReason: string | null;
@@ -48,43 +63,45 @@ export function createWatchedPart(given: PartCheck, clock: Clock): WatchedPart {
   };
 
   // An error's message can quote a page or an address, so the reason holds its class alone.
-  const runCheck = async (signal: AbortSignal): Promise<PartReport> => {
+  const runCheck = async (signal: AbortSignal, read: ReadWired): Promise<Answer> => {
     state.isChecking = true;
 
     try {
-      return await given.check(signal);
+      return { kind: 'ended', report: await given.check(signal, read) };
     } catch (error) {
-      return { isReady: false, reason: `the check failed: ${toErrorFields(error).error}` };
+      return { kind: 'failed', reason: `the check failed: ${toErrorFields(error).error}` };
     } finally {
       state.isChecking = false;
     }
   };
 
-  const runCheckInTime = async (closing: AbortSignal): Promise<PartReport> => {
+  const runCheckInTime = async (round: CheckRound): Promise<Answer> => {
     const cut = new AbortController();
     const timer = new AbortController();
 
-    const report = await Promise.race([
-      runCheck(AbortSignal.any([cut.signal, closing])),
-      clock.sleep(CHECK_TIMEOUT_MS, AbortSignal.any([timer.signal, closing])).then(() => null),
+    const answer = await Promise.race([
+      runCheck(AbortSignal.any([cut.signal, round.closing]), round.read),
+      clock
+        .sleep(CHECK_TIMEOUT_MS, AbortSignal.any([timer.signal, round.closing]))
+        .then(() => null),
     ]);
 
     timer.abort();
 
-    if (report !== null) {
-      return report;
+    if (answer !== null) {
+      return answer;
     }
 
     cut.abort();
 
     return {
-      isReady: false,
+      kind: 'failed',
       reason: `the check took longer than ${String(CHECK_TIMEOUT_MS)} ms`,
     };
   };
 
-  const logChange = (report: PartReport, log: Log): void => {
-    const reason = report.isReady ? null : report.reason;
+  const logChange = (line: PartLine, log: Log): void => {
+    const reason = line.isReady ? null : line.reason;
 
     if (reason === state.loggedReason) {
       return;
@@ -102,6 +119,8 @@ export function createWatchedPart(given: PartCheck, clock: Clock): WatchedPart {
   return {
     part: given.part,
     weight: given.weight,
+    explains: given.explains ?? [],
+    reportsWorkers: given.reportsWorkers === true,
     dueAtMs: () => state.dueAtMs,
     check: async (round) => {
       const startedAtMs = clock.now();
@@ -110,40 +129,76 @@ export function createWatchedPart(given: PartCheck, clock: Clock): WatchedPart {
 
       // The last check was cut off and still runs, so what it said stands.
       if (state.isChecking && state.answer !== null) {
-        state.answer = { report: state.answer.report, atMs: startedAtMs };
+        state.answer = { answer: state.answer.answer, atMs: startedAtMs };
 
-        return;
+        return toOutcome(state.answer.answer, false);
       }
 
       // Asked before the check, so a look that ends during it can't pass for what the check read.
       const hasLooked = given.hasLooked?.() ?? true;
 
-      const report = await runCheckInTime(round.closing);
+      const run = await runCheckInTime(round);
 
       if (round.closing.aborted) {
-        return;
+        return null;
       }
+
+      const answer = given.reportsWorkers === true ? dropExplained(run, round.explained) : run;
 
       if (!hasLooked) {
         state.dueAtMs = startedAtMs + Math.min(FIRST_LOOK_EVERY_MS, everyMs);
 
-        if (report.isReady) {
-          return;
+        if (answer.kind === 'ended' && answer.report.isReady) {
+          return null;
         }
       }
 
-      state.answer = { report, atMs: clock.now() };
+      state.answer = { answer, atMs: clock.now() };
 
-      logChange(report, round.log);
+      logChange(toLine(given.part, answer), round.log);
+
+      return toOutcome(answer, hasLooked);
     },
     read: () => {
       if (state.answer === null) {
-        return { isReady: false, reason: 'the part is not checked yet' };
+        return { part: given.part, isReady: false, reason: 'the part is not checked yet' };
       }
 
       return clock.now() - state.answer.atMs > STALE_AFTER_INTERVALS * everyMs
-        ? { isReady: false, reason: 'the last check of the part is too old' }
-        : state.answer.report;
+        ? { part: given.part, isReady: false, reason: 'the last check of the part is too old' }
+        : toLine(given.part, state.answer.answer);
     },
   };
+}
+
+function toOutcome(answer: Answer, canClose: boolean): CheckOutcome {
+  if (answer.kind === 'failed') {
+    return { kind: 'failed' };
+  }
+
+  return { kind: 'reported', issues: answer.report.isReady ? [] : answer.report.issues, canClose };
+}
+
+// Another part tells of these workers, so the part that reports every worker leaves them out.
+function dropExplained(answer: Answer, explained: ReadonlySet<string>): Answer {
+  if (answer.kind === 'failed' || answer.report.isReady) {
+    return answer;
+  }
+
+  const [first, ...rest] = answer.report.issues.filter((issue) => !explained.has(issue.key));
+
+  return {
+    kind: 'ended',
+    report: first === undefined ? { isReady: true } : { isReady: false, issues: [first, ...rest] },
+  };
+}
+
+function toLine(part: string, answer: Answer): PartLine {
+  if (answer.kind === 'failed') {
+    return { part, isReady: false, reason: answer.reason };
+  }
+
+  return answer.report.isReady
+    ? { part, ...answer.report }
+    : { part, isReady: false, reason: answer.report.issues.map((issue) => issue.text).join(' ') };
 }

@@ -1,22 +1,18 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import type { HealthCheck, WriteTx } from '@heynixie/kernel';
+import type { WriteTx } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
-import { timers } from '@heynixie/timers';
-import { z } from 'zod';
 import { makeAccountCaller } from './accounts/make-account-caller.ts';
-import { makeAccountNews } from './accounts/make-account-news.ts';
 import { makePatientCaller } from './accounts/make-patient-caller.ts';
 import { makeShortIDRead } from './accounts/make-short-id-read.ts';
-import type { AccountMemory, NewsDesk } from './accounts/types.ts';
+import type { AccountMemory } from './accounts/types.ts';
 import { writeChangedSignIn } from './accounts/write-changed-sign-in.ts';
-import { writeDueNews } from './accounts/write-due-news.ts';
 import { writeSignedIn } from './accounts/write-signed-in.ts';
 import { buildCalendarOperations } from './calendar/build-calendar-operations.ts';
 import { buildCheckAccounts } from './checks/build-check-accounts.ts';
-import { checkRetries } from './checks/check-retries.ts';
+import { createGoogleCheck, makeCheckedAccountsRead } from './checks/create-google-check.ts';
 import {
   ACCOUNT_SUBJECT_TYPE,
   CLIENT_SUBJECT_TYPE,
@@ -48,20 +44,16 @@ import { buildReadStatus } from './status/build-read-status.ts';
 import { makeStatusContext } from './status/make-status-context.ts';
 import type { GoogleOptions, GoogleScope, GoogleTables } from './types.ts';
 
-const timerPayload = z.object({ accountID: z.string().min(1) });
-
-// Your Google accounts: the client you sign in with, each account, and the news of one that breaks.
+// Your Google accounts: the client you sign in with, and each account.
 export function createGoogle(options: GoogleOptions) {
   const memory: AccountMemory = {
     lastWorkedAtMs: new Map(),
     retries: new Map(),
     polls: new Map(),
     refused: new Map(),
-    shortIDs: new Map(),
   };
 
   const readShortID = makeShortIDRead(options);
-  const accountNews = makeAccountNews(options);
   const reader = options.reader;
 
   const html =
@@ -75,28 +67,7 @@ export function createGoogle(options: GoogleOptions) {
           slots: 1,
         });
 
-  const desk: NewsDesk = {
-    tell: async (tx, key, news) => {
-      await kit.uses.messages.deliver(tx.wired, options.news.threadID, 'accountNews', {
-        key,
-        value: accountNews.value.parse(news),
-        wake: false,
-      });
-    },
-    setTimer: async (tx, timer) => {
-      await kit.uses.due.at(tx.wired, {
-        key: timer.key,
-        dueAtMs: timer.dueAtMs,
-        payload: { accountID: timer.accountID },
-        subjects: [{ type: ACCOUNT_SUBJECT_TYPE, id: timer.accountID }],
-      });
-    },
-    cancelTimer: async (tx, key) => {
-      await kit.uses.due.cancel(tx.wired, key);
-    },
-  };
-
-  const breakParts = { breakNoticeMs: options.breakNoticeMs, desk, memory };
+  const breakParts = { memory };
 
   const kit = defineFeature<GoogleTables>()({
     name: 'google',
@@ -118,25 +89,17 @@ export function createGoogle(options: GoogleOptions) {
       accounts: secrets.signIns.use<GoogleScope>({
         type: SIGN_IN_TYPE,
         onSignedIn: (tx, signedIn): Promise<void> =>
-          writeSignedIn(tx, signedIn, { signIns: kit.uses.accounts, desk }),
+          writeSignedIn(tx, signedIn, { signIns: kit.uses.accounts }),
         onFailed: (tx, failed): Promise<void> => writeSignInFailed(tx, failed.signIn),
         onChanged: (tx, changed): Promise<void> => writeChangedSignIn(tx, changed, breakParts),
       }),
-      messages: threads.messages.use({ accountNews, mailArrived }),
+      messages: threads.messages.use({ mailArrived }),
       triggers: threads.triggers.offer<GoogleScope, typeof MAIL_OFFERS>({
         offers: MAIL_OFFERS,
         checkWait: (tx, asked) => readWaitRefusal(tx, asked.match, options.ownerName),
         readMatchWords: (_tx, asked) => Promise.resolve(formatMailMatch(asked.match)),
         readMatchUses: (_tx, asked) =>
           Promise.resolve([{ type: ACCOUNT_SUBJECT_TYPE, id: asked.match.accountID }]),
-      }),
-      due: timers.use<GoogleScope>({
-        onDue: (tx, due): Promise<void> =>
-          writeDueNews(
-            tx,
-            { key: due.key, accountID: timerPayload.parse(due.payload).accountID },
-            desk,
-          ),
       }),
       files: files.use(),
       ...(html === null ? {} : { html }),
@@ -184,7 +147,7 @@ export function createGoogle(options: GoogleOptions) {
       'google.connect': kit.operation(buildConnect(options, { clients, signIns })),
       'google.turn-off': kit.operation(buildTurnAccount('off', breakParts)),
       'google.turn-on': kit.operation(buildTurnAccount('on', breakParts)),
-      'google.forget-account': kit.operation(buildForgetAccount(signIns, desk)),
+      'google.forget-account': kit.operation(buildForgetAccount(signIns)),
       'google.list-accounts': kit.operation(
         buildListAccounts({
           signIns,
@@ -209,20 +172,15 @@ export function createGoogle(options: GoogleOptions) {
           ...breakParts,
           callAccount,
           triggers: kit.uses.triggers,
-          readShortID,
           everyMs: options.gmailPollIntervalMs,
         }),
       ),
-      kit.worker(buildCheckAccounts({ ...breakParts, callAccount, readShortID })),
+      kit.worker(buildCheckAccounts({ ...breakParts, callAccount })),
       kit.worker(buildDropOldCopies()),
     ],
   });
 
-  const check: HealthCheck = {
-    part: 'google',
-    weight: 'dependency',
-    check: () => Promise.resolve(checkRetries(memory)),
-  };
+  const check = createGoogleCheck(kit.readPort(makeCheckedAccountsRead({ memory, readShortID })));
 
   return {
     feature,

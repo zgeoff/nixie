@@ -5,14 +5,7 @@ import { accountRefusal } from '../accounts/account-refusal.ts';
 import type { AccountRefusal } from '../accounts/account-refusal.ts';
 import { describeAccountRefusal } from '../accounts/describe-account-refusal.ts';
 import { readIsOffered } from '../accounts/read-is-offered.ts';
-import { writeFailedCall } from '../accounts/write-failed-call.ts';
-import {
-  ACCOUNT_KINDS,
-  ACCOUNT_SUBJECT_TYPE,
-  APIS_ORIGIN,
-  READS_ACCOUNTS,
-  SEEN_KIND,
-} from '../constants.ts';
+import { ACCOUNT_SUBJECT_TYPE, APIS_ORIGIN, READS_ACCOUNTS, SEEN_KIND } from '../constants.ts';
 import type { AccountID, GoogleScope, Permission } from '../types.ts';
 import { makeAskGoogle } from '../wire/make-ask-google.ts';
 import { SignInEndedError } from '../wire/sign-in-ended-error.ts';
@@ -110,7 +103,7 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
     content: [],
     refusal: accountRefusal,
     describeRefusal: (refusal) => describeAccountRefusal(refusal, deps.ownerName),
-    recordsUse: [SEEN_KIND, ACCOUNT_KINDS.callFailed],
+    recordsUse: [SEEN_KIND],
     isOffered: probeOffered,
     check: async (input, tx) => {
       const settled = await readSettled(tx, toAsk(input, tx.action.onlyUses));
@@ -198,8 +191,6 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
 
           return done(output);
         }
-
-        await writeFailedCall(tx, intent.accountID);
 
         return end === null
           ? undefined

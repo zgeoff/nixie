@@ -35,7 +35,7 @@ async function setupTest() {
 
       return listed.accounts.find((account) => account.address === address)?.permissions ?? null;
     },
-    check: () => host.getFeature().check.check(new AbortController().signal),
+    check: () => host.checkHealth(),
   };
 }
 
@@ -247,6 +247,12 @@ test('it reports an account that keeps failing to the health of nixie', async ()
 
   expect(third).toStrictEqual({
     isReady: false,
-    reason: `Google keeps failing the daily check of ${String(listed.accounts[0]?.shortID)}.`,
+    issues: [
+      {
+        key: String(listed.accounts[0]?.accountID),
+        text: `The Google account ${String(listed.accounts[0]?.shortID)} keeps failing.`,
+        needsUser: false,
+      },
+    ],
   });
 });

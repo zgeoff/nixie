@@ -16,13 +16,12 @@ export function createFilesCheck(folder: KeptFolder): HealthCheck {
         return { isReady: true };
       }
 
-      return {
-        isReady: false,
-        reason:
-          folder.filesDir === null
-            ? `nixie keeps files in a folder (${String(report.kept)}), and NIXIE_FILES_DIR is unset; set it to that folder, then start nixie again`
-            : `nixie can't find complete copies of ${String(report.missing.length)} of the ${String(report.kept)} files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup. Missing: ${formatMissing(report.missing)}`,
-      };
+      const text =
+        folder.filesDir === null
+          ? `nixie keeps files in a folder (${String(report.kept)}), and NIXIE_FILES_DIR is unset; set it to that folder, then start nixie again.`
+          : `nixie can't find complete copies of ${String(report.missing.length)} of the ${String(report.kept)} files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup. Missing: ${formatMissing(report.missing)}.`;
+
+      return { isReady: false, issues: [{ key: 'missing', text, needsUser: false }] };
     },
   };
 }

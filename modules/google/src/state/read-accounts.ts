@@ -69,7 +69,6 @@ function toAccount(row: AccountRow, address: string): Account {
     state: row.state,
     why: row.why,
     brokenSinceMs: row.broken_since_ms,
-    failedCalls: row.failed_calls,
     lastWorkedAtMs: row.last_worked_at_ms,
     endsAtMs: row.ends_at_ms,
     scopes,

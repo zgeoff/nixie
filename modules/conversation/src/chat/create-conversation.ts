@@ -26,6 +26,8 @@ import {
   buildEditSchedule,
   buildListSchedules,
   buildScheduleThread,
+  createScheduleCheck,
+  readHeldSchedules,
   writeDueSchedule,
   writeRetiredAgentSchedules,
 } from '../schedule/index.ts';
@@ -439,7 +441,12 @@ export function createConversation(options: CreateConversationOptions) {
     ],
   });
 
+  // Tells health of each held schedule, where there are schedules.
+  const scheduleChecks =
+    schedules === undefined ? [] : [createScheduleCheck(kit.readPort(readHeldSchedules))];
+
   return {
+    scheduleChecks,
     feature: {
       ...legacyFeature,
       operations: {

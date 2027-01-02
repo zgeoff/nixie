@@ -23,21 +23,24 @@ export async function readStoreDamage(dataPath: string): Promise<PartReport> {
 
     return count === 0
       ? { isReady: true }
-      : {
-          isReady: false,
-          reason: `the integrity check found ${String(count)} ${count === 1 ? 'problem' : 'problems'}`,
-        };
+      : buildDamage(
+          `The integrity check of the store found ${String(count)} ${count === 1 ? 'problem' : 'problems'}.`,
+        );
   } catch (error) {
     // The read of a table stops at its damaged page, where the read of an index gives rows.
     if (isDamageError(error)) {
-      return {
-        isReady: false,
-        reason: 'the integrity check found damage that it could not read past',
-      };
+      return buildDamage(
+        'The integrity check of the store found damage that it could not read past.',
+      );
     }
 
     throw error;
   } finally {
     await db.destroy();
   }
+}
+
+// No later read mends a damaged store.
+function buildDamage(text: string): PartReport {
+  return { isReady: false, issues: [{ key: 'damage', text, needsUser: true }] };
 }

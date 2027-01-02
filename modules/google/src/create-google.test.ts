@@ -184,7 +184,7 @@ test.each([['google.connect'], ['google.turn-off'], ['google.turn-on'], ['google
   },
 );
 
-test('it turns an account off and on with the sign-in it has, and tells of each once', async () => {
+test('it turns an account off and on with the sign-in it has', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);
 
@@ -198,7 +198,6 @@ test('it turns an account off and on with the sign-in it has, and tells of each 
 
   const on = await ctx.listAccounts();
   const usable = await ctx.readUsable();
-  const news = await ctx.readNews();
 
   expect({ off, usableWhileOff, on, usable }).toMatchObject({
     off: { accounts: [{ accountID, isOn: false, state: 'working' }] },
@@ -213,14 +212,9 @@ test('it turns an account off and on with the sign-in it has, and tells of each 
       },
     ],
   });
-
-  expect(news).toStrictEqual([
-    "Wren turned a Google account off. The gmail_, calendar_ and drive_ tools don't work for it now. The account: robin@library.example",
-    'Wren turned a Google account on again. The account: robin@library.example',
-  ]);
 });
 
-test('it forgets an account but keeps deliveries and earlier activity, and tells Google', async () => {
+test('it forgets an account but keeps earlier activity, and tells Google', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);
 
@@ -236,23 +230,15 @@ test('it forgets an account but keeps deliveries and earlier activity, and tells
   });
 
   const listed = await ctx.listAccounts();
-  const news = await ctx.readNews();
 
   const revoked = ctx.listSent(GOOGLE.revokeURL);
 
   expect(traces.after).toStrictEqual([
     'log: kernel.action-settled',
-    'log: threads.delivered',
     'log: kernel.action-described',
   ]);
 
   expect(listed).toStrictEqual({ accounts: [], forgotten: [{ googleAnswer: 'confirmed' }] });
-
-  expect(news).toStrictEqual([
-    expect.stringContaining('turned a Google account off'),
-    'Wren removed a Google account from nixie.',
-  ]);
-
   expect(revoked).toHaveLength(1);
 });
 

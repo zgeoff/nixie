@@ -92,13 +92,6 @@ async function setupTest() {
 
         return { kind: 'opened' };
       }),
-      writeHeldNotice: kit.port(async (tx, notice) => {
-        await tx.append({
-          kind: 'conversation.fixture-notice',
-          subject: { type: 'conversation.schedule', id: notice.scheduleID },
-          payload: { ...notice },
-        });
-      }),
     };
 
     const feature = kit.feature({
@@ -113,7 +106,7 @@ async function setupTest() {
         kit.projection({
           name: 'fixture',
           version: 1,
-          kinds: ['conversation.fixture-opened', 'conversation.fixture-notice'],
+          kinds: ['conversation.fixture-opened'],
           reset: () => Promise.resolve(),
           apply: () => Promise.resolve(),
           forget: () => Promise.resolve(),
@@ -363,7 +356,7 @@ test('it keeps the author after a time edit, changes the author after a text edi
   ]);
 });
 
-test('it holds an unavailable opening with a notice and cancels it on retirement', async () => {
+test('it holds an unavailable opening and cancels it on retirement', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('conversation.schedule', {
@@ -391,7 +384,6 @@ test('it holds an unavailable opening with a notice and cancels it on retirement
   expect({
     held,
     retired: await ctx.owner.act('conversation.list-schedules', {}),
-    notices: await ctx.host.readKindPayloads('conversation.fixture-notice'),
     opened: await ctx.host.readKindPayloads('conversation.fixture-opened'),
   }).toMatchObject({
     held: {
@@ -401,7 +393,6 @@ test('it holds an unavailable opening with a notice and cancels it on retirement
       },
     },
     retired: { kind: 'done', value: { items: [{ state: 'cancelled', nextAtMs: null }] } },
-    notices: [{ payload: { reason: 'The cataloguer is unavailable.' } }],
     opened: [],
   });
 });

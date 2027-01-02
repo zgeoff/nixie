@@ -292,7 +292,6 @@ export const nixieEnvSchema = z.object({
   NIXIE_MAIL_HOST_POLL_INTERVAL: duration,
   NIXIE_MAIL_SESSION_URL: mailSessionURL,
   NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: duration,
-  NIXIE_GOOGLE_BREAK_NOTICE: duration,
   NIXIE_WAKE_RULES_WINDOW: duration,
   NIXIE_WAKE_RULES_REPLY_EXPIRY: duration,
   NIXIE_PROPOSED_RULES_APPROVALS: upToThousand,

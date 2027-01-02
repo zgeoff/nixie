@@ -2104,42 +2104,17 @@ test('#readModelWait gives what a turn waits for in place of its retry, and noth
   });
 });
 
-test('#healthCheck is not ready from the first refused credential, a restart included, until the model answers again', async () => {
+test('#healthCheck stays ready while a turn waits for a provider that refused the credential', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } }, { text: 'Hello.' });
-
-  const before = await ctx.checkHealth();
+  ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
 
   await ctx.say('Hi.');
   await ctx.settle();
 
-  const refused = await ctx.checkHealth();
+  const report = await ctx.checkHealth();
 
-  await ctx.restart();
-
-  const restarted = await ctx.checkHealth();
-
-  await ctx.connect('greenhouse');
-  await ctx.settle();
-
-  // A restarted turn looks for its model again within a minute.
-  ctx.clock.advance(60_000);
-
-  await ctx.settle();
-
-  const notReady = {
-    isReady: false,
-    reason:
-      "The conversation's last model request failed, the last because the provider refused the credential.",
-  };
-
-  expect({ before, refused, restarted, after: await ctx.checkHealth() }).toStrictEqual({
-    before: { isReady: true },
-    refused: notReady,
-    restarted: notReady,
-    after: { isReady: true },
-  });
+  expect(report).toStrictEqual({ isReady: true });
 });
 
 test('#healthCheck is not ready from the third failure in a row of a turn that still tries again, a restart included, until the model answers', async () => {
@@ -2148,6 +2123,7 @@ test('#healthCheck is not ready from the third failure in a row of a turn that s
   ctx.script(
     { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
     { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'server_error', detail: 'the reply was a 500' } },
     { fail: { error: 'server_error', detail: 'the reply was a 500' } },
     { text: 'Hello.' },
   );
@@ -2169,6 +2145,11 @@ test('#healthCheck is not ready from the third failure in a row of a turn that s
 
   await ctx.restart();
 
+  // A restart learns each open turn as the turn goes on, which is at its next try.
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
   const restarted = await ctx.checkHealth();
 
   ctx.clock.advance(300_000);
@@ -2177,10 +2158,17 @@ test('#healthCheck is not ready from the third failure in a row of a turn that s
 
   const notReady = {
     isReady: false,
-    reason: "The conversation's last 3 model requests failed, the last with server_error.",
-  };
+    issues: [
+      {
+        key: 'bed',
+        text: "A thread's model requests keep failing, the last with server_error.",
+        needsUser: false,
+        threadID: 'bed',
+      },
+    ],
+  } as const;
 
-  expect({ second, third, restarted, after: await ctx.checkHealth() }).toStrictEqual({
+  expect({ second, third, restarted, after: await ctx.checkHealth() }).toMatchObject({
     second: { isReady: true },
     third: notReady,
     restarted: notReady,
@@ -2188,47 +2176,10 @@ test('#healthCheck is not ready from the third failure in a row of a turn that s
   });
 });
 
-test('#healthCheck is not ready while the provider refuses the credential in another thread', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } }, { text: 'Read.' });
-
-  await ctx.openPlot('prices');
-  await ctx.sayTo('prices', 'Read the price list.');
-  await ctx.settle();
-
-  const refused = await ctx.checkHealth();
-
-  await ctx.restart();
-
-  // A restarted turn looks for its model again within a minute.
-  ctx.clock.advance(60_000);
-
-  await ctx.settle();
-
-  const restarted = await ctx.checkHealth();
-
-  await ctx.connect('greenhouse');
-  await ctx.settle();
-
-  ctx.clock.advance(60_000);
-
-  await ctx.settle();
-
-  const notReady = {
-    isReady: false,
-    reason:
-      "Another thread's last model request failed, the last because the provider refused the credential.",
-  };
-
-  expect({ refused, restarted, after: await ctx.checkHealth() }).toStrictEqual({
-    refused: notReady,
-    restarted: notReady,
-    after: { isReady: true },
-  });
-});
-
-test('#healthCheck stays ready when a turn of another thread gives up after its failures, and when its next turn fails once', async () => {
+test.each([
+  { act: 'a newer message', follow: 'say' },
+  { act: 'a fresh start', follow: 'startFresh' },
+] as const)('#healthCheck is not ready once a turn gave up, until $act follows', async (row) => {
   const ctx = await setupTest();
 
   ctx.script(
@@ -2236,6 +2187,7 @@ test('#healthCheck stays ready when a turn of another thread gives up after its 
     { fail: { error: 'sandbox', detail: 'no guest started' } },
     { fail: { error: 'sandbox', detail: 'no guest started' } },
     { fail: { error: 'sandbox', detail: 'no guest started' } },
+    { text: 'Read.' },
   );
 
   await ctx.openPlot('prices');
@@ -2252,17 +2204,32 @@ test('#healthCheck stays ready when a turn of another thread gives up after its 
 
   const gaveUp = await ctx.checkHealth();
 
-  await ctx.sayTo('prices', 'Try the price list again.');
+  const follows = {
+    say: () => ctx.sayTo('prices', 'Try the price list again.'),
+    startFresh: () => ctx.startFresh('prices'),
+  };
+
+  await follows[row.follow]();
   await ctx.settle();
 
   expect({
-    ends: ctx.turnEnds.map((end) => end.outcome),
+    ends: ctx.turnEnds.map((end) => end.outcome).slice(0, 1),
     gaveUp,
-    tryingAgain: await ctx.checkHealth(),
+    after: await ctx.checkHealth(),
   }).toStrictEqual({
     ends: ['failed'],
-    gaveUp: { isReady: true },
-    tryingAgain: { isReady: true },
+    gaveUp: {
+      isReady: false as const,
+      issues: [
+        {
+          key: 'prices',
+          text: "A thread's turn failed and stopped, the last request with sandbox.",
+          needsUser: true,
+          threadID: 'prices',
+        },
+      ],
+    },
+    after: { isReady: true },
   });
 });
 

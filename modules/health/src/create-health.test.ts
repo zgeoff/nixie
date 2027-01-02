@@ -8,6 +8,8 @@ import {
   waitForQuiet,
 } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { threads } from '@heynixie/threads';
+import { timers } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { createHealth } from './create-health.ts';
 import type { PartCheck } from './types.ts';
@@ -19,6 +21,12 @@ function setupTest() {
   return {
     clock,
     logged,
+
+    // A report of one thing that is wrong, which a later try may mend.
+    buildBroken: (text: string): PartReport => ({
+      isReady: false,
+      issues: [{ key: 'pump', text, needsUser: false }],
+    }),
     buildCheck: (
       part: string,
       check: HealthCheck['check'],
@@ -42,6 +50,16 @@ function setupTest() {
         clock,
         ids: createTestIDs(),
         roles: { owner: 'Owner' },
+        services: [
+          timers.create(),
+          threads.create({
+            actorID: 'assistant',
+            userID: 'owner',
+            operationsFor: () => [],
+            isKindNamed: () => true,
+            wakeLimit: { times: 4 },
+          }),
+        ],
         features: [health.feature],
         log: (event, fields, level) => {
           logged.push([event, fields, level ?? 'info']);
@@ -153,7 +171,7 @@ test('it reports what a check finds wrong before the first look has ended, and c
 
   const health = await ctx.start([
     {
-      ...ctx.buildCheck('pump', () => Promise.resolve({ isReady: false, reason: looked.reason })),
+      ...ctx.buildCheck('pump', () => Promise.resolve(ctx.buildBroken(looked.reason))),
       hasLooked: () => looked.hasEnded,
     },
   ]);
@@ -292,7 +310,7 @@ test('it checks each part at its own interval, and one that names none every 30 
 
 test('it goes on checking while everything is paused', async () => {
   const ctx = setupTest();
-  const answers: PartReport[] = [{ isReady: true }, { isReady: false, reason: 'the pump is dry' }];
+  const answers: PartReport[] = [{ isReady: true }, ctx.buildBroken('the pump is dry')];
 
   const health = await ctx.start([
     ctx.buildCheck('pump', () => Promise.resolve(answers.shift() ?? { isReady: true })),
@@ -313,9 +331,9 @@ test('it logs a part when it breaks, again when its reason changes, and once whe
 
   const answers: PartReport[] = [
     { isReady: true },
-    { isReady: false, reason: 'the pump is dry' },
-    { isReady: false, reason: 'the pump is dry' },
-    { isReady: false, reason: 'the pump is off' },
+    ctx.buildBroken('the pump is dry'),
+    ctx.buildBroken('the pump is dry'),
+    ctx.buildBroken('the pump is off'),
     { isReady: true },
     { isReady: true },
   ];
@@ -367,7 +385,7 @@ test('it gives you each part with its reason or its note', async () => {
     ctx.buildCheck('gate', () =>
       Promise.resolve({ isReady: true, note: 'the gate is locked open' }),
     ),
-    ctx.buildCheck('pump', () => Promise.resolve({ isReady: false, reason: 'the pump is dry' })),
+    ctx.buildCheck('pump', () => Promise.resolve(ctx.buildBroken('the pump is dry'))),
   ]);
 
   const read = await health.you.act('health.read', {});
@@ -382,6 +400,7 @@ test('it gives you each part with its reason or its note', async () => {
         { part: 'gate', isReady: true, note: 'the gate is locked open' },
         { part: 'pump', isReady: false, reason: 'the pump is dry' },
       ],
+      issues: [],
     },
   });
 });

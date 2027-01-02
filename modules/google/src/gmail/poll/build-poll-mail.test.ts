@@ -369,7 +369,7 @@ test('it tells the health of nixie which account keeps failing, until a poll suc
 
   await ctx.connect(ctx.robin);
 
-  const check = () => ctx.getFeature().check.check(new AbortController().signal);
+  const check = () => ctx.checkHealth();
   const history = 'https://gmail.googleapis.com/gmail/v1/users/me/history';
 
   ctx.google.answers.set(history, () => new Response('', { status: 503 }));
@@ -394,7 +394,13 @@ test('it tells the health of nixie which account keeps failing, until a poll suc
     { isReady: true },
     {
       isReady: false,
-      reason: `Google keeps failing the look for new mail of ${String(listed.accounts[0]?.shortID)}.`,
+      issues: [
+        {
+          key: String(listed.accounts[0]?.accountID),
+          text: `The Google account ${String(listed.accounts[0]?.shortID)} keeps failing.`,
+          needsUser: false,
+        },
+      ],
     },
     { isReady: true },
   ]);

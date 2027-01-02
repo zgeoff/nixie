@@ -3,7 +3,6 @@ import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import { isRefused } from '../../accounts/is-refused.ts';
 import type { CallAccount } from '../../accounts/make-account-caller.ts';
-import type { ReadAccountShortID } from '../../accounts/make-short-id-read.ts';
 import { toAccountReach } from '../../accounts/to-account-reach.ts';
 import type { AccountMemory, BreakParts } from '../../accounts/types.ts';
 import { writeRefusedAccounts } from '../../accounts/write-refused-accounts.ts';
@@ -20,8 +19,7 @@ import type { PollTriggers } from './write-polled.ts';
 
 interface PollParts extends BreakParts {
   readonly callAccount: CallAccount;
-  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'polls' | 'refused' | 'shortIDs'>;
-  readonly readShortID: ReadAccountShortID;
+  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'polls' | 'refused'>;
   readonly triggers: PollTriggers;
 
   // How often nixie looks in each account.
@@ -98,10 +96,6 @@ export function buildPollMail(parts: PollParts): Worker<GoogleScope> {
         const reason = polled.reason;
 
         failures.push(reason);
-
-        const shortID = await context.read((tx) => parts.readShortID(tx, account.accountID));
-
-        parts.memory.shortIDs.set(account.accountID, shortID);
 
         polls.set(
           account.accountID,
