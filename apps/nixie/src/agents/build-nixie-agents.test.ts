@@ -3,12 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { seedHistory } from '@heynixie/events/test-utils';
 import { field as inputField } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import type { RuleInput } from '@heynixie/rules';
-import { openRootKeyRing } from '@heynixie/store-sqlite';
-import { openInlineStore, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
@@ -20,7 +18,6 @@ import { stopTestNixie } from '../start/test-utils/stop-test-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
-import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
 interface NewAgent {
@@ -35,7 +32,6 @@ interface ThreadInbox {
 
 interface Setup {
   readonly origin?: string;
-  readonly beforeStart?: (store: InstalledStore) => Promise<void>;
 }
 
 async function setupTest(options: Setup = {}) {
@@ -47,8 +43,6 @@ async function setupTest(options: Setup = {}) {
   });
 
   const store = await writeInstalledStore(folder);
-
-  await options.beforeStart?.(store);
 
   const running: { built: Nixie | null; nixie: NixieHost | null } = { built: null, nixie: null };
 
@@ -170,72 +164,6 @@ test('it starts with one ordinary agent before anyone has a passkey and keeps th
   expect(initial).toHaveLength(1);
   expect(next.listAgents()).toStrictEqual(initial);
   expect(listed).toMatchObject({ kind: 'done', value: { defaultAgentID: initial[0]?.agentID } });
-});
-
-test('it marks a note older than every agent system without assigning it to any agent', async () => {
-  const noteID = inputField.id('notebook.note').parse(systemIDs.uuid());
-  const text = 'Use the west gate.';
-
-  const ctx = await setupTest({
-    beforeStart: async (store) => {
-      const key = openRootKeyRing(store.rootKeyPath);
-
-      invariant(key.kind === 'opened');
-
-      const opened = await openInlineStore(store.dataPath, { log: throwHookFailure });
-
-      try {
-        await opened.withWriteTransaction((tx) =>
-          seedHistory(tx, { keyRing: key.keyRing, ids: systemIDs }, [
-            {
-              kind: 'notebook.note-written',
-              subject: { type: 'notebook.note', id: noteID },
-              shortID: 'nte_3whd',
-              eventID: systemIDs.uuid(),
-              atMs: 10,
-              actorID: 'former-writer',
-              clear: {
-                characters: text.length,
-                model: null,
-                threadID: CONVERSATION_THREAD_ID,
-                versions: { change: 'write', version: 1 },
-              },
-              content: {
-                kind: 'present',
-                payload: {
-                  body: {
-                    title: 'Delivery',
-                    body: text,
-                    checklist: null,
-                    tags: [],
-                    isPrivate: false,
-                    retire: null,
-                  },
-                },
-              },
-            },
-          ]),
-        );
-      } finally {
-        await opened.close();
-      }
-    },
-  });
-
-  const agent = await ctx.createAgent({ tools: ['notebook_read'] });
-
-  await stopTestNixie(ctx.readRunning().nixie);
-
-  const next = await ctx.start();
-
-  const read = await next.host
-    .capability(agent.actor, ['notebook.read'])
-    .act('notebook.read', { noteID });
-
-  expect(read).toMatchObject({
-    kind: 'done',
-    value: { body: text, isSystem: true, agentID: null },
-  });
 });
 
 test("it asks you before the assistant's request for a new agent takes effect", async () => {

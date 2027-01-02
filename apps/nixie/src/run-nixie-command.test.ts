@@ -1195,30 +1195,22 @@ test('it backs up the store itself when a crashed nixie left its socket behind',
   });
 });
 
-test('it ignores unknown backup settings and writes a manual backup beside an existing set', async () => {
+test('it writes a backup beside an older one', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
   const shared = ctx.writeFilesFolder('shared', {});
 
-  ctx.writeFilesFolder('shared/000000000041', { complete: '' });
+  ctx.writeFilesFolder('shared/weekly', { complete: '' });
 
-  await ctx.startRunning({ NIXIE_BACKUP_DIR: shared, NIXIE_BACKUP_EVERY: '30m' });
+  await ctx.startRunning({});
 
   const code = await ctx.run(['backup', '--to', join(shared, 'nightly')]);
 
-  expect({
-    code,
-    warned: ctx.readLog().slice(0, 2),
-    files: ctx.readFiles('shared').toSorted(),
-  }).toStrictEqual({
+  expect({ code, files: ctx.readFiles('shared').toSorted() }).toStrictEqual({
     code: 0,
-    warned: [
-      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_DIR' },
-      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_EVERY' },
-    ],
-    files: ['000000000041', 'nightly'],
+    files: ['nightly', 'weekly'],
   });
 });
 
@@ -1425,7 +1417,7 @@ test('it refuses a backup with a files folder when saved.partial.partial exists,
   });
 });
 
-test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixie.db.schema-7'])(
+test.each(['saved.partial', 'nixie.db.orchard'])(
   'it refuses a backup into %s, a name nixie keeps for itself, and makes no folder',
   async (name) => {
     const ctx = setupTest();
@@ -1599,39 +1591,6 @@ test('it previews and restores referenced attachments and preserves files alread
     presentInode,
     restored: missingBytes,
     other: 'a picture taken since',
-  });
-});
-
-test('it preserves an existing files folder at the old restore staging path', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeInstalledStore();
-
-  const source = join(ctx.folder, 'kept-files');
-
-  const kept = await ctx.writeKeptFile(source);
-
-  const destination = ctx.writeFilesFolder('nixie.db.restoring', { sentinel: 'keep this file' });
-  const saved = join(ctx.folder, 'saved');
-
-  const backedUp = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: source });
-
-  invariant(backedUp === 0, 'the backup did not complete');
-
-  const code = await ctx.run(['restore', '--from', saved, '--yes'], {
-    NIXIE_FILES_DIR: destination,
-  });
-
-  expect({
-    code,
-    files: ctx.readFiles('nixie.db.restoring'),
-    restored: readFileSync(join(destination, kept.fileID)),
-    sentinel: readFileSync(join(destination, 'sentinel'), 'utf8'),
-  }).toStrictEqual({
-    code: 0,
-    files: [kept.fileID, 'sentinel'].toSorted(),
-    restored: readFileSync(join(source, kept.fileID)),
-    sentinel: 'keep this file',
   });
 });
 
@@ -2105,21 +2064,21 @@ test('it refuses to start when NIXIE_FILES_DIR names a file, and leaves the stor
   });
 });
 
-test('it leaves a separate backup folder alone when it restores a backup', async () => {
+test('it leaves the folder beside a backup alone when it restores the backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
-  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
 
-  ctx.writeFilesFolder('shared/000000000041', { complete: '' });
+  ctx.writeFilesFolder('shared', {});
+  ctx.writeFilesFolder('shared/weekly', { complete: '' });
 
-  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
-    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
-  });
+  await ctx.run(['backup', '--to', join(ctx.folder, 'shared/nightly')]);
 
-  expect({ code, files: ctx.readFiles('shared') }).toStrictEqual({
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'shared/nightly'), '--yes']);
+
+  expect({ code, files: ctx.readFiles('shared').toSorted() }).toStrictEqual({
     code: 0,
-    files: ['000000000041'],
+    files: ['nightly', 'weekly'],
   });
 });
 
@@ -2135,11 +2094,9 @@ test('it refuses a restore while nixie runs, and leaves the store to the running
   expect({
     code,
     line: ctx.lines.at(-1),
-    hasCopy: existsSync(`${ctx.dataPath}.restore-keys`),
   }).toStrictEqual({
     code: 1,
     line: `refused store-locked: nixie runs on ${ctx.dataPath}, or a backup or another restore holds it; stop nixie first`,
-    hasCopy: false,
   });
 });
 
@@ -2378,7 +2335,7 @@ test('it starts while nothing answers at the impd address, and logs that it reac
   });
 });
 
-test('it starts with removed model file settings and logs unknown keys without their values', async () => {
+test('it starts with settings that nixie does not know, and logs their names without their values', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -2387,8 +2344,8 @@ test('it starts with removed model file settings and logs unknown keys without t
 
   const started = await ctx.startRunning({
     ...ctx.modelEnv,
-    NIXIE_MODEL_API: 'Secret-Marker-91',
-    NIXIE_MODEL_KEY_PATH: '/nonexistent/Secret-Marker-91',
+    NIXIE_ORCHARD_GATE: 'Secret-Marker-91',
+    NIXIE_POND_PATH: '/nonexistent/Secret-Marker-91',
   });
 
   const code = await started.stop();
@@ -2400,8 +2357,8 @@ test('it starts with removed model file settings and logs unknown keys without t
   }).toMatchObject({
     code: 0,
     warned: [
-      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_MODEL_API' },
-      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_MODEL_KEY_PATH' },
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_ORCHARD_GATE' },
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_POND_PATH' },
     ],
     isValueShown: false,
   });

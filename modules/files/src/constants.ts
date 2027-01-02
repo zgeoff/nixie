@@ -13,7 +13,6 @@ export const FILE_KINDS = {
 
   // holds the file's name and the key that opens its bytes
   saved: 'files.saved',
-  opened: 'files.opened',
 
   // no longer wanted, and not yet removed
   dropped: 'files.dropped',

@@ -35,7 +35,7 @@ export async function readIsDecided(
     actorID: kept.actor.id,
     effects: kept.effects.length === 0 ? [kept.operation] : kept.effects,
 
-    // A kept answer names no task or thread, so a rule for one of them alone never fits it.
+    // A kept answer names no thread, so a rule for one thread alone never fits it.
     cause: kept.causeTypes.map((type) => ({ type, id: '' })),
     impact: {
       ...kept.change,

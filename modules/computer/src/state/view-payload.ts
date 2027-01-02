@@ -9,9 +9,8 @@ const control = z.object({
   isPlainLink: z.boolean(),
   frame: z.string(),
   frameIndex: z.int().positive().exactOptional(),
-  takesPassword: z.boolean(),
-  depth: z.int().default(0),
-  form: z.int().default(-1),
+  depth: z.int(),
+  form: z.int(),
   postsTo: z.string().nullable().exactOptional(),
   point: z.object({ x: z.number(), y: z.number() }).nullable(),
 });
@@ -22,7 +21,7 @@ const pageField = z.object({
   origin: z.string(),
   depth: z.int(),
   postsTo: z.string().nullable(),
-  form: z.int().default(-1),
+  form: z.int(),
   skipped: z.string().nullable(),
 });
 
@@ -71,8 +70,8 @@ export const viewPayload = z.discriminatedUnion('kind', [
     fields: z.array(pageField),
     total: total.nullable(),
 
-    // the origins of the frames whose words the view holds, which an older view doesn't say
-    frames: origins.exactOptional(),
+    // the origins of the frames whose words the view holds
+    frames: origins,
   }),
   z.object({ kind: z.literal('screen'), front: frontWindow }),
 ]);

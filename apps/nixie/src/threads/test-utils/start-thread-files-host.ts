@@ -212,12 +212,6 @@ export async function startThreadFilesHost() {
     // Each message as the log keeps it, oldest first.
     readStoredMessages: () => testHost.readKindPayloads('threads.delivered'),
 
-    // How many times a file that was already saved was opened to another thread.
-    readOpenedCount: async () => {
-      const opened = await testHost.readKindPayloads('files.opened');
-
-      return opened.length;
-    },
     forgetFile: (id: string) =>
       act(user, [], 'kernel.forget', { subject: { type: 'files.file', id } }),
     forgetMessage: (threadID: string, messageID: string) =>

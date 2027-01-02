@@ -222,7 +222,7 @@ export interface ListedFile {
   // the feature that saved it, which is files for an upload
   readonly feature: string;
 
-  // the originating thread, or the first thread given access under older releases
+  // the thread it was made in, or the thread an upload was sent to
   readonly threadID: string | null;
 
   // what the file was made with, which for an upload is the message that brought it
@@ -263,12 +263,10 @@ export interface FilesTables {
     made_with_type: string | null;
     made_with_id: string | null;
 
-    // Older saves listed what they copied, which need not be the owner.
-
     // 0 when the list leaves it out
     is_listed: number;
 
-    // the thread it was made in, or else the first it was opened to
+    // the first thread that its save names
     thread_id: string | null;
   };
 }

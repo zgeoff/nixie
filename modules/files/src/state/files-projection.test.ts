@@ -52,22 +52,19 @@ async function setupTest() {
   };
 }
 
-test('it uses only the explicit owner of a private file, live and after rebuilding', async () => {
+test('it keeps what a file was made with, live and after rebuilding', async () => {
   const ctx = await setupTest();
 
-  const source = { role: 'copies', target: { type: 'shed.picture', id: 'cedar' } };
-
-  await ctx.writeSaved('referenced', [source]);
+  await ctx.writeSaved('unowned', []);
 
   await ctx.writeSaved('owned', [
-    source,
     { role: 'made-with', target: { type: 'shed.page', id: 'atlas' } },
   ]);
 
   const rows = await ctx.readLiveAndRebuilt();
 
   const expected = [
-    { file_id: 'referenced', made_with_type: null, made_with_id: null },
+    { file_id: 'unowned', made_with_type: null, made_with_id: null },
     { file_id: 'owned', made_with_type: 'shed.page', made_with_id: 'atlas' },
   ];
 

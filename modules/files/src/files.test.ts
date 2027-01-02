@@ -13,9 +13,9 @@ import { buildFLACBytes } from './test-utils/build-flac-bytes.ts';
 import { buildMP4Bytes } from './test-utils/build-mp4-bytes.ts';
 import { buildOpusBytes } from './test-utils/build-opus-bytes.ts';
 import { buildPNGHeader } from './test-utils/build-png-header.ts';
+import type { StorageMoment } from './test-utils/create-outside-storage.ts';
 import { encodeTestPicture } from './test-utils/encode-test-picture.ts';
 import { PNG, createOutsideStorage, createShed } from './test-utils/index.ts';
-import type { StorageMoment } from './test-utils/index.ts';
 import { readStoredFiles } from './test-utils/read-stored-files.ts';
 import type { FileStorage, NewFile, StagedFile } from './types.ts';
 
@@ -443,7 +443,7 @@ test('it gives the thread that made a file its facts, with its size, and reads n
 test('it gives the facts of a saved file to a thread that only learned the ID', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('home');
-  const info = await ctx.readInfo('task', fileID);
+  const info = await ctx.readInfo('pond', fileID);
 
   expect(info).toStrictEqual({
     id: fileID,
@@ -459,7 +459,7 @@ test('it refuses an unknown file ID before anyone is asked', async () => {
 
   ctx.asks.add('shed.look');
 
-  const looked = await ctx.inThread('task', 'shed.look', { file: 'no-such-file' });
+  const looked = await ctx.inThread('pond', 'shed.look', { file: 'no-such-file' });
 
   expect(looked).toStrictEqual({
     kind: 'invalid',
@@ -473,14 +473,14 @@ test('it refuses an unknown file ID before anyone is asked', async () => {
   });
 });
 
-test('it opens a file made in a nested task to both that task and the conversation', async () => {
+test('it opens a file made in a nested thread to both that thread and the one above it', async () => {
   const ctx = await setupTest();
 
   const painted = await ctx.actAs(
     ctx.assistant,
     [
       { type: 'desk.thread', id: 'home' },
-      { type: 'desk.thread', id: 'task' },
+      { type: 'desk.thread', id: 'pond' },
     ],
     'shed.paint',
     { subject: 'beans' },
@@ -491,9 +491,9 @@ test('it opens a file made in a nested task to both that task and the conversati
   const fileID = z.object({ picture: z.string() }).parse(painted.value).picture;
 
   const inHome = await ctx.inThread('home', 'shed.look', { file: fileID });
-  const inTask = await ctx.inThread('task', 'shed.look', { file: fileID });
+  const inPond = await ctx.inThread('pond', 'shed.look', { file: fileID });
 
-  expect([inHome.kind, inTask.kind]).toStrictEqual(['done', 'done']);
+  expect([inHome.kind, inPond.kind]).toStrictEqual(['done', 'done']);
 });
 
 test('it holds a file inside a list to its field, for an operation that checks nothing', async () => {
@@ -551,8 +551,8 @@ test('it holds a file that you put in as you approve to the same limit, and runs
 test('it lets a thread hand on a saved file by ID', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('home');
-  const refused = await ctx.give('task', 'task', [fileID]);
-  const looked = await ctx.inThread('task', 'shed.look', { file: fileID });
+  const refused = await ctx.give('pond', 'pond', [fileID]);
+  const looked = await ctx.inThread('pond', 'shed.look', { file: fileID });
 
   expect({ refused, looked: looked.kind }).toStrictEqual({
     refused: null,
@@ -591,12 +591,12 @@ test('#give saves each upload marked as a file in the value', async () => {
   const page = z.object({ label: z.string(), picture: field.file().exactOptional() });
   const schema = z.object({ cover: field.file(), pages: z.array(page) });
 
-  const refused = await ctx.giveValue(null, 'task', schema, {
+  const refused = await ctx.giveValue(null, 'pond', schema, {
     cover,
     pages: [{ label: 'seeds' }, { label: 'beds', picture: inside }],
   });
 
-  const shown = [await ctx.readInfo('task', cover), await ctx.readInfo('task', inside)];
+  const shown = [await ctx.readInfo('pond', cover), await ctx.readInfo('pond', inside)];
 
   expect({ refused, shown: shown.map((info) => info?.id) }).toStrictEqual({
     refused: null,
@@ -624,11 +624,11 @@ test('#give takes a link in a field that takes a link or a file, and still gives
   const cover = z.union([z.url(), field.file()]);
   const schema = z.object({ covers: z.array(cover) });
 
-  const refused = await ctx.giveValue('home', 'task', schema, {
+  const refused = await ctx.giveValue('home', 'pond', schema, {
     covers: ['https://example.com/bed.png', picture],
   });
 
-  const info = await ctx.readInfo('task', picture);
+  const info = await ctx.readInfo('pond', picture);
 
   expect({ refused, id: info?.id }).toStrictEqual({ refused: null, id: picture });
 });
@@ -636,7 +636,7 @@ test('#give takes a link in a field that takes a link or a file, and still gives
 test('#give accepts a partial request with a missing file and files from two threads', async () => {
   const ctx = await setupTest();
   const mine = await ctx.paint('home');
-  const theirs = await ctx.paint('task');
+  const theirs = await ctx.paint('pond');
   const refused = await ctx.givePartly('home', 'other', ['no-such-file', theirs, mine]);
 
   const shown = [await ctx.readInfo('other', theirs), await ctx.readInfo('other', mine)];
@@ -658,8 +658,8 @@ test('#give gives nothing for a value that leaves its file out, and takes an unm
 
   const schema = z.object({ words: z.string(), picture: field.file().exactOptional() });
 
-  const refused = await ctx.giveValue(null, 'task', schema, { words: picture });
-  const info = await ctx.readInfo('task', picture);
+  const refused = await ctx.giveValue(null, 'pond', schema, { words: picture });
+  const info = await ctx.readInfo('pond', picture);
 
   expect({ refused, info }).toStrictEqual({ refused: null, info: null });
 });
@@ -740,7 +740,7 @@ test('it counts saved uploads against the rule that took them, past its most per
 
 test('it opens any file to the user', async () => {
   const ctx = await setupTest();
-  const fileID = await ctx.paint('task');
+  const fileID = await ctx.paint('pond');
   const opened = await ctx.actAs(ctx.user, [], 'files.open', { file: fileID });
 
   expect(opened).toMatchObject({

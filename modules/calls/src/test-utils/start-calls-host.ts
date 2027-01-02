@@ -24,7 +24,7 @@ const callList = z.object({ calls: z.array(listedCall) });
 const START_MS = Date.parse('2031-03-05T12:00:00Z');
 
 export const GARDEN_CHAT = 'garden-chat';
-export const TASK = 'tasks/prune';
+export const PRUNING = 'pruning';
 
 interface World {
   // Whether what others do as a call ends goes wrong.
@@ -267,7 +267,7 @@ export async function startCallsHost() {
 
   await running.host.write(running.garden.feature, async (tx) => {
     await running.garden.work.open(tx.wired, { id: GARDEN_CHAT, cause: [] });
-    await running.garden.work.open(tx.wired, { id: TASK, cause: [] });
+    await running.garden.work.open(tx.wired, { id: PRUNING, cause: [] });
   });
 
   await waitForQuiet();

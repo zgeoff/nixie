@@ -2,7 +2,7 @@ import type { FileStorage } from '../types.ts';
 
 export type StorageMoment = 'put' | 'stored' | 'get' | 'remove' | 'removed';
 
-export interface OutsideStorage {
+interface OutsideStorage {
   readonly storage: FileStorage;
 
   // What it holds, whoever put it there. It outlives the host that a test restarts.

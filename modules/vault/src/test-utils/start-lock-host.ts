@@ -24,7 +24,7 @@ import { seedSkippedLock } from './seed-skipped-lock.ts';
 import { seedSkippedPair } from './seed-skipped-pair.ts';
 
 const VERSION = z.object({ secret: REF });
-const task = { type: 'safe.task', id: 'task-1' } as const;
+const job = { type: 'safe.job', id: 'job-1' } as const;
 
 interface AskedAct {
   readonly operation: string;
@@ -197,7 +197,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
   const read = <T>(work: (wired: WiredRead) => Promise<T>) => running.testHost.host.readPorts(work);
 
   await testHost.write(safe, async (tx) => {
-    await tx.append({ kind: 'safe.task-opened', subject: task });
+    await tx.append({ kind: 'safe.job-opened', subject: job });
   });
 
   const you = testHost.capability();
@@ -424,16 +424,16 @@ export async function startLockHost(options: LockHostOptions = {}) {
       return { run, result: acted.result };
     },
 
-    // Acts as you do for the task, and says which action it started.
-    actForTask: (operation: string, input: object, onStarted: (actionID: ActionID) => void) =>
-      testHost.capability(undefined, { cause: [task] }).actByName(operation, input, { onStarted }),
+    // Acts as you do for the job, and says which action it started.
+    actForJob: (operation: string, input: object, onStarted: (actionID: ActionID) => void) =>
+      testHost.capability(undefined, { cause: [job] }).actByName(operation, input, { onStarted }),
 
-    // Asks to unlock, as work of the task.
+    // Asks to unlock, as work of the job.
     askUnlock: async (ref: string) => {
       asks.add('safe.unlock');
 
       const asked = await testHost
-        .capability(undefined, { cause: [task] })
+        .capability(undefined, { cause: [job] })
         .act('safe.unlock', { ref });
 
       invariant(asked.kind === 'asked', () => `the unlock ended ${JSON.stringify(asked)}`);
@@ -529,19 +529,19 @@ export async function startLockHost(options: LockHostOptions = {}) {
     readPasskeyNeeds: (passkeyID: string) =>
       read((wired) => running.vault.passkeyHooks.readNeeds(wired, passkeyID)),
 
-    // Signs in as work of the task.
+    // Signs in as work of the job.
     askSignIn: async (refs: readonly string[]) => {
       const asked = await testHost
-        .capability(undefined, { cause: [task] })
+        .capability(undefined, { cause: [job] })
         .act('safe.sign-in', { refs: [...refs] });
 
       invariant(asked.kind === 'sending', asked.kind);
 
       return asked.actionID;
     },
-    holdTask: () => testHost.write(safe, (tx) => tx.hold(task, 'limit')),
-    releaseTask: () => testHost.write(safe, (tx) => tx.release(task, 'limit')),
-    stopTask: () => testHost.write(safe, (tx) => tx.stopCause(task)),
+    holdJob: () => testHost.write(safe, (tx) => tx.hold(job, 'limit')),
+    releaseJob: () => testHost.write(safe, (tx) => tx.release(job, 'limit')),
+    stopJob: () => testHost.write(safe, (tx) => tx.stopCause(job)),
 
     // How many events of the log a forget erased.
     countForgotten: () =>

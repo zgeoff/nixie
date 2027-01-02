@@ -11,7 +11,7 @@ function setupTest() {
     features: [
       buildSkills({
         lists: new Map([
-          ['task-1', ['garden']],
+          ['thread-1', ['garden']],
           ['other-1', null],
         ]),
       }).feature,
@@ -19,7 +19,7 @@ function setupTest() {
   }));
 }
 
-test('it takes a skill off for the conversation, and leaves it to a task that names it', async () => {
+test('it takes a skill off for the conversation, and leaves it to a thread that names it', async () => {
   const ctx = await setupTest();
 
   await writeSkill(ctx, 'you', 'garden', 'Water.');
@@ -28,13 +28,13 @@ test('it takes a skill off for the conversation, and leaves it to a task that na
 
   const reads = {
     conversation: await readSkill(ctx, 'conversation', 'garden'),
-    task: await readSkill(ctx, 'task-1', 'garden'),
+    helper: await readSkill(ctx, 'thread-1', 'garden'),
     you: await readSkill(ctx, 'you', 'garden'),
   };
 
   expect({ switched, reads }).toMatchObject({
     switched: { kind: 'done', value: { isOn: false } },
-    reads: { conversation: 'not-listed', task: 'Water.\n', you: 'Water.\n' },
+    reads: { conversation: 'not-listed', helper: 'Water.\n', you: 'Water.\n' },
   });
 });
 

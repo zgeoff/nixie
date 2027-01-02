@@ -46,29 +46,25 @@ test("it keeps nothing of a feature's own message that names an unattached uploa
   });
 });
 
-test('it delivers words that leave out their files, and opens nothing', async () => {
+test('it delivers words that leave out their files', async () => {
   const ctx = await setupTest();
   const sent = await ctx.sendWords('job', 'water the beans');
   const record = await ctx.readRecord('job');
-  const opened = await ctx.readOpenedCount();
 
-  expect({ sent: sent.kind, record, opened }).toStrictEqual({
+  expect({ sent: sent.kind, record }).toStrictEqual({
     sent: 'accepted',
     record: [{ text: 'water the beans' }],
-    opened: 0,
   });
 });
 
-test("it delivers a feature's own message that leaves out its file, and opens nothing", async () => {
+test("it delivers a feature's own message that leaves out its file", async () => {
   const ctx = await setupTest();
   const sent = await ctx.sendParcel('home', 'job', [{ label: 'seeds' }]);
   const record = await ctx.readRecord('job');
-  const opened = await ctx.readOpenedCount();
 
-  expect({ sent: sent.kind, record, opened }).toStrictEqual({
+  expect({ sent: sent.kind, record }).toStrictEqual({
     sent: 'accepted',
     record: [{ box: { items: [{ label: 'seeds' }] } }],
-    opened: 0,
   });
 });
 

@@ -61,7 +61,7 @@ export function createFakePages(
         tab: page.viewID,
         origin,
         host: new URL(origin).hostname,
-        desktop: { type: 'safe.task', id: 'task-1' },
+        desktop: { type: 'safe.job', id: 'job-1' },
         picture: null,
         controls: [
           ...page.fields.map((field) => ({

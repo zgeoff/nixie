@@ -12,7 +12,6 @@ test('it reads the files and kept streams of a run, and drops a field it does no
 test.each([
   [{ streams: [] }, 'files'],
   [{ files: [] }, 'streams'],
-  [{ scope: 'conversation', streams: [] }, 'files'],
   [{ files: null, streams: [] }, 'files'],
   [{ files: ['file-1', 4], streams: [] }, 'files.1'],
   [{ files: 'file-1', streams: [] }, 'files'],

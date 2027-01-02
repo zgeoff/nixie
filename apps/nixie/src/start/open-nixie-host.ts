@@ -295,12 +295,6 @@ async function startNixie(
       await host.writePorts(async (wired) => {
         const agent = await registry.writeAgent(wired, { name: 'the assistant' });
 
-        await nixie.built.assistant.writePreAgentItems(
-          wired,
-          nixie.plan.features,
-          agent.registeredSeq,
-        );
-
         await registry.writeDefault(wired, agent.agentID);
       });
     }

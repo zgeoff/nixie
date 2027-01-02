@@ -1,16 +1,17 @@
 # 0061: A task's yes is a rule change
 
 - Date: 2026-12-09
-- Updated: 2026-12-23
+- Updated: 2027-01-02
 - Decided by: the user
 - Status: decided
 
 ## Outcome
 
-Approving a [task's access](../architecture/assistant/tasks.md) still changes your rules. The
-original restriction to actions inside nixie no longer applies. A grant can cover places listed on
-the card. When the task loses a tool or place, nixie withdraws the corresponding permission once all
-work that began with that permission ends.
+nixie has no tasks. While it had them, your yes to a
+[task's access](https://github.com/zgeoff/nixie/blob/25a84c92b681145b81527f3435d9fc4606f6b19f/docs/architecture/assistant/tasks.md)
+changed your rules. The original restriction to actions inside nixie did not last: a grant could
+cover places listed on the card. When a task lost a tool or place, nixie withdrew the corresponding
+permission once all work that began with that permission had ended.
 
 ## Decision at the time
 

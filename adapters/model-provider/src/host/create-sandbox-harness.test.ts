@@ -250,7 +250,7 @@ test('it refuses a guest that asks under an ID that is unknown, has ended or bel
   };
 
   const unknown = await askWith('conversation', open.replace(/^\/[^/]+/u, '/another-id'));
-  const elsewhere = await askWith('task-roses', open);
+  const elsewhere = await askWith('roses', open);
   const keyless = await askWith(null, open);
   const again = await askWith('conversation', open);
 

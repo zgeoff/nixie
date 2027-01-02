@@ -40,7 +40,6 @@ test('it refreshes the open file once when both the page and an approval watch i
 
 test.each([
   { kind: 'files.saved', operations: ['files.list'] },
-  { kind: 'files.opened', operations: ['files.list'] },
   { kind: 'files.staged', operations: [] },
   { kind: 'files.dropped', operations: [] },
   { kind: 'files.removed', operations: [] },

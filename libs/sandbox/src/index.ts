@@ -7,7 +7,6 @@ export {
 
 export { copyFolder } from './copy/copy-folder.ts';
 export type { FolderEnds } from './copy/types.ts';
-export { readStreamOutput } from './exec/read-stream-output.ts';
 export { runCommand } from './exec/run-command.ts';
 export { startExecStream } from './exec/start-exec-stream.ts';
 export type { ProcessIO } from './exec/start-exec-stream.ts';

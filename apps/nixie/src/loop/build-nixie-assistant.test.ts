@@ -539,11 +539,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return read.value.input;
     },
 
-    // The code runs that a task finds in the activity by these words.
-    readCodeRunsAsTask: async (query: string) => {
+    // The code runs that another thread finds in the activity by these words.
+    readCodeRunsInOtherThread: async (query: string) => {
       const found = await nixie.host
         .capability(getTestAgent(nixie), ['kernel.activity'], {
-          cause: [{ type: 'threads.thread', id: 'tasks/other' }],
+          cause: [{ type: 'threads.thread', id: 'other' }],
         })
         .act('kernel.activity', { query });
 
@@ -2911,14 +2911,14 @@ test("it keeps the thread's trigger and cancels the scheduled opening when a sec
   });
 });
 
-test('it shows you the program of a code run before you approve it, and keeps it from every search a task makes', async () => {
+test('it shows you the program of a code run before you approve it, and keeps it from every search another thread makes', async () => {
   const ctx = await setupTest([{ text: 'It ran.' }]);
 
   await ctx.writeAskRule('ask code', 'code.run');
 
   const actionID = await ctx.askToRunCode('write prices.csv marrow');
   const waiting = await ctx.readInput(actionID);
-  const foundWaiting = await ctx.readCodeRunsAsTask('marrow');
+  const foundWaiting = await ctx.readCodeRunsInOtherThread('marrow');
 
   await ctx.approveOpenQuestion();
 
@@ -2939,8 +2939,8 @@ test('it shows you the program of a code run before you approve it, and keeps it
   expect({
     waiting,
     foundWaiting,
-    foundByProgram: await ctx.readCodeRunsAsTask('marrow'),
-    foundBySummary: await ctx.readCodeRunsAsTask('sandbox image'),
+    foundByProgram: await ctx.readCodeRunsInOtherThread('marrow'),
+    foundBySummary: await ctx.readCodeRunsInOtherThread('sandbox image'),
   }).toStrictEqual({
     waiting: { kind: 'present', value: { language: 'bash', program: 'write prices.csv marrow' } },
     foundWaiting: [],

@@ -131,7 +131,7 @@ test('it leaves out a working part and a forgotten file', async () => {
 test('it leaves out what you uploaded, unless you ask for the file', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
-  const sent = await host.sendUpload('task', 'fence.png', picture);
+  const sent = await host.sendUpload('pond', 'fence.png', picture);
   const listed = await host.readList();
   const one = await host.readList({ file: sent.file });
 
@@ -176,7 +176,7 @@ test('it keeps a saved file without an originating thread after threads use it',
   const host = await startFilesHost();
   const file = await host.writeFile(null, {});
 
-  await host.giveFile(file, 'task');
+  await host.giveFile(file, 'pond');
   await host.giveFile(file, 'home');
 
   const listed = await host.readList();
@@ -206,7 +206,7 @@ test('it keeps the same rows of a file that was given on and forgotten, live and
   const host = await startFilesHost();
   const file = await host.writeFile('home', { name: 'beds.csv' });
 
-  await host.giveFile(file, 'task');
+  await host.giveFile(file, 'pond');
   await host.forgetFile(file);
 
   const live = await host.readRows();

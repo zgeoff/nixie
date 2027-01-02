@@ -134,7 +134,7 @@ test('it says which thread each change came from', async () => {
     subject: 'owner',
   });
 
-  await ctx.inThread('task-beans').act('memory.move-topic', {
+  await ctx.inThread('thread-beans').act('memory.move-topic', {
     from: { topic: 'Misc', subject: 'owner' },
     to: { topic: 'Weather', subject: 'owner' },
   });
@@ -142,7 +142,7 @@ test('it says which thread each change came from', async () => {
   const listed = await readDoneValue(ctx.owner.act('memory.notices', {}));
 
   expect(listed.notices).toMatchObject([
-    { change: 'moved', threadID: 'task-beans' },
+    { change: 'moved', threadID: 'thread-beans' },
     { change: 'remembered', threadID: 'conversation' },
   ]);
 });
@@ -150,7 +150,7 @@ test('it says which thread each change came from', async () => {
 test('it lists the changes of one thread, however many another thread made since', async () => {
   const ctx = await setupTest();
 
-  await ctx.inThread('task-beans').act('memory.remember', {
+  await ctx.inThread('thread-beans').act('memory.remember', {
     ...ctx.labels,
     text: 'Grows beans',
     subject: 'owner',
@@ -163,16 +163,16 @@ test('it lists the changes of one thread, however many another thread made since
   });
 
   const listed = await readDoneValue(
-    ctx.owner.act('memory.notices', { threadID: 'task-beans', limit: 1 }),
+    ctx.owner.act('memory.notices', { threadID: 'thread-beans', limit: 1 }),
   );
 
-  expect(listed.notices).toMatchObject([{ text: 'Grows beans', threadID: 'task-beans' }]);
+  expect(listed.notices).toMatchObject([{ text: 'Grows beans', threadID: 'thread-beans' }]);
 });
 
-test('it names the topics of a move in a one-off task, however many moves other threads made since', async () => {
+test('it names the topics of a move in one thread, however many moves other threads made since', async () => {
   const ctx = await setupTest();
 
-  const task = `tasks/${crypto.randomUUID()}/${crypto.randomUUID()}`;
+  const thread = crypto.randomUUID();
 
   await ctx.assistant.act('memory.remember', {
     ...ctx.labels,
@@ -180,7 +180,7 @@ test('it names the topics of a move in a one-off task, however many moves other 
     subject: 'owner',
   });
 
-  await ctx.inThread(task).act('memory.move-topic', {
+  await ctx.inThread(thread).act('memory.move-topic', {
     from: { topic: 'Misc', subject: 'owner' },
     to: { topic: 'Weather', subject: 'owner' },
   });
@@ -198,7 +198,9 @@ test('it names the topics of a move in a one-off task, however many moves other 
     );
   }
 
-  const listed = await readDoneValue(ctx.owner.act('memory.notices', { threadID: task, limit: 1 }));
+  const listed = await readDoneValue(
+    ctx.owner.act('memory.notices', { threadID: thread, limit: 1 }),
+  );
 
   expect(listed.notices).toMatchObject([
     { change: 'moved', topics: { from: 'Misc', to: 'Weather' } },

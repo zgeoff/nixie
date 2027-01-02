@@ -6,7 +6,7 @@ test.each([
   ['every name for you, one that is off too', { isYou: true, listed: null }, ['garden', 'cellar']],
   ['the names that are on for the conversation', { isYou: false, listed: 'all' }, ['garden']],
   [
-    'only the names on its own list for a task',
+    'only the names on its own list for a thread',
     { isYou: false, listed: ['garden', 'cellar'] },
     ['garden'],
   ],

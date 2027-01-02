@@ -154,7 +154,7 @@ test.each([
   async (_name, operation, build) => {
     const ctx = await setupTest();
     const file = await ctx.writeTextFile('plans.txt', 'Beds and paths');
-    const result = await ctx.inThread('task', operation, build(file));
+    const result = await ctx.inThread('pond', operation, build(file));
 
     expect(result.kind).toBe('invalid');
   },

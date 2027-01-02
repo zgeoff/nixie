@@ -130,7 +130,6 @@ function buildForm(origin: string, path: string, roles: readonly FieldRole[]): F
           role: 'textbox',
           name: role ?? '',
           frame,
-          takesPassword: role !== 'username',
         }),
       ),
       buildControl({ control: `E${String(roles.length + 1)}`, name: 'Send', frame }),

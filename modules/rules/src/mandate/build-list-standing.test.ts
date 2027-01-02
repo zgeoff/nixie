@@ -430,18 +430,18 @@ test('it lists the standing allow and ask rules that apply to the caller, and no
   ]);
 });
 
-test('it leaves out a rule that counts only for a task or another cause than the call has', async () => {
+test('it leaves out a rule that counts only for another cause than the call has', async () => {
   const ctx = await setupTest();
 
   await ctx.writeRule({
-    name: 'tools of a task',
+    name: 'tools of a round',
     ruling: 'allow',
     effects: ['notebook.write'],
-    cause: ['tasks.run'],
-    subjects: [{ type: 'tasks.task', id: 'tidy' }],
+    cause: ['garden.round'],
+    subjects: [{ type: 'garden.plan', id: 'tidy' }],
   });
 
-  await ctx.writeRule({ name: 'ask in tasks', ruling: 'ask', cause: ['tasks.run'] });
+  await ctx.writeRule({ name: 'ask in rounds', ruling: 'ask', cause: ['garden.round'] });
 
   const listed = await ctx.listStanding();
 

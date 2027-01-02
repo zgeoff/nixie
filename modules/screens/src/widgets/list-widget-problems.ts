@@ -4,8 +4,7 @@ import type { PageNeeds, WidgetBody } from './constants.ts';
 import { formatMissing } from './format-missing.ts';
 
 export interface HeldParts {
-  // null when nobody read the files of the revision
-  readonly needs: PageNeeds | null;
+  readonly needs: PageNeeds;
 
   // the widget's own files and pictures that no longer open
   readonly goneIDs: ReadonlySet<string>;
@@ -39,8 +38,8 @@ export function listWidgetProblems(
     ...lacking,
     ...goneFiles,
     ...(isPictureGone ? ['A picture of the widget is gone. Take it out of images.'] : []),
-    ...(held.needs?.problems ?? []),
-    ...(held.needs?.packageFiles ?? [])
+    ...held.needs.problems,
+    ...held.needs.packageFiles
       .filter((file) => !opened.has(file.opened))
       .map((file) => formatMissing(file.from, file.path)),
   ];

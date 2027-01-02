@@ -50,39 +50,6 @@ export async function createTestAuthenticator(): Promise<TestAuthenticator> {
   return buildAuthenticator(keys.privateKey, publicJWK, crypto.getRandomValues(new Uint8Array(16)));
 }
 
-// The frozen store has only the public half. The test signs for nixie.example alone with
-// 32 identical bytes in a P-256 PKCS8 envelope, so no private credential goes in the fixture.
-export async function createFixtureAuthenticator() {
-  const header = Buffer.from(
-    '3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420',
-    'hex',
-  );
-
-  const key = await crypto.subtle.importKey(
-    'pkcs8',
-    Buffer.concat([header, Buffer.alloc(32, 1)]),
-    { name: 'ECDSA', namedCurve: 'P-256' },
-    true,
-    ['sign'],
-  );
-
-  const jwk = await crypto.subtle.exportKey('jwk', key);
-
-  const authenticator = buildAuthenticator(key, jwk, new Uint8Array(16));
-
-  return {
-    credentialID: authenticator.credentialID,
-    publicKey: authenticator.publicKey,
-    assert: (options: AssertionOptions) => {
-      if (options.rpId !== 'nixie.example') {
-        throw new Error('The test passkey belongs to nixie.example');
-      }
-
-      return authenticator.assert(options);
-    },
-  };
-}
-
 interface PublicCoordinates {
   readonly x?: string;
   readonly y?: string;

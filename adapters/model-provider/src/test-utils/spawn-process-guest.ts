@@ -4,7 +4,7 @@ import { buildModelGuestArgv } from '../host/build-model-guest-argv.ts';
 import type { GuestChannel } from '../host/sandbox-model-provider.ts';
 import { GUEST_FRAME_LIMIT_BYTES } from '../protocol/constants.ts';
 
-export interface ProcessGuest {
+interface ProcessGuest {
   readonly channel: GuestChannel;
 
   // kills the process as a crash would, with no stop
@@ -12,7 +12,7 @@ export interface ProcessGuest {
   readonly exited: Promise<number>;
 }
 
-export interface ProcessGuestPlan {
+interface ProcessGuestPlan {
   // the environment the sandbox would give the guest
   readonly env: Readonly<Record<string, string>>;
 
