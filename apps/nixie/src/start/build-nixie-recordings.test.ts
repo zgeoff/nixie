@@ -12,6 +12,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { listNixieSurfaces } from '../loop/list-nixie-surfaces.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
@@ -20,7 +21,7 @@ import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 
-async function setupTest() {
+async function setupTest(hasRecordings = true) {
   const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-recordings-'));
 
@@ -39,6 +40,7 @@ async function setupTest() {
   const shed = createShed();
 
   const started = await startTestNixie({
+    surfaces: { listSurfaces: listNixieSurfaces, hasScripts: true, hasRecordings },
     config: { ...installed, homeZone: 'UTC' },
     deps: {
       clock,
@@ -156,6 +158,34 @@ async function setupTest() {
     },
   };
 }
+
+test('it offers only pictures and refuses permission to upload audio when recordings are omitted', async () => {
+  const ctx = await setupTest(false);
+
+  const created = await ctx.you.act('models.connect', {
+    provider: 'gemini',
+    label: 'Sketchbook',
+    key: 'azalea-tulip-camelia',
+  });
+
+  invariant(created.kind === 'done', created.kind);
+
+  const saved = await ctx.you.act('models.read', {});
+
+  invariant(saved.kind === 'done', saved.kind);
+
+  const offers = saved.value.providers.find((provider) => provider.id === 'gemini')?.purposes;
+
+  const denied = await ctx.you.act('models.allow', {
+    connectionID: created.value.connectionID,
+    purpose: 'recordings',
+  });
+
+  expect({ uses: offers?.map((offer) => offer.id), denied }).toMatchObject({
+    uses: ['pictures'],
+    denied: { kind: 'refused', refusal: { kind: 'unsupported' } },
+  });
+});
 
 test('it shares a Gemini key without sharing permission to upload recordings', async () => {
   const ctx = await setupTest();

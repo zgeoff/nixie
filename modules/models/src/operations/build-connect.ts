@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { ACCOUNT_KINDS } from '../accounts/accounts-projection.ts';
 import { buildAccountEffects } from '../accounts/build-account-effects.ts';
+import { isInstalled } from '../accounts/is-installed.ts';
 import type { AccountDeps } from '../accounts/types.ts';
 import { CHANGES_MODELS } from '../constants.ts';
 import { writeConnected } from '../providers/write-connected.ts';
@@ -70,7 +71,11 @@ export function buildConnect(
     apply: async (tx, given) => {
       const product = find(given.provider);
 
-      if (product === undefined) {
+      if (
+        product === undefined ||
+        (product.connect.kind !== 'none' &&
+          !product.purposes.some((use) => isInstalled(tx.wired, use)))
+      ) {
         return refuse({ kind: 'no-provider', provider: given.provider } as const);
       }
 

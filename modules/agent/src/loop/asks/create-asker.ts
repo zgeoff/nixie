@@ -149,6 +149,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
           feature: chosen.owner ?? placed.feature,
           work: ASK_WORK,
           reaches: chosen.reaches,
+          ...(ask.requester === undefined ? {} : { origin: ask.requester }),
           signal: live.signal,
         }),
       tellSent: null,

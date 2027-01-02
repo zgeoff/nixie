@@ -10,6 +10,7 @@ import type { ScopedHandle, Sites } from '@heynixie/secrets';
 import type { Provider } from '../types.ts';
 
 export interface Purpose {
+  readonly requires?: string;
   readonly id: string;
   readonly disclosure: string;
   readonly origin: string;

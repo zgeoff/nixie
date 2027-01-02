@@ -1,9 +1,10 @@
 import type { ModelChoice } from '@heynixie/agent';
 import { done } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Operation, ReadTx, WiredRead } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
+import { isInstalled } from '../accounts/is-installed.ts';
 import { readHasApproval } from '../accounts/read-has-approval.ts';
 import { readLabel } from '../accounts/read-label.ts';
 import type { AccountRow } from '../accounts/types.ts';
@@ -199,7 +200,7 @@ export function buildReadModels<Profile>(
       };
 
       return done({
-        providers: listProviders(deps, read),
+        providers: listProviders(deps, read, tx.wired),
         connections: await readConnections(tx, deps, findBlock),
         conversation: await readRole('conversation'),
         small: choices.small === null ? null : await readRole('small'),
@@ -230,30 +231,38 @@ type ProviderOutput = z.infer<typeof providerOutput>;
 function listProviders<Profile>(
   deps: ModelsDeps<Profile>,
   read: Pick<ReadChoices, 'added'>,
+  wired: WiredRead,
 ): ProviderOutput[] {
-  return deps.products.map((product) => {
-    const provider = deps.providers.find((candidate) => candidate.id === product.id);
+  return deps.products
+    .filter(
+      (product) =>
+        product.connect.kind === 'none' || product.purposes.some((use) => isInstalled(wired, use)),
+    )
+    .map((product) => {
+      const provider = deps.providers.find((candidate) => candidate.id === product.id);
 
-    return {
-      id: product.id,
-      name: product.name,
-      connect: product.connect.kind,
-      isPlainHTTP: provider !== undefined && isPlainHTTP(provider.reaches.origin),
-      asks: product.connect.kind === 'paste' ? product.connect.asks : null,
-      pricesFrom: provider?.pricesFrom ?? null,
-      models:
-        provider === undefined
-          ? []
-          : listOffered(provider, read.added).map((model) => toModelOutput(provider, model)),
-      purposes: product.purposes.map((use) => ({
-        models: [...(use.models ?? [])],
-        id: use.id,
-        origin: use.origin,
-        disclosure: use.disclosure,
-        allowOperation: use.allowOperation ?? 'models.allow',
-      })),
-    };
-  });
+      return {
+        id: product.id,
+        name: product.name,
+        connect: product.connect.kind,
+        isPlainHTTP: provider !== undefined && isPlainHTTP(provider.reaches.origin),
+        asks: product.connect.kind === 'paste' ? product.connect.asks : null,
+        pricesFrom: provider?.pricesFrom ?? null,
+        models:
+          provider === undefined
+            ? []
+            : listOffered(provider, read.added).map((model) => toModelOutput(provider, model)),
+        purposes: product.purposes
+          .filter((use) => isInstalled(wired, use))
+          .map((use) => ({
+            models: [...(use.models ?? [])],
+            id: use.id,
+            origin: use.origin,
+            disclosure: use.disclosure,
+            allowOperation: use.allowOperation ?? 'models.allow',
+          })),
+      };
+    });
 }
 
 function toModelOutput(
@@ -306,7 +315,7 @@ async function readConnections<Profile>(
     for (const grant of grants) {
       const use = product?.purposes.find((item) => item.id === grant.purpose);
 
-      if (use === undefined) {
+      if (use === undefined || !isInstalled(tx.wired, use)) {
         continue;
       }
 

@@ -71,18 +71,20 @@ export function createWorkingLine(options: WorkingLineOptions) {
 
       const read = await options.readToolUses(tx.wired, query);
       const persona = await options.readPersona(tx.wired, turn.threadID);
+      const requester = await options.readRequester?.(tx.wired, turn.threadID);
 
-      return { read, persona };
+      return { read, persona, requester };
     });
 
     const read = seen.read;
 
-    if (read.turn?.turnID !== turn.turnID || read.calls.length === 0) {
+    if (seen.requester === null || read.turn?.turnID !== turn.turnID || read.calls.length === 0) {
       return null;
     }
 
     const answered = await asks.ask({
       role: 'small',
+      ...(seen.requester === undefined ? {} : { requester: seen.requester }),
       system: `${seen.persona}\n\n${INSTRUCTIONS}`.trim(),
       prompt: formatCalls(read.calls, options.pickRunningInput),
       maxTokens: 256,

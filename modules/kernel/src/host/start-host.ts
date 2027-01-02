@@ -231,12 +231,16 @@ async function runStart<
   const running: NamedService[] = [];
 
   // A read is asked only inside a transaction, which nothing opens before the kernel is.
-  const wired = createWiredRegistry(() =>
-    buildInstalled(
-      opened.context.operations.values(),
-      subjectTypes,
-      collectWorks(plan.features, running),
-    ),
+  const features = new Set(plan.features.map((feature) => feature.name));
+
+  const wired = createWiredRegistry(
+    () =>
+      buildInstalled(
+        opened.context.operations.values(),
+        subjectTypes,
+        collectWorks(plan.features, running),
+      ),
+    features,
   );
 
   const directory = store.directory;
@@ -275,11 +279,8 @@ async function runStart<
 
     // Setup reaches nothing outside, so it takes no brought feature, which could send.
     bringers: setup ? [] : plan.features.filter((feature) => feature.features !== null),
-    taken: new Set([...plan.features.map((feature) => feature.name), ...RESERVED_NAMES]),
-    installed: new Set([
-      ...plan.features.map((feature) => feature.name),
-      ...start.services.map((service) => service.key),
-    ]),
+    taken: new Set([...features, ...RESERVED_NAMES]),
+    installed: new Set([...features, ...start.services.map((service) => service.key)]),
     owners: store.owners,
     shortIDPrefixes: store.shortIDPrefixes,
     forgetKinds: store.forgetKinds,

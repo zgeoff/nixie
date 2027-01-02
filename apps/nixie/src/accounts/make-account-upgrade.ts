@@ -1,5 +1,6 @@
 import type { Feature, HostPlan } from '@heynixie/kernel';
 import type { NixieFeatures } from '../start/build-nixie-features.ts';
+import { buildPictureBindings } from './build-picture-bindings.ts';
 import { convertModelGrant } from './convert-model-grant.ts';
 import { convertModelRule } from './convert-model-rule.ts';
 import { isAccountProposal } from './is-account-proposal.ts';
@@ -8,8 +9,6 @@ type Upgrade = NonNullable<HostPlan<readonly Feature[]>['upgrade']>;
 
 export function makeAccountUpgrade(built: NixieFeatures): Upgrade {
   return async (wired, expire) => {
-    const known = wired.readInstalled().subjectTypes;
-
     const cards = await built.modelChoice.startImport(wired, 'access/questions');
 
     if (cards) {
@@ -60,10 +59,10 @@ export function makeAccountUpgrade(built: NixieFeatures): Upgrade {
 
     await built.modelChoice.importText(wired);
 
-    if (known.has('images.connection')) {
+    if (wired.hasFeature('images')) {
       const pictures = await built.imaging.readLegacy(wired);
 
-      const bindings = new Map<string, { provider: string; connectionID: string | null }>();
+      const converted = new Map<string, { provider: string; connectionID: string | null }>();
 
       for (const key of pictures) {
         const provider = key.provider === 'openai' ? 'openai-key' : key.provider;
@@ -85,22 +84,22 @@ export function makeAccountUpgrade(built: NixieFeatures): Upgrade {
         );
 
         if (imported.kind === 'converted') {
-          bindings.set(key.provider, { provider, connectionID: imported.connectionID });
+          const binding = { provider, connectionID: imported.connectionID };
+
+          converted.set(key.provider, binding);
         }
       }
 
       const renamed = await built.modelChoice.startImport(wired, 'choices/pictures');
 
-      if (renamed && !bindings.has('openai')) {
-        bindings.set('openai', { provider: 'openai-key', connectionID: null });
-      }
+      const bindings = buildPictureBindings(converted, renamed);
 
       if (bindings.size > 0) {
         await built.imaging.bindLegacy(wired, bindings);
       }
     }
 
-    const speech = known.has('calls.speech') ? await built.calls.readLegacy(wired) : null;
+    const speech = wired.hasFeature('calls') ? await built.calls.readLegacy(wired) : null;
 
     if (speech !== null) {
       const result = await built.modelChoice.importKey(
@@ -116,11 +115,11 @@ export function makeAccountUpgrade(built: NixieFeatures): Upgrade {
       );
 
       if (result.kind === 'converted' && result.connectionID !== null) {
-        await built.calls.bindLegacy(wired, result.connectionID);
+        await built.calls.bindLegacy(wired, result.connectionID, result.permission);
       }
     }
 
-    const old = known.has('recordings.listener') ? await built.recordings.readLegacy(wired) : null;
+    const old = wired.hasFeature('recordings') ? await built.recordings.readLegacy(wired) : null;
 
     if (old !== null) {
       const result = await built.modelChoice.importKey(

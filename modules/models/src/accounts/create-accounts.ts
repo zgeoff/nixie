@@ -4,6 +4,7 @@ import { readCatalogues } from '../catalogue/read-catalogues.ts';
 import { readConnection } from '../providers/read-connection.ts';
 import type { ModelsScope } from '../types.ts';
 import { ACCOUNT_KINDS } from './accounts-projection.ts';
+import { isInstalled } from './is-installed.ts';
 import { readAccount } from './read-account.ts';
 import { readHasApproval } from './read-has-approval.ts';
 import { readLabel } from './read-label.ts';
@@ -65,7 +66,11 @@ export function createAccounts(
       return 'missing' as const;
     }
 
-    if (use === undefined || (use.allowOperation ?? 'models.allow') !== operation) {
+    if (
+      use === undefined ||
+      !isInstalled(tx.wired, use) ||
+      (use.allowOperation ?? 'models.allow') !== operation
+    ) {
       return 'unsupported' as const;
     }
 
@@ -102,7 +107,9 @@ export function createAccounts(
     const product = deps.products.find((candidate) => candidate.id === row.provider);
     const use = product?.purposes.find((candidate) => candidate.id === input.purpose);
 
-    await use?.stop?.(tx.wired, grant.grant_id, actor);
+    if (use !== undefined && isInstalled(tx.wired, use)) {
+      await use.stop?.(tx.wired, grant.grant_id, actor);
+    }
 
     await tx.append({
       kind: ACCOUNT_KINDS.revoked,
@@ -123,7 +130,25 @@ export function createAccounts(
     allow,
     revoke,
     forPurpose: (purpose: string) => ({
-      list: kit.readPort((tx) => readCatalogues(tx, { purpose })),
+      list: kit.readPort(async (tx) => {
+        const held = await readCatalogues(tx, { purpose });
+
+        const available = [];
+
+        for (const entry of held) {
+          const resolved = await resolveAccount(tx, deps, {
+            connectionID: entry.connectionID,
+            purpose,
+            model: '',
+          });
+
+          if (resolved.kind === 'ready') {
+            available.push(entry);
+          }
+        }
+
+        return available;
+      }),
       resolve: kit.readPort((tx, selection: Selection) =>
         resolveAccount(tx, deps, { ...selection, purpose }),
       ),
@@ -199,7 +224,7 @@ export async function resolveAccount(
   const use = product?.purposes.find((candidate) => candidate.id === purpose);
   const credential = deps.credentials[row.provider];
 
-  if (use === undefined || credential === undefined) {
+  if (use === undefined || credential === undefined || !isInstalled(tx.wired, use)) {
     return { kind: 'unsupported', message: 'Choose an account that supports this use.' };
   }
 

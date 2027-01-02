@@ -41,6 +41,12 @@ import type { CallParts, CallsOptions, CallsScope, CallsTables } from './types.t
 const HEAR_STOP_EVERY_MS = 60 * 60 * 1000;
 
 // How many browsers a ring reached.
+interface SpeechPermission {
+  readonly provider: string;
+  readonly origin: string;
+  readonly grantID: string;
+}
+
 interface Rung {
   readonly cause: SubjectRef;
   readonly reached: number;
@@ -76,9 +82,29 @@ export function createCalls(options: CallsOptions) {
         reaches: async (tx) => {
           const running = await readRunningCall(tx);
 
-          const account = running === null ? null : await readSpeech(tx, parts, running);
+          if (running === null) {
+            return [];
+          }
 
-          return account === null ? [] : [{ origin: account.origin, coveredBy: account.actionID }];
+          const account = await readSpeech(tx, parts, running);
+
+          return account === null
+            ? []
+            : [
+                {
+                  origin: account.origin,
+                  coveredBy: account.actionID,
+                  scope: {
+                    uses: account.uses,
+                    input: {
+                      connectionID: account.connectionID,
+                      purpose: 'live-speech',
+                      provider: account.provider,
+                      model: running.model,
+                    },
+                  },
+                },
+              ];
         },
         runStep: (step) => runCallStep(parts, step),
       }),
@@ -177,19 +203,15 @@ export function createCalls(options: CallsOptions) {
             eventID: row.event_id,
           };
     }),
-    bindLegacy: kit.port(async (tx, connectionID: string) => {
+    bindLegacy: kit.port(async (tx, connectionID: string, permission: SpeechPermission | null) => {
       const updated = await settings.change(tx, { connectionID });
 
       invariant(updated.kind !== 'invalid', 'Could not bind the speech account.');
 
       const running = await readRunningCall(tx);
 
-      if (running !== null && running.grant_id === null) {
-        const account = await speech.resolve(tx.wired, { connectionID, model: running.model });
-
-        if (account !== null) {
-          await writeSpeechChoice(tx, running.call_id, account);
-        }
+      if (running !== null && running.grant_id === null && permission !== null) {
+        await writeSpeechChoice(tx, running.call_id, { connectionID, ...permission });
       }
     }),
     endForGrant: kit.port(async (tx, grantID: string, actor: Actor) => {

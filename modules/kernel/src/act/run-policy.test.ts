@@ -11,6 +11,7 @@ function setupTest() {
 
   const wired: WiredRead = {
     [wiredKey]: 'read',
+    hasFeature: () => false,
     readInstalled: () => ({ operations: [], subjectTypes: new Set(), works: new Set() }),
   };
 

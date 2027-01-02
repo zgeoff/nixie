@@ -5,7 +5,7 @@ import type { CallsScope, SpeechAccount } from '../types.ts';
 export async function writeSpeechChoice(
   tx: WriteTx<CallsScope>,
   callID: string,
-  account: SpeechAccount,
+  account: Pick<SpeechAccount, 'connectionID' | 'grantID' | 'origin' | 'provider'>,
 ) {
   await tx.append({
     kind: CALL_KINDS.bound,

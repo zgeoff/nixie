@@ -45,11 +45,14 @@ async function setupTest() {
 
   const clock = manualClock(1000);
 
-  const registry = createWiredRegistry(() => ({
-    operations: [],
-    subjectTypes: new Set(),
-    works: new Set(),
-  }));
+  const registry = createWiredRegistry(
+    () => ({
+      operations: [],
+      subjectTypes: new Set(),
+      works: new Set(),
+    }),
+    new Set(),
+  );
 
   const stopping = new AbortController();
 

@@ -163,6 +163,19 @@ async function readReady<Profile>(
     reaches: [
       {
         ...provider.reaches,
+        ...(connection === null
+          ? {}
+          : {
+              scope: {
+                uses: connection.uses,
+                input: {
+                  connectionID: connection.route.connectionID,
+                  purpose: facts.purpose,
+                  provider: connection.provider,
+                  model: choice.model,
+                },
+              },
+            }),
         ...(actionID === null ? {} : { coveredBy: actionID }),
       },
     ],

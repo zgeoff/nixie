@@ -18,7 +18,7 @@ export const TEXT_USES = [
 export function buildProducts(
   providers: readonly Provider<unknown>[],
   media: readonly Product[],
-  textUses: readonly Pick<Purpose, 'id' | 'disclosure'>[],
+  textUses: readonly Pick<Purpose, 'id' | 'disclosure' | 'requires'>[],
 ): Product[] {
   const products = new Map<string, Product>();
 

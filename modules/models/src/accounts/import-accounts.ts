@@ -176,14 +176,19 @@ export function importAccounts(
 
     const catalogue = raw?.success === true ? (use.catalogue?.validate(raw.data) ?? null) : null;
 
-    const connectionID =
+    const bound =
       sites === null
-        ? null
-        : await importKeyAccount(tx, key, { name: product.name, catalogue }, sites);
+        ? { connectionID: null, permission: null }
+        : await importKeyAccount(
+            tx,
+            key,
+            { name: product.name, origin: use.origin, catalogue },
+            sites,
+          );
 
-    await writeImport(tx, key.slot, key.subjectID, connectionID);
+    await writeImport(tx, key.slot, key.subjectID, bound.connectionID);
 
-    return { kind: 'converted' as const, connectionID };
+    return { kind: 'converted' as const, ...bound };
   });
 
   const startImport = kit.port(async (tx, slot: string) => {
@@ -268,6 +273,7 @@ async function bindChoices(tx: Tx, deps: ModelsDeps<unknown>, ids: ReadonlyMap<s
 }
 
 interface FormerProduct {
+  readonly origin: string;
   readonly name: string;
   readonly catalogue: string | null;
 }
@@ -307,7 +313,12 @@ async function importKeyAccount(tx: Tx, key: FormerKey, product: FormerProduct, 
 
       await tx.append({ kind: ACCOUNT_KINDS.catalogue, subject, clear: { digest: null } });
     }
+
+    return {
+      connectionID,
+      permission: { provider: key.provider, origin: product.origin, grantID: subject.id },
+    };
   }
 
-  return connectionID;
+  return { connectionID, permission: null };
 }

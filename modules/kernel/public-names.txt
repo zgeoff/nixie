@@ -848,6 +848,9 @@
 @heynixie/kernel Reach
 @heynixie/kernel Reach.coveredBy
 @heynixie/kernel Reach.origin
+@heynixie/kernel Reach.scope
+@heynixie/kernel Reach.scope.input
+@heynixie/kernel Reach.scope.uses
 @heynixie/kernel Reach.within
 @heynixie/kernel ReadDb
 @heynixie/kernel ReadTx
@@ -991,6 +994,7 @@
 @heynixie/kernel ServiceContext.openNetwork.feature
 @heynixie/kernel ServiceContext.openNetwork.origin
 @heynixie/kernel ServiceContext.openNetwork.reaches
+@heynixie/kernel ServiceContext.openNetwork.requester
 @heynixie/kernel ServiceContext.openNetwork.runsWhileHeld
 @heynixie/kernel ServiceContext.openNetwork.signal
 @heynixie/kernel ServiceContext.openNetwork.work
@@ -1058,6 +1062,7 @@
 @heynixie/kernel WalkOptions.textMarks
 @heynixie/kernel WiredPort
 @heynixie/kernel WiredRead
+@heynixie/kernel WiredRead.hasFeature
 @heynixie/kernel WiredRead.readInstalled
 @heynixie/kernel WiredRead.readInstalled.operations
 @heynixie/kernel WiredRead.readInstalled.operations.broughtBy
@@ -1065,7 +1070,6 @@
 @heynixie/kernel WiredRead.readInstalled.works
 @heynixie/kernel WiredReadPort
 @heynixie/kernel WiredTx
-@heynixie/kernel WiredTx.readInstalled
 @heynixie/kernel WorkNetwork
 @heynixie/kernel WorkNetwork.close
 @heynixie/kernel WorkNetwork.network

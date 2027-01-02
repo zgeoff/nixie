@@ -301,6 +301,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
                 feature: chosen.owner ?? feature,
                 work: MODEL_WORK,
                 reaches: chosen.reaches,
+                ...(chosen.reaches.some((reach) => reach.scope !== undefined) || step.origin.work !== undefined ? { origin: step.origin } : {}),
                 signal,
               }),
             tellSent:

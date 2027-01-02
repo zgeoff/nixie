@@ -291,6 +291,15 @@ test('it starts with the built-in providers and waits for the user to choose a m
 
   invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
+  const tasks = read.value.providers.find((provider) => provider.id === 'openai-key')?.purposes;
+
+  expect(tasks?.map((item) => item.id)).toStrictEqual([
+    'conversation',
+    'activity',
+    'call-summary',
+    'pictures',
+  ]);
+
   expect({
     connections: read.value.connections,
     providers: read.value.providers.map((provider) => ({
@@ -379,6 +388,54 @@ test('it keeps the refused turn on its original account when the default changes
     tried: 2,
     answer: ['Try January.', 'Sow the peas in March.'],
   });
+});
+
+test('it applies the originating agent’s rule to its own account and use before opening a model request', async () => {
+  const ctx = await setupTest(['The path is clear.']);
+  const listed = await ctx.you.act('agents.list', {});
+
+  invariant(listed.kind === 'done' && listed.value.defaultAgentID !== null);
+
+  const saved = await ctx.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'Hold this conversation',
+      ruling: 'deny',
+      agents: [listed.value.defaultAgentID],
+      effects: ['models.step'],
+      checks: [
+        { arg: 'purpose', op: 'eq', value: 'conversation' },
+        { arg: 'connectionID', op: 'eq', value: ctx.account('home') },
+      ],
+    },
+  });
+
+  invariant(saved.kind === 'done', saved.kind);
+
+  await ctx.post('Can we use the path?');
+
+  await waitFor(async () => {
+    const previews = await ctx.readPreviews();
+
+    const waiting = previews.find((preview) => preview.kind === 'model-wait');
+
+    expect(waiting?.waitsFor).toMatchObject({
+      kind: 'place',
+      text: expect.stringContaining('Hold this conversation'),
+    });
+  });
+
+  expect(ctx.networkOrigins).toStrictEqual([]);
+
+  await ctx.you.act('rules.change', {
+    kind: 'retire',
+    rule: saved.value.rule,
+    base: saved.value.version,
+  });
+
+  const texts = await ctx.waitForTexts(2);
+
+  expect(texts[1]).toBe('The path is clear.');
 });
 
 test('it says that a rule keeps the turn from its model before the network that the start was given hears of it, and goes on once the rule is gone', async () => {

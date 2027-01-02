@@ -22,6 +22,7 @@ export function buildMediaProviders(clock: Clock, stop: NonNullable<Purpose['sto
     ...drawings.map((adapter) =>
       buildProduct(adapter.id, adapter.name, {
         id: 'pictures',
+        requires: 'images',
         origin: `https://${adapter.host}`,
         sites: adapter.keySites,
         models: adapter.models.map((model) => model.model),
@@ -40,6 +41,7 @@ export function buildMediaProviders(clock: Clock, stop: NonNullable<Purpose['sto
     ...listeners.map((adapter) =>
       buildProduct(adapter.id, adapter.name, {
         id: 'recordings',
+        requires: 'recordings',
         temporaryUploads: true,
         origin: adapter.origin,
         sites: adapter.keySites,
@@ -51,6 +53,7 @@ export function buildMediaProviders(clock: Clock, stop: NonNullable<Purpose['sto
     ...speakers.map((adapter) =>
       buildProduct(adapter.id, adapter.company, {
         id: 'live-speech',
+        requires: 'calls',
         origin: adapter.origin,
         sites: adapter.keySites,
         models: [adapter.defaults.model],

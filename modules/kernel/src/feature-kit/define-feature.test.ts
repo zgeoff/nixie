@@ -40,6 +40,7 @@ test('it refuses a port call when the feature is not installed', () => {
 
   const wired: WiredTx = {
     [wiredKey]: 'write',
+    hasFeature: () => false,
     readInstalled: () => ({ operations: [], subjectTypes: new Set(), works: new Set() }),
   };
 

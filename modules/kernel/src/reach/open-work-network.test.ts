@@ -158,6 +158,32 @@ test('it opens a network to a place the rules allow', async () => {
   });
 });
 
+test('it checks each resource against the original caller and the running feature', async () => {
+  const ctx = await setupTest();
+
+  const uses = [{ type: 'ferry.ticket', id: 'outbound' }];
+  const actor = { id: 'assistant', label: 'Assistant' };
+  const cause = [{ type: 'trips.plan', id: 'tour' }];
+  const scope = { uses, input: { purpose: 'boarding' } };
+  const reaches = [{ origin: 'https://north.example', scope }];
+  const origin = { actor, cause, onlyUses: [], mayUse: () => false };
+
+  const live = await ctx.open(reaches, { origin });
+
+  expect(live.refused).toStrictEqual([]);
+
+  expect(ctx.asked).toMatchObject([
+    { actor: { id: 'system/ferry' }, impact: { uses } },
+    { actor, cause, input: scope.input, impact: { uses } },
+  ]);
+
+  const limited = await ctx.open(reaches, {
+    origin: { ...origin, onlyUses: [{ type: 'ferry.ticket', in: [] }] },
+  });
+
+  expect(limited.refused).toHaveLength(1);
+});
+
 test('it asks the rules about the place as a read by the feature itself', async () => {
   const ctx = await setupTest();
 

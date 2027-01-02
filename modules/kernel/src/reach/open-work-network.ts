@@ -126,6 +126,7 @@ export async function openWorkNetwork(
   };
 
   const standings: Standing[] = named.map((entry) => ({
+    scope: entry.scope,
     place: entry.place,
     coveredBy: entry.coveredBy,
     judged: NOT_JUDGED,
@@ -296,7 +297,11 @@ function parseReach(reach: Reach): ParsedReach {
     .returnType<ParsedReach>()
     .with({ kind: 'parsed' }, (parsed) => ({
       kind: 'named',
-      named: { place: parsed.place, coveredBy: reach.coveredBy ?? null },
+      named: {
+        place: parsed.place,
+        coveredBy: reach.coveredBy ?? null,
+        scope: reach.scope,
+      },
     }))
     .with({ kind: 'invalid' }, (invalid) => ({ kind: 'malformed', reason: invalid.reason }))
     .exhaustive();
@@ -361,7 +366,7 @@ function isDue(entry: Standing, nowMs: number, isAskedAfresh: boolean): boolean 
 
   const isCovered = entry.judged.isAllowed && entry.judged.ruling === 'ask';
 
-  return entry.judged.ruling !== null && (isAskedAfresh || isCovered);
+  return entry.judged.ruling !== null && (isAskedAfresh || isCovered || entry.scope !== undefined);
 }
 
 // The clock counts too, because a sleep can stop while the machine is suspended.

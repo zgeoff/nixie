@@ -172,12 +172,14 @@ export async function runStep(
     );
 
   const origin = capability.origin;
+  const reaches = await readReaches(deps, ctx);
+  const scoped = origin.work !== undefined || reaches.some((reach) => reach.scope !== undefined);
 
   const opened = await deps.openNetwork({
-    ...(origin.work === undefined ? {} : { origin }),
+    ...(scoped ? { origin } : {}),
     feature: deps.binding.feature,
     work: `${deps.binding.feature}.step`,
-    reaches: await readReaches(deps, ctx),
+    reaches,
 
     // A step starts only when its runner may run now.
     runsWhileHeld: true,

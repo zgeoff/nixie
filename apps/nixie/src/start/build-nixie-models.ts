@@ -1,5 +1,5 @@
 import type { ProviderProfile } from '@heynixie/model-provider';
-import { createModels, createRequestCopies } from '@heynixie/models';
+import { TEXT_USES, createModels, createRequestCopies } from '@heynixie/models';
 import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
 import type { MediaProviders } from './build-media-providers.ts';
 import { listShippedProviders } from './list-shipped-providers.ts';
@@ -30,7 +30,18 @@ export function buildNixieModels(options: Options) {
 
   const keyWarnDays = parts.keyWarnDays;
 
+  const callers = {
+    conversation: 'conversation',
+    activity: 'workingline',
+    'call-summary': 'calls',
+  };
+
   return createModels<ProviderProfile>({
+    textUses: TEXT_USES.map((use) => ({
+      id: use.id,
+      disclosure: use.disclosure,
+      requires: callers[use.id],
+    })),
     media: options.media.products,
     providers: [...listShippedProviders(), ...(parts.model?.providers ?? [])],
     ...(first === undefined ? {} : { first }),
