@@ -25,6 +25,9 @@ export interface CallSession {
   // Answers a ring of the thread with that ID.
   readonly answer: (callID: string, threadID: string, agentID: string | null) => Promise<void>;
 
+  // Starts the refused call again, or answers the same ring again.
+  readonly retry: () => Promise<void>;
+
   readonly hangUp: () => Promise<void>;
   readonly toggleMute: () => void;
 
@@ -91,6 +94,9 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
   // Another object for each call, so an answer that comes after its end finds that the call is over.
   let parts = buildParts();
+
+  // the last start or answer, for another try
+  const last: { run: (() => Promise<void>) | null } = { run: null };
 
   const change = (patch: Partial<CallSnapshot>): void => {
     state.snapshot = { ...state.snapshot, ...patch };
@@ -349,6 +355,8 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       return;
     }
 
+    last.run = () => run(parentThreadID, agentID, open);
+
     const mine = parts;
 
     mine.stopTone = options.browser.startTone();
@@ -496,6 +504,13 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
         return readDone('calls.answer', ended);
       }),
+    retry: async () => {
+      if (state.snapshot.phase === 'refused') {
+        state.snapshot = IDLE;
+
+        await last.run?.();
+      }
+    },
     hangUp,
     toggleMute: () => {
       const isMuted = !state.snapshot.isMuted;
