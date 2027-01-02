@@ -15,6 +15,9 @@ async function setupTest() {
     read: () => Promise.resolve('Australia/Sydney'),
   };
 
+  // Stands in for the distribution's read of an action's thread, and notes each action it is asked of.
+  const proposer: { threadID: string | null; asked: string[] } = { threadID: 'home', asked: [] };
+
   // Everything a process builds as it starts, so a crash can start the next one on new parts.
   const createParts = () => {
     const bench = buildBench({});
@@ -30,7 +33,11 @@ async function setupTest() {
     const rules = createRules({
       callers: buildMockCallerSource(),
       readZone: () => zone.read(),
-      news: { threadID: 'home' },
+      readActionThread: (_wired, actionID) => {
+        proposer.asked.push(actionID);
+
+        return Promise.resolve(proposer.threadID);
+      },
       consent: {
         you: 'owner',
         widenByRule: [],
@@ -121,6 +128,7 @@ async function setupTest() {
   return {
     clock: testHost.clock,
     zone,
+    proposer,
     approve,
     get owner() {
       return running.owner;
@@ -232,6 +240,27 @@ test('it tells the assistant that a mandate started, with its title and its end,
     ],
     wakes: 0,
   });
+});
+
+test('it asks for the thread of the proposing action at the start of a mandate and at its end', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.openMandate(['notebook.write']);
+
+  await ctx.owner.act('rules.end-mandate', { mandate: opened.mandate });
+
+  expect(ctx.proposer.asked).toStrictEqual([opened.actionID, opened.actionID]);
+});
+
+test('it tells nobody of a mandate that no thread proposed', async () => {
+  const ctx = await setupTest();
+
+  ctx.proposer.threadID = null;
+
+  const opened = await ctx.openMandate(['notebook.write']);
+  const ended = await ctx.owner.act('rules.end-mandate', { mandate: opened.mandate });
+  const news = await ctx.readNews();
+
+  expect([ended.kind, news]).toStrictEqual(['done', []]);
 });
 
 test('it retires every rule of a mandate that you end, and tells the assistant', async () => {

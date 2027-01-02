@@ -4,8 +4,17 @@ import invariant from 'tiny-invariant';
 import { openUserPage } from '../test-utils/open-user-page.ts';
 import { startComputerHost } from '../test-utils/start-computer-host.ts';
 
+// A computer that the assistant in the conversation used last, so that the conversation hears of it.
+async function setupTest() {
+  const host = await startComputerHost();
+
+  await host.assistant.act('computer.run', { command: 'ls' });
+
+  return host;
+}
+
 test('it tells the assistant that the user watches and then that nobody does, once each, and starts a turn', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
   const page = await ctx.openPage();
 
   await ctx.runWorker('computer.tell-watching');
@@ -25,7 +34,7 @@ test('it tells the assistant that the user watches and then that nobody does, on
 });
 
 test('it tells the assistant of the first page that opens and of the last that closes', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
   const first = await ctx.openPage();
   const second = await ctx.openPage();
 
@@ -48,7 +57,7 @@ test('it tells the assistant of the first page that opens and of the last that c
 });
 
 test('it says nothing of a page that loaded again', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
   const page = await ctx.openPage();
 
   await ctx.runWorker('computer.tell-watching');
@@ -64,7 +73,7 @@ test('it says nothing of a page that loaded again', async () => {
 });
 
 test('it says nothing while a page that loads again has asked for the live view and not opened it', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
   const page = await ctx.openPage();
 
   await ctx.runWorker('computer.tell-watching');
@@ -87,7 +96,7 @@ test('it says nothing while a page that loads again has asked for the live view 
 });
 
 test('it says nothing while the desktop connects for a page that loaded again', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
   const page = await ctx.openPage();
 
   await ctx.runWorker('computer.tell-watching');
@@ -112,7 +121,7 @@ test('it says nothing while the desktop connects for a page that loaded again', 
 });
 
 test('it tells that nobody watches a minute after a page asked for the live view and never opened it', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
   const page = await ctx.openPage();
 
   await ctx.runWorker('computer.tell-watching');
@@ -138,7 +147,7 @@ test('it tells that nobody watches a minute after a page asked for the live view
 });
 
 test('it tells that nobody watches once the page that loaded again closes before it shows the desktop', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
   const page = await ctx.openPage();
 
   await ctx.runWorker('computer.tell-watching');
@@ -213,7 +222,7 @@ test('it says nothing of a page that tries again while the desktop moves', async
 });
 
 test('it waits 2 seconds after a hand-back', async () => {
-  const ctx = await startComputerHost();
+  const ctx = await setupTest();
   const page = await ctx.openPage();
 
   await ctx.runWorker('computer.tell-watching');

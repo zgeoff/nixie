@@ -26,6 +26,7 @@ import { createLiveDesk } from './control/create-live-desk.ts';
 import { createPagePorts } from './ports/create-page-ports.ts';
 import { readBrowserView } from './ports/read-browser-view.ts';
 import { readWaitingAsks } from './ports/read-waiting-asks.ts';
+import { COMPUTER_EVENT_MIGRATIONS } from './schema/computer-event-migrations.ts';
 import { COMPUTER_MIGRATIONS } from './schema/computer-migrations.ts';
 import { buildScreenClick } from './screen/build-screen-click.ts';
 import { buildScreenScroll } from './screen/build-screen-scroll.ts';
@@ -83,6 +84,7 @@ export function createComputer(options: ComputerOptions) {
       files: files.use(),
       messages: threads.messages.use(COMPUTER_MESSAGE_TYPES),
     },
+    eventMigrations: COMPUTER_EVENT_MIGRATIONS,
   });
 
   const live = createLiveDesk();
@@ -114,7 +116,7 @@ export function createComputer(options: ComputerOptions) {
     live,
     desktop,
     deliver: kit.uses.messages.deliver,
-    threadID: options.threadID,
+    readActionThread: options.readActionThread,
     ownerName: options.ownerName,
     isSiteDenied: options.isSiteDenied,
     lapsesAfterMs: options.handOverLapsesAfterMs,

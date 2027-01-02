@@ -26,7 +26,8 @@ export interface HandBack {
   readonly heldBy: string;
 }
 
-// Ends the take-over, whatever the guest could say of it, and tells the thread what is open now.
+// Ends the take-over, whatever the guest could say of it, and tells the thread that heard of its
+// start what is open now.
 // False when that page no longer held the desktop.
 export async function writeHandBack(
   tx: WriteTx<ComputerScope>,
@@ -41,7 +42,6 @@ export async function writeHandBack(
 
   const read = handBack.read;
   const desktop = { type: DESKTOP_SUBJECT_TYPE, id: control.desktop_id } as const;
-  const threadID = control.held_thread ?? plan.threadID;
 
   const ended = await tx.append({
     kind: COMPUTER_KINDS.handedBack,
@@ -53,7 +53,7 @@ export async function writeHandBack(
 
   await tx.release(desktop, TAKEN_OVER);
 
-  await tellThread(plan, threadID, async (told) => {
+  await tellThread(control.held_thread, async (told) => {
     const deniedHosts = await readDeniedHosts(tx, plan, told, read);
 
     return plan.deliver(tx.wired, told, 'handedBack', {
@@ -78,8 +78,8 @@ export async function writeHandBack(
   return true;
 }
 
-// The hosts of the take-over that a rule denies. Whoever ended it, the assistant is the one who reads
-// of them.
+// The hosts of the take-over that a rule denies. Whoever ended it, the agent of the told thread is
+// the one who reads of them.
 async function readDeniedHosts(
   tx: WriteTx<ComputerScope>,
   plan: HandBackPlan,

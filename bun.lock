@@ -691,6 +691,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/computer-wire": "workspace:*",
+        "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
         "@heynixie/http-surface": "workspace:*",
         "@heynixie/kernel": "workspace:*",

@@ -9,6 +9,7 @@ import type {
   WiredReadPort,
   WriteTx,
 } from '@heynixie/kernel';
+import type { ReadActionThread } from '@heynixie/threads';
 import type { VersionsTables } from '@heynixie/versions';
 import type { PageData } from './data/create-page-data.ts';
 import type { ScreensKit } from './define-screens-kit.ts';
@@ -178,8 +179,9 @@ interface SecretScan {
 }
 
 export interface ScreensOptions {
-  // The thread that hears each tap.
-  readonly threadID: string;
+  // The thread that an action came from, which hears a tap on the page that the action placed or
+  // published.
+  readonly readActionThread: ReadActionThread;
 
   // The session that an action came from, or null.
   readonly pickSessionID: (cause: readonly SubjectRef[]) => string | null;

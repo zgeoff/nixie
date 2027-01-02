@@ -1,4 +1,3 @@
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { createConversation } from '@heynixie/conversation';
 import type { SubjectRef, WiredRead } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
@@ -22,6 +21,6 @@ export function makeNoticeLinkRead(
     const threadID =
       inboxID === null ? null : await ordinary?.recordLookup.readThread(wired, inboxID);
 
-    return buildThreadLink(threadID ?? CONVERSATION_THREAD_ID);
+    return typeof threadID === 'string' ? buildThreadLink(threadID) : '/';
   };
 }

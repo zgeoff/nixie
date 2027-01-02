@@ -1,6 +1,7 @@
 import type { Front } from '@heynixie/computer-wire';
 import type { WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import type { ActIntent } from '../act/act-intent.ts';
 import { COMPUTER_KINDS, VIEW_SUBJECT_TYPE } from '../constants.ts';
 import type { FrontWindow, ViewPayload } from '../state/view-payload.ts';
 import type { ComputerScope } from '../types.ts';
@@ -8,11 +9,17 @@ import type { ScreenPlan, ScreenRead } from './run-screen-ask.ts';
 import type { ScreenView } from './screen-view.ts';
 
 // Saves what the screen showed as a view, and answers with it.
+export interface ScreenWrite {
+  readonly by: ActIntent;
+  readonly value: ScreenRead;
+}
+
 export async function writeScreen(
   tx: WriteTx<ComputerScope>,
   plan: Pick<ScreenPlan, 'files' | 'isWatched'>,
-  read: ScreenRead,
+  write: ScreenWrite,
 ): Promise<ScreenView> {
+  const read = write.value;
   const front = read.front;
   const payload: ViewPayload = { kind: 'screen', front: toFrontWindow(front) };
   const view = tx.newSubject(VIEW_SUBJECT_TYPE);
@@ -21,6 +28,7 @@ export async function writeScreen(
     kind: COMPUTER_KINDS.viewed,
     subject: view,
     clear: {
+      action: write.by.actionID,
       kind: 'screen',
       guest: read.guest,
       tab: front.kind === 'browser' ? front.tab : null,

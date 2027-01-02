@@ -3,7 +3,7 @@ import { threads } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 
-// Tells the assistant that a mandate started, that you ended it, or that it ran out.
+// Tells the thread that proposed a mandate that it started, that you ended it, or that it ran out.
 export const mandateNews = threads.messages.type({
   isForThread: true,
   pickShownAs: () => 'events',

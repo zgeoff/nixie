@@ -88,7 +88,7 @@ export function buildScreenAct<Input extends { readonly viewID: string }>(
             buildAsk: (expect) => act.buildAsk(input, expect),
           });
     },
-    write: (tx, written) => writeScreen(tx, plan, written.value),
+    write: (tx, written) => writeScreen(tx, plan, written),
   });
 }
 

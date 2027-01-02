@@ -11,6 +11,7 @@ export {
 } from './build-desk.ts';
 
 export { buildMessage, type MessageFacts } from './build-message.ts';
+export { openActionThreads } from './open-action-threads.ts';
 export { buildPost, type PostedLetter, type PostScope } from './build-post.ts';
 export { buildRecent } from './build-recent.ts';
 export { buildScript } from './build-script.ts';

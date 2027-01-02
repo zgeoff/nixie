@@ -1,5 +1,6 @@
 import { SendRefusedError, done, refuse } from '@heynixie/kernel';
 import type { Operation, WriteTx } from '@heynixie/kernel';
+import type { ReadActionThread } from '@heynixie/threads';
 import { z } from 'zod';
 import { buildDeskSend } from '../act/build-desk-send.ts';
 import { SOLVE_LIMIT_MS } from '../challenge/types.ts';
@@ -16,6 +17,7 @@ import type { ComputerScope, ControlRow } from '../types.ts';
 import { controlRefusal } from './control-refusal.ts';
 import type { ControlRefusal } from './control-refusal.ts';
 import { writeHolder } from './create-live-desk.ts';
+import { readTakenThread } from './read-taken-thread.ts';
 import { requireDesktop } from './require-desktop.ts';
 import { tellThread, toSentenceStart } from './tell-thread.ts';
 import type { TellPlan } from './tell-thread.ts';
@@ -23,6 +25,7 @@ import type { LiveDesk } from './types.ts';
 
 export interface ControlPlan extends TellPlan {
   readonly live: LiveDesk;
+  readonly readActionThread: ReadActionThread;
 }
 
 const input = z.strictObject({ connectionID: z.string() });
@@ -204,7 +207,11 @@ async function writeTakenOver(
 
   const desktop = { type: DESKTOP_SUBJECT_TYPE, id: intent.desktopID } as const;
   const isSame = isGoingOn(control);
-  const threadID = (isSame ? control?.held_thread : control?.ask_thread) ?? null;
+
+  // An ask from no thread stands too, and the take-over ends it.
+  const isAsked = !isSame && control !== null && control.ask_event_id !== null;
+
+  const threadID = await readTakenThread(tx, plan.readActionThread, control);
 
   const taken = await tx.append({
     kind: COMPUTER_KINDS.takenOver,
@@ -220,7 +227,7 @@ async function writeTakenOver(
     return;
   }
 
-  if (threadID !== null) {
+  if (isAsked) {
     await tx.append({
       kind: COMPUTER_KINDS.askEnded,
       subject: desktop,
@@ -228,7 +235,7 @@ async function writeTakenOver(
     });
   }
 
-  await tellThread(plan, threadID, (told) =>
+  await tellThread(threadID, (told) =>
     plan.deliver(tx.wired, told, 'takenOver', {
       key: `taken-over/${taken.eventID}`,
       value: { ownerName: toSentenceStart(plan.ownerName) },

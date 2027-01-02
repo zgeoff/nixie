@@ -11,7 +11,10 @@ async function setupTest() {
     projection: computerProjection,
     readRows: async (db) => [
       {
-        views: await db.selectFrom('computer_views').select(['view_id', 'tab']).execute(),
+        views: await db
+          .selectFrom('computer_views')
+          .select(['view_id', 'tab', 'action_id'])
+          .execute(),
         openings: await db.selectFrom('computer_openings').select('action_id').execute(),
         sites: await db.selectFrom('computer_sites_to_clear').select('clearing_id').execute(),
         control: await db.selectFrom('computer_control').selectAll().execute(),
@@ -30,7 +33,15 @@ async function setupTest() {
         {
           kind: 'computer.viewed',
           subject: { type: 'computer.view', id },
-          clear: { kind: 'page', guest: 'guest', tab, page: 1, text: null, picture: null },
+          clear: {
+            action: 'look',
+            kind: 'page',
+            guest: 'guest',
+            tab,
+            page: 1,
+            text: null,
+            picture: null,
+          },
         },
         2000,
       ),
@@ -83,7 +94,7 @@ test('it builds the same rows live and after a rebuild', async () => {
 
   expect(read.live).toStrictEqual([
     {
-      views: [{ view_id: 'page', tab: 't3' }],
+      views: [{ view_id: 'page', tab: 't3', action_id: 'look' }],
       openings: [{ action_id: 'first' }],
       sites: [{ clearing_id: 'site' }],
       control: [

@@ -1,6 +1,5 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
-import { findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import { COMPUTER_KINDS } from '../constants.ts';
 import { readAsk } from '../state/read-ask.ts';
@@ -11,7 +10,7 @@ import { controlRefusal } from './control-refusal.ts';
 import type { ControlRefusal } from './control-refusal.ts';
 import { requireDesktop } from './require-desktop.ts';
 
-export interface HandOverPlan extends Pick<ControlPlan, 'threadID'> {
+export interface HandOverPlan extends Pick<ControlPlan, 'readActionThread'> {
   readonly lapsesAfterMs: number;
 }
 
@@ -64,7 +63,8 @@ export function buildHandOver(
         return refuse(refusal);
       }
 
-      const threadID = findAskingThread(tx.action.cause) ?? plan.threadID;
+      const threadID = await plan.readActionThread(tx.wired, tx.action.id);
+
       const lapsesAtMs = tx.nowMs + plan.lapsesAfterMs;
 
       await tx.append({

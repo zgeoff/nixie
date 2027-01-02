@@ -47,8 +47,9 @@ export interface LiveDesk {
   // The page that holds the desktop, or null. Its input stops a moment before the take-over ends.
   holder: LiveHolder | null;
 
-  // What the assistant last heard of the live view.
-  isToldWatched: boolean;
+  // Who heard that the user watches, until they hear that nobody does: a thread, or no thread. Null
+  // while nobody watches.
+  toldWatched: { readonly threadID: string | null } | null;
 
   // When the newest take-over ended, or null.
   handedBackAtMs: number | null;

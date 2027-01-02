@@ -28,6 +28,6 @@ export function buildScreenshot(plan: ScreenPlan) {
     describe: () => ({ sentence: "Take a picture of the computer's screen", fields: [] }),
     attempt: (context) =>
       runScreenAsk(plan, context, { view: null, buildAsk: () => ({ kind: 'screen' }) }),
-    write: (tx, written) => writeScreen(tx, plan, written.value),
+    write: (tx, written) => writeScreen(tx, plan, written),
   });
 }
