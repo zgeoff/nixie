@@ -36,9 +36,11 @@ function setupTest() {
   };
 
   const line = { fetch: sendWithKey };
+  const failures: string[] = [];
 
   return {
     gemini,
+    failures,
     clock,
     key,
     line,
@@ -50,6 +52,10 @@ function setupTest() {
         { ...asked, ...question },
         {
           fetch: (url, init) => line.fetch(url, init),
+          noteRemovalFailed: () => {
+            failures.push('delete');
+          },
+          sealRemoval: () => ({ [sealedSecretMark]: true }),
           secret: { [sealedSecretMark]: true },
           signal: new AbortController().signal,
         },
@@ -232,6 +238,7 @@ test('it gives the answer though the upload could not be deleted', async () => {
 
   const answer = await ctx.ask(ctx.large);
 
+  expect(ctx.failures).toStrictEqual(['delete']);
   expect(answer).toBe('A door creaks twice.');
 });
 

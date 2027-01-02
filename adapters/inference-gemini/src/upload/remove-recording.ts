@@ -16,13 +16,21 @@ export async function removeRecording(line: GeminiLine, name: string): Promise<v
   void waitForLimit();
 
   try {
-    await line.fetch(`${line.url}/${name}`, {
+    const url = `${line.url}/${name}`;
+
+    const reply = await line.fetch(url, {
       method: 'DELETE',
-      secret: line.secret,
+      secret: line.sealRemoval(url),
       signal: AbortSignal.any([line.signal, limit.signal]),
     });
+
+    await reply.body?.cancel();
+
+    if (!reply.ok && reply.status !== 404) {
+      line.noteRemovalFailed();
+    }
   } catch {
-    // The file is already on its way out.
+    line.noteRemovalFailed();
   } finally {
     settled.abort();
   }

@@ -44,6 +44,7 @@ export function buildAgentModel<Profile>(
   const askRoles = options.askRoles ?? [];
 
   return {
+    pinsTurns: true,
     readModel: async (wired, asked) => {
       if (!options.readSandboxHost().isReady) {
         return { kind: 'sandbox-host' };

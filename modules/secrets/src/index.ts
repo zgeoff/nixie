@@ -23,6 +23,7 @@ export type {
 
 export type { FillRequest } from './sealed/types.ts';
 export type { SecretsService } from './service/types.ts';
+export { isApprovedBinding } from './service/is-approved-binding.ts';
 export { secrets } from './service/secrets.ts';
 export type { SignInHandle } from './service/build-sign-in-use.ts';
 

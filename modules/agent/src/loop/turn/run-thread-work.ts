@@ -132,11 +132,15 @@ export async function runThreadWork(
 
     const newest = last?.kind === 'request-started' ? last.choice : null;
 
-    // A turn whose key was refused waits, so it takes whatever is chosen now.
+    // A managed request may retry with a replacement key only on the account it started with.
     const isRefused = turn !== null && hasRefusedKey(turn.records);
 
     const begun: ModelChoice | null =
-      isRefused || newest?.provider === refusedProvider ? null : newest;
+      runtime.pinsTurns !== true &&
+      newest?.grantID === undefined &&
+      (isRefused || newest?.provider === refusedProvider)
+        ? null
+        : newest;
 
     const found = turn === null ? null : await runtime.readModel(begun);
     const model = found?.kind === 'ready' ? found : null;
@@ -288,7 +292,7 @@ export async function runThreadWork(
     }
 
     if (typeof moved === 'object') {
-      if (begun !== null && begun.grantID === undefined) {
+      if (begun !== null && runtime.pinsTurns !== true && begun.grantID === undefined) {
         refusedProvider = begun.provider;
         continue;
       }

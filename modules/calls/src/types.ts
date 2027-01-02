@@ -117,6 +117,11 @@ export interface Speaker {
   readonly voices: readonly string[];
 }
 
+interface Decision {
+  readonly id: ActionID;
+  readonly actor: Actor;
+}
+
 interface SpeechSelection {
   readonly connectionID?: string;
   readonly grantID?: string;
@@ -152,7 +157,7 @@ export interface SpeechService {
   readonly suggestion: Speaker;
   readonly describe: WiredReadPort<[connectionID: string], SpeechAccess>;
   readonly allow: WiredPort<
-    [connectionID: string, actionID: ActionID],
+    [connectionID: string, action: Decision],
     'missing' | 'unsupported' | null
   >;
   readonly resolve: WiredReadPort<[selection: SpeechSelection], SpeechAccount | null>;

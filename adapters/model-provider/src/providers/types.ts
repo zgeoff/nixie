@@ -73,7 +73,12 @@ type AskedCode =
 
 export type CheckedSignIn =
   | { readonly kind: 'waiting' }
-  | { readonly kind: 'accepted'; readonly token: string; readonly account: string }
+  | {
+      readonly kind: 'accepted';
+      readonly token: string;
+      readonly account: string;
+      readonly identity?: string;
+    }
   | { readonly kind: 'refused'; readonly reason: string };
 
 interface AddedRates {

@@ -1,14 +1,9 @@
-import { isDeepStrictEqual } from 'node:util';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { Sites } from '../types.ts';
-import { isReleaseMatch } from './is-release-match.ts';
+import { isApprovedBinding } from './is-approved-binding.ts';
 
 export function pickApprovedSites(approved: Sites | null, installed: Sites | undefined): Sites {
-  if (
-    approved === null ||
-    installed === undefined ||
-    !(isDeepStrictEqual(approved, installed) || isReleaseMatch(installed, approved))
-  ) {
+  if (installed === undefined || !isApprovedBinding(approved, installed)) {
     throw new SecretRefusedError('Approve this use of the account before sending a request.', {
       why: approved === null ? 'missing' : 'not-allowed',
     });

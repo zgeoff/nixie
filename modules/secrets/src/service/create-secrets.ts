@@ -37,6 +37,7 @@ import type { OwnSites, SitesRead } from './own-sites.ts';
 import { parseOwnRef } from './parse-own-ref.ts';
 import { pickApprovedSites } from './pick-approved-sites.ts';
 import { pickSites } from './pick-sites.ts';
+import { prepareUpload } from './prepare-upload.ts';
 import { readBrowserSignIn } from './read-browser-sign-in.ts';
 import { readRepeatedType } from './read-repeated-type.ts';
 import { readSealableRefusal } from './read-sealable-refusal.ts';
@@ -364,6 +365,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         return signature;
       },
       cutGrant: (ref, grantID) => getRunning().door.cutGrant(parseOwn(ref), grantID),
+      prepareUpload: (ref, binding, grantID) =>
+        prepareUpload(parts, seal, {
+          ref: parseOwn(ref),
+          options: own,
+          scope: { binding, grantID },
+        }),
       sealFor: (ref, binding, grantID) => {
         const target = { ref: parseOwn(ref), options: own, scope: { binding, grantID } };
 

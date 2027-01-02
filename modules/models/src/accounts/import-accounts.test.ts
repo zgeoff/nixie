@@ -110,10 +110,48 @@ async function setupTest() {
 
       const schema = built.feature.operations['models.read'].output;
 
-      return { before: schema.parse(read.value), after: schema.parse(result.value) };
+      return {
+        before: schema.parse(read.value),
+        after: schema.parse(result.value),
+        readPending: () =>
+          rebuilt.host.readPorts((wired) =>
+            fresh.models.readModel(wired, {
+              role: 'conversation',
+              inTurn: { provider: 'fern', model: 'pear-1', effort: 'medium' },
+            }),
+          ),
+        permission: (operation: 'models.allow' | 'models.revoke', connectionID: string) =>
+          rebuilt.capability().actByName(operation, { connectionID, purpose: 'conversation' }),
+      };
     },
   };
 }
+
+test('it resumes an earlier turn only with the imported permission that covered it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeLegacy();
+
+  const result = await ctx.upgrade();
+
+  const connectionID = result.after.connections[0]?.connectionID;
+
+  invariant(connectionID !== undefined);
+
+  const active = await result.readPending();
+
+  expect(active).toMatchObject({
+    kind: 'ready',
+    choice: { connectionID, grantID: expect.any(String) },
+  });
+
+  await result.permission('models.revoke', connectionID);
+  await result.permission('models.allow', connectionID);
+
+  const next = await result.readPending();
+
+  expect(next).toMatchObject({ kind: 'waiting' });
+});
 
 test('it binds old choices once and preserves the original permissions through replay', async () => {
   const ctx = await setupTest();

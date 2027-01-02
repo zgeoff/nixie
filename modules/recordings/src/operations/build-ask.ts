@@ -176,6 +176,16 @@ export function buildAsk(
             toMs: intent.toMs,
           },
           {
+            noteRemovalFailed: () =>
+              context.log(
+                'recordings.removal_failed',
+                {
+                  actionID: intent.chargeKey,
+                  connectionID: active.connectionID,
+                  provider: active.provider,
+                },
+                'warn',
+              ),
             fetch: context.network.fetch,
             signal: context.signal,
           },

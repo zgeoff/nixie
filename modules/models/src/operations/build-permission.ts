@@ -63,7 +63,7 @@ export function buildPermission(
         return done(null);
       }
 
-      const error = await accounts.allow(tx, given, tx.action.id, 'models.allow');
+      const error = await accounts.allow(tx, given, tx.action, 'models.allow');
 
       return error === null ? done(null) : refuse({ kind: error });
     },

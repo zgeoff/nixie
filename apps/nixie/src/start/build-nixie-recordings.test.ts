@@ -54,13 +54,28 @@ async function setupTest() {
     // Gemini's address leads to the stand-in, whatever the path, and nothing else is there.
     network: {
       localOrigins: new Set(),
-      fetch: (pass, url, init) => {
+      fetch: async (pass, url, init) => {
         // As the real network does, so nixie knows that a request left.
         checkNetworkPass(pass, url);
 
         const asked = new URL(url);
 
-        return fetch(new URL(asked.pathname + asked.search, gemini.url), init);
+        const response = await fetch(new URL(asked.pathname + asked.search, gemini.url), init);
+
+        const destination = response.headers.get('x-goog-upload-url');
+
+        if (destination === null) {
+          return response;
+        }
+
+        const headers = new Headers(response.headers);
+
+        headers.set(
+          'x-goog-upload-url',
+          destination.replace(new URL(gemini.url).origin, asked.origin),
+        );
+
+        return new Response(response.body, { status: response.status, headers });
       },
       connect: () => Promise.reject(new Error('the test opens no socket')),
     },
@@ -75,8 +90,8 @@ async function setupTest() {
   const nixie = started.nixie;
   const you = nixie.you;
 
-  const upload = async (name: string) => {
-    const bytes = buildWAVBytes(20);
+  const upload = async (name: string, seconds: number) => {
+    const bytes = buildWAVBytes(seconds);
 
     const made = await you.actByName('files.upload', {
       mediaType: 'audio/wav',
@@ -120,8 +135,8 @@ async function setupTest() {
     },
 
     // Sends the recording to the conversation, and gives its ID.
-    sendRecording: async (text: string) => {
-      const file = await upload('greenhouse.wav');
+    sendRecording: async (text: string, seconds = 20) => {
+      const file = await upload('greenhouse.wav', seconds);
 
       await you.act('conversation.post', { text, files: [file] });
 
@@ -256,6 +271,35 @@ test('it raises no card for an answer that was lost, and keeps its charge', asyn
     { kind: 'done', value: [] },
     0.00925,
   ]);
+});
+
+test('it deletes only the outstanding upload when permission ends before the audio is ready', async () => {
+  const ctx = await setupTest();
+  const connectionID = await ctx.connect();
+  const sent = await ctx.sendRecording('The draft from last week.', 950);
+
+  ctx.gemini.holdUploads(3);
+
+  const asking = ctx.askIn(CONVERSATION_THREAD_ID, sent);
+
+  await waitFor(() => {
+    expect(ctx.gemini.listFiles()).toStrictEqual(['files/fern-1']);
+  });
+
+  await ctx.you.act('models.revoke', { connectionID, purpose: 'recordings' });
+
+  await asking;
+
+  const used = await ctx.readRecordingsUsed();
+
+  expect({
+    remaining: ctx.gemini.listFiles(),
+    deletes: ctx.gemini.requests
+      .filter((request) => request.method === 'DELETE')
+      .map((request) => request.path),
+    questions: ctx.gemini.questions.length,
+    used,
+  }).toStrictEqual({ remaining: [], deletes: ['/v1beta/files/fern-1'], questions: 0, used: 0 });
 });
 
 test('it keeps the charge of a question that Gemini has when you disconnect', async () => {

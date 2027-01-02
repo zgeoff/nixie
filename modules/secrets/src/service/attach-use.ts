@@ -49,6 +49,11 @@ export interface ScopedSites {
 }
 
 export interface ScopedHandle extends Pick<SecretHandle, 'put' | 'list' | 'remove'> {
+  readonly prepareUpload: (
+    ref: string,
+    binding: string,
+    grantID: string,
+  ) => { readonly secret: SealedSecret; readonly sealRemoval: (url: string) => SealedSecret };
   readonly sealFor: (ref: string, binding: string, grantID: string) => SealedSecret;
   readonly cutGrant: (ref: string, grantID: string) => void;
 }
@@ -239,7 +244,8 @@ export interface SealableHandle extends Omit<SecretHandle, 'put'> {
 // Starts a sign-in in the browser of whoever acts. It throws for one that nixie can't keep safe.
 type BeginFor = (tx: BeginTx, asked: BeginSignIn) => Promise<BegunSignIn>;
 
-export interface AttachedHandle extends SealableHandle, Pick<ScopedHandle, 'sealFor' | 'cutGrant'> {
+export interface AttachedHandle
+  extends SealableHandle, Pick<ScopedHandle, 'sealFor' | 'cutGrant' | 'prepareUpload'> {
   readonly begin: BeginFor;
 }
 

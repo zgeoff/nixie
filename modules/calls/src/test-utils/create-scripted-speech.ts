@@ -180,10 +180,10 @@ export function createScriptedSpeech() {
           basis: connectionID,
           speaker,
         }),
-      allow: async (wired, connectionID, actionID) => {
+      allow: async (wired, connectionID, action) => {
         await accounts.connect(wired, { connectionID, sites, value: 'thistle-key-77' });
 
-        approved.set(connectionID, actionID);
+        approved.set(connectionID, action.id);
 
         return null;
       },

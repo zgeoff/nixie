@@ -5,9 +5,15 @@ import { readConnection } from '../providers/read-connection.ts';
 import type { ModelsScope } from '../types.ts';
 import { ACCOUNT_KINDS } from './accounts-projection.ts';
 import { readAccount } from './read-account.ts';
+import { readHasApproval } from './read-has-approval.ts';
 import { readLabel } from './read-label.ts';
 import type { AccountDeps, Resolution } from './types.ts';
 import { writeGrant } from './write-grant.ts';
+
+interface Decision {
+  readonly id: ActionID;
+  readonly actor: Actor;
+}
 
 interface Selection {
   connectionID: string;
@@ -47,7 +53,7 @@ export function createAccounts(
   const allow = async (
     tx: WriteTx<ModelsScope>,
     input: Access,
-    actionID: ActionID,
+    action: Decision,
     operation: string,
   ) => {
     const row = await readAccount(tx, input.connectionID);
@@ -66,10 +72,21 @@ export function createAccounts(
     const existing = await readGrant(tx, input);
 
     if (existing !== undefined) {
-      return null;
+      const approved = await readHasApproval(tx, existing, use);
+
+      if (approved) {
+        return null;
+      }
+
+      await revoke(tx, input, action.actor);
     }
 
-    await writeGrant(tx, { ...input, sites: use.sites, actionID, importedEventID: null });
+    await writeGrant(tx, {
+      ...input,
+      sites: use.sites,
+      actionID: action.id,
+      importedEventID: null,
+    });
 
     return null;
   };
@@ -144,8 +161,8 @@ export function createAccounts(
         },
       ),
       describe: kit.readPort((tx, connectionID: string) => describe(tx, { connectionID, purpose })),
-      allow: kit.port((tx, connectionID: string, actionID: ActionID, operation: string) =>
-        allow(tx, { connectionID, purpose }, actionID, operation),
+      allow: kit.port((tx, connectionID: string, action: Decision, operation: string) =>
+        allow(tx, { connectionID, purpose }, action, operation),
       ),
     }),
   };
@@ -203,6 +220,20 @@ export async function resolveAccount(
     return { kind: 'disallowed', message: `Allow ${purpose} for this account and try again.` };
   }
 
+  const approved = await readHasApproval(tx, grant, use);
+
+  if (!approved) {
+    return {
+      kind: 'disallowed',
+      message: 'Approve the new destination or credential placement for this use.',
+    };
+  }
+
+  const sealed =
+    use.temporaryUploads === true
+      ? credential.prepareUpload(connection.ref, purpose, grant.grant_id)
+      : { secret: credential.sealFor(connection.ref, purpose, grant.grant_id) };
+
   return {
     kind: 'ready',
     provider: row.provider,
@@ -216,6 +247,6 @@ export async function resolveAccount(
     origin: use.origin,
     route: { connectionID, grantID: grant.grant_id, model },
     actionID: grant.action_id === null ? null : toTagged<ActionID>(grant.action_id),
-    secret: credential.sealFor(connection.ref, purpose, grant.grant_id),
+    ...sealed,
   };
 }

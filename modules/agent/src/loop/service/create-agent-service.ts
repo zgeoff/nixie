@@ -329,7 +329,10 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
           // A revoked permission cannot redirect a pending turn to another account.
           const chosen =
-            kept.kind === 'ready' || inTurn === null || inTurn.grantID !== undefined
+            kept.kind === 'ready' ||
+            inTurn === null ||
+            inTurn.grantID !== undefined ||
+            options.model.pinsTurns === true
               ? kept
               : await readChosen(null);
 
@@ -352,6 +355,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         };
 
         const runtime: LoopRuntime = {
+          pinsTurns: options.model.pinsTurns === true,
           actorID: step.capability.actor.id,
           readModel,
           guests,

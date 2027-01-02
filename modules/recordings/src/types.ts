@@ -14,6 +14,7 @@ export interface Asked {
 }
 
 export interface ListenerContext {
+  readonly noteRemovalFailed: () => void;
   readonly fetch: FeatureNetwork['fetch'];
   readonly signal: AbortSignal;
 }

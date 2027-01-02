@@ -4,7 +4,7 @@ import type { Operation, ReadTx } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
-import { listUses } from '../accounts/list-uses.ts';
+import { readHasApproval } from '../accounts/read-has-approval.ts';
 import { readLabel } from '../accounts/read-label.ts';
 import type { AccountRow } from '../accounts/types.ts';
 import { readCatalogues } from '../catalogue/read-catalogues.ts';
@@ -293,6 +293,30 @@ async function readConnections<Profile>(
     const connection = await readConnection(tx, connectionID, deps.credentials);
     const catalogues = await readCatalogues(tx, { connectionID });
 
+    const grants = await tx.db
+      .selectFrom('models_grants')
+      .selectAll()
+      .where('connection_id', '=', connectionID)
+      .orderBy('purpose')
+      .execute();
+
+    const product = deps.products.find((candidate) => candidate.id === row.provider);
+    const permissions: string[] = [];
+
+    for (const grant of grants) {
+      const use = product?.purposes.find((item) => item.id === grant.purpose);
+
+      if (use === undefined) {
+        continue;
+      }
+
+      const approved = await readHasApproval(tx, grant, use);
+
+      if (approved) {
+        permissions.push(grant.purpose);
+      }
+    }
+
     shown.push({
       connectionID,
       provider: row.provider,
@@ -303,9 +327,9 @@ async function readConnections<Profile>(
       signIn: await readShownSignIn(tx, connectionID, findBlock),
       fingerprint: row.fingerprint,
       lastDay: row.last_day,
-      permissions: await listUses(tx, connectionID),
+      permissions,
       catalogues: catalogues
-        .filter((one) => one.hasResult)
+        .filter((one) => permissions.includes(one.purpose) && one.hasResult)
         .map((one) => ({
           purpose: one.purpose,
           isStale: one.isStale,

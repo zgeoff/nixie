@@ -18,6 +18,7 @@ export interface Purpose {
   readonly allowOperation?: string;
   readonly models?: readonly string[];
   readonly catalogue?: Catalogue;
+  readonly temporaryUploads?: true;
   readonly stop?: WiredPort<[grantID: string, actor: Actor], void>;
 }
 
@@ -95,6 +96,7 @@ export interface ActiveGrant {
   readonly connectedSeq: number;
   readonly actionID: ActionID | null;
   readonly secret: SealedSecret;
+  readonly sealRemoval?: (url: string) => SealedSecret;
 }
 
 export type Resolution =

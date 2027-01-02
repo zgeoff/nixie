@@ -51,8 +51,8 @@ export function buildNixieCalls(
 
         return { ...account, speaker };
       },
-      allow: (wired, connectionID, actionID) =>
-        accounts.allow(wired, connectionID, actionID, 'calls.allow'),
+      allow: (wired, connectionID, action) =>
+        accounts.allow(wired, connectionID, action, 'calls.allow'),
       resolve: async (wired, selection) => {
         if (selection.connectionID === undefined) {
           return null;

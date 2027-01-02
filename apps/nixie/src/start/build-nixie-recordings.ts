@@ -19,8 +19,9 @@ export function buildNixieRecordings(
     }
 
     const adapter = media.listeners.find((candidate) => candidate.id === read.provider);
+    const sealRemoval = read.sealRemoval;
 
-    if (adapter === undefined) {
+    if (adapter === undefined || sealRemoval === undefined) {
       return null;
     }
 
@@ -31,7 +32,7 @@ export function buildNixieRecordings(
       origin: read.origin,
       label: read.label,
       uses: read.uses,
-      ask: (asked, context) => adapter.ask(asked, { ...context, secret: read.secret }),
+      ask: (asked, context) => adapter.ask(asked, { ...context, secret: read.secret, sealRemoval }),
     };
   };
 

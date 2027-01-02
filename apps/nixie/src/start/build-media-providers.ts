@@ -40,6 +40,7 @@ export function buildMediaProviders(clock: Clock, stop: NonNullable<Purpose['sto
     ...listeners.map((adapter) =>
       buildProduct(adapter.id, adapter.name, {
         id: 'recordings',
+        temporaryUploads: true,
         origin: adapter.origin,
         sites: adapter.keySites,
         models: [adapter.defaults.model],

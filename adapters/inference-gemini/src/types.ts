@@ -13,6 +13,8 @@ export interface Asked {
 }
 
 export interface ListenerContext {
+  readonly noteRemovalFailed: () => void;
+  readonly sealRemoval: (url: string) => SealedSecret;
   readonly fetch: FeatureNetwork['fetch'];
   readonly secret: SealedSecret;
   readonly signal: AbortSignal;

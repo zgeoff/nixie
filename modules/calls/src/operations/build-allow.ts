@@ -46,7 +46,7 @@ export function buildAllow(
       };
     },
     apply: async (tx, given) => {
-      const problem = await speech.allow(tx.wired, given.connectionID, tx.action.id);
+      const problem = await speech.allow(tx.wired, given.connectionID, tx.action);
 
       return problem === null ? done(null) : refuse({ kind: problem });
     },

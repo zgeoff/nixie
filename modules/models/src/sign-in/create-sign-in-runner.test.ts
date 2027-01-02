@@ -435,6 +435,44 @@ test('it ends a code after 15 minutes at most, and gives a new one at the next p
   ]);
 });
 
+test.each(['new-account', undefined])(
+  'it keeps the previous sign-in if the replacement has identity %s despite the same display label',
+  async (identity) => {
+    const ctx = await setupTest();
+
+    await ctx.press();
+
+    ctx.accept('refresh-fern-token');
+
+    await ctx.wait(5000);
+
+    const first = await ctx.readProvider();
+
+    ctx.login.check = () => Response.json({ kind: 'waiting' });
+
+    await ctx.press();
+
+    ctx.login.check = () =>
+      Response.json({
+        kind: 'accepted',
+        token: 'refresh-moss-token',
+        identity,
+        account: 'ada@orchard.test, plan plus',
+      });
+
+    await ctx.wait(5000);
+
+    const second = await ctx.readProvider();
+
+    expect(second).toMatchObject({
+      state: 'connected',
+      fingerprint: first?.fingerprint,
+      revision: first?.revision,
+      signIn: { state: 'failed', reason: expect.stringContaining('Connect a new account') },
+    });
+  },
+);
+
 test('it keeps the old sign-in working until a new one is kept', async () => {
   const ctx = await setupTest();
 

@@ -90,6 +90,9 @@ interface SecretScan {
 
 // What the agent needs of whoever knows the models, in one value.
 export interface AgentModel<Profile> {
+  // A managed model also resolves earlier requests whose record predates account IDs.
+  readonly pinsTurns?: boolean;
+
   // The model for one of the feature's threads now, or what its turn waits for.
   readonly readModel: (
     wired: WiredRead,

@@ -314,7 +314,7 @@ test('it starts with the built-in providers and waits for the user to choose a m
   });
 });
 
-test('it makes a turn wait and say so when the provider refuses the key, and goes on once another model is chosen', async () => {
+test('it keeps the refused turn on its original account when the default changes and uses the new choice next turn', async () => {
   const ctx = await setupTest(
     ['Sow the peas in March.'],
     [
@@ -323,6 +323,10 @@ test('it makes a turn wait and say so when the provider refuses the key, and goe
         status: 401,
         body: { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } },
       },
+      buildMessagesStream({
+        blocks: [{ type: 'text', text: 'Try January.' }],
+        stopReason: 'end_turn',
+      }),
     ],
   );
 
@@ -354,16 +358,26 @@ test('it makes a turn wait and say so when the provider refuses the key, and goe
     },
   });
 
-  const texts = await ctx.waitForTexts(2);
+  const rotated = await ctx.replace('shed', 'hazel-cedar-apricot', 1);
 
-  expect({ wait, tried: ctx.shedRequests.length, answer: texts[1] }).toStrictEqual({
+  invariant(rotated.kind === 'done', rotated.kind);
+
+  const first = await ctx.waitForTexts(2);
+
+  expect(first[1]).toBe('Try January.');
+
+  await ctx.post('And on the balcony?');
+
+  const texts = await ctx.waitForTexts(4);
+
+  expect({ wait, tried: ctx.shedRequests.length, answer: [texts[1], texts[3]] }).toStrictEqual({
     wait: {
       kind: 'model',
       provider: 'shed',
       text: 'The provider refused this key. Check the account.',
     },
-    tried: 1,
-    answer: 'Sow the peas in March.',
+    tried: 2,
+    answer: ['Try January.', 'Sow the peas in March.'],
   });
 });
 

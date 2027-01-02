@@ -43,7 +43,11 @@ async function setupTest() {
         shared: secrets.scoped.use({
           type: 'orders',
           sites,
-          bindings: { seeds: sites, orders: { ...sites, paths: ['/orders'] } },
+          bindings: {
+            seeds: sites,
+            orders: { ...sites, paths: ['/orders'] },
+            uploads: { ...sites, paths: ['/files'], methods: ['POST', 'DELETE'] },
+          },
           readGrant: (_wired, _ref, grantID) => Promise.resolve(grants.get(grantID) ?? null),
         }),
         former: secrets.use({ type: 'prior', sites }),
@@ -77,6 +81,60 @@ async function setupTest() {
       ),
   };
 }
+
+test('it limits cleanup after revocation to the one file, one delete and the original credential', async () => {
+  const ctx = await setupTest();
+  const kept = await ctx.keep();
+
+  const sites = { ...ctx.sites, paths: ['/files'], methods: ['POST', 'DELETE'] } as const;
+
+  const upload = async () => {
+    ctx.grants.set('files', sites);
+
+    const pending = ctx.shared.prepareUpload(kept.ref, 'uploads', 'files');
+
+    await ctx.web.fetch(`${ctx.origin}/files`, { secret: pending.secret, method: 'POST' });
+
+    const url = `${ctx.origin}/files/one`;
+    const secret = pending.sealRemoval(url);
+
+    ctx.grants.delete('files');
+    ctx.shared.cutGrant(kept.ref, 'files');
+
+    return { pending, secret, url };
+  };
+
+  const first = await upload();
+
+  const secret = first.secret;
+  const url = first.url;
+
+  expect(() => first.pending.sealRemoval(url)).toThrow(SecretRefusedError);
+
+  await expect(ctx.web.fetch(url, { secret, method: 'POST' })).rejects.toThrow(SecretRefusedError);
+
+  await expect(ctx.web.fetch(`${url}/two`, { secret, method: 'DELETE' })).rejects.toThrow(
+    SecretRefusedError,
+  );
+
+  await ctx.web.fetch(url, { secret, method: 'DELETE' });
+
+  await expect(ctx.web.fetch(url, { secret, method: 'DELETE' })).rejects.toThrow(
+    SecretRefusedError,
+  );
+
+  const second = await upload();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.shared.put({ wired }, { ref: kept.ref, value: 'peach-wren-bamboo' }),
+  );
+
+  await expect(ctx.web.fetch(url, { secret: second.secret, method: 'DELETE' })).rejects.toThrow(
+    SecretRefusedError,
+  );
+
+  expect(ctx.sent).toStrictEqual([`${ctx.origin}/files`, url, `${ctx.origin}/files`]);
+});
 
 test('it reads the permission again when the sealed credential reaches the network', async () => {
   const ctx = await setupTest();

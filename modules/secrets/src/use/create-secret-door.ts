@@ -1,6 +1,7 @@
 import type { Clock, NetworkSocket, NetworkSocketRequest } from '@heynixie/kernel';
 import type { OutgoingRequest } from '../fetch/find-binding-refusal.ts';
 import { makeBoundFetch } from '../fetch/make-bound-fetch.ts';
+import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretScrub, SecretSource, Sites } from '../types.ts';
 import { createBindingWatch } from './create-binding-watch.ts';
 import { createRequestsInFlight } from './create-requests-in-flight.ts';
@@ -93,6 +94,20 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
   return {
     pageChecks: typed.checks,
     fetch: async (held, url, init, out) => {
+      if (
+        held.removalURL !== undefined &&
+        (held.removalURL !== url ||
+          init.method !== 'DELETE' ||
+          (init.body !== undefined && init.body !== null) ||
+          init.headers !== undefined)
+      ) {
+        throw new SecretRefusedError('Only this temporary file may be removed.');
+      }
+
+      if (held.isUpload === true && init.method?.toUpperCase() === 'DELETE') {
+        throw new SecretRefusedError('Use the upload receipt to remove its file.');
+      }
+
       const watch = createBindingWatch(toOutgoing(url, init));
 
       // It can be cut off from here, before anything of the secret is read.
@@ -125,6 +140,10 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
     },
 
     connect: async (held, url, given, out) => {
+      if (held.removalURL !== undefined || held.isUpload === true) {
+        throw new SecretRefusedError('An upload cannot open a socket.');
+      }
+
       const watch = createBindingWatch(toOutgoing(toWebAddress(url), given));
 
       const request = requests.start(
