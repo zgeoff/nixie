@@ -3,7 +3,6 @@ import { createCalls } from '@heynixie/calls';
 import type { CallsOptions } from '@heynixie/calls';
 import type { createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
-import invariant from 'tiny-invariant';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { resolveCallParent } from '../agents/resolve-call-parent.ts';
 import { resolveRingParent } from '../agents/resolve-ring-parent.ts';
@@ -34,9 +33,6 @@ export function buildNixieCalls(
 ) {
   const [first] = media.speakers;
   const accounts = models.forPurpose('live-speech');
-  const ordinary = threads.ordinary;
-
-  invariant(ordinary !== undefined, 'a call belongs to an ordinary thread');
 
   return createCalls({
     ...options,
@@ -95,13 +91,11 @@ export function buildNixieCalls(
     },
     threadSubjectType: 'conversation.thread',
     agentSubjectType: AGENT_SUBJECT_TYPE,
-    resolveCallParent: (wired, ask) =>
-      resolveCallParent({ ordinary, registry: threads.registry }, wired, ask),
-    resolveRingParent: (wired, action) =>
-      resolveRingParent({ ordinary, registry: threads.registry }, wired, action),
+    resolveCallParent: (wired, ask) => resolveCallParent(threads, wired, ask),
+    resolveRingParent: (wired, action) => resolveRingParent(threads, wired, action),
     linkThread: buildThreadLink,
     postReport: async (wired, report) => {
-      await ordinary.postFeatureMessage(wired, { ...report, feature: 'calls' });
+      await threads.ordinary.postFeatureMessage(wired, { ...report, feature: 'calls' });
     },
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
   });

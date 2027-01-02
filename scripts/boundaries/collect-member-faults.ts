@@ -40,9 +40,6 @@ const keptMembers = new Set([
 
   // the type error of a feature without the tables shows its words
   'missingTables',
-
-  // a distribution whose conversation has one agent installs it
-  'singleThreadFeature',
 ]);
 
 // Returns one line per member of a public type that no product code reads, or sets. Each name is a

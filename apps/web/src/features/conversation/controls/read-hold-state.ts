@@ -1,7 +1,7 @@
 import { runRead } from '../../../system/act/run-read.ts';
 import type { ActionRecord } from '../../../system/activity/types.ts';
 import type { NixieClient } from '../../../system/types.ts';
-import type { collectHoldSubjects } from './collect-hold-subjects.ts';
+import { PUBLIC_THREAD_TYPE } from '../constants.ts';
 import type { StandingHold } from './pick-standing-hold.ts';
 import type { HoldState } from './types.ts';
 
@@ -10,26 +10,22 @@ import type { HoldState } from './types.ts';
 export async function readHoldState(
   nixie: NixieClient,
   hold: StandingHold,
-  subjects: ReturnType<typeof collectHoldSubjects>,
+  threadID: string,
 ): Promise<HoldState> {
   if (hold.on === 'thread') {
     return 'paused';
   }
 
-  const resumed = await Promise.all(
-    subjects.map(async (subject) => {
-      // The words that nixie describes the press with, which the search of the activity finds it by.
-      const words = `Resume ${subject.type} ${subject.id}.`;
+  // The words that nixie describes the press with, which the search of the activity finds it by.
+  const words = `Resume ${PUBLIC_THREAD_TYPE} ${threadID}.`;
 
-      const presses = await readPresses(nixie, words, hold.sinceMs);
+  const presses = await readPresses(nixie, words, hold.sinceMs);
 
-      return presses.some(
-        (press) => press.operation === 'kernel.resume' && press.summary?.sentence === words,
-      );
-    }),
+  const isResumed = presses.some(
+    (press) => press.operation === 'kernel.resume' && press.summary?.sentence === words,
   );
 
-  return resumed.includes(true) ? 'none' : 'paused-by-nixie';
+  return isResumed ? 'none' : 'paused-by-nixie';
 }
 
 async function readPresses(

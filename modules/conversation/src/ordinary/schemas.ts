@@ -1,7 +1,7 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { pastedSpansSchema } from '../chat/schema/pasted-spans-schema.ts';
-import { FILES_ISSUE, postInput } from '../chat/schema/post-input.ts';
+import { postInput } from '../chat/schema/post-input.ts';
 
 const userAuthor = z.object({ kind: z.literal('user') });
 const agentAuthor = z.object({ kind: z.literal('agent'), agentID: z.string() });
@@ -57,7 +57,9 @@ const messageInput = z.object({
   message: postInput.shape.text.describe('The words to post. Leave them blank only with a file.'),
   files: z
     .array(field.file())
-    .refine((files) => new Set(files).size === files.length, { error: FILES_ISSUE })
+    .refine((files) => new Set(files).size === files.length, {
+      error: 'name each file once',
+    })
     .optional()
     .describe('IDs of files to attach.'),
 });

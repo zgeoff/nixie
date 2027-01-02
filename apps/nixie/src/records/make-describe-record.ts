@@ -81,7 +81,7 @@ function readRecordThread(
       return message?.threadID ?? null;
     })
     .with('conversation.message', async () => {
-      const message = await needs.readOrdinary()?.readInspectionMessage(wired, id);
+      const message = await needs.readOrdinary().readInspectionMessage(wired, id);
 
       return message?.threadID ?? null;
     })
@@ -108,10 +108,6 @@ async function readTitle(
   ask: TitleAsk,
 ): Promise<string | null> {
   const ordinary = needs.readOrdinary();
-
-  if (ordinary === undefined) {
-    return null;
-  }
 
   const threadID = await readInboxThread(needs, wired, ask.subjectID);
 
@@ -143,7 +139,7 @@ async function readInboxThread(
     return call.threadID;
   }
 
-  const participant = await needs.readOrdinary()?.readParticipation(wired, inboxID, 'historical');
+  const participant = await needs.readOrdinary().readParticipation(wired, inboxID, 'historical');
 
   return participant?.threadID ?? null;
 }
@@ -184,9 +180,9 @@ async function readPublishedWords(
 ): Promise<string | null> {
   const ordinary = needs.readOrdinary();
 
-  const message = await ordinary?.readInspectionMessage(wired, messageID);
+  const message = await ordinary.readInspectionMessage(wired, messageID);
 
-  const reader = asks.isForUser ? null : await ordinary?.readParticipation(wired, asks.threadID);
+  const reader = asks.isForUser ? null : await ordinary.readParticipation(wired, asks.threadID);
 
   if (!message) {
     return null;
@@ -203,7 +199,7 @@ async function readPublishedWords(
   const received =
     asks.isForUser || isReaders
       ? message
-      : await ordinary?.readMessage(wired, { inboxID: asks.threadID, messageID });
+      : await ordinary.readMessage(wired, { inboxID: asks.threadID, messageID });
 
   if (!received) {
     return null;

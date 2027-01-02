@@ -1,11 +1,10 @@
 import type { ModelThreads, ModelTurnEnd } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
-import type { ActionOrigin, ReadTx, WiredRead, WriteTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx, WriteTx } from '@heynixie/kernel';
 import type { SearchQueries } from '@heynixie/search';
 import type { SendingAction } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import type { ChatKit, ChatScope, CreateConversationOptions } from '../chat/types.ts';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { buildMembershipOperations } from './build-membership-operations.ts';
 import { buildModelOperations } from './build-model-operations.ts';
 import { buildThreadOperations } from './build-thread-operations.ts';
@@ -75,7 +74,6 @@ interface Dependencies {
   readonly options: OrdinaryOptions;
   readonly conversation: CreateConversationOptions;
   readonly search: SearchQueries;
-  readonly readIsOpen: (wired: WiredRead) => Promise<boolean>;
   readonly deliver: DeliverOrdinary;
 }
 
@@ -331,34 +329,6 @@ export function createOrdinaryThreads(deps: Dependencies) {
       ...buildMembershipOperations(kit, { chat, options, deliver, readHistory: readHistoryPage }),
     },
 
-    // An inbox from before threads keeps its ID, and gets the default agent once there is one.
-    adoptOriginal: kit.port(async (tx) => {
-      const present = await readParticipation(tx, CONVERSATION_THREAD_ID, 'historical');
-
-      if (present !== null || !(await deps.readIsOpen(tx.wired))) {
-        return;
-      }
-
-      const initialAgentID =
-        typeof options.initialAgentID === 'string'
-          ? options.initialAgentID
-          : await options.initialAgentID(tx.wired);
-
-      if (initialAgentID === null) {
-        return;
-      }
-
-      // The inbox is open already, and keeps all its earlier records.
-      await writeThreadOpened(
-        tx,
-        {
-          agent: { agentID: initialAgentID },
-          model: null,
-          originalID: CONVERSATION_THREAD_ID,
-        },
-        () => Promise.resolve(),
-      );
-    }),
     readAuthor: kit.readPort((tx: ReadTx<ChatScope>, action: ActionOrigin) =>
       readAuthor(tx, action, options),
     ),
@@ -419,7 +389,6 @@ export function createOrdinaryThreads(deps: Dependencies) {
       readForgetTarget(tx, messageID, {
         scrubText: options.scrubText,
         readRecord: chat.readRecord,
-        readIsOpen: deps.readIsOpen,
       }),
     ),
     forgetMessage: kit.port(async (tx, input: ThreadMessageQuery) => {

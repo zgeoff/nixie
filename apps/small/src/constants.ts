@@ -6,6 +6,9 @@ export const ROLES = {
   'sign-in': 'sign-in',
 } as const;
 
+// The one agent, which every thread has.
+export const AGENT_ID = 'assistant';
+
 // What the kernel must be told, because it has no default of its own.
 export const LIMITS = {
   policyTimeoutMs: 5000,
@@ -37,8 +40,10 @@ export const SESSION_RECHECK_MS = 30_000;
 
 // Who may ask for each operation: one row for every operation installed.
 export const CALLERS = {
-  'conversation.post': ['you'],
-  'conversation.read': ['you'],
+  'conversation.create-thread': ['you'],
+  'conversation.send': ['you'],
+  'conversation.read-thread': ['you'],
+  'conversation.list': ['you'],
   'conversation.forget': ['you', 'conversation'],
   'conversation.retry': ['you'],
   'conversation.start-fresh': ['you'],

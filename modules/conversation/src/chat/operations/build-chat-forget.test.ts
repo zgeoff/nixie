@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
-import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { schemas } from '../../ordinary/schemas.ts';
 import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { readLogEvents } from '../../test-utils/read-log-events.ts';
@@ -13,25 +12,36 @@ async function setupTest() {
   return {
     owner: chatHost.owner,
     asking: chatHost.asking,
-    restart: chatHost.restart,
-    sendReading: async (noteID: string, text: string) => {
-      const sent = await chatHost.sendReading(noteID, text);
+    openThread: chatHost.openThread,
 
-      invariant(sent.kind === 'accepted', `the conversation took no message: ${sent.kind}`);
+    // A garden note in the inbox of a thread's agent, which the thread shows and nobody posted.
+    sendReading: async (text: string) => {
+      const thread = await chatHost.openThread('Watch the beds');
+      const sent = await chatHost.sendReading(thread.inboxID, 'n-1', text);
 
-      return sent;
+      invariant(sent.kind === 'accepted', `the inbox took no message: ${sent.kind}`);
+
+      return { threadID: thread.threadID, messageID: sent.messageID };
+    },
+    readMessage: async (
+      threadID: ReturnType<typeof schemas.threadIDInput.parse>,
+      messageID: string,
+    ) => {
+      const read = await chatHost.owner.act('conversation.read-thread', { threadID });
+
+      return pickDoneValue(read).messages.find((message) => message.messageID === messageID);
     },
     damageMessage: async () => {
       const events = await readLogEvents(chatHost.store);
 
-      const event = events.find((logged) => logged.kind === 'threads.delivered');
+      const event = events.findLast((logged) => logged.kind === 'threads.delivered');
 
       await seedDamagedPayload(chatHost.store, event?.eventID ?? 'missing');
     },
     damageClear: async () => {
       const events = await readLogEvents(chatHost.store);
 
-      const event = events.find((logged) => logged.kind === 'threads.delivered');
+      const event = events.findLast((logged) => logged.kind === 'threads.delivered');
 
       await seedDamagedClear(chatHost.store, event?.eventID ?? 'missing');
     },
@@ -57,8 +67,8 @@ test('it explains that earlier transcripts can repeat the words', async () => {
 
 test('#describe shows the words a forget would remove, on a choice labelled Forget', async () => {
   const ctx = await setupTest();
-  const posted = await ctx.owner.act('conversation.post', { text: 'My door code is 4417' });
-  const description = await ctx.describeForget(pickDoneValue(posted).messageID);
+  const posted = await ctx.openThread('My door code is 4417');
+  const description = await ctx.describeForget(posted.messageID);
 
   expect(description).toStrictEqual({
     sentence: 'Forget this message',
@@ -69,11 +79,11 @@ test('#describe shows the words a forget would remove, on a choice labelled Forg
 
 test('#describe says the words could not be opened for a damaged message, and leaves the forget to approve', async () => {
   const ctx = await setupTest();
-  const posted = await ctx.owner.act('conversation.post', { text: 'My door code is 4417' });
+  const posted = await ctx.sendReading('My door code is 4417');
 
   await ctx.damageMessage();
 
-  const description = await ctx.describeForget(pickDoneValue(posted).messageID);
+  const description = await ctx.describeForget(posted.messageID);
 
   expect(description).toStrictEqual({
     sentence: 'Forget this message',
@@ -96,50 +106,44 @@ test('it reports an unknown message as not found when asked to forget it', async
 
 test('it reports the line of a fresh start as not found, and leaves it in place', async () => {
   const ctx = await setupTest();
+  const thread = await ctx.openThread('Morning');
 
-  await ctx.owner.act('conversation.start-fresh', {
-    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+  const threadID = thread.threadID;
+
+  await ctx.owner.act('conversation.start-fresh', { threadID });
+
+  const before = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const messages = pickDoneValue(before).messages;
+  const line = messages.find((message) => message.state === 'fresh-start');
+
+  const forgotten = await ctx.owner.act('conversation.forget', {
+    messageID: line?.messageID ?? 'missing',
   });
 
-  const before = await ctx.owner.act('conversation.read', {});
+  const after = await ctx.owner.act('conversation.read-thread', { threadID });
 
-  const messageID = pickDoneValue(before)[0]?.messageID ?? 'missing';
-
-  const forgotten = await ctx.owner.act('conversation.forget', { messageID });
-  const after = await ctx.owner.act('conversation.read', {});
-  const erased = await ctx.owner.act('conversation.read', { forgotten: true });
-
-  expect({
-    forgotten,
-    messages: pickDoneValue(after),
-    erased: pickDoneValue(erased),
-  }).toStrictEqual({
+  expect({ forgotten, after: pickDoneValue(after).messages }).toStrictEqual({
     forgotten: {
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'not-found' },
       sentence: 'There is nothing with that ID to forget.',
     },
-    messages: [
-      {
-        messageID,
-        atMs: 1_800_000_000_000,
-        author: { kind: 'sender', sender: 'conversation' },
-        state: 'fresh-start',
-      },
-    ],
-    erased: [],
+    after: messages,
   });
+
+  expect(messages).toHaveLength(2);
 });
 
 test('it forgets a damaged message', async () => {
   const ctx = await setupTest();
-  const posted = await ctx.owner.act('conversation.post', { text: 'My door code is 4417' });
+  const posted = await ctx.sendReading('My door code is 4417');
 
   await ctx.damageClear();
 
   const forgotten = await ctx.owner.act('conversation.forget', {
-    messageID: pickDoneValue(posted).messageID,
+    messageID: posted.messageID,
   });
 
   expect(pickDoneValue(forgotten)).toStrictEqual({
@@ -147,17 +151,17 @@ test('it forgets a damaged message', async () => {
   });
 });
 
-test('it keeps a forgotten message in place with no text, and erases its event', async () => {
+test('it keeps a forgotten message of a feature in place with no text, and erases its event', async () => {
   const ctx = await setupTest();
-  const posted = await ctx.owner.act('conversation.post', { text: 'My door code is 4417' });
+  const sent = await ctx.sendReading('Soil is dry in bed 3');
+  const before = await ctx.readMessage(sent.threadID, sent.messageID);
+  const forgotten = await ctx.owner.act('conversation.forget', { messageID: sent.messageID });
+  const after = await ctx.readMessage(sent.threadID, sent.messageID);
+  const delivered = await ctx.readDelivered();
 
-  const messageID = pickDoneValue(posted).messageID;
+  invariant(before !== undefined, 'the thread shows the message');
 
-  const forgotten = await ctx.owner.act('conversation.forget', { messageID });
-  const read = await ctx.owner.act('conversation.read', {});
-  const [payload] = await ctx.readDelivered();
-
-  expect({ forgotten, messages: pickDoneValue(read), payload }).toStrictEqual({
+  expect({ forgotten, after, payload: delivered.at(-1) }).toStrictEqual({
     forgotten: {
       kind: 'done',
       actionID: expect.any(String),
@@ -165,47 +169,38 @@ test('it keeps a forgotten message in place with no text, and erases its event',
       value: { kind: 'forgotten' },
       changed: expect.any(String),
     },
-    messages: [
-      {
-        messageID,
-        atMs: 1_800_000_000_000,
-        author: { kind: 'actor', actorID: 'owner' },
-        state: 'forgotten',
-      },
-    ],
+    after: { ...before, text: null },
     payload: { kind: 'erased', erasedAtMs: 1_800_000_000_000, why: 'forget' },
   });
+
+  expect(before.text).toBe('Soil is dry in bed 3');
 });
 
 test('it removes the text, zone and written time from the message and keeps no plaintext in the store', async () => {
   const ctx = await setupTest();
 
-  const posted = await ctx.owner.act('conversation.post', {
-    text: 'marker-copper-teapot-5821',
+  const opened = await ctx.owner.act('conversation.create-thread', {
+    message: 'marker-copper-teapot-5821',
     zone: 'Marker/Copper_Teapot',
     writtenAtMs: 1_799_999_123_457,
   });
 
-  await ctx.owner.act('conversation.forget', { messageID: pickDoneValue(posted).messageID });
+  const posted = pickDoneValue(opened);
 
-  const [delivered] = await ctx.readDelivered();
-  const messages = await ctx.owner.act('conversation.read', {});
+  await ctx.owner.act('conversation.forget', { messageID: posted.messageID });
 
-  expect(delivered?.kind).toBe('erased');
+  const message = await ctx.readMessage(
+    schemas.threadIDInput.parse(posted.threadID),
+    posted.messageID,
+  );
 
-  expect(pickDoneValue(messages)).toStrictEqual([
-    {
-      messageID: pickDoneValue(posted).messageID,
-      atMs: 1_800_000_000_000,
-      author: { kind: 'actor', actorID: 'owner' },
-      state: 'forgotten',
-    },
-  ]);
+  expect(message).toMatchObject({ author: { kind: 'user' }, text: null });
+  expect(message).not.toContainAnyKeys(['zone', 'writtenAtMs']);
 
   const stored = ctx.readStoredText();
 
   expect({
-    holdsKind: stored.includes('threads.delivered'),
+    holdsKind: stored.includes('conversation.message-posted'),
     holdsText: stored.includes('marker-copper-teapot-5821'),
     holdsZone: stored.includes('Marker/Copper_Teapot'),
     holdsWrittenTime: stored.includes('1799999123457'),
@@ -219,9 +214,9 @@ test('it removes the text, zone and written time from the message and keeps no p
 
 test('it keeps none of the words of a message in the Activity of its forget', async () => {
   const ctx = await setupTest();
-  const posted = await ctx.owner.act('conversation.post', { text: 'The plum order is late.' });
+  const posted = await ctx.openThread('The plum order is late.');
 
-  await ctx.owner.act('conversation.forget', { messageID: pickDoneValue(posted).messageID });
+  await ctx.owner.act('conversation.forget', { messageID: posted.messageID });
 
   const activity = await ctx.owner.act('kernel.activity', {});
 
@@ -237,9 +232,9 @@ test('it keeps none of the words of a message in the Activity of its forget', as
 
 test('it reports a message forgotten twice as already forgotten', async () => {
   const ctx = await setupTest();
-  const posted = await ctx.owner.act('conversation.post', { text: 'Morning' });
+  const posted = await ctx.openThread('Morning');
 
-  const messageID = pickDoneValue(posted).messageID;
+  const messageID = posted.messageID;
 
   await ctx.owner.act('conversation.forget', { messageID });
 
@@ -255,9 +250,9 @@ test('it reports a message forgotten twice as already forgotten', async () => {
 
 test('it leaves open the card of a held forget once the message is forgotten another way', async () => {
   const ctx = await setupTest();
-  const posted = await ctx.owner.act('conversation.post', { text: 'Morning' });
+  const posted = await ctx.openThread('Morning');
 
-  const messageID = pickDoneValue(posted).messageID;
+  const messageID = posted.messageID;
 
   ctx.asking.operation = 'conversation.forget';
 
@@ -292,9 +287,9 @@ test('it asks nobody about a forget of a message that is gone', async () => {
 
 test('it leaves open the card of a held forget of a damaged message once the message is forgotten', async () => {
   const ctx = await setupTest();
-  const posted = await ctx.owner.act('conversation.post', { text: 'Morning' });
+  const posted = await ctx.sendReading('Morning');
 
-  const messageID = pickDoneValue(posted).messageID;
+  const messageID = posted.messageID;
 
   await ctx.damageClear();
 
@@ -311,52 +306,5 @@ test('it leaves open the card of a held forget of a damaged message once the mes
   expect({ held: held.kind, open: pickDoneValue(open) }).toStrictEqual({
     held: 'asked',
     open: [expect.anything()],
-  });
-});
-
-test('it returns only the outcome when you forget a delivered message', async () => {
-  const ctx = await setupTest();
-  const sent = await ctx.sendReading('n-1', 'Soil is dry in bed 3');
-  const forgotten = await ctx.owner.act('conversation.forget', { messageID: sent.messageID });
-
-  expect(pickDoneValue(forgotten)).toStrictEqual({
-    kind: 'forgotten',
-  });
-});
-
-test('it reads only the forgotten messages, in order, across a restart', async () => {
-  const ctx = await setupTest();
-
-  await ctx.owner.act('conversation.post', { text: 'Keep' });
-
-  const dropOne = await ctx.owner.act('conversation.post', { text: 'Drop one' });
-
-  await ctx.owner.act('conversation.post', { text: 'Keep too' });
-
-  const dropTwo = await ctx.owner.act('conversation.post', { text: 'Drop two' });
-
-  const dropOneID = pickDoneValue(dropOne).messageID;
-  const dropTwoID = pickDoneValue(dropTwo).messageID;
-
-  await ctx.owner.act('conversation.forget', { messageID: dropTwoID });
-  await ctx.owner.act('conversation.forget', { messageID: dropOneID });
-
-  const owner = await ctx.restart();
-  const forgotten = await owner.act('conversation.read', { forgotten: true });
-
-  const later = await owner.act('conversation.read', {
-    forgotten: true,
-    afterMessageID: dropOneID,
-  });
-
-  expect({
-    forgotten: pickDoneValue(forgotten).map((message) => [message.messageID, message.state]),
-    later: pickDoneValue(later).map((message) => [message.messageID, message.state]),
-  }).toStrictEqual({
-    forgotten: [
-      [dropOneID, 'forgotten'],
-      [dropTwoID, 'forgotten'],
-    ],
-    later: [[dropTwoID, 'forgotten']],
   });
 });

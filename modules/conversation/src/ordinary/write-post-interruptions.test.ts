@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { LETTER_WAIT_MS } from '../../test-utils/build-yard.ts';
-import { startTalkHost } from '../../test-utils/start-talk-host.ts';
+import { LETTER_WAIT_MS } from '../test-utils/build-yard.ts';
+import { startTalkHost } from '../test-utils/start-talk-host.ts';
 
 function setupTest() {
   return startTalkHost();
@@ -125,7 +125,8 @@ test('it answers two messages in a row in the last turn', async () => {
 
   ctx.script({ text: 'Both are done.' });
 
-  await Promise.all([ctx.post('Order the peas.'), ctx.post('Order the figs.')]);
+  await ctx.post('Order the peas.');
+  await ctx.post('Order the figs.');
 
   await first.entered;
 

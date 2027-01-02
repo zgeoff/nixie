@@ -116,14 +116,14 @@ test('it opens scheduled threads from the thread list', async () => {
   });
 });
 
-test('it lists the thread from before threads once the threads load, as it lists any other', async () => {
+test('it lists a thread only once the threads load', async () => {
   const stub = buildStubNixie({
     'agents.list': { agents: [], defaultAgentID: null },
     'conversation.list': {
       items: [
         {
-          threadID: 'conversation',
-          subject: 'Conversation',
+          threadID: 'orchard',
+          subject: 'Orchard plans',
           heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
@@ -139,15 +139,15 @@ test('it lists the thread from before threads once the threads load, as it lists
 
   await rendered.findByText('Loading threads…');
 
-  const early = rendered.queryByRole('link', { name: 'Conversation' });
+  const early = rendered.queryByRole('link', { name: 'Orchard plans' });
 
   gate.resolve();
 
-  const link = await rendered.findByRole('link', { name: 'Conversation' });
+  const link = await rendered.findByRole('link', { name: 'Orchard plans' });
 
   expect({ early, href: link.getAttribute('href') }).toStrictEqual({
     early: null,
-    href: '/threads/conversation',
+    href: '/threads/orchard',
   });
 
   expect(rendered.getByRole('button', { name: /^Pin/u })).toBeVisible();

@@ -12,6 +12,7 @@ import { openTestProcess } from '@heynixie/script-replay/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { buildSmall } from '../build-small.ts';
 import { ROLES } from '../constants.ts';
 import { installSmall } from '../install-small.ts';
@@ -117,15 +118,16 @@ export async function startPickedSmall(picked: PickedSmall) {
       await host.stop({ graceMs: 0 });
     });
 
-    await host.writePorts((wired) => started.built.openConversation(wired));
-
     const you = host.capability(started.actors.owner, [
-      'conversation.post',
+      'conversation.create-thread',
+      'conversation.send',
       'health.read',
       'kernel.answer',
       'kernel.questions',
       'threads.list-waits',
     ]);
+
+    const current: { threadID: string | null } = { threadID: null };
 
     const listQuestions = async () => {
       const open = await you.act('kernel.questions', { state: 'open' });
@@ -140,11 +142,19 @@ export async function startPickedSmall(picked: PickedSmall) {
         scripted.push(...replies);
       },
 
-      // Writes to the assistant, and waits until the script has no answer left.
+      // Writes to the assistant, in the thread that the first message opens, and waits until the script has no answer left.
       tell: async (text: string): Promise<void> => {
-        const posted = await you.actByName('conversation.post', { text });
+        const posted = await (current.threadID === null
+          ? you.actByName('conversation.create-thread', { message: text })
+          : you.actByName('conversation.send', {
+              threadID: current.threadID,
+              membershipVersion: 1,
+              message: text,
+            }));
 
         invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
+
+        current.threadID = z.object({ threadID: z.string() }).parse(posted.value).threadID;
 
         await waitFor(() => {
           invariant(scripted.countLeft() === 0, 'the model has answers left');

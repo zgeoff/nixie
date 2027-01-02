@@ -8,7 +8,6 @@ import { writeMembershipOpened } from './write-membership-opened.ts';
 interface OpenThread {
   readonly agent: OrdinaryAgent;
   readonly model: string | null;
-  readonly originalID?: string;
 }
 
 export async function writeThreadOpened(
@@ -16,8 +15,7 @@ export async function writeThreadOpened(
   input: OpenThread,
   open: (wired: WiredTx, thread: NewThread) => Promise<void>,
 ): Promise<Participant> {
-  const allocatedThread = tx.newSubject('conversation.thread');
-  const thread = { ...allocatedThread, id: input.originalID ?? allocatedThread.id };
+  const thread = tx.newSubject('conversation.thread');
 
   await tx.append({ kind: ORDINARY_KINDS.opened, subject: thread });
 
@@ -27,7 +25,6 @@ export async function writeThreadOpened(
       threadID: thread.id,
       agentID: input.agent.agentID,
       model: input.model,
-      ...(input.originalID === undefined ? {} : { inboxID: input.originalID }),
     },
     open,
   );

@@ -2,9 +2,7 @@ import { expect, test } from 'bun:test';
 import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { schemas } from '../../ordinary/schemas.ts';
-import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { startTalkHost } from '../../test-utils/start-talk-host.ts';
 
 async function setupTest() {
@@ -12,20 +10,11 @@ async function setupTest() {
 
   const host = await startTalkHost({
     ordinary: {
-      isUser: (id) => id === 'owner',
-      initialAgentID: 'shed-agent',
-      readAgentID: () => Promise.resolve('shed-agent'),
       readAgentName: (_wired, agentID) => {
         const name = retired.has(agentID) ? null : 'Forest';
 
         return Promise.resolve(name);
       },
-      resolveAgent: (_wired, choice) =>
-        Promise.resolve({ agentID: choice.agentID ?? 'shed-agent' }),
-      scrubText: (text) => text,
-      giveWithoutRecipients: () => Promise.resolve(null),
-      stopMembershipTriggers: () => Promise.resolve([]),
-      readMembershipTriggers: () => Promise.resolve([]),
       slots: 4,
     },
   });
@@ -33,40 +22,23 @@ async function setupTest() {
   return {
     ...host,
     retired,
-    original: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
 
-    // Opens a second thread with one agent, whose turn on the first message the model answers.
+    // Opens a thread with one agent, whose turn on the first message the model answers.
     openThread: async () => {
       host.script({ text: 'Noted.' });
 
-      const opened = await host.you().act('conversation.create-thread', {
-        message: 'The gutter drips.',
-        agentID: 'shed-agent',
-      });
-
-      const threadID = schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
-
-      const read = await host.you().act('conversation.read-thread', { threadID });
-
-      const [participant] = pickDoneValue(read).thread.participants;
-
-      invariant(participant !== undefined, 'the thread has its agent');
+      const thread = await host.openThread('The gutter drips.');
 
       await waitFor(async () => {
-        const turns = await host.readTurns(participant.inboxID);
+        const turns = await host.readTurns(thread.inboxID);
 
         expect(turns).toMatchObject([{ outcome: 'finished' }]);
       });
 
-      return threadID;
+      return thread.threadID;
     },
     addAgent: async (threadID: ReturnType<typeof schemas.threadIDInput.parse>) => {
       await host.you().act('conversation.add-agent', { threadID, agentID: 'orchard-agent' });
-    },
-    read: async (threadID: ReturnType<typeof schemas.threadIDInput.parse>) => {
-      const read = await host.you().act('conversation.read-thread', { threadID });
-
-      return pickDoneValue(read);
     },
 
     // The inbox of each agent that was started fresh, in ID order.
@@ -81,26 +53,27 @@ async function setupTest() {
   };
 }
 
-test('it starts the agents of the named thread fresh, and leaves the conversation alone', async () => {
+test('it starts the agents of the named thread fresh, and leaves another thread alone', async () => {
   const ctx = await setupTest();
   const threadID = await ctx.openThread();
+  const otherID = await ctx.openThread();
 
   await ctx.addAgent(threadID);
 
   const started = await ctx.you().act('conversation.start-fresh', { threadID });
-  const page = await ctx.read(threadID);
-  const original = await ctx.read(ctx.original);
+  const page = await ctx.readThread(threadID);
+  const other = await ctx.readThread(otherID);
 
   expect({
     started: started.kind,
     cleared: await ctx.readCleared(),
     lines: page.messages.filter((message) => message.state === 'fresh-start').length,
-    originalLines: original.messages.filter((message) => message.state === 'fresh-start').length,
+    otherLines: other.messages.filter((message) => message.state === 'fresh-start').length,
   }).toStrictEqual({
     started: 'done',
     cleared: page.thread.participants.map((participant) => participant.inboxID).toSorted(),
     lines: 1,
-    originalLines: 0,
+    otherLines: 0,
   });
 });
 
@@ -115,7 +88,7 @@ test('it keeps the one line after the agent whose inbox holds it leaves', async 
 
   const line = log.find((event) => event.envelope.clear['type'] === 'conversation.startedFresh');
 
-  const before = await ctx.read(threadID);
+  const before = await ctx.readThread(threadID);
 
   const holder = before.thread.participants.find(
     (participant) => participant.inboxID === line?.envelope.clear['threadID'],
@@ -128,7 +101,7 @@ test('it keeps the one line after the agent whose inbox holds it leaves', async 
     membershipID: field.id('conversation.membership').parse(holder.membershipID),
   });
 
-  const after = await ctx.read(threadID);
+  const after = await ctx.readThread(threadID);
 
   expect({
     removed: removed.kind,

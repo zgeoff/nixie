@@ -3,17 +3,23 @@ import type { AgentService, AgentSurface, WriteUpdate } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/agent/test-utils';
 import type { KernelPorts } from '@heynixie/kernel';
+import { search } from '@heynixie/search';
+import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { threads } from '@heynixie/threads';
 import type { GiveFiles } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import { createConversation } from '../chat/create-conversation.ts';
 import type { CreateConversationOptions } from '../chat/types.ts';
+import type { OrdinaryOptions } from '../ordinary/types.ts';
 
 export interface TestConversationOptions {
   readonly capability: KernelPorts['capability'];
   readonly ownerID: string;
   readonly assistantID: string;
-  readonly ordinary?: CreateConversationOptions['ordinary'];
+
+  // What differs from one agent, shed-agent, that the assistant works for. It keeps its name and gives
+  // no file to a message that nobody receives.
+  readonly ordinary?: Partial<OrdinaryOptions>;
 
   // The model's answers in order. Left out, a turn waits for a model.
   readonly replies?: readonly ScriptedReply[];
@@ -56,7 +62,22 @@ export function createTestConversation(options: TestConversationOptions) {
     readZone,
     wordForUser: () => Promise.resolve(null),
     readToolUses: (wired, query) => running.readToolUses(wired, query),
-    ...(options.ordinary === undefined ? {} : { ordinary: options.ordinary }),
+    ordinary: {
+      isUser: (id) => id === options.ownerID,
+      readAgentID: (_wired, actorID) => {
+        const agentID = actorID === options.assistantID ? 'shed-agent' : null;
+
+        return Promise.resolve(agentID);
+      },
+      readAgentName: () => Promise.resolve('Forest'),
+      resolveAgent: (_wired, choice) =>
+        Promise.resolve({ agentID: choice.agentID ?? 'shed-agent' }),
+      scrubText: (text) => text,
+      giveWithoutRecipients: () => Promise.resolve(null),
+      stopMembershipTriggers: () => Promise.resolve([]),
+      readMembershipTriggers: () => Promise.resolve([]),
+      ...options.ordinary,
+    },
     ...(options.renderCompaction === undefined
       ? {}
       : { renderCompaction: options.renderCompaction }),
@@ -100,27 +121,15 @@ export function createTestConversation(options: TestConversationOptions) {
     giveFiles: options.giveFiles ?? (() => Promise.resolve(null)),
   });
 
-  // The posting and reading of one conversation stay beside ordinary threads, so a test can write the
-  // inbox messages that an installation from before threads holds.
-  const feature = {
-    ...chat.feature,
-    operations: { ...chat.singleThreadFeature.operations, ...chat.feature.operations },
-  };
+  const searching = search.create({
+    openKeywordIndex: buildFakeKeywordIndex,
+    encoder: { id: 'test', open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })) },
+    report: () => {},
+  });
 
   return {
-    features: [feature] as const,
-    services: [timers.create({ readZone }), service, running] as const,
-
-    // Opens the conversation's inbox, and makes a thread of it where there are threads, as an
-    // upgrade from before threads does.
-    open: async (wired: Parameters<typeof chat.open>[0]) => {
-      await chat.open(wired);
-      await chat.adopt(wired);
-    },
-
-    // The two halves of the above, for the test of an upgrade that has one of them alone.
-    openInbox: chat.open,
-    adopt: chat.adopt,
+    features: [chat.feature] as const,
+    services: [timers.create({ readZone }), service, running, searching] as const,
     guardPolicy: chat.guardPolicy,
     outbox: service.outbox,
     ordinary: chat.ordinary,

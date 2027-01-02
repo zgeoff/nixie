@@ -198,7 +198,7 @@ function setupTest() {
       return built;
     },
 
-    // Starts on a conversation that fails to open, which is the last step of a start.
+    // Starts on an assistant that fails to take the host, near the end of a start.
     startFailingLast: () =>
       startWiredHost(config, deps, {
         openNetwork: openPublicNetwork,
@@ -211,7 +211,9 @@ function setupTest() {
               ...nixie.built,
               assistant: {
                 ...nixie.built.assistant,
-                openConversation: () => Promise.reject(new Error('the conversation is damaged')),
+                bindHost: () => {
+                  throw new Error('the assistant is damaged');
+                },
               },
             },
           };
@@ -300,7 +302,7 @@ test('it stops the host and frees the store when the conversation fails to open'
   const next = await ctx.start();
 
   expect({ failed, encoder, next: next.kind }).toStrictEqual({
-    failed: { status: 'rejected', reason: new Error('the conversation is damaged') },
+    failed: { status: 'rejected', reason: new Error('the assistant is damaged') },
     encoder: ['open', 'close'],
     next: 'started',
   });

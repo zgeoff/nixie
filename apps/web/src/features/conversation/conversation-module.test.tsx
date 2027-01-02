@@ -1076,36 +1076,6 @@ test('it offers Start fresh and no Interrupt once it reads that a turn ended whi
   expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
 });
 
-test('it clears a message held in the browser for the removed conversation.post, and sends nothing', async () => {
-  const stub = buildStubNixie({
-    'conversation.read-thread': buildMockThreadRead(),
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  stub.nixie.storage.write(
-    'nixie.unsent.message.press-1',
-    JSON.stringify({
-      clientActionID: 'press-1',
-      operation: 'conversation.post',
-      text: 'Water the ferns.',
-      sessionID: 'session-1',
-      writtenAtMs: 1_800_000_000_000,
-    }),
-  );
-
-  const page = renderConversation(stub);
-
-  await waitFor(() => {
-    expect(stub.nixie.storage.read('nixie.unsent.message.press-1')).toBeNull();
-  });
-
-  await page.rendered.findByLabelText('Message');
-
-  expect(page.rendered.queryByText('Water the ferns.')).toBeNull();
-  expect(stub.calls.filter((call) => call.operation === 'conversation.post')).toStrictEqual([]);
-});
-
 test('it interrupts a later turn under a new ID after an interrupt that got no answer', async () => {
   const user = userEvent.setup();
   const streams = buildLiveStreams();

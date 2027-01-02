@@ -1,40 +1,22 @@
 import type { ActionOrigin, ReadTx, WiredRead, WiredTx } from '@heynixie/kernel';
-import type {
-  ForgottenMessage,
-  OwnThreads,
-  ReadRecord,
-  RecordQuery,
-  RecordedMessage,
-  Threads,
-} from '@heynixie/threads';
+import type { ForgottenMessage, OwnThreads, ReadRecord, Threads } from '@heynixie/threads';
 import type { Participant } from '../../ordinary/types.ts';
 import type { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 import type { ChatScope } from '../types.ts';
 
-// What the operations do with the conversation's thread.
+// What the operations do with a thread and the inboxes of its agents.
 export interface ChatThread {
-  readonly open: (wired: WiredTx) => Promise<void>;
-
-  // Whether the store holds the inbox of the one conversation.
-  readonly readIsOpen: (wired: WiredRead) => Promise<boolean>;
-
-  // The one conversation's thread counts before anything opened it.
   readonly readHasThread: (wired: WiredRead, threadID: string) => Promise<boolean>;
 
   // The inbox of each agent that can take a turn in the thread now.
   readonly readTurnInboxIDs: (wired: WiredRead, threadID: string) => Promise<readonly string[]>;
 
-  // The agents that take part in the thread now, none where the distribution has no such list.
+  // The agents that take part in the thread now.
   readonly readParticipants: (
     wired: WiredRead,
     threadID: string,
   ) => Promise<readonly Pick<Participant, 'agentID' | 'inboxID'>[]>;
 
-  // Nothing while no thread is open.
-  readonly readMessages: (
-    wired: WiredRead,
-    query: RecordQuery,
-  ) => Promise<readonly RecordedMessage[]>;
   readonly deliver: Threads<typeof CHAT_MESSAGE_TYPES>['deliver'];
   readonly startFresh: (wired: WiredTx, inboxID: string) => Promise<void>;
 

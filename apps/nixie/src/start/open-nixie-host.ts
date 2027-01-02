@@ -307,7 +307,7 @@ async function startNixie(
           name.startsWith('what ') || installed.has(name),
       );
 
-    await nixie.built.assistant.openConversation(host, (actor, ceiling, cause) =>
+    nixie.built.assistant.bindHost(host, (actor, ceiling, cause) =>
       host.capability(
         actor,
         conversationOperations.filter((operation) => ceiling?.includes(operation) ?? true),

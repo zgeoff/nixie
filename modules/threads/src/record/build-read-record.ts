@@ -12,7 +12,6 @@ import { pickRecordCursor } from './pick-record-cursor.ts';
 import type { RecordCursor } from './pick-record-cursor.ts';
 import { readFoundPage } from './read-found-page.ts';
 import { readOrdinaryRecord } from './read-ordinary-record.ts';
-import { readPublicMessageID } from './read-public-message-id.ts';
 import { readRecordPage } from './read-record-page.ts';
 import { readWholeMessage } from './read-whole-message.ts';
 import type { OrdinaryRecordLookup, RecordPage } from './types.ts';
@@ -182,12 +181,7 @@ export function buildReadRecord(
       request.about === undefined
         ? Promise.resolve({ kind: 'none', reason: 'no-text' })
         : search.encodeQuery(request.about),
-    apply: async (tx, asked, vector) => {
-      const request =
-        asked.messageID === undefined
-          ? asked
-          : { ...asked, messageID: await readPublicMessageID(tx, asked.messageID) };
-
+    apply: async (tx, request, vector) => {
       const cursor = pickRecordCursor(request.after);
       const readerID = findAskingThread(tx.action.cause);
 

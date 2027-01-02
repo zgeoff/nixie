@@ -94,9 +94,7 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
   const readTurn = async (wired: WiredRead, caller: ActionOrigin, inboxID: string) => {
     const ordinary = options.readOrdinary();
 
-    const member = await ordinary?.readParticipation(wired, inboxID, 'historical');
-
-    const participant = member ?? null;
+    const participant = await ordinary.readParticipation(wired, inboxID, 'historical');
 
     if (participant === null) {
       return null;
@@ -132,11 +130,11 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
   ) => {
     const ordinary = options.readOrdinary();
 
-    const member = await ordinary?.readParticipation(wired, message.threadID, 'historical');
+    const member = await ordinary.readParticipation(wired, message.threadID, 'historical');
 
     const subject = { type: 'threads.message', id: message.id };
 
-    if (member === null || member === undefined) {
+    if (member === null) {
       return false;
     }
 
@@ -158,9 +156,9 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
     resolveReply: async (wired, caller, messageID) => {
       const ordinary = options.readOrdinary();
 
-      const message = await ordinary?.readInspectionMessage(wired, messageID);
+      const message = await ordinary.readInspectionMessage(wired, messageID);
 
-      if (message === null || message === undefined) {
+      if (message === null) {
         const recorded = await options.readRecordedMessage(wired, messageID);
 
         if (
@@ -205,19 +203,19 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
 
       const historical =
         inboxID === null
-          ? await ordinary?.readParticipants(wired, message.threadID, 'historical')
+          ? await ordinary.readParticipants(wired, message.threadID, 'historical')
           : [];
 
       const candidateInboxes =
         inboxID === null
-          ? (historical ?? [])
+          ? historical
               .filter((member) => member.agentID === agentID)
               .map((member) => member.inboxID)
           : [inboxID];
 
       const matches = await Promise.all(
         candidateInboxes.map(async (candidate) => {
-          const member = await ordinary?.readParticipation(wired, candidate, 'historical');
+          const member = await ordinary.readParticipation(wired, candidate, 'historical');
 
           if (member?.agentID !== agentID || (await readTurn(wired, caller, candidate)) === null) {
             return null;
@@ -255,7 +253,7 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
       const reply =
         selection.replyID === null
           ? null
-          : await options.readOrdinary()?.readInspectionMessage(wired, selection.replyID);
+          : await options.readOrdinary().readInspectionMessage(wired, selection.replyID);
 
       if (
         reply?.author.kind === 'agent' &&
@@ -278,9 +276,9 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
     readLaterPeerMessages: async (wired, caller, origin, startedSeq) => {
       const ordinary = options.readOrdinary();
 
-      const member = await ordinary?.readParticipation(wired, origin.inboxID, 'historical');
+      const member = await ordinary.readParticipation(wired, origin.inboxID, 'historical');
 
-      if (ordinary === undefined || member === null || member === undefined) {
+      if (member === null) {
         return null;
       }
 

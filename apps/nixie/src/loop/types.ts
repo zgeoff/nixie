@@ -24,7 +24,7 @@ import type { CodeWiring } from '../code/build-code-feature.ts';
 import type { ReadCallParent } from '../types.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 
-type Ordinary = NonNullable<ReturnType<typeof createConversation>['ordinary']>;
+type Ordinary = ReturnType<typeof createConversation>['ordinary'];
 
 export type OrdinaryPromptPorts = Pick<
   Ordinary,
@@ -98,6 +98,5 @@ export interface NixieAssistantNeeds {
 
 export interface StartedHost {
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
-  readonly writePorts: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
   readonly shortIDs: Pick<ShortIDs, 'readShortID' | 'resolve'>;
 }

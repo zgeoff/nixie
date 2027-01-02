@@ -4,7 +4,6 @@ import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
 
 export interface InterruptOptions {
-  readonly rejectHeldApprovals?: string;
   readonly writeInterrupt?: (wired: WiredTx) => Promise<boolean>;
   readonly stopsCause?: true;
 }
@@ -28,10 +27,6 @@ export async function writeInterrupted(
 
   if (interrupting.options?.stopsCause === true) {
     await tx.stopCause(subject);
-  }
-
-  if (interrupting.options?.rejectHeldApprovals !== undefined) {
-    await tx.rejectHeldApprovals(subject, interrupting.options.rejectHeldApprovals);
   }
 
   const hasTurn =

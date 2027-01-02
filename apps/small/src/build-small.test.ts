@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { countCalls, createTestIDs, manualClock, readOutside } from '@heynixie/kernel/test-utils';
+import { buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { buildSmall } from './build-small.ts';
 import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
@@ -24,6 +25,7 @@ test('it builds the distribution with no file, process or network', () => {
         origin: null,
         model: null,
         network: null,
+        openKeywordIndex: buildFakeKeywordIndex,
         mountedSecrets: new Set(),
         checks: [],
       },

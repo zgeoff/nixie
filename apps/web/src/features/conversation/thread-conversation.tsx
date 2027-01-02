@@ -341,15 +341,12 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         {members === undefined ? null : (
           <ConversationControls
             hasTurn={hasThreadTurn}
-            memberInboxIDs={inboxIDs}
             inboxIDs={historicalInboxes}
             threadID={threadID}
           />
         )}
       </ThreadTopBar>
-      {members === undefined ? null : (
-        <HeldLine hasTurn={hasThreadTurn} inboxIDs={historicalInboxes} threadID={threadID} />
-      )}
+      {members === undefined ? null : <HeldLine hasTurn={hasThreadTurn} threadID={threadID} />}
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…

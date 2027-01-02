@@ -1,14 +1,11 @@
 import { expect, test } from 'bun:test';
 import { createKernelPorts } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { search } from '@heynixie/search';
-import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import type { RecordQuery } from '@heynixie/threads';
-import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { createTestConversation } from '../test-utils/create-test-conversation.ts';
 import { pickDoneValue } from '../test-utils/pick-done-value.ts';
+import { startChatHost } from '../test-utils/start-chat-host.ts';
 import { readHistory } from './read-history.ts';
 import { schemas } from './schemas.ts';
 
@@ -20,46 +17,35 @@ async function setupTest() {
     capability: kernelPorts.capability,
     ownerID: 'owner',
     assistantID: assistant.id,
-    ordinary: {
-      isUser: (id) => id === 'owner',
-      initialAgentID: 'first-agent',
-      readAgentID: () => Promise.resolve('first-agent'),
-      readAgentName: (_wired, agentID) => Promise.resolve(`The ${agentID}`),
-      resolveAgent: () => Promise.resolve({ agentID: 'first-agent' }),
-      scrubText: (text) => text,
-      giveWithoutRecipients: () => Promise.resolve(null),
-      stopMembershipTriggers: () => Promise.resolve([]),
-      readMembershipTriggers: () => Promise.resolve([]),
-    },
-  });
-
-  const searching = search.create({
-    openKeywordIndex: buildFakeKeywordIndex,
-    encoder: { id: 'test', open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })) },
-    report: () => {},
   });
 
   const host = await startTestHost({
     ports: kernelPorts,
     features: built.features,
-    services: [...built.services, searching],
+    services: built.services,
     actors: [{ id: 'owner', label: 'Owner' }, assistant],
   });
 
   const [feature] = built.features;
-  const ordinary = built.ordinary;
+  const owner = host.capability();
 
-  invariant(ordinary !== undefined);
+  return {
+    host,
+    feature,
+    ordinary: built.ordinary,
+    owner,
+    threads: built.services[1],
+    openThread: async (message: string) => {
+      const opened = await owner.act('conversation.create-thread', { message });
 
-  await host.write(feature, (tx) => built.open(tx.wired));
-
-  return { host, feature, ordinary, owner: host.capability(), threads: built.services[1] };
+      return schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
+    },
+  };
 }
 
 test('it bounds inbox reads to newer rows when eligible canonical chat fills the page', async () => {
   const ctx = await setupTest();
-
-  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+  const threadID = await ctx.openThread('Set up the workshop.');
 
   await ctx.owner.act('conversation.send', {
     threadID,
@@ -105,23 +91,27 @@ test('it bounds inbox reads to newer rows when eligible canonical chat fills the
   });
 });
 
-test('it stops paging inbox rows when a mixed chat page is full', async () => {
+test('it stops paging inbox rows when a chat page is full', async () => {
   const ctx = await setupTest();
+  const threadID = await ctx.openThread('Bring three brushes.');
 
-  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+  const send = async (message: string) => {
+    const sent = await ctx.owner.act('conversation.send', {
+      threadID,
+      membershipVersion: 1,
+      message,
+    });
 
-  await ctx.owner.act('conversation.post', { text: 'Bring three brushes.' });
+    return pickDoneValue(sent).messageID;
+  };
 
-  const forgotten = await ctx.owner.act('conversation.post', { text: 'Bring two trays.' });
+  const forgottenID = await send('Bring two trays.');
 
-  await ctx.owner.act('conversation.post', { text: 'Put the trays on the bench.' });
-  await ctx.owner.act('conversation.forget', { messageID: pickDoneValue(forgotten).messageID });
+  await send('Put the trays on the bench.');
 
-  await ctx.owner.act('conversation.send', {
-    threadID,
-    membershipVersion: 1,
-    message: 'The bench has room.',
-  });
+  await ctx.owner.act('conversation.forget', { messageID: forgottenID });
+
+  await send('The bench has room.');
 
   const queries: RecordQuery[] = [];
 
@@ -158,55 +148,40 @@ test.each([
       'The newest plan names the orchard.',
     ],
   },
-])(
-  'it merges recent canonical chat and chat held only in an inbox within a $limit-line page',
-  async (fixture) => {
-    const ctx = await setupTest();
-
-    const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
-
-    await ctx.owner.act('conversation.post', { text: 'The old plan names the kiln.' });
-
-    await ctx.owner.act('conversation.send', {
-      threadID,
-      membershipVersion: 1,
-      message: 'The revised plan names the bench.',
-    });
-
-    await ctx.owner.act('conversation.post', { text: 'The newest plan names the orchard.' });
-
-    await ctx.owner.act('conversation.start-fresh', {
-      threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
-    });
-
-    const chat = await ctx.host.read(ctx.feature, (tx) =>
-      ctx.ordinary.readRecentChat(tx.wired, {
-        threadID: 'conversation',
-        limit: fixture.limit,
-        agentID: 'first-agent',
-      }),
-    );
-
-    expect(chat).toStrictEqual(fixture.expected.map((text) => ({ who: 'user', text })));
-  },
-);
-
-test('it pages forwards past owner-only rows through mixed native and canonical history', async () => {
+])('it reads the newest $limit lines of chat past a fresh start, oldest first', async (row) => {
   const ctx = await setupTest();
+  const threadID = await ctx.openThread('The first plan names the pond.');
 
-  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
-
-  for (let index = 0; index < 52; index += 1) {
-    await ctx.owner.act('conversation.start-fresh', {
-      threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
-    });
+  for (const message of [
+    'The old plan names the kiln.',
+    'The revised plan names the bench.',
+    'The newest plan names the orchard.',
+  ]) {
+    await ctx.owner.act('conversation.send', { threadID, membershipVersion: 1, message });
   }
 
-  const native = await ctx.owner.act('conversation.post', { text: 'The old plan names the kiln.' });
+  await ctx.owner.act('conversation.start-fresh', { threadID });
 
-  invariant(native.kind === 'done');
+  const chat = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readRecentChat(tx.wired, { threadID, limit: row.limit, agentID: 'shed-agent' }),
+  );
 
-  for (let number = 1; number <= 49; number += 1) {
+  expect(chat).toStrictEqual(row.expected.map((text) => ({ who: 'user', text })));
+});
+
+test('it pages forwards past owner-only rows through posts and messages that only an inbox holds', async () => {
+  const ctx = await startChatHost();
+  const thread = await ctx.openThread('Count the shelves.');
+
+  const threadID = thread.threadID;
+
+  for (let index = 0; index < 52; index += 1) {
+    await ctx.owner.act('conversation.start-fresh', { threadID });
+  }
+
+  await ctx.sendReading(thread.inboxID, 'n-1', 'Bed 1 is dry.');
+
+  for (let number = 1; number <= 48; number += 1) {
     await ctx.owner.act('conversation.send', {
       threadID,
       membershipVersion: 1,
@@ -214,9 +189,7 @@ test('it pages forwards past owner-only rows through mixed native and canonical 
     });
   }
 
-  const last = await ctx.owner.act('conversation.post', { text: 'The new plan names the bench.' });
-
-  invariant(last.kind === 'done');
+  await ctx.sendReading(thread.inboxID, 'n-2', 'Bed 2 is dry.');
 
   const first = await ctx.owner.act('conversation.history', { threadID });
 
@@ -224,22 +197,19 @@ test('it pages forwards past owner-only rows through mixed native and canonical 
 
   const second = await ctx.owner.act('conversation.history', { threadID, cursor });
 
-  const firstPage = JSON.stringify(pickDoneValue(first));
-  const secondPage = JSON.stringify(pickDoneValue(second));
+  const firstTexts = pickDoneValue(first).items.map((item) => item.text);
 
   expect({
-    firstHasNative: firstPage.includes(native.value.messageID),
-    firstHasLastCanonical: firstPage.includes('Check shelf 49.'),
-    firstHasLastNative: firstPage.includes(last.value.messageID),
-    secondHasLastNative: secondPage.includes(last.value.messageID),
-    secondHasLastCanonical: secondPage.includes('Check shelf 49.'),
+    count: firstTexts.length,
+    opening: firstTexts.slice(0, 2),
+    last: firstTexts.at(-1),
+    second: pickDoneValue(second).items.map((item) => item.text),
     next: pickDoneValue(second).next,
   }).toStrictEqual({
-    firstHasNative: true,
-    firstHasLastCanonical: true,
-    firstHasLastNative: false,
-    secondHasLastNative: true,
-    secondHasLastCanonical: false,
+    count: 50,
+    opening: ['Count the shelves.', 'Bed 1 is dry.'],
+    last: 'Check shelf 48.',
+    second: ['Bed 2 is dry.'],
     next: null,
   });
 });

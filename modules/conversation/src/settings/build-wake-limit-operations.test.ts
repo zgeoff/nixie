@@ -17,7 +17,6 @@ async function setupTest() {
       readToolUses: () => Promise.reject(new Error('the wake limit does not read tool uses')),
       ordinary: {
         isUser: (id) => id === 'owner',
-        initialAgentID: 'shed-agent',
         readAgentID: () => Promise.resolve('shed-agent'),
         readAgentName: () => Promise.resolve('Forest'),
         resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),

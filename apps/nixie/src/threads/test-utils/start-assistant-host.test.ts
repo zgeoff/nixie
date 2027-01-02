@@ -661,29 +661,6 @@ test('it reads back what the user said as it is, marks what the assistant said, 
   });
 });
 
-test('it reads a message by the ID that an older transcript shows, under the ID that its thread shows', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ text: 'Tonight, then.' });
-
-  const messageID = await ctx.post({ text: 'Water the beans?' });
-  const deliveryID = await ctx.readDeliveryID(messageID);
-  const read = await ctx.act('threads.read', { messageID: deliveryID });
-
-  expect(read).toStrictEqual({
-    entries: [
-      {
-        messageID,
-        who: 'user',
-        atMs: ctx.startMs,
-        text: 'Water the beans?',
-        isCut: false,
-      },
-    ],
-    next: null,
-  });
-});
-
 test('it says at the first read that fails that it could not show what a wait missed, so the wait stands', async () => {
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');

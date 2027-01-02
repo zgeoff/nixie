@@ -115,7 +115,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       readZone,
       ordinary: {
         isUser: (actorID) => actorID === USER.id,
-        initialAgentID: AGENT.id,
         readAgentID: (_wired, actorID) => {
           const agentID = actorID === ASSISTANT.id ? AGENT.id : null;
 
@@ -142,11 +141,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       },
     });
 
-    const readRecord = () => {
-      invariant(chat.ordinary !== undefined, 'the host has ordinary threads');
-
-      return chat.ordinary.recordLookup;
-    };
+    const readRecord = () => chat.ordinary.recordLookup;
 
     const time = createTime({
       readZone,
@@ -403,21 +398,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         ?.envelope.subject;
     },
 
-    // The ID under which the thread's agent got a message that was posted to the thread.
-    readDeliveryID: async (messageID: string) => {
-      const row = await testHost.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_log')
-          .innerJoin('events_references', 'events_references.event_id', 'events_log.event_id')
-          .select('events_log.subject_id')
-          .where('kind', '=', 'threads.delivered')
-          .where('target_type', '=', 'conversation.message')
-          .where('target_id', '=', messageID)
-          .executeTakeFirstOrThrow(),
-      );
-
-      return row.subject_id;
-    },
     readLateMessageID: async () => {
       const row = await testHost.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)

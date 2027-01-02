@@ -2,12 +2,14 @@ import { createKernelPorts, defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import type { FileRefusal, GivenFiles } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { schemas } from '../ordinary/schemas.ts';
 import { createTestConversation } from './create-test-conversation.ts';
+import { pickDoneValue } from './pick-done-value.ts';
 
 // The conversation on a host with no worker, so no turn runs, beside a feature that sends to it. The
-// user is the actor owner, and helper is another actor who may post.
+// user is the actor owner, and helper is another actor who may send.
 export async function startChatHost() {
   const kernelPorts = createKernelPorts();
   const helper = { id: 'helper', label: 'Helper' };
@@ -64,8 +66,7 @@ export async function startChatHost() {
   });
 
   const [chat] = first.built.features;
-
-  await testHost.write(chat, (tx) => first.built.open(tx.wired));
+  const owner = testHost.capability();
 
   return {
     store: testHost.store,
@@ -73,15 +74,31 @@ export async function startChatHost() {
     gives,
     giving,
     asking,
-    owner: testHost.capability(),
-    helper: testHost.host.capability(helper, ['conversation.post']),
+    owner,
+    helper: testHost.host.capability(helper, ['conversation.send']),
     read: testHost.read,
     readKindPayloads: testHost.readKindPayloads,
 
-    // Sends the text of a garden note, which the message copies.
-    sendReading: (noteID: string, text: string) =>
+    // Opens a thread with the message, and gives the inbox of its one agent too.
+    openThread: async (message: string) => {
+      const opened = await owner.act('conversation.create-thread', { message });
+
+      const receipt = pickDoneValue(opened);
+      const threadID = schemas.threadIDInput.parse(receipt.threadID);
+
+      const read = await owner.act('conversation.read-thread', { threadID });
+
+      const [participant] = pickDoneValue(read).thread.participants;
+
+      invariant(participant !== undefined, 'the thread has its agent');
+
+      return { threadID, messageID: receipt.messageID, inboxID: participant.inboxID };
+    },
+
+    // Sends the text of a garden note to an agent's inbox, which the message copies.
+    sendReading: (inboxID: string, noteID: string, text: string) =>
       testHost.write(first.garden, (tx) =>
-        first.kit.uses.messages.deliver(tx.wired, CONVERSATION_THREAD_ID, 'reading', {
+        first.kit.uses.messages.deliver(tx.wired, inboxID, 'reading', {
           key: noteID,
           value: { text },
 

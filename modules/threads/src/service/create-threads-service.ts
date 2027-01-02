@@ -35,6 +35,7 @@ import { writeLookDue } from '../runs/write-look-due.ts';
 import { writeReschedule } from '../runs/write-reschedule.ts';
 import { writeRunBegan } from '../runs/write-run-began.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
+import { buildCauseMigration } from '../state/build-cause-migration.ts';
 import { buildGrantMigration } from '../state/build-grant-migration.ts';
 import { readCause } from '../state/read-cause.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
@@ -137,7 +138,10 @@ export function createThreadsService(
       restore: { shortIDPrefix: 'rst', forget: 'never' },
     },
     migrations: THREADS_MIGRATIONS,
-    eventMigrations: (options.grantMigrations ?? []).map((plan) => buildGrantMigration(plan)),
+    eventMigrations: [
+      ...(options.grantMigrations ?? []).map((plan) => buildGrantMigration(plan)),
+      ...(options.causeMigrations ?? []).map((plan) => buildCauseMigration(plan)),
+    ],
     uses: record === null ? {} : { record: record.search },
   });
 

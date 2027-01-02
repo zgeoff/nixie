@@ -425,6 +425,7 @@
         "@heynixie/sandboxes": "workspace:*",
         "@heynixie/script-replay": "workspace:*",
         "@heynixie/script-surface": "workspace:*",
+        "@heynixie/search": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/threads": "workspace:*",

@@ -10,13 +10,13 @@ import { scheduledThreadsModule } from '../schedule/scheduled-threads-module.ts'
 import { ThreadSidebar } from './thread-sidebar.tsx';
 import { ThreadsPage } from './threads-page.tsx';
 
-test('it lists each thread once, the one from before threads with the rest, and no home row', async () => {
+test('it lists each thread once, and no home row', async () => {
   const stub = buildStubNixie({
     'conversation.list': {
       items: [
         {
-          threadID: 'conversation',
-          subject: 'Original',
+          threadID: 'orchard',
+          subject: 'Orchard plans',
           heartbeatMinutes: null,
           participants: [],
           membershipVersion: 1,
@@ -44,7 +44,7 @@ test('it lists each thread once, the one from before threads with the rest, and 
 
   expect(rendered.getAllByRole('link').map((link) => link.getAttribute('href'))).toStrictEqual([
     '/threads/new',
-    '/threads/conversation',
+    '/threads/orchard',
     '/threads/bridge',
     '/threads',
     '/threads/scheduled',

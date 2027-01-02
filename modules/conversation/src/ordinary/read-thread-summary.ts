@@ -34,11 +34,8 @@ export async function readThreadSummary(
 
   const firstLine = messages[0]?.words?.text?.split('\n').find((line) => line.trim() !== '');
 
-  // A thread that began without an opening message is the conversation from before threads.
-  const fallback = row.opening_id === null ? 'Conversation' : 'Thread';
-
   const subject =
-    firstLine === undefined ? fallback : options.scrubText(firstLine.trim()).slice(0, 120);
+    firstLine === undefined ? 'Thread' : options.scrubText(firstLine.trim()).slice(0, 120);
 
   return {
     threadID: row.thread_id,
