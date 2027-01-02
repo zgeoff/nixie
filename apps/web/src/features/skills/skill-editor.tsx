@@ -97,8 +97,8 @@ export function SkillEditor(props: SkillEditorProps): ReactNode {
         <Stack aria-label="A newer version" role="group">
           <Notice tone="pink">
             <p role="alert">
-              The skill changed to version {formatVersion(skill.version)} while you edited. Your
-              text is kept. Review the changes before saving.
+              The skill changed to version {formatVersion(skill)} while you edited. Your text is
+              kept. Review the changes before saving.
             </p>
           </Notice>
           <FileChanges after={files} before={skill.contents} label="Your text beside it" />
@@ -162,7 +162,7 @@ export function SkillEditor(props: SkillEditorProps): ReactNode {
       )}
       <PressWait press={press} />
       {saved?.version === skill.version ? (
-        <p role="status">Saved as version {formatVersion(saved.version)}.</p>
+        <p role="status">Saved as version {formatVersion(skill)}.</p>
       ) : null}
       {save.isError ? <WriteProblem error={save.error} /> : null}
     </Section>

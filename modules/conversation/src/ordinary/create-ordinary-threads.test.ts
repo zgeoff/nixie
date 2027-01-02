@@ -662,6 +662,57 @@ test('it keeps access to a shared earlier post after replay without changing its
   expect(rebuiltShare).toStrictEqual(shared);
 });
 
+test('it finds for an inbox only what was delivered or shared to it', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const send = async (message: string, membershipVersion: number) => {
+    const sent = await ctx.owner.act('conversation.send', { threadID, message, membershipVersion });
+
+    return pickDoneValue(sent).messageID;
+  };
+
+  const shared = await send('Draw the wall shelves', 1);
+  const unshared = await send('Order the brackets', 1);
+
+  await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+    share: [field.id('conversation.message').parse(shared)],
+  });
+
+  const delivered = await send('Paint the shelves', 2);
+
+  const guest = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.resolveParticipant(tx.wired, { threadID, agentID: 'second-agent' }),
+  );
+
+  invariant(guest !== null);
+
+  const listHeld = async (inboxID: string) => {
+    const found = await ctx.host.read(ctx.feature, (tx) =>
+      ctx.ordinary.recordLookup.readPlaces(tx.wired, {
+        threadID,
+        inboxID,
+        includesFailures: false,
+      }),
+    );
+
+    return found?.places.map((place) => (place.kind === 'message' ? place.messageID : null));
+  };
+
+  expect({
+    original: await listHeld(CONVERSATION_THREAD_ID),
+    joinedLater: await listHeld(guest.inboxID),
+    unknown: await listHeld('no-such-inbox'),
+  }).toStrictEqual({
+    original: [shared, unshared, delivered],
+    joinedLater: [shared, delivered],
+    unknown: undefined,
+  });
+});
+
 test('it rolls back membership and its version when a shared attachment cannot be given', async () => {
   const ctx = await setupTest();
 

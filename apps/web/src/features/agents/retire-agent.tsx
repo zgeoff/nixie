@@ -4,6 +4,7 @@ import { AgentChangeStatus } from './agent-change-status.tsx';
 import type { ListedAgent } from './types.ts';
 import { useAgentChange } from './use-agent-change.ts';
 import { useAgentTimedWork } from './use-agent-timed-work.ts';
+import { useApprovalTitles } from './use-approval-titles.ts';
 
 interface RetireAgentProps {
   readonly agent: ListedAgent;
@@ -18,10 +19,11 @@ export function RetireAgent(props: RetireAgentProps): ReactNode {
   const onClose = props.onClose;
   const change = useAgentChange('agents.retire', agent, onClose);
   const timed = useAgentTimedWork(agent.agentID);
+  const titles = useApprovalTitles();
 
   const approvals = (agent.pendingApprovals ?? []).map((approval) => ({
     id: approval.shortID,
-    text: `${approval.operation} (${approval.shortID})`,
+    text: titles.get(approval.shortID) ?? `${approval.operation} (${approval.shortID})`,
   }));
 
   const effects = [

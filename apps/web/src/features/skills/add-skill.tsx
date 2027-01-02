@@ -153,6 +153,9 @@ export function AddSkill(props: AddSkillProps): ReactNode {
   );
 
   const isBuiltIn = current?.skillID === null;
+
+  // the list can be older than the version that nixie says it holds
+  const replaced = current?.version === asked ? current : undefined;
   const isGone = add.isError && asked === null && pickWriteRefusal(add.error).kind === 'stale';
 
   const close = () => {
@@ -341,8 +344,9 @@ export function AddSkill(props: AddSkillProps): ReactNode {
           }}
           status={<PressWait press={press} />}
         >
-          Replace every file in {trimmed} (version {formatVersion(asked)})? You can still read the
-          old files in History.
+          Replace every file in {trimmed}
+          {replaced === undefined ? null : ` (version ${formatVersion(replaced)})`}? You can still
+          read the old files in History.
         </ConfirmDialog>
       )}
     </>

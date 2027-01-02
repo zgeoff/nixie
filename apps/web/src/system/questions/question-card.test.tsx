@@ -283,6 +283,87 @@ function setupTest() {
   };
 }
 
+test.each([
+  ['shows while the card waits', null, true],
+  ['leaves out once the card is answered', { kind: 'gone' }, false],
+] as const)('it %s the time you put a card off to', async (_case, outcome, isShown) => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <QuestionCard
+      areNamesSettled
+      isPutOff
+      onSettled={() => {}}
+      outcome={outcome}
+      question={buildMockQuestion({ laterUntilMs: 1_900_000_000_000 })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByText('Water the tomato bed');
+
+  expect(rendered.queryByText('Put off until') !== null).toBe(isShown);
+});
+
+test('it names a thing in an offered rule that the action holds by its full ID', async () => {
+  const ctx = setupTest();
+  const bedID = '4db99b0b-55c3-4491-bd9f-5315149310d7';
+  const goneID = '9f0c11aa-02d4-4c1e-8a55-7b0d3e6f2c18';
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              always: {
+                name: 'always garden.water',
+                ruling: 'allow',
+                checks: [
+                  { arg: 'bedID', op: 'eq', value: bedID },
+                  { arg: 'otherID', op: 'eq', value: goneID },
+                ],
+                uses: [{ type: 'garden.bed', in: ['bed_4k2p'] }],
+              },
+              alwaysWords: `**Allow** \`garden.water\` when \`bedID\` is \`${bedID}\` and \`otherID\` is \`${goneID}\`.`,
+            },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    {
+      nixie: ctx.nixie,
+      modules: [
+        {
+          name: 'garden',
+          nav: [],
+          subjects: {
+            types: ['garden.bed'],
+            name: (subject) => {
+              const name = subject.id === bedID ? 'the bed “North”' : null;
+
+              return Promise.resolve(name);
+            },
+          },
+        },
+      ],
+    },
+  );
+
+  const named = await rendered.findByText('the bed “North”');
+
+  expect(named.closest('p')).toHaveTextContent(
+    `Allow garden.water when bedID is the bed “North” and otherID is ${goneID}.`,
+  );
+});
+
 test('it folds the rule in words under the card, with a value as code and no ID', () => {
   const ctx = setupTest();
 

@@ -1,7 +1,8 @@
-import { Inline, Pressable } from '@heynixie/design-system';
+import { ErrorNote, Inline, Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { pickStaleVersion } from './pick-stale-version.ts';
 import { useInstructionsEdit } from './use-instructions-edit.ts';
 
 export interface ResetControlProps {
@@ -39,7 +40,14 @@ export function ResetControl(props: ResetControlProps): ReactNode {
         }}
       />
       <PressWait press={change.press} />
-      <PressError error={edit.error}>The text was not reset.</PressError>
+      {edit.isError && pickStaleVersion(edit.error) !== null ? (
+        <ErrorNote>
+          This text changed since the page read it, so nothing was reset. Press Reset again to reset
+          the newer text.
+        </ErrorNote>
+      ) : (
+        <PressError error={edit.error}>The text was not reset.</PressError>
+      )}
     </Inline>
   );
 }

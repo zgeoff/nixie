@@ -17,10 +17,7 @@ export function RuleSummary(props: RuleSummaryProps): ReactNode {
   const nixie = useNixieClient();
   const rule = props.rule;
   const count = rule.body?.effects?.length ?? 0;
-
-  const words =
-    rule.words === null ? null : <RuleWordsText words={rule.words} effects={rule.body?.effects} />;
-
+  const words = rule.words === null ? null : <RuleWordsText words={rule.words} rule={rule.body} />;
   const name = rule.body?.name ?? `Rule ${rule.rule}, which would not open`;
 
   return (

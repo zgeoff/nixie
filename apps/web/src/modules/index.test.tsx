@@ -1266,8 +1266,23 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
     model: null,
     memory: false,
     tools: [],
-    pendingApprovals: [{ operation: 'notebook.forget', shortID: 'ask_4h7c' }],
+    pendingApprovals: [
+      { operation: 'notebook.forget', shortID: 'ask_4h7c' },
+      { operation: 'garden.water', shortID: 'ask_9w2k' },
+    ],
   } as const;
+
+  stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      operation: 'notebook.forget',
+      shortID: 'ask_4h7c',
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Forget the note “Spare key”', fields: [] },
+        version: 'version-1',
+      },
+    }),
+  ]);
 
   stub.updateValue('agents.list', { agents: [agent], defaultAgentID: null });
 
@@ -1365,9 +1380,15 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
 
   const confirmation = within(rendered.getByRole('dialog', { name: 'Retire Plover?' }));
 
-  expect(confirmation.getByRole('list', { name: 'Approvals to withdraw' })).toHaveTextContent(
-    'notebook.forget (ask_4h7c)',
-  );
+  await confirmation.findByText('Forget the note “Spare key”');
+
+  const withdrawn = confirmation.getByRole('list', { name: 'Approvals to withdraw' });
+
+  expect(
+    within(withdrawn)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toStrictEqual(['Forget the note “Spare key”', 'garden.water (ask_9w2k)']);
 
   expect(collectPresses()).toStrictEqual([]);
 

@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import { createRef } from 'react';
+import invariant from 'tiny-invariant';
 import { Dialog } from './dialog.tsx';
 
 test('it gives the focus back to what opened it', () => {
@@ -93,6 +94,160 @@ test('it gives the focus to the part its caller names when what opened it is gon
 
   await waitFor(() => {
     expect(page.getByRole('button', { name: 'Add a bed' })).toHaveFocus();
+  });
+});
+
+test('it gives the focus to the page heading when what opened it goes a moment after it closed', async () => {
+  const opener = <button type="button">Open the bed</button>;
+
+  const page = render(
+    <main>
+      <h1>Beds</h1>
+      {opener}
+    </main>,
+  );
+
+  page.getByRole('button', { name: 'Open the bed' }).focus();
+
+  page.rerender(
+    <main>
+      <h1>Beds</h1>
+      {opener}
+      <Dialog heading="Herb spiral" onDismiss={null}>
+        Six plants.
+      </Dialog>
+    </main>,
+  );
+
+  page.rerender(
+    <main>
+      <h1>Beds</h1>
+      {opener}
+    </main>,
+  );
+
+  await waitFor(() => {
+    expect(page.getByRole('button', { name: 'Open the bed' })).toHaveFocus();
+  });
+
+  page.rerender(
+    <main>
+      <h1>Beds</h1>
+    </main>,
+  );
+
+  await waitFor(() => {
+    expect(page.getByRole('heading', { name: 'Beds' })).toHaveFocus();
+  });
+});
+
+test('it follows the page heading to the next one when the page draws itself again', async () => {
+  const page = render(
+    <main>
+      <h1 key="beds">Beds</h1>
+      <button type="button">Open the bed</button>
+    </main>,
+  );
+
+  page.getByRole('button', { name: 'Open the bed' }).focus();
+
+  page.rerender(
+    <main>
+      <h1 key="beds">Beds</h1>
+      <button type="button">Open the bed</button>
+      <Dialog heading="Herb spiral" onDismiss={null}>
+        Six plants.
+      </Dialog>
+    </main>,
+  );
+
+  page.rerender(
+    <main>
+      <h1 key="loading">Loading</h1>
+    </main>,
+  );
+
+  await waitFor(() => {
+    expect(page.getByRole('heading', { name: 'Loading' })).toHaveFocus();
+  });
+
+  page.rerender(
+    <main>
+      <h1 key="spiral">Herb spiral</h1>
+    </main>,
+  );
+
+  await waitFor(() => {
+    expect(page.getByRole('heading', { name: 'Herb spiral' })).toHaveFocus();
+  });
+});
+
+test('it leaves the focus alone once you put it elsewhere, whatever goes after that', async () => {
+  const heading = <h1>Beds</h1>;
+
+  const draw = (hasOpener: boolean, hasDialog: boolean) => (
+    <main>
+      {heading}
+      {hasOpener ? <button type="button">Open the bed</button> : null}
+      <input aria-label="Name" />
+      {hasDialog ? (
+        <Dialog heading="Herb spiral" onDismiss={null}>
+          Six plants.
+        </Dialog>
+      ) : null}
+    </main>
+  );
+
+  const page = render(draw(true, false));
+
+  page.getByRole('button', { name: 'Open the bed' }).focus();
+  page.rerender(draw(true, true));
+  page.rerender(draw(true, false));
+
+  await waitFor(() => {
+    expect(page.getByRole('button', { name: 'Open the bed' })).toHaveFocus();
+  });
+
+  page.getByLabelText('Name').focus();
+
+  // an observer that starts later hears of a change after the dialog's own would have
+  await new Promise((resolve) => {
+    new MutationObserver(resolve).observe(document, { childList: true, subtree: true });
+
+    page.rerender(draw(false, false));
+  });
+
+  expect(page.getByLabelText('Name')).toHaveFocus();
+});
+
+test('it gives the focus to the dialog below when what opened it had lost the focus', async () => {
+  const heading = <h1>Beds</h1>;
+
+  const draw = (hasTop: boolean) => (
+    <>
+      {heading}
+      <Dialog heading="Add a bed" onDismiss={null}>
+        Its name.
+      </Dialog>
+      {hasTop ? (
+        <Dialog heading="Add a passkey" onDismiss={null}>
+          It takes a moment.
+        </Dialog>
+      ) : null}
+    </>
+  );
+
+  const page = render(draw(false));
+  const focused = document.activeElement;
+
+  invariant(focused instanceof HTMLElement, 'something has the focus');
+
+  focused.blur();
+  page.rerender(draw(true));
+  page.rerender(draw(false));
+
+  await waitFor(() => {
+    expect(page.getByRole('heading', { name: 'Add a bed' })).toHaveFocus();
   });
 });
 

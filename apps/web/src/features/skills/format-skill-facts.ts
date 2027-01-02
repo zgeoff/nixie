@@ -3,9 +3,9 @@ import type { ListedSkill } from './types.ts';
 
 // Where a skill stands, when that is worth saying, and its version.
 export function formatSkillFacts(
-  skill: Pick<ListedSkill, 'skillID' | 'state' | 'version'>,
+  skill: Pick<ListedSkill, 'number' | 'skillID' | 'state' | 'version'>,
 ): string {
-  const version = `Version ${formatVersion(skill.version)}`;
+  const version = `Version ${formatVersion(skill)}`;
 
   if (skill.skillID === null) {
     return `Comes with nixie · ${version}`;
