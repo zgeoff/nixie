@@ -92,7 +92,7 @@ test('it says that the servers did not load, and loads them on a press', async (
 
   ctx.stub.loseAnswer('mcp.list-servers');
 
-  const again = await ctx.page.findByRole('button', { name: 'Retry' });
+  const again = await ctx.page.findByRole('button', { name: 'Try again' });
 
   const alert = ctx.page.getByRole('alert').textContent;
 
@@ -328,10 +328,10 @@ test('it lists what each tool does, those left out with the reason, and those th
   const shown = within(tools).getAllByRole('listitem');
 
   expect(shown.map((tool) => tool.textContent)).toStrictEqual([
-    'count-trees only reads',
-    'prune changes things',
-    'water the roses left out, because nixie cannot use its name',
-    'graft gone from the server',
+    'count-treesOnly reads',
+    'pruneChanges things',
+    'water the rosesLeft out, because nixie cannot use its name',
+    'graftGone from the server',
   ]);
 });
 
@@ -348,7 +348,7 @@ test('it shows the text of a server as text, never as markup', async () => {
 
   expect([tools.querySelector('img'), tools.textContent]).toStrictEqual([
     null,
-    '<img src="x" alt="probe"> changes things',
+    '<img src="x" alt="probe">Changes things',
   ]);
 });
 

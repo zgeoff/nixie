@@ -1,19 +1,16 @@
-import { Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { FieldGrid, FormDialog, TextField } from '@heynixie/design-system';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 
 export interface ConnectFormProps {
   // the number that takes a new key, or left out to connect one
   readonly number?: string;
-  readonly onEdit?: () => void;
-  readonly onClosed?: () => void;
+  readonly onClosed: () => void;
 }
 
 const FIELDS = [
@@ -24,7 +21,6 @@ const FIELDS = [
 
 const CONNECT_WORDS = {
   title: 'Connect a phone number',
-  asks: 'Use a text-enabled Twilio number and an API key from the same account.',
   button: 'Connect',
   pending: 'Connecting…',
   failed: 'The number did not connect.',
@@ -32,7 +28,6 @@ const CONNECT_WORDS = {
 
 const REPLACE_WORDS = {
   title: 'Replace the key',
-
   button: 'Save the key',
   pending: 'Saving…',
   failed: 'The key did not change.',
@@ -55,7 +50,8 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
     onSaved: (saved) => {
       if (FIELDS.every((one) => draft[one.name].trim() === saved[one.name])) {
         setDraft({ ...EMPTY, number: props.number ?? '' });
-        props.onClosed?.();
+
+        props.onClosed();
       }
     },
     refresh: () =>
@@ -63,31 +59,14 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
   });
 
   const isWhole = [...Object.values(draft), connect.secret].every((value) => value.trim() !== '');
-  const canSave = !connect.isPending && isWhole && !hasOtherNumber;
 
   return (
-    <form
-      aria-label={words.title}
-      className={pageStyles.stack}
-      onChange={props.onEdit}
-      onKeyDown={(event) => {
-        if (
-          event.key === 'Escape' &&
-          props.number !== undefined &&
-          props.onClosed !== undefined &&
-          !connect.isPending
-        ) {
-          event.stopPropagation();
-          props.onClosed();
-        }
-      }}
-      onSubmit={(event) => {
-        event.preventDefault();
-
-        if (!canSave) {
-          return;
-        }
-
+    <FormDialog
+      canSubmit={!connect.isPending && isWhole && !hasOtherNumber}
+      heading={words.title}
+      isPending={connect.isPending && connect.press.openSheet === null}
+      onClose={props.onClosed}
+      onSubmit={() => {
         connect.mutate({
           number: draft.number.trim(),
           accountID: draft.accountID.trim(),
@@ -95,24 +74,31 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           keySecret: connect.secret.trim(),
         });
       }}
+      status={
+        <>
+          {hasOtherNumber ? (
+            <p role="alert">
+              Use the connected number {props.number} or cancel and disconnect it first.
+            </p>
+          ) : null}
+          <PressWait press={connect.press} />
+          <PressError error={connect.error}>{words.failed}</PressError>
+        </>
+      }
+      submitLabel={connect.isPending ? words.pending : words.button}
     >
-      <h2 className={pageStyles.subheading}>{words.title}</h2>
-      {props.number === undefined ? <p className={pageStyles.muted}>{CONNECT_WORDS.asks}</p> : null}
-      <div
-        className={css({
-          display: 'grid',
-          gap: '4',
-          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,18rem),1fr))',
-        })}
-      >
-        {shown.map((one) => (
+      {props.number === undefined ? (
+        <p>Use a text-enabled Twilio number and an API key from the same account.</p>
+      ) : null}
+      <FieldGrid>
+        {shown.map((one, index) => (
           <TextField
-            key={one.name}
-            label={one.label}
-            autoFocus={props.number !== undefined && one.name === 'accountID'}
-            hint={one.name === 'number' ? 'Include + and the country code.' : undefined}
             autoCapitalize="none"
             autoComplete="off"
+            data-dialog-focus={index === 0 ? '' : undefined}
+            hint={one.name === 'number' ? 'Include + and the country code.' : undefined}
+            key={one.name}
+            label={one.label}
             onChange={(event) => {
               setDraft({ ...draft, [one.name]: event.target.value });
             }}
@@ -123,10 +109,9 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           />
         ))}
         <TextField
-          label="API key secret"
-          placeholder="Paste the API key secret"
           autoCapitalize="none"
           autoComplete="off"
+          label="API key secret"
           onChange={(event) => {
             connect.setSecret(event.target.value);
           }}
@@ -134,34 +119,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           type="password"
           value={connect.secret}
         />
-      </div>
-      {hasOtherNumber ? (
-        <p role="alert">
-          Use the connected number {props.number} or cancel and disconnect it first.
-        </p>
-      ) : null}
-      <div className={pageStyles.actions}>
-        <Pressable
-          kind="sky"
-          size="medium"
-          type="submit"
-          disabled={!canSave}
-          label={connect.isPending ? words.pending : words.button}
-        />
-        {props.onClosed === undefined || props.number === undefined ? null : (
-          <Pressable
-            kind="plain"
-            size="medium"
-            label="Cancel"
-            disabled={connect.isPending}
-            onClick={props.onClosed}
-          />
-        )}
-      </div>
-      <PressWait press={connect.press} />
-      {connect.error === null ? null : (
-        <p role="alert">{describePressError(words.failed, connect.error)}</p>
-      )}
-    </form>
+      </FieldGrid>
+    </FormDialog>
   );
 }
