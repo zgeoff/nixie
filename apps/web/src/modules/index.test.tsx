@@ -153,7 +153,7 @@ function setupTest(selection?: Pick<OutputOf<'recordings.read'>, 'connectionID' 
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
         .map((call) => ({ operation: call.operation, input: call.input })),
-    show: (path: '/recordings' | '/call-settings' | '/drawing-settings') =>
+    show: (path: '/recordings' | '/call-settings' | '/drawing-settings' | '/model-providers') =>
       renderLivePages({
         stub,
         path,
@@ -161,8 +161,9 @@ function setupTest(selection?: Pick<OutputOf<'recordings.read'>, 'connectionID' 
           '/recordings': recordingsModule,
           '/call-settings': callsModule,
           '/drawing-settings': imagesModule,
+          '/model-providers': modelsModule,
         }[path],
-        alongside: [modelsModule],
+        alongside: path === '/model-providers' ? [imagesModule] : [modelsModule],
       }),
   };
 }
@@ -171,16 +172,18 @@ test('it enables uploads on the account already used for pictures then changes t
   const ctx = setupTest();
   const page = ctx.show('/recordings');
 
-  const grove = await page.findByRole('region', { name: 'Grove' });
-
-  expect(within(grove).getByText(/whole file temporarily/u)).toBeVisible();
-
-  await ctx.user.click(within(grove).getByRole('button', { name: 'Allow recordings' }));
+  await page.findByRole('option', { name: /Grove/u });
 
   const form = within(page.getByRole('form', { name: 'Model and prices' }));
 
   await ctx.user.selectOptions(form.getByLabelText('Account'), 'grove');
-  await ctx.user.click(form.getByRole('button', { name: 'Save changes' }));
+
+  const allow = await page.findByRole('switch', { name: 'Recordings for Grove' });
+
+  expect(allow).toHaveAccessibleDescription(/whole file temporarily/u);
+
+  await ctx.user.click(allow);
+  await ctx.user.click(form.getByRole('button', { name: 'Save' }));
 
   expect(ctx.readChanges()).toStrictEqual([
     { operation: 'models.allow', input: { connectionID: 'grove', purpose: 'recordings' } },
@@ -216,10 +219,12 @@ test('it grants speech through calls and keeps the choice separate', async () =>
   const ctx = setupTest();
   const page = ctx.show('/call-settings');
 
-  const grove = await page.findByRole('region', { name: 'Grove' });
-
-  await ctx.user.click(within(grove).getByRole('button', { name: 'Allow live speech' }));
+  await page.findByRole('option', { name: /Grove/u });
   await ctx.user.selectOptions(page.getByLabelText('Account'), 'grove');
+
+  const allow = await page.findByRole('switch', { name: 'Live speech for Grove' });
+
+  await ctx.user.click(allow);
   await ctx.user.click(page.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
@@ -234,11 +239,12 @@ test('it moves a picture profile to another account without granting permission'
   const ctx = setupTest();
   const page = ctx.show('/drawing-settings');
 
-  const profile = await page.findByRole('form', { name: 'Profile Lettering' });
+  const edit = await page.findByRole('button', { name: 'Edit Lettering' });
 
-  const form = within(profile);
+  await ctx.user.click(edit);
 
-  await ctx.user.click(form.getByText('Edit settings'));
+  const form = within(page.getByRole('dialog', { name: 'Edit Lettering' }));
+
   await ctx.user.selectOptions(form.getByLabelText('Account'), 'willows');
   await ctx.user.click(form.getByRole('button', { name: 'Save' }));
 
@@ -256,18 +262,25 @@ test('it moves a picture profile to another account without granting permission'
 
 test('it connects another account and adds a profile without overwriting the first one', async () => {
   const ctx = setupTest();
-  const page = ctx.show('/drawing-settings');
+  const page = ctx.show('/model-providers');
 
-  const open = await page.findByText('Connect an account');
+  const open = await page.findByRole('button', { name: 'Connect' });
 
   await ctx.user.click(open);
-  await ctx.user.click(page.getByRole('button', { name: 'Connect' }));
+  await ctx.user.click(page.getByRole('button', { name: 'The orchard' }));
   await ctx.user.type(page.getByLabelText('Account name'), 'Mulberry');
-  await ctx.user.type(page.getByLabelText('Key'), 'mulberry-first');
-  await ctx.user.click(page.getByRole('checkbox', { name: 'Allow pictures' }));
+  await ctx.user.type(page.getByLabelText('API key'), 'mulberry-first');
+
+  const connect = within(page.getByRole('dialog', { name: 'Connect The orchard' }));
+
+  await ctx.user.click(connect.getByRole('button', { name: 'Connect' }));
+
+  const allow = await page.findByRole('checkbox', { name: 'Allow pictures' });
+
+  await ctx.user.click(allow);
   await ctx.user.selectOptions(page.getByLabelText('Pictures model'), 'ink');
   await ctx.user.type(page.getByLabelText('New profile name'), 'Sketch');
-  await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
     expect(ctx.readChanges()).toStrictEqual([
