@@ -1,5 +1,7 @@
 import { FormDialog, TextArea } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import type { ReadProblemProps } from '../../system/act/read-problem.tsx';
 import { ChangeStatus } from './change-status.tsx';
 import { MomentDraftConflict } from './moment-draft-conflict.tsx';
 import type { MomentPartProps } from './types.ts';
@@ -7,6 +9,8 @@ import { useMomentChange } from './use-moment-change.ts';
 import { useMomentDraft } from './use-moment-draft.ts';
 
 export interface MomentNoteFormProps extends MomentPartProps {
+  // the read of the moment, when nothing else on the page can say that it failed
+  readonly read?: ReadProblemProps['read'];
   readonly onSaved: () => void;
   readonly onClose: () => void;
 }
@@ -29,7 +33,14 @@ export function MomentNoteForm(props: MomentNoteFormProps): ReactNode {
       onSubmit={() => {
         change.send({ momentID: moment.momentID, version: moment.version, text });
       }}
-      status={<ChangeStatus change={change} />}
+      status={
+        <>
+          <ChangeStatus change={change} />
+          {props.read === undefined ? null : (
+            <ReadProblem read={props.read}>The moment did not load.</ReadProblem>
+          )}
+        </>
+      }
       submitLabel="Save the note"
     >
       <TextArea
