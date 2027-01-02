@@ -18,18 +18,18 @@ export interface ThumbnailProps {
 
 const frame = css({
   alignItems: 'center',
-  backgroundColor: 'canvas',
   color: 'text.muted',
   display: 'flex',
   fontSize: 'sm',
-  height: '32',
+  height: 'full',
   justifyContent: 'center',
   overflow: 'hidden',
+  width: 'full',
 });
 
 const picture = css({ maxHeight: 'full', maxWidth: 'full', objectFit: 'contain' });
 
-// The small picture of a file, which loads once it scrolls into view. It draws nothing for a file that
+// The small picture of a file, which fills its box and loads once it scrolls into view. It draws nothing for a file that
 // has none, such as an SVG or a picture that doesn't decode. The bytes stay a blob in the page.
 export function Thumbnail(props: ThumbnailProps): ReactNode {
   const nixie = useNixieClient();

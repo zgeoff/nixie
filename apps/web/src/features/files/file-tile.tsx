@@ -58,12 +58,7 @@ const preview = cva({
     placeItems: 'center',
     textStyle: 'noteStrong',
     textTransform: 'uppercase',
-    '& > span': {
-      backgroundColor: 'bg.slip',
-      height: 'full',
-      textTransform: 'none',
-      width: 'full',
-    },
+    '& > span': { backgroundColor: 'bg.slip', textTransform: 'none' },
     '& button': { height: 'full', width: 'full' },
     _empty: { backgroundColor: 'bg.slip', _before: { content: 'attr(data-type)' } },
   },

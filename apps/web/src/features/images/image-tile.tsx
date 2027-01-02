@@ -52,7 +52,6 @@ const styles = {
       overflow: 'hidden',
       color: 'text.muted',
       textStyle: 'note',
-      '& > span': { height: 'full', width: 'full', backgroundColor: 'transparent' },
       '& img': { height: 'full', width: 'full', objectFit: 'cover' },
       _empty: { _after: { content: '"No preview"' } },
       aspectRatio: '4 / 3',
