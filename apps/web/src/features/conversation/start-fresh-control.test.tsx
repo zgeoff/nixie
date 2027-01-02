@@ -95,9 +95,9 @@ test('it says so when the fresh start does not go through, and can be pressed ag
 
   await user.click(rendered.getByRole('button', { name: 'Start fresh' }));
 
-  const status = await rendered.findByRole('status');
+  const failure = await rendered.findByRole('alert');
 
-  expect(status).toHaveTextContent(/^The fresh start did not go through\. \S/u);
+  expect(failure).toHaveTextContent(/^The fresh start did not go through\. \S/u);
   expect(rendered.getByRole('button', { name: 'Start fresh' })).toBeEnabled();
 });
 
@@ -123,9 +123,9 @@ test('it says so at once when you press it offline', async () => {
 
   await user.click(rendered.getByRole('button', { name: 'Start fresh' }));
 
-  const status = await rendered.findByRole('status');
+  const failure = await rendered.findByRole('alert');
 
-  expect(status).toHaveTextContent(/^The fresh start did not go through\./u);
+  expect(failure).toHaveTextContent(/^The fresh start did not go through\./u);
 });
 
 test('it explains what agents keep before you start fresh', () => {

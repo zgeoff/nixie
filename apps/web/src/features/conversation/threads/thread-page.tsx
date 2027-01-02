@@ -252,16 +252,19 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       }}
       thread={thread}
       participants={
-        thread === undefined ? undefined : (
-          <ThreadParticipantControls
-            agents={agents.agents}
-            hasAgentsError={agents.isError}
-            messages={visibleMessages.filter((message) => !erased.includes(message.messageID))}
-            onChanged={readMembership}
-            onRetryAgents={agents.refetch}
-            thread={thread}
-          />
-        )
+        thread === undefined
+          ? undefined
+          : (working) => (
+              <ThreadParticipantControls
+                agents={agents.agents}
+                hasAgentsError={agents.isError}
+                messages={visibleMessages.filter((message) => !erased.includes(message.messageID))}
+                onChanged={readMembership}
+                onRetryAgents={agents.refetch}
+                thread={thread}
+                workingInboxIDs={working}
+              />
+            )
       }
       settings={
         thread === undefined ? undefined : <ThreadHeartbeat key={threadID} thread={thread} />

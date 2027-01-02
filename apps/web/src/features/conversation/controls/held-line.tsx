@@ -1,17 +1,7 @@
-import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
+import { PageNotice } from '../../../system/shell/page-notice.tsx';
 import { useHoldState } from './use-hold-state.ts';
-
-const line = css({
-  color: 'textMuted',
-  fontSize: 'sm',
-  marginInline: 'auto',
-  maxWidth: '3xl',
-  paddingBlock: '2',
-  paddingInline: '4',
-  width: 'full',
-});
 
 export interface HeldLineProps {
   readonly threadID: string;
@@ -33,5 +23,5 @@ export function HeldLine(props: HeldLineProps): ReactNode {
     )
     .exhaustive();
 
-  return text === null ? null : <p className={line}>{text}</p>;
+  return text === null ? null : <PageNotice tone="plain">{text}</PageNotice>;
 }

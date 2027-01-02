@@ -660,7 +660,7 @@ test('it shows the exact saved model request beside the reply in a served ordina
 
   await page.signIn();
   await page.openSummary('Options');
-  await page.view.click('input[aria-label="Model input"]');
+  await page.clickTickBox('Model input');
   await page.waitForText('Choose a reply or a turn.');
   await page.send('Where is the wheelbarrow?');
   await page.waitForText('The wheelbarrow is by the gate.');
@@ -700,7 +700,7 @@ test('it opens the work window without moving the conversation or its model inpu
 
   await page.signIn();
   await page.openSummary('Options');
-  await page.view.click('input[aria-label="Model input"]');
+  await page.clickTickBox('Model input');
   await page.waitForText('Choose a reply or a turn.');
 
   const readLayout = (): Promise<unknown> =>

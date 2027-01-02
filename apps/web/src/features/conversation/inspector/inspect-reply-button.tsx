@@ -1,6 +1,5 @@
 import { Pressable, ReplySummary } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { use, useEffect, useRef } from 'react';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { formatToolsLine } from '../turns/format-tools-line.ts';
@@ -38,17 +37,14 @@ export function InspectReplyButton(props: InspectReplyButtonProps): ReactNode {
           inspection.selectReply(messageID);
         }}
         onClose={inspection.closeReply}
-      >
-        <ReplySummary
-          items={[
-            ...shown.map(() => 'context' as const),
-            ...reply.tools.map((tool) =>
-              tool.outcome === 'done' ? ('action' as const) : ('failed' as const),
-            ),
-          ]}
-          words={label === '' ? 'How this reply was made' : label}
-        />
-      </ReplyButton>
+        items={[
+          ...shown.map(() => 'context' as const),
+          ...reply.tools.map((tool) =>
+            tool.outcome === 'done' ? ('action' as const) : ('failed' as const),
+          ),
+        ]}
+        words={label === '' ? 'How this reply was made' : label}
+      />
     );
   }
 
@@ -65,8 +61,7 @@ export function InspectReplyButton(props: InspectReplyButtonProps): ReactNode {
   ) : null;
 }
 
-interface ReplyButtonProps {
-  readonly children: ReactNode;
+interface ReplyButtonProps extends Pick<ComponentProps<typeof ReplySummary>, 'items' | 'words'> {
   readonly label: string;
   readonly isOpen: boolean;
   readonly onOpen: () => void;
@@ -74,31 +69,6 @@ interface ReplyButtonProps {
 }
 
 const peekDelayMs = 400;
-
-const button = css({
-  alignItems: 'center',
-  color: 'text.muted',
-  cursor: 'pointer',
-  display: 'inline-flex',
-  minHeight: { base: '32px', _touch: '44px' },
-  gap: '2',
-  alignSelf: 'flex-start',
-  _after: {
-    content: '""',
-    width: '7px',
-    height: '7px',
-    borderBlockStartWidth: '1.5px',
-    borderInlineEndWidth: '1.5px',
-    transform: 'rotate(45deg)',
-    flexShrink: '0',
-  },
-  minWidth: '0',
-  maxWidth: 'full',
-  textAlign: 'start',
-  userSelect: 'none',
-  _expanded: { color: 'text', textDecoration: 'underline', textUnderlineOffset: '4px' },
-  _hover: { color: 'text', textDecoration: 'underline' },
-});
 
 function ReplyButton(props: ReplyButtonProps): ReactNode {
   const nixie = useNixieClient();
@@ -108,11 +78,11 @@ function ReplyButton(props: ReplyButtonProps): ReactNode {
   useEffect(() => () => stop.current?.(), []);
 
   return (
-    <button
+    <ReplySummary
       aria-expanded={props.isOpen}
       aria-haspopup="dialog"
       aria-label={props.label}
-      className={button}
+      items={props.items}
       onClick={(event) => {
         if (!didPeek.current || event.detail === 0) {
           props.onOpen();
@@ -160,9 +130,7 @@ function ReplyButton(props: ReplyButtonProps): ReactNode {
         document.addEventListener('pointercancel', release, options);
         document.defaultView?.addEventListener('blur', release, { signal: controller.signal });
       }}
-      type="button"
-    >
-      {props.children}
-    </button>
+      words={props.words}
+    />
   );
 }

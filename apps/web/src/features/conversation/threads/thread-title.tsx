@@ -1,15 +1,14 @@
-import { ConfirmationDialog, EditButton, Pressable, TextField } from '@heynixie/design-system';
+import { EditButton, FormDialog, TextField } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode, Ref } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
+import { PressError } from '../../../system/act/press-error.tsx';
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { ThreadRead } from './types.ts';
 
 const heading = css({
@@ -26,7 +25,6 @@ interface ThreadTitleProps {
 }
 
 export function ThreadTitle(props: ThreadTitleProps): ReactNode {
-  const button = useRef<HTMLButtonElement>(null);
   const [isOpen, setOpen] = useState(false);
 
   return (
@@ -42,7 +40,6 @@ export function ThreadTitle(props: ThreadTitleProps): ReactNode {
         {props.thread.subject}
       </h1>
       <EditButton
-        ref={button}
         label="Rename thread"
         onClick={() => {
           setOpen(true);
@@ -53,7 +50,6 @@ export function ThreadTitle(props: ThreadTitleProps): ReactNode {
           thread={props.thread}
           onClose={() => {
             setOpen(false);
-            button.current?.focus();
           }}
         />
       ) : null}
@@ -94,59 +90,35 @@ function RenameThread(props: RenameThreadProps): ReactNode {
   const error = describeTitleError(title);
 
   return (
-    <ConfirmationDialog heading="Rename thread" onDismiss={rename.isPending ? null : props.onClose}>
-      <form
-        className={pageStyles.stack}
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          if (error === undefined && !rename.isPending) {
-            rename.mutate(title);
-          }
+    <FormDialog
+      canSubmit={error === undefined}
+      heading="Rename thread"
+      isPending={rename.isPending}
+      onClose={props.onClose}
+      onSubmit={() => {
+        rename.mutate(title);
+      }}
+      status={
+        <>
+          <PressError error={rename.error}>The title did not change.</PressError>
+          <PressWait press={press} />
+        </>
+      }
+      submitLabel="Save"
+    >
+      <TextField
+        disabled={rename.isPending}
+        error={error}
+        hint="Up to 120 characters."
+        label="Thread title"
+        onChange={(event) => {
+          setDraft(event.currentTarget.value);
         }}
-      >
-        <TextField
-          label="Thread title"
-          ref={field}
-          value={draft}
-          placeholder="Give this thread a name"
-          disabled={rename.isPending}
-          onChange={(event) => {
-            setDraft(event.currentTarget.value);
-          }}
-          hint="Choose a name you can find later. Up to 120 characters."
-          {...(error === undefined ? {} : { error })}
-        />
-        {rename.isError ? (
-          <p role="alert">{describePressError('The title did not change.', rename.error)}</p>
-        ) : null}
-        <PressWait press={press} />
-        <div
-          className={css({
-            display: 'flex',
-            gap: '3',
-            justifyContent: 'flex-end',
-            flexWrap: 'wrap',
-          })}
-        >
-          <Pressable
-            type="button"
-            kind="plain"
-            label="Cancel"
-            size="small"
-            disabled={rename.isPending}
-            onClick={props.onClose}
-          />
-          <Pressable
-            type="submit"
-            kind="sky"
-            label="Save"
-            size="small"
-            disabled={error !== undefined || rename.isPending}
-          />
-        </div>
-      </form>
-    </ConfirmationDialog>
+        placeholder="Give this thread a name"
+        ref={field}
+        value={draft}
+      />
+    </FormDialog>
   );
 }
 

@@ -29,13 +29,13 @@ export function useReplyHighlight(
       const bottom = Math.min(box.bottom + 6, view.bottom);
 
       if (top >= bottom) {
-        element.style.removeProperty('--reply-cutout');
+        element.style.removeProperty('--dialog-cutout');
 
         return;
       }
 
       element.style.setProperty(
-        '--reply-cutout',
+        '--dialog-cutout',
         `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${left}px ${top}px,${right}px ${top}px,${right}px ${bottom}px,${left}px ${bottom}px,${left}px ${top}px)`,
       );
     };
@@ -56,7 +56,7 @@ export function useReplyHighlight(
       observer.disconnect();
       updates.disconnect();
       container.removeEventListener('scroll', highlight);
-      element.style.removeProperty('--reply-cutout');
+      element.style.removeProperty('--dialog-cutout');
     };
   }, [ref, messageID]);
 }

@@ -129,7 +129,7 @@ test('it keeps work and session controls beside Options on desktop and reachable
 
     await ctx.clickButton('Show what nixie is doing');
     await ctx.waitForText('Recent files');
-    await ctx.waitForText('Coming up');
+    await ctx.waitForText('Upcoming');
     await ctx.waitForSelector('[aria-label="What nixie is doing"] a[href="/computer"]');
     await ctx.view.press('Escape');
     await ctx.waitForSelector('button[aria-label="Show what nixie is doing"][aria-expanded=false]');
@@ -432,7 +432,7 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
   expect(chat).not.toInclude('The note on this trigger');
 
   await ctx.openSummary('Options');
-  await ctx.view.click('input[aria-label="Transcript records"]');
+  await ctx.clickTickBox('Transcript records');
 
   const transcript = await ctx.waitForText('The note on this trigger');
 

@@ -230,7 +230,7 @@ test('it reports a microphone that does not start, with a way to try again', asy
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert).toHaveTextContent('The microphone did not start. Try again');
+  expect(alert).toHaveTextContent(/^The microphone did not start\./u);
 });
 
 test('it says voice typing needs HTTPS when the page has no media devices', async () => {

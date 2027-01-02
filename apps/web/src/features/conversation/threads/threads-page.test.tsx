@@ -196,6 +196,56 @@ test('it keeps the main conversation first as you load older threads', async () 
   ]);
 });
 
+test('it asks for the page that failed when you try again', async () => {
+  const item = {
+    threadID: 'dunes',
+    subject: 'Sand dunes',
+    heartbeatMinutes: null,
+    membershipVersion: 1,
+    messageID: null,
+    participants: [],
+  };
+
+  const stub = buildStubNixie({
+    'conversation.list': { items: [item], next: 'before-dunes' },
+  });
+
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
+  const user = userEvent.setup();
+
+  await rendered.findByRole('link', { name: 'Sand dunes' });
+
+  stub.updateResult('conversation.list', { kind: 'stopped', hasBegun: false });
+
+  await user.click(rendered.getByRole('button', { name: 'Show more threads' }));
+
+  const failure = await rendered.findByText(/^More threads did not load\./u);
+
+  stub.updateValue('conversation.list', {
+    items: [{ ...item, threadID: 'tidal', subject: 'Tidal pools' }],
+    next: null,
+  });
+
+  const readsBefore = stub.calls.filter((call) => call.operation === 'conversation.list').length;
+
+  await user.click(rendered.getByRole('button', { name: 'Show more threads' }));
+  await rendered.findByRole('link', { name: 'Tidal pools' });
+
+  expect(failure).not.toBeInTheDocument();
+  expect(rendered.getByRole('link', { name: 'Sand dunes' })).toBeVisible();
+
+  expect(
+    stub.calls
+      .filter((call) => call.operation === 'conversation.list')
+      .slice(readsBefore)
+      .map((call) => pickField(call.input, 'cursor')),
+  ).toStrictEqual(['before-dunes']);
+});
+
 test('it shows pins from beyond the first page and lets you search across all threads and return', async () => {
   const earlier = {
     threadID: 'pond',

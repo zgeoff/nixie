@@ -65,11 +65,11 @@ function setupTest() {
   };
 }
 
-test('it says that no message is there yet, and where to write one', async () => {
+test('it says that no message is there yet', async () => {
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);
 
-  const line = await page.rendered.findByText('No messages yet. Write to nixie below.');
+  const line = await page.rendered.findByText('No messages yet.');
 
   expect(line).toBeVisible();
 });
@@ -98,7 +98,7 @@ test('it loads the conversation on a press once it did not load', async () => {
 
   ctx.answerPages();
 
-  await ctx.user.click(within(alert).getByRole('button', { name: 'Load it again' }));
+  await ctx.user.click(page.rendered.getByRole('button', { name: 'Try again' }));
   await page.rendered.findByText('Row 250');
 
   expect(alert).not.toBeInTheDocument();
@@ -154,7 +154,9 @@ test('it loads the earlier messages on a press once they did not load', async ()
 
   const alert = await page.rendered.findByText(/^The earlier messages did not load\./u);
 
-  await ctx.user.click(within(alert).getByRole('button', { name: 'Load them again' }));
+  const notice = within(alert.closest('div') ?? page.rendered.container);
+
+  await ctx.user.click(notice.getByRole('button', { name: 'Try again' }));
   await page.rendered.findByText('Row 1');
 
   expect(alert).not.toBeInTheDocument();

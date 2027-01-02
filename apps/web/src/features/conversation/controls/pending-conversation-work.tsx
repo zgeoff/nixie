@@ -1,5 +1,4 @@
-import { TextAction } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { List, ListHeading, Loading, Note, Row, Stack, TextAction } from '@heynixie/design-system';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
@@ -7,10 +6,11 @@ import {
   buildOperationKey,
   buildOperationQuery,
 } from '../../../system/act/build-operation-query.ts';
+import { PressError } from '../../../system/act/press-error.tsx';
 import { PressWait } from '../../../system/act/press-wait.tsx';
+import { ReadProblem } from '../../../system/act/read-problem.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { ShownTime } from '../../../system/shell/shown-time.tsx';
 import type { InboxID } from '../../../system/types.ts';
@@ -32,18 +32,6 @@ interface CancellationTarget {
   readonly kind: 'send' | 'timer';
   readonly id: string;
 }
-
-const pendingRow = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '4',
-  justifyContent: 'space-between',
-  minHeight: '44px',
-  overflowWrap: 'anywhere',
-  color: 'text',
-});
-
-const heading = css({ textStyle: 'menuGroup', color: 'text' });
 
 export function PendingConversationWork(props: PendingConversationWorkProps): ReactNode {
   const nixie = useNixieClient();
@@ -101,99 +89,100 @@ export function PendingConversationWork(props: PendingConversationWorkProps): Re
   );
 
   const sends = [...labels].map(([id, label]) => ({ id, label }));
+  const cancelledKind = cancelled.isSuccess ? cancelled.variables.kind : null;
   const isDisabled = props.disabled || cancelled.isPending;
 
   return (
-    <div className={css({ display: 'grid', gap: '1', textStyle: 'note', color: 'text.muted' })}>
-      {actions.isPending ? <p>Loading outgoing sends…</p> : null}
-      {actions.isError ? (
-        <p role="alert" className={pendingRow}>
-          Couldn’t load outgoing sends.
-          <TextAction
-            size="note"
-            aria-label="Retry outgoing sends"
-            onClick={() => void actions.refetch()}
-          >
-            Retry
-          </TextAction>
-        </p>
+    <Stack gap="tight">
+      {actions.isPending ? <Loading>Loading outgoing sends…</Loading> : null}
+      <ReadProblem read={actions}>The outgoing sends did not load.</ReadProblem>
+      {actions.data !== undefined && sends.length === 0 ? (
+        <Note>No outgoing sends waiting.</Note>
       ) : null}
-      {actions.isSuccess && sends.length === 0 ? <p>No outgoing sends waiting.</p> : null}
-      {sends.length > 0 ? <h3 className={heading}>Pending outgoing sends</h3> : null}
-      {sends.map((send) => (
-        <div key={send.id} className={pendingRow}>
-          <p>{send.label}</p>
-          <TextAction
-            size="note"
-            aria-label={`Cancel outgoing send, ${send.label}`}
-            disabled={isDisabled}
-            onClick={() => {
-              cancelled.mutate({ kind: 'send', id: send.id });
-            }}
-          >
-            Cancel
-          </TextAction>
-        </div>
-      ))}
-      {waits.isPending ? <p>Loading timers…</p> : null}
-      {waits.isError ? (
-        <p role="alert" className={pendingRow}>
-          Couldn’t load timers.
-          <TextAction size="note" aria-label="Retry timers" onClick={() => void waits.refetch()}>
-            Retry
-          </TextAction>
-        </p>
+      {sends.length > 0 ? (
+        <>
+          <ListHeading level={3} size="label" title="Pending outgoing sends" />
+          <List density="compact">
+            {sends.map((send) => (
+              <Row
+                end={
+                  <TextAction
+                    aria-label={`Cancel outgoing send, ${send.label}`}
+                    disabled={isDisabled}
+                    onClick={() => {
+                      cancelled.mutate({ kind: 'send', id: send.id });
+                    }}
+                    size="note"
+                  >
+                    Cancel
+                  </TextAction>
+                }
+                key={send.id}
+                title={send.label}
+              />
+            ))}
+          </List>
+        </>
       ) : null}
-      {waits.isSuccess && timers.length === 0 ? <p>No timers set by agents.</p> : null}
-      {timers.length > 0 ? <h3 className={heading}>Timers set by agents</h3> : null}
-      {timers.map((timer) => {
-        const label =
-          timer.note ??
-          timer.waitsFor ??
-          (timer.on === 'conversation.quiet' ? 'When this thread goes quiet' : timer.on);
+      {waits.isPending ? <Loading>Loading timers…</Loading> : null}
+      <ReadProblem read={waits}>The timers did not load.</ReadProblem>
+      {waits.data !== undefined && timers.length === 0 ? (
+        <Note>No timers set by agents.</Note>
+      ) : null}
+      {timers.length > 0 ? (
+        <>
+          <ListHeading level={3} size="label" title="Timers set by agents" />
+          <List density="compact">
+            {timers.map((timer) => {
+              const label =
+                timer.note ??
+                timer.waitsFor ??
+                (timer.on === 'conversation.quiet' ? 'When this thread goes quiet' : timer.on);
 
-        return (
-          <div key={timer.triggerID} className={pendingRow}>
-            <div>
-              <p>{label}</p>
-              <p className={css({ color: 'text.muted' })}>
-                Set by {timer.setBy}
-                {timer.waitsFor !== null && timer.waitsFor !== label
-                  ? ` · ${timer.waitsFor}`
-                  : null}
-                {timer.nextAt === null ? null : (
-                  <>
-                    {' '}
-                    · Next <ShownTime atMs={timer.nextAt} />
-                  </>
-                )}
-              </p>
-            </div>
-            <TextAction
-              size="note"
-              aria-label={`Cancel timer, ${label}`}
-              disabled={isDisabled}
-              onClick={() => {
-                cancelled.mutate({ kind: 'timer', id: timer.triggerID });
-              }}
-            >
-              Cancel
-            </TextAction>
-          </div>
-        );
-      })}
+              return (
+                <Row
+                  end={
+                    <TextAction
+                      aria-label={`Cancel timer, ${label}`}
+                      disabled={isDisabled}
+                      onClick={() => {
+                        cancelled.mutate({ kind: 'timer', id: timer.triggerID });
+                      }}
+                      size="note"
+                    >
+                      Cancel
+                    </TextAction>
+                  }
+                  facts={
+                    <>
+                      Set by {timer.setBy}
+                      {timer.waitsFor !== null && timer.waitsFor !== label
+                        ? ` · ${timer.waitsFor}`
+                        : null}
+                      {timer.nextAt === null ? null : (
+                        <>
+                          {' '}
+                          · Next <ShownTime atMs={timer.nextAt} />
+                        </>
+                      )}
+                    </>
+                  }
+                  key={timer.triggerID}
+                  title={label}
+                />
+              );
+            })}
+          </List>
+        </>
+      ) : null}
       <PressWait press={cancelSend} />
       <PressWait press={cancelWait} />
-      {cancelled.isSuccess ? (
-        <p role="status">
-          {cancelled.variables.kind === 'send' ? 'Send cancellation recorded.' : 'Timer cancelled.'}
-        </p>
-      ) : null}
-      {cancelled.isError ? (
-        <p role="alert">
-          {describePressError('The cancellation did not finish.', cancelled.error)}
-        </p>
-      ) : null}
-    </div>
+      {cancelledKind === null ? null : (
+        <Note role="status">
+          {cancelledKind === 'send' ? 'Send cancellation recorded.' : 'Timer cancelled.'}
+        </Note>
+      )}
+      <PressError error={cancelled.error}>The cancellation did not finish.</PressError>
+    </Stack>
   );
 }

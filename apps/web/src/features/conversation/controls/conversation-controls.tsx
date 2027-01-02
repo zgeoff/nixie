@@ -1,5 +1,4 @@
-import { ConfirmationDialog, Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { ConfirmDialog, List, Note, Pressable, Row } from '@heynixie/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
@@ -8,12 +7,11 @@ import {
   buildOperationKey,
   buildOperationQuery,
 } from '../../../system/act/build-operation-query.ts';
+import { PressError } from '../../../system/act/press-error.tsx';
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
@@ -34,19 +32,10 @@ export interface ConversationControlsProps {
   readonly inboxIDs: readonly InboxID[];
 }
 
-const row = css({
-  alignItems: 'center',
-  display: 'grid',
-  gap: '3',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-});
-
-const muted = css({ color: 'text.muted', textStyle: 'note' });
-
 const controls = {
-  pause: { label: 'Pause thread', hint: 'Let agents finish their current turn.' },
-  resume: { label: 'Resume thread', hint: 'Let agents continue in this thread.' },
-  stop: { label: 'Stop now', hint: 'Interrupt agents and pause this thread.' },
+  pause: { title: 'Pause', label: 'Pause thread', hint: 'Agents finish their current turn first.' },
+  resume: { title: 'Resume', label: 'Resume thread', hint: 'Agents continue in this thread.' },
+  stop: { title: 'Stop', label: 'Stop now', hint: 'Interrupts the agents and pauses the thread.' },
 };
 
 // Pauses, resumes and stops the thread.
@@ -107,85 +96,67 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
       <PressWait press={pause} />
       <PressWait press={resume} />
       <PressWait press={stop} />
-      {sent.isError ? (
-        <p role="alert">
-          {describePressError(`The ${sent.variables} did not finish.`, sent.error)}
-        </p>
-      ) : null}
+      <PressError
+        error={sent.error}
+      >{`The ${sent.variables ?? 'press'} did not finish.`}</PressError>
     </>
   );
 
   return (
     <>
-      <div
-        aria-label="Controls for the conversation"
-        className={css({ display: 'grid', gap: '2', textStyle: 'note' })}
-        role="group"
-      >
-        {status === null ? null : <p role="status">{status}</p>}
-        {offered.map((control) => (
-          <div key={control} className={row}>
-            <p id={hintID + control} className={muted}>
-              {state === 'paused-by-nixie' && control === 'pause'
-                ? 'Stay paused when the rest of nixie resumes.'
-                : controls[control].hint}
-            </p>
-            <Pressable
-              kind="plain"
-              size="small"
-              label={controls[control].label}
-              aria-describedby={hintID + control}
-              disabled={isCatchingUp || sent.isPending}
-              onClick={() => {
-                if (control === 'stop') {
-                  sent.reset();
+      <div aria-label="Controls for the conversation" role="group">
+        {status === null ? null : <Note role="status">{status}</Note>}
+        <List density="compact">
+          {offered.map((control) => (
+            <Row
+              end={
+                <Pressable
+                  aria-describedby={hintID + control}
+                  disabled={isCatchingUp || sent.isPending}
+                  kind="plain"
+                  label={controls[control].label}
+                  onClick={() => {
+                    if (control === 'stop') {
+                      sent.reset();
 
-                  setConfirming(true);
-                } else {
-                  sent.mutate(control);
-                }
-              }}
+                      setConfirming(true);
+                    } else {
+                      sent.mutate(control);
+                    }
+                  }}
+                  size="small"
+                />
+              }
+              facts={
+                <span id={hintID + control}>
+                  {state === 'paused-by-nixie' && control === 'pause'
+                    ? 'Stays paused when the rest of nixie resumes.'
+                    : controls[control].hint}
+                </span>
+              }
+              key={control}
+              title={controls[control].title}
             />
-          </div>
-        ))}
+          ))}
+        </List>
         {isConfirming ? (
-          <ConfirmationDialog
+          <ConfirmDialog
+            cancelLabel="Cancel"
+            confirmLabel="Stop thread"
             heading="Stop this thread?"
-            onDismiss={
-              sent.isPending
-                ? null
-                : () => {
-                    setConfirming(false);
-                  }
-            }
+            isDisabled={isCatchingUp || !offered.includes('stop')}
+            isPending={sent.isPending}
+            onCancel={() => {
+              setConfirming(false);
+            }}
+            onConfirm={() => {
+              sent.mutate('stop');
+            }}
+            status={feedback}
           >
-            <p>
-              Agents stop their current turns now and wait until you resume this thread. You can
-              cancel outgoing sends and timers separately.
-            </p>
-            {feedback}
-            <div className={pageStyles.actions}>
-              <Pressable
-                kind="plain"
-                size="medium"
-                label="Cancel"
-                data-dialog-focus=""
-                disabled={sent.isPending}
-                onClick={() => {
-                  setConfirming(false);
-                }}
-              />
-              <Pressable
-                kind="pink"
-                size="medium"
-                label="Stop thread"
-                disabled={isCatchingUp || sent.isPending || !offered.includes('stop')}
-                onClick={() => {
-                  sent.mutate('stop');
-                }}
-              />
-            </div>
-          </ConfirmationDialog>
+            Agents stop their current turns and wait until you resume this thread. Outgoing sends
+            and timers stay, and you can cancel each one.
+          </ConfirmDialog>
         ) : (
           feedback
         )}

@@ -468,7 +468,7 @@ test('it lets you retry reading timers without hiding outgoing sends', async () 
 
   const rendered = ctx.render();
 
-  const retry = await rendered.findByRole('button', { name: 'Retry timers' });
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
 
   ctx.stub.updateValue('threads.list-waits', []);
 
@@ -508,7 +508,7 @@ test('it shows outgoing sends after a failed read without losing the timer list'
 
   const rendered = ctx.render();
 
-  const retry = await rendered.findByRole('button', { name: 'Retry outgoing sends' });
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
 
   ctx.updateActivity([]);
 

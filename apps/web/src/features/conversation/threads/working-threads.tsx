@@ -1,12 +1,11 @@
 import type { OutputOf } from '@heynixie/contract';
-import { Pressable } from '@heynixie/design-system';
+import { Dot, List, ListHeading, Note, Pressable, Row } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { use, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { use, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { InlineLink } from '../../../system/links/inline-link.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { LiveTurnsContext } from '../live-turns-context.ts';
@@ -21,11 +20,11 @@ export function WorkingThreads(): ReactNode {
   const connected = useSyncExternalStore(feed.subscribeToConnection, feed.isConnected);
 
   if (!connected) {
-    return <p className={pageStyles.muted}>Waiting for live updates…</p>;
+    return <Note>Waiting for live updates…</Note>;
   }
 
   if (turns.size === 0) {
-    return <p className={pageStyles.muted}>Nothing in progress.</p>;
+    return <Note>Nothing in progress.</Note>;
   }
 
   return <ActiveWork />;
@@ -97,18 +96,20 @@ function ActiveWork(): ReactNode {
         }
       }}
     >
-      <h3>Working on</h3>
-      {shown.map(([id, turn]) => (
-        <WorkingLine
-          key={id}
-          id={id}
-          waiting={turn.retryWait !== null}
-          line={turn.workingLine}
-          agents={names}
-          isLoading={recent.threads.isPending}
-          subject={subjects.get(id)}
-        />
-      ))}
+      <ListHeading level={3} size="label" title="Working on" />
+      <List density="compact">
+        {shown.map(([id, turn]) => (
+          <WorkingLine
+            key={id}
+            id={id}
+            waiting={turn.retryWait !== null}
+            line={turn.workingLine}
+            agents={names}
+            isLoading={recent.threads.isPending}
+            subject={subjects.get(id)}
+          />
+        ))}
+      </List>
       {turns.size > 2 ? (
         <Pressable
           kind="plain"
@@ -123,6 +124,8 @@ function ActiveWork(): ReactNode {
     </section>
   );
 }
+
+const twoLines = css({ lineClamp: '2' });
 
 interface WorkingLineProps {
   readonly id: InboxID;
@@ -141,49 +144,27 @@ function WorkingLine(props: WorkingLineProps): ReactNode {
   const agent = props.agents.find((item) => item.agentID === member?.agentID);
   const path = thread === undefined ? '/threads' : buildThreadPath(thread.threadID);
   const subject = home ? 'Conversation' : (thread?.subject ?? 'Other thread');
+  const activityID = useId();
   const activity = props.waiting ? 'Waiting for the model' : (props.line ?? 'Working…');
 
   return (
-    <Link
-      className={css({
-        display: 'grid',
-        gridTemplateColumns: '12px minmax(0,1fr)',
-        gap: '3',
-        alignItems: 'baseline',
-        paddingBlock: '2',
-        borderRadius: 'xl',
-        _hover: { color: 'link' },
-      })}
-      to={home ? '/' : path}
-    >
-      <span
-        aria-hidden="true"
-        data-waiting={props.waiting || undefined}
-        className={css({
-          width: '12px',
-          height: '12px',
-          borderRadius: '4px',
-          backgroundColor: 'bright.sky',
-          borderWidth: '1px',
-          borderColor: 'border.block',
-          transform: 'rotate(-6deg)',
-          '&[data-waiting]': { backgroundColor: 'bright.yellow', transform: 'rotate(6deg)' },
-        })}
-      />
-      <span className={css({ minWidth: '0' })}>
-        <span title={subject} className={css({ textStyle: 'menuPlace', lineClamp: '2' })}>
-          {subject}
-        </span>
-        <span
-          className={css({ textStyle: 'note', color: 'text.muted', lineClamp: '2' })}
-          title={activity}
-        >
+    <Row
+      facts={
+        <span className={twoLines} id={activityID} title={activity}>
           {agent?.name !== null && agent?.name !== undefined && agent.name !== '' ? (
             <strong>{agent.name} · </strong>
           ) : null}
           {activity}
         </span>
-      </span>
-    </Link>
+      }
+      lead={<Dot tone={props.waiting ? 'yellow' : 'sky'} />}
+      linkArea="row"
+      title={
+        <InlineLink aria-describedby={activityID} title={subject} to={home ? '/' : path}>
+          <span className={twoLines}>{subject}</span>
+        </InlineLink>
+      }
+      titleLevel={4}
+    />
   );
 }

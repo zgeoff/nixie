@@ -1,72 +1,32 @@
-import { css } from '@heynixie/design-system/css';
+import type { Tone } from '@heynixie/design-system';
+import { Dot, Row, RowToggle } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 
 interface EvidenceRowProps {
-  readonly label: string;
   readonly title: string;
-  readonly tone: 'sky' | 'yellow' | 'blank';
-  readonly expanded: boolean;
+
+  // what a screen reader says, when the title alone does not tell what opens
+  readonly label?: string;
+  readonly tone: Tone;
+  readonly isOpen: boolean;
   readonly onToggle: () => void;
   readonly children: ReactNode;
 }
 
-const trigger = css({
-  display: 'grid',
-  gridTemplateColumns: '20px minmax(0,1fr) 10px',
-  alignItems: 'center',
-  gap: '3',
-  width: 'full',
-  cursor: 'pointer',
-  textAlign: 'start',
-  paddingBlock: '3',
-  minHeight: '48px',
-  textStyle: 'menuPlace',
-  _hover: { color: 'link' },
-  _after: {
-    content: '""',
-    width: '8px',
-    height: '8px',
-    borderTopWidth: '2px',
-    borderRightWidth: '2px',
-    borderColor: 'textMuted',
-    transform: 'rotate(45deg)',
-  },
-  _expanded: { _after: { transform: 'rotate(135deg)' } },
-});
-
-export function EvidenceRow(props: EvidenceRowProps) {
+// One part of what went into a reply, which opens in place.
+export function EvidenceRow(props: EvidenceRowProps): ReactNode {
   return (
-    <section className={css({ borderTopWidth: '1px', borderColor: 'border.hairline' })}>
-      <h3>
-        <button
-          type="button"
-          aria-label={props.label}
-          aria-expanded={props.expanded}
-          className={trigger}
-          onClick={props.onToggle}
-        >
-          <span
-            aria-hidden="true"
-            data-tone={props.tone}
-            className={css({
-              width: '20px',
-              height: '14px',
-              borderRadius: '6px',
-              borderWidth: 'thin',
-              borderColor: 'border.block',
-              backgroundColor: 'bright.sky',
-              '&[data-tone=yellow]': { backgroundColor: 'bright.yellow' },
-              '&[data-tone=blank]': { backgroundColor: 'bright.blank' },
-            })}
-          />
-          <span className={css({ minWidth: '0' })}>{props.title}</span>
-        </button>
-      </h3>
-      {props.expanded ? (
-        <div className={css({ paddingBottom: '3', overflowWrap: 'anywhere' })}>
-          {props.children}
-        </div>
-      ) : null}
-    </section>
+    <Row
+      lead={<Dot tone={props.tone} />}
+      linkArea="row"
+      title={
+        <RowToggle aria-label={props.label} isOpen={props.isOpen} onToggle={props.onToggle}>
+          {props.title}
+        </RowToggle>
+      }
+      titleLevel={3}
+    >
+      {props.isOpen && props.children}
+    </Row>
   );
 }

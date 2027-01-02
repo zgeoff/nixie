@@ -251,6 +251,8 @@ test('it offers the same record as selectable text when the browser refuses to c
 
   button.focus();
 
+  // past the button that closes the details
+  await ctx.user.tab();
   await ctx.user.tab();
 
   expect(record).toHaveFocus();
@@ -368,7 +370,7 @@ test('it follows the selected reply as a live update grows below it without scro
   list.append(next);
 
   await waitFor(() => {
-    expect(dialog.style.getPropertyValue('--reply-cutout')).toContain('204px');
+    expect(dialog.style.getPropertyValue('--dialog-cutout')).toContain('204px');
   });
 
   reply.mockReturnValue(new DOMRect(40, 150, 260, 50));
@@ -376,6 +378,6 @@ test('it follows the selected reply as a live update grows below it without scro
   next.textContent = 'A new answer is arriving.';
 
   await waitFor(() => {
-    expect(dialog.style.getPropertyValue('--reply-cutout')).toContain('144px');
+    expect(dialog.style.getPropertyValue('--dialog-cutout')).toContain('144px');
   });
 });

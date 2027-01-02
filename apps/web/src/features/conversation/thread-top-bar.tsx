@@ -1,4 +1,4 @@
-import { subscribeToDismissal } from '@heynixie/design-system';
+import { Dot, Inline, Note, TextAction, subscribeToDismissal } from '@heynixie/design-system';
 import { css, cx } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { use, useEffect, useId, useRef, useState } from 'react';
@@ -23,7 +23,6 @@ const bar = css({
   paddingInline: '4',
   position: 'relative',
   width: 'full',
-  '& > a': { _touch: { paddingBlock: '2.5' } },
 });
 
 const panel = cx(
@@ -38,7 +37,6 @@ const panel = cx(
     top: 'calc(100% + 4px)',
     '&[data-people]': { insetInlineEnd: 'auto' },
     '&[data-options]': { insetInlineStart: 'auto' },
-    '& > * + *': { borderTopWidth: '1px', borderColor: 'border.hairline', paddingTop: '2.5' },
   }),
 );
 
@@ -57,7 +55,6 @@ const summary = css({
     borderColor: 'currentColor',
     transform: 'translateY(-2px) rotate(45deg)',
   },
-  backgroundColor: 'surface',
   borderRadius: 'full',
   color: 'text',
   cursor: 'pointer',
@@ -73,11 +70,16 @@ const summary = css({
   whiteSpace: 'nowrap',
 });
 
+interface ThreadPerson {
+  readonly name: string;
+  readonly isWorking: boolean;
+}
+
 export interface ThreadTopBarProps {
   // the way back and the thread's subject
   readonly participants?: ReactNode;
   readonly thread: ThreadRead['thread'] | undefined;
-  readonly people: readonly string[];
+  readonly people: readonly ThreadPerson[];
 
   // What other modules add: a control in the bar, or a row of their own under it.
   readonly panels?: ReactNode;
@@ -96,7 +98,7 @@ export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
   const [hasShownPeople, setShownPeople] = useState(false);
   const [isOpen, setOpen] = useState(false);
   const panelID = useId();
-  const names = props.people.join(', ');
+  const names = props.people.map((person) => person.name).join(', ');
 
   const closeOptions = (): void => {
     const menu = options.current;
@@ -171,34 +173,16 @@ export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
                 width: 'fit-content',
                 listStyle: 'none',
                 '&::-webkit-details-marker': { display: 'none' },
-                color: 'textMuted',
-                fontSize: 'sm',
+                color: 'text.muted',
+                textStyle: 'note',
                 cursor: 'pointer',
                 _hover: { color: 'link' },
                 minHeight: '6',
               })}
             >
-              <span
-                aria-hidden="true"
-                className={css({ display: 'flex', alignItems: 'center', paddingLeft: '1' })}
-              >
-                {props.people.slice(0, 3).map((name, index) => (
-                  <span
-                    key={`${index}-${name}`}
-                    className={css({
-                      backgroundColor: 'bright.sky',
-                      width: '12px',
-                      height: '12px',
-                      borderWidth: '1px',
-                      borderColor: 'border.block',
-                      borderRadius: 'full',
-                      marginLeft: '-1',
-                      _even: { backgroundColor: 'bright.yellow' },
-                      '&:nth-child(3)': { backgroundColor: 'bright.pink' },
-                    })}
-                  />
-                ))}
-              </span>
+              {props.people.slice(0, 3).map((person, index) => (
+                <Dot key={`${index}-${person.name}`} tone={person.isWorking ? 'sky' : 'plain'} />
+              ))}
               <span className={css({ truncate: true })}>
                 {names === '' ? 'Participants' : `With ${names}`}
               </span>
@@ -249,20 +233,8 @@ export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
             </p>
           ) : null}
           {props.participants === undefined ? null : (
-            <div>
-              <button
-                type="button"
-                className={css({
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '3',
-                  textAlign: 'start',
-                  width: 'full',
-                  cursor: 'pointer',
-                  minHeight: '44px',
-                  textStyle: 'menuPlace',
-                  _hover: { color: 'link' },
-                })}
+            <Inline gap="loose">
+              <TextAction
                 onClick={() => {
                   options.current?.removeAttribute('open');
                   const roster = people.current;
@@ -274,33 +246,12 @@ export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
                     roster.querySelector('summary')?.focus();
                   }
                 }}
+                size="medium"
               >
                 Participants
-                <span
-                  className={css({
-                    truncate: true,
-                    minWidth: '0',
-                    fontSize: 'sm',
-                    color: 'textMuted',
-                  })}
-                >
-                  {names}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={css({
-                    marginInlineStart: 'auto',
-                    marginInlineEnd: '1',
-                    width: '8px',
-                    height: '8px',
-                    borderBlockStartWidth: '2px',
-                    borderInlineEndWidth: '2px',
-                    transform: 'rotate(45deg)',
-                    flexShrink: '0',
-                  })}
-                />
-              </button>
-            </div>
+              </TextAction>
+              <Note>{names}</Note>
+            </Inline>
           )}
           {props.children(isOpen, closeOptions)}
         </div>
