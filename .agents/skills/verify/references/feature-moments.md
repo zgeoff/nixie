@@ -34,11 +34,11 @@ note to it, and a model can add a reflection.
 ## How to drive it
 
 In the original Conversation, [save a memory](feature-memory.md#how-to-drive-it). Queue the reply
-below, then [send another message](feature-chat.md#how-to-drive-it). Count log entries for
-`messages`. A delivery can have its own entry.
+below, then [send another message](feature-chat.md#how-to-drive-it). Set `messages` to how many of
+the newest messages to keep, counting the one you send.
 
 ```wringer
-bun verify action script-reply --keep-moment '{"title":"How the garden gets watered","messages":4}' --text 'Kept it.'
+bun verify action script-reply --keep-moment '{"title":"How the garden gets watered","messages":3}' --text 'Kept it.'
 bun verify browser snapshot --until-text 'Kept a moment'
 bun verify browser click --role link --name 'Open'
 bun verify browser snapshot --until-text 'Edit message range'

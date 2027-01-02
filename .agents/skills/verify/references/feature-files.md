@@ -17,7 +17,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - filter: type part of the name or file type in "Find a file". Try "Sort files". Both apply to the
   files you loaded. Open `/files?kind=image` and press "Show all files" to clear the filter.
 - recent: in Yap, press "Show what nixie is doing" and open "Recent files". Open a picture or
-  download another file in one press. With no files, the window leaves the section out.
+  download another file in one press. With no files, check that "Recent files" is missing.
 - older: the page loads 30 files at a time, and the next ones as the user scrolls to the end or
   presses "Show older files".
 - empty: with no files, the page says "No files yet."
