@@ -8,21 +8,24 @@ import { ThreadDraftsContext } from './thread-drafts-context.ts';
 export function useThreadDraft(
   threadID: ThreadID,
   membershipVersion?: number,
-  linkedThreadID = threadID,
+
+  // the other IDs that open the thread, such as a participant's inbox
+  aliases: readonly string[] = [],
 ) {
   const kept = use(ThreadDraftsContext);
 
   invariant(kept !== null, 'The thread draft provider wraps the conversation pages.');
 
   const saved = kept.drafts.get(threadID);
-  const pending = kept.drafts.get(linkedThreadID);
+  const pendingIDs = aliases.filter((id) => id !== threadID && kept.drafts.has(id));
 
-  // You can type or start attaching a file before the history identifies the public thread.
+  // You can type or start attaching a file before the history identifies the public thread, and leave
+  // before it does.
   useLayoutEffect(() => {
-    if (linkedThreadID !== threadID && pending !== undefined) {
-      kept.moveDraft(linkedThreadID, threadID, membershipVersion);
+    for (const id of pendingIDs) {
+      kept.moveDraft(id, threadID, membershipVersion);
     }
-  }, [kept, linkedThreadID, threadID, membershipVersion, pending]);
+  }, [kept, threadID, membershipVersion, pendingIDs]);
 
   return {
     newThreadChoices: kept.newThreadChoices,
