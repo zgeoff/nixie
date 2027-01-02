@@ -7,6 +7,7 @@ import { render } from '../../system/test-utils/render.tsx';
 import { conversationModule } from './conversation-module.tsx';
 import { MessageItem } from './message-item.tsx';
 import { scheduledThreadsModule } from './schedule/scheduled-threads-module.ts';
+import { buildMockThreadRead } from './test-utils/build-mock-thread-read.ts';
 import { threadsModule } from './threads/threads-module.tsx';
 import { toThreadMessage } from './threads/to-thread-message.ts';
 
@@ -65,7 +66,7 @@ test('it keeps an opening message with its author and links to its schedule and 
       atMs: 1_800_000_000_000,
       messageID: 'opening-1',
       author: { kind: 'agent', agentID: 'agent-1' },
-      originThreadID: 'conversation',
+      originThreadID: 'orchard',
       scheduleID: 'sch_reef',
       replyTo: null,
       recipientMembershipIDs: ['membership-1'],
@@ -77,16 +78,23 @@ test('it keeps an opening message with its author and links to its schedule and 
     new Map([['agent-1', 'Finch']]),
   );
 
+  const read = buildMockThreadRead();
+
   const rendered = renderWithRouter(
     <MessageItem
       actors={{ youID: 'actor-you', labels: new Map() }}
       message={message}
       onForgotten={() => {}}
     />,
-    { nixie: buildStubNixie({}).nixie, modules: [threadsModule, scheduledThreadsModule] },
+    {
+      nixie: buildStubNixie({
+        'conversation.read-thread': { ...read, thread: { ...read.thread, threadID: 'orchard' } },
+      }).nixie,
+      modules: [threadsModule, scheduledThreadsModule],
+    },
   );
 
-  const source = await rendered.findByRole('link', { name: 'Conversation' });
+  const source = await rendered.findByRole('link', { name: read.thread.subject });
 
   const schedule = rendered.getByRole('link', { name: 'Schedule' });
 
@@ -95,7 +103,7 @@ test('it keeps an opening message with its author and links to its schedule and 
     schedule: schedule.getAttribute('href'),
     words: rendered.getByRole('listitem').textContent,
   }).toStrictEqual({
-    source: '/',
+    source: '/threads/orchard',
     schedule: '/threads/scheduled?schedule=sch_reef',
     words: expect.stringMatching(/^Finch.*Check the reef survey\./u),
   });

@@ -5,13 +5,13 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useSubjectNames } from '../../system/subjects/use-subject-names.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { buildRulingQuery } from './build-ruling-query.ts';
 import { FileChanges } from './file-changes.tsx';
 import { formatVersion } from './format-version.ts';
 import type { SkillFile, SkillNotice as SkillNoticeData } from './types.ts';
@@ -31,7 +31,15 @@ export function SkillNotice(props: SkillNoticeProps): ReactNode {
   const notice = props.notice;
   const nixie = useNixieClient();
   const what = notice.isNew ? 'the new skill' : 'a new version of the skill';
-  const activity = useQuery(buildRulingQuery(nixie, notice.actionID));
+
+  // The rulings of an action that is done never change, so this key stays out of the live reads, which
+  // read the activity again on every event.
+  const activity = useQuery({
+    queryKey: ['skill-notice-ruling', notice.actionID],
+    queryFn: () => runRead(nixie, 'kernel.activity', { actionID: notice.actionID }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
   const ruling = activity.data?.records[0]?.rulings.at(-1)?.ruling;
   const rules = useSubjectNames(ruling?.reason.credits.map((credit) => credit.item) ?? []);
   const under = rules.length === 0 ? '' : `, under ${rules.join(' and ')}`;

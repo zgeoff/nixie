@@ -40,9 +40,12 @@ test.each([
       },
     });
 
-    const rendered = render(<HeldLine hasTurn={hasTurn} threadID="conversation" />, {
-      nixie: stub.nixie,
-    });
+    const rendered = render(
+      <HeldLine hasTurn={hasTurn} inboxIDs={['conversation']} threadID="conversation" />,
+      {
+        nixie: stub.nixie,
+      },
+    );
 
     const line = await rendered.findByText(words);
 
@@ -66,7 +69,9 @@ test('it says that an ordinary thread is paused', async () => {
     },
   });
 
-  const rendered = render(<HeldLine hasTurn={false} threadID="orchard" />, { nixie: stub.nixie });
+  const rendered = render(<HeldLine hasTurn={false} inboxIDs={[]} threadID="orchard" />, {
+    nixie: stub.nixie,
+  });
 
   const line = await rendered.findByText('This conversation is paused. Open Options to resume it.');
 

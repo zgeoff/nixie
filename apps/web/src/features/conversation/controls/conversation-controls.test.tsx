@@ -50,10 +50,18 @@ function setupTest() {
       inboxIDs: readonly string[] = ['conversation'],
       threadID = 'conversation',
     ) =>
-      render(<ConversationControls hasTurn={hasTurn} inboxIDs={inboxIDs} threadID={threadID} />, {
-        nixie: stub.nixie,
-        modules: [{ name: 'garden', timerTriggers: ['garden.dawn', 'garden.dusk'] }],
-      }),
+      render(
+        <ConversationControls
+          hasTurn={hasTurn}
+          inboxIDs={inboxIDs}
+          memberInboxIDs={inboxIDs}
+          threadID={threadID}
+        />,
+        {
+          nixie: stub.nixie,
+          modules: [{ name: 'garden', timerTriggers: ['garden.dawn', 'garden.dusk'] }],
+        },
+      ),
 
     // each press that changed something, in order
     readPresses: () =>
@@ -416,8 +424,16 @@ test('it pauses, stops, cancels and resumes the thread on the page alone', async
     timers: 1,
     presses: [
       { operation: 'kernel.pause', input: { only: orchard } },
+      {
+        operation: 'kernel.pause',
+        input: { only: { type: 'threads.thread', id: 'orchard-inbox' } },
+      },
       { operation: 'conversation.stop', input: { threadID: 'orchard', sendIDs: [] } },
       { operation: 'kernel.resume', input: { only: orchard } },
+      {
+        operation: 'kernel.resume',
+        input: { only: { type: 'threads.thread', id: 'orchard-inbox' } },
+      },
     ],
   });
 });

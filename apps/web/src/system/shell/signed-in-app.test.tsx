@@ -751,7 +751,7 @@ test('it says how many messages nixie may not have before you sign out, and remo
     'nixie.unsent.message.press-1',
     JSON.stringify({
       clientActionID: 'press-1',
-      operation: 'conversation.post',
+      operation: 'garden.post',
       text: 'Water the ferns.',
       sessionID: 'session-2',
       writtenAtMs: 600_000,
@@ -810,7 +810,7 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
     'nixie.unsent.message.press-1',
     JSON.stringify({
       clientActionID: 'press-1',
-      operation: 'conversation.post',
+      operation: 'garden.post',
       text: 'Water the ferns.',
       sessionID: 'session-2',
       writtenAtMs: 600_000,

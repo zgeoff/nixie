@@ -47,7 +47,7 @@ test('it shows a trigger with its note, whom it wakes, what it waits for, its ne
   const row = await ctx.rendered.findByRole('listitem', { name: 'Water the **tomatoes**.' });
 
   expect(row).toHaveTextContent(
-    /Main conversation.*Wakes every agent in its thread · set by Robin.*Waits for every Friday at 08:00 · next at .*Can fire/u,
+    /Thread conversation.*Wakes every agent in its thread · set by Robin.*Waits for every Friday at 08:00 · next at .*Can fire/u,
   );
 });
 

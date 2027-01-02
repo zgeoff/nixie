@@ -10,8 +10,6 @@ import { nameConversationSubject } from './name-conversation-subject.ts';
 import { buildMockThreadRead } from './test-utils/build-mock-thread-read.ts';
 
 test.each([
-  { type: 'threads.thread', id: 'conversation', expected: 'the conversation' },
-  { type: 'conversation.thread', id: 'conversation', expected: 'the conversation' },
   { type: 'threads.message', id: 'message-1', expected: 'a message' },
   { type: 'conversation.message', id: 'message-1', expected: 'a message' },
 ])('it names a $type as $expected', async (row) => {
@@ -22,7 +20,15 @@ test.each([
   expect(named).toBe(row.expected);
 });
 
-test('it names what an agent of another thread asked after the subject of that thread', async () => {
+test('it gives no name to the inbox of an agent, whatever its ID', async () => {
+  const subject = { type: 'threads.thread', id: 'conversation' };
+
+  const named = await pickSubjectNamer([conversationModule], subject)?.name(subject, mock());
+
+  expect(named ?? null).toBeNull();
+});
+
+test('it names what an agent of a thread asked after the subject of that thread', async () => {
   const read = buildMockThreadRead();
 
   const stub = buildStubNixie({

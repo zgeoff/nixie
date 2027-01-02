@@ -457,18 +457,39 @@ test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
   expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeNull();
 });
 
-test('it says that a question came from the conversation by name', async () => {
+test('it says which thread a question came from by its title', async () => {
   const rendered = render(
     <QuestionCard
       areNamesSettled={false}
       onSettled={() => {}}
       outcome={null}
-      question={buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'conversation' }] })}
+      question={buildMockQuestion({
+        cause: [
+          { type: 'threads.thread', id: 'shed-inbox' },
+          { type: 'conversation.thread', id: 'shed' },
+        ],
+      })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [conversationModule] },
+    {
+      nixie: buildStubNixie({
+        'kernel.actors': [],
+        'conversation.read-thread': {
+          thread: {
+            threadID: 'shed',
+            subject: 'Shed repairs',
+            heartbeatMinutes: null,
+            participants: [],
+            membershipVersion: 1,
+          },
+          messages: [],
+          next: null,
+        },
+      }).nixie,
+      modules: [conversationModule],
+    },
   );
 
-  await expect(rendered.findByText('the conversation')).resolves.toBeInTheDocument();
+  await expect(rendered.findByText('the thread “Shed repairs”')).resolves.toBeInTheDocument();
 });
 
 test('it says in the conversation which places the assistant blocked and took off, below that turn', async () => {
@@ -1449,7 +1470,7 @@ test('it finds a linked held schedule across pages and cancels that schedule', a
     details: details.textContent,
     changes: stub.calls.filter((call) => call.clientActionID !== undefined),
   }).toStrictEqual({
-    source: '/',
+    source: '/threads/conversation',
     details: 'Opens for Finch · Written by Finch · Set by You',
     changes: [
       {

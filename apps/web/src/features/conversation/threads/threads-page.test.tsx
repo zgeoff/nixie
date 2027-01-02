@@ -116,10 +116,22 @@ test('it opens scheduled threads from the thread list', async () => {
   });
 });
 
-test('it shows the conversation once the threads load, so its link never moves under your click', async () => {
+test('it lists the thread from before threads once the threads load, as it lists any other', async () => {
   const stub = buildStubNixie({
     'agents.list': { agents: [], defaultAgentID: null },
-    'conversation.list': { items: [], next: null },
+    'conversation.list': {
+      items: [
+        {
+          threadID: 'conversation',
+          subject: 'Conversation',
+          heartbeatMinutes: null,
+          participants: [],
+          membershipVersion: 1,
+          messageID: null,
+        },
+      ],
+      next: null,
+    },
   });
 
   const gate = stub.hold('conversation.list');
@@ -133,10 +145,10 @@ test('it shows the conversation once the threads load, so its link never moves u
 
   const link = await rendered.findByRole('link', { name: 'Conversation' });
 
-  expect({ early, loading: rendered.queryByText('Loading threads…') }).toStrictEqual({
+  expect({ early, href: link.getAttribute('href') }).toStrictEqual({
     early: null,
-    loading: null,
+    href: '/threads/conversation',
   });
 
-  expect(link).toHaveAttribute('href', '/');
+  expect(rendered.getByRole('button', { name: /^Pin/u })).toBeVisible();
 });

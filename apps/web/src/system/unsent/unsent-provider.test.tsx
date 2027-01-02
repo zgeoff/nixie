@@ -15,14 +15,14 @@ import { useUnsentMessages } from './use-unsent-messages.ts';
 import type { UnsentMessages } from './use-unsent-messages.ts';
 
 function setupTest() {
-  const stub = buildStubNixie({ 'conversation.post': { messageID: 'message-1' } });
+  const stub = buildStubNixie({ 'garden.post': { messageID: 'message-1' } });
   const device = buildStubDevice();
   const streams = buildLiveStreams();
   const page = buildStubPage();
 
   const garden: WebModule<string> = {
     name: 'garden',
-    sends: [buildMessageSend('conversation.post', (message) => ({ text: message.text }))],
+    sends: [buildMessageSend('garden.post', (message) => ({ text: message.text }))],
   };
 
   const shown: { unsent: UnsentMessages | null } = { unsent: null };
@@ -45,7 +45,7 @@ function setupTest() {
     write: () => {
       act(() => {
         shown.unsent?.add({
-          operation: 'conversation.post',
+          operation: 'garden.post',
           about: null,
           text: 'Water the ferns.',
         });
@@ -78,7 +78,7 @@ function setupTest() {
 test('it sends a waiting message at once when the network comes back', async () => {
   const ctx = setupTest();
 
-  ctx.stub.hold('conversation.post').reject(new TypeError('Failed to fetch'));
+  ctx.stub.hold('garden.post').reject(new TypeError('Failed to fetch'));
 
   const rendered = ctx.openPage();
 
@@ -86,7 +86,7 @@ test('it sends a waiting message at once when the network comes back', async () 
 
   await rendered.findByText('waiting 1');
 
-  ctx.stub.release('conversation.post');
+  ctx.stub.release('garden.post');
 
   act(() => {
     globalThis.dispatchEvent(new Event('online'));
@@ -100,7 +100,7 @@ test('it sends a waiting message at once when the network comes back', async () 
 test('it sends a waiting message at once when you come back to the tab', async () => {
   const ctx = setupTest();
 
-  ctx.stub.hold('conversation.post').reject(new TypeError('Failed to fetch'));
+  ctx.stub.hold('garden.post').reject(new TypeError('Failed to fetch'));
 
   const rendered = ctx.openPage();
 
@@ -108,7 +108,7 @@ test('it sends a waiting message at once when you come back to the tab', async (
 
   await rendered.findByText('waiting 1');
 
-  ctx.stub.release('conversation.post');
+  ctx.stub.release('garden.post');
 
   act(() => {
     ctx.page.hide();
@@ -124,7 +124,7 @@ test('it warns before the page closes only while a message is not stored', () =>
   const ctx = setupTest();
 
   ctx.openPage();
-  ctx.stub.hold('conversation.post');
+  ctx.stub.hold('garden.post');
   ctx.write();
 
   const closesFreely = globalThis.dispatchEvent(new Event('beforeunload', { cancelable: true }));
@@ -141,7 +141,7 @@ test('it warns before the page closes only while a message is not stored', () =>
 test('it asks nixie again about a message whose answer was lost, once something is forgotten', async () => {
   const ctx = setupTest();
 
-  ctx.stub.loseAnswer('conversation.post');
+  ctx.stub.loseAnswer('garden.post');
 
   const rendered = ctx.openPage();
 
