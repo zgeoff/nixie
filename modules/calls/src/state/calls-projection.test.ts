@@ -2,13 +2,13 @@ import { expect, test } from 'bun:test';
 import { createProjectionStore } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { CALL_KINDS } from '../constants.ts';
-import { createCallsTables } from '../schema/create-calls-tables.ts';
+import { CALLS_MIGRATIONS } from '../schema/calls-migrations.ts';
 import type { CallsTables } from '../types.ts';
 import { CALLS_PROJECTION } from './calls-projection.ts';
 
-test('it counts a forgotten outgoing call and keeps its end after a rebuild', async () => {
+test('it keeps the end of a forgotten outgoing call without inventing an account on rebuild', async () => {
   const ctx = await createProjectionStore({
-    owner: buildOwner<CallsTables>('calls', [{ name: 'create-calls', up: createCallsTables }]),
+    owner: buildOwner<CallsTables>('calls', CALLS_MIGRATIONS),
     projection: CALLS_PROJECTION,
     readRows: (db) =>
       db
@@ -20,6 +20,9 @@ test('it counts a forgotten outgoing call and keeps its end after a rebuild', as
           'parent_thread_id',
           'agent_id',
           'agent_inbox_id',
+          'connection_id',
+          'grant_id',
+          'summary_reason',
         ])
         .execute(),
   });
@@ -60,6 +63,9 @@ test('it counts a forgotten outgoing call and keeps its end after a rebuild', as
       parent_thread_id: 'thread-1',
       agent_id: 'fern',
       agent_inbox_id: 'inbox-1',
+      connection_id: null,
+      grant_id: null,
+      summary_reason: null,
     },
   ] as const;
 
