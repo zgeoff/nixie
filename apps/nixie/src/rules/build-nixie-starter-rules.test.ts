@@ -12,6 +12,7 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import type { AssistantTestHostOptions } from '../loop/test-utils/start-assistant-test-host.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
+import { buildNixieStarterRules } from './build-nixie-starter-rules.ts';
 
 interface RulingRow {
   readonly operation: string;
@@ -1234,4 +1235,66 @@ test('it lets the assistant send a challenge to the solver with no question, and
     solver: await testSend('api.capsolver.com'),
     other: await testSend('other.capsolver.com'),
   }).toStrictEqual({ solver: 'allow', other: 'ask' });
+});
+
+// Rules match a stored starter by its exact terms, effect order included.
+test('it ships the everyday rule with the terms that an upgraded installation stored', () => {
+  const shipped = buildNixieStarterRules('solver.test').find(
+    (rule) => rule.name === 'allow-everyday-actions',
+  );
+
+  expect(shipped).toStrictEqual({
+    name: 'allow-everyday-actions',
+    ruling: 'allow',
+    effects: [
+      'models.revoke',
+      'models.revoke.conversation.openai-key',
+      'models.revoke.activity.openai-key',
+      'models.revoke.call-summary.openai-key',
+      'models.revoke.conversation.anthropic-key',
+      'models.revoke.activity.anthropic-key',
+      'models.revoke.call-summary.anthropic-key',
+      'models.revoke.conversation.openrouter',
+      'models.revoke.activity.openrouter',
+      'models.revoke.call-summary.openrouter',
+      'models.revoke.conversation.claude-plan',
+      'models.revoke.activity.claude-plan',
+      'models.revoke.call-summary.claude-plan',
+      'models.revoke.conversation.chatgpt-plan',
+      'models.revoke.activity.chatgpt-plan',
+      'models.revoke.call-summary.chatgpt-plan',
+      'models.revoke.pictures.openai-key',
+      'models.revoke.pictures.venice',
+      'models.revoke.pictures.gemini',
+      'models.revoke.live-speech.xai',
+      'models.revoke.recordings.gemini',
+      'notifications.send',
+      'calls.hang-up',
+      'calls.decline',
+      'models.choose',
+      'models.set-model',
+      'models.keep-copies',
+      'web.disconnect',
+      'google.remove-client',
+      'google.drive-edit-doc',
+      'google.drive-edit-sheet',
+      'mail.disconnect',
+      'texts.disconnect',
+      'mcp.disconnect',
+      'coding.disconnect',
+      'coding.close',
+      'coding.choose',
+      'devices.revoke',
+      'vault.edit',
+      'vault.lock',
+      'wallet.mark-not-charged',
+      'wallet.mark-paid',
+      'rules.end-mandate',
+      'screens.switch',
+      'screens.remove',
+      'conversation.start-fresh',
+      'moments.remove-reflection',
+    ],
+    note: 'An everyday action on your own things never asks.',
+  });
 });

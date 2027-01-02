@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { seedHistory } from '@heynixie/events/test-utils';
 import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
+import { createTestIDs } from '../test-utils/create-test-ids.ts';
+import { openTestKeyRing } from '../test-utils/open-test-key-ring.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 
 async function setupTest() {
@@ -87,6 +90,51 @@ test('it refuses a retired installation binding on the next start', async () => 
   await kernel.host.writePorts((wired) => ports.retireActor(wired, 'archivist'));
 
   await expect(kernel.restart()).rejects.toThrow(/archivist.*retired/u);
+});
+
+test('it lists an imported actor once, as retired, after replaying its stored events', async () => {
+  const ctx = await setupTest();
+  const reader = await ctx.create('Reader');
+
+  const ids = createTestIDs();
+  const writer = { keyRing: openTestKeyRing(), ids: { uuid: () => `import-${ids.uuid()}` } };
+
+  await ctx.kernel.store.withWriteTransaction((tx) =>
+    seedHistory(tx, writer, [
+      {
+        eventID: 'former-created',
+        atMs: 1000,
+        actorID: 'system/kernel',
+        kind: 'kernel.actor-created',
+        subject: { type: 'kernel.actor', id: 'former' },
+        clear: { imported: true },
+        content: { kind: 'present', payload: { label: 'Former' } },
+      },
+      {
+        eventID: 'former-stopped',
+        atMs: 1000,
+        actorID: 'system/kernel',
+        kind: 'kernel.cause-stopped',
+        subject: { type: 'kernel.stop', id: 'stop-1' },
+        clear: { cause: { type: 'kernel.actor', id: 'former' }, stoppedAtMs: 1000 },
+        content: { kind: 'present', payload: {} },
+      },
+    ]),
+  );
+
+  const restarted = await ctx.kernel.restart();
+
+  const listed = await restarted.host
+    .capability(reader, ['kernel.actors'])
+    .act('kernel.actors', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: [
+      { ...reader, state: 'active' },
+      { id: 'former', label: 'Former', state: 'retired' },
+    ],
+  });
 });
 
 test('it can retire a just-created actor in the same write', async () => {
