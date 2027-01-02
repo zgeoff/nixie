@@ -190,7 +190,7 @@ test('it lists a purchase with the rule that allowed it, its page total and wher
 
   const rendered = ctx.render();
 
-  const line = await rendered.findByText(/allowed by the rule allow-spending/u);
+  const line = await rendered.findByText(/Allowed by the rule allow-spending/u);
 
   const payer = await rendered.findByRole('link', {
     name: 'View in Yap · The garden that made it',
@@ -200,7 +200,7 @@ test('it lists a purchase with the rule that allowed it, its page total and wher
   expect(rendered.getByText('Repeats monthly')).toBeVisible();
 
   expect([line.textContent, payer.getAttribute('href')]).toStrictEqual([
-    'allowed by the rule allow-spending',
+    'Allowed by the rule allow-spending',
     '/threads/garden',
   ]);
 });
@@ -280,7 +280,7 @@ test('it forgets what you bought only after confirmation and keeps the shop and 
 
   const button = await rendered.findByRole('button', { name: 'Actions for Replacement kettle' });
 
-  expect(rendered.getByText('you approved it')).toBeVisible();
+  expect(rendered.getByText('You approved it')).toBeVisible();
   expect(rendered.getByRole('link', { name: 'Vault' })).toHaveAttribute('href', '/cards');
 
   await ctx.user.click(button);
@@ -373,7 +373,7 @@ test('it loads the purchases again when you press the button after a failed read
 
   const rendered = ctx.render();
 
-  const [again] = await rendered.findAllByRole('button', { name: 'Load it again' });
+  const [again] = await rendered.findAllByRole('button', { name: 'Try again' });
 
   ctx.setPurchases([]);
   ctx.stub.release('wallet.read');
@@ -446,7 +446,7 @@ test('it keeps recent purchases visible when the older page fails and retries th
     purchases: [{ ...purchase, purchaseID: 'older' }],
   });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Older purchases' }));
   await rendered.findByText('Bird feeder');
 
   expect(rendered.getByText('Seed tray')).toBeVisible();
@@ -497,4 +497,28 @@ test('it lets you expand a long list of shops for the month', async () => {
 
   expect(shops.getAllByRole('listitem')).toHaveLength(6);
   expect(shops.getAllByText('2 purchases')).toHaveLength(6);
+});
+
+test('it keeps the spending on screen while it reads the month that you pick', async () => {
+  const ctx = setupTest();
+
+  ctx.setPurchases([{}]);
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Travel card');
+
+  const gate = ctx.stub.hold('wallet.read');
+
+  fireEvent.change(rendered.getByLabelText('Month'), { target: { value: '2026-11' } });
+
+  await rendered.findByText('Loading the month…');
+
+  expect(rendered.getByText('Travel card')).toBeVisible();
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(rendered.queryByText('Loading the month…')).toBeNull();
+  });
 });

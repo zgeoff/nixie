@@ -1,13 +1,21 @@
-import { SegmentedControl, TextAction } from '@heynixie/design-system';
+import {
+  Empty,
+  Inline,
+  List,
+  Loading,
+  Note,
+  Row,
+  SegmentedControl,
+  TextAction,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { ReadProblem } from './read-problem.tsx';
 
 export interface WalletSpendingProps {
   // such as 2026-11
@@ -23,28 +31,17 @@ export function WalletSpending(props: WalletSpendingProps): ReactNode {
   const [group, setGroup] = useState<'card' | 'shop'>('card');
   const [expanded, setExpanded] = useState(false);
 
-  const read = useQuery(
-    buildOperationQuery(nixie, 'wallet.read', { month: props.month, limit: 1 }),
-  );
+  const read = useQuery({
+    ...buildOperationQuery(nixie, 'wallet.read', { month: props.month, limit: 1 }),
+    placeholderData: keepPreviousData,
+  });
 
   if (read.isError) {
-    return (
-      <ReadProblem
-        error={read.error}
-        onRetry={() => {
-          void read.refetch();
-        }}
-        sentence="The spending did not load."
-      />
-    );
+    return <ReadProblem read={read}>The spending did not load.</ReadProblem>;
   }
 
   if (read.data === undefined || isCatchingUp) {
-    return (
-      <p role="status" className={pageStyles.muted}>
-        Loading the spending…
-      </p>
-    );
+    return <Loading>Loading the spending…</Loading>;
   }
 
   const page = read.data.page;
@@ -83,62 +80,39 @@ export function WalletSpending(props: WalletSpendingProps): ReactNode {
 
   return (
     <>
-      <div className={pageStyles.rowHeader}>
+      <Inline gap="loose">
         <SegmentedControl<'card' | 'shop'>
           label="Compare spending"
+          onChange={(value) => {
+            setGroup(value);
+            setExpanded(false);
+          }}
           options={[
             { label: 'By card', value: 'card' },
             { label: 'By shop', value: 'shop' },
           ]}
           value={group}
-          onChange={(value) => {
-            setGroup(value);
-            setExpanded(false);
-          }}
         />
-        <p className={pageStyles.muted}>USD estimates include unconfirmed purchases.</p>
-      </div>
+        {read.isPlaceholderData ? <Loading>Loading the month…</Loading> : null}
+      </Inline>
+      <Note>USD estimates include unconfirmed purchases.</Note>
       {rows.length === 0 ? (
-        <p>
+        <Empty>
           {group === 'card' ? 'You have no cards in the Vault.' : 'No shop totals for this month.'}
-        </p>
+        </Empty>
       ) : (
-        <ul aria-label={`Spent per ${group}`} className={pageStyles.list}>
+        <List
+          aria-busy={read.isPlaceholderData}
+          aria-label={`Spent per ${group}`}
+          density="compact"
+        >
           {(expanded ? rows : rows.slice(0, previewSize)).map((row) => (
-            <li
+            <Row
+              end={<strong>{row.spent}</strong>}
+              facts={row.detail}
               key={row.id}
-              className={css({
-                paddingBlock: '2',
-                display: 'grid',
-                gap: '1.5',
-                gridTemplateColumns: 'minmax(0,1fr)',
-              })}
+              title={row.label}
             >
-              <div className={pageStyles.rowHeader}>
-                <span className={css({ textStyle: 'menuPlace', flex: '1 1 45%' })}>
-                  {row.label}
-                  {row.detail === null ? null : (
-                    <span
-                      className={css({
-                        color: 'text.muted',
-                        textStyle: 'note',
-                        marginInlineStart: '2',
-                      })}
-                    >
-                      {row.detail}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={css({
-                    textStyle: 'panelTitle',
-                    fontVariantNumeric: 'tabular-nums',
-                    marginInlineStart: 'auto',
-                  })}
-                >
-                  {row.spent}
-                </span>
-              </div>
               <div
                 aria-hidden="true"
                 className={css({
@@ -158,28 +132,28 @@ export function WalletSpending(props: WalletSpendingProps): ReactNode {
                   }}
                 />
               </div>
-            </li>
+            </Row>
           ))}
-        </ul>
+        </List>
       )}
       {rows.length > previewSize ? (
-        <div className={css({ paddingBlock: '2' })}>
+        <div>
           <TextAction
-            size="medium"
             aria-expanded={expanded}
             onClick={() => {
               setExpanded(!expanded);
             }}
+            size="medium"
           >
             {expanded ? 'Show fewer' : `Show all ${String(rows.length)} ${group}s`}
           </TextAction>
         </div>
       ) : null}
       {unpriced === 0 ? null : (
-        <p className={pageStyles.muted}>
+        <Note>
           {unpriced} {unpriced === 1 ? 'purchase has' : 'purchases have'} no figure in dollars,
           because nixie had no exchange rate for the day.
-        </p>
+        </Note>
       )}
     </>
   );
