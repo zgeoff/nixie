@@ -564,6 +564,28 @@ test.each([
   expect(link).not.toBeInTheDocument();
 });
 
+test('it keeps the last notes when a new search fails', async () => {
+  const stub = setupTest();
+  const user = userEvent.setup();
+
+  const page = renderLivePages({
+    stub,
+    module: buildNotebookModule({ linkedRecords: [] }),
+    path: '/notebook',
+  });
+
+  const note = await page.findByRole('link', { name: 'Shed plan' });
+
+  stub.updateResult('notebook.find', { kind: 'unreachable', operation: 'notebook.find' });
+
+  await user.type(page.getByRole('searchbox', { name: 'Words' }), 'beans{Enter}');
+
+  const alert = await page.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The notes did not load.');
+  expect(note).toBeVisible();
+});
+
 test('it keeps the notes on screen while it looks for a tag', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();
