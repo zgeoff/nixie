@@ -1,13 +1,14 @@
 import { Loading, Page, PageHeader, Section } from '@heynixie/design-system';
 import { ORPCError } from '@orpc/client';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { NoAnswerError } from '../../system/act/no-answer-error.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { BackLink } from '../../system/links/back-link.tsx';
+import { useKeptFocus } from '../../system/utils/use-kept-focus.ts';
 import { formatSkillFacts } from './format-skill-facts.ts';
 import { SkillControls } from './skill-controls.tsx';
 import { SkillEditor } from './skill-editor.tsx';
@@ -23,6 +24,10 @@ interface SkillPageProps {
 // One skill: its files, its switch, what you can do with it, and its history.
 export function SkillPage(props: SkillPageProps): ReactNode {
   const [forgotten, setForgotten] = useState<true | null>(null);
+  const page = useRef<HTMLElement>(null);
+
+  // Bring back goes once the skill is in force, and the other controls start anew.
+  useKeptFocus(page);
 
   const opened = useVisitRead({
     operation: 'skills.open',
@@ -39,7 +44,7 @@ export function SkillPage(props: SkillPageProps): ReactNode {
     skill === null || skill.skillID === null ? null : { ...skill, skillID: skill.skillID };
 
   return (
-    <Page>
+    <Page ref={page}>
       <PageHeader
         actions={
           skill === null ? null : (

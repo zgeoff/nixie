@@ -254,6 +254,30 @@ test('it brings back a retired skill', async () => {
   });
 });
 
+test('it moves the focus to a control of the skill once you bring it back', async () => {
+  const ctx = setupTest({ state: 'retired' });
+
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const restore = await rendered.findByRole('button', { name: 'Bring back' });
+
+  await waitFor(() => {
+    expect(restore).toBeEnabled();
+  });
+
+  ctx.stub.updateValue('skills.open', buildMockOpenedSkill({ state: 'in-force' }));
+
+  await ctx.user.click(restore);
+
+  await waitFor(() => {
+    expect(restore).not.toBeInTheDocument();
+  });
+
+  expect(rendered.getByRole('switch', { name: 'Use kites' })).toHaveFocus();
+});
+
 test('it forgets the skill after you confirm that every version will be erased', async () => {
   const ctx = setupTest();
 
