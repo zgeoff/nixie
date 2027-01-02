@@ -21,21 +21,24 @@ export function useSkillNotices(thread: ShownThread): TimelineNotes {
 
   const saved = isShown ? (notices.data ?? []) : [];
 
+  // One action can save two skills, and each action is read once.
+  const actionIDs = [...new Set(saved.map((notice) => notice.actionID))];
+
   const records = useQueries({
-    queries: saved.map((notice) => buildRulingQuery(nixie, notice.actionID)),
+    queries: actionIDs.map((actionID) => buildRulingQuery(nixie, actionID)),
   });
 
   const inboxIDs = new Set(thread.inboxIDs);
 
-  const isHere = (index: number): boolean => {
-    const record = records[index]?.data?.records[0];
+  const isHere = (actionID: string): boolean => {
+    const record = records[actionIDs.indexOf(actionID)]?.data?.records[0];
     const asking = record === undefined ? null : pickAskingThreadID(record);
 
     return asking !== null && inboxIDs.has(asking);
   };
 
   // nixie answers the newest first, and the timeline shows them in the order they were saved.
-  const listed = saved.filter((_notice, index) => isHere(index)).toReversed();
+  const listed = saved.filter((notice) => isHere(notice.actionID)).toReversed();
 
   return {
     notes: listed.map((notice) => ({ key: notice.changeID, atMs: notice.atMs })),
