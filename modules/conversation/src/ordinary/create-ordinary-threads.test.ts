@@ -762,7 +762,7 @@ test('it finds for an inbox an earlier post that only its delivery stands for, u
     places: [
       {
         kind: 'message',
-        messageID: expect.not.stringMatching(earlier),
+        messageID: expect.any(String),
         threadID,
         seq: expect.any(Number),
         atMs: expect.any(Number),
@@ -772,6 +772,7 @@ test('it finds for an inbox an earlier post that only its delivery stands for, u
     texts: [{ text: 'Use the small crate.' }],
   });
 
+  expect(JSON.stringify(shared.places)).not.toContain(earlier);
   expect(forgotten).toStrictEqual({ places: shared.places, texts: [null] });
 });
 
