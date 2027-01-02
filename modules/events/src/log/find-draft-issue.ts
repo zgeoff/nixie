@@ -60,7 +60,7 @@ export function findDraftIssue(draft: AppendDraft): string | undefined {
     return 'set clear to a plain JSON object';
   }
 
-  return findAttachmentIssue(draft);
+  return undefined;
 }
 
 function isText(value: unknown): value is string {
@@ -129,34 +129,4 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function isReference(value: unknown): boolean {
   return isPlainObject(value) && isText(value['role']) && isRef(value['target']);
-}
-
-function findAttachmentIssue(draft: AppendDraft): string | undefined {
-  const attachmentIDs = new Set<string>();
-
-  const attachments: unknown = draft.attachments ?? [];
-
-  if (!Array.isArray(attachments)) {
-    return 'give each attachment a non-empty attachmentID and its bytes as a Uint8Array';
-  }
-
-  for (const attachment of draft.attachments ?? []) {
-    const value: unknown = attachment;
-
-    if (
-      !isPlainObject(value) ||
-      !isText(attachment.attachmentID) ||
-      !(attachment.bytes instanceof Uint8Array)
-    ) {
-      return 'give each attachment a non-empty attachmentID and its bytes as a Uint8Array';
-    }
-
-    if (attachmentIDs.has(attachment.attachmentID)) {
-      return `attachment ${attachment.attachmentID} appears twice`;
-    }
-
-    attachmentIDs.add(attachment.attachmentID);
-  }
-
-  return undefined;
 }

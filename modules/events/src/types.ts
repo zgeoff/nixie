@@ -24,11 +24,6 @@ export interface Reference {
   readonly target: SubjectRef;
 }
 
-export interface AttachmentDraft {
-  readonly attachmentID: string;
-  readonly bytes: Uint8Array;
-}
-
 export interface AppendDraft {
   readonly eventID: string;
   readonly atMs: number;
@@ -47,7 +42,6 @@ export interface AppendDraft {
 
   // Sealed under the event's own key, and destroyed by erasure.
   readonly payload: JsonObject;
-  readonly attachments?: readonly AttachmentDraft[];
 }
 
 export interface AttachmentInfo {
@@ -104,12 +98,6 @@ export interface EventQuery {
 export type PayloadRead =
   | { readonly kind: 'present'; readonly payload: JsonObject }
   | ErasedPayload
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'damaged'; readonly detail: string };
-
-// Erasure deletes an event's attachments, so an erased one reads as missing.
-export type AttachmentRead =
-  | { readonly kind: 'present'; readonly bytes: Uint8Array }
   | { readonly kind: 'missing' }
   | { readonly kind: 'damaged'; readonly detail: string };
 
@@ -354,7 +342,6 @@ export interface EventLog {
     tx: ReadTransaction,
     eventIDs: readonly string[],
   ) => Promise<ReadonlyMap<string, PayloadRead>>;
-  readAttachment: (tx: ReadTransaction, attachmentID: string) => Promise<AttachmentRead>;
 
   // True when the subject has events, every one is erased, and not all were dropped.
   readIsErased: (tx: ReadTransaction, subject: SubjectRef) => Promise<boolean>;

@@ -14,7 +14,6 @@ import { findTransactionMemory, stopTransactionMemory } from './log/find-transac
 import { probeHeld } from './log/probe-held.ts';
 import {
   openPayload,
-  readAttachmentOf,
   readEnvelope,
   readEnvelopes,
   readEnvelopesByID,
@@ -183,7 +182,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
               references: draft.references ?? [],
               clear: draft.clear ?? {},
               payload,
-              attachments: draft.attachments ?? [],
             },
           );
 
@@ -301,12 +299,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
       return new Map(
         eventIDs.map((eventID) => [eventID, openPayloadOrDamage(keyRing, records.get(eventID))]),
       );
-    },
-
-    readAttachment: async (tx, attachmentID) => {
-      await refuseUnboundKeyRing(tx, 'read an attachment');
-
-      return readDamageAsValue(() => readAttachmentOf(tx, keyRing, attachmentID));
     },
 
     readIsErased,
@@ -506,7 +498,6 @@ async function writeErasedEvent(
       target: 'subject' in erasure.target ? 'subject' : 'event',
     },
     payload: {},
-    attachments: [],
   });
 
   await pass.apply(tx, envelope, {});
@@ -514,20 +505,15 @@ async function writeErasedEvent(
   writer.memory.queueApply(tx, { ...envelope, data: {} });
 }
 
-// Whether the envelope, the payload and every attachment of the event open.
+// Whether the envelope and the payload of the event open.
 async function probeIntact(
   tx: ReadTransaction,
   keyRing: KeyRing,
   eventID: string,
 ): Promise<boolean> {
   try {
-    const envelope = await readEnvelope(tx, eventID);
-
+    await readEnvelope(tx, eventID);
     await readPayloadOf(tx, keyRing, eventID);
-
-    for (const attachment of envelope?.attachments ?? []) {
-      await readAttachmentOf(tx, keyRing, attachment.attachmentID);
-    }
 
     return true;
   } catch (error) {
@@ -561,12 +547,4 @@ function toDamage(error: unknown): Damage {
   }
 
   throw error;
-}
-
-async function readDamageAsValue<T>(read: () => Promise<T>): Promise<T | Damage> {
-  try {
-    return await read();
-  } catch (error) {
-    return toDamage(error);
-  }
 }

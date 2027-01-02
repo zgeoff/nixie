@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { AppendDraft, OwnedProjections } from '@heynixie/events';
-import { seedDamagedPayload, seedLostAttachment } from '@heynixie/events/test-utils';
+import {
+  seedAttachments,
+  seedDamagedPayload,
+  seedLostAttachment,
+} from '@heynixie/events/test-utils';
 import type { Policy } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
@@ -21,7 +25,7 @@ interface Written {
 
 async function setupTest(rules: Partial<ExportRules> = {}) {
   const ids = { uuid: () => crypto.randomUUID() };
-  const rootKey = crypto.getRandomValues(new Uint8Array(32));
+  const keyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
 
   const garden: OwnedProjections = {
     owner: 'garden',
@@ -42,7 +46,7 @@ async function setupTest(rules: Partial<ExportRules> = {}) {
   const store = await createTestStore([EVENTS_OWNER]);
 
   const log = openEventLog({
-    keyRing: openLocalKeyRing(rootKey),
+    keyRing,
     ids,
     projections: [garden],
     inMemory: [],
@@ -122,6 +126,8 @@ async function setupTest(rules: Partial<ExportRules> = {}) {
 
   return {
     store,
+    writePhoto: (eventID: string) =>
+      seedAttachments(store, keyRing, eventID, [{ attachmentID: 'photo', sizeBytes: 5 }]),
     ports,
     keepFile,
     written,
@@ -147,9 +153,10 @@ test('it writes each event as one row, with its payload opened and an attachment
       references: [{ role: 'follows', target: { type: 'garden.bed', id: 'south' } }],
       clear: { row: 2 },
       payload: { text: 'Leeks in the north bed.' },
-      attachments: [{ attachmentID: 'photo', bytes: new Uint8Array(5) }],
     },
   ]);
+
+  await ctx.writePhoto('leeks');
 
   const result = await ctx.exportLog();
 
@@ -300,14 +307,14 @@ test('it writes one damaged row for a payload that fails to open and one for a d
   await ctx.plant([
     { eventID: 'whole', payload: { text: 'Leeks.' } },
     { eventID: 'bad-payload', payload: { text: 'Peas.' } },
-    {
-      eventID: 'bad-envelope',
-      attachments: [{ attachmentID: 'photo', bytes: new Uint8Array(5) }],
-    },
+    { eventID: 'bad-envelope' },
     { eventID: 'last', payload: { text: 'Beans.' } },
   ]);
 
   await seedDamagedPayload(ctx.store, 'bad-payload');
+
+  await ctx.writePhoto('bad-envelope');
+
   await seedLostAttachment(ctx.store, 'photo');
 
   const result = await ctx.exportLog();

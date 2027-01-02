@@ -94,7 +94,7 @@ async function setupTest() {
     plant: (
       eventID: string,
       payload: AppendDraft['payload'],
-      more: Pick<AppendDraft, 'attachments'> & { readonly kind?: string } = {},
+      more: { readonly kind?: string } = {},
     ) =>
       store.withWriteTransaction((tx) =>
         log.append(tx, {
@@ -225,36 +225,17 @@ test('it leaves an erased event whose clear fields are lost as it was', async ()
   expect(after).toStrictEqual(before);
 });
 
-test('it opens the attachment of a migrated event', async () => {
-  const ctx = await setupTest();
-
-  const bytes = new Uint8Array([4, 5, 6]);
-
-  await ctx.plant('fig', { time: 7 }, { attachments: [{ attachmentID: 'photo', bytes }] });
-  await ctx.start([ctx.rename]);
-
-  const photo = await ctx.store.withReadTransaction((tx) => ctx.log.readAttachment(tx, 'photo'));
-
-  expect(photo).toStrictEqual({ kind: 'present', bytes });
-});
-
 test('it leaves nothing readable when an event is forgotten after its migration', async () => {
   const ctx = await setupTest();
 
-  const attachments = [{ attachmentID: 'photo', bytes: new Uint8Array([4, 5, 6]) }];
-
-  await ctx.plant('fig', { time: 7 }, { attachments });
+  await ctx.plant('fig', { time: 7 });
   await ctx.start([ctx.rename]);
   await ctx.forget('fig');
 
-  const left = await ctx.store.withReadTransaction(async (tx) => ({
-    payload: await ctx.log.readPayload(tx, 'fig'),
-    photo: await ctx.log.readAttachment(tx, 'photo'),
-  }));
+  const payload = await ctx.store.withReadTransaction((tx) => ctx.log.readPayload(tx, 'fig'));
 
-  expect({ ...left, entries: await ctx.readEntries() }).toStrictEqual({
+  expect({ payload, entries: await ctx.readEntries() }).toStrictEqual({
     payload: { kind: 'erased', erasedAtMs: 9, why: 'forget' },
-    photo: { kind: 'missing' },
     entries: [],
   });
 });

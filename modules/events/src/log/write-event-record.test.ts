@@ -36,16 +36,6 @@ test.each<readonly [string, Partial<EventRecord>]>([
       ],
     },
   ],
-  [
-    'attachments, in the order given',
-    {
-      payload: {},
-      attachments: [
-        { attachmentID: 'b-photo', bytes: new Uint8Array([1, 2, 3]) },
-        { attachmentID: 'a-photo', bytes: new Uint8Array([]) },
-      ],
-    },
-  ],
   ['clear fields that JSON changes', { clear: { depth: -0, bed: { rows: [-0, 'é', null] } } }],
 ])('it returns the envelope the log reads back, with %s', async (_name, fields) => {
   const ctx = await setupTest();

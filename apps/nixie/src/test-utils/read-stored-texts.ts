@@ -17,7 +17,7 @@ export interface StoredText {
 const PAGE = 200;
 
 // Everything that the store of a stopped nixie holds: the bytes of its file, and each event with its
-// payload and attachments opened. sealedKinds are the kinds that hold a secret on purpose, whose
+// payload opened. sealedKinds are the kinds that hold a secret on purpose, whose
 // payloads it leaves closed.
 export async function readStoredTexts(
   installed: InstalledStore,
@@ -54,17 +54,6 @@ export async function readStoredTexts(
             const payload = await log.readPayload(tx, envelope.eventID);
 
             texts.push({ name: envelope.kind, text: JSON.stringify(payload) });
-
-            for (const info of envelope.attachments) {
-              const attachment = await log.readAttachment(tx, info.attachmentID);
-
-              invariant(attachment.kind === 'present', 'the log kept the attachment');
-
-              texts.push({
-                name: envelope.kind,
-                text: Buffer.from(attachment.bytes).toString('latin1'),
-              });
-            }
           }
         }
 

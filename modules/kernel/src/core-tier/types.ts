@@ -1,10 +1,4 @@
-import type {
-  AttachmentDraft,
-  JsonObject,
-  Reference,
-  SubjectRef,
-  WhyErased,
-} from '@heynixie/events';
+import type { JsonObject, Reference, SubjectRef, WhyErased } from '@heynixie/events';
 import type { Kysely } from 'kysely';
 
 export type { Migration, Owner, ReadTransaction, Store, WriteTransaction } from '@heynixie/storage';
@@ -41,7 +35,6 @@ export interface NewEvent<Payload extends JsonObject = JsonObject> {
   readonly references?: readonly Reference[];
   readonly clear?: JsonObject;
   readonly payload?: Payload;
-  readonly attachments?: readonly AttachmentDraft[];
 }
 
 export type PayloadOpened =
@@ -49,11 +42,6 @@ export type PayloadOpened =
 
   // A missing erasure reason counts as a forget.
   | { readonly kind: 'erased'; readonly why: WhyErased | null }
-  | { readonly kind: 'damaged'; readonly detail: string };
-
-export type AttachmentOpened =
-  | { readonly kind: 'present'; readonly bytes: Uint8Array }
-  | { readonly kind: 'erased' }
   | { readonly kind: 'damaged'; readonly detail: string };
 
 export type ReadDb<Tables> = Pick<Kysely<Tables>, 'selectFrom' | 'selectNoFrom' | 'fn'>;

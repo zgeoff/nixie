@@ -1,14 +1,7 @@
 import type { ReadTransaction } from '@heynixie/storage';
 import { buildSealContext } from '../crypto/build-seal-context.ts';
 import { unsealBytes } from '../crypto/seal-bytes.ts';
-import type {
-  AttachmentRead,
-  EventEnvelope,
-  JsonObject,
-  KeyRing,
-  PayloadRead,
-  SubjectRef,
-} from '../types.ts';
+import type { EventEnvelope, JsonObject, KeyRing, PayloadRead, SubjectRef } from '../types.ts';
 import { DamagedRecordError } from './damaged-record-error.ts';
 import { EVENTS_OWNER } from './events-owner.ts';
 import { isJsonObject } from './find-draft-issue.ts';
@@ -248,54 +241,13 @@ export function openPayload(keyRing: KeyRing, record: SealedRecord | undefined):
     const plain = unsealBytes(
       dataKey(),
       sealed,
-      buildSealContext(row.event_id, row.kind, { attachmentIDs }),
+      buildSealContext(row.event_id, row.kind, attachmentIDs),
     );
 
     return parseJsonObject(plain);
   });
 
   return { kind: 'present', payload };
-}
-
-export async function readAttachmentOf(
-  tx: ReadTransaction,
-  keyRing: KeyRing,
-  attachmentID: string,
-): Promise<AttachmentRead> {
-  const attachment = await EVENTS_OWNER.toTables(tx)
-    .selectFrom('events_attachments')
-    .select(['event_id', 'position', 'content'])
-    .where('attachment_id', '=', attachmentID)
-    .executeTakeFirst();
-
-  if (attachment === undefined) {
-    return { kind: 'missing' };
-  }
-
-  const records = await readSealedRecords(tx, [attachment.event_id]);
-
-  const record = records.get(attachment.event_id);
-
-  if (record === undefined || record.row.key_id === null) {
-    throw new Error(`attachment ${attachmentID} outlived its event's key`);
-  }
-
-  const row = record.row;
-
-  assertRecordIntact(row, record.attachmentIDs.length);
-
-  const dataKey = makeKeyUnwrap(keyRing, row.event_id, record.row.key_id, record.wrappedKey);
-
-  const context = buildSealContext(row.event_id, row.kind, {
-    attachmentID,
-    position: attachment.position,
-  });
-
-  const bytes = openStoredPart(row.event_id, `attachment ${attachmentID}`, () =>
-    unsealBytes(dataKey(), attachment.content, context),
-  );
-
-  return { kind: 'present', bytes };
 }
 
 // Reads the wrapped data key of a present event, and returns the unwrap to run inside the caller's

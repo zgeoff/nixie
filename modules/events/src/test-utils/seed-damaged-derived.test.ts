@@ -30,10 +30,6 @@ async function setupTest() {
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
       payload: { text: 'x' },
-      attachments: [
-        { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
-        { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
-      ],
     });
   });
 
@@ -46,11 +42,6 @@ async function setupTest() {
 
         return {
           log: await db.selectFrom('events_log').selectAll().execute(),
-          attachments: await db
-            .selectFrom('events_attachments')
-            .selectAll()
-            .orderBy('attachment_id')
-            .execute(),
           keyChecks: await db.selectFrom('events_key_check').selectAll().execute(),
           projections: await db.selectFrom('events_projections').selectAll().execute(),
           derived: await db.selectFrom('events_derived').selectAll().execute(),

@@ -17,9 +17,7 @@ export type { EventLogOptions } from './open-event-log.ts';
 
 export type {
   AppendDraft,
-  AttachmentDraft,
   AttachmentInfo,
-  AttachmentRead,
   DerivedAttachments,
   DerivedDraft,
   DerivedRead,

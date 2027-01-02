@@ -5,15 +5,16 @@ import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { openEventLog } from '../open-event-log.ts';
 import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
 import { NOTES_OWNER, buildNotesProjection } from './build-notes-projection.ts';
+import { seedAttachments } from './seed-attachments.ts';
 import { seedLostAttachment } from './seed-lost-attachment.ts';
 
 async function setupTest() {
-  const rootKey = crypto.getRandomValues(new Uint8Array(32));
+  const keyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
 
   const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER]);
 
   const log = openEventLog({
-    keyRing: openLocalKeyRing(rootKey),
+    keyRing,
     ids: { uuid: () => crypto.randomUUID() },
     projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(1)])],
     inMemory: [],
@@ -30,12 +31,13 @@ async function setupTest() {
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
       payload: { text: 'x' },
-      attachments: [
-        { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
-        { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
-      ],
     });
   });
+
+  await seedAttachments(store, keyRing, 'e-1', [
+    { attachmentID: 'a-1', sizeBytes: 1 },
+    { attachmentID: 'a-2', sizeBytes: 1 },
+  ]);
 
   return {
     store,

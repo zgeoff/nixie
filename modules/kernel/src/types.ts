@@ -7,7 +7,6 @@ import type { SubjectID } from './authoring/field.ts';
 import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type { Description, Effect, InvalidInput } from './authoring/types.ts';
 import type {
-  AttachmentOpened,
   DerivedAttachments,
   EventEnvelope,
   EventID,
@@ -156,7 +155,6 @@ export interface ReadTx<S extends Scope> {
   readonly readPayloads: (
     eventIDs: readonly EventID[],
   ) => Promise<ReadonlyMap<EventID, PayloadOpened>>;
-  readonly readAttachment: (eventID: EventID, attachmentID: string) => Promise<AttachmentOpened>;
 
   // True when the subject has events, all are erased, and at least one was not dropped.
   readonly readIsErased: (subject: SubjectRef) => Promise<boolean>;

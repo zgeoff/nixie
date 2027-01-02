@@ -7,7 +7,6 @@ import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
 import { readOpenActionCounts } from '../act/read-open-action-counts.ts';
 import type { OwnAction } from '../act/types.ts';
 import type {
-  AttachmentOpened,
   DerivedRead,
   EventEnvelope,
   PayloadOpened,
@@ -32,7 +31,6 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     fingerprint: (value) => buildTextDigest(scope.fingerprint, scope.feature, value),
     readPayload: (eventID) => openPayload(tx, scope, eventID),
     readPayloads: (eventIDs) => openPayloads(tx, scope, eventIDs),
-    readAttachment: (eventID, attachmentID) => openAttachment(tx, scope, eventID, attachmentID),
     readIsErased: (subject) => scope.log.readIsErased(tx, subject),
     readHeadSeq: () => scope.log.readHeadSeq(tx),
     readIsWhole: (projections) => scope.log.readIsWhole(tx, scope.feature, projections),
@@ -194,48 +192,6 @@ function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   };
 }
 
-async function openAttachment(
-  tx: ReadTransaction,
-  scope: FeatureTxScope,
-  eventID: string,
-  attachmentID: string,
-): Promise<AttachmentOpened> {
-  const [envelope] = await readOwnEnvelopes(tx, scope, [eventID]);
-
-  invariant(envelope !== undefined, 'a batch holds an envelope for each ID it was given');
-
-  if (envelope.payload.kind === 'erased') {
-    return { kind: 'erased' };
-  }
-
-  if (!envelope.attachments.some((attachment) => attachment.attachmentID === attachmentID)) {
-    throw new Error(`the attachment ${attachmentID} does not belong to the event ${eventID}`);
-  }
-
-  const read = await scope.log.readAttachment(tx, attachmentID);
-
-  if (read.kind === 'present') {
-    return read;
-  }
-
-  return {
-    kind: 'damaged',
-    detail: read.kind === 'missing' ? `the attachment ${attachmentID} is missing` : read.detail,
-  };
-}
-
-// One envelope for each ID given, in that order. Throws, and counts no source as read, unless the
-// feature owns them all.
-async function readOwnEnvelopes(
-  tx: ReadTransaction,
-  scope: FeatureTxScope,
-  eventIDs: readonly string[],
-): Promise<EventEnvelope[]> {
-  const envelopes = await scope.log.readEnvelopes(tx, eventIDs);
-
-  return takeOwned(scope, envelopes, eventIDs);
-}
-
 async function readExpired(
   tx: ReadTransaction,
   scope: FeatureTxScope,
@@ -252,6 +208,18 @@ async function readExpired(
       .filter((event) => event.payload.kind === 'erased' && event.payload.why === 'expiry')
       .map((envelope) => envelope.eventID),
   );
+}
+
+// One envelope for each ID given, in that order. Throws, and counts no source as read, unless the
+// feature owns them all.
+async function readOwnEnvelopes(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventIDs: readonly string[],
+): Promise<EventEnvelope[]> {
+  const envelopes = await scope.log.readEnvelopes(tx, eventIDs);
+
+  return takeOwned(scope, envelopes, eventIDs);
 }
 
 async function readOwnDerived(

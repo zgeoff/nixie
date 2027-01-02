@@ -43,11 +43,6 @@ test.each([
   ],
   ['a subject type with no owner', { subject: { type: 'note', id: 'n-1' } }, /set subject.type/u],
   ['an empty short ID', { shortID: '' }, /set shortID/u],
-  [
-    'an attachment with no ID',
-    { attachments: [{ attachmentID: '', bytes: new Uint8Array() }] },
-    /each attachment/u,
-  ],
 ])('#findDraftIssue names %s', (_name, change, issue) => {
   const draft = {
     eventID: 'e-1',
