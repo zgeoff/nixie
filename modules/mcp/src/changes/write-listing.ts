@@ -47,10 +47,15 @@ export async function writeListing(
       ? null
       : collectToolChanges(news.pickOffer(server), news.pickOffer({ ...server, listing }));
 
-  const changed = (changes?.changed ?? []).map((name) => `${server.name}.${name}`);
+  const changed = changes?.changed ?? [];
 
   const readers =
-    changed.length === 0 ? [] : await news.messages.readThreadsThatMay(tx.wired, changed);
+    changed.length === 0
+      ? []
+      : await news.messages.readThreadsThatMay(
+          tx.wired,
+          changed.map((name) => `${server.name}.${name}`),
+        );
 
   const listed = await tx.append({
     kind: MCP_KINDS.listed,
@@ -74,7 +79,7 @@ export async function writeListing(
     await news.messages.deliver(tx.wired, threadID, 'tools-changed', {
       key: `${listed.eventID}:changed`,
       wake: false,
-      value: { server: server.name, changed: toToolNames(changes?.changed ?? []) },
+      value: { server: server.name, changed: toToolNames(changed) },
     });
   }
 }
