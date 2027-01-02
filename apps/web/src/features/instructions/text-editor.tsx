@@ -1,9 +1,8 @@
+import { Pressable, SlippedCard } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

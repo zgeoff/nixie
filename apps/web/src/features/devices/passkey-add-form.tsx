@@ -1,11 +1,9 @@
+import { ConfirmationDialog, Pressable, TextField } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Fragment, createElement, useLayoutEffect, useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { readPasskeyNotes } from '../../system/passkeys/read-passkey-notes.ts';

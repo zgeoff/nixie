@@ -1,11 +1,9 @@
 import type { OutputOf } from '@heynixie/contract';
+import { Ground, ListHeading, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { Ground } from '../../system/design/ground/ground.tsx';
-import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatSentenceStart } from '../../system/utils/format-sentence-start.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';

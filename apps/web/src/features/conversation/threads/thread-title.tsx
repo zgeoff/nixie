@@ -1,16 +1,13 @@
+import { ConfirmationDialog, EditButton, Pressable, TextField } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode, Ref } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { ConfirmationDialog } from '../../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { EditButton } from '../../../system/design/edit-button/edit-button.tsx';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { TextField } from '../../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { ThreadRead } from './types.ts';

@@ -1,8 +1,8 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use } from 'react';
-import { css } from '../../styled-system/css';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { TakeOverRequestContext } from './take-over-request-context.ts';
 

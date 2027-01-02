@@ -1,6 +1,6 @@
+import { Disclosure } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { pageStyles } from '../shell/page-styles.ts';
 import { cardDisclosure } from './card-disclosure.ts';
 import { RuleSentence } from './rule-sentence.tsx';

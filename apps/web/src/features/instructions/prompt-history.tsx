@@ -1,11 +1,11 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';

@@ -1,12 +1,11 @@
+import { ListRow, focusRingStyles } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { css, cx } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { focusRingStyles } from '../../system/design/focus-ring/focus-ring-styles.ts';
-import { ListRow } from '../../system/design/list-row/list-row.tsx';
 import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatFileName } from '../../system/subjects/format-file-name.ts';

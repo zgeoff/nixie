@@ -1,8 +1,8 @@
 import type { OutputOf } from '@heynixie/contract';
+import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';

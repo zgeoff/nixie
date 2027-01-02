@@ -1,7 +1,7 @@
+import { TextAction } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { TextAction } from '../design/text-action/text-action.tsx';
 import type { ScriptLanguage } from './run-script-formatter.ts';
 import { SourceCode } from './source-code.tsx';
 

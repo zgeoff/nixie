@@ -1,7 +1,7 @@
+import { MoreButton } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode, Ref } from 'react';
 import { createPortal } from 'react-dom';
-import { css } from '../../styled-system/css';
-import { MoreButton } from '../design/more-button/more-button.tsx';
 import { AgentWindow } from './agent-window.tsx';
 
 interface ShellToolsProps {

@@ -1,7 +1,7 @@
+import { Disclosure } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { P, match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
-import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { buildHTMLFrameDocument } from './build-html-frame-document.ts';
 import type { SchemaDraft } from './collect-edits.ts';
 import type { ListTicks } from './collect-list-ticks.ts';

@@ -1,5 +1,5 @@
+import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
 export interface MomentDraftConflictProps {

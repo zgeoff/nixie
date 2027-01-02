@@ -1,12 +1,10 @@
+import { Icon, Pressable, Wordmark } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { Icon } from '../design/icon/icon.tsx';
-import { Pressable } from '../design/pressable/pressable.tsx';
-import { Wordmark } from '../design/wordmark/wordmark.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { LockNotice } from '../lock/lock-notice.tsx';
 import { LockNow } from '../lock/lock-now.tsx';

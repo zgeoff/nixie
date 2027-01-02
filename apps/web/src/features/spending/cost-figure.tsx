@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { formatConversion } from './format-amount.ts';
 import { formatCost } from './format-cost.ts';
 import type { Shown } from './types.ts';

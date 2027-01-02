@@ -1,8 +1,8 @@
+import { Switch } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { Switch } from '../../system/design/switch/switch.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallsRead } from './types.ts';

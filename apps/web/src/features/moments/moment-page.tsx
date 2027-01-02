@@ -1,15 +1,15 @@
+import { Pressable } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { css, cx } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { BackLink } from '../../system/design/back-link/back-link.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
+import { BackLink } from '../../system/links/back-link.tsx';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

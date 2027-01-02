@@ -1,12 +1,12 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { NoAnswerError } from '../act/no-answer-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
-import { Pressable } from '../design/pressable/pressable.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildAnswerInput } from './build-answer-input.ts';

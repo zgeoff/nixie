@@ -1,8 +1,7 @@
+import { Disclosure, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieZone } from '../../system/utils/use-nixie-zone.ts';

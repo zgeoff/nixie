@@ -1,13 +1,15 @@
+import {
+  ActionMenu,
+  ConfirmButtons,
+  ConfirmationDialog,
+  MoreButton,
+  Pressable,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { MoreButton } from '../../system/design/more-button/more-button.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { describePlaceError } from './describe-place-error.ts';
 import { formatLevel, formatPlaceFacts } from './format-place-facts.ts';

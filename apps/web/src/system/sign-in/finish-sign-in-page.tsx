@@ -1,9 +1,9 @@
+import { Pressable } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect } from 'react';
 import invariant from 'tiny-invariant';
-import { Pressable } from '../design/pressable/pressable.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { describeSignInRefusal } from './describe-sign-in-refusal.ts';

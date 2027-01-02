@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { BackLink } from '../../system/design/back-link/back-link.tsx';
+import { BackLink } from '../../system/links/back-link.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { DrawnScreen } from './drawn-screen.tsx';
 import { pickSurface } from './pick-surface.ts';

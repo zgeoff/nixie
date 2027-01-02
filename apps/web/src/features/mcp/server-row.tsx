@@ -1,8 +1,7 @@
+import { ActionMenu, Disclosure } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { DisconnectControl } from './disconnect-control.tsx';

@@ -1,8 +1,8 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { Pressable } from '../design/pressable/pressable.tsx';
 import { pageStyles } from './page-styles.ts';
 
 // Stands in for a page that threw while it drew. The bar and the notices above it keep working.

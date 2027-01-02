@@ -1,6 +1,6 @@
+import { ActionMenu } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { NoteForgetConfirmation } from './note-forget-confirmation.tsx';
 import type { ReadNote } from './types.ts';

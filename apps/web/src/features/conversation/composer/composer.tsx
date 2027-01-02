@@ -1,8 +1,7 @@
+import { MessageBox, subscribeToDismissal } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { css } from '../../../styled-system/css';
-import { MessageBox } from '../../../system/design/message-box/message-box.tsx';
-import { subscribeToDismissal } from '../../../system/shell/subscribe-to-dismissal.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { AttachedFiles } from './attached-files.tsx';
 import { buildSpanState } from './build-span-state.ts';

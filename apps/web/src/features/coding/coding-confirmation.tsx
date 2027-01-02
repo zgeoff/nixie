@@ -1,9 +1,7 @@
 import type { OperationName } from '@heynixie/contract';
+import { ConfirmButtons, ConfirmationDialog, Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { useCodingAction } from './coding-press-button.tsx';
 import type { CodingPressButtonProps } from './coding-press-button.tsx';
 

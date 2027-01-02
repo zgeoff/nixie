@@ -1,8 +1,8 @@
+import { SlippedCard } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { WalletModuleOptions } from './types.ts';

@@ -1,7 +1,7 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode, RefObject } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 
 export interface ConversationScrollerProps {
   readonly children: ReactNode;

@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { ThreadModelPickerProps } from '../../system/modules/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

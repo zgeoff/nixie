@@ -1,9 +1,8 @@
+import { ConfirmationDialog, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MomentDraftConflict } from './moment-draft-conflict.tsx';
 import type { MomentRead } from './types.ts';

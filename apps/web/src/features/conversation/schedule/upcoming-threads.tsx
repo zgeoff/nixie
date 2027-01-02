@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../../styled-system/css';
 import { buildOperationQuery } from '../../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { ShownTime } from '../../../system/shell/shown-time.tsx';

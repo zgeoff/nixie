@@ -1,6 +1,6 @@
+import { Sheen } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ComponentProps } from 'react';
-import { css } from '../../../styled-system/css';
-import { Sheen } from '../../../system/design/sheen/sheen.tsx';
 
 const paths = {
   raw: 'M8 6l-6 6 6 6m8-12 6 6-6 6',

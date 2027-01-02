@@ -1,6 +1,6 @@
+import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useIsSeen } from '../../system/utils/use-is-seen.ts';

@@ -1,14 +1,12 @@
 import type { OutputOf } from '@heynixie/contract';
+import { ActionMenu, MessageBubble, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';

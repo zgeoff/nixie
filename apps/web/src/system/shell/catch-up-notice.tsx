@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { use, useEffect, useState } from 'react';
-import { css } from '../../styled-system/css';
 import { CatchUpContext } from '../live/catch-up-context.ts';
 import { useReachFailure } from '../session/use-reach-failure.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';

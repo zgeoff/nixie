@@ -1,11 +1,9 @@
+import { Ground, ListHeading, SearchField } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { Ground } from '../../system/design/ground/ground.tsx';
-import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';

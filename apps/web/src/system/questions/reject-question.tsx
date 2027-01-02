@@ -1,6 +1,5 @@
+import { ConfirmButtons, TextAction } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { ConfirmButtons } from '../design/confirm-buttons/confirm-buttons.tsx';
-import { TextAction } from '../design/text-action/text-action.tsx';
 import { pageStyles } from '../shell/page-styles.ts';
 
 interface RejectQuestionProps {

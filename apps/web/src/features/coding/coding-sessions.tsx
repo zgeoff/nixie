@@ -1,11 +1,10 @@
+import { ListHeading, SearchForm } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
-import { SearchForm } from '../../system/design/search-field/search-form.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';

@@ -452,6 +452,7 @@
         "@fontsource/dm-sans": "catalog:",
         "@fontsource/gabarito": "catalog:",
         "@heynixie/contract": "workspace:*",
+        "@heynixie/design-system": "workspace:*",
         "@heynixie/screen-page": "workspace:*",
         "@novnc/novnc": "catalog:",
         "@orpc/client": "catalog:",
@@ -471,8 +472,6 @@
       "devDependencies": {
         "@babel/core": "catalog:",
         "@pandacss/dev": "catalog:",
-        "@pandacss/preset-base": "catalog:",
-        "@pandacss/preset-panda": "catalog:",
         "@rolldown/plugin-babel": "catalog:",
         "@testing-library/react": "catalog:",
         "@testing-library/user-event": "catalog:",
@@ -517,6 +516,27 @@
       },
       "devDependencies": {
         "@zgeoff/std": "catalog:",
+      },
+    },
+    "libs/design-system": {
+      "name": "@heynixie/design-system",
+      "version": "0.0.0",
+      "dependencies": {
+        "@pandacss/dev": "catalog:",
+        "@pandacss/preset-base": "catalog:",
+        "@pandacss/preset-panda": "catalog:",
+        "@zgeoff/std": "catalog:",
+        "react": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@testing-library/react": "catalog:",
+        "@testing-library/user-event": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@zgeoff/bun-test-react": "catalog:",
+        "@zgeoff/testing": "catalog:",
+        "react-dom": "catalog:",
       },
     },
     "libs/environment": {
@@ -1744,6 +1764,8 @@
     "@heynixie/contract": ["@heynixie/contract@workspace:libs/contract"],
 
     "@heynixie/conversation": ["@heynixie/conversation@workspace:modules/conversation"],
+
+    "@heynixie/design-system": ["@heynixie/design-system@workspace:libs/design-system"],
 
     "@heynixie/devices": ["@heynixie/devices@workspace:modules/devices"],
 

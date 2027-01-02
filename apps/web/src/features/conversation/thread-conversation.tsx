@@ -1,12 +1,12 @@
+import { Ground } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { readAgain } from '../../system/act/read-again.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { Ground } from '../../system/design/ground/ground.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';

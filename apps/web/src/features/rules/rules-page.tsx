@@ -1,13 +1,10 @@
+import { Pressable, SearchForm, SegmentedControl, TickBox } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchForm } from '../../system/design/search-field/search-form.tsx';
-import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
-import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';

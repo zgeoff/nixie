@@ -1,6 +1,6 @@
+import { ApprovalBar } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { ApprovalBar } from '../design/approval-bar/approval-bar.tsx';
 import { ShownTime } from '../shell/shown-time.tsx';
 import type { Question } from './types.ts';
 

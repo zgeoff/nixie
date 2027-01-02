@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { useFileInfo } from '../files/use-file-info.ts';
 import { useBlobURL } from '../utils/use-blob-url.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';

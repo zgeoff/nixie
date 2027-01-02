@@ -1,5 +1,5 @@
+import { Disclosure } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import type { AccountControlsProps } from '../../system/modules/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

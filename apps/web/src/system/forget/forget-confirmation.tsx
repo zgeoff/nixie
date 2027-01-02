@@ -1,11 +1,10 @@
+import { ConfirmButtons, ConfirmationDialog } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ActionFailureError } from '../act/action-failure-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
-import { ConfirmButtons } from '../design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../design/confirmation-dialog/confirmation-dialog.tsx';
 import { describePressError } from '../errors/describe-press-error.ts';
 import { buildFileInfoKey } from '../files/build-file-info-key.ts';
 import { dropFileBytes } from '../files/drop-file-bytes.ts';

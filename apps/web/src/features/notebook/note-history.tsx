@@ -1,4 +1,5 @@
 import type { InputOf } from '@heynixie/contract';
+import { Pressable, VersionList, VersionRow } from '@heynixie/design-system';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -7,8 +8,6 @@ import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { VersionList, VersionRow } from '../../system/design/version-layout/version-list.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';

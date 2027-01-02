@@ -1,7 +1,7 @@
+import { Pressable } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useBrowserLock } from '../../system/lock/use-browser-lock.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

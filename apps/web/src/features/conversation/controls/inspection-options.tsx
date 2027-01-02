@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { InspectionSwitch } from '../inspector/inspection-switch.tsx';

@@ -1,10 +1,8 @@
+import { PictureBlock, Pressable, SlippedCard } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useId, useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { PictureBlock } from '../design/picture-block/picture-block.tsx';
-import { Pressable } from '../design/pressable/pressable.tsx';
-import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from './page-styles.ts';
 import { useWideWindow } from './use-wide-window.ts';

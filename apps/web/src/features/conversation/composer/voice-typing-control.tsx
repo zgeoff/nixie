@@ -1,8 +1,7 @@
+import { Disclosure, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../../styled-system/css';
-import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { useMicrophoneAccess } from '../../../system/microphone/use-microphone-access.ts';
 
 const control = css({ color: 'textMuted', fontSize: 'sm' });

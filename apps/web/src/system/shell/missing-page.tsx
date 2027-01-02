@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { pageStyles } from './page-styles.ts';
 
 // What an address shows that no page answers: a mistyped one, or one of a feature that this session

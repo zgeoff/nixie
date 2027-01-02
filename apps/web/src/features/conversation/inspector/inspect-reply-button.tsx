@@ -1,8 +1,7 @@
+import { Pressable, ReplySummary } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { use, useEffect, useRef } from 'react';
-import { css } from '../../../styled-system/css';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { ReplySummary } from '../../../system/design/reply-summary/reply-summary.tsx';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { formatToolsLine } from '../turns/format-tools-line.ts';
 import { InspectionContext } from './inspection-context.ts';

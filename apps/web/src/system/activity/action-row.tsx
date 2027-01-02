@@ -1,8 +1,8 @@
+import { Disclosure } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import type { Actors } from '../actors/use-actors.ts';
-import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { formatSubject } from '../subjects/format-subject.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { ActionContents } from './action-contents.tsx';

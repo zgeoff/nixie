@@ -1,11 +1,8 @@
+import { Ground, ListHeading, Pressable, SearchField } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { Ground } from '../../system/design/ground/ground.tsx';
-import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { AccountPicker } from '../../system/modules/account-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';

@@ -1,6 +1,6 @@
+import { TickBox } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { use, useRef } from 'react';
-import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 import { InspectionContext } from './inspection-context.ts';
 
 interface InspectionSwitchProps {

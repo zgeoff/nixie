@@ -1,3 +1,4 @@
+import { ActionMenu, ConfirmButtons, ConfirmationDialog, Pressable } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -5,10 +6,6 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

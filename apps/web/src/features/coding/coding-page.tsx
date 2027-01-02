@@ -1,9 +1,9 @@
+import { css } from '@heynixie/design-system/css';
 import { hashKey, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { BackLink } from '../../system/design/back-link/back-link.tsx';
+import { BackLink } from '../../system/links/back-link.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';

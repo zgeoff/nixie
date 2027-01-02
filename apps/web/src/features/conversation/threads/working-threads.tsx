@@ -1,9 +1,9 @@
 import type { OutputOf } from '@heynixie/contract';
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { css } from '../../../styled-system/css';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';

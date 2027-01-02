@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { formatCallTime } from './format-call-time.ts';
 import { useNow } from './use-now.ts';
 

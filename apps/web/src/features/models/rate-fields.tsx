@@ -1,5 +1,5 @@
+import { TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { fieldStyles } from './field-styles.ts';
 import type { RatesDraft } from './types.ts';

@@ -1,15 +1,14 @@
+import { MessageBubble, Reply } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
-import { MessageActions } from '../../system/design/message-actions/message-actions.tsx';
-import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
-import { Reply } from '../../system/design/reply/reply.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
+import { MessageActions } from '../../system/messages/message-actions.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';

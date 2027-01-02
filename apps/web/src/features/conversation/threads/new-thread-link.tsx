@@ -1,11 +1,13 @@
+import {
+  Icon,
+  Sheen,
+  focusRingStyles,
+  pressShellStyles,
+  pressTravelStyles,
+} from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css, cx } from '../../../styled-system/css';
-import { focusRingStyles } from '../../../system/design/focus-ring/focus-ring-styles.ts';
-import { Icon } from '../../../system/design/icon/icon.tsx';
-import { pressShellStyles } from '../../../system/design/press-travel/press-shell-styles.ts';
-import { pressTravelStyles } from '../../../system/design/press-travel/press-travel-styles.ts';
-import { Sheen } from '../../../system/design/sheen/sheen.tsx';
 
 const buttonStyles = css({
   borderRadius: 'round',

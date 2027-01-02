@@ -1,7 +1,7 @@
+import { Icon } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useId, useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { Icon } from '../../system/design/icon/icon.tsx';
 import { parseNoteTags } from './parse-note-tags.ts';
 
 interface NoteTagFilterProps {

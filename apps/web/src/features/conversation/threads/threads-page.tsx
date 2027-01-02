@@ -1,12 +1,9 @@
+import { Pressable, SearchForm, SearchToolbar, SegmentedControl } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css, cx } from '../../../styled-system/css';
 import { useListSearch } from '../../../system/act/use-list-search.ts';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { SearchForm } from '../../../system/design/search-field/search-form.tsx';
-import { SearchToolbar } from '../../../system/design/search-field/search-toolbar.tsx';
-import { SegmentedControl } from '../../../system/design/segmented-control/segmented-control.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';

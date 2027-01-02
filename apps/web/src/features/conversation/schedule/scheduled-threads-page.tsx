@@ -1,9 +1,8 @@
+import { Pressable, TickBox } from '@heynixie/design-system';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { ScheduleRow } from './schedule-row.tsx';

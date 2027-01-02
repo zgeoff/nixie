@@ -1,4 +1,4 @@
-import { css } from '../../styled-system/css';
+import { css } from '@heynixie/design-system/css';
 
 // What a control in the top bar of a thread opens. It lies over the messages, so they keep their
 // room and their place.

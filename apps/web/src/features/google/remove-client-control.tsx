@@ -1,8 +1,6 @@
+import { ConfirmButtons, ConfirmationDialog, Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import type { GoogleSetup } from './types.ts';
 import { useGoogleChange } from './use-google-change.ts';

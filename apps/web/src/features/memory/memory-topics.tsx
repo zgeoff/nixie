@@ -1,10 +1,10 @@
+import { TopicList } from '@heynixie/design-system';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { TopicList } from '../../system/design/topic-list/topic-list.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

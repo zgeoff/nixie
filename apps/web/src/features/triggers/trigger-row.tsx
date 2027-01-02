@@ -1,18 +1,20 @@
 import type { OutputOf } from '@heynixie/contract';
+import {
+  ActionMenu,
+  ConfirmButtons,
+  ConfirmationDialog,
+  Disclosure,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';

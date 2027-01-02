@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import type { Scene } from '@heynixie/screen-page';
 import type { ReactNode } from 'react';
 import { useRef } from 'react';
-import { css } from '../../styled-system/css';
 import { ScreenSurface } from './screen-surface.tsx';
 import type { ScreenFeed } from './types.ts';
 import { useReportArea } from './use-report-area.ts';

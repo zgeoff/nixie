@@ -1,6 +1,6 @@
+import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import type { GoogleAccount } from './types.ts';
 import { useGoogleChange } from './use-google-change.ts';

@@ -1,8 +1,8 @@
+import { VersionList, VersionRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { VersionList, VersionRow } from '../../system/design/version-layout/version-list.tsx';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { collectHistoryEntries } from './collect-history-entries.ts';
 import type { MemoryItem, MemoryStateChange } from './types.ts';

@@ -1,9 +1,8 @@
+import { Pressable, focusRingStyles } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { P, match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
-import { focusRingStyles } from '../../system/design/focus-ring/focus-ring-styles.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { CallControls } from './call-controls.tsx';
 import { CallDiagnostics } from './call-diagnostics.tsx';
 import { CallStatus } from './call-status.tsx';

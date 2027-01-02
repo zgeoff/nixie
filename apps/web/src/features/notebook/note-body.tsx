@@ -1,6 +1,6 @@
+import { TickBox } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { NoteImage } from './note-image.tsx';
 

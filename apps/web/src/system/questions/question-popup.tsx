@@ -1,8 +1,8 @@
+import { Pressable } from '@heynixie/design-system';
+import { css, cva } from '@heynixie/design-system/css';
 import { Link, useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { css, cva } from '../../styled-system/css';
-import { Pressable } from '../design/pressable/pressable.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';

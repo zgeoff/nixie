@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { use } from 'react';
-import { css } from '../../styled-system/css';
 import { AgentDirectoryContext } from './agent-directory-context.ts';
 import type { AgentSettings } from './types.ts';
 

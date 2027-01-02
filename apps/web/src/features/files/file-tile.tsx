@@ -1,9 +1,8 @@
 import type { OutputOf } from '@heynixie/contract';
+import { ActionMenu, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';

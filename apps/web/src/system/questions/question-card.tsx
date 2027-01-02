@@ -1,14 +1,12 @@
+import { ApprovalCard, Pressable, TextAction } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
-import { ApprovalCard } from '../design/approval-card/approval-card.tsx';
-import { Pressable } from '../design/pressable/pressable.tsx';
-import { TextAction } from '../design/text-action/text-action.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';

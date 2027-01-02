@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { WordDiff } from '../../system/text/word-diff.tsx';
 import { collectFileChanges } from './collect-file-changes.ts';
 import type { SkillFile } from './types.ts';

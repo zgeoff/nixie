@@ -1,10 +1,10 @@
+import { SlippedCard } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
-import { SlippedCard } from '../../../system/design/slipped-card/slipped-card.tsx';
 import { ThreadModelPicker } from '../../../system/modules/thread-model-picker.tsx';
 import type { ThreadAgent, ThreadAgentsRead } from '../../../system/modules/types.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';

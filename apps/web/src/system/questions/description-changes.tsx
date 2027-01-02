@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { css } from '../../styled-system/css';
 import type { DescriptionChange } from './collect-description-changes.ts';
 
 export interface DescriptionChangesProps {

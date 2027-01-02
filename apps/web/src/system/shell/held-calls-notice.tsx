@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { isPutOff } from '../questions/is-put-off.ts';
 import { usePutOffClock } from '../questions/use-put-off-clock.ts';

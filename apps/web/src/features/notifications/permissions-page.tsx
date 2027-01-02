@@ -1,11 +1,9 @@
+import { Icon, Pressable, Wordmark } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
-import { Icon } from '../../system/design/icon/icon.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { Wordmark } from '../../system/design/wordmark/wordmark.tsx';
 import { useMicrophoneAccess } from '../../system/microphone/use-microphone-access.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { BrowserControl } from './browser-control.tsx';

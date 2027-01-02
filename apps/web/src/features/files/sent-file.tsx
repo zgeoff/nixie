@@ -1,8 +1,8 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { useFileInfo } from '../../system/files/use-file-info.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';

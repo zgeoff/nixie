@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import { toSettledResult } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { css } from '../../../styled-system/css';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
 import { buildThreadPath } from '../threads/build-thread-path.ts';

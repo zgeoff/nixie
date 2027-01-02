@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../../styled-system/css';
 
 export interface FilePickersProps {
   readonly onPick: (files: readonly File[]) => void;

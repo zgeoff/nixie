@@ -1,8 +1,8 @@
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { P, match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pickField } from '../utils/pick-field.ts';

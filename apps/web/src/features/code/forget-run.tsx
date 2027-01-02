@@ -1,7 +1,7 @@
+import { Pressable } from '@heynixie/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';

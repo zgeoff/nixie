@@ -1,10 +1,10 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { css } from '../../../styled-system/css';
 import { ActionFailureError } from '../../../system/act/action-failure-error.ts';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 

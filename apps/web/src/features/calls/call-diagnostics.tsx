@@ -1,9 +1,7 @@
+import { ActionMenu, Icon, TextAction } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { Icon } from '../../system/design/icon/icon.tsx';
-import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallLog } from './session/create-call-log.ts';
 

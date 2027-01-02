@@ -1,5 +1,5 @@
+import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { useFullscreen } from './use-fullscreen.ts';
 
 export function FullscreenButton(): ReactNode {

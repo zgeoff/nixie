@@ -6,7 +6,12 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": [".claude/**", ".reviews/**", ".worktrees/**", "apps/web/src/styled-system/**"],
+  "ignorePatterns": [
+    ".claude/**",
+    ".reviews/**",
+    ".worktrees/**",
+    "libs/design-system/src/styled-system/**"
+  ],
   "rules": {
     // a library contract fixes each name; the project-code-style skill gives the reasons
     "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery"] }],
@@ -409,7 +414,7 @@
       "rules": { "nixie/used-setup": "error" }
     },
     {
-      "files": ["apps/web/src/**"],
+      "files": ["apps/web/src/**", "libs/design-system/src/**"],
       "rules": { "nixie/keep-forms": "error" }
     },
     {

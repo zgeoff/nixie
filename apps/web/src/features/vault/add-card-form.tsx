@@ -1,7 +1,6 @@
 import type { InputOf } from '@heynixie/contract';
+import { Pressable, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { entryForm } from './entry-form.ts';

@@ -1,8 +1,9 @@
+import { ConfirmationDialog, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../../styled-system/css';
 import {
   buildOperationKey,
   buildOperationQuery,
@@ -11,8 +12,6 @@ import { PressWait } from '../../../system/act/press-wait.tsx';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { ConfirmationDialog } from '../../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { InboxID } from '../../../system/types.ts';

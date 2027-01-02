@@ -1,7 +1,6 @@
+import { SlippedCard, Wordmark } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
-import { Wordmark } from '../design/wordmark/wordmark.tsx';
 import { pageStyles } from '../shell/page-styles.ts';
 
 interface AccessPanelProps {

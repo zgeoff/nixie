@@ -1,8 +1,7 @@
+import { PictureBlock, TextAction } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ComponentProps, ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { PictureBlock } from '../design/picture-block/picture-block.tsx';
-import { TextAction } from '../design/text-action/text-action.tsx';
 
 interface ChangeNoticeProps extends Pick<ComponentProps<'li'>, 'aria-label' | 'role'> {
   readonly summary: string;

@@ -1,4 +1,4 @@
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { readOxcParser } from '@zgeoff/chex/src/test-layout/read-oxc-parser.ts';
 import { isRecord } from '@zgeoff/std';
 import { readWorkspaceFiles } from './read-workspace-files.ts';
@@ -70,10 +70,14 @@ async function readModule(
     throw new SyntaxError(`${file} does not parse: ${parsed.errors[0]?.message ?? ''}`);
   }
 
-  const resolveFile = (specifier: string): string | null =>
-    specifier.startsWith('.')
-      ? join(dirname(file), specifier)
-      : (workspaceFiles.get(specifier) ?? null);
+  const resolveFile = (specifier: string): string | null => {
+    if (!specifier.startsWith('.')) {
+      return workspaceFiles.get(specifier) ?? null;
+    }
+
+    // the repo's own imports name a file with its extension, and only generated code leaves it out
+    return extname(specifier) === '' ? null : join(dirname(file), specifier);
+  };
 
   const imports = new Map<string, ImportedName>();
 

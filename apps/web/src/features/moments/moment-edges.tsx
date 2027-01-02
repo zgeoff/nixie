@@ -1,13 +1,11 @@
+import { ConfirmationDialog, MessageBubble, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import type { SubjectRef } from '../../system/modules/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

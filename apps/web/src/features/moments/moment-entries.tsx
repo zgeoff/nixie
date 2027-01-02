@@ -1,15 +1,13 @@
+import { Disclosure, MessageBubble, Reply } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { ActivityLink } from '../../system/activity/activity-link.tsx';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { MessageActions } from '../../system/design/message-actions/message-actions.tsx';
-import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
-import { Reply } from '../../system/design/reply/reply.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
+import { MessageActions } from '../../system/messages/message-actions.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';

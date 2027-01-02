@@ -1,5 +1,5 @@
+import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Pressable } from '../design/pressable/pressable.tsx';
 import { pageStyles } from '../shell/page-styles.ts';
 import { AccessPanel } from './access-panel.tsx';
 

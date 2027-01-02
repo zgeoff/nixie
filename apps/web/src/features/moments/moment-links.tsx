@@ -1,3 +1,4 @@
+import { ConfirmationDialog, Pressable, SearchForm } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -6,9 +7,6 @@ import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchForm } from '../../system/design/search-field/search-form.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

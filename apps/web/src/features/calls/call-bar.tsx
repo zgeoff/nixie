@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import { useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { BackLink } from '../../system/design/back-link/back-link.tsx';
+import { BackLink } from '../../system/links/back-link.tsx';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { CallControls } from './call-controls.tsx';
 import { CallStatus } from './call-status.tsx';

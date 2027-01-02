@@ -1,7 +1,7 @@
+import { Ground } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { Ground } from '../../system/design/ground/ground.tsx';
 import { CostFigure } from './cost-figure.tsx';
 import { formatCost } from './format-cost.ts';
 import type { ChargeSearch, Shown } from './types.ts';

@@ -1,7 +1,7 @@
+import { Switch } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { Switch } from '../design/switch/switch.tsx';
 import { describePressError } from '../errors/describe-press-error.ts';
 
 export interface SystemSwitchProps {

@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import type { SettingsPage as Page } from './collect-settings-pages.ts';
 import { pageStyles } from './page-styles.ts';
 

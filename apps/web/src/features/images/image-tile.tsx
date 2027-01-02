@@ -1,8 +1,8 @@
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { nameImage } from './name-image.ts';

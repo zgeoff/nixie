@@ -1,7 +1,6 @@
+import { Disclosure, TickBox } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { Disclosure } from '../design/disclosure/disclosure.tsx';
-import { TickBox } from '../design/tick-box/tick-box.tsx';
 import type { ListTicks } from './collect-list-ticks.ts';
 
 export interface TickedListProps {

@@ -1,7 +1,7 @@
+import { SlippedCard } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../../styled-system/css';
-import { BackLink } from '../../../system/design/back-link/back-link.tsx';
-import { SlippedCard } from '../../../system/design/slipped-card/slipped-card.tsx';
+import { BackLink } from '../../../system/links/back-link.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { ThreadSettings } from '../settings/thread-settings.tsx';
 

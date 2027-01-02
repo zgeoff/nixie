@@ -1,9 +1,9 @@
+import { ActionMenu } from '@heynixie/design-system';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { readAgain } from '../act/read-again.ts';
-import { ActionMenu } from '../design/action-menu/action-menu.tsx';
 import { ForgetConfirmation } from '../forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { dropActionWords } from './drop-action-words.ts';

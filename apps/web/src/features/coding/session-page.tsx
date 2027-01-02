@@ -1,10 +1,10 @@
+import { ActionMenu } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css, cx } from '../../styled-system/css';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
+import { BackLink } from '../../system/links/back-link.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';

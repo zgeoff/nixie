@@ -1,12 +1,10 @@
 import type { InputOf, OutputOf } from '@heynixie/contract';
+import { Disclosure, Pressable, SlippedCard } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';

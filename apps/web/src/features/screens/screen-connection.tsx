@@ -1,4 +1,4 @@
-import { css } from '../../styled-system/css';
+import { css } from '@heynixie/design-system/css';
 import type { ScreenState } from './types.ts';
 
 interface ScreenConnectionProps {

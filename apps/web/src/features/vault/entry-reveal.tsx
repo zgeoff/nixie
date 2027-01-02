@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useReveal } from '../../system/secrets/use-reveal.ts';

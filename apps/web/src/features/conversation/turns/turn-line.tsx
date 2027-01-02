@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../../styled-system/css';
 import { ReplyText } from '../../../system/text/reply-text.tsx';
 import type { InboxID } from '../../../system/types.ts';
 import { RuleLine } from '../rule-line.tsx';

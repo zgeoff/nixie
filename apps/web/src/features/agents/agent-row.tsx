@@ -1,11 +1,9 @@
+import { ActionMenu, Disclosure, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useLayoutEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAccess } from './agent-access.tsx';
 import { AgentAction } from './agent-action.tsx';

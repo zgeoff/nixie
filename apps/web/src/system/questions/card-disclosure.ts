@@ -1,4 +1,4 @@
-import { css } from '../../styled-system/css';
+import { css } from '@heynixie/design-system/css';
 
 // A part of a card that opens on a press, ruled off from the rest.
 export const cardDisclosure = css({

@@ -1,11 +1,11 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
-import { Pressable } from '../design/pressable/pressable.tsx';
 import { describePressError } from '../errors/describe-press-error.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { PauseControl } from './pause-control.tsx';

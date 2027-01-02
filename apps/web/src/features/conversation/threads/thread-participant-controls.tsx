@@ -1,7 +1,7 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../../styled-system/css';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { AddThreadAgent } from './add-thread-agent.tsx';

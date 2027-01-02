@@ -1,9 +1,9 @@
+import { subscribeToDismissal } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { use, useEffect, useId, useRef, useState } from 'react';
-import { css, cx } from '../../styled-system/css';
 import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
 import { PageToolsContext } from '../../system/shell/page-tools-context.ts';
-import { subscribeToDismissal } from '../../system/shell/subscribe-to-dismissal.ts';
 import { ThreadTitle } from './threads/thread-title.tsx';
 import { ThreadsLink } from './threads/threads-link.tsx';
 import type { ThreadRead } from './threads/types.ts';

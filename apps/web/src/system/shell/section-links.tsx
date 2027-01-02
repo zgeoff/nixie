@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import type { Section } from './build-navigation.ts';
 

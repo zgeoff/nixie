@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { use, useEffect, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { useBlobURL } from '../utils/use-blob-url.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';

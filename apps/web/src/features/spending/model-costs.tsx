@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildTotalDollars } from './build-total-dollars.ts';
 import { CostFigure } from './cost-figure.tsx';

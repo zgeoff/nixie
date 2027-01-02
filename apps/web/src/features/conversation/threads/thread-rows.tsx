@@ -1,8 +1,8 @@
+import { Pressable } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { css, cx } from '../../../styled-system/css';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { ThreadID } from '../types.ts';

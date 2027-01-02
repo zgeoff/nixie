@@ -1,10 +1,8 @@
+import { ActionMenu, ConfirmButtons, ConfirmationDialog } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { formatDay } from './format-day.ts';

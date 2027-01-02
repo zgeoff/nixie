@@ -1,4 +1,5 @@
 import type { InputOf } from '@heynixie/contract';
+import { ActionMenu, ConfirmButtons, ConfirmationDialog } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -7,9 +8,6 @@ import type { OpenPress } from '../../system/act/open-presses.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
 import type { ListedWidget } from './types.ts';

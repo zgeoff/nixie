@@ -18,7 +18,7 @@
     "apps/nixie/web/tsconfig.json": ["unlisted"]
   },
   "workspaces": {
-    // Vite loads the PostCSS config, which runs the style codegen, by its path, and the image build
+    // Vite loads the PostCSS config, which writes the styles, by its path, and the image build
     // names the config that builds the page of previews from its entry; the browser loads the
     // service worker by its path
     "apps/web": {

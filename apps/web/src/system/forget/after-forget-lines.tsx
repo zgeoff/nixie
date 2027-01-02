@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from './constants.ts';
 
 const line = css({ color: 'textMuted', fontSize: 'sm', marginTop: '1' });

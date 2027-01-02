@@ -1,9 +1,9 @@
+import { TextAction } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { buildOperationQuery } from '../../../system/act/build-operation-query.ts';
 import { RecordedTool } from '../../../system/activity/action-contents.tsx';
-import { TextAction } from '../../../system/design/text-action/text-action.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';

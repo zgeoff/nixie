@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { formatRuling } from './format-ruling.ts';
 import type { ListedRule } from './types.ts';
 

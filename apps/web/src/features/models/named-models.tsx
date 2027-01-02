@@ -1,7 +1,6 @@
+import { Pressable, SearchField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import type { ThreadAgent } from '../../system/modules/types.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';

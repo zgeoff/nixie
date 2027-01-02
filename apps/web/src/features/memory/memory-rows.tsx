@@ -1,9 +1,9 @@
+import { MemoryRow as MemoryListRow } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useIsMutating } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useContext, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { MemoryRow as MemoryListRow } from '../../system/design/memory-row/memory-row.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';

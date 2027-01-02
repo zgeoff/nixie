@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import type { ForgetCall } from '../modules/types.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../subjects/constants.ts';

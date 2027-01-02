@@ -1,9 +1,8 @@
 import type { NixieClient } from '@heynixie/contract';
+import { Pressable, TextField } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { Pressable } from '../design/pressable/pressable.tsx';
-import { TextField } from '../design/text-field/text-field.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { ThemePicker } from '../shell/theme-picker.tsx';

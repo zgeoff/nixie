@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../../styled-system/css';
 import { useHoldState } from './use-hold-state.ts';
 
 const line = css({

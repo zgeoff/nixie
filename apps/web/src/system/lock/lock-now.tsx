@@ -1,10 +1,9 @@
+import { ConfirmationDialog, Pressable } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useReadAct } from '../act/use-read-act.ts';
-import { ConfirmationDialog } from '../design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../design/pressable/pressable.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';

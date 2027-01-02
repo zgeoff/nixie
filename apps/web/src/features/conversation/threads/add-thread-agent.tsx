@@ -1,15 +1,13 @@
+import { Disclosure, Pressable, TickBox } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../../styled-system/css';
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';

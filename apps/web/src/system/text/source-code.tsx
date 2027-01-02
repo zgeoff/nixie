@@ -1,7 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { parse } from 'sugar-high/core';
 import { lang, languages } from 'sugar-high/lang';
-import { css } from '../../styled-system/css';
 
 interface SourceCodeProps {
   readonly text: string;

@@ -1,11 +1,11 @@
 import type { OutputOf } from '@heynixie/contract';
+import { Pressable } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
-import { Pressable } from '../design/pressable/pressable.tsx';
 import { describePressError } from '../errors/describe-press-error.ts';
 import { pickPause } from './pick-pause.ts';
 

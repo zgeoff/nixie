@@ -1,9 +1,8 @@
+import { Pressable, SearchForm } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../../styled-system/css';
 import { useListSearch } from '../../../system/act/use-list-search.ts';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { SearchForm } from '../../../system/design/search-field/search-form.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';

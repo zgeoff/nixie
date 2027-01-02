@@ -1,9 +1,7 @@
+import { ConfirmationDialog, MoreButton, Pressable } from '@heynixie/design-system';
 import { useIsMutating } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { MoreButton } from '../../system/design/more-button/more-button.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgetEverything } from './forget-everything.tsx';
 import { MemoryExport } from './memory-export.tsx';

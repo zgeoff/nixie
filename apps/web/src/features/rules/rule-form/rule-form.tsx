@@ -1,10 +1,7 @@
+import { Disclosure, Pressable, TextField, TickBox } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { css, cx } from '../../../styled-system/css';
-import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { TextField } from '../../../system/design/text-field/text-field.tsx';
-import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { ActionPicker } from './action-picker.tsx';
 import { isDraftAgent, toggleDraftAgent } from './toggle-draft-agent.ts';

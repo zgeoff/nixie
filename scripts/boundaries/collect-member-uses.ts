@@ -39,6 +39,12 @@ function collectUses(node: unknown, uses: FoundUses): void {
     return;
   }
 
+  if (type === 'JSXOpeningElement') {
+    collectElementUses(node, uses);
+
+    return;
+  }
+
   if (type === 'ObjectPattern') {
     addNames(
       uses.read,
@@ -78,16 +84,7 @@ function collectObjectUses(node: Readonly<Record<string, unknown>>, uses: FoundU
       continue;
     }
 
-    const value = pickNode(property, 'value');
-    const passed = value?.['type'] === 'ChainExpression' ? pickNode(value, 'expression') : value;
-
-    if (passed?.['type'] === 'MemberExpression' && pickMember(passed) === key) {
-      collectUses(passed['object'], uses);
-    } else {
-      uses.set.add(key);
-
-      collectUses(value, uses);
-    }
+    collectValueUses(key, pickNode(property, 'value'), uses);
   }
 }
 
@@ -111,6 +108,22 @@ function pickLiteral(node: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
 
+function collectValueUses(
+  key: string,
+  value: Readonly<Record<string, unknown>> | null,
+  uses: FoundUses,
+): void {
+  const passed = value?.['type'] === 'ChainExpression' ? pickNode(value, 'expression') : value;
+
+  if (passed?.['type'] === 'MemberExpression' && pickMember(passed) === key) {
+    collectUses(passed['object'], uses);
+  } else {
+    uses.set.add(key);
+
+    collectUses(value, uses);
+  }
+}
+
 function pickNode(node: Readonly<Record<string, unknown>>, key: string) {
   const child = node[key];
 
@@ -119,6 +132,28 @@ function pickNode(node: Readonly<Record<string, unknown>>, key: string) {
 
 function pickMember(node: Readonly<Record<string, unknown>>): string | null {
   return pickName(node['property'], node['computed'] === true);
+}
+
+// Each attribute sets a prop of the component. An attribute of a plain element, such as a div, sets
+// no member of ours.
+function collectElementUses(node: Readonly<Record<string, unknown>>, uses: FoundUses): void {
+  const tag = pickNode(node, 'name')?.['name'];
+  const isPlain = typeof tag === 'string' && /^[a-z]/u.test(tag);
+
+  for (const attribute of pickList(node['attributes'])) {
+    const name = isRecord(attribute) ? pickNode(attribute, 'name')?.['name'] : undefined;
+
+    if (!isRecord(attribute) || isPlain || typeof name !== 'string') {
+      collectUses(attribute, uses);
+      continue;
+    }
+
+    const value = pickNode(attribute, 'value');
+    const isExpression = value?.['type'] === 'JSXExpressionContainer';
+    const given = isExpression ? pickNode(value, 'expression') : value;
+
+    collectValueUses(name, given, uses);
+  }
 }
 
 function addNames(names: Set<string>, found: readonly (string | null)[]): void {

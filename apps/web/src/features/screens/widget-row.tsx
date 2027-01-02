@@ -1,7 +1,7 @@
+import { SegmentedControl } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { SourceCode } from '../../system/text/source-code.tsx';
 import { formatPlacements } from './format-placements.ts';

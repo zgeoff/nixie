@@ -1,15 +1,12 @@
 import type { OutputOf } from '@heynixie/contract';
+import { Pressable, SearchForm, SearchToolbar, SegmentedControl } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchForm } from '../../system/design/search-field/search-form.tsx';
-import { SearchToolbar } from '../../system/design/search-field/search-toolbar.tsx';
-import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { dropListedFile } from '../../system/files/omit-forgotten-files.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';

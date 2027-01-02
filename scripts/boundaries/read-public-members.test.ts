@@ -84,6 +84,23 @@ test('it refuses a missing file even when only an imported package needs it', as
   await expect(ctx.readMembers()).rejects.toThrow(/plant\.ts/u);
 });
 
+test('it reads a package that imports a folder of generated code', async () => {
+  const ctx = setupTest();
+
+  await ctx.writePackageManifest('beds', { '.': './src/index.ts' });
+
+  await ctx.write(
+    'modules/beds/src/index.ts',
+    "export { paint } from './generated/paint';\nexport interface Bed { rows: number }",
+  );
+
+  await ctx.write('modules/beds/src/generated/paint/index.js', "export * from './paint';");
+
+  const names = await ctx.readMembers();
+
+  expect(names).toStrictEqual(['@garden/beds Bed', '@garden/beds Bed.rows', '@garden/beds paint']);
+});
+
 test('it leaves kernel exports to the kernel check when there are no other packages', async () => {
   const ctx = setupTest();
 

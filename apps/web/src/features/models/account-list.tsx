@@ -1,7 +1,7 @@
+import { SlippedCard } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { CodeSignIn } from './code-sign-in.tsx';
 import { collectShownConnections } from './collect-shown-connections.ts';

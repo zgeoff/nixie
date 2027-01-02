@@ -1,7 +1,7 @@
 import type { OutputOf } from '@heynixie/contract';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { pageStyles } from '../shell/page-styles.ts';
 import { ShownTime } from '../shell/shown-time.tsx';
 

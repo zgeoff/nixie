@@ -1,10 +1,8 @@
+import { ConfirmationDialog, Pressable, SegmentedControl } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useIsMutating } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { AddCardForm } from './add-card-form.tsx';
 import { AddEntryForm } from './add-entry-form.tsx';
 import type { VaultGroup } from './types.ts';

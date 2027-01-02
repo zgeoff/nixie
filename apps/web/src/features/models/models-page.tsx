@@ -1,7 +1,7 @@
 import { Link, useMatchRoute } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { BackLink } from '../../system/links/back-link.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AccountList } from './account-list.tsx';
 import { ChosenModels } from './chosen-models.tsx';

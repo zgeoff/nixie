@@ -1,3 +1,10 @@
+import {
+  ActionMenu,
+  ConfirmButtons,
+  ConfirmationDialog,
+  Pressable,
+  SelectionBar,
+} from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useContext, useState } from 'react';
@@ -7,11 +14,6 @@ import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
-import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SelectionBar } from '../../system/design/selection-bar/selection-bar.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import {

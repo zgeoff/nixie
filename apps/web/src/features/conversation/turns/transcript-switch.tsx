@@ -1,5 +1,5 @@
+import { TickBox } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 
 export interface TranscriptSwitchProps {
   readonly isOn: boolean;

@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../../styled-system/css';
 import { ActionContents } from '../../../system/activity/action-contents.tsx';
 import { formatToolOutcome } from './format-tool-outcome.ts';
 import type { PlacedTool } from './types.ts';

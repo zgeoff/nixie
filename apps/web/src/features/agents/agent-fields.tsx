@@ -1,8 +1,7 @@
+import { TextField, TickBox } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { use, useId } from 'react';
-import { css } from '../../styled-system/css';
-import { TextField } from '../../system/design/text-field/text-field.tsx';
-import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { ThreadModelPicker } from '../../system/modules/thread-model-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAccessField } from './agent-access-field.tsx';

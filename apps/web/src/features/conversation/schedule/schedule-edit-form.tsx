@@ -1,9 +1,7 @@
+import { Pressable, SegmentedControl, TextField } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { css } from '../../../styled-system/css';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { SegmentedControl } from '../../../system/design/segmented-control/segmented-control.tsx';
-import { TextField } from '../../../system/design/text-field/text-field.tsx';
 import { formatLocalTime } from '../../../system/questions/format-local-time.ts';
 import { parseLocalTime } from '../../../system/questions/parse-local-time.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';

@@ -1,8 +1,7 @@
+import { Pressable, Switch } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
-import { css } from '../../styled-system/css';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { Switch } from '../../system/design/switch/switch.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
 const row = css({

@@ -1,9 +1,8 @@
+import { SearchField, SlippedCard } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { css, cx } from '../../styled-system/css';
-import { SearchField } from '../design/search-field/search-field.tsx';
-import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildNavigation } from './build-navigation.ts';
 import { pageStyles } from './page-styles.ts';

@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../../styled-system/css';
 import { RuleLine } from '../rule-line.tsx';
 import { formatSummary } from './format-summary.ts';
 import type { TurnEntry } from './types.ts';

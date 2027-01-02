@@ -1,15 +1,15 @@
+import { TickBox } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
-import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import type { RuleAddedProps } from '../../system/modules/types.ts';
 import type { SavedRule } from '../../system/questions/find-rule-offer.ts';

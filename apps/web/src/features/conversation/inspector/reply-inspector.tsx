@@ -1,8 +1,8 @@
+import { TextAction } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { css } from '../../../styled-system/css';
-import { TextAction } from '../../../system/design/text-action/text-action.tsx';
 import { ShownTime } from '../../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
 import { toMessageAnchor } from '../to-message-anchor.ts';

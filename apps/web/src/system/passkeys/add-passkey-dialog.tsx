@@ -1,10 +1,7 @@
+import { ConfirmationDialog, Pressable, TextField, TickBox } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { Fragment, createElement, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { ConfirmationDialog } from '../design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../design/pressable/pressable.tsx';
-import { TextField } from '../design/text-field/text-field.tsx';
-import { TickBox } from '../design/tick-box/tick-box.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';

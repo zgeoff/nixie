@@ -1,10 +1,7 @@
+import { ConfirmationDialog, Pressable, SearchField, TickBox } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../../styled-system/css';
-import { ConfirmationDialog } from '../../../system/design/confirmation-dialog/confirmation-dialog.tsx';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { SearchField } from '../../../system/design/search-field/search-field.tsx';
-import { TickBox } from '../../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { formatActionGroup } from './format-action-group.ts';

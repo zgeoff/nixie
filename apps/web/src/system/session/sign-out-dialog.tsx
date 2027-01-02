@@ -1,7 +1,6 @@
+import { ConfirmButtons, ConfirmationDialog } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
-import { ConfirmButtons } from '../design/confirm-buttons/confirm-buttons.tsx';
-import { ConfirmationDialog } from '../design/confirmation-dialog/confirmation-dialog.tsx';
 import { pageStyles } from '../shell/page-styles.ts';
 import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 

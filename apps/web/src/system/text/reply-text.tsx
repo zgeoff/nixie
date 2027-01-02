@@ -1,8 +1,8 @@
+import { css } from '@heynixie/design-system/css';
 import type { ComponentProps, ReactNode } from 'react';
 import { createContext, use, useId } from 'react';
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { css } from '../../styled-system/css';
 import { SourceCode } from './source-code.tsx';
 
 export interface ReplyTextProps {

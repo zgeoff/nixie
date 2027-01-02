@@ -28,8 +28,8 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
   bun install --frozen-lockfile --ignore-scripts \
   && bun apps/nixie/src/test-utils/recover/write-fault-build.ts \
   && bun build preview/run-preview.ts --target bun --outfile preview/dist/run-preview.js \
+  && (cd libs/design-system && bun x panda codegen --silent) \
   && (cd apps/web \
-    && bun x panda codegen --silent \
     && WEB_ENTRY=../nixie/web/main.ts bun x vite build --outDir /opt/web --emptyOutDir --logLevel error) \
   && ORT=$(echo node_modules/.bun/onnxruntime-node@*/node_modules/onnxruntime-node) \
   && COMMON=$(echo node_modules/.bun/onnxruntime-common@*/node_modules/onnxruntime-common) \

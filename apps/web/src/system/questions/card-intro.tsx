@@ -1,7 +1,7 @@
+import { Disclosure } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 import { pickField } from '../utils/pick-field.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';

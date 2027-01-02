@@ -1,7 +1,7 @@
+import { SlippedName } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { SlippedName } from '../design/slipped-name/slipped-name.tsx';
 import type { NavArea } from '../modules/types.ts';
 import type { Section } from './build-navigation.ts';
 

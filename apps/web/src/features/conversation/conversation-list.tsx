@@ -1,8 +1,8 @@
+import { Reply } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { Fragment, use } from 'react';
-import { css, cx } from '../../styled-system/css';
 import type { Actors } from '../../system/actors/use-actors.ts';
-import { Reply } from '../../system/design/reply/reply.tsx';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import type { InboxID } from '../../system/types.ts';
 import type { UnsentEntry } from '../../system/unsent/types.ts';

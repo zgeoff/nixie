@@ -1,4 +1,4 @@
-import { css } from '../../styled-system/css';
+import { css } from '@heynixie/design-system/css';
 
 export const textBox = css({
   backgroundColor: 'bg.card',

@@ -1,3 +1,4 @@
+import { Pressable } from '@heynixie/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
@@ -5,7 +6,6 @@ import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PermissionRow } from './permission-row.tsx';
 import { resolveBrowserState } from './resolve-browser-state.ts';
