@@ -2613,7 +2613,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns whether nixie works: one status for the whole, and each part with the reason it is not ready or a note.
+    // Returns whether nixie works: one status for the whole, each part with the reason it is not ready or a note, and each open platform issue, which is something nixie can't do until it is fixed.
     // effects: health.read
     readonly 'health.read': {
       readonly input: Readonly<Record<string, never>>;
@@ -2631,6 +2631,16 @@ declare module '@heynixie/contract' {
               readonly reason: string;
             }
         )[];
+        readonly issues: readonly {
+          // field: id of health.issue
+          readonly issueID: string;
+          readonly part: string;
+          readonly text: string;
+          readonly page: string;
+
+          // field: time
+          readonly openedAtMs: number;
+        }[];
       };
       readonly refusal: never;
     };
