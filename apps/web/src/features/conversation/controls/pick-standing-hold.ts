@@ -1,5 +1,5 @@
 import type { OutputOf } from '@heynixie/contract';
-import { collectHoldSubjects } from './collect-hold-subjects.ts';
+import type { collectHoldSubjects } from './collect-hold-subjects.ts';
 
 type Hold = OutputOf<'kernel.status'>['holds'][number];
 
@@ -11,9 +11,10 @@ export interface StandingHold {
 // The hold that the thread's own buttons can end, its own before a pause of all of nixie. The
 // hold of a restored store lets nothing through, whatever pause stands beside it, so only the banner
 // above the page ends that one.
-export function pickStandingHold(holds: readonly Hold[], threadID: string): StandingHold | null {
-  const subjects = collectHoldSubjects(threadID);
-
+export function pickStandingHold(
+  holds: readonly Hold[],
+  subjects: ReturnType<typeof collectHoldSubjects>,
+): StandingHold | null {
   const own = holds.find((hold) =>
     subjects.some(
       (subject) => subject.type === hold.subject.type && subject.id === hold.subject.id,

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { collectShownItems } from './collect-shown-items.ts';
 import { formatToolsLine } from './format-tools-line.ts';
@@ -20,6 +19,7 @@ const opened = css({ display: 'flex', flexDirection: 'column', gap: '2', padding
 // Tools that followed each other, in one closed line. The last line of a turn has its totals too, and
 // opens to what each module's part of the model's request held.
 export function ToolsLine(props: ToolsLineProps): ReactNode {
+  const threadID = props.threadID;
   const modules = useWebModules();
   const [isOpen, setOpen] = useState(false);
   const entry = props.entry;
@@ -51,18 +51,20 @@ export function ToolsLine(props: ToolsLineProps): ReactNode {
               ))}
             </ul>
           )}
-          {shown.map((part) => (
-            <section
-              aria-label={part.view.formatCount(part.items.length)}
-              key={part.view.namespace}
-            >
-              <part.view.View
-                items={part.items}
-                threadID={props.threadID ?? CONVERSATION_THREAD_ID}
-                untilMs={entry.totals?.endedAtMs ?? null}
-              />
-            </section>
-          ))}
+          {shown.map((part) =>
+            threadID === undefined ? null : (
+              <section
+                aria-label={part.view.formatCount(part.items.length)}
+                key={part.view.namespace}
+              >
+                <part.view.View
+                  items={part.items}
+                  threadID={threadID}
+                  untilMs={entry.totals?.endedAtMs ?? null}
+                />
+              </section>
+            ),
+          )}
         </div>
       ) : null}
     </details>

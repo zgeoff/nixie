@@ -1,7 +1,7 @@
 import { runRead } from '../../../system/act/run-read.ts';
 import type { ActionRecord } from '../../../system/activity/types.ts';
 import type { NixieClient } from '../../../system/types.ts';
-import { collectHoldSubjects } from './collect-hold-subjects.ts';
+import type { collectHoldSubjects } from './collect-hold-subjects.ts';
 import type { StandingHold } from './pick-standing-hold.ts';
 import type { HoldState } from './types.ts';
 
@@ -10,14 +10,14 @@ import type { HoldState } from './types.ts';
 export async function readHoldState(
   nixie: NixieClient,
   hold: StandingHold,
-  threadID: string,
+  subjects: ReturnType<typeof collectHoldSubjects>,
 ): Promise<HoldState> {
   if (hold.on === 'thread') {
     return 'paused';
   }
 
   const resumed = await Promise.all(
-    collectHoldSubjects(threadID).map(async (subject) => {
+    subjects.map(async (subject) => {
       // The words that nixie describes the press with, which the search of the activity finds it by.
       const words = `Resume ${subject.type} ${subject.id}.`;
 

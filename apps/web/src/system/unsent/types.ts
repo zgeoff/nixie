@@ -26,7 +26,7 @@ export interface UnsentRefusal {
 export interface UnsentMessage {
   readonly clientActionID: string;
 
-  // the operation that posts it, such as conversation.post
+  // the operation that posts it, such as conversation.send
   readonly operation: string;
 
   // whose page you wrote it on, such as a thread. null for the conversation

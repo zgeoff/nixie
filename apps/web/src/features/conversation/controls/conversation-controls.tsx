@@ -29,6 +29,9 @@ export interface ConversationControlsProps {
   // a turn is open, which a pause waits for
   readonly hasTurn: boolean;
 
+  // the inbox of each agent in the thread now, which a pause holds
+  readonly memberInboxIDs: readonly InboxID[];
+
   // the inbox of each agent of the thread, those that left included
   readonly inboxIDs: readonly InboxID[];
 }
@@ -59,8 +62,9 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const holds = useQuery(buildOperationQuery(nixie, 'kernel.status', {})).data?.holds;
-  const state = useHoldState(props.threadID);
-  const holdSubjects = collectHoldSubjects(props.threadID);
+  const state = useHoldState(props.threadID, props.inboxIDs);
+  const pausedSubjects = collectHoldSubjects(props.threadID, props.memberInboxIDs);
+  const resumedSubjects = collectHoldSubjects(props.threadID, props.inboxIDs);
   const isCatchingUp = useConversationCatchingUp();
   const [isConfirming, setConfirming] = useState(false);
   const pause = usePress('kernel.pause', holds);
@@ -68,13 +72,13 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
   const stop = usePress('conversation.stop', holds);
 
   const runPause = async (): Promise<void> => {
-    for (const subject of holdSubjects) {
+    for (const subject of pausedSubjects) {
       await runOperation(pause, { only: subject });
     }
   };
 
   const runResume = async (): Promise<void> => {
-    for (const subject of holdSubjects) {
+    for (const subject of resumedSubjects) {
       await runOperation(resume, { only: subject });
     }
   };

@@ -1,16 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
 import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { mergeMessages } from '../merge-messages.ts';
-import { OutboxContext } from '../outbox-context.ts';
 import { pickPostedMessageID } from '../pick-posted-message-id.ts';
 import { ThreadConversation } from '../thread-conversation.tsx';
 import type { ThreadID } from '../types.ts';
@@ -20,6 +18,7 @@ import { ThreadParticipantControls } from './thread-participant-controls.tsx';
 import { ThreadsLink } from './threads-link.tsx';
 import { toThreadMessage } from './to-thread-message.ts';
 import type { Participant } from './types.ts';
+import { useLastThread } from './use-last-thread.ts';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 import { useThreadHistory } from './use-thread-history.ts';
@@ -43,13 +42,11 @@ export interface ThreadPageProps {
 
 export function ThreadPage(props: ThreadPageProps): ReactNode {
   const threadID = props.threadID;
-  const isOriginal = threadID === CONVERSATION_THREAD_ID;
   const linkedMessageID = props.linkedMessageID;
   const queryClient = useQueryClient();
   const actors = useActors();
   const agents = useThreadAgents();
   const modules = useWebModules();
-  const originalOutbox = use(OutboxContext);
   const isLiveUnavailable = useLiveUnavailable();
   const [wantedPages, setWantedPages] = useState(0);
   const [erased, setErased] = useState<readonly string[]>([]);
@@ -59,12 +56,22 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   }, []);
 
   const read = useThreadHistory(threadID, onErased);
+  const lastThread = useLastThread();
+  const writeLastThread = lastThread.write;
   const history = read.history;
   const thread = history.data?.pages[0]?.thread;
   const participants = thread?.participants ?? noParticipants;
   const [member] = participants;
+  const openedID = thread?.threadID;
+
+  useEffect(() => {
+    if (openedID !== undefined) {
+      writeLastThread(openedID);
+    }
+  }, [openedID, writeLastThread]);
+
   const membershipVersion = thread?.membershipVersion;
-  const inboxID = member?.inboxID ?? (isOriginal ? CONVERSATION_THREAD_ID : null);
+  const inboxID = member?.inboxID ?? null;
   const draft = useThreadDraft(threadID, membershipVersion);
   const draftMembershipVersion = draft.draftMembershipVersion;
   const currentFields = membershipVersion === undefined ? undefined : { membershipVersion };
@@ -108,15 +115,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     erased,
   );
 
-  // The main conversation tells of its turn while its participants load.
-  const inboxIDs = useMemo(() => {
-    if (thread !== undefined) {
-      return participants.map((each) => each.inboxID);
-    }
-
-    return inboxID === null ? [] : [inboxID];
-  }, [inboxID, participants, thread]);
-
+  const inboxIDs = useMemo(() => participants.map((each) => each.inboxID), [participants]);
   const previews = useThreadPreviews(inboxIDs);
   const live = inboxID === null ? undefined : previews.get(inboxID);
 
@@ -181,12 +180,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
         !previousPosts.has(entry.message.clientActionID) &&
         !erased.includes(String(pickField(entry.value, 'messageID')))),
   );
-
-  const oldEntries = isOriginal
-    ? (originalOutbox?.entries.filter((entry) => entry.state !== 'sent') ?? [])
-    : [];
-
-  const oldActionIDs = new Set(oldEntries.map((entry) => entry.message.clientActionID));
 
   const agentLabel = member === undefined ? undefined : names.get(member.agentID);
 
@@ -290,18 +283,14 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       onDraftChange={draft.updateDraft}
       outbox={{
         ...outbox,
-        entries: [...oldEntries, ...entries],
+        entries,
 
         // The turns that nixie stored tell whether it still works on a message sent before this page opened.
         sentMessageID: entries.some((entry) => pickPostedMessageID(entry) === outbox.sentMessageID)
           ? outbox.sentMessageID
           : null,
         send: (clientActionID) => {
-          if (oldActionIDs.has(clientActionID)) {
-            originalOutbox?.send(clientActionID);
-          } else {
-            outbox.send(clientActionID, currentFields);
-          }
+          outbox.send(clientActionID, currentFields);
         },
       }}
       shownWait={live?.retryWait ?? null}

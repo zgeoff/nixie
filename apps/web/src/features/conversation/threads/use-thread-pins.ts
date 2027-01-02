@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { use, useEffect, useState } from 'react';
 import invariant from 'tiny-invariant';
 import { YouContext } from '../../../system/actors/you-context.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import type { ThreadID } from '../types.ts';
 
@@ -22,7 +21,7 @@ export function useThreadPins() {
     storage
       .listKeys(prefix)
       .map((key) => key.slice(prefix.length))
-      .filter((id) => id !== '' && id !== CONVERSATION_THREAD_ID);
+      .filter((id) => id !== '');
 
   const pins = useQuery({
     queryKey: [prefix],

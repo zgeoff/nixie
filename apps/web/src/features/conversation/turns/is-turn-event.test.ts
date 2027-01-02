@@ -10,5 +10,5 @@ test.each([
 ])('it reads the turns again after %s of the thread %s: %p', (eventKind, id, expected) => {
   const event = buildMockWireEvent({ eventKind, subject: { type: 'agent.thread', id } });
 
-  expect(isTurnEvent(event)).toBe(expected);
+  expect(isTurnEvent(event, 'conversation')).toBe(expected);
 });

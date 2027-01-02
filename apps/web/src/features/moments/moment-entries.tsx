@@ -12,7 +12,6 @@ import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
-import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
 import type { MomentEntry, MomentMessage, MomentToolUse } from './types.ts';
@@ -131,9 +130,7 @@ function EntryForget(props: EntryForgetProps): ReactNode {
 
   return (
     <ForgetConfirmation
-      {...(props.threadID === CONVERSATION_THREAD_ID
-        ? {}
-        : { call: { operation: 'kernel.forget' as const, input: { subject } } })}
+      call={{ operation: 'kernel.forget' as const, input: { subject } }}
       label="Forget this message"
       onClosed={() => {
         setOpen(false);

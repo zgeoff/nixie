@@ -100,12 +100,23 @@ export function createTestConversation(options: TestConversationOptions) {
     giveFiles: options.giveFiles ?? (() => Promise.resolve(null)),
   });
 
+  // The posting and reading of one conversation stay beside ordinary threads, so a test can write the
+  // inbox messages that an installation from before threads holds.
+  const feature = {
+    ...chat.feature,
+    operations: { ...chat.legacyFeature.operations, ...chat.feature.operations },
+  };
+
   return {
-    features: [chat.feature] as const,
+    features: [feature] as const,
     services: [timers.create({ readZone }), service, running] as const,
 
-    // Opens the conversation's thread, as each start of nixie does.
-    open: chat.open,
+    // Opens the conversation's inbox, and makes a thread of it where there are threads, as an
+    // upgrade from before threads does.
+    open: async (wired: Parameters<typeof chat.open>[0]) => {
+      await chat.open(wired);
+      await chat.adopt(wired);
+    },
     guardPolicy: chat.guardPolicy,
     outbox: service.outbox,
     ordinary: chat.ordinary,

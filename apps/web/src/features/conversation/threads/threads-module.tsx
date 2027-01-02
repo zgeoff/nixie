@@ -2,13 +2,13 @@ import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { WebModule } from '../../../system/modules/types.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { buildMessageSend } from '../../../system/unsent/build-message-send.ts';
 import { readConversationSearch } from '../read-conversation-search.ts';
 import { buildCreateInput } from './build-create-input.ts';
 import { buildSendInput } from './build-send-input.ts';
 import { buildThreadPath } from './build-thread-path.ts';
 import { describeOrdinaryThread } from './describe-ordinary-thread.ts';
+import { HomePage } from './home-page.tsx';
 import { NewThreadPage } from './new-thread-page.tsx';
 import { ThreadPage } from './thread-page.tsx';
 import { ThreadSettingsPage } from './thread-settings-page.tsx';
@@ -24,6 +24,7 @@ export const threadsModule: WebModule<'conversation' | 'threads'> = {
   settings: { label: 'Thread settings', to: '/thread-settings' },
   needs: ['conversation.list'],
   routes: (root: AnyRoute) => [
+    createRoute({ getParentRoute: () => root, path: '/', component: HomePage }),
     createRoute({ getParentRoute: () => root, path: '/threads', component: ThreadsPage }),
     createRoute({
       getParentRoute: () => root,
@@ -83,7 +84,7 @@ export const threadsModule: WebModule<'conversation' | 'threads'> = {
   linkThread: buildThreadPath,
   describeThread: (source, read) => describeOrdinaryThread(source.threadID, read),
   describeFile: async (file, read) => {
-    if (file.threadID === null || file.threadID === CONVERSATION_THREAD_ID) {
+    if (file.threadID === null) {
       return null;
     }
 
