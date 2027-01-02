@@ -7,7 +7,6 @@ export const CONTEXT_WAIT_MS = 3000;
 export const LOOP_KINDS = {
   opened: 'agent.opened',
   input: 'agent.input',
-  cursor: 'agent.cursor',
   context: 'agent.context',
   headsUp: 'agent.heads-up',
   requestStarted: 'agent.request-started',

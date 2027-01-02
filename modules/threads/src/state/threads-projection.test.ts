@@ -57,8 +57,6 @@ test.each([
       kind: 'desk',
       cause: [],
       startedBy: null,
-      withheld: [],
-      inheritedUses: [],
     });
 
     await ctx.appendToMessage('threads.delivered', 'late-1', {
@@ -125,8 +123,6 @@ test.each([
       kind: 'chores',
       cause: [],
       startedBy: null,
-      withheld: [],
-      inheritedUses: [],
     });
 
     await ctx.appendToMessage('threads.delivered', 'letter-1', {
@@ -178,8 +174,6 @@ test('it drops the news a window holds on a thread that ends, live and rebuilt a
     kind: 'chores',
     cause: [],
     startedBy: null,
-    withheld: [],
-    inheritedUses: [],
   });
 
   await ctx.appendToMessage('threads.delivered', 'letter-1', {
@@ -242,8 +236,6 @@ test.each([
       kind: 'desk',
       cause: [],
       startedBy: null,
-      withheld: [],
-      inheritedUses: [],
     });
 
     await ctx.appendToMessage('threads.delivered', 'note-1', {
@@ -280,8 +272,6 @@ test('it keeps skipped placeholders out of the messages a step read, live and re
     kind: 'desk',
     cause: [],
     startedBy: null,
-    withheld: [],
-    inheritedUses: [],
   });
 
   for (const id of ['heard', 'missed']) {
@@ -327,8 +317,6 @@ test('it keeps the open thread after forgetting and rebuilding', async () => {
     kind: 'desk',
     cause: [],
     startedBy: null,
-    withheld: [],
-    inheritedUses: [],
   });
 
   await ctx.erase({ subject: { type: 'threads.thread', id: 'studio' } });

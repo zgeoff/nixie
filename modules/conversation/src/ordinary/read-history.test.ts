@@ -56,7 +56,7 @@ async function setupTest() {
   return { host, feature, ordinary, owner: host.capability(), threads: built.services[1] };
 }
 
-test('it bounds legacy reads to newer rows when eligible canonical chat fills the page', async () => {
+test('it bounds inbox reads to newer rows when eligible canonical chat fills the page', async () => {
   const ctx = await setupTest();
 
   const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
@@ -105,7 +105,7 @@ test('it bounds legacy reads to newer rows when eligible canonical chat fills th
   });
 });
 
-test('it stops paging legacy rows when a mixed chat page is full', async () => {
+test('it stops paging inbox rows when a mixed chat page is full', async () => {
   const ctx = await setupTest();
 
   const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
@@ -158,35 +158,38 @@ test.each([
       'The newest plan names the orchard.',
     ],
   },
-])('it merges recent canonical and legacy chat within a $limit-line page', async (fixture) => {
-  const ctx = await setupTest();
+])(
+  'it merges recent canonical chat and chat held only in an inbox within a $limit-line page',
+  async (fixture) => {
+    const ctx = await setupTest();
 
-  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+    const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
 
-  await ctx.owner.act('conversation.post', { text: 'The old plan names the kiln.' });
+    await ctx.owner.act('conversation.post', { text: 'The old plan names the kiln.' });
 
-  await ctx.owner.act('conversation.send', {
-    threadID,
-    membershipVersion: 1,
-    message: 'The revised plan names the bench.',
-  });
+    await ctx.owner.act('conversation.send', {
+      threadID,
+      membershipVersion: 1,
+      message: 'The revised plan names the bench.',
+    });
 
-  await ctx.owner.act('conversation.post', { text: 'The newest plan names the orchard.' });
+    await ctx.owner.act('conversation.post', { text: 'The newest plan names the orchard.' });
 
-  await ctx.owner.act('conversation.start-fresh', {
-    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
-  });
+    await ctx.owner.act('conversation.start-fresh', {
+      threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    });
 
-  const chat = await ctx.host.read(ctx.feature, (tx) =>
-    ctx.ordinary.readRecentChat(tx.wired, {
-      threadID: 'conversation',
-      limit: fixture.limit,
-      agentID: 'first-agent',
-    }),
-  );
+    const chat = await ctx.host.read(ctx.feature, (tx) =>
+      ctx.ordinary.readRecentChat(tx.wired, {
+        threadID: 'conversation',
+        limit: fixture.limit,
+        agentID: 'first-agent',
+      }),
+    );
 
-  expect(chat).toStrictEqual(fixture.expected.map((text) => ({ who: 'user', text })));
-});
+    expect(chat).toStrictEqual(fixture.expected.map((text) => ({ who: 'user', text })));
+  },
+);
 
 test('it pages forwards past owner-only rows through mixed native and canonical history', async () => {
   const ctx = await setupTest();

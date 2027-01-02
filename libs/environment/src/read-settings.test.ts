@@ -11,12 +11,7 @@ function setupTest() {
 
   return {
     read: (env: Readonly<Record<string, string | undefined>>) =>
-      readSettings({
-        env,
-        prefix: 'SHED_',
-        schema,
-        elsewhere: { SHED_KEY: 'it belongs to the gate, and nixie must not hold it' },
-      }),
+      readSettings({ env, prefix: 'SHED_', schema }),
   };
 }
 
@@ -33,9 +28,7 @@ test('it reads each setting, fills in a default, and leaves other variables alon
 test('it counts an empty value as left out, for a name it knows and one it does not', () => {
   const ctx = setupTest();
 
-  expect(
-    ctx.read({ SHED_ROOF_COLOUR: '', SHED_DOOR: undefined, SHED_WINDOW: '', SHED_KEY: '' }),
-  ).toStrictEqual({
+  expect(ctx.read({ SHED_ROOF_COLOUR: '', SHED_DOOR: undefined, SHED_WINDOW: '' })).toStrictEqual({
     kind: 'read',
     settings: { SHED_ROOF_COLOUR: 'green' },
     unknownKeys: [],
@@ -48,7 +41,6 @@ test('it lists every unknown name, sorted and without its value, and reads the r
   const read = ctx.read({
     SHED_WINDOW: 'marker-larkspur',
     SHED_ROOF_COLOR: 'marker-larkspur',
-    SHED_KEY: 'marker-larkspur',
     SHED_DOOR: 'oak',
   });
 
@@ -56,7 +48,6 @@ test('it lists every unknown name, sorted and without its value, and reads the r
     kind: 'read',
     settings: { SHED_DOOR: 'oak', SHED_ROOF_COLOUR: 'green' },
     unknownKeys: [
-      { key: 'SHED_KEY', hint: 'it belongs to the gate, and nixie must not hold it' },
       { key: 'SHED_ROOF_COLOR', hint: 'did you mean SHED_ROOF_COLOUR?' },
       { key: 'SHED_WINDOW' },
     ],

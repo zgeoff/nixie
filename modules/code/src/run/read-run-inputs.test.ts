@@ -88,8 +88,8 @@ async function setupTest(options: SetupOptions = {}) {
     fake,
     skills: desk.skills,
     conversation: inThread('conversation', ['code.run', 'desk.read']),
-    task: inThread('tasks/seeds', ['code.run', 'desk.read']),
-    taskWithoutNotes: inThread('tasks/seeds', ['code.run']),
+    other: inThread('seeds', ['code.run', 'desk.read']),
+    otherWithoutNotes: inThread('seeds', ['code.run']),
     write: (
       ...args: Parameters<typeof desk.write> extends [unknown, ...infer Rest] ? Rest : never
     ) => testHost.host.writePorts((wired) => desk.write(wired, ...args)),
@@ -145,7 +145,7 @@ test('it refuses a note file for a caller that does not hold the read of notes, 
   const ctx = await setupTest();
   const noteID = await ctx.write('desk.note', 'frost', {});
 
-  const result = await ctx.taskWithoutNotes.act('code.run', {
+  const result = await ctx.otherWithoutNotes.act('code.run', {
     language: 'bash',
     program: 'cat plan.md',
     files: [{ path: 'plan.md', noteID }],
@@ -207,7 +207,7 @@ test('it refuses a page that the session does not hold, before it creates a sand
   const ctx = await setupTest();
   const pageID = await ctx.write('desk.page', 'first frost: 9 May', { threadID: 'conversation' });
 
-  const result = await ctx.task.act('code.run', {
+  const result = await ctx.other.act('code.run', {
     language: 'bash',
     program: 'cat frost.txt',
     files: [{ path: 'frost.txt', pageID }],
@@ -315,7 +315,7 @@ test('it copies each input to the work folder and each skill to /skills', async 
   });
 });
 
-test('it refuses a skill that the calling task has not pinned, before it creates a sandbox', async () => {
+test('it refuses a skill that the calling thread has not pinned, before it creates a sandbox', async () => {
   const ctx = await setupTest();
 
   ctx.skills.set('garden-charts', {
@@ -323,7 +323,7 @@ test('it refuses a skill that the calling task has not pinned, before it creates
     skill: { files: new Map([['SKILL.md', 'Draw beds.']]) },
   });
 
-  const result = await ctx.task.act('code.run', {
+  const result = await ctx.other.act('code.run', {
     language: 'bash',
     program: 'echo 1',
     skills: ['garden-charts'],

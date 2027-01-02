@@ -15,7 +15,7 @@ function setupTest() {
     operation: 'desk.mail',
     effects: ['desk.mail', 'desk.read'],
     actor: { id: 'assistant', label: 'the assistant' },
-    causeTypes: ['threads.thread', 'tasks.task'],
+    causeTypes: ['threads.thread', 'garden.plan'],
     change: { changesData: true, undoable: false, widensAccess: false },
     destinations: [{ kind: 'host', id: 'shop.example' }],
     contacts: [
@@ -38,7 +38,7 @@ test.each<[string, Partial<KeptAnswer>]>([
     'names the same things in another order',
     {
       effects: ['desk.read', 'desk.mail'],
-      causeTypes: ['tasks.task', 'threads.thread'],
+      causeTypes: ['garden.plan', 'threads.thread'],
       contacts: [
         { kind: 'host', id: 'post.example' },
         { kind: 'host', id: 'shop.example' },

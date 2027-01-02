@@ -7,6 +7,7 @@ import { buildOwner } from '@heynixie/storage';
 import { timers } from '@heynixie/timers';
 import { sql } from 'kysely';
 import { z } from 'zod';
+import { buildBench } from '../test-utils/build-bench.ts';
 import { buildChores } from '../test-utils/build-chores.ts';
 import type { ChoresScope } from '../test-utils/build-chores.ts';
 import { buildPost } from '../test-utils/build-post.ts';
@@ -60,9 +61,12 @@ async function setupTest(
   const post = built.post;
   const scripts = buildScripts(() => Promise.resolve());
 
+  // A runner whose threads have no trigger in their column.
+  const bench = buildBench({});
+
   const host = await startTestHost({
     ports: kernelPorts,
-    features: [chores.feature, post.feature, scripts.feature],
+    features: [chores.feature, post.feature, scripts.feature, bench.feature],
     services: built.services,
     actors: [user, assistant],
     ...options,
@@ -111,6 +115,8 @@ async function setupTest(
     },
     open: (threadID: string, cause: readonly SubjectRef[] = []) =>
       inChores((tx) => chores.work.open(tx.wired, { id: threadID, cause })),
+    openBench: (threadID: string) =>
+      host.write(bench.feature, (tx) => bench.work.open(tx.wired, { id: threadID, cause: [] })),
     begin: (threadID: string) =>
       inChores(async (tx) => {
         const run = tx.newSubject('chores.run');
@@ -120,27 +126,6 @@ async function setupTest(
         return run;
       }),
 
-    // Narrows the thread as the run of an older store did.
-    writeNarrowedRun: (
-      threadID: string,
-      operations: readonly string[],
-      onlyUses: readonly UseLimit[] = [],
-    ) =>
-      host.write(built.services[0].owner, async (tx) => {
-        const run = { type: 'chores.run', id: `${threadID}/run` };
-
-        await tx.append({
-          kind: 'threads.run-began',
-          subject: { type: 'threads.thread', id: threadID },
-          clear: {
-            run,
-            operations: [...operations],
-            onlyUses: onlyUses.map((limit) => ({ type: limit.type, in: [...limit.in] })),
-          },
-        });
-
-        return run;
-      }),
     createChore: () =>
       inChores(async (tx) => {
         const chore = tx.newSubject('chores.chore');
@@ -196,6 +181,16 @@ async function setupTest(
       const read = await readStore((db) => sql`SELECT broken FROM threads_waits`.execute(db));
 
       return read.rows;
+    },
+    listKeys: async () => {
+      const read = await readStore((db) =>
+        sql`SELECT key FROM threads_waits ORDER BY rowid`.execute(db),
+      );
+
+      return z
+        .array(z.object({ key: z.string() }))
+        .parse(read.rows)
+        .map((row) => row.key);
     },
     countEvents: async () => {
       const read = await readStore((db) => sql`SELECT seq FROM events_log`.execute(db));
@@ -478,14 +473,14 @@ test('it wakes for each wait that a script set once the script is stopped', asyn
   ]);
 });
 
-test('it hears the reply to a letter that a narrow run sent, in its own box alone, and steps for it once you resume nixie', async () => {
+test('it hears the reply to a letter that a run held to one box sent, in that box alone, and steps for it once you resume nixie', async () => {
   const ctx = await setupTest();
 
   const onlyRed = [{ type: 'post.box', in: ['red'] }];
 
   await ctx.open('chores/a');
 
-  const run = await ctx.writeNarrowedRun('chores/a', ['post.send'], onlyRed);
+  const run = await ctx.begin('chores/a');
 
   const cause = [{ type: 'threads.thread', id: 'chores/a' }, run];
 
@@ -728,16 +723,16 @@ test('it wakes another open thread that a wait names, while both may hear the tr
 
   await ctx.open('chores/a');
   await ctx.open('chores/b');
-  await ctx.writeNarrowedRun('chores/b', ['threads.wait']);
+  await ctx.openBench('bench/a');
 
   const input = { when: { on: 'post.arrived', match: {} } };
 
-  const allowed = await ctx.actAs('chores/a', 'threads.wait', { ...input, threadID: 'chores/a' });
-  const narrowed = await ctx.actAs('chores/a', 'threads.wait', { ...input, threadID: 'chores/b' });
+  const allowed = await ctx.actAs('chores/a', 'threads.wait', { ...input, threadID: 'chores/b' });
+  const refused = await ctx.actAs('chores/a', 'threads.wait', { ...input, threadID: 'bench/a' });
 
-  expect({ allowed: allowed.kind, narrowed: narrowed.kind }).toStrictEqual({
+  expect({ allowed: allowed.kind, refused: refused.kind }).toStrictEqual({
     allowed: 'done',
-    narrowed: 'invalid',
+    refused: 'invalid',
   });
 });
 
@@ -1082,6 +1077,26 @@ test('it finds the wait that stands for the same limits, whatever their order', 
     triggerID: first.triggerID,
     isNew: false,
   });
+});
+
+test('it keeps the key of a trigger from one release to the next, so setting it again finds it', async () => {
+  const ctx = await setupTest();
+
+  const when = { on: 'post.arrived', match: { sender: 'wren' } };
+
+  await ctx.open('chores/a');
+  await ctx.open('chores/b');
+  await ctx.setWait('chores/a', { when });
+  await ctx.setWait('chores/a', { when }, [{ type: 'post.box', in: ['red', 'blue'] }]);
+  await ctx.setWait('chores/a', { when, threadID: 'chores/b', note: 'Water the beans.' });
+
+  const keys = await ctx.listKeys();
+
+  expect(keys).toStrictEqual([
+    '69c91aaa2f2b2570dc46a21a6407b008424d8616a5b2ef863d1849fc7bcc5c34',
+    'ba75a521132fba24793dfdbbb611dd2b679908538336d9976f847aefdfa4d90d',
+    '0e4787d8c3e1a1e339bcb5c7407237e434373b727b82c7a99fe364375f923de0',
+  ]);
 });
 
 test('it leaves no timer of a wait on a forgotten box, when its source was away as the wait was checked and its thread ended', async () => {

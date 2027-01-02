@@ -1,8 +1,7 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { BYTES_SUBJECT_TYPE, FILE_KINDS } from '../constants.ts';
+import { FILE_KINDS } from '../constants.ts';
 import type { FilesTables } from '../types.ts';
-import { parseOpenedClear } from './parse-opened-clear.ts';
 import { parseSavedClear } from './parse-saved-clear.ts';
 import { parseStagedClear } from './parse-staged-clear.ts';
 
@@ -29,15 +28,7 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
     await db.deleteFrom('files_files').execute();
   },
   apply: writeEvent,
-  forget: async (db, event, isReplaying) => {
-    // Older stores allowed erasing the bytes record. Its clear fields still track the file
-    // from staging through removal, even when the save itself was forgotten.
-    if (isReplaying === true && event.subject.type === BYTES_SUBJECT_TYPE) {
-      await writeEvent(db, event);
-
-      return;
-    }
-
+  forget: async (db, event) => {
     if (event.kind !== FILE_KINDS.saved) {
       return;
     }
@@ -62,8 +53,7 @@ async function writeEvent(db: Db, event: EventEnvelope): Promise<void> {
         .values({
           file_id: fileID,
           state: 'staged',
-          staged_at_ms:
-            event.isClearLost === true ? event.atMs : parseStagedClear(event.clear).atMs,
+          staged_at_ms: parseStagedClear(event.clear).atMs,
           ...UNSAVED,
         })
         .execute();
@@ -89,27 +79,6 @@ async function writeEvent(db: Db, event: EventEnvelope): Promise<void> {
           thread_id: clear.threadIDs[0] ?? null,
         })
         .where('file_id', '=', fileID)
-        .execute();
-    })
-    .with(FILE_KINDS.opened, async () => {
-      const threadID = parseOpenedClear(event.clear).threadID;
-
-      const row = await db
-        .selectFrom('files_files')
-        .select('state')
-        .where('file_id', '=', fileID)
-        .executeTakeFirst();
-
-      // in a rebuild, a forgotten file is dropped before the event that opened it comes
-      if (row?.state !== 'saved') {
-        return;
-      }
-
-      await db
-        .updateTable('files_files')
-        .set({ thread_id: threadID })
-        .where('file_id', '=', fileID)
-        .where('thread_id', 'is', null)
         .execute();
     })
     .with(FILE_KINDS.dropped, async () => {

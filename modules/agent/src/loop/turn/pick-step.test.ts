@@ -526,7 +526,7 @@ test.each([
 
 test.each([
   { cutBy: 'restart', kind: 'end-turn' },
-  { cutBy: 'forget', kind: 'request' },
+  { cutBy: 'user', kind: 'request' },
 ] as const)('it gives $kind after requests that a $cutBy cut in a row', (row) => {
   const ctx = setupTest();
 

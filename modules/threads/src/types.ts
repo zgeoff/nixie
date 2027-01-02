@@ -5,7 +5,6 @@ import type {
   ReadTx,
   Scope,
   SubjectRef,
-  UseLimit,
   WiredRead,
   WiredReadPort,
   WiredTx,
@@ -38,9 +37,6 @@ export interface MessageWords<V = unknown> {
   // The kind of element that holds it, such as trigger, or owner for words that stand for the
   // user's, such as an opening message. Left out, it is message.
   readonly pickShownAs?: (value: V) => string;
-
-  // What the message is about, which the user's view can open. Left out, it is about nothing.
-  readonly pickAbout?: (value: V) => SubjectRef;
 
   // Only the user's own view shows it, such as a file the assistant sent them. No step reads it.
   readonly isForUser?: true;
@@ -113,9 +109,6 @@ export interface Message<V = unknown> {
   readonly dueAtMs?: number;
   readonly from: Sender;
 
-  // The ID of the thread it tells of, where its sender named one.
-  readonly about?: string;
-
   // The thread said it, and whoever heard it may not have heard it all.
   readonly isCutShort?: true;
 
@@ -166,10 +159,6 @@ export interface Delivery<V> {
 
   // When what it tells of was due, such as a time that came while nixie was held.
   readonly dueAtMs?: number;
-
-  // The ID of the thread it tells of, for the feature's own words about work on another thread. It
-  // changes neither who the message is from nor what it wakes.
-  readonly about?: string;
 }
 
 export type Delivered =
@@ -220,9 +209,9 @@ export interface Threads<Types extends MessageTypes> {
   ) => Promise<Delivered>;
   readonly readThread: (wired: WiredRead, threadID: string) => Promise<ThreadView | null>;
 
-  // The open threads that may use at least one of the operations, by their column and their run. It
-  // answers from the features as they stood before the commit it runs in, so a feature can tell each
-  // thread that could use a tool in the commit that takes the tool away.
+  // The open threads that may use at least one of the operations, by their column. It answers from the
+  // features as they stood before the commit it runs in, so a feature can tell each thread that could
+  // use a tool in the commit that takes the tool away.
   readonly readThreadsThatMay: (
     wired: WiredRead,
     operations: readonly string[],
@@ -267,8 +256,7 @@ export interface NewThread {
   // The subjects for the thread, which appear in the cause of each action.
   readonly cause: readonly SubjectRef[];
 
-  // The thread that started it, which hears the late answers once this one has ended. What the
-  // starter may not do, this thread may not do either.
+  // The thread that started it, which hears the late answers once this one has ended.
   readonly startedBy?: string;
 }
 
@@ -277,14 +265,13 @@ export interface NewRun {
   readonly run: SubjectRef;
 }
 
-// What a thread may do now: its kind's column, less what its run or its starter was not given, and
-// held to its run's and its starter's onlyUses.
+// What a thread may do now: what the column of its kind holds, or of its starter's kind for a thread
+// that follows its starter.
 export interface Allowed {
   readonly operations: readonly string[];
 
   // The triggers in the same column, which it may wait for.
   readonly triggers: readonly string[];
-  readonly onlyUses: readonly UseLimit[];
 }
 
 // What the feature that runs threads does with its own.

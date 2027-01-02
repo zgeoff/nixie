@@ -1,15 +1,25 @@
 import { expect, test } from 'bun:test';
 import { instructions } from '@heynixie/instructions';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { SESSION_PARTS } from './session-parts.ts';
+import { THREAD_PLACEMENTS } from './thread-placements.ts';
 
 async function setupTest() {
-  const instructing = instructions({ ...SESSION_PARTS, isOwner: () => true });
+  const instructing = instructions({
+    isOwner: () => true,
+    threadPlacements: THREAD_PLACEMENTS,
+    threads: {
+      renderPolicy: () =>
+        Promise.resolve({ kind: 'allow', reason: { text: 'The test allows it.', credits: [] } }),
+      subjects: { thread: 'threads.thread' },
+      readProfile: () => Promise.resolve(null),
+      listSelections: () => Promise.resolve({ defaultAgentID: null, agents: [] }),
+      readSelection: () => Promise.resolve(null),
+    },
+  });
 
   const testHost = await startTestHost({ features: [instructing.feature] });
 
   return {
-    owner: testHost.capability(),
     render: (facts: Parameters<typeof instructing.renderThread>[1]) =>
       testHost.read(instructing.feature, (tx) => instructing.renderThread(tx.wired, facts)),
   };
@@ -48,30 +58,5 @@ test('it omits write guidance when the agent has only read tools for a feature',
     text: expect.stringContaining(
       'You are Ant. You can read memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.',
     ),
-  });
-});
-
-test('it keeps the name and the order of each part an override can name', async () => {
-  const ctx = await setupTest();
-
-  const changed = await ctx.owner.act('instructions.edit', {
-    prompt: 'session',
-    part: 'greeting',
-    version: null,
-    body: 'Hello.',
-  });
-
-  expect(changed).toMatchObject({
-    kind: 'refused',
-    refusal: {
-      kind: 'issues',
-      issues: [
-        {
-          path: ['part'],
-          message:
-            'the session prompt has no such part; its parts are persona, conversation, placementMemory, placementTrigger, placementSkill, placementMoment, placementNote, placement, output, safetyDelivered, safety, _template',
-        },
-      ],
-    },
   });
 });

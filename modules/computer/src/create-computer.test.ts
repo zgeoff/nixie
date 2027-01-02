@@ -437,7 +437,7 @@ test('it fills a password box and refuses to type a stored secret', async () => 
   ctx.desktop.web.set(ctx.shop, {
     controls: [
       buildControl({ control: 'E1', role: 'textbox', name: 'Search' }),
-      buildControl({ control: 'E2', role: 'textbox', name: 'Password', takesPassword: true }),
+      buildControl({ control: 'E2', role: 'textbox', name: 'Password' }),
     ],
   });
 

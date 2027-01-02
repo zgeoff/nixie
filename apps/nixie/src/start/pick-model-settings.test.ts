@@ -89,14 +89,6 @@ test.each([
     },
   ],
   ['an empty code image', { NIXIE_CODE_IMAGE: '' }],
-  [
-    'the model settings of an earlier release',
-    {
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'garden-model-1',
-      NIXIE_MODEL_KEY_PATH: '/run/secrets/model-key',
-    },
-  ],
 ])('it runs no model on %s and no sandbox host', (_name, env) => {
   expect(pickModelSettings(readNixieSettings(env).settings)).toStrictEqual({ kind: 'none' });
 });

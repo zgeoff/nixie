@@ -306,7 +306,8 @@ export async function startImagesHost(
     connect,
     disconnect: (provider: string) =>
       running.host.host.writePorts((wired) => current.parts.accounts.disconnect(wired, provider)),
-    task: (operation: string, input: unknown) => act(ASSISTANT, 'tasks/rake', operation, input),
+    inOtherThread: (operation: string, input: unknown) =>
+      act(ASSISTANT, 'raking', operation, input),
 
     // Draws and returns the picture's IDs. Fails the test when nothing was drawn.
     draw: (input: object) => readMade('images.draw', input),

@@ -1,20 +1,20 @@
-interface EarlierLock {
+interface SavedLock {
   readonly lock: {
     readonly publicKey: string;
     readonly salt: string;
     readonly recoveryCopy: string;
   };
 
-  // The value and the entry's key, as the earlier nixie kept them.
+  // The value and the entry's key, as a store keeps them.
   readonly sealed: { readonly value: string; readonly boundTo: string; readonly key: string };
 
   // What the recovery code says, as its bytes.
   readonly code: Uint8Array;
 }
 
-// A lock and one entry under it, whose value is sow-deep-at-dawn-7. Version 1's own code made them,
-// so they stay as they are.
-export function buildEarlierLock(): EarlierLock {
+// A lock and one entry under it, whose value is sow-deep-at-dawn-7. Their bytes stay as they are, so a
+// change of the sealed format fails.
+export function buildSavedLock(): SavedLock {
   return {
     lock: {
       publicKey: [

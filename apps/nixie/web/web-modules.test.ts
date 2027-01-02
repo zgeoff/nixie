@@ -119,9 +119,10 @@ test('it gives each type of subject one owner, whose forget the page runs', () =
   expect(shared).toStrictEqual([]);
 });
 
-test('it gives ordinary threads the navigation entry for ongoing work', () => {
+test('it gives threads one navigation entry', () => {
   const entries = webModules.flatMap((module) => module.nav ?? []);
-  const relevant = entries.filter((entry) => /^\/(?:tasks|threads)(?:\/|$)/u.test(entry.to));
 
-  expect(relevant).toStrictEqual([{ label: 'Threads', to: '/threads' }]);
+  expect(entries.filter((entry) => entry.to === '/threads')).toStrictEqual([
+    { label: 'Threads', to: '/threads' },
+  ]);
 });

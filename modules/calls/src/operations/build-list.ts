@@ -25,7 +25,7 @@ const listedCall = z.object({
   endedBy: z.enum(CALL_ENDS).nullable(),
   endedAtMs: field.time().nullable(),
 
-  // null for a call the user started, and for a reason that an earlier release forgot.
+  // null for a call the user started, and for a reason that nixie no longer holds.
   reason: field.modelText().nullable(),
 });
 

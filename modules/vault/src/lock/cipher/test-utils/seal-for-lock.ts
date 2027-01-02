@@ -1,14 +1,14 @@
 import { constants, createCipheriv, publicEncrypt } from 'node:crypto';
 
-interface SealedEarlier {
+interface SealedForLock {
   readonly value: string;
   readonly boundTo: string;
   readonly key: string;
 }
 
-// Seals a value as version 1 does: under a key of its own, which only the private half of the lock
+// Seals a value under a key of its own, which only the private half of the lock
 // opens.
-export function sealEarlierValue(publicKeyText: string, value: string): SealedEarlier {
+export function sealForLock(publicKeyText: string, value: string): SealedForLock {
   const boundTo = '7d3a1c52-0b9e-4f64-8c1d-2e5f90a7b6c4';
   const key = crypto.getRandomValues(new Uint8Array(32));
   const iv = crypto.getRandomValues(new Uint8Array(12));

@@ -14,25 +14,17 @@ export interface ThreadsTables {
     started_by: string | null;
     assignment: string | null;
 
-    // JSON: the operations of the starter's column that the starter was not given, which this
-    // thread never gets.
+    // Nothing reads these three, and each row holds '[]' in them, because a column needs a value.
     withheld: string;
-
-    // JSON: the starter's onlyUses, which hold this thread too.
     inherited_uses: string;
+    only_uses: string;
     state: ThreadState;
 
     // The run, while one lasts.
     run_type: string | null;
     run_id: string | null;
 
-    // JSON: the operations the run was narrowed to, or null for the whole column.
-    operations: string | null;
-
-    // JSON: the run's own onlyUses.
-    only_uses: string;
-
-    // JSON: whose permissions the thread has in place of its own column's, or null for its own.
+    // JSON: whose column the thread has in place of its own, or null for its own.
     followed: string | null;
 
     // Changes whenever the thread finishes or a run begins, so a step can tell that its thread still
@@ -85,9 +77,6 @@ export interface ThreadsTables {
 
     // The action that sent it, for a message from an actor.
     from_action_id: string | null;
-
-    // The ID of the thread it tells of, or null when its sender named none.
-    about_thread_id: string | null;
     wakes: 0 | 1;
     delivered_wake: 0 | 1;
     wake_limit_reached: 0 | 1;
@@ -152,15 +141,12 @@ export interface ThreadsTables {
     set_by: Generated<string | null>;
     trigger_name: string;
 
-    // The grant it hears by: the hearing thread's kind, the narrowing, and the ceiling of the
-    // thread that set it, as names, so each firing checks them against the table as it is then.
+    // The grant it hears by: the kind of the hearing thread, and that of another thread that set it, as
+    // names, so each firing checks them against the table as it is then.
     kind: string;
-
-    // JSON: the narrowing, or null for none.
-    operations: string | null;
     ceiling_kind: string | null;
 
-    // JSON: what the ceiling thread's column holds and it was not given.
+    // Nothing reads it, and each row holds '[]', because the column needs a value.
     ceiling_withheld: string;
 
     // JSON: the only things of a type that a firing it hears may use.

@@ -61,13 +61,13 @@ test('it refuses a look at a picture whose record is damaged, and says so', asyn
 test('it shows an attached photo from any thread', async () => {
   const host = await startFilesHost();
   const photo = await encodeTestPicture({ width: 40, height: 30 }, 'png');
-  const sent = await host.sendUpload('task', 'fence.png', photo);
+  const sent = await host.sendUpload('pond', 'fence.png', photo);
 
   const file = sent.file;
   const fit = { longEdge: 1568, maxBytes: 5_000_000 };
 
   const looks = [
-    await host.actInThread('task', 'files.look', { fileID: file }),
+    await host.actInThread('pond', 'files.look', { fileID: file }),
     await host.actInThread('home', 'files.look', { fileID: file }),
     await host.actInThread('other', 'files.look', { fileID: file }),
   ];
@@ -86,10 +86,10 @@ test('it shows an attached photo from any thread', async () => {
   });
 });
 
-test('it opens a picture made by a task from the conversation', async () => {
+test('it opens a picture made by another thread', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
-  const file = await host.writeFile('task', { mediaType: 'image/png', bytes: picture });
+  const file = await host.writeFile('pond', { mediaType: 'image/png', bytes: picture });
   const looked = await host.actInThread('home', 'files.look', { fileID: file });
 
   expect(looked.kind).toBe('done');
@@ -111,7 +111,7 @@ test('it opens a file to no thread once it is forgotten', async () => {
 
   await host.forgetFile(file);
 
-  const looked = await host.actInThread('task', 'files.look', { fileID: file });
+  const looked = await host.actInThread('pond', 'files.look', { fileID: file });
 
   expect(looked.kind).toBe('invalid');
 });

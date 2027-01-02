@@ -36,7 +36,7 @@ const CHANGE = {
   widensAccess: false,
 } as const;
 
-// A chat and one task as plain threads that note what they are told, beside a garden whose
+// A chat and one more plain thread that note what they are told, beside a garden whose
 // tools a call can use.
 export function buildTestGarden() {
   const told: HeardByThread[] = [];
@@ -180,10 +180,6 @@ export function buildTestGarden() {
 function formatTold(message: Message): string {
   if (CALL_MESSAGE_TYPES.news.is(message) && message.value !== null) {
     return CALL_MESSAGE_TYPES.news.formatWords?.(message.value) ?? '';
-  }
-
-  if (CALL_MESSAGE_TYPES.report.is(message) && message.value !== null) {
-    return CALL_MESSAGE_TYPES.report.formatWords?.(message.value) ?? '';
   }
 
   return text.is(message) ? (message.value?.text ?? '') : message.type;

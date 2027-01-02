@@ -10,7 +10,6 @@ export function buildControl(control: Partial<PageControl> = {}): PageControl {
     address: null,
     isPlainLink: false,
     frame: 'https://tide.example/',
-    takesPassword: false,
     depth: 0,
     form: -1,
     point: { x: 0.5, y: 0.5 },

@@ -5,8 +5,7 @@ import { WAIT_KINDS } from '../constants.ts';
 import { USE_LIMIT_LIST } from '../state/thread-schemas.ts';
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
-const names = z.array(z.string());
-const ceiling = z.object({ kind: z.string(), withheld: names });
+const ceiling = z.object({ kind: z.string() });
 
 // What each event keeps in the clear: names, IDs, times and digests, never what a wait asks for.
 const WAIT_SCHEMAS = {
@@ -18,7 +17,6 @@ const WAIT_SCHEMAS = {
       threadID: z.string().nullable(),
       on: z.string(),
       kind: z.string(),
-      operations: names.nullable(),
       ceiling: ceiling.nullable(),
       onlyUses: USE_LIMIT_LIST,
       cause: z.array(subjectRef),
@@ -26,7 +24,7 @@ const WAIT_SCHEMAS = {
       untilMs: z.int().nullable(),
       windowMs: z.int().nonnegative(),
 
-      // Left out by a trigger of a thread on its own, and by each set before triggers had them.
+      // Left out by a trigger of a thread on its own.
       targetID: z.string().exactOptional(),
       agentID: z.string().nullable().exactOptional(),
       setBy: z.string().exactOptional(),
@@ -63,8 +61,8 @@ export type WaitClear =
   | { readonly kind: typeof WAIT_KINDS.ended };
 
 // The one reader of what each event of a wait keeps in the clear, which throws UnreadableEventError
-// for a shape that doesn't fit. A missing ceiling, list of operations or list of limits is refused,
-// because reading it as none could let the wait hear more.
+// for a shape that doesn't fit. A missing ceiling or list of limits is refused, because reading it as
+// none could let the wait hear more.
 export function parseWaitClear(kind: string, clear: unknown): WaitClear {
   return match(kind)
     .returnType<WaitClear>()

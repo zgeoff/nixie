@@ -1,9 +1,5 @@
 import { EVENTS_OWNER } from '@heynixie/events';
-import {
-  seedDamagedPayload,
-  seedErasedFlag,
-  seedStaleProjections,
-} from '@heynixie/events/test-utils';
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { defineFeature, field } from '@heynixie/kernel';
 import type { Actor, SubjectRef } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
@@ -18,8 +14,6 @@ import { FILES_MIGRATIONS } from '../schema/files-migrations.ts';
 import type { FilesTables, NewFile, SaveOptions } from '../types.ts';
 import { createOutsideStorage } from './create-outside-storage.ts';
 import { createShed } from './create-shed.ts';
-
-export type FilesHost = Awaited<ReturnType<typeof startFilesHost>>;
 
 const USER: Actor = { id: 'user', label: 'you' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'the assistant' };
@@ -64,12 +58,12 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
   const actInThread = (threadID: string, operation: string, input: unknown) =>
     act(ASSISTANT, [toThread(threadID)], operation, input);
 
-  const readEventID = async (fileID: string, kind: string) => {
+  const readSavedEventID = async (fileID: string) => {
     const event = await running.host.store.withReadTransaction((tx) =>
       EVENTS_OWNER.toTables(tx)
         .selectFrom('events_log')
         .select('event_id')
-        .where('kind', '=', kind)
+        .where('kind', '=', FILE_KINDS.saved)
         .where('subject_id', '=', fileID)
         .executeTakeFirstOrThrow(),
     );
@@ -228,14 +222,9 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
         return tables.selectFrom('files_files').selectAll().orderBy('file_id').execute();
       }),
     seedDamagedFile: async (fileID: string) => {
-      const eventID = await readEventID(fileID, FILE_KINDS.saved);
+      const eventID = await readSavedEventID(fileID);
 
       await seedDamagedPayload(running.host.store, eventID);
-    },
-    seedErasedStage: async (fileID: string) => {
-      const eventID = await readEventID(fileID, FILE_KINDS.staged);
-
-      await seedErasedFlag(running.host.store, eventID);
     },
 
     // Restarts on a store whose tables an older release filled, so each projection is due again.

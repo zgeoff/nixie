@@ -33,15 +33,12 @@ export function buildList(
 
       const held = new Map(parts.listHeld().map((entry) => [pickPromptName(entry.body), entry]));
 
-      const selection = await parts.threads?.listSelections(tx.wired, tx.action);
+      const selection = await parts.threads.listSelections(tx.wired, tx.action);
 
       return done({
-        ...(selection === undefined ? {} : { selection }),
+        selection,
         prompts: listReadableNames(parts)
           .filter((prompt) => !isAgentPrompt(prompt))
-          .filter(
-            (prompt) => parts.threads !== undefined || prompt !== 'shared' || held.has(prompt),
-          )
           .flatMap((prompt) => {
             const found = held.get(prompt);
 
@@ -52,11 +49,7 @@ export function buildList(
             });
 
             const isHere = here.includes(prompt);
-
-            const hasHistory =
-              found !== undefined &&
-              parts.threads !== undefined &&
-              (prompt === 'session' || prompt === 'task');
+            const hasHistory = found !== undefined && (prompt === 'session' || prompt === 'task');
 
             const isEmpty =
               'parts' in read && read.parts.length === 0 && read.template.yours === null;

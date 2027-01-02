@@ -230,10 +230,10 @@ test('it refuses a cited record of a type no feature declares', async () => {
   expect(written).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-source' } });
 });
 
-test('it refuses a task that may not write notes about the assistant, also on an approved card', async () => {
+test('it refuses a thread that may not write notes about the assistant, also on an approved card', async () => {
   const ctx = await startMemoryHost({ allowsOwnNotes: false, asksBeforeAssistantChanges: true });
 
-  const held = await ctx.inThread('task-1').act('memory.remember', {
+  const held = await ctx.inThread('thread-1').act('memory.remember', {
     ...ctx.labels,
     text: 'Answers too long',
     subject: 'self',
@@ -242,10 +242,10 @@ test('it refuses a task that may not write notes about the assistant, also on an
   expect(held).toMatchObject({ kind: 'refused', refusal: { kind: 'own-notes-not-allowed' } });
 });
 
-test('it refuses every task a note about the assistant when memory has no port for that grant', async () => {
+test('it refuses every thread a note about the assistant when memory has no port for that grant', async () => {
   const ctx = await startMemoryHost({ omitsOwnNotesPort: true });
 
-  const written = await ctx.inThread('task-1').act('memory.remember', {
+  const written = await ctx.inThread('thread-1').act('memory.remember', {
     ...ctx.labels,
     text: 'Answers too long',
     subject: 'self',
@@ -258,7 +258,7 @@ test('it keeps the thread and the model that wrote an item', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.inThread('task-1').act('memory.remember', {
+    ctx.inThread('thread-1').act('memory.remember', {
       ...ctx.labels,
       text: 'Likes rain',
       subject: 'owner',
@@ -268,6 +268,6 @@ test('it keeps the thread and the model that wrote an item', async () => {
   const recalled = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
   expect(readRecalled(recalled).items).toMatchObject([
-    { writtenBy: 'assistant', threadID: 'task-1', model: 'scripted-1', provenance: 'untrusted' },
+    { writtenBy: 'assistant', threadID: 'thread-1', model: 'scripted-1', provenance: 'untrusted' },
   ]);
 });

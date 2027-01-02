@@ -26,7 +26,7 @@ const deliveredSchema = z.object({ threadID: z.string(), type: z.string() });
 const payloadSchema = z.object({ value: z.unknown() });
 const RETURN_URL = 'https://nixie.test/sign-in/return';
 
-// A host with the servers feature, the threads home and task that may use the servers' tools, and a
+// A host with the servers feature, the threads home and barn that may use the servers' tools, and a
 // browser that is signed in as the session laptop. Its workers run on a clock that the test moves.
 export async function startOrchardHost(options: OrchardOptions) {
   const kernelPorts = createKernelPorts();
@@ -161,7 +161,7 @@ export async function startOrchardHost(options: OrchardOptions) {
     );
 
   await openThread('home');
-  await openThread('task');
+  await openThread('barn');
   await waitForQuiet();
 
   const advance = async (durationMs: number) => {

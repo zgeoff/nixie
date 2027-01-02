@@ -68,25 +68,11 @@ async function setupTest() {
     openJob: () =>
       host.write(bench.feature, (tx) => bench.work.open(tx.wired, { id: 'job', cause: [] })),
 
-    // Narrows the job as the run of an older store did.
-    writeNarrowedRun: (operations: readonly string[]) =>
-      host.write(service.owner, (tx) =>
-        tx.append({
-          kind: 'threads.run-began',
-          subject: { type: 'threads.thread', id: 'job' },
-          clear: {
-            run: { type: 'bench.job', id: 'run-1' },
-            operations: [...operations],
-            onlyUses: [],
-          },
-        }),
-      ),
-
     // Opens the thread of a script that another thread started.
-    openScript: (startedBy?: string) =>
+    openScript: (startedBy?: string, id = 'script') =>
       host.write(scripts.feature, (tx) =>
         scripts.work.open(tx.wired, {
-          id: 'script',
+          id,
           cause: [],
           ...(startedBy === undefined ? {} : { startedBy }),
         }),
@@ -102,11 +88,10 @@ async function setupTest() {
   };
 }
 
-test('it gives a script what an older store narrowed the run that started it to, by the table as it is at each step', async () => {
+test('it gives a script the column of the thread that started it, by the table as it is at each step', async () => {
   const ctx = await setupTest();
 
   await ctx.openJob();
-  await ctx.writeNarrowedRun(['yard.plant']);
   await ctx.openScript('job');
 
   ctx.script.calls = [
@@ -125,7 +110,21 @@ test('it gives a script what an older store narrowed the run that started it to,
 
   await ctx.runScript();
 
-  expect(ctx.results).toStrictEqual(['done', 'unreachable', 'unreachable', 'unreachable']);
+  expect(ctx.results).toStrictEqual(['done', 'done', 'unreachable', 'done']);
+});
+
+test('it gives a script that another script started the column of the thread that started the first', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openJob();
+  await ctx.openScript('job', 'outer');
+  await ctx.openScript('outer');
+
+  ctx.script.calls = [['a', 'yard.plant', { seed: 'peas' }]];
+
+  await ctx.runScript();
+
+  expect(ctx.results).toStrictEqual(['done']);
 });
 
 test('it lets a script use an operation that a feature brought, with no row for it', async () => {

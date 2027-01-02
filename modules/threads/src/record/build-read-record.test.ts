@@ -46,11 +46,14 @@ async function setupTest() {
 
   const jobs = buildJobs(desk);
 
+  // The names in the column of every kind, which a test may change.
+  const table = { names: ['jobs.note', 'threads.read'] };
+
   const service = threads.create({
     capability: kernelPorts.capability,
     worker: assistant.id,
     isUserMessage: (id) => id === user.id,
-    operationsFor: () => ['jobs.note', 'threads.read'],
+    operationsFor: () => table.names,
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
     isRecordSearchable: true,
@@ -84,6 +87,7 @@ async function setupTest() {
     description: service.owner.operations['threads.read'].description,
     clock: host.clock,
     answers,
+    table,
     writeSecret: (secret: string) => {
       secrets.add(secret);
     },
@@ -197,19 +201,6 @@ async function setupTest() {
         await desk.work.finish(tx.wired, id);
       }),
 
-    // Narrows home as the run of an older store did.
-    writeNarrowedRun: (operations: readonly string[]) =>
-      host.write(service.owner, (tx) =>
-        tx.append({
-          kind: 'threads.run-began',
-          subject: { type: 'threads.thread', id: 'home' },
-          clear: {
-            run: { type: 'desk.run', id: 'run-1' },
-            operations: [...operations],
-            onlyUses: [],
-          },
-        }),
-      ),
     readTranscript: () => host.read(desk.feature, (tx) => desk.readTranscript(tx, 'home')),
     encode: async () => {
       await host.runWorker('search.threads-encode-search-record');
@@ -298,7 +289,7 @@ test('it finds a query made only of function words', async () => {
   expect(read).toStrictEqual([['user', 'book it before dawn']]);
 });
 
-test("it searches a task's thread from another thread by the thread's ID", async () => {
+test("it searches a job's thread from another thread by the thread's ID", async () => {
   const ctx = await setupTest();
   const id = await ctx.startJob('beans', 'plant the beans');
 
@@ -862,7 +853,7 @@ test('it describes the result as past messages', async () => {
   expect(ctx.description).toStartWith('Returns past messages');
 });
 
-test('it refuses threads.read to a run narrowed without it', async () => {
+test('it refuses threads.read to a thread whose column lacks it', async () => {
   const ctx = await setupTest();
 
   ctx.answers['the user: what did I say'] = {
@@ -870,7 +861,8 @@ test('it refuses threads.read to a run narrowed without it', async () => {
     calls: [{ id: 'call-1', operation: 'threads.read', input: {} }],
   };
 
-  await ctx.writeNarrowedRun(['jobs.note']);
+  ctx.table.names = ['jobs.note'];
+
   await ctx.say('what did I say');
 
   const transcript = await ctx.readTranscript();

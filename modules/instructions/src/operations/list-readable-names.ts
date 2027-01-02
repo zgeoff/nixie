@@ -5,15 +5,13 @@ import type { InstructionsParts } from './types.ts';
 
 // The persona, each prompt here, and each that you changed and this nixie doesn't have.
 export function listReadableNames(
-  parts: Pick<InstructionsParts, 'registry' | 'listHeld' | 'threads'>,
+  parts: Pick<InstructionsParts, 'registry' | 'listHeld'>,
 ): readonly string[] {
   return [
     ...new Set([
       PERSONA_NAME,
-      ...(parts.threads === undefined ? [] : [INSTRUCTIONS_NAME]),
-      ...listPromptNames(parts.registry).filter(
-        (prompt) => parts.threads !== undefined || prompt !== 'shared',
-      ),
+      INSTRUCTIONS_NAME,
+      ...listPromptNames(parts.registry),
       ...parts.listHeld().map((held) => pickPromptName(held.body)),
     ]),
   ];

@@ -42,15 +42,6 @@ async function setupTest() {
     openJob: (id: string) =>
       host.write(bench.feature, (tx) => bench.work.open(tx.wired, { id, cause: [] })),
 
-    // Narrows a job as the run of an older store did.
-    writeNarrowedRun: (id: string, operations: readonly string[]) =>
-      host.write(service.owner, (tx) =>
-        tx.append({
-          kind: 'threads.run-began',
-          subject: { type: 'threads.thread', id },
-          clear: { run: { type: 'bench.job', id }, operations: [...operations], onlyUses: [] },
-        }),
-      ),
     openScript: (id: string, startedBy: string) =>
       host.write(scripts.feature, (tx) =>
         scripts.work.open(tx.wired, { id, cause: [], startedBy }),
@@ -63,27 +54,24 @@ async function setupTest() {
   };
 }
 
-test('it lists each open thread that may use an operation, by its column and its run', async () => {
+test('it lists each open thread that may use an operation, by its own column or that of the thread it follows', async () => {
   const ctx = await setupTest();
 
   await ctx.openDesk('home');
-  await ctx.openJob('both');
-  await ctx.openJob('dig-only');
-  await ctx.writeNarrowedRun('dig-only', ['yard.dig']);
-  await ctx.openJob('plant-only');
-  await ctx.writeNarrowedRun('plant-only', ['yard.plant']);
+  await ctx.openJob('job');
   await ctx.openJob('done');
   await ctx.finishJob('done');
-  await ctx.openScript('script', 'plant-only');
+  await ctx.openScript('script-of-home', 'home');
+  await ctx.openScript('script-of-job', 'job');
 
   expect({
     dig: await ctx.readThreadsThatMay(['yard.dig']),
     plant: await ctx.readThreadsThatMay(['yard.plant']),
     either: await ctx.readThreadsThatMay(['yard.dig', 'yard.plant']),
   }).toStrictEqual({
-    dig: ['both', 'dig-only', 'home'],
-    plant: ['both', 'plant-only', 'script'],
-    either: ['both', 'dig-only', 'home', 'plant-only', 'script'],
+    dig: ['home', 'job', 'script-of-home', 'script-of-job'],
+    plant: ['job', 'script-of-job'],
+    either: ['home', 'job', 'script-of-home', 'script-of-job'],
   });
 });
 

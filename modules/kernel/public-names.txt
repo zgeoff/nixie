@@ -1209,10 +1209,6 @@
 @heynixie/kernel field.trigger.match
 @heynixie/kernel field.trigger.on
 @heynixie/kernel invalid
-@heynixie/kernel isBroughtAllowed
-@heynixie/kernel isBroughtAllowed.broughtBy
-@heynixie/kernel isBroughtAllowed.feature
-@heynixie/kernel isBroughtAllowed.name
 @heynixie/kernel isFileNeeded
 @heynixie/kernel isMatchingNode
 @heynixie/kernel isMatchingNode.isPooled

@@ -38,7 +38,7 @@ export async function readRecordPlaces(
     .filter((thread) => selected.has(thread.thread_id))
     .map((thread) => ({
       threadID: thread.thread_id,
-      legacyInboxes: memberships
+      inboxes: memberships
         .filter((one) => one.thread_id === thread.thread_id)
         .map((one) => ({ inboxID: one.inbox_id, participantID: one.agent_id })),
     }));

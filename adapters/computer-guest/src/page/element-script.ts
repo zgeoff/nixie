@@ -73,7 +73,6 @@ export const ELEMENT_SCRIPT = `
       value: valueOf(el, role),
       address: isWebLink(el) ? el.href : null,
       isPlainLink: isPlainLink(el),
-      takesPassword: isPassword(el),
     };
   };
   const submitsForm = (el) => (el.tagName === 'BUTTON' && el.type === 'submit') ||

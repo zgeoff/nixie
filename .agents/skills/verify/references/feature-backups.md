@@ -11,7 +11,7 @@ mentions backups only when the user forgets something or locks a secret.
 - before-forget: before you confirm, check for a warning that older backups may still hold the text.
 - after-forget: check that the item's words are gone. A forgotten message leaves a line that says it
   was forgotten. For each kind of item listed below, check that its own page warns that restoring an
-  older backup can bring it back. Check that no line offers to update a backup.
+  older backup can bring it back.
 
 ## How a user reaches it
 

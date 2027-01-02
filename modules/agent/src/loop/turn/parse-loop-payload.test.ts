@@ -98,14 +98,14 @@ test.each([
 
 test('it reads earlier news and renewals without carrying their source into the next turn', () => {
   const item = { atMs: 960, text: 'The gate opened.', isLiveOnly: false };
-  const legacy = { ...item, source: { type: 'threads.message', id: 'm-1' } };
+  const earlier = { ...item, source: { type: 'threads.message', id: 'm-1' } };
 
-  expect(parseLoopPayload('agent.news', { tools: [], items: [legacy] })).toStrictEqual({
+  expect(parseLoopPayload('agent.news', { tools: [], items: [earlier] })).toStrictEqual({
     tools: [],
     items: [item],
   });
 
-  expect(parseLoopPayload('agent.renewed', { messages: [], news: [legacy] })).toStrictEqual({
+  expect(parseLoopPayload('agent.renewed', { messages: [], news: [earlier] })).toStrictEqual({
     messages: [],
     news: [item],
   });

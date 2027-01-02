@@ -1,16 +1,16 @@
 import { match } from 'ts-pattern';
 import type { CallEnd } from '../types.ts';
 
-export interface ShownReport {
+interface ShownReport {
   readonly callID: string;
   readonly threadID: string;
-  readonly minutes: number | string;
+  readonly minutes: number;
   readonly summary: string | null;
   readonly actions: readonly string[];
-  readonly unheard?: readonly string[];
+  readonly unheard: readonly string[];
 
-  // How the call ended. A report that an earlier release stored has none.
-  readonly outcome?: {
+  // How the call ended.
+  readonly outcome: {
     readonly endedBy: CallEnd | null;
     readonly ownerName: string;
 
@@ -21,25 +21,22 @@ export interface ShownReport {
 
 // What the thread of a call reads once it is over.
 export function renderReport(report: ShownReport): string {
-  const unheard = (report.unheard ?? []).map((words) => `\nCame too late for the call:\n${words}`);
+  const unheard = report.unheard.map((words) => `\nCame too late for the call:\n${words}`);
   const record = `Every word is on the thread ${report.threadID}, which log_read opens.${unheard.join('')}`;
   const outcome = report.outcome;
+  const ended = `It ended ${renderEndedBy(outcome.endedBy, outcome.ownerName)}.`;
 
-  const ended =
-    outcome === undefined ? '' : ` It ended ${renderEndedBy(outcome.endedBy, outcome.ownerName)}.`;
-
-  if (outcome?.wasLive === false) {
-    return `The call ${report.callID} never connected.${ended}`;
+  if (!outcome.wasLive) {
+    return `The call ${report.callID} never connected. ${ended}`;
   }
 
   if (report.summary !== null) {
-    return `Summary of the call ${report.callID}, ${String(report.minutes)} min long:\n${report.summary}\n${ended.trim()}${ended === '' ? '' : ' '}${record}`;
+    return `Summary of the call ${report.callID}, ${String(report.minutes)} min long:\n${report.summary}\n${ended} ${record}`;
   }
 
   const actions = report.actions.length === 0 ? '' : ` What it did: ${report.actions.join('. ')}.`;
-  const length = outcome === undefined ? '' : ` It was ${String(report.minutes)} min long.`;
 
-  return `The call ${report.callID} ended with no summary.${ended}${length}${actions} ${record}`;
+  return `The call ${report.callID} ended with no summary. ${ended} It was ${String(report.minutes)} min long.${actions} ${record}`;
 }
 
 function renderEndedBy(endedBy: CallEnd | null, ownerName: string): string {

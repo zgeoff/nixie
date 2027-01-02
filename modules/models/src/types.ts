@@ -231,9 +231,8 @@ export interface ProviderRow {
   account_event_id: string | null;
 }
 
-// Each provider's last try to sign in with a code, until it is kept.
-export interface SignInRow {
-  provider: string;
+// Each account's last try to sign in with a code, until it is kept.
+interface SignInRow {
   subject_id: string;
 
   // The action that asked.
@@ -250,12 +249,11 @@ export interface SignInRow {
 
 export type ModelsTables = SettingsTables<'models', 'settings'> &
   AccountTables & {
-    readonly models_attempts: Omit<SignInRow, 'provider'> & {
+    readonly models_attempts: SignInRow & {
       connection_id: string;
       revision: number;
     };
     readonly models_providers: ProviderRow;
-    readonly models_sign_ins: SignInRow;
     readonly models_copies: CopyRow;
   };
 

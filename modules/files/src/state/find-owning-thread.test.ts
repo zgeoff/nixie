@@ -5,13 +5,13 @@ test.each([
   { name: 'no thread', cause: [{ type: 'notes.note', id: 'n1' }], owner: null },
   { name: 'one thread', cause: [{ type: 'agent.thread', id: 'home' }], owner: 'home' },
   {
-    name: 'the conversation, then a task',
+    name: 'one thread, then another',
     cause: [
       { type: 'agent.thread', id: 'home' },
-      { type: 'tasks.run', id: 'r1' },
-      { type: 'agent.thread', id: 'task' },
+      { type: 'garden.round', id: 'r1' },
+      { type: 'agent.thread', id: 'pond' },
     ],
-    owner: 'task',
+    owner: 'pond',
   },
 ])('it gives what an action makes in a cause with $name to $owner', (row) => {
   expect(findOwningThread(row.cause, 'agent.thread')).toBe(row.owner);

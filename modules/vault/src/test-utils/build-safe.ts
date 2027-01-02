@@ -17,7 +17,7 @@ const PAY_INPUT = PAID.extend(SPLIT_EXPIRY);
 export function buildSafe(vault: Vault, fill: StandInFill) {
   const kit = defineFeature<object>()({
     name: 'safe',
-    subjects: { task: { shortIDPrefix: 'tsk', forget: 'plain' } },
+    subjects: { job: { shortIDPrefix: 'job', forget: 'plain' } },
     migrations: [],
   });
 
@@ -26,9 +26,9 @@ export function buildSafe(vault: Vault, fill: StandInFill) {
   return kit.feature({
     projections: [
       kit.projection({
-        name: 'tasks',
+        name: 'jobs',
         version: 1,
-        kinds: ['safe.task-opened'],
+        kinds: ['safe.job-opened'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),
         forget: () => Promise.resolve(),

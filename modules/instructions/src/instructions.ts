@@ -36,13 +36,7 @@ import type {
 // The user's persona and prompt overrides, each a versioned item that is edited a part at a time, and
 // the prompts rendered from them. One per host.
 export function instructions(options: InstructionsOptions) {
-  const definitions = buildPromptRegistry(options);
-
-  const registry =
-    options.threads === undefined
-      ? definitions
-      : { shared: definitions.shared, added: definitions.added };
-
+  const registry = buildPromptRegistry(options);
   const versions = createPromptVersions();
 
   const kit = defineFeature<InstructionsTables>()({
@@ -55,11 +49,11 @@ export function instructions(options: InstructionsOptions) {
 
   const parts: InstructionsParts = {
     threads: options.threads,
-    placements: options.threadPlacements ?? options.placements ?? {},
+    placements: options.threadPlacements ?? {},
     registry,
     versions,
-    promptField: buildPromptField(options.prompts ?? {}, options.threads !== undefined),
-    agentIDField: markPromptID(agentIDSchema, options.threads?.subjects.agent),
+    promptField: buildPromptField(options.prompts ?? {}),
+    agentIDField: markPromptID(agentIDSchema, options.threads.subjects.agent),
     listHeld: () => current.list(),
     isOwner: options.isOwner,
     onSafetyMissing: options.onSafetyMissing ?? (() => {}),

@@ -182,10 +182,9 @@ test('it shows the whole change on the card of work that is held to one of two a
 
   ctx.asks.add('google.calendar-create-event');
 
-  const asked = await ctx.actInRun(
-    'run-1',
-    'google.calendar-create-event',
+  const asked = await ctx.actHeldTo(
     [{ type: 'google.account', in: [ctx.accountID] }],
+    'google.calendar-create-event',
     { title: 'Fair', start: '2027-03-04', end: '2027-03-05', guests: ['sam@example.org'] },
   );
 

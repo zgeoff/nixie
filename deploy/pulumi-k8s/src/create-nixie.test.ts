@@ -277,19 +277,6 @@ test.each([undefined, {}])(
   },
 );
 
-test('it refuses a program that still asks for a backup job, before registering resources', async () => {
-  await setupTest();
-
-  const transformation = mock<ResourceTransformation>();
-  const args = { ...buildTestNixieArgs(), backup: { environment: {} } };
-
-  expect(() =>
-    createNixie('nixie', args, { transformations: [transformation] }),
-  ).toThrowWithMessage(Error, /^createNixie can't take backup: it runs no backup job\./u);
-
-  expect(transformation).not.toHaveBeenCalled();
-});
-
 test('it installs on a claim that outlives the stack, and never again for a new release', async () => {
   const ctx = await setupTest();
 

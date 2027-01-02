@@ -35,9 +35,6 @@ const keptMembers = new Set([
   // the log line of a failed sandbox holds it
   'doing',
 
-  // the guest sends it, and the views that a store holds have it
-  'takesPassword',
-
   // the text of the call prompt names it
   'talk',
 
@@ -45,11 +42,12 @@ const keptMembers = new Set([
   'missingTables',
 
   // a distribution whose conversation has one agent installs it
-  'legacyFeature',
+  'singleThreadFeature',
 
   // a screen picks each icon by its name, written in a string
   'back',
   'mic',
+  'pin',
   'tick',
 
   // the preset turns every colour of the palette into a token, and a style names it in a string

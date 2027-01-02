@@ -117,11 +117,11 @@ test.each<[string, WordedRule, string]>([
     'the uses, cause and subjects',
     {
       ruling: 'allow',
-      cause: ['tasks.run'],
-      subjects: [{ type: 'tasks.task', id: 'job-1' }],
+      cause: ['garden.round'],
+      subjects: [{ type: 'garden.plan', id: 'job-1' }],
       uses: [{ type: 'skills.skill', in: ['skl_ab12'] }],
     },
-    '**Allow** any action when its cause is a `tasks.run`, its cause is `tasks.task job-1` and every `skills.skill` it uses is `skl_ab12`.',
+    '**Allow** any action when its cause is a `garden.round`, its cause is `garden.plan job-1` and every `skills.skill` it uses is `skl_ab12`.',
   ],
   [
     'the uses of an allow, each type apart',

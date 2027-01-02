@@ -11,8 +11,8 @@ export interface ToolLine {
 
 const words = z.object({ text: z.string() });
 
-// What the tools of a call gave back, oldest first, without words that expired or that an earlier
-// release forgot, and without the instructions of a tool, which say nothing of the call.
+// What the tools of a call gave back, oldest first, without words that expired, and without
+// the instructions of a tool, which say nothing of the call.
 export async function readToolLines(
   tx: Pick<ReadTx<CallsScope>, 'db' | 'readPayloads'>,
   callID: string,
@@ -21,7 +21,7 @@ export async function readToolLines(
     .selectFrom('calls_tool_uses')
     .selectAll()
     .where('call_id', '=', callID)
-    .where('kind', 'not in', ['gated', 'forgotten'])
+    .where('kind', '!=', 'gated')
     .orderBy('seq')
     .execute();
 

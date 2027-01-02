@@ -47,8 +47,7 @@ export function buildReconstruction(facts: ReconstructionFacts): Reconstruction 
   const used = [...pickRequestRecords(records).shown, ...facts.picked.recent];
   const filled = fillMissingWords(used, new Set(facts.picked.recent), facts.payloads);
   const kept = used.flatMap((record) => collectKeptFiles(record, facts.payloads));
-  const named = kept.flatMap((entry) => [...(entry.files ?? []), ...(entry.pictures ?? [])]);
-  const shown = buildRecordedFiles(facts.selection, records, named);
+  const shown = buildRecordedFiles(facts.selection, records);
 
   const request = buildModelRequest(records, filled.payloads, {
     threadID: facts.request.threadID,
@@ -72,7 +71,9 @@ export function buildReconstruction(facts: ReconstructionFacts): Reconstruction 
     ),
     gaps: collectGaps(facts, {
       isMissing: filled.isMissing,
-      hasFiles: named.length > 0,
+      hasFiles: kept.some(
+        (entry) => Boolean(entry.files?.length) || Boolean(entry.pictures?.length),
+      ),
       hasFileNames: kept.some((entry) => hasUnsavedName(entry, shown.files)),
     }),
   };
@@ -114,10 +115,6 @@ function collectGaps(facts: ReconstructionFacts, found: Found): readonly string[
     ['provider formatting unknown', true],
     ['attachments not included', found.hasFiles],
     ['file names not recorded', found.hasFileNames],
-    [
-      'left-out pictures and unreadable files unknown',
-      found.hasFiles && selection.files === undefined,
-    ],
     ['forgotten or unreadable content', found.isMissing],
     ['live tool result bodies were not recorded', (selection.liveResults?.length ?? 0) > 0],
     ['summary instruction not saved', started.purpose === 'compaction'],

@@ -33,7 +33,6 @@ const turnOutcomes = {
   finished: { label: 'Silent', text: 'This turn ended silently.' },
   failed: { label: 'Failed', text: 'This turn failed.' },
   interrupted: { label: 'Interrupted', text: 'This turn was interrupted.' },
-  limit: { label: 'Request limit', text: 'This turn reached its request limit.' },
 } satisfies Record<NonNullable<Turn['outcome']>, { label: string; text: string }>;
 
 export function ThreadRequestInspection(props: ThreadRequestInspectionProps): ReactNode {

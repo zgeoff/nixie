@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { GARDEN_CHAT, TASK, startCallsHost } from './test-utils/start-calls-host.ts';
+import { GARDEN_CHAT, PRUNING, startCallsHost } from './test-utils/start-calls-host.ts';
 
 async function setupTest() {
   const host = await startCallsHost();
@@ -782,7 +782,7 @@ test('it keeps a brief for a call that still rings until it is answered', async 
 
 test('it rings, and tells whoever rang that you answered, once', async () => {
   const ctx = await setupTest();
-  const callID = await ctx.ring('The frost comes tonight.', TASK);
+  const callID = await ctx.ring('The frost comes tonight.', PRUNING);
   const answered = await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' });
 
   expect({
@@ -792,20 +792,20 @@ test('it rings, and tells whoever rang that you answered, once', async () => {
   }).toStrictEqual({
     rings: [
       {
-        link: `/threads/${TASK}?ring=${callID}`,
+        link: `/threads/${PRUNING}?ring=${callID}`,
         endsAtMs: ctx.now() + 45_000,
         cause: { type: 'calls.call', id: callID },
       },
     ],
-    answered: { callID, threadID: `calls/${callID}`, parentThreadID: TASK },
-    told: [[TASK, `Robin answered the call ${callID}.`, true]],
+    answered: { callID, threadID: `calls/${callID}`, parentThreadID: PRUNING },
+    told: [[PRUNING, `Robin answered the call ${callID}.`, true]],
   });
 });
 
 test('it tells no other thread that an agent rang from a thread', async () => {
   const ctx = await setupTest();
 
-  await ctx.ring('The shed door is open.', TASK);
+  await ctx.ring('The shed door is open.', PRUNING);
   await ctx.deliverText(GARDEN_CHAT, 'Check the shed.');
 
   expect(ctx.listTold().map((one) => [one.threadID, one.words])).toStrictEqual([
@@ -1224,7 +1224,7 @@ test('it keeps the voice connection when you forget a message or a spoken line',
   live.session.emit({ kind: 'heard', text: 'The gate code is on the shed.' });
 
   await ctx.settle();
-  await ctx.deliverText(TASK, 'An unrelated note.');
+  await ctx.deliverText(PRUNING, 'An unrelated note.');
   await ctx.forgetMessage('An unrelated note.');
 
   const afterOther = ctx.speech.sessions.length;
@@ -1258,7 +1258,7 @@ test('it keeps the session through a forget of something else after a tool was r
   });
 
   await ctx.settle();
-  await ctx.deliverText(TASK, 'An unrelated note.');
+  await ctx.deliverText(PRUNING, 'An unrelated note.');
   await ctx.forgetMessage('An unrelated note.');
 
   expect({
@@ -1729,7 +1729,7 @@ test('it comes back to a live call and charges the minute that began in a short 
 
 test('it opens a call from a second thread with that thread as its parent', async () => {
   const ctx = await setupTest();
-  const callID = await ctx.start('tab-one-1', TASK);
+  const callID = await ctx.start('tab-one-1', PRUNING);
 
   await ctx.join(callID);
 
@@ -1737,14 +1737,14 @@ test('it opens a call from a second thread with that thread as its parent', asyn
     openedFrom: ctx.openings.map((opening) => opening.parentThreadID),
     listed: await ctx.listCalls(),
   }).toStrictEqual({
-    openedFrom: [TASK],
-    listed: [expect.objectContaining({ parentThreadID: TASK, agentID: 'gardener' })],
+    openedFrom: [PRUNING],
+    listed: [expect.objectContaining({ parentThreadID: PRUNING, agentID: 'gardener' })],
   });
 });
 
 test('it posts a report to the thread of the call, about the call, and wakes only its agent', async () => {
   const ctx = await setupTest();
-  const callID = await ctx.start('tab-one-1', TASK);
+  const callID = await ctx.start('tab-one-1', PRUNING);
 
   await ctx.join(callID);
   await ctx.act('calls.hang-up', { callID });
@@ -1752,17 +1752,17 @@ test('it posts a report to the thread of the call, about the call, and wakes onl
   expect(ctx.reports).toStrictEqual([
     {
       key: `${callID}/report`,
-      threadID: TASK,
+      threadID: PRUNING,
       text: expect.stringContaining('ended with no summary'),
       about: { type: 'calls.call', id: callID },
-      wakeInboxIDs: [TASK],
+      wakeInboxIDs: [PRUNING],
     },
   ]);
 });
 
 test('it posts one entry that wakes nobody for a call that you start and that never connects', async () => {
   const ctx = await setupTest();
-  const callID = await ctx.start('tab-one-1', TASK);
+  const callID = await ctx.start('tab-one-1', PRUNING);
 
   await ctx.act('calls.hang-up', { callID });
 
@@ -1770,7 +1770,7 @@ test('it posts one entry that wakes nobody for a call that you start and that ne
     reports: [
       {
         key: `${callID}/report`,
-        threadID: TASK,
+        threadID: PRUNING,
         text: `The call ${callID} never connected. It ended when robin hung up.`,
         about: { type: 'calls.call', id: callID },
         wakeInboxIDs: [],
@@ -1782,7 +1782,7 @@ test('it posts one entry that wakes nobody for a call that you start and that ne
 
 test('it posts one entry that wakes nobody when the agent on a ringing call is retired', async () => {
   const ctx = await setupTest();
-  const callID = await ctx.ring('The greenhouse window is open.', TASK);
+  const callID = await ctx.ring('The greenhouse window is open.', PRUNING);
 
   await ctx.endForAgent({ type: 'garden.agent', id: 'gardener' });
 
@@ -1815,7 +1815,7 @@ test.each([
 
   ctx.world.parentRefusal = row.parentRefusal;
 
-  const started = await ctx.act('calls.start', { tabID: 'tab-one-1', threadID: TASK });
+  const started = await ctx.act('calls.start', { tabID: 'tab-one-1', threadID: PRUNING });
 
   expect({ started, calls: await ctx.listCalls() }).toStrictEqual({
     started: { refused: row.parentRefusal },
@@ -1828,7 +1828,7 @@ test('it refuses a ring that no thread asks for, and rings nothing', async () =>
 
   ctx.world.ringRefusal = { kind: 'no-thread' };
 
-  const rung = await ctx.actAsThread(TASK, 'calls.ring', { reason: 'Frost.' });
+  const rung = await ctx.actAsThread(PRUNING, 'calls.ring', { reason: 'Frost.' });
 
   expect({ rung, rings: ctx.rings }).toStrictEqual({
     rung: { refused: { kind: 'no-thread' } },

@@ -1,9 +1,9 @@
 import invariant from 'tiny-invariant';
 import { INSTRUCTIONS_NAME, PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
 import type { AddedPrompt, InstructionsOptions, PromptRegistry, PromptShape } from '../types.ts';
-import { buildSessionPrompt } from './build-session-prompt.ts';
 import { sharedPrompt } from './shared-prompt.ts';
 
+// Saved edits can name session and task, so no added prompt may take either.
 const OWN_NAMES: ReadonlySet<string> = new Set([
   PERSONA_NAME,
   INSTRUCTIONS_NAME,
@@ -12,9 +12,7 @@ const OWN_NAMES: ReadonlySet<string> = new Set([
   'task',
 ]);
 
-export function buildPromptRegistry(
-  options: Pick<InstructionsOptions, 'placements' | 'safetyDelivered' | 'prompts'>,
-): Required<PromptRegistry> {
+export function buildPromptRegistry(options: Pick<InstructionsOptions, 'prompts'>): PromptRegistry {
   const added = Object.entries(options.prompts ?? {});
   const taken = added.find(([name]) => OWN_NAMES.has(name));
 
@@ -25,7 +23,6 @@ export function buildPromptRegistry(
 
   return {
     shared: sharedPrompt,
-    session: buildSessionPrompt(options),
     added: Object.fromEntries(added.map(([name, prompt]) => [name, buildAddedEntry(prompt)])),
   };
 }

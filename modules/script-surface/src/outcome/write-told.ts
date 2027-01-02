@@ -7,8 +7,7 @@ export interface TellPorts {
   readonly readThread: (wired: WiredTx, threadID: string) => Promise<ThreadView | null>;
 }
 
-// Tells the thread that started a script, or the nearest one above it that hasn't ended, such as the
-// starter of a task that is done.
+// Tells the thread that started a script, or the nearest one above it that hasn't ended.
 export async function writeTold(
   wired: WiredTx,
   ports: TellPorts,

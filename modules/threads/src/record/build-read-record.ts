@@ -193,7 +193,7 @@ export function buildReadRecord(
           { ...request, ...(typeof participantID === 'string' ? { participantID } : {}) },
           {
             lookup,
-            legacySearch: search,
+            inboxSearch: search,
             types: listWordTypes(),
             readerID,
             cursor,
@@ -206,9 +206,9 @@ export function buildReadRecord(
           return done(read.page);
         }
 
-        const legacyMiss = read.kind === 'unknown-thread' || read.kind === 'unknown-message';
+        const canBeInboxOnly = read.kind === 'unknown-thread' || read.kind === 'unknown-message';
 
-        if (!legacyMiss || participantID !== undefined) {
+        if (!canBeInboxOnly || participantID !== undefined) {
           return refuse({ kind: read.kind });
         }
       }

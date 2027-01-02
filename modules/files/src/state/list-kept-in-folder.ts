@@ -23,7 +23,7 @@ export async function listKeptInFolder(
   const rows = await store.withReadTransaction(async (tx) => {
     const tables = owner.toTables(tx);
 
-    // A store that was never installed whole, or not upgraded yet, may lack the table.
+    // A store that was never installed whole may lack the table.
     const found = await sql`SELECT 1 FROM sqlite_schema WHERE name = 'files_files'`.execute(tables);
 
     if (found.rows.length === 0) {

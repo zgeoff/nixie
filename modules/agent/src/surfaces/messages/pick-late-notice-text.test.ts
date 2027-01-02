@@ -75,7 +75,7 @@ test.each([
     'What your call to garden_prune acts on changed, so it did not run. Look at it again, and make a new call if you still want it.',
   ],
   [
-    'was forgotten in an earlier release',
+    'was forgotten',
     { kind: 'forget', subject: { type: 'garden.bed', id: 'b-1' } },
     'nixie withdrew your call to garden_prune when a record was forgotten, so it did not run.',
   ],

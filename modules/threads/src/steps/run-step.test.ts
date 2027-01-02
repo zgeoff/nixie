@@ -193,7 +193,7 @@ test('it holds an inbox when a later resolution names a different worker', async
   expect(actors).toStrictEqual(['assistant']);
 });
 
-test('it uses the resolved actor and tool reach for a bound inbox', async () => {
+test('it uses the resolved actor, tool reach and limits for a bound inbox', async () => {
   const ctx = await setupTest();
 
   ctx.binding.worker = {
@@ -202,6 +202,7 @@ test('it uses the resolved actor and tool reach for a bound inbox', async () => 
     subject: { type: 'bench.job', id: 'member' },
     grant: { type: 'bench.job', id: 'grant' },
     operations: ['yard.fetch'],
+    onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
   };
 
   const read = Promise.withResolvers<unknown>();
@@ -215,6 +216,7 @@ test('it uses the resolved actor and tool reach for a bound inbox', async () => 
       actor: step.capability.actor.id,
       fetch: step.capability.findListing('yard.fetch')?.operation,
       plant: step.capability.findListing('yard.plant'),
+      onlyUses: step.capability.onlyUses,
       cause: step.capability.cause,
     });
   };
@@ -228,6 +230,7 @@ test('it uses the resolved actor and tool reach for a bound inbox', async () => 
     actor: 'user',
     fetch: 'yard.fetch',
     plant: null,
+    onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
     cause: [
       { type: 'bench.job', id: 'member' },
       { type: 'threads.thread', id: 'call' },

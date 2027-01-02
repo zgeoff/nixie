@@ -37,6 +37,6 @@ export async function writeRunBegan(
   await tx.append({
     kind: THREAD_KINDS.runBegan,
     subject: { type: THREAD_SUBJECT_TYPE, id: threadID },
-    clear: { run: { type: run.type, id: run.id }, operations: null, onlyUses: [] },
+    clear: { run: { type: run.type, id: run.id } },
   });
 }

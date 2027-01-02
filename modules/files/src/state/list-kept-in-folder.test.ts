@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
 import { createStoreStorage } from '../storage/create-store-storage.ts';
-import { startFilesHost } from '../test-utils/index.ts';
+import { startFilesHost } from '../test-utils/start-files-host.ts';
 import { listKeptInFolder } from './list-kept-in-folder.ts';
 
 test('it lists each saved file, and leaves out one that was forgotten', async () => {

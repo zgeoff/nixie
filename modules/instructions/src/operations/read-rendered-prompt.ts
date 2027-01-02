@@ -32,13 +32,12 @@ export async function readRenderedPrompt(
 ) {
   const input = selection.input;
 
-  const facts = await parts.threads?.readSelection(tx.wired, selection.asker, {
+  const facts = await parts.threads.readSelection(tx.wired, selection.asker, {
     agentID: input.agentID,
     threadID: input.threadID ?? null,
   });
 
   if (
-    facts === undefined ||
     facts === null ||
     facts.profile.agentID !== input.agentID ||
     facts.thread?.id !== input.threadID
@@ -94,7 +93,7 @@ export async function readRenderedPrompt(
     });
   }
 
-  const issues = collectShapeIssues(draft, true, true);
+  const issues = collectShapeIssues(draft, true);
 
   if (issues.length > 0) {
     return refuse({

@@ -18,9 +18,9 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createVault } from '../create-vault.ts';
 import { buildCardSites } from '../entry/build-card-sites.ts';
-import { buildEarlierLock } from '../lock/cipher/test-utils/build-earlier-lock.ts';
+import { buildSavedLock } from '../lock/cipher/test-utils/build-saved-lock.ts';
 import { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
-import { sealEarlierValue } from '../lock/cipher/test-utils/seal-earlier-value.ts';
+import { sealForLock } from '../lock/cipher/test-utils/seal-for-lock.ts';
 import { buildVaultParts } from './build-vault-parts.ts';
 
 async function setupTest() {
@@ -56,11 +56,11 @@ async function setupTest() {
     return { vault, service, services: [service, ...parts.services] as const };
   };
 
-  const stamp = (atMs: number) => ({ eventID: ids.uuid(), atMs, actorID: 'earlier-owner' });
+  const stamp = (atMs: number) => ({ eventID: ids.uuid(), atMs, actorID: 'owner' });
   const passwordRef = `vault/entry/${ids.uuid()}`;
   const cardRef = `vault/entry/${ids.uuid()}`;
   const lockID = ids.uuid();
-  const lock = buildEarlierLock().lock;
+  const lock = buildSavedLock().lock;
 
   const group: HistoryRecord[] = [
     {
@@ -244,7 +244,7 @@ async function setupTest() {
       content: { kind: 'present', payload: { copy } },
     }),
     locked: (
-      sealed: ReturnType<typeof buildEarlierLock>['sealed'],
+      sealed: ReturnType<typeof buildSavedLock>['sealed'],
       holds: 'password' | 'card' = 'password',
     ): HistoryRecord[] => {
       const origins = holds === 'card' ? [] : password.origins;
@@ -407,7 +407,7 @@ async function setupTest() {
 
           const ref = vault.entries[0]?.refs[0];
 
-          invariant(ref !== undefined, 'the import brought the entry in');
+          invariant(ref !== undefined, 'the store holds the entry');
 
           return ref;
         },
@@ -416,7 +416,7 @@ async function setupTest() {
   };
 }
 
-test('it lists each password, card and group of an earlier nixie, and shows what it kept', async () => {
+test('it lists each password, card and group in the log, and shows what it kept', async () => {
   const ctx = await setupTest();
 
   await ctx.seed(ctx.plain());
@@ -504,20 +504,20 @@ test.each(['timer', 'overdue'] as const)(
   },
 );
 
-test('it opens a password that an earlier nixie locked with the copy of its passkey', async () => {
+test('it opens a saved password that is locked, with the copy of its passkey', async () => {
   const ctx = await setupTest();
 
-  const earlier = buildEarlierLock();
+  const saved = buildSavedLock();
   const client = createTestLockClient();
-  const recovery = { kind: 'recovery', code: earlier.code } as const;
+  const recovery = { kind: 'recovery', code: saved.code } as const;
   const passkey = { kind: 'passkey', passkeyID: 'fern' } as const;
-  const earlierHalf = client.openCopy(earlier.lock.recoveryCopy, recovery, earlier.lock.salt);
+  const savedHalf = client.openCopy(saved.lock.recoveryCopy, recovery, saved.lock.salt);
 
-  invariant(earlierHalf, 'the code opens the recovery copy');
+  invariant(savedHalf, 'the code opens the recovery copy');
 
   await ctx.seed([
-    ...ctx.locked(earlier.sealed),
-    ctx.passkey(client.sealCopy(earlierHalf, passkey, earlier.lock.salt)),
+    ...ctx.locked(saved.sealed),
+    ctx.passkey(client.sealCopy(savedHalf, passkey, saved.lock.salt)),
   ]);
 
   const opened = await ctx.open();
@@ -541,7 +541,7 @@ test('it opens a password that an earlier nixie locked with the copy of its pass
 test.each([
   {
     holds: 'password' as const,
-    seal: (earlier: ReturnType<typeof buildEarlierLock>) => earlier.sealed,
+    seal: (saved: ReturnType<typeof buildSavedLock>) => saved.sealed,
     value: 'sow-deep-at-dawn-7',
     kept: {
       origins: ['https://shop.test'],
@@ -551,21 +551,21 @@ test.each([
   },
   {
     holds: 'card' as const,
-    seal: (earlier: ReturnType<typeof buildEarlierLock>) =>
-      sealEarlierValue(
-        earlier.lock.publicKey,
+    seal: (saved: ReturnType<typeof buildSavedLock>) =>
+      sealForLock(
+        saved.lock.publicKey,
         '{"number":"4000111122223333","expiry":"11/31","code":"907"}',
       ),
     value: '{"number":"4000111122223333","expiry":"11/31","code":"907"}',
     kept: buildCardSites(),
   },
-])('it opens a $holds that an earlier nixie locked, after its recovery code', async (row) => {
+])('it opens a saved $holds that is locked, after its recovery code', async (row) => {
   const ctx = await setupTest();
 
-  const earlier = buildEarlierLock();
+  const saved = buildSavedLock();
   const client = createTestLockClient();
 
-  await ctx.seed(ctx.locked(row.seal(earlier), row.holds));
+  await ctx.seed(ctx.locked(row.seal(saved), row.holds));
 
   const opened = await ctx.open();
   const secretsKept = await opened.host.readPorts((wired) => opened.vault.entries.list({ wired }));
@@ -577,7 +577,7 @@ test.each([
   invariant(read.kind === 'done' && read.value.lock !== null, 'the lock came in');
 
   const view = read.value.lock;
-  const recovery = { kind: 'recovery', code: earlier.code } as const;
+  const recovery = { kind: 'recovery', code: saved.code } as const;
   const privateKey = client.openCopy(view.recoveryCopy, recovery, view.salt);
 
   invariant(privateKey, 'the code opens the recovery copy');
@@ -648,19 +648,19 @@ test.each([
   });
 });
 
-test('it sets up locks that open, in place of the pair that an earlier nixie left with nothing locked', async () => {
+test('it sets up locks that open, in place of a saved pair with nothing locked', async () => {
   const ctx = await setupTest();
 
-  const earlier = buildEarlierLock();
+  const saved = buildSavedLock();
   const client = createTestLockClient();
 
-  await ctx.seed(ctx.locked(earlier.sealed));
+  await ctx.seed(ctx.locked(saved.sealed));
 
   const opened = await ctx.open();
   const ref = await opened.readFirstRef();
   const row = await ctx.readSubjectID(ref);
 
-  // The worker that ends an idle pair waits, so the pair of the earlier nixie is still there.
+  // The worker that ends an idle pair waits, so the saved pair is still there.
   await opened.you.act('kernel.pause', {});
   await opened.you.act('kernel.forget', { subject: { type: 'secrets.secret', id: row } });
 

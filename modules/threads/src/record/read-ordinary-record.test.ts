@@ -29,7 +29,7 @@ async function setupTest() {
       restore: { shortIDPrefix: 'rst', forget: 'never' },
     },
     migrations: THREADS_MIGRATIONS,
-    uses: { legacy: search.use(RECORD_SEARCH) },
+    uses: { inbox: search.use(RECORD_SEARCH) },
   });
 
   const journal = defineFeature<object>()({
@@ -76,7 +76,7 @@ async function setupTest() {
 
   const read = kit.operation(
     buildReadRecord(
-      kit.uses.legacy,
+      kit.uses.inbox,
       () => ['threads.text'],
       (value) => value.replaceAll('ancient-key', '[hidden]'),
       {
@@ -138,9 +138,9 @@ async function setupTest() {
     addThread: (
       threadID: string,
       agentID: string,
-      legacyInboxes: OrdinaryRecordThread['legacyInboxes'] = [],
+      inboxes: OrdinaryRecordThread['inboxes'] = [],
     ) => {
-      threads.set(threadID, { threadID, legacyInboxes, agents: [agentID] });
+      threads.set(threadID, { threadID, inboxes, agents: [agentID] });
     },
     addMessage: (
       place: Omit<Extract<OrdinaryRecordPlace, { kind: 'message' }>, 'messageID' | 'seq' | 'atMs'>,
@@ -161,7 +161,7 @@ async function setupTest() {
 
         return subject.id;
       }),
-    addLegacyReply: (inboxID: string, text: string) =>
+    addInboxReply: (inboxID: string, text: string) =>
       host.write(feature, async (tx) => {
         const subject = tx.newSubject('threads.message');
 
@@ -174,7 +174,7 @@ async function setupTest() {
 
         return subject.id;
       }),
-    forgetLegacyReply: (id: string) =>
+    forgetInboxReply: (id: string) =>
       host.write(feature, (tx) => tx.forget({ type: 'threads.message', id })),
     addFailure: (
       place: Omit<Extract<OrdinaryRecordPlace, { kind: 'failed-turn' }>, 'seq' | 'atMs'>,
@@ -203,7 +203,7 @@ test('it searches ordinary threads without a membership in the target and keeps 
   ctx.addThread('studio', 'fern', [{ inboxID: 'first-inbox', participantID: 'fern' }]);
   ctx.addThread('orchard', 'linden');
 
-  const legacy = await ctx.addLegacyReply('first-inbox', 'buy a cedar after lunch');
+  const inboxReply = await ctx.addInboxReply('first-inbox', 'buy a cedar after lunch');
 
   const canonical = await ctx.addMessage(
     { kind: 'message', threadID: 'orchard', who: 'assistant', sentBy: { agentID: 'linden' } },
@@ -233,7 +233,7 @@ test('it searches ordinary threads without a membership in the target and keeps 
         },
         {
           threadID: 'studio',
-          messageID: legacy,
+          messageID: inboxReply,
           who: 'assistant',
           sentBy: { agentID: 'fern' },
           atMs: expect.any(Number),
@@ -245,7 +245,7 @@ test('it searches ordinary threads without a membership in the target and keeps 
     },
     sources: [
       { type: 'journal.post', id: canonical },
-      { type: 'threads.message', id: legacy },
+      { type: 'threads.message', id: inboxReply },
     ],
   });
 });
@@ -371,7 +371,7 @@ test('it opens a mirrored reply by its old ID without returning forgotten words'
 
   ctx.addThread('studio', 'fern', [{ inboxID: 'first-inbox', participantID: 'fern' }]);
 
-  const original = await ctx.addLegacyReply('first-inbox', 'buy the carved bench');
+  const original = await ctx.addInboxReply('first-inbox', 'buy the carved bench');
 
   const messageID = await ctx.addMessage(
     {
@@ -384,7 +384,7 @@ test('it opens a mirrored reply by its old ID without returning forgotten words'
     { text: 'buy the carved bench' },
   );
 
-  await ctx.forgetLegacyReply(original);
+  await ctx.forgetInboxReply(original);
 
   const result = await ctx.read({ messageID: original });
 

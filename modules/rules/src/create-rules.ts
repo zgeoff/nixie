@@ -22,7 +22,6 @@ import { toShownRule } from './callers/to-shown-rule.ts';
 import { toStoredRule } from './callers/to-stored-rule.ts';
 import { buildChangeRule } from './change/build-change-rule.ts';
 import { buildRuleHistory } from './change/build-rule-history.ts';
-import { createArchivedRules } from './change/create-archived-rules.ts';
 import { createRuleItems } from './change/create-rule-items.ts';
 import { upgradeEffects } from './change/upgrade-effects.ts';
 import type { ConvertEffects } from './change/upgrade-effects.ts';
@@ -161,10 +160,6 @@ export function createRules(options: RulesOptions) {
   });
 
   const items = createRuleItems(core, options.isShippedNote ?? (() => false));
-
-  const archived = createArchivedRules({
-    readVersion: (tx, id, version) => core.read(tx, { type: 'rules.rule', id }, version),
-  });
 
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
@@ -473,7 +468,6 @@ export function createRules(options: RulesOptions) {
       buildSuggestionsProjection(),
       buildMandatesProjection(),
     ],
-    inMemory: [archived.projection],
     workers,
   });
 
@@ -482,9 +476,7 @@ export function createRules(options: RulesOptions) {
     const isRuled = input.actor.id !== consent.you;
     const stored = isRuled ? await readStoredRules(tx, 'active') : [];
 
-    const effective = await archived.readForAttempts(tx, input, stored);
-
-    return readPolicyRuling(tx, input, effective, { ...options, starterRules });
+    return readPolicyRuling(tx, input, stored, { ...options, starterRules });
   });
 
   return {

@@ -23,12 +23,6 @@ export const SIGN_IN_KINDS = {
   failed: 'models.code-failed',
 } as const;
 
-export const LEGACY_SIGN_IN_KINDS = {
-  asked: 'models.connect-asked',
-  started: 'models.connect-started',
-  failed: 'models.connect-failed',
-} as const;
-
 // A provider's own fault can look like a bad key, so a refused one is tried again after this long.
 export const REFUSAL_STANDS_MS = 60 * 60_000;
 

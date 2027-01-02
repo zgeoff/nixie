@@ -190,12 +190,12 @@ async function setupTest(image: string | null = 'code-test') {
       cause: [{ type: 'threads.thread', id: 'conversation' }],
     }),
     outsideThreads: testHost.host.capability(assistant, [...reach]),
-    task: (taskID: string) => inThread(`tasks/${taskID}`),
-    conversationThenTask: (taskID: string) =>
+    inThread: (threadID: string) => inThread(threadID),
+    conversationThenThread: (threadID: string) =>
       testHost.host.capability(assistant, [...reach], {
         cause: [
           { type: 'threads.thread', id: 'conversation' },
-          { type: 'threads.thread', id: `tasks/${taskID}` },
+          { type: 'threads.thread', id: threadID },
         ],
       }),
     writeRun,
@@ -233,8 +233,8 @@ async function setupTest(image: string | null = 'code-test') {
       return z.object({ picture: z.string() }).parse(painted.value).picture;
     },
 
-    // Uploads a photo as you, and sends it to the task in a message.
-    sendPhotoToTask: async (taskID: string) => {
+    // Uploads a photo as you, and sends it to the thread in a message.
+    sendPhotoToThread: async (threadID: string) => {
       const photo = await encodeTestPicture({ width: 40, height: 30 }, 'png');
 
       const made = await capabilityOfUser().actByName('files.upload', {
@@ -247,8 +247,6 @@ async function setupTest(image: string | null = 'code-test') {
       const file = z.object({ file: z.string() }).parse(made.value).file;
 
       await first.service.web.writeUpload(file, { name: 'fence.png', bytes: photo });
-
-      const threadID = `tasks/${taskID}`;
 
       await openThread(threadID);
 
@@ -432,9 +430,9 @@ test('it reads any file its thread may open, such as one another feature saved t
   });
 });
 
-test("it opens a task's file in the conversation and in another task", async () => {
+test("it opens a thread's file in the conversation and in another thread", async () => {
   const ctx = await setupTest();
-  const file = await ctx.writeFile('out/a.txt', 'leek', 'tasks/weekly-harvest');
+  const file = await ctx.writeFile('out/a.txt', 'leek', 'weekly-harvest');
 
   const input = {
     language: 'bash' as const,
@@ -444,7 +442,7 @@ test("it opens a task's file in the conversation and in another task", async () 
 
   const results = [
     await ctx.conversation.act('code.run', input),
-    await ctx.task('seed-order').act('code.run', input),
+    await ctx.inThread('seed-order').act('code.run', input),
   ];
 
   const read = { kind: 'done', value: { kind: 'ran', stdout: { text: 'leek' } } };
@@ -455,11 +453,11 @@ test("it opens a task's file in the conversation and in another task", async () 
   });
 });
 
-test("it opens the conversation's file in a task", async () => {
+test("it opens the conversation's file in another thread", async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/onion.txt', 'onion');
 
-  const result = await ctx.task('weekly-harvest').act('code.run', {
+  const result = await ctx.inThread('weekly-harvest').act('code.run', {
     language: 'bash',
     program: 'cat onion.txt',
     files: [{ path: 'onion.txt', fileID: file }],
@@ -471,10 +469,10 @@ test("it opens the conversation's file in a task", async () => {
   });
 });
 
-test('it opens a file in both threads when its run cause names the conversation and a task', async () => {
+test('it opens a file in both threads when its run cause names the conversation and another thread', async () => {
   const ctx = await setupTest();
 
-  const ran = await ctx.conversationThenTask('weekly-harvest').act('code.run', {
+  const ran = await ctx.conversationThenThread('weekly-harvest').act('code.run', {
     language: 'bash',
     program: 'write out/garlic.txt garlic',
   });
@@ -491,7 +489,7 @@ test('it opens a file in both threads when its run cause names the conversation 
 
   const results = [
     await ctx.conversation.act('code.run', input),
-    await ctx.task('weekly-harvest').act('code.run', input),
+    await ctx.inThread('weekly-harvest').act('code.run', input),
   ];
 
   const read = { kind: 'done', value: { kind: 'ran', stdout: { text: 'garlic' } } };
@@ -527,9 +525,9 @@ test('it opens the file of a run outside any thread in the conversation and for 
   });
 });
 
-test("it opens a task's file in the conversation before and after the task sends it", async () => {
+test("it opens another thread's file in the conversation before and after that thread sends it", async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeRun('out/beet.txt', 'beet', 'tasks/weekly-harvest');
+  const written = await ctx.writeRun('out/beet.txt', 'beet', 'weekly-harvest');
 
   const input = {
     language: 'bash' as const,
@@ -540,7 +538,7 @@ test("it opens a task's file in the conversation before and after the task sends
   const before = await ctx.conversation.act('code.run', input);
 
   const sent = await ctx
-    .task('weekly-harvest')
+    .inThread('weekly-harvest')
     .act('code.send-file', { fileID: written.file, caption: 'The beet count' });
 
   const after = await ctx.conversation.act('code.run', input);
@@ -604,7 +602,7 @@ test('it sends a file that no code run wrote as the source of its own message', 
 
 test('it keeps the message in which it sent a photo, with the photo, once the user forgets the message that brought it', async () => {
   const ctx = await setupTest();
-  const uploaded = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToThread('fence');
 
   const photo = uploaded.photo;
 
@@ -622,9 +620,9 @@ test('it keeps the message in which it sent a photo, with the photo, once the us
   });
 });
 
-test('it looks at one corner of a photo that you sent to a task, and sends it to you, from the conversation', async () => {
+test('it looks at one corner of a photo that you sent to another thread, and sends it to you, from the conversation', async () => {
   const ctx = await setupTest();
-  const uploaded = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToThread('fence');
 
   const photo = uploaded.photo;
   const region = { left: 0, top: 0, width: 0.5, height: 0.25 };
@@ -642,13 +640,13 @@ test('it looks at one corner of a photo that you sent to a task, and sends it to
   });
 });
 
-test('it lets a task send you a file in a nixie with no code image', async () => {
+test('it lets a thread send you a file in a nixie with no code image', async () => {
   const ctx = await setupTest(null);
-  const uploaded = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToThread('fence');
 
   const photo = uploaded.photo;
 
-  const sent = await ctx.task('fence').act('code.send-file', { fileID: photo });
+  const sent = await ctx.inThread('fence').act('code.send-file', { fileID: photo });
   const marked = await ctx.user.actByName('code.read-sent', { fileIDs: [photo] });
   const shown = await ctx.readShown();
 
@@ -659,13 +657,13 @@ test('it lets a task send you a file in a nixie with no code image', async () =>
   });
 });
 
-test('it sends a photo that you attached to another task', async () => {
+test('it sends a photo that you attached to another thread', async () => {
   const ctx = await setupTest();
-  const uploaded = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToThread('fence');
 
   const photo = uploaded.photo;
 
-  const sent = await ctx.task('seeds').act('code.send-file', { fileID: photo });
+  const sent = await ctx.inThread('seeds').act('code.send-file', { fileID: photo });
 
   expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID: photo } });
 });
@@ -673,7 +671,7 @@ test('it sends a photo that you attached to another task', async () => {
 test('it sends a picture that no thread made', async () => {
   const ctx = await setupTest();
   const picture = await ctx.writeThreadlessPicture();
-  const sent = await ctx.task('seeds').act('code.send-file', { fileID: picture });
+  const sent = await ctx.inThread('seeds').act('code.send-file', { fileID: picture });
 
   expect(sent).toMatchObject({
     kind: 'done',
@@ -703,7 +701,7 @@ test('it leaves the kept streams of a run out of the list of files', async () =>
 test('it sends a saved text file from a different thread', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/kale.txt', 'kale');
-  const result = await ctx.task('weekly-harvest').act('code.send-file', { fileID: file });
+  const result = await ctx.inThread('weekly-harvest').act('code.send-file', { fileID: file });
   const shown = await ctx.readShown();
 
   expect({ result, shown }).toMatchObject({
@@ -752,7 +750,7 @@ test('it refuses to send a file whose stored bytes are gone, and delivers nothin
       actionID: expect.any(String),
       refusal: {
         kind: 'refused',
-        message: `No file ${file} is open to this conversation or task. It may have been forgotten.`,
+        message: `No file ${file} is open to this thread. It may have been forgotten.`,
       },
     },
     shown: [],
@@ -894,13 +892,15 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
 
   ctx.fake.gate.isHeld = true;
 
-  const running = ctx.task('seed-order').act('code.run', { language: 'bash', program: 'echo 1' });
+  const running = ctx
+    .inThread('seed-order')
+    .act('code.run', { language: 'bash', program: 'echo 1' });
 
   await waitFor(() => {
     expect(ctx.fake.gate.waiting).toHaveLength(1);
   });
 
-  await ctx.stopThread('tasks/seed-order');
+  await ctx.stopThread('seed-order');
 
   ctx.fake.gate.waiting[0]?.resolve();
 
@@ -911,7 +911,7 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
   });
 
   expect({ result, programs, made: ctx.fake.made.length }).toStrictEqual({
-    result: { kind: 'revoked', cause: { type: 'threads.thread', id: 'tasks/seed-order' } },
+    result: { kind: 'revoked', cause: { type: 'threads.thread', id: 'seed-order' } },
     programs: [],
     made: 1,
   });
@@ -920,7 +920,7 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
 test('it finishes the program when the thread opening and assignment are forgotten', async () => {
   const ctx = await setupTest();
 
-  await ctx.openThread('tasks/seed-order');
+  await ctx.openThread('seed-order');
 
   const runLines = ctx.fake.exec;
   const programs: string[] = [];
@@ -933,13 +933,15 @@ test('it finishes the program when the thread opening and assignment are forgott
 
   ctx.fake.gate.isHeld = true;
 
-  const running = ctx.task('seed-order').act('code.run', { language: 'bash', program: 'echo 1' });
+  const running = ctx
+    .inThread('seed-order')
+    .act('code.run', { language: 'bash', program: 'echo 1' });
 
   await waitFor(() => {
     expect(ctx.fake.gate.waiting).toHaveLength(1);
   });
 
-  const forgotten = await ctx.forget({ type: 'threads.thread', id: 'tasks/seed-order' });
+  const forgotten = await ctx.forget({ type: 'threads.thread', id: 'seed-order' });
 
   ctx.fake.gate.waiting[0]?.resolve();
 
@@ -954,7 +956,7 @@ test('it finishes the program when the thread opening and assignment are forgott
   ctx.fake.gate.isHeld = false;
 
   const again = await ctx
-    .task('seed-order')
+    .inThread('seed-order')
     .act('code.run', { language: 'bash', program: 'echo 2' });
 
   expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 2 } });
@@ -1198,7 +1200,7 @@ test('it shows the first four pictures by path, past the tables beside them, and
 test('it knows a file that a code run wrote, after a forget too, from one that you uploaded', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
-  const uploaded = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToThread('fence');
 
   const photo = uploaded.photo;
 
@@ -1215,10 +1217,10 @@ test('it knows a file that a code run wrote, after a forget too, from one that y
 
 test('it forgets a code run and keeps the file it produced', async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeRun('out/leek.txt', 'leek', 'tasks/weekly-harvest');
+  const written = await ctx.writeRun('out/leek.txt', 'leek', 'weekly-harvest');
 
   await ctx
-    .task('weekly-harvest')
+    .inThread('weekly-harvest')
     .act('code.send-file', { fileID: written.file, caption: 'Leeks' });
 
   const forgotten = await ctx.user.actByName('code.forget', { run: written.run });
@@ -1267,7 +1269,7 @@ test('it opens both outputs of a forgotten code run and recognizes them after re
 
   invariant(first !== undefined && second !== undefined, 'the program wrote two files');
 
-  const uploaded = await ctx.sendPhotoToTask('orchard');
+  const uploaded = await ctx.sendPhotoToThread('orchard');
   const forgotten = await ctx.user.actByName('code.forget', { run: ran.value.run });
   const user = await ctx.rebuildForUser();
   const events = await ctx.readCodeEvents();
@@ -1401,11 +1403,11 @@ test('it keeps the stream of a later code run, and the file it wrote, once the u
 
 test('it removes a kept stream that outlasts the message whose file it read once you forget its code run', async () => {
   const ctx = await setupTest();
-  const uploaded = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToThread('fence');
 
   const photo = uploaded.photo;
 
-  const ran = await ctx.task('fence').act('code.run', {
+  const ran = await ctx.inThread('fence').act('code.run', {
     language: 'bash',
     program: 'fill 40000\nwrite out/copy.txt copy',
     files: [{ path: 'fence.png', fileID: photo }],

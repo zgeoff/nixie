@@ -1,12 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import type { JsonObject } from '@heynixie/kernel';
-import {
-  buildMarket,
-  buildSubjectsService,
-  capabilityAllExcept,
-  startTestHost,
-} from '@heynixie/kernel/test-utils';
+import { buildMarket, capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -187,11 +182,9 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   });
 
   const features = [ruling.feature, notebook, devices, market, web, wallet, mailbox] as const;
-  const services = [buildSubjectsService('tasks', ['run', 'job'])];
 
   const testHost = await startTestHost({
     features,
-    services,
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'assistant', label: 'the assistant' },
@@ -324,7 +317,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     asAssistantInMarket: () =>
       capabilityAllExcept(
         testHost.host,
-        { features, services },
+        { features },
         { id: 'assistant', label: 'the assistant' },
         [],
       ),
@@ -386,7 +379,6 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       return { refused: status.value.refusedPlaces, questions: asked.value };
     },
     runLapses: () => testHost.runWorker('rules.rule-lapses'),
-    operations: Object.keys(ruling.feature.operations),
     readLapses: () =>
       testHost.read(ruling.feature, (tx) =>
         tx.db.selectFrom('rules_lapses').select(['version']).execute(),
@@ -514,12 +506,6 @@ test('it lists the effects a rule can match even when you cannot run the operati
       { effect: 'stall.wave', operations: ['stall.wave'] },
     ],
   });
-});
-
-test('it registers neither task grant operation', async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.operations).not.toIncludeAnyMembers(['rules.grant', 'rules.take-back-grant']);
 });
 
 test('it refuses an action a deny rule matches, crediting the rule at its version', async () => {

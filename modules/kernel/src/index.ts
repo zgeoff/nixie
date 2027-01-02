@@ -147,7 +147,6 @@ export type {
 } from './core-tier/types.ts';
 
 export { parseStored, UnreadableEventError } from '@heynixie/events';
-export { isBroughtAllowed } from './authoring/is-brought-allowed.ts';
 export { isUseAllowed } from './authoring/is-use-allowed.ts';
 export { toBroughtReach } from './authoring/to-brought-reach.ts';
 export type { UseLimit } from './authoring/is-use-allowed.ts';

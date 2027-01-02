@@ -308,20 +308,6 @@ async function setupTest(
         current.parts.desk.messages.readThread(tx.wired, id),
       ),
 
-    // Begins a run as an older release did, held to some operations and uses.
-    writeNarrowedRun: (id: string, operations: readonly string[], seeds: readonly string[]) =>
-      running.host.write(current.parts.service.owner, (tx) =>
-        tx.append({
-          kind: 'threads.run-began',
-          subject: { type: 'threads.thread', id },
-          clear: {
-            run: { type: 'bench.job', id: `${id}-run` },
-            operations: [...operations],
-            onlyUses: [{ type: 'yard.seed', in: [...seeds] }],
-          },
-        }),
-      ),
-
     // A crew thread runs one job, which is its run.
     openCrew: (id: string) =>
       running.host.write(current.parts.crew.feature, async (tx) => {
@@ -565,10 +551,10 @@ test('it hears a message once when its sender delivers the key again', async () 
 test('it answers unknown for no thread, and ended for one that is over', async () => {
   const ctx = await setupTest();
 
-  await ctx.openDesk('task');
-  await ctx.finishDesk('task');
+  await ctx.openDesk('plot');
+  await ctx.finishDesk('plot');
 
-  const answers = [await ctx.tell('nowhere', 'hello'), await ctx.tell('task', 'hello')];
+  const answers = [await ctx.tell('nowhere', 'hello'), await ctx.tell('plot', 'hello')];
 
   expect(answers).toStrictEqual([{ kind: 'unknown' }, { kind: 'ended' }]);
 });
@@ -742,9 +728,9 @@ test('it starts no step for a thread that is held, and steps the others', async 
   const ctx = await setupTest();
 
   await ctx.openDesk('home');
-  await ctx.openDesk('task');
+  await ctx.openDesk('plot');
   await ctx.tell('home', 'hello');
-  await ctx.tell('task', 'plant peas');
+  await ctx.tell('plot', 'plant peas');
   await ctx.holdThread('home');
   await ctx.runDesk();
 
@@ -763,20 +749,20 @@ test('it keeps a held approval on an ordinary interrupt and a stop by another fe
     },
   });
 
-  await ctx.openDesk('task');
-  await ctx.tell('task', 'plant peas');
+  await ctx.openDesk('plot');
+  await ctx.tell('plot', 'plant peas');
   await ctx.runDesk();
-  await ctx.holdThread('task');
+  await ctx.holdThread('plot');
 
   const approval = await ctx.approve();
 
-  await ctx.interruptDesk('task');
+  await ctx.interruptDesk('plot');
 
   const stopped = await ctx.inBench((tx) =>
-    ctx.parts().bench.work.interrupt(tx.wired, 'task', { rejectHeldApprovals: 'The work ended.' }),
+    ctx.parts().bench.work.interrupt(tx.wired, 'plot', { rejectHeldApprovals: 'The work ended.' }),
   );
 
-  await ctx.releaseThread('task');
+  await ctx.releaseThread('plot');
   await ctx.runDue();
 
   expect({ approval, stopped, planted: ctx.outside.plants }).toMatchObject({
@@ -798,15 +784,15 @@ test('it brings an approved result to the thread after its turn ended, once', as
     },
   });
 
-  await ctx.openDesk('task');
-  await ctx.tell('task', 'plant peas');
+  await ctx.openDesk('plot');
+  await ctx.tell('plot', 'plant peas');
   await ctx.runDesk();
   await ctx.approve();
   await ctx.runDue();
   await ctx.runDue();
   await ctx.runDesk();
 
-  const transcript = await ctx.readTranscript('task');
+  const transcript = await ctx.readTranscript('plot');
 
   expect(transcript.slice(-2)).toStrictEqual([
     'late call-1: {"kind":"done","value":"planted peas"}',
@@ -826,8 +812,8 @@ test('it tells the thread that a question was put off, and again when it is back
     },
   });
 
-  await ctx.openDesk('task');
-  await ctx.tell('task', 'plant peas');
+  await ctx.openDesk('plot');
+  await ctx.tell('plot', 'plant peas');
   await ctx.runDesk();
   await ctx.putOff(ctx.readClock().now() + 60_000);
   await ctx.runDue();
@@ -838,7 +824,7 @@ test('it tells the thread that a question was put off, and again when it is back
   await ctx.runDue();
   await ctx.runDesk();
 
-  const transcript = await ctx.readTranscript('task');
+  const transcript = await ctx.readTranscript('plot');
 
   expect(transcript.slice(-4)).toStrictEqual([
     'late call-1: {"kind":"asked","isBack":false}',
@@ -861,10 +847,10 @@ test('it brings a late result to the thread that started one that has ended', as
   });
 
   await ctx.openDesk('home');
-  await ctx.openDesk('task', 'home');
-  await ctx.tell('task', 'plant peas');
+  await ctx.openDesk('plot', 'home');
+  await ctx.tell('plot', 'plant peas');
   await ctx.runDesk();
-  await ctx.finishDesk('task');
+  await ctx.finishDesk('plot');
   await ctx.approve();
   await ctx.runDue();
   await ctx.runDesk();
@@ -2235,17 +2221,17 @@ test('it starts when a row names a kind whose only reach is what features bring'
   await expect(starting).resolves.toBeDefined();
 });
 
-test.each(['task', 'nowhere'])(
+test.each(['plot', 'nowhere'])(
   'it refuses to open a thread that names %s as the thread that started it',
   async (starter) => {
     const ctx = await setupTest();
 
     await ctx.openDesk('home');
 
-    const opening = ctx.openDesk('task', starter);
+    const opening = ctx.openDesk('plot', starter);
 
     await expect(opening).rejects.toThrow(
-      `the thread task names ${starter} as its starter, which is no thread opened before it`,
+      `the thread plot names ${starter} as its starter, which is no thread opened before it`,
     );
   },
 );
@@ -2298,22 +2284,22 @@ test('it gives no step after a stop that leaves the thread ended, and the starte
   });
 
   await ctx.openDesk('home');
-  await ctx.openDesk('task', 'home');
-  await ctx.beginDesk('task', 'run-1');
-  await ctx.tell('task', 'plant peas');
+  await ctx.openDesk('plot', 'home');
+  await ctx.beginDesk('plot', 'run-1');
+  await ctx.tell('plot', 'plant peas');
   await ctx.runDesk();
 
-  const before = await ctx.readTranscript('task');
+  const before = await ctx.readTranscript('plot');
 
-  await ctx.stopDesk('task');
+  await ctx.stopDesk('plot');
   await ctx.runDue();
   await ctx.runDesk();
 
-  const task = await ctx.readTranscript('task');
+  const plot = await ctx.readTranscript('plot');
   const home = await ctx.readTranscript('home');
 
-  expect({ task, home }).toStrictEqual({
-    task: before,
+  expect({ plot, home }).toStrictEqual({
+    plot: before,
     home: ['late of another thread: {"kind":"withdrawn"}', 'ok'],
   });
 });
@@ -2330,9 +2316,9 @@ test('it ends a running action and a running step at once when the run stops', a
     },
   });
 
-  await ctx.openDesk('task');
-  await ctx.beginDesk('task', 'run-1');
-  await ctx.tell('task', 'dig please');
+  await ctx.openDesk('plot');
+  await ctx.beginDesk('plot', 'run-1');
+  await ctx.tell('plot', 'dig please');
 
   const stepping = ctx.runDesk();
 
@@ -2340,11 +2326,11 @@ test('it ends a running action and a running step at once when the run stops', a
     expect(ctx.outside.digs).toStrictEqual(['north']);
   });
 
-  await ctx.stopDesk('task');
+  await ctx.stopDesk('plot');
 
   await stepping;
 
-  const transcript = await ctx.readTranscript('task');
+  const transcript = await ctx.readTranscript('plot');
 
   expect(transcript).toStrictEqual(['heard: dig please', '']);
 });
@@ -2353,17 +2339,17 @@ test('it keeps nothing from a step whose run finished under it', async () => {
   const ctx = await setupTest();
 
   ctx.script.model = async () => {
-    await ctx.finishDesk('task');
+    await ctx.finishDesk('plot');
 
     return { text: 'too late' };
   };
 
-  await ctx.openDesk('task');
-  await ctx.beginDesk('task', 'run-1');
-  await ctx.tell('task', 'hello');
+  await ctx.openDesk('plot');
+  await ctx.beginDesk('plot', 'run-1');
+  await ctx.tell('plot', 'hello');
   await ctx.runDesk();
 
-  const transcript = await ctx.readTranscript('task');
+  const transcript = await ctx.readTranscript('plot');
 
   expect(transcript).toStrictEqual(['heard: hello']);
 });
@@ -2438,9 +2424,9 @@ test('it ends the turn on an interrupt, keeps the run, and goes on with the next
 
   ctx.script.model = (_transcript, signal) => waitForAbort(signal);
 
-  await ctx.openDesk('task');
-  await ctx.beginDesk('task', 'run-1');
-  await ctx.tell('task', 'hello');
+  await ctx.openDesk('plot');
+  await ctx.beginDesk('plot', 'run-1');
+  await ctx.tell('plot', 'hello');
 
   const stepping = ctx.runDesk();
 
@@ -2448,16 +2434,16 @@ test('it ends the turn on an interrupt, keeps the run, and goes on with the next
     expect(ctx.script.heard).toHaveLength(1);
   });
 
-  await ctx.interruptDesk('task');
+  await ctx.interruptDesk('plot');
 
   await stepping;
 
   ctx.script.model = buildScript({});
 
-  await ctx.tell('task', 'go on');
+  await ctx.tell('plot', 'go on');
   await ctx.runDesk();
 
-  const transcript = await ctx.readTranscript('task');
+  const transcript = await ctx.readTranscript('plot');
 
   expect(transcript).toStrictEqual(['heard: hello', 'interrupted', 'heard: go on', 'ok']);
 });
@@ -2468,9 +2454,9 @@ test('it ends the turn after a restart, when nixie died before the step heard th
   // A step that never answers stands for the one that died.
   ctx.script.model = () => new Promise(() => {});
 
-  await ctx.openDesk('task');
-  await ctx.beginDesk('task', 'run-1');
-  await ctx.tell('task', 'hello');
+  await ctx.openDesk('plot');
+  await ctx.beginDesk('plot', 'run-1');
+  await ctx.tell('plot', 'hello');
 
   void ctx.runDesk();
 
@@ -2478,7 +2464,7 @@ test('it ends the turn after a restart, when nixie died before the step heard th
     expect(ctx.script.heard).toHaveLength(1);
   });
 
-  await ctx.interruptDesk('task');
+  await ctx.interruptDesk('plot');
 
   ctx.script.model = buildScript({});
 
@@ -2486,7 +2472,7 @@ test('it ends the turn after a restart, when nixie died before the step heard th
   await ctx.runDesk();
   await ctx.runDesk();
 
-  const transcript = await ctx.readTranscript('task');
+  const transcript = await ctx.readTranscript('plot');
 
   expect(transcript).toStrictEqual(['heard: hello', 'interrupted']);
 });
@@ -2518,13 +2504,13 @@ test('it steps at once to end the turn of a thread that waits to look again, on 
 test('it keeps no interrupt for a thread with no turn to end', async () => {
   const ctx = await setupTest();
 
-  await ctx.openDesk('task');
-  await ctx.beginDesk('task', 'run-1');
-  await ctx.interruptDesk('task');
-  await ctx.tell('task', 'hello');
+  await ctx.openDesk('plot');
+  await ctx.beginDesk('plot', 'run-1');
+  await ctx.interruptDesk('plot');
+  await ctx.tell('plot', 'hello');
   await ctx.runDesk();
 
-  const transcript = await ctx.readTranscript('task');
+  const transcript = await ctx.readTranscript('plot');
 
   expect(transcript).toStrictEqual(['heard: hello', 'ok']);
 });
@@ -2532,15 +2518,15 @@ test('it keeps no interrupt for a thread with no turn to end', async () => {
 test.each([
   [
     'an ended thread',
-    (ctx: Awaited<ReturnType<typeof setupTest>>) => ctx.finishDesk('task'),
+    (ctx: Awaited<ReturnType<typeof setupTest>>) => ctx.finishDesk('plot'),
     {},
-    'the thread task has ended, so no run begins on it',
+    'the thread plot has ended, so no run begins on it',
   ],
   [
     'a second run',
-    (ctx: Awaited<ReturnType<typeof setupTest>>) => ctx.beginDesk('task', 'run-1'),
+    (ctx: Awaited<ReturnType<typeof setupTest>>) => ctx.beginDesk('plot', 'run-1'),
     {},
-    'the thread task has a run; finish or stop it before the next',
+    'the thread plot has a run; finish or stop it before the next',
   ],
   [
     'a run that is not its own subject',
@@ -2551,89 +2537,18 @@ test.each([
 ])('#begin refuses %s', async (_case, seed, run, refusal) => {
   const ctx = await setupTest();
 
-  await ctx.openDesk('task');
+  await ctx.openDesk('plot');
 
   await seed(ctx);
 
   const beginning = ctx.inDesk((tx) =>
-    ctx.parts().desk.work.begin(tx.wired, 'task', {
+    ctx.parts().desk.work.begin(tx.wired, 'plot', {
       run: { type: 'desk.run', id: 'run-2' },
       ...run,
     }),
   );
 
   await expect(beginning).rejects.toThrow(refusal);
-});
-
-test('it holds a step to what an older store narrowed its run and its starter to', async () => {
-  const ctx = await setupTest();
-
-  const seen: { offered: string[]; onlyUses: unknown }[] = [];
-
-  ctx.script.bench = async (step) => {
-    const listings = await step.commit((tx) => step.capability.listOffered(tx.wired));
-
-    seen.push({
-      offered: listings.map((listing) => listing.operation),
-      onlyUses: step.capability.onlyUses,
-    });
-
-    const unread = await step.unread();
-
-    await step.commit((tx) => tx.take(unread));
-  };
-
-  await ctx.openBench('starter');
-  await ctx.writeNarrowedRun('starter', ['yard.dig', 'yard.plant'], ['peas', 'beans']);
-
-  await ctx.inBench((tx) =>
-    ctx.parts().bench.work.open(tx.wired, { id: 'job', cause: [], startedBy: 'starter' }),
-  );
-
-  await ctx.writeNarrowedRun('job', ['yard.fetch', 'yard.plant'], ['peas']);
-  await ctx.tell('job', 'plant');
-  await ctx.runBench();
-
-  expect(seen).toStrictEqual([
-    {
-      offered: ['yard.plant'],
-      onlyUses: [
-        { type: 'yard.seed', in: ['peas', 'beans'] },
-        { type: 'yard.seed', in: ['peas'] },
-      ],
-    },
-  ]);
-});
-
-test('it keeps what an older store never gave a job from every job that starts from it', async () => {
-  const ctx = await setupTest();
-
-  const offered: string[][] = [];
-
-  ctx.script.bench = async (step) => {
-    const listings = await step.commit((tx) => step.capability.listOffered(tx.wired));
-
-    offered.push(listings.map((listing) => listing.operation));
-
-    const unread = await step.unread();
-
-    await step.commit((tx) => tx.take(unread));
-  };
-
-  await ctx.openBench('home');
-  await ctx.writeNarrowedRun('home', ['yard.dig', 'yard.plant'], ['peas']);
-
-  for (const [id, startedBy] of [
-    ['task', 'home'],
-    ['sub', 'task'],
-  ] as const) {
-    await ctx.inBench((tx) => ctx.parts().bench.work.open(tx.wired, { id, cause: [], startedBy }));
-  }
-
-  await ctx.tell('sub', 'dig');
-  await ctx.runBench();
-
-  expect(offered).toStrictEqual([['yard.dig', 'yard.plant']]);
 });
 
 type RunSeed = (ctx: Awaited<ReturnType<typeof setupTest>>) => Promise<unknown>;

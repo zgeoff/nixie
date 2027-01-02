@@ -123,9 +123,7 @@ export const widgetBody = z.object({
   manifest: widgetManifest,
   files: z.array(projectFile),
   images: z.array(widgetImage),
-
-  // null for a revision that says nothing of it, whose files a publish still reads
-  needs: pageNeeds.nullable().default(null),
+  needs: pageNeeds,
 });
 
 export type WidgetBody = z.infer<typeof widgetBody>;

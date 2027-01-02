@@ -23,6 +23,16 @@ test("it ends just before the open turn's message that a clear kept", () => {
 
   const records = ctx.build(
     {
+      kind: 'input',
+      zone: 'UTC',
+      wake: false,
+      turnID: 't-0',
+      messageID: 'm-2',
+      source: ctx.source,
+      sentAtMs: 1,
+      erased: false,
+    },
+    {
       kind: 'turn-ended',
       silent: false,
       omitted: false,
@@ -30,7 +40,6 @@ test("it ends just before the open turn's message that a clear kept", () => {
       outcome: 'finished',
       erased: false,
     },
-    { kind: 'cursor', messageID: 'm-2', erased: false },
     {
       kind: 'input',
       zone: 'UTC',
@@ -74,7 +83,24 @@ test('it ends at the newest message read when the open turn only woke', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'cursor', messageID: 'm-2', erased: false },
+    {
+      kind: 'input',
+      zone: 'UTC',
+      wake: false,
+      turnID: 't-0',
+      messageID: 'm-2',
+      source: ctx.source,
+      sentAtMs: 1,
+      erased: false,
+    },
+    {
+      kind: 'turn-ended',
+      silent: false,
+      omitted: false,
+      turnID: 't-0',
+      outcome: 'finished',
+      erased: false,
+    },
     { kind: 'input', wake: true, turnID: 't-1', key: 'clock-1', erased: false },
   );
 

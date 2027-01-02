@@ -76,7 +76,13 @@ export async function stageEdit(
       };
 }
 
-const EMPTY: WidgetBody = { name: '', manifest: {}, files: [], images: [], needs: null };
+const EMPTY: WidgetBody = {
+  name: '',
+  manifest: {},
+  files: [],
+  images: [],
+  needs: { problems: [], packageFiles: [] },
+};
 
 async function readStart(
   context: PrepareContext<ScreensScope>,

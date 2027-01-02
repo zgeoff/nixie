@@ -51,7 +51,7 @@ export function buildListStanding(
       const names = await deps.readUseNames(tx.wired);
       const callers = await deps.readCallers(tx.wired);
 
-      // A rule for the runs of a task names a cause that no call from here has.
+      // A rule can name a cause that no call from here has.
       const caller = { actorID: tx.action.actor.id, cause: tx.action.cause };
 
       const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {

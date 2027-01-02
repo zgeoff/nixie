@@ -49,11 +49,7 @@ export function buildEdit(
     // "Always allow" covers later edits, whichever part they change.
     pins: 'any',
     check: async (input, tx) => {
-      const issues = collectShapeIssues(
-        input,
-        parts.isOwner(tx.action.actor),
-        parts.threads !== undefined,
-      );
+      const issues = collectShapeIssues(input, parts.isOwner(tx.action.actor));
 
       if (issues.length > 0) {
         return issues;
@@ -72,7 +68,7 @@ export function buildEdit(
     impact: async (input, tx) => {
       const target = await readPromptTarget(tx, parts, input, tx.action);
 
-      const agentType = parts.threads?.subjects.agent;
+      const agentType = parts.threads.subjects.agent;
 
       return {
         changesData: true,

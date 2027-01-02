@@ -57,31 +57,11 @@ test.each([
   ['a key in capitals', 'Owner_Zone'],
   ["a variable's full name", 'NIXIE_OWNER_ZONE'],
   ['the key that would name another file', 'config_path'],
-  ['the old model key file', 'model_key_path'],
-  ['the retired backup folder', 'backup_dir'],
-  ['the retired backup interval', 'backup_every'],
-  ['the retired data backup password', 'backup_data_password'],
-  ['the retired key backup password', 'backup_key_password'],
 ])('it lists %s as unknown, and reads the other settings', (_name, key) => {
   expect(parseConfigFile(`${key}: marker-larkspur\nport: 80\n`)).toStrictEqual({
     given: { NIXIE_PORT: '80' },
     refusals: [],
     unknownKeys: [{ key }],
-  });
-});
-
-test('it directs you to the thread heartbeat without logging the former wait', () => {
-  const read = parseConfigFile('wake_after: 27m\n');
-
-  expect(read).toStrictEqual({
-    given: {},
-    refusals: [],
-    unknownKeys: [
-      {
-        key: 'wake_after',
-        hint: 'each thread now has a heartbeat of its own: set Heartbeat under Options in the thread, then remove this setting',
-      },
-    ],
   });
 });
 

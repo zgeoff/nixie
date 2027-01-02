@@ -21,8 +21,7 @@ test('it reads the saved conversation, small and named model choices', () => {
 
 test.each([
   { title: 'the named models are missing', fields: {} },
-  { title: 'the task model map remains', fields: { agentModels: {}, taskModels: {} } },
-  { title: 'the default task choice remains', fields: { agentModels: {}, task: null } },
+  { title: 'it holds an unknown field', fields: { agentModels: {}, pruning: null } },
 ])('it rejects a saved choice when $title', (row) => {
   const parsed = modelsValuesSchema.shape.choices.safeParse({
     conversation: null,
@@ -39,10 +38,10 @@ test('it keeps an explicitly empty map of named models', () => {
   expect(modelsValuesSchema.shape.choices.parse(saved)).toStrictEqual(saved);
 });
 
-test('it rejects a saved context window for the retired task role', () => {
+test('it rejects a saved context window for an unknown role', () => {
   const parsed = modelsValuesSchema.shape.contextWindows.safeParse({
     conversation: 12_000,
-    task: 24_000,
+    pruning: 24_000,
   });
 
   expect(parsed.success).toBe(false);

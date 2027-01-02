@@ -475,9 +475,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       wired: WiredTx,
       installed: readonly Feature[],
       registeredSeq: number,
-      importedAgentID?: string,
+      importedAgentID: string,
     ) => {
-      if (importedAgentID !== undefined && installed.includes(instructing.withRender)) {
+      if (installed.includes(instructing.withRender)) {
         await instructing.writePersonaAssignment(wired, importedAgentID);
       }
 

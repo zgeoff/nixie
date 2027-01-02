@@ -2,40 +2,40 @@ import { expect, test } from 'bun:test';
 import { collectRuleIssues } from './collect-rule-issues.ts';
 
 test.each([
-  ['its cause', { cause: ['tasks.run', 'tasks.jbo'] }],
-  ['the cause of an except block', { except: [{ cause: ['tasks.jbo'] }] }],
-  ['an exact subject', { subjects: [{ type: 'tasks.jbo', id: 'job-1' }] }],
+  ['its cause', { cause: ['garden.round', 'garden.pln'] }],
+  ['the cause of an except block', { except: [{ cause: ['garden.pln'] }] }],
+  ['an exact subject', { subjects: [{ type: 'garden.pln', id: 'job-1' }] }],
   [
     'an exact subject of an except block',
-    { except: [{ subjects: [{ type: 'tasks.jbo', id: 'job-1' }] }] },
+    { except: [{ subjects: [{ type: 'garden.pln', id: 'job-1' }] }] },
   ],
-  ['more than one place', { cause: ['tasks.jbo'], except: [{ cause: ['tasks.jbo'] }] }],
+  ['more than one place', { cause: ['garden.pln'], except: [{ cause: ['garden.pln'] }] }],
 ])('it flags once a cause type that nothing has in %s', (_place, fields) => {
   const issues = collectRuleIssues(
     { name: 'no night jobs', ruling: 'deny', ...fields },
     {
       effects: new Set(),
       placeLists: new Set(),
-      causeTypes: new Set(['tasks.run']),
+      causeTypes: new Set(['garden.round']),
       actorIDs: new Set(),
     },
   );
 
   expect(issues).toStrictEqual([
-    'it names the cause tasks.jbo, which nothing installed has, so that name matches no action until something that has it is installed',
+    'it names the cause garden.pln, which nothing installed has, so that name matches no action until something that has it is installed',
   ]);
 });
 
 test.each([
   ['a type of the kernel', 'kernel.action'],
-  ['a type that a feature has', 'tasks.run'],
+  ['a type that a feature has', 'garden.round'],
 ])('it never flags %s in a cause', (_type, cause) => {
   const issues = collectRuleIssues(
     { name: 'no night jobs', ruling: 'deny', cause: [cause] },
     {
       effects: new Set(),
       placeLists: new Set(),
-      causeTypes: new Set(['kernel.action', 'tasks.run']),
+      causeTypes: new Set(['kernel.action', 'garden.round']),
       actorIDs: new Set(),
     },
   );

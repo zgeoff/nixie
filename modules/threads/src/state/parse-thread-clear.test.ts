@@ -9,10 +9,8 @@ test.each<Extract<ThreadClear, { readonly clear: object }>>([
     clear: {
       feature: 'desk',
       kind: 'desk',
-      cause: [{ type: 'tasks.task', id: 't-1' }],
+      cause: [{ type: 'chores.chore', id: 'c-1' }],
       startedBy: 'home',
-      withheld: ['notes.dig'],
-      inheritedUses: [{ type: 'skills.skill', in: ['s-1'] }],
     },
   },
   {
@@ -22,21 +20,11 @@ test.each<Extract<ThreadClear, { readonly clear: object }>>([
       kind: 'desk',
       cause: [],
       startedBy: null,
-      withheld: [],
-      inheritedUses: [],
     },
   },
   {
     kind: 'threads.run-began',
-    clear: {
-      run: { type: 'desk.run', id: 'r-1' },
-      operations: ['notes.dig'],
-      onlyUses: [{ type: 'skills.skill', in: ['s-1'] }],
-    },
-  },
-  {
-    kind: 'threads.run-began',
-    clear: { run: { type: 'desk.run', id: 'r-1' }, operations: null, onlyUses: [] },
+    clear: { run: { type: 'desk.run', id: 'r-1' } },
   },
   { kind: 'threads.finished', clear: { state: 'ended' } },
   {
@@ -77,12 +65,7 @@ test.each<Extract<ThreadClear, { readonly clear: object }>>([
       kind: 'scripts',
       cause: [],
       startedBy: 'home',
-      withheld: [],
-      inheritedUses: [],
-      followed: {
-        kind: 'desk',
-        operations: ['notes.dig'],
-      },
+      followed: { kind: 'desk' },
     },
   },
   { kind: 'threads.heard', clear: { threadID: 'home', sender: 'calls' } },
@@ -111,8 +94,6 @@ test.each(['threads.interrupted', 'threads.dropped'])(
 test('it drops a field it does not know, at every level', () => {
   const event = parseThreadClear('threads.run-began', {
     run: { type: 'desk.run', id: 'r-1', stale: true },
-    operations: null,
-    onlyUses: [{ type: 'skills.skill', in: ['s-1'], stale: true }],
     stale: true,
   });
 
@@ -120,30 +101,18 @@ test('it drops a field it does not know, at every level', () => {
     kind: 'threads.run-began',
     clear: {
       run: { type: 'desk.run', id: 'r-1' },
-      operations: null,
-      onlyUses: [{ type: 'skills.skill', in: ['s-1'] }],
     },
   });
 });
 
 test.each([
+  ['threads.opened', { feature: 'desk', kind: 'desk', cause: [] }, 'startedBy'],
   [
     'threads.opened',
-    { feature: 'desk', kind: 'desk', cause: [], startedBy: null, inheritedUses: [] },
-    'withheld',
-  ],
-  [
-    'threads.opened',
-    { feature: 'desk', kind: 'desk', cause: [], startedBy: null, withheld: [] },
-    'inheritedUses',
-  ],
-  [
-    'threads.opened',
-    { feature: 'desk', kind: 'desk', cause: [{ type: 'tasks.task' }] },
+    { feature: 'desk', kind: 'desk', cause: [{ type: 'chores.chore' }] },
     'cause.0.id',
   ],
-  ['threads.run-began', { run: { type: 'desk.run', id: 'r-1' }, onlyUses: [] }, 'operations'],
-  ['threads.run-began', { run: { type: 'desk.run', id: 'r-1' }, operations: null }, 'onlyUses'],
+  ['threads.run-began', { run: { type: 'desk.run' } }, 'run.id'],
   ['threads.finished', { state: 'resting' }, 'state'],
   ['threads.delivered', { threadID: 'home' }, 'type'],
   ['threads.said', { threadID: 'home' }, 'sender'],

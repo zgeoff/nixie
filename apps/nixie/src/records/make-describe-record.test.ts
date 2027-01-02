@@ -305,9 +305,9 @@ test.each([
   );
 });
 
-test('it gives a task no words of a message in the conversation', async () => {
+test('it gives another thread no words of a message in the conversation', async () => {
   const ctx = await setupTest();
-  const titles = await ctx.readTitles('task-9');
+  const titles = await ctx.readTitles('pruning');
 
   expect(titles).toStrictEqual([null]);
 });
@@ -315,7 +315,7 @@ test('it gives a task no words of a message in the conversation', async () => {
 test.each([
   ['names the tool of a tool use to you', null, 'a notebook_list result'],
   ['names the tool to the conversation', CONVERSATION_THREAD_ID, 'a notebook_list result'],
-  ['gives a task no words of a tool use in the conversation', 'task-9', null],
+  ['gives another thread no words of a tool use in the conversation', 'pruning', null],
 ] as const)('it %s', async (_, threadID, title) => {
   const ctx = await setupTest();
 
@@ -329,7 +329,7 @@ test.each([
 test.each([
   ['you', null],
   ['the conversation', CONVERSATION_THREAD_ID],
-  ['a task', 'task-9'],
+  ['another thread', 'pruning'],
 ] as const)('it shows %s the gist of a memory that a note links to', async (_, threadID) => {
   const ctx = await setupTest();
 

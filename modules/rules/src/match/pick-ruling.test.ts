@@ -278,26 +278,26 @@ test('it reports no failed condition for a rule whose fixed fields match another
 test.each([
   ['the conversation', [{ type: 'agent.thread', id: 'main' }], 'allow'],
   [
-    'a task',
+    'a garden round',
     [
-      { type: 'tasks.task', id: 't1' },
-      { type: 'tasks.run', id: 'r1' },
+      { type: 'garden.plan', id: 't1' },
+      { type: 'garden.round', id: 'r1' },
     ],
     'ask',
   ],
   [
-    'the job tidy-notes',
+    'a round of the plan tidy-notes',
     [
-      { type: 'tasks.run', id: 'r2' },
-      { type: 'tasks.task', id: 'tidy-notes' },
+      { type: 'garden.round', id: 'r2' },
+      { type: 'garden.plan', id: 'tidy-notes' },
     ],
     'allow',
   ],
   [
-    'another job with the same operations',
+    'a round of another plan',
     [
-      { type: 'tasks.run', id: 'r3' },
-      { type: 'tasks.task', id: 'sort-mail' },
+      { type: 'garden.round', id: 'r3' },
+      { type: 'garden.plan', id: 'sort-mail' },
     ],
     'ask',
   ],
@@ -313,8 +313,8 @@ test.each([
   const askInRuns = buildMockStoredRule({
     name: 'ask-in-runs',
     ruling: 'ask',
-    cause: ['tasks.run'],
-    except: [{ cause: ['tasks.run'], subjects: [{ type: 'tasks.task', id: 'tidy-notes' }] }],
+    cause: ['garden.round'],
+    except: [{ cause: ['garden.round'], subjects: [{ type: 'garden.plan', id: 'tidy-notes' }] }],
   });
 
   expect(ctx.pick([allow, askInRuns], buildMockRuledAction({ cause }))).toMatchObject({ kind });

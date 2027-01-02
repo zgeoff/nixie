@@ -5,11 +5,9 @@ import type { AddedPrompt } from '../types.ts';
 // and changes the right one.
 export function buildPromptField(
   added: Readonly<Record<string, Pick<AddedPrompt, 'about'>>>,
-  hasThreads = false,
 ): z.ZodString {
   const own = [
     'persona for who you are',
-    ...(hasThreads ? [] : ["session for the conversation's own prompt"]),
     'instructions for guidance specific to one agent',
     'shared for the explanation every agent reads',
   ];

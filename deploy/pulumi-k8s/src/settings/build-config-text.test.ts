@@ -7,7 +7,7 @@ test('it writes each setting, and the path of each secret file, as nixie reads t
     {
       origin: 'https://nixie.example.com',
       owner_name: '1234: # not a comment',
-      notebook_max_notes: 250,
+      notebook_note_chars: 250,
       egress_deny: ['203.0.113.0/24', '198.51.100.7'],
     },
     ['impd_token_path'],
@@ -17,7 +17,7 @@ test('it writes each setting, and the path of each secret file, as nixie reads t
   expect(YAML.parse(text)).toStrictEqual({
     origin: 'https://nixie.example.com',
     owner_name: '1234: # not a comment',
-    notebook_max_notes: 250,
+    notebook_note_chars: 250,
     egress_deny: ['203.0.113.0/24', '198.51.100.7'],
     impd_token_path: '/run/secrets/impd-token',
   });
