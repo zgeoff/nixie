@@ -40,13 +40,13 @@ import type { CallParts, CallsOptions, CallsScope, CallsTables } from './types.t
 
 const HEAR_STOP_EVERY_MS = 60 * 60 * 1000;
 
-// How many browsers a ring reached.
 interface SpeechPermission {
   readonly provider: string;
   readonly origin: string;
   readonly grantID: string;
 }
 
+// How many browsers a ring reached.
 interface Rung {
   readonly cause: SubjectRef;
   readonly reached: number;

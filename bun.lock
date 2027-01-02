@@ -632,7 +632,6 @@
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
-        "@heynixie/secrets": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@zgeoff/std": "catalog:",
@@ -642,6 +641,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/secrets": "workspace:*",
         "@heynixie/storage": "workspace:*",
       },
     },
