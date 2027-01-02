@@ -902,6 +902,30 @@ test('it moves the edges to the messages that you mark', async () => {
   ]);
 });
 
+test('it marks the edges of a moment whose messages the thread keeps itself', async () => {
+  const ctx = setupTest();
+  const atMs = Date.UTC(2026, 9, 1, 8);
+  const edge = { subject: { type: 'conversation.message', id: 'message-7' }, atMs } as const;
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ first: edge, last: edge }));
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'message-7', who: 'user', atMs, text: 'Which bed?', isCut: false }],
+    next: null,
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Edit message range' });
+
+  await ctx.user.click(move);
+
+  const first = await rendered.findByRole('radio', { name: 'First' });
+
+  expect(first).toBeChecked();
+  expect(rendered.getByRole('radio', { name: 'Last' })).toBeChecked();
+});
+
 test('it says in words which messages the range takes in', async () => {
   const ctx = setupTest();
   const atMs = Date.UTC(2026, 9, 1, 8);
@@ -1306,7 +1330,7 @@ test('it hides the moment once a read finds it forgotten elsewhere', async () =>
   expect(rendered.queryByRole('heading', { name: 'How the garden gets watered' })).toBeNull();
 });
 
-test('it keeps the note you write when the moment cannot be read after a failed save', async () => {
+test('it keeps the note you write, and reads the moment again from the dialog, after a failed save', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();
 
@@ -1328,7 +1352,18 @@ test('it keeps the note you write when the moment cannot be read after a failed 
   });
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
-  await rendered.findByText(/^The moment did not load\./u);
+
+  const note = within(rendered.getByRole('dialog', { name: 'Your note' }));
+
+  await note.findByText(/^The moment did not load\./u);
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead());
+
+  await ctx.user.click(note.getByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => {
+    expect(rendered.queryByText(/^The moment did not load\./u)).toBeNull();
+  });
 
   expect(box).toBeVisible();
   expect(box).toHaveValue('Pack the red notebook.');
@@ -1509,6 +1544,46 @@ test('it keeps the old matches still but never links one while searching for ano
 
   expect(dialog.queryByText('A mug on the shelf.')).toBeNull();
   expect(ctx.listInputs('moments.link')).toHaveLength(0);
+});
+
+test('it keeps the last memories, with none to link, when a new search fails, until one is forgotten', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'item-1' }, words: 'A mug on the shelf.' }],
+  });
+
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(add);
+
+  const field = rendered.getByRole('searchbox', { name: 'Words in the memory' });
+
+  await ctx.user.type(field, 'mug{Enter}');
+
+  const memory = await rendered.findByText('A mug on the shelf.');
+
+  ctx.stub.updateResult('moments.find-items', {
+    kind: 'unreachable',
+    operation: 'moments.find-items',
+  });
+
+  await ctx.user.type(field, 's{Enter}');
+  await rendered.findByText(/^The search did not finish\./u);
+
+  expect(memory).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Link this memory' })).toBeDisabled();
+
+  await ctx.pushEvent('events.erased', { subject: { type: 'memory.item', id: 'item-1' } });
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(rendered.queryByText('A mug on the shelf.')).toBeNull();
+    expect(rendered.getByText(/^The search did not finish\./u)).toBeVisible();
+  });
 });
 
 test('it keeps a failed link visible after the memory search changes', async () => {

@@ -2,12 +2,18 @@ import { Note, Pressable, Section } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import type { ReadProblemProps } from '../../system/act/read-problem.tsx';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { MomentNoteForm } from './moment-note-form.tsx';
 import type { MomentPartProps } from './types.ts';
 
+interface MomentNoteProps extends MomentPartProps {
+  // the read of the moment, whose failure the open form covers on the page
+  readonly read: ReadProblemProps['read'] | undefined;
+}
+
 // Your own words about the moment, apart from what a model wrote.
-export function MomentNote(props: MomentPartProps): ReactNode {
+export function MomentNote(props: MomentNoteProps): ReactNode {
   const note = props.moment.note;
   const [isWriting, setWriting] = useState(false);
 
@@ -39,7 +45,12 @@ export function MomentNote(props: MomentPartProps): ReactNode {
         </>
       )}
       {isWriting ? (
-        <MomentNoteForm moment={props.moment} onClose={stopWriting} onSaved={stopWriting} />
+        <MomentNoteForm
+          moment={props.moment}
+          onClose={stopWriting}
+          onSaved={stopWriting}
+          {...(props.read === undefined ? {} : { read: props.read })}
+        />
       ) : null}
     </Section>
   );

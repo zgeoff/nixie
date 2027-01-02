@@ -188,7 +188,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
           ) : null}
         </Section>
         <aside ref={details} tabIndex={-1} aria-label="About this moment" className={about}>
-          <MomentNote moment={moment} />
+          <MomentNote moment={moment} read={read.isFetchNextPageError ? undefined : read} />
           <MomentLinks memory={props.memory} moment={moment} />
           <MomentReflections
             moment={moment}

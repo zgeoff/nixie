@@ -19,6 +19,7 @@ import { buildOperationKey, buildOperationQuery } from '../act/build-operation-q
 import { buildSearchOptions } from '../act/build-search-options.ts';
 import { ReadProblem } from '../act/read-problem.tsx';
 import { runRead } from '../act/run-read.ts';
+import { useKeptMatches } from '../act/use-kept-matches.ts';
 import { useListSearch } from '../act/use-list-search.ts';
 import { formatActor } from '../actors/format-actor.ts';
 import { useActors } from '../actors/use-actors.ts';
@@ -80,10 +81,11 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
   const waiting = actionID !== undefined && linked.isPending;
   const anchor = linked.data?.records.find((record) => record.id === actionID);
   const firstPage = anchor === undefined ? null : (linked.data?.nextBeforeSeq ?? null);
+  const scope = [isOpenOnly, day, actionID, String(firstPage)] as const;
 
   const activity = useInfiniteQuery({
     queryKey: [...buildOperationKey('kernel.activity'), 'pages', query, isOpenOnly, day, firstPage],
-    ...buildSearchOptions(isOpenOnly, day, actionID, String(firstPage)),
+    ...buildSearchOptions(...scope),
     enabled: !waiting,
     queryFn: (context) =>
       runRead(
@@ -103,7 +105,8 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
     getNextPageParam: (last) => (last.hasMore ? (last.nextBeforeSeq ?? undefined) : undefined),
   });
 
-  const pages = activity.data?.pages.flatMap((read) => read.records) ?? [];
+  const matches = useKeptMatches(activity, ...scope);
+  const pages = matches?.pages.flatMap((read) => read.records) ?? [];
   const listed = anchor === undefined ? pages : [anchor, ...pages];
   const records = collectLatestRecords(listed);
 

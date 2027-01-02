@@ -16,6 +16,7 @@ import { readAgentMemberships } from './read-agent-memberships.ts';
 import { readAgentThreads } from './read-agent-threads.ts';
 import { readAudience } from './read-audience.ts';
 import { readAuthor } from './read-author.ts';
+import { readCanonicalMessageID } from './read-canonical-message-id.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readForgetTarget } from './read-forget-target.ts';
 import { readHeartbeatMs } from './read-heartbeat-ms.ts';
@@ -316,6 +317,9 @@ export function createOrdinaryThreads(deps: Dependencies) {
     } as const,
     readInboxMessageSeq: kit.readPort((tx, inboxID: string, messageID: string) =>
       readInboxMessageSeq(tx, { inboxID, messageID }, chat.readRecord),
+    ),
+    readCanonicalMessageID: kit.readPort((tx, inboxID: string, messageID: string) =>
+      readCanonicalMessageID(tx, { inboxID, messageID }, chat.readRecord),
     ),
     operations: {
       ...buildThreadOperations(kit, {

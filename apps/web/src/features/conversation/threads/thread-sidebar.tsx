@@ -7,6 +7,7 @@ import { useListSearch } from '../../../system/act/use-list-search.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
+import { HomeTitleProblem } from './home-title-problem.tsx';
 import { MoreThreads } from './more-threads.tsx';
 import { NewThreadLink } from './new-thread-link.tsx';
 import { sidebarLinkStyles } from './sidebar-link-styles.ts';
@@ -44,6 +45,7 @@ const scroll = css({
 
 const footer = css({ borderTopWidth: '1px', borderColor: 'border', paddingTop: '2' });
 const subject = css({ truncate: true });
+const problem = css({ paddingInline: '3' });
 
 export function ThreadSidebar(): ReactNode {
   const modules = useWebModules();
@@ -62,11 +64,10 @@ export function ThreadSidebar(): ReactNode {
   const found = list.isEarlier ? 'Earlier threads' : `Results for “${query}”`;
   const heading = searching ? found : 'Recent';
 
-  const olderHome = useThreadSummary(
-    CONVERSATION_THREAD_ID,
-    hasConversation && recentHome === undefined && (searching || threads.hasNextPage),
-  );
+  const readsOlderHome =
+    hasConversation && recentHome === undefined && (searching || threads.hasNextPage);
 
+  const olderHome = useThreadSummary(CONVERSATION_THREAD_ID, readsOlderHome);
   const home = recentHome ?? olderHome.data;
 
   const member = home?.participants.find(
@@ -111,6 +112,11 @@ export function ThreadSidebar(): ReactNode {
           </svg>
           <span className={subject}>{homeName}</span>
         </Link>
+      ) : null}
+      {readsOlderHome && olderHome.isError ? (
+        <div className={problem}>
+          <HomeTitleProblem read={olderHome} />
+        </div>
       ) : null}
       <div className={scroll} aria-busy={threads.isPlaceholderData}>
         {!searching && pins.ids.length > 0 && !threads.isPending ? (

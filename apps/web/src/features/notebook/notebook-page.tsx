@@ -24,6 +24,7 @@ import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { PressLink } from '../../system/links/press-link.ts';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
@@ -68,7 +69,8 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
     placeholderData: keepPreviousData,
   });
 
-  const pages = notes.data?.pages ?? [];
+  const matches = useKeptMatches(notes, isSelf);
+  const pages = matches?.pages ?? [];
   const listed = pages.flatMap((page) => page.notes);
   const tags = [...new Set(listed.flatMap((note) => note.tags))].toSorted();
   const more = notes.hasNextPage && isSelf && read.operation === 'notebook.find';
@@ -92,7 +94,7 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
           {notes.isFetchNextPageError ? null : (
             <ReadProblem read={notes}>The notes did not load.</ReadProblem>
           )}
-          <SearchReach reach={pages[0]?.reach ?? 'whole'} />
+          <SearchReach reach={notes.data?.pages[0]?.reach ?? 'whole'} />
           {notes.data !== undefined && !notes.isPlaceholderData && listed.length === 0 ? (
             <Empty isSearch>{more ? 'No notes to self on these pages.' : empty}</Empty>
           ) : null}

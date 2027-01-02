@@ -32,11 +32,16 @@ export function useLockChange(): LockChange {
   const [recoveryCode, setRecoveryCode] = useState<ConfirmedCode | null>(null);
   const isOpen = useRef(false);
 
+  // The same wait as in the state, which React can drop when the page goes before it draws.
+  const held = useRef<PromiseWithResolvers<void> | null>(null);
+
+  // A change that waits as the page goes ends, so it overwrites the key it holds.
   useEffect(() => {
     isOpen.current = true;
 
     return () => {
       isOpen.current = false;
+      held.current?.reject(buildLeftError());
     };
   }, []);
 
@@ -47,18 +52,14 @@ export function useLockChange(): LockChange {
 
     const next = Promise.withResolvers<void>();
 
+    // A wait that another takes the place of can never have its press.
+    held.current?.reject(buildLeftError());
+    held.current = next;
+
     setWaiting(next);
 
     return next.promise;
   };
-
-  // A change that waits as the page goes ends, so it overwrites the key it holds.
-  useEffect(
-    () => () => {
-      waiting?.reject(buildLeftError());
-    },
-    [waiting],
-  );
 
   const change = useMutation({
     mutationFn: (run: () => Promise<ConfirmedCode | null>) => run(),

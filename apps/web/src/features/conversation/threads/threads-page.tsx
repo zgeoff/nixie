@@ -18,6 +18,7 @@ import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
 import type { ThreadID } from '../types.ts';
+import { HomeTitleProblem } from './home-title-problem.tsx';
 import { MoreThreads } from './more-threads.tsx';
 import { NewThreadLink } from './new-thread-link.tsx';
 import { ThreadRows } from './thread-rows.tsx';
@@ -55,14 +56,14 @@ export function ThreadsPage(): ReactNode {
   const found = list.isEarlier ? 'Earlier threads' : `Results for “${query}”`;
   const status = threads.isPlaceholderData ? 'Searching…' : found;
 
-  const olderHome = useThreadSummary(
-    CONVERSATION_THREAD_ID,
+  const readsOlderHome =
     hasConversation &&
-      !searching &&
-      !showingPins &&
-      !rows.has(CONVERSATION_THREAD_ID) &&
-      threads.hasNextPage,
-  );
+    !searching &&
+    !showingPins &&
+    !rows.has(CONVERSATION_THREAD_ID) &&
+    threads.hasNextPage;
+
+  const olderHome = useThreadSummary(CONVERSATION_THREAD_ID, readsOlderHome);
 
   if (
     hasConversation &&
@@ -130,7 +131,16 @@ export function ThreadsPage(): ReactNode {
           <ThreadRows label="Pinned threads" names={names} pins={pins} rows={rows} />
         ) : null}
         {showingPins ? null : (
-          <ThreadRows ids={visible} label="Threads" names={names} pins={pins} rows={rows} />
+          <ThreadRows
+            homeProblem={
+              readsOlderHome && olderHome.isError && <HomeTitleProblem read={olderHome} />
+            }
+            ids={visible}
+            label="Threads"
+            names={names}
+            pins={pins}
+            rows={rows}
+          />
         )}
       </div>
       {showingPins ? null : <MoreThreads label="Show more threads" threads={threads} />}

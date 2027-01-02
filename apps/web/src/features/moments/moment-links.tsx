@@ -22,6 +22,7 @@ import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ChangeStatus } from './change-status.tsx';
 import type { LinkedMemory, MomentPartProps } from './types.ts';
+import { useLastMemories } from './use-last-memories.ts';
 import { useMomentChange } from './use-moment-change.ts';
 import { useMomentSearch } from './use-moment-search.ts';
 
@@ -166,10 +167,13 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
     meta: { ...search.meta, hidesOldOnFailure: true },
   });
 
+  const last = useLastMemories(query, found);
+  const shown = found.data ?? (found.isError ? last : undefined);
+
   const matches =
     text.trim() === ''
       ? undefined
-      : found.data?.items.filter((item) => !props.linkedIDs.includes(item.subject.id));
+      : shown?.items.filter((item) => !props.linkedIDs.includes(item.subject.id));
 
   return (
     <Dialog
@@ -225,7 +229,12 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
                   label="Link this memory"
                   size="small"
                   kind="plain"
-                  disabled={change.isOff || !isCurrent || found.isPlaceholderData}
+                  disabled={
+                    change.isOff ||
+                    !isCurrent ||
+                    found.data === undefined ||
+                    found.isPlaceholderData
+                  }
                   onClick={() => {
                     change.send({ momentID: props.moment.momentID, itemID: item.subject });
                   }}

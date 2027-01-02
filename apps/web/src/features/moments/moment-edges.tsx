@@ -242,7 +242,7 @@ function useMessagesAround(moment: MomentRead): MessagesAround {
 }
 
 function isMessage(edge: SubjectRef | null, messageID: string): boolean {
-  return edge?.type === MESSAGE_SUBJECT_TYPE && edge.id === messageID;
+  return edge?.id === messageID;
 }
 
 interface MoreMessagesProps {

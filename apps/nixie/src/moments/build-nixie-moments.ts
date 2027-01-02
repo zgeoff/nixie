@@ -19,6 +19,7 @@ export function buildNixieMoments(needs: NixieMomentNeeds) {
           messageReference: {
             type: ordinary.recordLookup.messageType,
             readSeq: ordinary.readInboxMessageSeq,
+            readMessageID: ordinary.readCanonicalMessageID,
           },
         }),
   });

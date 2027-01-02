@@ -1118,6 +1118,25 @@ test('it hides an open row at each erase of a burst, and reads it once after the
   });
 });
 
+test('it keeps the last activity when a new search fails', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const entry = await rendered.findByText(/Run a program/u);
+
+  ctx.stub.updateResult('kernel.activity', { kind: 'unreachable', operation: 'kernel.activity' });
+
+  await ctx.user.type(
+    rendered.getByRole('searchbox', { name: 'Search activity' }),
+    'lantern{Enter}',
+  );
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The activity did not load.');
+  expect(entry).toBeVisible();
+});
+
 test('it keeps the activity in view while searching but never across a change of status', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });

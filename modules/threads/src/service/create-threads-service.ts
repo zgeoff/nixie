@@ -22,6 +22,7 @@ import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts } from '../messages/write-delivery.ts';
 import { writeLateResult } from '../messages/write-late-result.ts';
 import { buildReadRecord } from '../record/build-read-record.ts';
+import type { ListWordTypes } from '../record/build-read-record.ts';
 import { buildRecordReads } from '../record/build-record-reads.ts';
 import { readRecordMessages } from '../record/read-record-messages.ts';
 import { resolveRecordPorts } from '../record/resolve-record-ports.ts';
@@ -504,9 +505,13 @@ export function createThreadsService(
     };
   }
 
-  const listWordTypes = () => [
+  const listWordTypes: ListWordTypes = (query) => [
     TEXT_TYPE,
-    ...[...known.types].flatMap(([name, type]) => (type.hasWords === true ? [name] : [])),
+    ...[...known.types].flatMap(([name, type]) => {
+      const isOmitted = query?.omitsReferenceTypes === true && type.readValue !== undefined;
+
+      return type.hasWords === true && !isOmitted ? [name] : [];
+    }),
   ];
 
   const read = kit.operation(
