@@ -14,6 +14,7 @@ import type {
   TouchedSubjects,
   WaitMarks,
 } from './act/types.ts';
+import type { ActorDirectory } from './actors/create-actor-directory.ts';
 import type {
   EventEnvelope,
   EventLog,
@@ -37,6 +38,7 @@ import type {
   ClaimRequest,
   OpenQuestions,
   QuestionDraft,
+  QuestionRead,
   QuestionRow,
   QuestionsAbout,
   WithdrawalSelection,
@@ -57,6 +59,7 @@ import type {
   AnyOperation,
   AnyScope,
   Applied,
+  Authority,
   Clock,
   Description,
   Destination,
@@ -71,22 +74,22 @@ import type {
   JudgedImpact,
   KernelScope,
   LeftOut,
-  ListedActor,
   Log,
   Outbox,
   Policy,
   Presence,
   Question,
   QuestionID,
-  QuestionsFilter,
   ReadTx,
   Ruling,
   Service,
   UserEdit,
+  Viewer,
   WiredPort,
   WiredRead,
   WiredTx,
   WithdrawnBy,
+  WorkScope,
   WriteTx,
 } from './types.ts';
 
@@ -238,6 +241,7 @@ type KernelImpact = (
   ktx: KernelReadTx,
   value: unknown,
   reads: SubjectRef[],
+  viewer: Viewer,
 ) => Promise<BorrowedImpact>;
 
 export interface BorrowedImpact {
@@ -250,6 +254,8 @@ export interface BorrowedImpact {
 export type CheckAgain = (ktx: KernelWriteTx) => Promise<void>;
 
 export interface OutsideAction {
+  readonly work?: WorkScope;
+
   // Asks the policy about this action again inside a write of its work, and throws when it no longer
   // allows it, so that write changes nothing.
   readonly checkAgain: CheckAgain;
@@ -332,16 +338,10 @@ export interface KernelContext {
   // The places that the rules keep background work from now.
   readonly refusedPlaces: RefusedPlaces;
 
-  // The subject that all of an added actor's work shares, or null for every other actor.
-  readonly findLifetime: (actorID: string) => SubjectRef | null;
+  readonly actors: Pick<ActorDirectory, 'has' | 'findGrant' | 'isBound' | 'isRetired' | 'list'>;
 
-  // Whether work under the cause may go on as the actor, and the added actors to name.
-  readonly isActorBound: (actorID: string, cause: readonly SubjectRef[]) => boolean;
-  readonly isActorRetired: (actorID: string) => boolean;
-  readonly listAddedActors: () => readonly ListedActor[];
-
-  // The user's actor ID.
-  readonly yourActorID: string;
+  readonly authority: Authority;
+  readonly operationsFor: (caller: string) => readonly string[];
 
   // Hears each answer to a card the rules raised, or null when the distribution has nothing to tell.
   readonly onAnswered: WiredPort<[AnsweredAsk], void> | null;
@@ -512,12 +512,8 @@ export interface Actions {
 
 // ---------------------------------------------------------------------------------------------
 // questions/ (questions builder).
-export interface Answerer {
-  readonly actor: Actor;
+export interface Answerer extends Viewer {
   readonly presence: Presence | null;
-
-  // The cause of the work that answers.
-  readonly cause: readonly SubjectRef[];
 
   // Collects what Activity shows nixie read before it found that an approval could not run. Left out
   // when no record keeps the answer's result.
@@ -552,7 +548,7 @@ export interface Questions {
   readonly withdrawAsked: (
     ktx: KernelWriteTx,
     shortID: string,
-    asker: ActionView['actor'],
+    asker: Viewer,
   ) => Promise<WithdrawnAsked>;
 
   // Records the first time a client showed the question's card. A later time changes nothing.
@@ -565,7 +561,7 @@ export interface Questions {
   readonly readClosed: (ktx: KernelReadTx, actionID: ActionID) => Promise<ClosedQuestion | null>;
   readonly read: (
     ktx: KernelReadTx,
-    filter: QuestionsFilter & { readonly uses?: SubjectRef; readonly includeSeen?: true },
+    filter: QuestionRead,
   ) => Promise<readonly (Question & { readonly seenAtMs?: number | null })[]>;
   readonly readOpen: (ktx: KernelReadTx, about: QuestionsAbout) => Promise<OpenQuestions>;
 

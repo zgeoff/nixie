@@ -1,6 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { withActorLifetime } from '../actors/with-actor-lifetime.ts';
 import { readActorHold } from '../holds/read-actor-hold.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
@@ -32,6 +33,10 @@ export async function runAct(
   flights: OnceFlights,
   request: ActRequest,
 ): Promise<ActionResult> {
+  if (deps.context.actors.isRetired(request.actor.id)) {
+    return { kind: 'revoked', cause: { type: 'kernel.actor', id: request.actor.id } };
+  }
+
   const installed = deps.context.operations.get(request.operation);
 
   // One that has gone begins nothing new, and a repeat still hears what the first became.
@@ -44,7 +49,7 @@ export async function runAct(
             flights,
             {
               key: { operation: request.operation, once: request.once },
-              askerID: request.actor.id,
+              asker: request,
             },
             buildSignal(deps, request),
           );
@@ -86,7 +91,7 @@ function buildSignal(
 ): AbortSignal {
   return AbortSignal.any([
     deps.context.signal,
-    deps.context.grants.signalFor(request.cause),
+    deps.context.grants.signalFor(withActorLifetime(request.actor.id, request.cause)),
     ...(request.signal === null ? [] : [request.signal]),
     ...(forgotten === null ? [] : [forgotten]),
   ]);
@@ -125,6 +130,7 @@ async function runStarted(
     const replay = await deps.context.read((ktx) =>
       readOnceReplay(deps, ktx, key, {
         inputDigest,
+        asker: request,
         acceptsMarkedOutput: request.acceptsMarkedOutput === true,
       }),
     );
@@ -157,7 +163,7 @@ async function runNew(
   const signal = keyed.signal;
 
   const standing = await deps.context.read(async (ktx) => {
-    const stopped = await readStoppedCause(ktx, request.cause);
+    const stopped = await readStoppedCause(ktx, withActorLifetime(request.actor.id, request.cause));
 
     const unbound = await readActorHold(ktx, deps.context, {
       actorID: request.actor.id,
@@ -326,7 +332,9 @@ async function writeCalledOff(
     return { kind: 'stopped', hasBegun };
   }
 
-  const cause = await deps.context.read((ktx) => readStoppedCause(ktx, action.request.cause));
+  const cause = await deps.context.read((ktx) =>
+    readStoppedCause(ktx, withActorLifetime(action.request.actor.id, action.request.cause)),
+  );
 
   if (cause !== null) {
     return writeActionOrStop(deps, { ...action, before: { kind: 'revoked', cause } });
@@ -361,7 +369,9 @@ function hasPrepared(action: NewAction): boolean {
 async function readStop(deps: ActDeps, request: ActRequest): Promise<ActionResult> {
   const cause = deps.context.signal.aborted
     ? null
-    : await deps.context.read((ktx) => readStoppedCause(ktx, request.cause));
+    : await deps.context.read((ktx) =>
+        readStoppedCause(ktx, withActorLifetime(request.actor.id, request.cause)),
+      );
 
   return cause === null ? { kind: 'stopped', hasBegun: false } : { kind: 'revoked', cause };
 }

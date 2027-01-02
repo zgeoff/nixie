@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, SubjectRef, UseLimit, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { TestHostOptions } from '@heynixie/kernel/test-utils';
@@ -17,6 +18,7 @@ import type { TriggerTargets } from './types.ts';
 async function setupTest(
   options: Pick<TestHostOptions<[]>, 'workers'> & { readonly targets?: TriggerTargets } = {},
 ) {
+  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
@@ -41,8 +43,9 @@ async function setupTest(
     post: buildPost(),
     services: [
       threads.create({
-        actorID: assistant.id,
-        userID: user.id,
+        capability: kernelPorts.capability,
+        worker: assistant.id,
+        isUserMessage: (id) => id === user.id,
         operationsFor: (kind) => columns.get(kind) ?? [],
         isKindNamed: () => true,
         wakeLimit: { times: 9 },
@@ -58,6 +61,7 @@ async function setupTest(
   const scripts = buildScripts(() => Promise.resolve());
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [chores.feature, post.feature, scripts.feature],
     services: built.services,
     actors: [user, assistant],
@@ -204,6 +208,40 @@ async function setupTest(
       const rows = z.array(z.object({ key: z.string() })).parse(read.rows);
 
       return rows.map((row) => row.key);
+    },
+
+    restartWithGrant: async (grant: SubjectRef) => {
+      const next = buildAll();
+
+      const service = threads.create({
+        capability: kernelPorts.capability,
+        worker: assistant.id,
+        operationsFor: (kind) => columns.get(kind) ?? [],
+        isKindNamed: () => true,
+        wakeLimit: { times: 9 },
+        triggerTargets: {
+          threadSubjectType: 'chores.shared',
+          agentSubjectType: 'chores.agent',
+          readStepGrant: (id) => (id === assistant.id ? grant : null),
+          resolveTarget: () =>
+            Promise.resolve({ kind: 'found', target: { kind: 'inbox', inboxID: 'chores/a' } }),
+          readHearers: () => Promise.resolve(['chores/a']),
+          writeNote: () => Promise.resolve(),
+          readInboxPlace: () => Promise.resolve(null),
+          readSetterName: () => Promise.resolve('Reed'),
+        },
+      });
+
+      const restarted = await host.restart(
+        [next.chores.feature, next.post.feature],
+        [service, timers.create()],
+      );
+
+      return {
+        stop: (id: string) =>
+          restarted.write(next.chores.feature, (tx) => tx.stopCause({ type: 'chores.run', id })),
+        list: () => restarted.capability().actByName('threads.list-waits', {}),
+      };
     },
 
     // Starts nixie again without the post, as a release that leaves it out does.
@@ -1258,6 +1296,33 @@ test('it tells a thread on its own the note once beside the news', async () => {
   expect(JSON.stringify(heard).match(/Water the beans\./gu)).toStrictEqual(['Water the beans.']);
   expect(JSON.stringify(heard)).toContain('set by the assistant');
 });
+
+test.each([
+  ['live', 'step', true],
+  ['superseded', 'other', false],
+] as const)(
+  'it detaches only the %s grant of an earlier standing wait on restart',
+  async (_state, current, canFire) => {
+    const ctx = await setupTest();
+
+    await ctx.open('chores/a');
+
+    const grant = { type: 'chores.run', id: 'step' };
+    const cause = [grant, { type: 'threads.thread', id: 'chores/a' }];
+
+    await ctx.actIn(cause, 'threads.wait', { when: { on: 'post.arrived', match: {} } });
+
+    const next = await ctx.restartWithGrant({ type: 'chores.run', id: current });
+
+    await next.stop(grant.id);
+
+    const listed = await next.list();
+
+    expect(listed.kind === 'done' && listed.value).toStrictEqual([
+      expect.objectContaining({ canFire }),
+    ]);
+  },
+);
 
 test('it lists no missed letter to the setter of a thread trigger that may not use its box', async () => {
   const ctx = await setupTest({

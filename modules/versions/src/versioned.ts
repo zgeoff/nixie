@@ -2,6 +2,7 @@ import { readItemHeads } from './changes/read-item-heads.ts';
 import { readManyVersioned } from './changes/read-many-versioned.ts';
 import { readVersioned } from './changes/read-versioned.ts';
 import { writeEdit } from './changes/write-edit.ts';
+import { writeFlagsBefore } from './changes/write-flags-before.ts';
 import { writeItem } from './changes/write-item.ts';
 import { writeState } from './changes/write-state.ts';
 import { writeUndo } from './changes/write-undo.ts';
@@ -99,6 +100,8 @@ function buildVersionedType<
       writeState(toWriter(tx), context, { item, base, request: { kind: 'retire' }, options }),
     restore: (tx, item, base, options = {}) =>
       writeState(toWriter(tx), context, { item, base, request: { kind: 'restore' }, options }),
+    writeFlagsBefore: (tx, flag, beforeSeq) =>
+      writeFlagsBefore(toWriter(tx), names, flag, beforeSeq),
     flag: (tx, item, flag, options = {}) =>
       writeState(toWriter(tx), context, {
         item,

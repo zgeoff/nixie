@@ -1,6 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type {
   ActionResult,
   Actor,
@@ -119,7 +120,11 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     await step.commit((tx) => tx.take(unread));
   };
 
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
+
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const service = secrets.create({
       alsoKnown: new Set(),
       browsers: {
@@ -137,8 +142,9 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     });
 
     const threading = threads.create({
-      actorID: ASSISTANT.id,
-      userID: YOU.id,
+      capability: kernelPorts.capability,
+      worker: ASSISTANT.id,
+      isUserMessage: (id) => id === YOU.id,
       operationsFor: () => [
         'google.list-accounts',
         'google.read-status',
@@ -184,6 +190,9 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   const latest: { service: SecretsService } = { service: first.service };
 
   const testHost = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: first.features,
     services: first.services,
     actors: [YOU, ASSISTANT],

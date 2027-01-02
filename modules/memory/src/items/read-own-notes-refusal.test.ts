@@ -19,7 +19,12 @@ async function setupTest(options: Pick<MemoryHostOptions, 'asksBeforeAssistantCh
     note: { ...ctx.labels, text: 'Answers too long', subject: 'self' } as const,
     writeFact: (subject: MemorySubject) =>
       readDoneValue(
-        ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Answers too long', subject }),
+        ctx.owner.act('memory.remember', {
+          ...ctx.labels,
+          isSystem: true,
+          text: 'Answers too long',
+          subject,
+        }),
       ),
     readLastChangeID: async () => {
       const changeIDs = await ctx.readChangeIDs();

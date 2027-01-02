@@ -39,6 +39,7 @@ async function setupTest() {
           clear: {
             operation: 'garden.unlock',
             actorID: 'owner',
+            work: null,
             cause: [],
             inputDigest: 'digest-1',
             askedAtMs: 1000,
@@ -89,6 +90,7 @@ test('it indexes only explicit sources on a refusal and keeps its reads separate
       clear: {
         operation: 'garden.review',
         actorID: 'owner',
+        work: null,
         cause: [],
         inputDigest: 'digest-2',
         askedAtMs: 1000,
@@ -147,6 +149,7 @@ test('it indexes nothing that an older routine read listed, live and after a reb
       clear: {
         operation: 'garden.list',
         actorID: 'owner',
+        work: null,
         cause: [],
         inputDigest: 'digest-3',
         askedAtMs: 1000,

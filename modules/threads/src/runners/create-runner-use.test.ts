@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { buildBench, waitForAbort } from '../test-utils/index.ts';
@@ -8,6 +9,7 @@ import type { RunnerOptions, Step, StepEnd } from '../types.ts';
 
 // A runner whose every turn lasts until the test ends it, as a model's request does.
 async function setupTest(config: Partial<Pick<RunnerOptions<BenchScope>, 'slots' | 'userSlots'>>) {
+  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
@@ -46,14 +48,16 @@ async function setupTest(config: Partial<Pick<RunnerOptions<BenchScope>, 'slots'
   const bench = buildBench({ ...config, runStep: runTurn });
 
   const service = threads.create({
-    actorID: assistant.id,
-    userID: user.id,
+    capability: kernelPorts.capability,
+    worker: assistant.id,
+    isUserMessage: (id) => id === user.id,
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [bench.feature],
     services: [service],
     actors: [user, assistant],

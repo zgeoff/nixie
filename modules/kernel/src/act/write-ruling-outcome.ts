@@ -68,6 +68,7 @@ async function writeQuestion(
       ? null
       : await readRunRejection(ktx, {
           run: outcome.run,
+          asker: outcome.asker,
           operation: outcome.installed.name,
           inputDigest: outcome.inputDigest,
         });

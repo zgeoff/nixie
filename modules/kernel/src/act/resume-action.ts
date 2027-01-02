@@ -249,6 +249,10 @@ async function readUnclaimed(
   request: ResumeRequest,
   claim: Exclude<Claim, { kind: 'claimed' }>,
 ): Promise<ResumeResult> {
+  if (claim.kind === 'unknown') {
+    return { kind: 'closed', result: { kind: 'unknown', questionID: request.answer.questionID } };
+  }
+
   if (claim.kind === 'held') {
     return claim;
   }
@@ -507,7 +511,9 @@ async function writeApproved(
   });
 
   if (unresolved !== null) {
-    const stopped = await readStoppedCause(ktx, view.cause);
+    const stopped = deps.context.actors.isRetired(view.actor.id)
+      ? { type: 'kernel.actor', id: view.actor.id }
+      : await readStoppedCause(ktx, view.cause);
 
     if (stopped === null) {
       throw new UnresolvedCommitError();

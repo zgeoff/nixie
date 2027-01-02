@@ -25,6 +25,14 @@ const restoredThreads = z.array(
 
 // What each event keeps in the clear: IDs, names of kinds, and counts, never anyone's words.
 export const THREAD_SCHEMAS = {
+  assigned: z.object({
+    actorID: z.string(),
+    subject: subjectRef.nullable(),
+    membership: subjectRef.nullable(),
+    caller: z.string().nullable(),
+    requesterID: z.string().nullable(),
+    audience: z.array(z.string()).nullable(),
+  }),
   opened: z.object({
     feature: z.string(),
     kind: z.string(),

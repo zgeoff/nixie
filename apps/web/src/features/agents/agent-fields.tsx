@@ -99,7 +99,7 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
         value={values.tools}
       />
       {props.availableTools.length === 0 ? null : (
-        <Disclosure label="Tools on the first agent">
+        <Disclosure label="Available tools">
           <p className={pageStyles.muted}>{props.availableTools.join(', ')}</p>
         </Disclosure>
       )}

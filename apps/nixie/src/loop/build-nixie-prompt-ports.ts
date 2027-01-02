@@ -244,7 +244,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
       const thread = member ?? null;
 
-      const registered = await readTurnAgent(wired, thread, options);
+      const registered = await registry().readByActor(wired, context.capability.actor.id);
 
       return registered.kind === 'active'
         ? readFacts(
@@ -285,7 +285,6 @@ function buildProfile(agent: Extract<AgentRead, { kind: 'active' }>): PromptProf
   return {
     ...agent.profile,
     agentID: agent.identity.agentID,
-    usesLegacyPersona: agent.identity.isOriginal,
   };
 }
 
@@ -316,16 +315,4 @@ function pickMemory(
   }
 
   return canRead ? 'read' : 'off';
-}
-
-function readTurnAgent(
-  wired: WiredRead,
-  thread: Participant | null,
-  options: PromptPortsOptions,
-): Promise<AgentRead> {
-  const registry = options.readRegistry();
-
-  return thread === null
-    ? registry.readByActor(wired, options.actors.assistant.id)
-    : registry.readAgent(wired, thread.agentID);
 }

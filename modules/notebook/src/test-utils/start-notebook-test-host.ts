@@ -3,6 +3,7 @@ import {
   seedDamagedPayload,
   seedStaleProjections,
 } from '@heynixie/events/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { ActionOrigin, Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import { listAllReach, startTestHost } from '@heynixie/kernel/test-utils';
 import type { InputOf, OutputOf, ResultOf, TestHost } from '@heynixie/kernel/test-utils';
@@ -50,6 +51,7 @@ const HOME = { type: 'threads.thread', id: 'home' };
 // The notebook on the real kernel, with search, a thread that the assistant works on, and a letters
 // feature whose letters a note can link to. The policy allows every call but one a test holds.
 export async function startNotebookTestHost(options: NotebookTestHostOptions = {}) {
+  const kernelPorts = createKernelPorts();
   const failures: SearchFailure[] = [];
 
   const held = new Set<string>();
@@ -60,8 +62,9 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     const bench = buildBench({});
 
     const threading = threads.create({
-      actorID: ASSISTANT.id,
-      userID: OWNER.id,
+      capability: kernelPorts.capability,
+      worker: ASSISTANT.id,
+      isUserMessage: (id) => id === OWNER.id,
       operationsFor: () => [],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -97,8 +100,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       isOwner: (actor) => actor.id === OWNER.id,
       agents: buildAgentLookup({
         userIDs: [OWNER.id],
-        originalID: ASSISTANT.id,
-        otherIDs: [JUNIPER.id],
+        agentIDs: [ASSISTANT.id, JUNIPER.id],
       }),
       scrubText: (text) =>
         [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
@@ -142,6 +144,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
   let testHost: TestHost<OperationsOf<typeof parts.features, typeof parts.services>> =
     await startTestHost({
+      ports: kernelPorts,
       features: parts.features,
       services: parts.services,
       actors: [OWNER, ASSISTANT, JUNIPER, STRANGER],

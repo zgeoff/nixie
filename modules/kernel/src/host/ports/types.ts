@@ -1,6 +1,15 @@
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type { PortsHandle, portsKey } from '../../feature-kit/ports-key.ts';
-import type { ActionID, QuestionID, Status, WaitingQuestion, WiredReadPort } from '../../types.ts';
+import type { GrantCapability } from '../../service/types.ts';
+import type {
+  ActionID,
+  Actor,
+  QuestionID,
+  Status,
+  WaitingQuestion,
+  WiredPort,
+  WiredReadPort,
+} from '../../types.ts';
 
 export interface AskedAction {
   readonly actionID: ActionID;
@@ -21,7 +30,7 @@ export interface ActionWork {
 export interface KernelReads {
   // Open questions, oldest first. Filter by the stop and subject change that would withdraw them.
   readonly readWaitingQuestions: WiredReadPort<
-    [withdrawnBy?: { readonly stop: SubjectRef; readonly change: SubjectRef }],
+    [withdrawnBy?: { readonly stop: SubjectRef; readonly change: SubjectRef }, viewerID?: string],
     readonly WaitingQuestion[]
   >;
 
@@ -36,7 +45,12 @@ export interface KernelReads {
   readonly readStatus: () => Promise<Status>;
 }
 
-// Each one throws while no running host holds it.
-export interface KernelPorts extends KernelReads {
+export interface KernelBindings extends KernelReads {
+  readonly capability: GrantCapability;
+  readonly createActor: WiredPort<[label: string], Actor>;
+  readonly retireActor: WiredPort<[id: string], 'retired' | 'missing'>;
+}
+
+export interface KernelPorts extends KernelBindings {
   readonly [portsKey]: PortsHandle;
 }

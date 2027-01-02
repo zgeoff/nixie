@@ -19,6 +19,7 @@ import type { HeldHost } from '../loop/test-utils/make-stop-host.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
@@ -178,7 +179,7 @@ async function setupTest() {
 
       // The assistant publishes, so a tap on the page that you place goes back to the conversation.
       await nixie.host
-        .capability(nixie.actors.assistant, ['screens.publish-widget'], {
+        .capability(getTestAgent(nixie), ['screens.publish-widget'], {
           cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
         })
         .actByName('screens.publish-widget', { widgetID, revision: 1 });

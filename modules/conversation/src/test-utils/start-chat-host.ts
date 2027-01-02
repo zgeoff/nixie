@@ -1,4 +1,4 @@
-import { defineFeature } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import type { FileRefusal, GivenFiles } from '@heynixie/threads';
@@ -9,6 +9,7 @@ import { createTestConversation } from './create-test-conversation.ts';
 // The conversation on a host with no worker, so no turn runs, beside a feature that sends to it. The
 // user is the actor owner, and helper is another actor who may post.
 export async function startChatHost() {
+  const kernelPorts = createKernelPorts();
   const helper = { id: 'helper', label: 'Helper' };
   const gives: GivenFiles[] = [];
   const giving: { refusal: FileRefusal | null } = { refusal: null };
@@ -18,6 +19,7 @@ export async function startChatHost() {
 
   const createParts = () => {
     const built = createTestConversation({
+      capability: kernelPorts.capability,
       ownerID: 'owner',
       assistantID: 'assistant',
       giveFiles: (_wired, request) => {
@@ -49,6 +51,7 @@ export async function startChatHost() {
   const first = createParts();
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     features: [...first.built.features, first.garden],
     services: first.built.services,
     actors: [{ id: 'owner', label: 'Owner' }, { id: 'assistant', label: 'Assistant' }, helper],

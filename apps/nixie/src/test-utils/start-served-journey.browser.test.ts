@@ -27,6 +27,7 @@ import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
+import { getTestAgent } from './get-test-agent.ts';
 import { openBrowserPage } from './open-browser-page.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
@@ -2501,7 +2502,7 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
 
     const renamed = await you.act('agents.edit', { agentID, name: 'Juniper' });
 
-    const fromRoot = nixie.host.capability(nixie.actors.assistant, ['conversation.create'], {
+    const fromRoot = nixie.host.capability(getTestAgent(nixie), ['conversation.create'], {
       cause: [{ type: 'threads.thread', id: original }],
     });
 
@@ -2525,7 +2526,7 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
       return member.inboxID;
     });
 
-    const peer = nixie.host.capability(nixie.actors.assistant, ['conversation.post-thread'], {
+    const peer = nixie.host.capability(getTestAgent(nixie), ['conversation.post-thread'], {
       cause: [{ type: 'threads.thread', id: inboxID }],
     });
 

@@ -7,6 +7,7 @@ import invariant from 'tiny-invariant';
 import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
   const outside = createStandInService();
@@ -28,7 +29,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
   invariant(connected.kind === 'done', JSON.stringify(connected));
 
   const assistant = testHost.nixie.host.capability(
-    testHost.nixie.actors.assistant,
+    getTestAgent(testHost.nixie),
     ['coding.start', 'coding.steer', 'coding.stop', 'coding.find-sessions'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
@@ -59,6 +60,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     you,
     host: testHost.nixie.host,
     actors: testHost.nixie.actors,
+    listAgents: testHost.nixie.listAgents,
     assistant,
     readQuestions,
     approveOne,

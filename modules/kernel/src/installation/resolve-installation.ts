@@ -23,6 +23,8 @@ export interface ResolvedInstallation {
 
   // Each declared role's actor.
   readonly actors: ReadonlyMap<string, Actor>;
+  readonly recorded: ReadonlyMap<string, string>;
+  readonly stored: ReadonlySet<string>;
 }
 
 // Runs before anything else writes: refuses a store in the wrong state for the step, creates the
@@ -100,7 +102,13 @@ export async function resolveInstallation(
     relabel: changes.relabel,
   });
 
-  return { kind: 'resolved', installationID, actors };
+  return {
+    kind: 'resolved',
+    installationID,
+    actors,
+    recorded: new Map([...changes.recorded, ...minted].map((row) => [row.id, row.role])),
+    stored: new Set([...stored, ...minted].map((row) => row.id)),
+  };
 }
 
 interface ActorWrites {

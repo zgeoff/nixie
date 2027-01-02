@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { PlaceRefusedError, defineFeature } from '@heynixie/kernel';
+import { PlaceRefusedError, createKernelPorts, defineFeature } from '@heynixie/kernel';
 import type { Ruling } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { ThreadWorker } from '../service/types.ts';
@@ -8,10 +8,12 @@ import type { BenchOptions } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const net = createTestPassNetwork();
   const rules: { kind: Ruling['kind'] } = { kind: 'allow' };
   const seen: string[] = [];
-  const binding: { worker: ThreadWorker } = { worker: { kind: 'unmanaged' } };
+  const logged: unknown[] = [];
+  const binding: { worker: ThreadWorker } = { worker: { kind: 'active', actorID: 'assistant' } };
 
   const script: { runStep: NonNullable<BenchOptions['runStep']> } = {
     runStep: () => Promise.resolve(),
@@ -48,15 +50,19 @@ async function setupTest() {
   });
 
   const service = threads.create({
-    actorID: 'assistant',
-    resolveWorker: () => Promise.resolve(binding.worker),
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: () => Promise.resolve(binding.worker),
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => ['yard.dig', 'yard.fetch', 'yard.plant'],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
   });
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
+    log: (event, fields, level) => {
+      logged.push({ event, fields, level });
+    },
     features: [bench.feature, post, yard],
     services: [service],
     network: net.network,
@@ -82,6 +88,7 @@ async function setupTest() {
     net,
     rules,
     seen,
+    logged,
     script,
     binding,
     digs,
@@ -161,6 +168,30 @@ async function setupTest() {
       testHost.write(bench.feature, (tx) => tx.stopCause({ type: 'bench.job', id: 'job-1' })),
   };
 }
+
+test('it holds an inbox when a later resolution names a different worker', async () => {
+  const ctx = await setupTest();
+
+  const actors: string[] = [];
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    actors.push(step.capability.actor.id);
+  };
+
+  await ctx.call();
+
+  ctx.binding.worker = { kind: 'active', actorID: 'user' };
+
+  await ctx.ring('Second delivery');
+
+  await waitForQuiet();
+
+  expect(actors).toStrictEqual(['assistant']);
+});
 
 test('it uses the resolved actor and tool reach for a bound inbox', async () => {
   const ctx = await setupTest();
@@ -617,4 +648,34 @@ test('it steps once more a thread that is rescheduled while its step runs', asyn
   await waitForQuiet();
 
   expect(stepCount).toBe(2);
+});
+
+test('it never assigns queued messages to a replacement worker before the first step', async () => {
+  const ctx = await setupTest();
+
+  const messages: string[] = [];
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    messages.push(step.capability.actor.id);
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openQuiet('First delivery');
+
+  ctx.binding.worker = { kind: 'active', actorID: 'user' };
+
+  await ctx.ring('Wake up');
+
+  await waitForQuiet();
+
+  expect(messages).toStrictEqual([]);
+
+  expect(ctx.logged).toContainEqual({
+    event: 'threads.worker_unbound',
+    fields: expect.objectContaining({ threadID: 'call', reason: 'inconsistent-binding' }),
+    level: 'warn',
+  });
 });

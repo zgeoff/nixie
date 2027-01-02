@@ -14,7 +14,8 @@ import { AGENT_CONTENT, REGISTER_IMPACT } from './constants.ts';
 import { describeAgentFields } from './describe-agent-fields.ts';
 import { describeAgentRefusal } from './describe-agent-refusal.ts';
 import { readNewAgent } from './read-new-agent.ts';
-import type { AgentDraft, AgentsParts } from './types.ts';
+import { toAgentDraft } from './to-agent-draft.ts';
+import type { AgentsParts } from './types.ts';
 import { writeNewAgent } from './write-new-agent.ts';
 
 export function buildCreate(
@@ -31,31 +32,31 @@ export function buildCreate(
     input: createInputSchema,
     output: registeredOutputSchema,
     refusal: agentRefusalSchema,
-    describeRefusal: (refusal) => describeAgentRefusal(refusal, parts.options.ownerName),
+    describeRefusal: describeAgentRefusal,
     content: AGENT_CONTENT,
     impact: () => REGISTER_IMPACT,
     check: async (input, tx) => {
-      const plan = await readNewAgent(tx, parts, { draft: toDraft(input), action: tx.action });
+      const plan = await readNewAgent(tx, parts, { draft: toAgentDraft(input), action: tx.action });
 
       return plan.kind === 'refused' ? refuse(plan.refusal) : undefined;
     },
     describe: async (input, tx) => {
-      const draft = toDraft(input);
+      const draft = toAgentDraft(input);
 
       const grant = pickGrant({
         tools: draft.tools,
         permitted: parts.options.listPermitted(),
-        requester: { kind: 'owner' },
+        requester: { kind: 'authorized' },
       });
 
       if (grant.kind !== 'granted') {
-        throw new Error(describeAgentRefusal(grant, parts.options.ownerName));
+        throw new Error(describeAgentRefusal(grant));
       }
 
       const plan = await readAgentSettings(tx, parts, { ...draft, onlyUses: [] });
 
       if (plan.kind === 'refused') {
-        throw new Error(describeAgentRefusal(plan.refusal, parts.options.ownerName));
+        throw new Error(describeAgentRefusal(plan.refusal));
       }
 
       const accounts = plan.settings.accounts;
@@ -85,7 +86,7 @@ export function buildCreate(
       };
     },
     apply: async (tx, input) => {
-      const plan = await readNewAgent(tx, parts, { draft: toDraft(input), action: tx.action });
+      const plan = await readNewAgent(tx, parts, { draft: toAgentDraft(input), action: tx.action });
 
       if (plan.kind === 'refused') {
         return refuse(plan.refusal);
@@ -95,19 +96,5 @@ export function buildCreate(
 
       return done(registered);
     },
-  };
-}
-
-function toDraft(input: CreateInput): AgentDraft {
-  return {
-    name: input.name,
-    persona: input.persona ?? null,
-    instructions: input.instructions ?? null,
-    model: input.model ?? null,
-    memory: input.memory,
-    tools: input.tools,
-    accounts: input.accounts,
-    skills: input.skills,
-    places: input.places,
   };
 }

@@ -8,8 +8,8 @@ import { startTalkHost } from '../../test-utils/start-talk-host.ts';
 async function setupTest() {
   const host = await startTalkHost({
     ordinary: {
-      userID: 'owner',
-      originalAgentID: 'shed-agent',
+      isUser: (id) => id === 'owner',
+      initialAgentID: 'shed-agent',
       readAgentID: () => Promise.resolve('shed-agent'),
       readAgentName: () => Promise.resolve('Forest'),
       resolveAgent: (_wired, choice) =>

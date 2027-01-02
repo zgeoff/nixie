@@ -6,7 +6,7 @@ import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { buildSkimmedPurse } from '../test-utils/build-skimmed-purse.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
-import type { Actors } from './types.ts';
+import { buildMockActors } from './test-utils/build-mock-actors.ts';
 
 interface Checkout {
   readonly shop: string;
@@ -15,14 +15,8 @@ interface Checkout {
 
 // The assistant with a purse, under the distribution's own rules and consent.
 async function setupTest() {
-  const actors: Actors = {
-    owner: { id: 'owner', label: 'you' },
-    assistant: { id: 'assistant', label: 'the assistant' },
-    host: { id: 'host', label: 'the host' },
-    'sign-in': { id: 'sign-in', label: 'sign-in' },
-    reader: { id: 'reader', label: 'a reader' },
-    screen: { id: 'screen', label: 'a wall screen' },
-  };
+  const actors = buildMockActors();
+  const worker = { id: 'assistant', label: 'the assistant' };
 
   const ruling = createRules({
     consent: buildNixieConsent(actors, { canTap: false, isPresent: () => false }),
@@ -36,11 +30,11 @@ async function setupTest() {
     features: [ruling.feature, purse.feature],
     services: [secretsService],
     policy: ruling.policy,
-    actors: Object.values(actors),
+    actors: [...Object.values(actors), worker],
   });
 
   const you = testHost.host.capability(actors.owner, ['rules.change', 'purse.add']);
-  const assistant = testHost.host.capability(actors.assistant, ['purse.pay']);
+  const assistant = testHost.host.capability(worker, ['purse.pay']);
 
   return {
     typed: purse.typed,

@@ -13,7 +13,7 @@ export async function readAgentID(
   invariant(listed.kind === 'done', `the agents read ended ${listed.kind}`);
 
   const found = listed.value.agents.find((agent) =>
-    name === undefined ? agent.isOriginal : agent.name === name,
+    name === undefined ? agent.agentID === listed.value.defaultAgentID : agent.name === name,
   );
 
   invariant(found !== undefined, 'the agent is registered');

@@ -1,12 +1,11 @@
-import type { KernelPorts, KernelReads } from '../types.ts';
+import type { KernelBindings, KernelPorts } from '../types.ts';
 import { portsKey } from './ports-key.ts';
 
-// Reads of the kernel for the parts a distribution makes before its host runs. They read through the
-// host that took them in its plan, and throw while no host holds them.
+// Give each feature only the functions it needs. The host binds them at start and releases them at stop.
 export function createKernelPorts(): KernelPorts {
-  let bound: KernelReads | null = null;
+  let bound: KernelBindings | null = null;
 
-  const getBound = (name: keyof KernelReads): KernelReads => {
+  const getBound = (name: keyof KernelBindings): KernelBindings => {
     if (bound === null) {
       throw new Error(`${name} was called while no running host holds these kernel ports`);
     }
@@ -15,8 +14,11 @@ export function createKernelPorts(): KernelPorts {
   };
 
   return {
-    readWaitingQuestions: (wired, withdrawnBy) =>
-      getBound('readWaitingQuestions').readWaitingQuestions(wired, withdrawnBy),
+    capability: (...args) => getBound('capability').capability(...args),
+    createActor: (wired, label) => getBound('createActor').createActor(wired, label),
+    retireActor: (wired, id) => getBound('retireActor').retireActor(wired, id),
+    readWaitingQuestions: (wired, withdrawnBy, viewerID) =>
+      getBound('readWaitingQuestions').readWaitingQuestions(wired, withdrawnBy, viewerID),
     readAskedAction: (wired, from) => getBound('readAskedAction').readAskedAction(wired, from),
     readActionWork: (wired, actionID) => getBound('readActionWork').readActionWork(wired, actionID),
     readStatus: () => getBound('readStatus').readStatus(),

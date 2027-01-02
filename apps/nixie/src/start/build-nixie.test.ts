@@ -36,6 +36,7 @@ function setupTest() {
     // signed in.
     startRulesAlone: async () => {
       const actors = buildMockActors();
+      const worker = { id: 'actor-assistant', label: 'the assistant' };
 
       const kit = defineFeature<object>()({
         name: 'shed',
@@ -112,12 +113,13 @@ function setupTest() {
 
         // The plan's policy also asks the conversation what you stopped, which this host leaves out.
         policy: nixie.built.ruling.policy,
-        actors: Object.values(actors),
+        actors: [...Object.values(actors), worker],
+        ports: nixie.built.ports,
       });
 
       return {
         you: testHost.host.capability(actors.owner, ['rules.change', 'shed.add-key']),
-        assistant: testHost.host.capability(actors.assistant, ['shed.unlock']),
+        assistant: testHost.host.capability(worker, ['shed.unlock']),
         readShortID: (key: string) =>
           testHost.host.shortIDs.readShortID({ type: 'shed.key', id: key }),
       };

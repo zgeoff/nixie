@@ -54,8 +54,8 @@ async function setupTest(options?: Parameters<typeof startTalkHost>[0]) {
 test('it stops an ordinary turn independently of a queued send and a waiting approval', async () => {
   const ctx = await setupTest({
     ordinary: {
-      userID: 'owner',
-      originalAgentID: 'shed-agent',
+      isUser: (id) => id === 'owner',
+      initialAgentID: 'shed-agent',
       readAgentID: () => Promise.resolve('shed-agent'),
       readAgentName: () => Promise.resolve('Forest'),
       resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
@@ -153,8 +153,8 @@ test('it stops an ordinary turn independently of a queued send and a waiting app
 test('it calls off a queued letter that another agent of the conversation asked for', async () => {
   const ctx = await setupTest({
     ordinary: {
-      userID: 'owner',
-      originalAgentID: 'shed-agent',
+      isUser: (id) => id === 'owner',
+      initialAgentID: 'shed-agent',
       readAgentID: () => Promise.resolve('shed-agent'),
       readAgentName: () => Promise.resolve('Forest'),
       resolveAgent: (_wired, choice) =>
@@ -831,8 +831,8 @@ test('it ends the turn alone when you interrupt it, and the queued letter goes',
 test('it never sends a letter that you cancel in a thread of its own', async () => {
   const ctx = await setupTest({
     ordinary: {
-      userID: 'owner',
-      originalAgentID: 'shed-agent',
+      isUser: (id) => id === 'owner',
+      initialAgentID: 'shed-agent',
       readAgentID: () => Promise.resolve('shed-agent'),
       readAgentName: () => Promise.resolve('Forest'),
       resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
@@ -911,8 +911,8 @@ test('it never sends a letter that you cancel in a thread of its own', async () 
 test('it holds the turns of a paused thread alone until you resume it', async () => {
   const ctx = await setupTest({
     ordinary: {
-      userID: 'owner',
-      originalAgentID: 'shed-agent',
+      isUser: (id) => id === 'owner',
+      initialAgentID: 'shed-agent',
       readAgentID: () => Promise.resolve('shed-agent'),
       readAgentName: () => Promise.resolve('Forest'),
       resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
@@ -984,8 +984,8 @@ test('it holds the turns of a paused thread alone until you resume it', async ()
 test('it interrupts the agents of the named thread alone', async () => {
   const ctx = await setupTest({
     ordinary: {
-      userID: 'owner',
-      originalAgentID: 'shed-agent',
+      isUser: (id) => id === 'owner',
+      initialAgentID: 'shed-agent',
       readAgentID: () => Promise.resolve('shed-agent'),
       readAgentName: () => Promise.resolve('Forest'),
       resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),

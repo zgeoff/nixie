@@ -64,7 +64,7 @@ export async function judgePlace(
       const actionID = named.coveredBy;
       const coverage = { feature: by.feature, place: named.place, actionID };
 
-      const isAllowed = await readIsCovered(ktx, context, coverage);
+      const isAllowed = await readIsCovered(ktx, context, coverage, by.origin);
 
       const reason = isAllowed
         ? 'an action that you did or approved covers it'
@@ -90,7 +90,8 @@ export async function judgePlace(
 function buildInput(by: FeatureWork, place: ContactPlace, atMs: number): PolicyInput {
   return {
     check: { kind: 'reach', work: by.work },
-    actor: systemActor(by.feature),
+    actor: by.origin?.actor ?? systemActor(by.feature),
+    ...(by.origin?.work === undefined ? {} : { work: by.origin.work }),
     operation: by.work,
     input: {},
     inputDigest: '',
@@ -103,7 +104,7 @@ function buildInput(by: FeatureWork, place: ContactPlace, atMs: number): PolicyI
       widensAccess: false,
     },
     effects: [by.work],
-    cause: [],
+    cause: by.origin?.cause ?? [],
     presence: null,
     atMs,
   };

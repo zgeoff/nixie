@@ -1,115 +1,124 @@
+import { parseStored } from '@heynixie/events';
 import invariant from 'tiny-invariant';
-import { match } from 'ts-pattern';
+import { z } from 'zod';
+import { CAUSE_STOPPED } from '../act/constants.ts';
+import { parseActionClear } from '../act/parse-action-clear.ts';
 import { isSystemActorID } from '../authoring/system-actor.ts';
-import type { SubjectRef } from '../core-tier/types.ts';
+import type { MemoryProjection, SubjectRef } from '../core-tier/types.ts';
 import { isCausedBy } from '../questions/decisions/is-caused-by.ts';
-import type { Actor, DirectoryEntry, FindActor, ListActors, ListedActor } from '../types.ts';
-
-interface Grantee {
-  readonly actor: Actor;
-
-  // The subject that all the actor's work ends with, or null for an installed actor, which never
-  // retires.
-  readonly lifetime: SubjectRef | null;
-}
+import type { Actor, ActorGrant, ListedActor } from '../types.ts';
 
 export interface ActorDirectory {
-  // Who a capability for the asked actor goes to: an installed one as asked, an added one as the
-  // lookup has it now. Throws for an actor that is retired or that nothing holds.
-  readonly resolve: (asked: Actor) => Grantee;
-
-  // The lifetime of an active added actor, or null for every other ID.
-  readonly findLifetime: (actorID: string) => SubjectRef | null;
-
-  // Whether work under the cause may go on as the actor: it is installed or a system actor, or the
-  // lookup still names it active with a lifetime that the cause carries.
-  readonly isBound: (actorID: string, cause: readonly SubjectRef[]) => boolean;
-
-  // Whether the lookup still knows the added actor and says it is retired.
-  readonly isRetired: (actorID: string) => boolean;
-
-  // The added actors as the distribution lists them, without any that names an installed one.
-  readonly listAdded: () => readonly ListedActor[];
+  readonly projection: MemoryProjection;
+  readonly install: (actors: Iterable<Actor>) => void;
+  readonly resolve: (id: string) => { readonly actor: Actor; readonly grant: SubjectRef | null };
+  readonly has: (id: string) => boolean;
+  readonly findGrant: (id: string) => SubjectRef | null;
+  readonly isBound: (id: string, cause: readonly SubjectRef[]) => boolean;
+  readonly isImported: (id: string) => boolean;
+  readonly isRetired: (id: string) => boolean;
+  readonly list: () => readonly ListedActor[];
 }
 
-// The installed actors and the ones the distribution adds. An installed or system ID is never looked
-// up, so nothing the distribution adds can take its place.
+const identity = z.object({ label: z.string() });
+
 export function createActorDirectory(
-  installed: Iterable<Actor>,
-  findActor: FindActor = findNoActor,
-  listActors: ListActors = listNoActors,
-  managedActorID?: string,
+  findGrant?: (actorID: string) => ActorGrant | null,
 ): ActorDirectory {
-  const installedIDs = new Set([...installed].map((actor) => actor.id));
+  const actors = new Map<string, Actor>();
+  const imported = new Set<string>();
+  const retired = new Set<string>();
 
-  const isFixed = (actorID: string) => installedIDs.has(actorID) || isSystemActorID(actorID);
+  const remember = (actor: Actor) => {
+    invariant(!isSystemActorID(actor.id) && !actors.has(actor.id), 'actor IDs are unique');
 
-  const findAdded: FindActor = (actorID) => {
-    if (isFixed(actorID) && actorID !== managedActorID) {
-      return findNoActor();
+    actors.set(actor.id, actor);
+  };
+
+  const stop = (event: Parameters<MemoryProjection['forget']>[0]) => {
+    const cause = parseActionClear(CAUSE_STOPPED, event.clear).cause;
+
+    if (cause.type === 'kernel.actor') {
+      retired.add(cause.id);
     }
+  };
 
-    const entry = findActor(actorID);
+  const current = (actor: Actor) => {
+    const grant = findGrant?.(actor.id);
 
-    invariant(
-      entry.state === 'missing' || entry.actor.id === actorID,
-      () => `the lookup of the actor ${actorID} gave another actor`,
-    );
-
-    return entry;
+    return {
+      actor: grant === null || grant === undefined ? actor : { id: actor.id, label: grant.label },
+      grant: grant?.subject ?? null,
+    };
   };
 
   return {
-    resolve: (asked) => {
-      const entry = findAdded(asked.id);
+    projection: {
+      name: 'kernel-actors',
+      kinds: ['kernel.actor-created', CAUSE_STOPPED],
+      apply: (event) => {
+        if (event.kind === CAUSE_STOPPED) {
+          stop(event);
+        } else {
+          const label = parseStored(event.kind, identity, event.data).label;
 
-      if (installedIDs.has(asked.id) && entry.state === 'missing') {
-        return { actor: asked, lifetime: null };
+          remember({ id: event.subject.id, label });
+
+          if (event.clear['imported'] === true) {
+            imported.add(event.subject.id);
+          }
+        }
+      },
+      forget: (event) => {
+        if (event.kind === CAUSE_STOPPED) {
+          stop(event);
+        } else {
+          retired.add(event.subject.id);
+        }
+      },
+      clear: () => {
+        actors.clear();
+        retired.clear();
+        imported.clear();
+      },
+    },
+    install: (named) => {
+      for (const actor of named) {
+        remember(actor);
+      }
+    },
+    resolve: (id) => {
+      const actor = actors.get(id);
+
+      invariant(!retired.has(id), () => `the actor ${id} is retired`);
+
+      if (actor === undefined) {
+        throw new Error(`the actor ${id} is not installed in this host`);
       }
 
-      return match(entry)
-        .with({ state: 'active' }, (active) => ({ actor: active.actor, lifetime: active.lifetime }))
-        .with({ state: 'retired' }, () => {
-          throw new Error(`the actor ${asked.id} is retired`);
-        })
-        .with({ state: 'missing' }, () => {
-          throw new Error(`the actor ${asked.id} is not installed in this host`);
-        })
-        .exhaustive();
+      return current(actor);
     },
-    findLifetime: (actorID) => {
-      const entry = findAdded(actorID);
-
-      return entry.state === 'active' ? entry.lifetime : null;
-    },
-    isBound: (actorID, cause) => {
-      if (isFixed(actorID) && actorID !== managedActorID) {
+    has: (id) => actors.has(id),
+    findGrant: (id) => findGrant?.(id)?.subject ?? null,
+    isBound: (id, cause) => {
+      if (isSystemActorID(id)) {
         return true;
       }
 
-      const entry = findAdded(actorID);
+      const grant = findGrant?.(id);
 
-      return entry.state === 'active' && isCausedBy(cause, entry.lifetime);
-    },
-    isRetired: (actorID) => findAdded(actorID).state === 'retired',
-    listAdded: () => {
-      const listed = listActors().filter(
-        (entry) => !isFixed(entry.actor.id) || entry.actor.id === managedActorID,
+      return (
+        actors.has(id) &&
+        !retired.has(id) &&
+        (grant === null || grant === undefined || isCausedBy(cause, grant.subject))
       );
-
-      const ids = new Set(listed.map((entry) => entry.actor.id));
-
-      invariant(ids.size === listed.length, 'the listed actors name one actor twice');
-
-      return listed;
     },
+    isImported: (id) => imported.has(id),
+    isRetired: (id) => retired.has(id),
+    list: () =>
+      [...actors.values()].map((actor) => ({
+        actor: current(actor).actor,
+        state: retired.has(actor.id) ? 'retired' : 'active',
+      })),
   };
-}
-
-function findNoActor(): DirectoryEntry {
-  return { state: 'missing' };
-}
-
-function listNoActors(): readonly ListedActor[] {
-  return [];
 }

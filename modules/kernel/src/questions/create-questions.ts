@@ -3,6 +3,8 @@ import { match } from 'ts-pattern';
 import { describeError } from '../act/describe-error.ts';
 import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
 import type { StoredInput } from '../act/types.ts';
+import { canReadWork } from '../actors/can-read-work.ts';
+import { withActorLifetime } from '../actors/with-actor-lifetime.ts';
 import type { JsonObject, SubjectRef } from '../core-tier/types.ts';
 import { runHeldAnswers } from '../holds/run-held-answers.ts';
 import type {
@@ -18,7 +20,6 @@ import type {
   Question,
   QuestionID,
   QuestionReason,
-  QuestionsFilter,
   WithdrawnBy,
 } from '../types.ts';
 import { answerQuestion } from './answer-question.ts';
@@ -34,8 +35,9 @@ import { readClosed } from './read-closed.ts';
 import { readFileFacts } from './read-file-facts.ts';
 import { readLater } from './read-later.ts';
 import { readOpenQuestions } from './read-open-questions.ts';
+import { readQuestionAccess } from './read-question-access.ts';
 import { readRaisedText } from './read-raised-text.ts';
-import type { QuestionDraft, QuestionRow, RaisedText } from './types.ts';
+import type { QuestionDraft, QuestionRead, QuestionRow, RaisedText } from './types.ts';
 import { withdrawAsked } from './withdraw-asked.ts';
 import { withdrawUsing } from './withdraw-using.ts';
 import { writeSeen } from './write-seen.ts';
@@ -44,6 +46,12 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
   return {
     raise: (ktx, draft) => raiseQuestion(ktx, draft),
     claim: async (ktx, request) => {
+      if (
+        (await readQuestionAccess(ktx, context, request.answerer, request.questionID)) !== 'answer'
+      ) {
+        return { kind: 'unknown' };
+      }
+
       const claimed = await claimQuestion(ktx, parts, request);
 
       if (claimed.kind === 'unknown') {
@@ -198,7 +206,10 @@ async function withdrawQuestions(
 
       const action = await parts().actions.readActionFacts(ktx, actionID);
 
-      if (action === null || !isWithdrawnOnStop(row.reason, action.cause, by.cause)) {
+      if (
+        action === null ||
+        !isWithdrawnOnStop(row.reason, withActorLifetime(action.actorID, action.cause), by.cause)
+      ) {
         continue;
       }
     }
@@ -213,7 +224,7 @@ async function readQuestions(
   ktx: KernelReadTx,
   context: KernelContext,
   parts: KernelParts,
-  filter: QuestionsFilter & { readonly uses?: SubjectRef; readonly includeSeen?: true },
+  filter: QuestionRead,
 ): Promise<readonly (Question & { readonly seenAtMs?: number | null })[]> {
   const rows = await ktx.db
     .selectFrom('kernel_questions')
@@ -238,7 +249,14 @@ async function readQuestions(
 
     const caused = cause === undefined || (action !== null && isCausedBy(action.cause, cause));
 
-    if (action !== null && caused) {
+    if (
+      action !== null &&
+      caused &&
+      (filter.viewer === undefined ||
+        ((filter.viewer.work === undefined ||
+          canReadWork(action.actorID, action.work, filter.viewer)) &&
+          context.authority.questionAccess(filter.viewer.actor.id, action) !== 'hidden'))
+    ) {
       // An open question about an unknown send draws its card now and its reason holds no words, so
       // it needs nothing from the sealed payload.
       const raised: RaisedText =

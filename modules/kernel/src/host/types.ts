@@ -35,6 +35,7 @@ import type {
   WiredRead,
   WiredReadPort,
   WiredTx,
+  WorkScope,
 } from '../types.ts';
 import type { ActivityPage, ActivityRequest } from './activity/types.ts';
 import type {
@@ -384,19 +385,13 @@ export interface HostPlan<
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
 
-  // Looks up, from memory and ready before start, the actors added beyond the roles. An active one
-  // gets a capability, with its lifetime, a subject type of a feature in the plan, in the cause.
-  // Left out, only the roles' actors act.
-  readonly findActor?: FindActor;
-  readonly managedActorID?: string;
+  readonly findGrant?: (actorID: string) => ActorGrant | null;
 
-  // Names every actor added beyond the roles, retired ones included, from memory and ready before
-  // start. It only lists them, and findActor alone decides what may act.
-  readonly listActors?: ListActors;
+  // Identities recorded outside the kernel before it provided actor creation. A former
+  // installation role must match both the stored binding and the ID in the old record.
+  readonly importActors?: () => readonly ImportedActor[];
 
-  // The user's actor ID. What this actor did or approved stands in for an answer when background work
-  // goes to the same place.
-  readonly yourActorID: string;
+  readonly authority?: Authority;
 
   // The way out of nixie. Left out, no work reaches anything.
   readonly network?: PassNetwork;
@@ -448,29 +443,37 @@ export interface KernelPlan<
   readonly actors: readonly ActorRole[];
 }
 
-// An actor the distribution adds beyond its roles, as it stands now.
-export type DirectoryEntry =
-  | {
-      readonly state: 'active';
-      readonly actor: Actor;
-
-      // The subject that all the actor's work ends with. The transaction that retires the actor
-      // stops it.
-      readonly lifetime: SubjectRef;
-    }
-  | { readonly state: 'retired'; readonly actor: Actor }
-  | { readonly state: 'missing' };
-
-export type FindActor = (actorID: string) => DirectoryEntry;
-
-// An actor the distribution added, as it names it now. A retired one stays, so history can name it.
-export interface ListedActor {
-  readonly actor: Actor;
-  readonly lifetime: SubjectRef;
-  readonly state: 'active' | 'retired';
+interface QuestionOrigin {
+  readonly actorID: string;
+  readonly operation: string;
+  readonly cause: readonly SubjectRef[];
+  readonly work?: WorkScope;
 }
 
-export type ListActors = () => readonly ListedActor[];
+export type Viewer = Pick<ActionOrigin, 'actor' | 'work' | 'cause'>;
+
+export interface Authority {
+  readonly questionAccess: (
+    viewerID: string,
+    action: QuestionOrigin,
+  ) => 'hidden' | 'read' | 'answer';
+  readonly coversContact?: (actorID: string, actionID: ActionID, work?: WorkScope) => boolean;
+}
+
+export interface ActorGrant {
+  readonly label: string;
+  readonly subject: SubjectRef;
+}
+
+export interface ImportedActor extends ListedActor {
+  readonly role?: string;
+  readonly onImport?: WiredPort<[], void>;
+}
+
+export interface ListedActor {
+  readonly actor: Actor;
+  readonly state: 'active' | 'retired';
+}
 
 export type ReadFileFacts = WiredReadPort<[file: SubjectRef], FileFacts | null>;
 
@@ -492,6 +495,8 @@ export interface ShortIDs {
 }
 
 export interface CapabilityOptions {
+  readonly work?: WorkScope;
+  readonly onlyUses?: readonly UseLimit[];
   readonly cause?: readonly SubjectRef[];
   readonly transport?: string;
 

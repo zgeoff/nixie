@@ -49,6 +49,7 @@ async function setupTest() {
     you,
     host: testHost.nixie.host,
     actors: testHost.nixie.actors,
+    listAgents: testHost.nixie.listAgents,
     scripted,
     advanceClock: testHost.advanceClock,
 

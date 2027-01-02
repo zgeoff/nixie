@@ -1,6 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import { readIntactEnvelopes } from '../../act/read-intact-envelopes.ts';
 import { readIsActionForgotten } from '../../act/read-is-action-forgotten.ts';
+import { withActorLifetime } from '../../actors/with-actor-lifetime.ts';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID } from '../../types.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
@@ -29,8 +30,9 @@ export async function readStanding(
   const action = await deps.parts().actions.readActionFacts(ktx, toTagged<ActionID>(row.action_id));
 
   const stops: { readonly stopped_at_ms: number; readonly event_id: string }[] = [];
+  const causes = action === null ? [] : withActorLifetime(action.actorID, action.cause);
 
-  for (const subject of action?.cause ?? []) {
+  for (const subject of causes) {
     const stop = await ktx.db
       .selectFrom('kernel_stopped_causes')
       .select(['stopped_at_ms', 'event_id'])
@@ -58,6 +60,7 @@ export async function readStanding(
     isForgotten,
     isStopped: stops.length > 0,
     isStoppedSinceRetry:
+      (action?.work !== undefined && stops.length > 0) ||
       isStoppedLast ||
       stops.some(
         (stop) => row.owner_retry_at_ms === null || stop.stopped_at_ms >= row.owner_retry_at_ms,

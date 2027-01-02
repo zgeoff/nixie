@@ -81,7 +81,12 @@ test('it keeps the earlier recall result after restart but omits the forgotten i
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Likes rain',
+      subject: 'owner',
+    }),
   );
 
   const earlier = await ctx.assistant.act('memory.recall', { itemIDs: [written.itemID] });

@@ -15,6 +15,7 @@ import invariant from 'tiny-invariant';
 import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
@@ -72,7 +73,7 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
   });
 
   const assistant = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['mail.send', 'mail.reply', 'mail.list', 'threads.wait'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
@@ -118,7 +119,7 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
 
     // the assistant as it works in one agent's inbox
     askFrom: (inboxID: string) =>
-      nixie.host.capability(nixie.actors.assistant, ['mail.send'], {
+      nixie.host.capability(getTestAgent(nixie), ['mail.send'], {
         cause: [{ type: 'threads.thread', id: inboxID }],
       }),
     readCards,

@@ -43,14 +43,6 @@ export function pickActorChanges(facts: ActorFacts): ActorChanges | Installation
 }
 
 function findDeclaredIssue(declared: readonly ActorRole[]): InstallationRefusal | null {
-  if (declared.length === 0) {
-    return {
-      kind: 'refused',
-      reason: 'installation',
-      detail: 'declare at least one actor role',
-    };
-  }
-
   const roles = declared.map((role) => role.role);
   const repeated = roles.find((role, index) => roles.indexOf(role) !== index);
 

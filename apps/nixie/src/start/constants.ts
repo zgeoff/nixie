@@ -12,7 +12,6 @@ export type NixieFeatureName = NixieFeatures['features'][number]['name'];
 // a probe that holds a token of the settings, and a screen is a browser on a wall.
 export const NIXIE_ROLES = {
   owner: 'you',
-  assistant: 'the assistant',
   host: 'the host',
   'sign-in': 'sign-in',
   reader: 'a reader',
@@ -23,7 +22,6 @@ export const NIXIE_ROLES = {
 // before any installation exists. None of those depends on an actor's ID.
 export const LISTED_ACTORS = {
   owner: { id: 'owner', label: 'you' },
-  assistant: { id: 'assistant', label: 'the assistant' },
   host: { id: 'host', label: 'the host' },
   'sign-in': { id: 'sign-in', label: 'sign-in' },
   reader: { id: 'reader', label: 'a reader' },

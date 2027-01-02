@@ -1,11 +1,11 @@
 import { toErrorFields } from '@heynixie/logger';
 import { describeError } from '../act/describe-error.ts';
+import { workScope } from '../act/work-scope.ts';
 import type { ActorDirectory } from '../actors/create-actor-directory.ts';
 import type { Store } from '../core-tier/types.ts';
 import { isCausedBy } from '../questions/decisions/is-caused-by.ts';
 import type { GrantCapability, GrantOptions } from '../service/types.ts';
 import type {
-  Actor,
   Clock,
   Feature,
   Host,
@@ -48,9 +48,6 @@ export interface HostParts {
   readonly workers: 'running' | 'manual';
   readonly stopTimeoutMs: number;
   readonly scrubber: Scrubber;
-
-  // Each declared role's actor, as the installation stores it.
-  readonly actors: ReadonlyMap<string, Actor>;
 
   // The roles' actors and the ones the distribution adds, for each capability the host issues.
   readonly directory: ActorDirectory;
@@ -121,29 +118,47 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
   const running = { workers: startWorkerLoops([], loopsDeps) };
 
   const grant = (
-    asked: Actor,
+    actorID: string,
     reach: readonly string[],
     cause: Parameters<Host<Ops>['capability']>[2],
     options: HostGrantOptions = {},
   ) => {
-    const grantee = parts.directory.resolve(asked);
-    const given = cause?.cause ?? [];
+    const grantee = parts.directory.resolve(actorID);
+    const work = options.work ?? cause?.work;
+    const requester = work?.requesterID;
+    const allowed = work === undefined ? reach : context.operationsFor(work.caller);
+    const given = [...(cause?.cause ?? [])];
+
+    if (requester !== null && requester !== undefined) {
+      parts.directory.resolve(requester);
+
+      const dependency = { type: 'kernel.actor', id: requester };
+
+      if (!isCausedBy(given, dependency)) {
+        given.push(dependency);
+      }
+    }
 
     // Last, so the subjects a caller gave keep their places. A stop of the lifetime revokes all
     // that the actor does, work already queued too.
     const full =
-      grantee.lifetime === null || isCausedBy(given, grantee.lifetime)
+      grantee.grant === null || isCausedBy(given, grantee.grant)
         ? given
-        : [...given, grantee.lifetime];
+        : [...given, grantee.grant];
 
     return createCapability(
       { actions: parts.opened.actions, context, env: parts.opened.env, causeTypes },
       {
         actor: grantee.actor,
-        reach,
+        ...(work === undefined
+          ? {}
+          : {
+              work: workScope.parse({ ...work, audience: [...new Set(work.audience)].toSorted() }),
+            }),
+        reach: reach.filter((name) => allowed.includes(name)),
         ...(options.onlyOperations === undefined ? {} : { onlyOperations: options.onlyOperations }),
         cause: full,
-        onlyUses: options.onlyUses ?? [],
+        onlyUses: options.onlyUses ?? cause?.onlyUses ?? [],
         run: options.run ?? null,
         inspection: cause?.inspection === true,
         transport: cause?.transport ?? null,
@@ -230,7 +245,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     readHeadSeq: () => context.read((ktx) => context.log.readHeadSeq(ktx.tx)),
     shortIDs: buildShortIDs(parts.opened),
     effects: () => new Map(context.operations.values().map((entry) => [entry.name, entry.effects])),
-    capability: (actor, reach, options) => typeCapability(grant(actor, reach, options)),
+    capability: (actor, reach, options) => typeCapability(grant(actor.id, reach, options)),
     writePorts: (work) => context.write((ktx) => work(ktx.wired)),
     readPorts: (work) => context.read((ktx) => work(parts.opened.env.wired.wireRead(ktx.tx))),
     get restoredFrom() {
@@ -263,15 +278,8 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
       running.workers = startWorkerLoops(loops, loopsDeps);
     },
-    capability: (actorID, reach, cause, options) => {
-      // An added actor's label comes from the lookup, so the ID stands in for it here.
-      const actor = [...parts.actors.values()].find((candidate) => candidate.id === actorID) ?? {
-        id: actorID,
-        label: actorID,
-      };
-
-      return grant(actor, reach, { cause }, { ...options, marksSecretOutput: true });
-    },
+    capability: (actorID, reach, cause, options) =>
+      grant(actorID, reach, { cause }, { ...options, marksSecretOutput: true }),
   };
 }
 

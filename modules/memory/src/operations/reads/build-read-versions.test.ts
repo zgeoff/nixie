@@ -6,7 +6,11 @@ test('it reads an item as it was at a version, and gives no words once it is for
   const ctx = await startMemoryHost();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Opens at ten', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Opens at ten',
+      subject: 'owner',
+    }),
   );
 
   const edited = await readDoneValue(
@@ -32,7 +36,7 @@ test('it reads an item as it was at a version, and gives no words once it is for
     shortID: written.shortID,
     version: 1,
     score: null,
-    agentID: 'assistant',
+    agentID: null,
     isSystem: false,
   };
 
@@ -46,7 +50,12 @@ test('it gives the score of the last time the thread was shown the item, up to t
   const ctx = await startMemoryHost({ startMs: 1000, wordScores: { ferns: 7 } });
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Waters ferns', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Waters ferns',
+      subject: 'owner',
+    }),
   );
 
   ctx.clock.advance(1000);

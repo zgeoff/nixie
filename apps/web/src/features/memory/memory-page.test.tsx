@@ -1443,8 +1443,8 @@ test('it says on each row whose an item is, and that it is system', async () => 
 
   ctx.stub.updateValue('agents.list', {
     agents: [
-      { agentID: 'first', name: 'Wren', state: 'active', isOriginal: true },
-      { agentID: 'second', name: 'Tern', state: 'retired', isOriginal: false },
+      { agentID: 'first', name: 'Wren', state: 'active' },
+      { agentID: 'second', name: 'Tern', state: 'retired' },
     ],
     defaultAgentID: null,
   });
@@ -1475,8 +1475,8 @@ test('it asks the lists for the items of the agent you pick', async () => {
 
   ctx.stub.updateValue('agents.list', {
     agents: [
-      { agentID: 'first', name: 'Wren', state: 'active', isOriginal: true },
-      { agentID: 'second', name: 'Tern', state: 'active', isOriginal: false },
+      { agentID: 'first', name: 'Wren', state: 'active' },
+      { agentID: 'second', name: 'Tern', state: 'active' },
     ],
     defaultAgentID: null,
   });

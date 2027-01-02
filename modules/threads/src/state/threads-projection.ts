@@ -60,6 +60,7 @@ async function writeThreadEvent(
           kind: clear.kind,
           cause: JSON.stringify(clear.cause),
           started_by: clear.startedBy,
+          assignment: null,
           withheld: JSON.stringify(clear.withheld),
           inherited_uses: JSON.stringify(clear.inheritedUses),
           state: 'open',
@@ -80,6 +81,13 @@ async function writeThreadEvent(
           woken_by: null,
           opened_at_ms: event.atMs,
         })
+        .execute();
+    })
+    .with({ kind: THREAD_KINDS.assigned }, async (parsed) => {
+      await db
+        .updateTable('threads_threads')
+        .set({ assignment: JSON.stringify(parsed.clear) })
+        .where('thread_id', '=', id)
         .execute();
     })
     .with({ kind: THREAD_KINDS.runBegan }, async (parsed) => {

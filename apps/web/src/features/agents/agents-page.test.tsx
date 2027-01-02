@@ -24,8 +24,9 @@ test('it starts with a single default agent and opens creation on demand', async
   const ctx = setupTest();
 
   ctx.stub.updateValue('agents.list', {
-    agents: [{ agentID: 'agent-one', name: 'Aster', state: 'active', isOriginal: true }],
+    agents: [{ agentID: 'agent-one', name: 'Aster', state: 'active' }],
     defaultAgentID: 'agent-one',
+    availableTools: ['time_now', 'notebook_read'],
   });
 
   const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
@@ -43,6 +44,10 @@ test('it starts with a single default agent and opens creation on demand', async
   await ctx.user.click(rendered.getByRole('button', { name: 'Add an agent' }));
 
   expect(rendered.getByRole('form', { name: 'Add an agent' })).toBeInTheDocument();
+
+  await ctx.user.click(rendered.getByText('Available tools'));
+
+  expect(rendered.getByText('time_now, notebook_read')).toBeVisible();
 });
 
 test('it shows the model, tool choices and automatic memory setting before you edit', async () => {
@@ -54,7 +59,7 @@ test('it shows the model, tool choices and automatic memory setting before you e
         agentID: 'agent-sky',
         name: 'Kite',
         state: 'active',
-        isOriginal: false,
+
         memory: false,
         model: 'Breeze',
         tools: ['calendar_list', 'calendar_read'],
@@ -181,7 +186,7 @@ test.each([
     agentID: 'agent-two',
     name: 'Plover',
     state: 'active',
-    isOriginal: false,
+
     model: null,
     memory: true,
     ...row.settings,
@@ -212,7 +217,7 @@ test('it brings back the saved tools when you tick the box again', async () => {
     agentID: 'agent-two',
     name: 'Plover',
     state: 'active',
-    isOriginal: false,
+
     model: null,
     memory: true,
     tools: ['notebook_read', 'time_now'],
@@ -352,7 +357,7 @@ test('it clears model and tool overrides and disables memory when you save those
         agentID: 'agent-two',
         name: 'Plover',
         state: 'active',
-        isOriginal: false,
+
         model: 'study',
         memory: true,
         tools: ['memory_recall'],
@@ -392,7 +397,7 @@ test('it sends only the access changes and clears a saved list when you empty it
     agentID: 'agent-one',
     name: 'Lark',
     state: 'active',
-    isOriginal: false,
+
     model: null,
     memory: false,
     tools: [],
@@ -444,7 +449,7 @@ test('it asks for the usual access again when you uncheck a saved list', async (
     agentID: 'agent-one',
     name: 'Lark',
     state: 'active',
-    isOriginal: false,
+
     model: null,
     memory: false,
     tools: [],
@@ -489,7 +494,7 @@ test.each([
     agentID: 'agent-two',
     name: 'Plover',
     state: 'active',
-    isOriginal: false,
+
     model: null,
     memory: false,
     tools: [],
@@ -533,7 +538,7 @@ test('it says that a clone gets every tool when the agent it copies has them', a
     agentID: 'agent-two',
     name: 'Plover',
     state: 'active',
-    isOriginal: false,
+
     model: null,
     memory: true,
     tools: ['notebook_read'],
@@ -559,7 +564,7 @@ test('it follows the saved default and keeps the default agent from being retire
       agentID: 'agent-one',
       name: 'Aster',
       state: 'active',
-      isOriginal: true,
+
       model: null,
       memory: true,
       tools: [],
@@ -568,7 +573,7 @@ test('it follows the saved default and keeps the default agent from being retire
       agentID: 'agent-two',
       name: 'Plover',
       state: 'active',
-      isOriginal: false,
+
       model: null,
       memory: false,
       tools: [],
@@ -649,7 +654,7 @@ test('it lists the models that the agent you edit can use, and goes back to the 
         agentID: 'agent-two',
         name: 'Plover',
         state: 'active',
-        isOriginal: false,
+
         model: 'study',
         memory: false,
         tools: [],
@@ -698,7 +703,7 @@ test('it distinguishes usual access from empty lists when you review an agent', 
         agentID: 'agent-reed',
         name: 'Reed',
         state: 'active',
-        isOriginal: false,
+
         memory: false,
         model: null,
         tools: ['files_read'],

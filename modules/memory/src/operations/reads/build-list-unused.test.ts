@@ -11,7 +11,7 @@ async function setupTest() {
     ...ctx,
     remember: (gist: string) =>
       readDoneValue(
-        ctx.owner.act('memory.remember', {
+        ctx.assistant.act('memory.remember', {
           ...ctx.labels,
           text: `About the ${gist}`,
           gist,

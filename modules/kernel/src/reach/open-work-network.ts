@@ -75,7 +75,12 @@ export async function openWorkNetwork(
     return buildRestoredNetwork(asked);
   }
 
-  const by = { feature: asked.feature, work: asked.work };
+  const by = {
+    feature: asked.feature,
+    work: asked.work,
+    ...(asked.origin === undefined ? {} : { origin: asked.origin }),
+  };
+
   const parsed = asked.reaches.map((reach) => parseReach(reach));
   const named = parsed.flatMap((reach) => (reach.kind === 'named' ? [reach.named] : []));
   const malformed = parsed.flatMap((reach) => (reach.kind === 'malformed' ? [reach.reason] : []));

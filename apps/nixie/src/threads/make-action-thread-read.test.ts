@@ -39,8 +39,8 @@ async function setupTest() {
     features: [kit.feature({ operations: { 'garden.water': water } })],
     services: [
       threads.create({
-        actorID: actor.id,
-        userID: 'owner',
+        capability: ports.capability,
+        worker: actor.id,
         operationsFor: () => [],
         isKindNamed: () => true,
         wakeLimit: { times: 4 },

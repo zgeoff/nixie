@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
+import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
-import { buildTestService } from '../test-utils/build-test-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { ServiceContext, UntypedCapability } from '../types.ts';
+import type { UntypedCapability } from '../types.ts';
 
 async function setupTest() {
   const gardenKit = defineFeature<Record<string, never>>()({
@@ -179,18 +179,9 @@ async function setupTest() {
     ],
   });
 
-  const held: { context: ServiceContext | null } = { context: null };
+  const ports = createKernelPorts();
 
-  const crew = buildTestService({
-    key: 'crew',
-    start: (_uses, context) => {
-      held.context = context;
-
-      return {};
-    },
-  });
-
-  const testHost = await startTestHost({ features: [garden, shed], services: [crew.service] });
+  const testHost = await startTestHost({ features: [garden, shed], ports });
 
   const owner = testHost.capability();
 
@@ -198,8 +189,8 @@ async function setupTest() {
     ...testHost,
     applied,
     grantForRun: (cause: readonly SubjectRef[], run: SubjectRef) =>
-      held.context?.capability(owner.actor.id, ['garden.plant'], cause, { run }),
-    grantToOpenGate: () => held.context?.capability(owner.actor.id, ['garden.unlock'], []),
+      ports.capability(owner.actor.id, ['garden.plant'], cause, { run }),
+    grantToOpenGate: () => ports.capability(owner.actor.id, ['garden.unlock'], []),
     plant: () => owner.actByName('garden.plant', {}),
     label: (input: unknown) => owner.actByName('garden.label', input),
     labelOnce: (input: unknown, once: string) => owner.actByName('garden.label', input, { once }),

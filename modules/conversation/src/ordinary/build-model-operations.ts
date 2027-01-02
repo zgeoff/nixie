@@ -54,7 +54,7 @@ export function buildModelOperations(kit: ChatKit, options: OrdinaryOptions) {
       impact,
       describe: () => ({ sentence: 'Change the model in a thread', fields: [] }),
       apply: (tx, input) =>
-        tx.action.actor.id === options.userID
+        options.isUser(tx.action.actor.id)
           ? writeModel(tx, input, tx.action, options)
           : refuse({ kind: 'no-participant' } as const),
     }),

@@ -19,7 +19,7 @@ export function buildList(
   return {
     toolName: 'agents_list',
     description:
-      'Lists the agents you can address, with their agentID and name. Use it to find the agent for a thread or a settings change. isOriginal marks the first agent.',
+      'Lists the agents you can address, with their agentID and name. Use it to find the agent for a thread or a settings change.',
     input: listInputSchema,
     output: listOutputSchema,
     impact: () => READ_IMPACT,
@@ -28,10 +28,10 @@ export function buildList(
       const agents = await readAgents(tx, parts, { kind: 'all' });
 
       // Only the user sees the agents that take no work.
-      const isOwner = parts.options.isOwner(tx.action.actor);
+      const canInspect = parts.options.canInspect(tx.action.actor);
 
       const accounts =
-        isOwner && agents.some((agent) => agent.body?.accounts !== undefined)
+        canInspect && agents.some((agent) => agent.body?.accounts !== undefined)
           ? await parts.options.accounts.list(tx.wired)
           : [];
 
@@ -41,16 +41,16 @@ export function buildList(
         const state = agent.read.kind;
         const body = agent.body;
 
-        if (state === 'missing' || state === 'forgotten' || (!isOwner && state !== 'active')) {
+        if (state === 'missing' || state === 'forgotten' || (!canInspect && state !== 'active')) {
           continue;
         }
 
         const pendingApprovals =
-          isOwner && state === 'active'
+          canInspect && state === 'active'
             ? await readRetiringQuestions(tx, parts, agent.row.agent_id, agent.row.lifetime_id)
             : undefined;
 
-        const shortID = isOwner
+        const shortID = canInspect
           ? await readShortID(tx.wired, { type: AGENT_SUBJECT_TYPE, id: agent.row.agent_id })
           : null;
 
@@ -59,7 +59,6 @@ export function buildList(
           ...(shortID === null ? {} : { shortID }),
           name: body?.name ?? null,
           state,
-          isOriginal: agent.row.is_original === 1,
           ...(pendingApprovals === undefined
             ? {}
             : {
@@ -68,7 +67,7 @@ export function buildList(
                   shortID: question.shortID,
                 })),
               }),
-          ...(isOwner && body !== null
+          ...(canInspect && body !== null
             ? {
                 model: body.model,
                 memory: body.sharedMemory,
@@ -93,7 +92,13 @@ export function buildList(
       }
 
       return done(
-        listOutputSchema.parse({ agents: listed, defaultAgentID: await readDefault(tx) }),
+        listOutputSchema.parse({
+          agents: listed,
+          defaultAgentID: await readDefault(tx),
+          ...(canInspect
+            ? { availableTools: parts.options.listPermitted().map((tool) => tool.toolName) }
+            : {}),
+        }),
       );
     },
   };

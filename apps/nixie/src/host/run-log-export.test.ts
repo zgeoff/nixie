@@ -24,6 +24,7 @@ import { startWiredHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { runLogExport } from './run-log-export.ts';
 
@@ -266,7 +267,7 @@ test('it withholds the key of a waiting connection from export and erases it on 
   const ctx = await setupTest();
   const nixie = await ctx.start();
 
-  const assistant = nixie.host.capability(nixie.actors.assistant, ['web.connect', 'kernel.result']);
+  const assistant = nixie.host.capability(getTestAgent(nixie), ['web.connect', 'kernel.result']);
   const key = 'hazel-pollen-web-key-83017';
 
   const asked = await assistant.act('web.connect', { key });

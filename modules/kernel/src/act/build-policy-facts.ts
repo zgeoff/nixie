@@ -5,7 +5,7 @@ import type { ActionAsker } from './types.ts';
 
 export interface JudgedFacts {
   readonly installed: InstalledOperation;
-  readonly asker: Pick<ActionAsker, 'actor' | 'cause'>;
+  readonly asker: Pick<ActionAsker, 'actor' | 'cause' | 'work'>;
   readonly value: unknown;
   readonly inputDigest: string;
   readonly impact: JudgedImpact;
@@ -24,6 +24,7 @@ export function buildPolicyFacts(judged: JudgedFacts): PolicyFacts {
 
   return {
     actor: judged.asker.actor,
+    ...(judged.asker.work === undefined ? {} : { work: judged.asker.work }),
     operation: installed.name,
     input: judged.value,
     inputDigest: judged.inputDigest,

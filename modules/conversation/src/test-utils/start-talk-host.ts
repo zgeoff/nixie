@@ -51,6 +51,7 @@ export async function startTalkHost(
 
   const createParts = (ports: KernelPorts) => {
     const built = createTestConversation({
+      capability: ports.capability,
       ...options,
       ownerID: owner.id,
       assistantID: assistant.id,

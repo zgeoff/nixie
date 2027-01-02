@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Clock, PartReport } from '@heynixie/kernel';
 import { manualClock, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -39,14 +40,17 @@ async function setupTest() {
   });
 
   const chores = buildChores();
+  const ports = createKernelPorts();
 
   const host = await startTestHost({
+    ports,
     features: [health.feature, chores.feature],
     services: [
       timers.create(),
       threads.create({
-        actorID: 'assistant',
-        userID: 'owner',
+        capability: ports.capability,
+        worker: 'assistant',
+        isUserMessage: (id) => id === 'owner',
         operationsFor: () => ['health.issue'],
         isKindNamed: () => true,
         wakeLimit: { times: 9 },

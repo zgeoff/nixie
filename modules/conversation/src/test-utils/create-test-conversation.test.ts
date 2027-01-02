@@ -1,19 +1,23 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createTestConversation } from './create-test-conversation.ts';
 
 test('it answers a message with the next reply of the script, on its own services', async () => {
+  const kernelPorts = createKernelPorts();
   const ownerActor = { id: 'owner', label: 'Owner' };
   const assistantActor = { id: 'assistant', label: 'Assistant' };
 
   const built = createTestConversation({
+    capability: kernelPorts.capability,
     ownerID: ownerActor.id,
     assistantID: assistantActor.id,
     replies: [{ text: 'Tonight.' }],
   });
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     features: built.features,
     services: built.services,
     actors: [ownerActor, assistantActor],

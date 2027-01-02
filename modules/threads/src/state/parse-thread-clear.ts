@@ -26,6 +26,10 @@ export function parseThreadClear(kind: string, clear: unknown): ThreadClear {
       kind: named,
       clear: parseStored(named, THREAD_SCHEMAS.opened, clear),
     }))
+    .with(THREAD_KINDS.assigned, (named) => ({
+      kind: named,
+      clear: parseStored(named, THREAD_SCHEMAS.assigned, clear),
+    }))
     .with(THREAD_KINDS.runBegan, (named) => ({
       kind: named,
       clear: parseStored(named, THREAD_SCHEMAS.runBegan, clear),

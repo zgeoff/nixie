@@ -1,11 +1,21 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import type { Actor, Description, Feature, Log, OperationsOf, PassNetwork } from '@heynixie/kernel';
+import type {
+  Actor,
+  Description,
+  Feature,
+  KernelPorts,
+  Log,
+  OperationsOf,
+  PassNetwork,
+} from '@heynixie/kernel';
 import type { InputOf, OutputOf, ResultOf, TestHost } from '@heynixie/kernel/test-utils';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
 
 // What a distribution hands a feature.
 export interface Given {
+  readonly ports: KernelPorts;
+
   // The thread that a model runs for as long as the test does, such as for a conversation.
   readonly threadID: string;
   readonly readZone: ReadZone;

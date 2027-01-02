@@ -3,6 +3,7 @@ import type { Feature } from '../../types.ts';
 
 // What start checks of the capabilities table: its rows, its callers, and each bringer's usableBy.
 export interface TableFacts {
+  readonly forKind?: (kind: string) => readonly string[];
   readonly rows: readonly string[];
   readonly callers: readonly string[];
   readonly bringers: readonly Pick<Feature, 'name' | 'usableBy'>[];

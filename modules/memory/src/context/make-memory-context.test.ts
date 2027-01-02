@@ -50,6 +50,7 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
       readDoneValue(
         ctx.owner.act('memory.remember', {
           ...ctx.labels,
+          isSystem: true,
           text,
           subject: 'owner',
           triggers: [...triggers],
@@ -139,6 +140,7 @@ test('it tells a lapsed item in the news once', async () => {
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'Is in Lisbon this week',
       subject: 'owner',
       until: ctx.clock.now() + 60_000,
@@ -309,6 +311,7 @@ test('it brings an item that bears on what a step changed, and only once', async
   await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'The balcony ferns need rainwater',
       subject: 'owner',
     }),

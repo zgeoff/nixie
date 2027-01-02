@@ -9,6 +9,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { runHostAction } from '../host/run-host-action.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { parseRulesArgs } from './parse-rules-args.ts';
 import type { RulesCommandName } from './parse-rules-args.ts';
 import { runRulesCommand } from './run-rules-command.ts';
@@ -49,7 +50,7 @@ function setupTest() {
       const nixie = testHost.nixie;
 
       const conversation = nixie.host.capability(
-        nixie.actors.assistant,
+        getTestAgent(nixie),
         ['rules.change', 'rules.propose-mandate', 'kernel.result'],
         { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
       );

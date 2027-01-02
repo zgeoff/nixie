@@ -1,7 +1,8 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { readRuledContacts } from '../act/read-ruled-contacts.ts';
-import { createActorDirectory } from '../actors/create-actor-directory.ts';
+import { writeStopCause } from '../act/write-stop-cause.ts';
+import { writeActor } from '../actors/write-actor.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
 import { portsKey } from '../feature-kit/ports-key.ts';
@@ -237,18 +238,10 @@ async function runStart<
     ),
   );
 
-  const directory = createActorDirectory(
-    store.installation.actors.values(),
-    plan.findActor,
-    plan.listActors,
-    plan.managedActorID,
-  );
+  const directory = store.directory;
 
   const opened = openKernel({
-    findLifetime: directory.findLifetime,
-    isActorBound: directory.isBound,
-    isActorRetired: directory.isRetired,
-    listAddedActors: directory.listAdded,
+    actors: directory,
     store: gate.store,
     log: store.log,
     writeLine: plan.log,
@@ -261,7 +254,8 @@ async function runStart<
     ),
     policyTimeoutMs: plan.policyTimeoutMs,
     network: plan.network ?? null,
-    yourActorID: plan.yourActorID,
+    operationsFor: plan.capabilities.forKind ?? (() => []),
+    authority: plan.authority ?? { questionAccess: () => 'hidden' },
     whenUnknown: plan.whenUnknown,
     resultsKeptMs: plan.resultsKeptMs ?? null,
     scrubText: plan.scrubText,
@@ -308,13 +302,41 @@ async function runStart<
     await plan.store.close();
   };
 
+  const host: { created: CreatedHost<OperationsOf<Features, Services>> | null } = { created: null };
+
   if (plan.ports !== undefined) {
-    releases.push(plan.ports[portsKey].bind(buildKernelReads(opened)));
+    const bindings = buildKernelReads(opened, (...args) => {
+      invariant(
+        host.created !== null,
+        'a capability cannot be issued before every service has started',
+      );
+
+      return host.created.capability(...args);
+    });
+
+    releases.push(plan.ports[portsKey].bind(bindings));
   }
 
   releases.push(...bindUses(plan.features, start.services, bindingDeps));
 
-  const host: { created: CreatedHost<OperationsOf<Features, Services>> | null } = { created: null };
+  const missing = store.imports.filter((entry) => !directory.has(entry.actor.id));
+
+  if (missing.length > 0) {
+    await opened.context.write(async (ktx) => {
+      for (const entry of missing) {
+        const actor = entry.actor;
+
+        await writeActor(ktx, actor, true);
+
+        await entry.onImport?.(ktx.wired);
+
+        if (entry.state === 'retired') {
+          await writeStopCause(opened, ktx, { type: 'kernel.actor', id: actor.id });
+        }
+      }
+    });
+  }
+
   const shortIDs = buildShortIDs(opened);
 
   // A service reads and writes as its owner.
@@ -357,11 +379,6 @@ async function runStart<
       const entry = opened.context.operations.get(name);
 
       return entry === undefined ? null : buildListing(entry);
-    },
-    capability: (actorID, reach, cause, grantOptions) => {
-      invariant(host.created !== null, () => `the ${owner} service made a capability in its start`);
-
-      return host.created.capability(actorID, reach, cause, grantOptions);
     },
   });
 
@@ -413,7 +430,6 @@ async function runStart<
     stopTimeoutMs,
     workers: setup ? 'manual' : options.workers,
     scrubber,
-    actors: store.installation.actors,
     directory,
     sends: setup ? 'held' : 'running',
     gate,

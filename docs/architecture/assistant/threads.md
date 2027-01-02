@@ -34,8 +34,9 @@ A trigger belongs to a thread, and by default wakes every agent there. nixie rea
 the trigger fires, so an agent that joined later hears it. The trigger stands when its setter leaves
 or is retired. nixie skips an agent that may not use the events, such as one without the mail
 account. The thread holds the trigger, so it carries none of its setter's limits. A trigger that
-names one agent keeps those limits and wakes that agent alone. nixie stops it when the agent leaves
-or is retired.
+names one agent keeps the limits set for that work and wakes that agent alone. Changing the agent's
+tools leaves the trigger in place. The next turn uses the tools the agent has then. nixie stops the
+trigger when the agent leaves or is retired.
 
 A trigger can carry a note. When it fires, nixie posts one message to the thread with the note and
 who set it, and wakes the agents with the news in the same step.
@@ -50,6 +51,9 @@ being read once the call ends, so later news of it goes to the agent's inbox in 
 came from.
 
 ## Who gets the next step
+
+When nixie opens an inbox, it records which agent the inbox belongs to, even if the first message
+can wait. If that assignment no longer matches the thread membership, the inbox waits.
 
 The runner marks what it read and remembers an unfinished step. A restart can resume that work even
 though the messages no longer look new. A step that failed goes behind other ready work.

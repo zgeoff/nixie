@@ -6,6 +6,7 @@ import type {
   OutsideAction,
   OutsideResult,
 } from '../../kernel-parts.ts';
+import { readQuestionAccess } from '../../questions/read-question-access.ts';
 import type { Answer, AnswerResult, KernelScope, Operation, ReadTx } from '../../types.ts';
 import { ANSWER_ONLY_IMPACT } from '../decisions/pick-answer-impact.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
@@ -37,7 +38,7 @@ export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
   return {
     operation,
     outside: (value, action) => runAnswer(kit, value, action),
-    impact: (ktx, value, reads) => readAnswerImpact(kit, ktx, value, reads),
+    impact: (ktx, value, reads, viewer) => readAnswerImpact(kit, ktx, value, { reads, viewer }),
   };
 }
 
@@ -61,28 +62,37 @@ async function runAnswer(
 ): Promise<OutsideResult> {
   const answer = KERNEL_OP_SCHEMAS.answer.parse(value);
 
-  const answered = await kit.context.read((ktx) => readAnswered(ktx, answer.questionID));
+  const answered = await kit.context.read(async (ktx) =>
+    (await readQuestionAccess(ktx, kit.context, action, answer.questionID)) === 'answer'
+      ? readAnswered(ktx, answer.questionID)
+      : undefined,
+  );
 
-  const sources =
-    answered === undefined
-      ? []
-      : [
-          { type: 'kernel.question', id: answer.questionID },
-          { type: 'kernel.action', id: answered.actionID },
-        ];
+  if (answered === undefined) {
+    return {
+      applied: { kind: 'done', value: { kind: 'unknown', questionID: answer.questionID } },
+      sources: [],
+    };
+  }
 
-  const secret =
-    answered === undefined
-      ? []
-      : (kit.context.operations.get(answered.operation)?.operation.secret?.output ?? []);
+  const sources = [
+    { type: 'kernel.question', id: answer.questionID },
+    { type: 'kernel.action', id: answered.actionID },
+  ];
 
-  const result = await kit
-    .parts()
-    .questions.answer(
-      { actor: action.actor, presence: action.presence, cause: action.cause, reads: sources },
-      answer,
-      action.checkAgain,
-    );
+  const secret = kit.context.operations.get(answered.operation)?.operation.secret?.output ?? [];
+
+  const result = await kit.parts().questions.answer(
+    {
+      actor: action.actor,
+      presence: action.presence,
+      cause: action.cause,
+      reads: sources,
+      ...(action.work === undefined ? {} : { work: action.work }),
+    },
+    answer,
+    action.checkAgain,
+  );
 
   const canRetry =
     result.kind === 'not-run' && result.result.kind === 'denied' && result.result.canRetry === true;
@@ -99,7 +109,7 @@ async function runAnswer(
 
   return {
     applied: { kind: 'done', value: result },
-    sources,
+    sources: result.kind === 'unknown' ? [] : sources,
     ...(canRetry ? { canRetry } : {}),
     ...(storedValue === undefined ? {} : { storedValue }),
   };

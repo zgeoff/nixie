@@ -30,6 +30,7 @@ export const OVER_UNTIL_MS = Number.MIN_SAFE_INTEGER;
 
 export const WAIT_KINDS = {
   set: 'threads.wait-set',
+  rebound: 'threads.wait-rebound',
   heard: 'threads.wait-heard',
   gone: 'threads.wait-gone',
   broken: 'threads.wait-broken',
@@ -45,6 +46,7 @@ export const WAIT_BROKEN_TYPE = 'threads.wait-broken';
 
 export const THREAD_KINDS = {
   opened: 'threads.opened',
+  assigned: 'threads.assigned',
   runBegan: 'threads.run-began',
   finished: 'threads.finished',
   delivered: 'threads.delivered',

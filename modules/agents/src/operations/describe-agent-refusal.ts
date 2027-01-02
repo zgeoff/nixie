@@ -1,9 +1,8 @@
 import { match } from 'ts-pattern';
 import type { AgentRefusal } from '../schema/constants.ts';
 
-export function describeAgentRefusal(refusal: AgentRefusal, ownerName: string): string {
+export function describeAgentRefusal(refusal: AgentRefusal): string {
   return match(refusal)
-    .with({ kind: 'only-owner' }, () => `This is for ${ownerName} alone to do.`)
     .with({ kind: 'unknown-requester' }, () => 'Only an active agent can ask for a new one.')
     .with(
       { kind: 'unknown-accounts' },

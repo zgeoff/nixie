@@ -3,6 +3,11 @@ import { pickActorChanges } from './pick-actor-changes.ts';
 
 test.each([
   {
+    name: 'starts without any named actors',
+    facts: { declared: [], stored: [], recorded: [] },
+    changes: { kind: 'changes', mint: [], relabel: [], recorded: [] },
+  },
+  {
     name: 'keeps repeated records of the same identity',
     facts: {
       declared: [{ role: 'owner', label: 'Owner' }],
@@ -185,11 +190,6 @@ test.each([
       detail:
         'the store holds an actor for the role stranger that the installation never recorded; restore the store from a backup',
     },
-  },
-  {
-    name: 'no role is declared',
-    facts: { declared: [], stored: [], recorded: [] },
-    refusal: { kind: 'refused', reason: 'installation', detail: 'declare at least one actor role' },
   },
   {
     name: 'a role is declared twice',

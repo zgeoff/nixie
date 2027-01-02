@@ -12,7 +12,7 @@ import type { EventEnvelope, PayloadRead } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
 import type { KernelTables } from '../../schema/kernel-tables.ts';
 import { parseSendClear } from '../../sends/parse-send-clear.ts';
-import type { ActionID, ActivityPage, ActivityRequest, SendID } from '../../types.ts';
+import type { ActionID, ActionOrigin, ActivityPage, ActivityRequest, SendID } from '../../types.ts';
 import type { ActionRecordFacts, StoredReason } from '../decisions/build-action-record.ts';
 import { buildActionRecord } from '../decisions/build-action-record.ts';
 import { buildActivityPage } from '../decisions/build-activity-page.ts';
@@ -21,8 +21,10 @@ import { collectActionText } from '../decisions/collect-action-text.ts';
 import { hasEveryWord } from '../decisions/has-every-word.ts';
 import { parseQueryWords } from '../decisions/parse-query-words.ts';
 import { ACTIVITY_LIMIT } from '../kernel-op-schemas.ts';
+import { buildActionFilter } from './build-action-filter.ts';
 
 export interface ActivityRead {
+  readonly reader?: ActionOrigin;
   readonly request: ActivityRequest;
 
   // The action that reads, which never lists itself as open.
@@ -34,6 +36,7 @@ export interface ActivityRead {
 }
 
 interface RowFilter extends ActivityRequest {
+  readonly reader?: ActionOrigin;
   readonly readingID: ActionID;
 
   // The log's head as nixie started. An action that nothing settled by then was cut by a crash.
@@ -53,6 +56,7 @@ export async function readActivityPage(
   const filter: RowFilter = {
     ...request,
     readingID: read.readingID,
+    ...(read.reader === undefined ? {} : { reader: read.reader }),
     startedAtSeq: context.startedAt.seq,
   };
 
@@ -92,6 +96,11 @@ export async function readActivityPage(
 function readActionRows(ktx: KernelReadTx, page: PageRequest, filter: RowFilter, most: number) {
   const actionID = filter.actionID;
   let listed = ktx.db.selectFrom('kernel_actions').selectAll().limit(most);
+  const reader = filter.reader;
+
+  if (reader !== undefined) {
+    listed = listed.where(buildActionFilter(reader));
+  }
 
   if (actionID !== undefined) {
     return listed.where('action_id', '=', actionID).execute();

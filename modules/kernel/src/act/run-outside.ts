@@ -72,6 +72,7 @@ async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promis
     const returned = await request.outside(request.value, {
       id: actionID,
       actor: request.asker.actor,
+      ...(request.asker.work === undefined ? {} : { work: request.asker.work }),
       cause: request.asker.cause,
       presence: request.presence,
       signal: request.signal,

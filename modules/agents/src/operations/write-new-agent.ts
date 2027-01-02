@@ -1,4 +1,5 @@
 import invariant from 'tiny-invariant';
+import { UNREADABLE_LABEL } from '../constants.ts';
 import type { AgentBody } from '../schema/agent-body-schema.ts';
 import { registeredOutputSchema } from '../schema/constants.ts';
 import type { RegisteredOutput } from '../schema/constants.ts';
@@ -17,16 +18,16 @@ export async function writeNewAgent(
   parts: AgentsParts,
   agent: NewAgent,
 ): Promise<RegisteredOutput> {
-  const actorID = tx.newID();
-
-  invariant(
-    parts.options.installedActors.every((actor) => actor.id !== actorID),
-    'a new actor ID never takes the place of an installed actor',
-  );
+  const actor = await parts.options.actors.createActor(tx.wired, UNREADABLE_LABEL);
 
   const written = await writeRegistration(tx, parts.versions, {
     body: agent.body,
-    identity: { actorID, isOriginal: false, clonedFrom: agent.clonedFrom, lifetimeID: tx.newID() },
+    identity: {
+      actorID: actor.id,
+      actorSource: 'kernel',
+      clonedFrom: agent.clonedFrom,
+      lifetimeID: tx.newID(),
+    },
   });
 
   invariant(written.kind === 'applied', 'a planned agent has a body the schema takes');

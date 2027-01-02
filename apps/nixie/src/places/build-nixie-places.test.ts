@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
 // The standard distribution, and a stand-in for the mail, texts and pages that no feature reaches yet.
@@ -86,7 +87,7 @@ async function setupTest() {
   });
 
   const assistant = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['what carrier brings', 'places.block', 'places.remove', 'places.mark', 'rules.change'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );

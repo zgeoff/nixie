@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, field } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, field } from '@heynixie/kernel';
 import type { Actor, EventEnvelope, WiredReadPort } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
@@ -19,6 +19,7 @@ import type {
 import { text } from './own-types.ts';
 
 async function setupTest(times = 4) {
+  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'user', label: 'User' };
   const given: GivenFiles[] = [];
   const answer: { refusal: FileRefusal | null } = { refusal: null };
@@ -31,8 +32,9 @@ async function setupTest(times = 4) {
 
   const buildService = (options: Pick<ThreadsOptions, 'giveFiles'>) =>
     threads.create({
-      actorID: 'assistant',
-      userID: user.id,
+      capability: kernelPorts.capability,
+      worker: 'assistant',
+      isUserMessage: (id) => id === user.id,
       operationsFor: () => [],
       isKindNamed: () => true,
       wakeLimit: { times },
@@ -42,6 +44,7 @@ async function setupTest(times = 4) {
   const desk = buildDesk({ model: buildScript({}) });
 
   const first = await startTestHost({
+    ports: kernelPorts,
     features: [desk.feature],
     services: [buildService({ giveFiles })],
     actors: [user, { id: 'assistant', label: 'Assistant' }],
@@ -234,6 +237,7 @@ test('it asks to give nothing for a type that marks no file', async () => {
 });
 
 test('it asks to give the files of a type whose mark sits in a definition', async () => {
+  const kernelPorts = createKernelPorts();
   const given: unknown[] = [];
 
   const album = z.object({
@@ -255,11 +259,13 @@ test('it asks to give the files of a type whose mark sits in a definition', asyn
   const desk = buildDesk({ model: buildScript({}) });
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     features: [desk.feature, kit.feature({ operations: {} })],
     services: [
       threads.create({
-        actorID: 'assistant',
-        userID: 'user',
+        capability: kernelPorts.capability,
+        worker: 'assistant',
+        isUserMessage: (id) => id === 'user',
         operationsFor: () => [],
         isKindNamed: () => true,
         wakeLimit: { times: 4 },
@@ -372,6 +378,7 @@ test('it keeps the original no-wake receipt after erasure, and tells nobody', as
 });
 
 test('it reads an inbox reference from its source and loses the value when the source is erased', async () => {
+  const kernelPorts = createKernelPorts();
   const taken: Message[] = [];
 
   const openedInboxes = new Set<string>();
@@ -436,8 +443,9 @@ test('it reads an inbox reference from its source and loses the value when the s
   });
 
   const service = threads.create({
-    actorID: 'scribe',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'scribe',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 3 },
@@ -445,6 +453,7 @@ test('it reads an inbox reference from its source and loses the value when the s
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [desk.feature, notes],
     services: [service],
     actors: [

@@ -9,6 +9,7 @@ import type {
   ToolWording,
 } from '@heynixie/agent';
 import { createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import {
   buildMarket,
@@ -133,7 +134,11 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
     ],
   };
 
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
+
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const toolWording = wording.tools;
     const words = createModelWords({ readZone: () => Promise.resolve(place.zone), files: null });
 
@@ -253,8 +258,9 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
     });
 
     const service = threads.create({
-      actorID: assistant.id,
-      userID: user.id,
+      capability: kernelPorts.capability,
+      worker: assistant.id,
+      isUserMessage: (id) => id === user.id,
       operationsFor: (kind) => (kind === 'bench' ? table.bench : []),
       isKindNamed: (kind) => kind !== 'scripts',
       wakeLimit: { times: 4 },
@@ -310,6 +316,9 @@ async function setupTest(listShownItems?: CreateExecuteSurfaceOptions['listShown
   const current: { parts: ReturnType<typeof createParts> } = { parts: createParts() };
 
   const first = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: current.parts.features,
     services: current.parts.services,
     actors: [user, assistant],

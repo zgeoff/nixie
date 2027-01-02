@@ -3,6 +3,7 @@ import type { Actor, PolicyInput, Ruling, Service, SubjectRef } from '@heynixie/
 import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
+import { SYSTEM_FLAG } from '@heynixie/versions';
 import { buildAgentLookup } from '@heynixie/versions/test-utils';
 import invariant from 'tiny-invariant';
 import { buildMemoryItems } from '../items/build-memory-items.ts';
@@ -107,10 +108,9 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
           sources: [source],
         };
 
-        await buildMemoryItems().write(
-          tx,
-          body,
-          buildVersionOptions({
+        await buildMemoryItems().write(tx, body, {
+          flags: [SYSTEM_FLAG],
+          ...buildVersionOptions({
             body,
             provenance: 'untrusted',
             writer,
@@ -119,7 +119,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
             isApproved: false,
             maker: writer,
           }),
-        );
+        });
       }),
 
     // The assistant at work on a thread, which its changes and reads then name. The threads that
@@ -273,8 +273,7 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     ownerName: 'Robin',
     agents: buildAgentLookup({
       userIDs: [OWNER.id],
-      originalID: ASSISTANT.id,
-      otherIDs: [JUNIPER.id],
+      agentIDs: [ASSISTANT.id, JUNIPER.id],
     }),
     readAgentName: (_wired, agentID) => {
       const name = agentID === JUNIPER.id ? JUNIPER.label : ASSISTANT.label;

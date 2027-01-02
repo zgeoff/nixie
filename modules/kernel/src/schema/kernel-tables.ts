@@ -8,6 +8,7 @@ import type { ReachTables } from '../reach/types.ts';
 import type { SendsTables } from '../sends/types.ts';
 
 export type KernelSubjectType =
+  | 'kernel.actor'
   | 'kernel.action'
   | 'kernel.question'
   | 'kernel.send'
@@ -23,6 +24,7 @@ export interface KernelTables
     short_id: string;
     operation: string;
     actor_id: string;
+    work: string | null;
     cause: string;
     input_digest: string;
     asked_at_ms: number;

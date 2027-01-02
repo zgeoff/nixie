@@ -114,4 +114,10 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       ) STRICT`.execute(db);
     },
   },
+  {
+    name: 'bind-thread-worker',
+    up: async (db) => {
+      await db.schema.alterTable('threads_threads').addColumn('assignment', 'text').execute();
+    },
+  },
 ];

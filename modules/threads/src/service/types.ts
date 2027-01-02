@@ -1,6 +1,7 @@
 import type {
   ActionOrigin,
   Feature,
+  KernelPorts,
   Outbox,
   Service,
   SubjectRef,
@@ -8,6 +9,7 @@ import type {
   WiredPort,
   WiredRead,
   WiredReadPort,
+  WorkScope,
 } from '@heynixie/kernel';
 import type { THREADS_SERVICE } from '../constants.ts';
 import type { WakeLimit } from '../messages/write-delivery.ts';
@@ -26,14 +28,12 @@ import type {
 import type { GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
 
 export interface ThreadsOptions {
-  readonly actorID: string;
-  readonly resolveWorker?: WiredReadPort<
-    [inboxID: string, cause: readonly SubjectRef[]],
-    ThreadWorker
-  >;
+  readonly capability: KernelPorts['capability'];
+  readonly worker:
+    | string
+    | WiredReadPort<[inboxID: string, cause: readonly SubjectRef[]], ThreadWorker>;
 
-  // The actor whose messages read as the user's. Every other actor is named for what it is.
-  readonly userID: string;
+  readonly isUserMessage?: (actorID: string) => boolean;
 
   // The operations in a kind's column of the capabilities table.
   readonly operationsFor: (kind: string) => readonly string[];
@@ -134,14 +134,14 @@ export type ThreadWorker =
   | {
       readonly kind: 'active';
       readonly actorID: string;
-      readonly subject: SubjectRef;
-      readonly grant: SubjectRef;
+      readonly work?: WorkScope;
+      readonly subject?: SubjectRef;
+      readonly grant?: SubjectRef;
       readonly membership?: SubjectRef;
       readonly operations?: readonly string[];
       readonly onlyUses?: readonly UseLimit[];
     }
   | { readonly kind: 'held'; readonly reason: 'missing-identity' | 'inconsistent-binding' }
-  | { readonly kind: 'stopped' }
-  | { readonly kind: 'unmanaged' };
+  | { readonly kind: 'stopped' };
 
 export type ZoneSource = 'message' | 'settings';

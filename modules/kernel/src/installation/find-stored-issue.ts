@@ -4,7 +4,24 @@ import type { ActorFacts, InstallationRefusal } from './types.ts';
 export function findStoredIssue(
   facts: Pick<ActorFacts, 'stored' | 'recorded'>,
 ): InstallationRefusal | null {
-  const recorded = new Map(facts.recorded.map((actor) => [actor.role, actor.id]));
+  const recorded = new Map<string, string>();
+  const roles = new Map<string, string>();
+
+  for (const actor of facts.recorded) {
+    if (
+      (recorded.get(actor.role) ?? actor.id) !== actor.id ||
+      (roles.get(actor.id) ?? actor.role) !== actor.role
+    ) {
+      return {
+        kind: 'refused',
+        reason: 'actors',
+        detail: `the installation has conflicting bindings for the role ${actor.role}. Restore the store from a backup`,
+      };
+    }
+
+    recorded.set(actor.role, actor.id);
+    roles.set(actor.id, actor.role);
+  }
 
   const unrecorded = facts.stored.find((actor) => !recorded.has(actor.role));
 

@@ -4,16 +4,16 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { SubjectRef } from '../core-tier/types.ts';
+import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
 import { buildTestPump } from '../holds/test-utils/build-test-pump.ts';
 import type { PumpOutside } from '../holds/test-utils/build-test-pump.ts';
-import { buildTestService } from '../test-utils/build-test-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { PolicyInput, Ruling, ServiceContext } from '../types.ts';
+import type { PolicyInput, Ruling } from '../types.ts';
 
 async function setupTest() {
   const job = { type: 'pump.job', id: 'job-1' } as const;
   const engine = { type: 'pump.engine', id: 'engine-1' } as const;
-  const held: { context: ServiceContext | null } = { context: null };
+  const ports = createKernelPorts();
 
   // What the policy says of each new call, and of each attempt to send one.
   const rule: { kind: Ruling['kind']; ofAttempts: Ruling['kind'] } = {
@@ -38,21 +38,11 @@ async function setupTest() {
     rounds: [],
   };
 
-  const buildService = () =>
-    buildTestService({
-      key: 'crew',
-      start: (_uses, context) => {
-        held.context = context;
-
-        return {};
-      },
-    }).service;
-
   const pump = buildTestPump(outside);
 
   const first = await startTestHost({
     features: [pump],
-    services: [buildService()],
+    ports,
     policy: (_wired, input) =>
       Promise.resolve({
         kind: input.operation.startsWith('pump.') ? pickRuling(input.check.kind) : 'allow',
@@ -87,17 +77,12 @@ async function setupTest() {
 
   // A capability for the job's work in a run, or for the job alone.
   const grant = (runID: string | null) => {
-    invariant(held.context !== null, 'the service started');
-
     const run: SubjectRef | null = runID === null ? null : { type: 'pump.engine', id: runID };
     const cause = run === null ? [job] : [job, run];
 
-    return held.context.capability(
-      running.host.capability().actor.id,
-      ['pump.sow', 'pump.water'],
-      cause,
-      { run },
-    );
+    return ports.capability(running.host.capability().actor.id, ['pump.sow', 'pump.water'], cause, {
+      run,
+    });
   };
 
   return {
@@ -150,7 +135,7 @@ async function setupTest() {
       }),
     forgetJob: () => running.host.write(pump, (tx) => tx.forget(job)),
     restart: async () => {
-      running.host = await running.host.restart([buildTestPump(outside)], [buildService()]);
+      running.host = await running.host.restart([buildTestPump(outside)]);
     },
   };
 }

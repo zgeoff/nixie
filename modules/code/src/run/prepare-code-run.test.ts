@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import type { Clock } from '@heynixie/kernel';
-import { defineFeature } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { ExecResult } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -19,6 +19,7 @@ import type { CodeRunPlan } from './prepare-code-run.ts';
 import { prepareCodeRun } from './prepare-code-run.ts';
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const fake = createFakeRuntime();
 
   // Each step the runtime reached, in order, and the step a test makes hang or fail.
@@ -108,6 +109,7 @@ async function setupTest() {
   });
 
   const store = await startTestHost({
+    ports: kernelPorts,
     features: [coding.feature, kit.feature({ operations: {} })],
     services: [
       files.create({
@@ -123,8 +125,9 @@ async function setupTest() {
         },
       }),
       threads.create({
-        actorID: 'assistant',
-        userID: 'user',
+        capability: kernelPorts.capability,
+        worker: 'assistant',
+        isUserMessage: (id) => id === 'user',
         operationsFor: () => [],
         isKindNamed: () => true,
         wakeLimit: { times: 4 },

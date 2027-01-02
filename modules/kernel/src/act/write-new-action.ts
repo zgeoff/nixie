@@ -129,6 +129,7 @@ export async function readEarlier(
     { operation: action.installed.name, once },
     {
       inputDigest: action.inputDigest,
+      asker: action.request,
       acceptsMarkedOutput: action.request.acceptsMarkedOutput === true,
     },
   );
@@ -160,6 +161,10 @@ export async function writeStarted(
     clear: {
       operation: action.installed.name,
       actorID: action.request.actor.id,
+      work:
+        action.request.work === undefined
+          ? null
+          : { ...action.request.work, audience: [...action.request.work.audience] },
       cause: action.request.cause.map((ref) => ({ type: ref.type, id: ref.id })),
       ...(action.request.onlyUses.length === 0
         ? {}

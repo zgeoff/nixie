@@ -6,7 +6,7 @@ export { heldItemFields, isSystemInput, whoseInput } from './reach/constants.ts'
 export { isWhose, readHeldItems, type HeldQuery } from './reach/read-held-items.ts';
 export { readMarkStep, writeMarks, type MarkRequest } from './reach/read-mark-step.ts';
 export { requireReach } from './reach/require-reach.ts';
-export type { AgentLookup, HeldItem, ItemOwner, Makers, Reach, Whose } from './reach/types.ts';
+export type { AgentLookup, HeldItem, ItemOwner, Reach, Whose } from './reach/types.ts';
 export { versioned, type VersionedFactory } from './versioned.ts';
 
 export type {

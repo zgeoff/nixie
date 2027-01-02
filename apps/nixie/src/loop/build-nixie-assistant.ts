@@ -4,7 +4,7 @@ import type { CallsOptions } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { DEFAULT_OWNER_NAME, renderAgentIdentity, renderSafetyText } from '@heynixie/instructions';
-import type { Actor, Policy, WiredRead } from '@heynixie/kernel';
+import type { Actor, Feature, Policy, WiredRead, WiredTx } from '@heynixie/kernel';
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
@@ -71,11 +71,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const timed = buildNixieTimedInput(
-    ordinary,
     (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
     {
       ownerName,
-      originalActorID: actors.assistant.id,
       isUser: (actorID): boolean => actorID === actors.owner.id || actorID === actors.host.id,
       readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
       listColumn: reach.forKind,
@@ -85,6 +83,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const inboxes = buildNixieThreads({
     actors,
+    capability: needs.capability,
+    readCallParent: needs.readCallParent,
     parts,
     reach,
     readOrdinary: (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
@@ -105,7 +105,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const agentLookup = buildNixieAgentLookup({
     isUser,
-    originalActorID: actors.assistant.id,
     readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
   });
 
@@ -281,7 +280,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const surfaces = needs.listSurfaces(execute);
 
   const registry = buildNixieAgents(actors, {
-    ownerName,
+    actors: needs.actorPorts,
     reach,
     surfaces,
     collectOperations: (features) => collectNixieOperations([...features, threading.owner]),
@@ -343,14 +342,29 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       instructing.readAgentTexts(wired, {
         ...source.profile,
         agentID: source.identity.agentID,
-        usesLegacyPersona: source.identity.isOriginal,
       }),
   });
 
   const workingLine = buildNixieWorkingLine(parts, {
     readToolUses: (wired, query) => running.readToolUses(wired, query),
     readWaitingQuestions: needs.readWaitingQuestions,
-    readPersona: instructing.readPersona,
+    readPersona: async (wired, inboxID) => {
+      const participant = await inboxes.readParticipation(wired, inboxID);
+
+      if (participant === null) {
+        return '';
+      }
+
+      const profile = await prompts.ports.readProfile(wired, null, participant.agentID);
+
+      if (profile === null) {
+        return '';
+      }
+
+      const texts = await instructing.readAgentTexts(wired, profile);
+
+      return texts.persona ?? '';
+    },
     listFeatures: reach.listFeatures,
   });
 
@@ -358,7 +372,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const profilePorts = buildProfilePorts({
     registry,
-    originalActorID: actors.assistant.id,
+    readCallParent: needs.readCallParent,
     readParticipation: inboxes.readParticipation,
     modelChoice: needs.modelChoice,
     modelOptions: {
@@ -457,6 +471,22 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     inspection,
     isCodeFile: coding.isCodeFile,
     agents: registry,
+    writePreAgentItems: async (
+      wired: WiredTx,
+      installed: readonly Feature[],
+      registeredSeq: number,
+      importedAgentID?: string,
+    ) => {
+      if (importedAgentID !== undefined && installed.includes(instructing.withRender)) {
+        await instructing.writePersonaAssignment(wired, importedAgentID);
+      }
+
+      for (const area of [remembering, keeping, momentKeeping]) {
+        if (installed.includes(area.feature)) {
+          await area.writeSystemBefore(wired, registeredSeq);
+        }
+      }
+    },
     readParticipation: inboxes.readParticipation,
     threads: threading,
     agent: running,

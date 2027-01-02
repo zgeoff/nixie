@@ -1,10 +1,14 @@
 import { pick, toTagged } from '@zgeoff/std';
+import { isSameWork } from '../actors/is-same-work.ts';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
-import { ACTION_SETTLED } from './constants.ts';
+import { canReachOperation } from './can-reach-operation.ts';
+import { ACTION_SETTLED, ACTION_STARTED } from './constants.ts';
 import { parseActionClear } from './parse-action-clear.ts';
+import { parseWork } from './parse-work.ts';
 import { readActionResult } from './read-action-result.ts';
-import type { ActDeps } from './types.ts';
+import { readStoppedCause } from './read-stopped-cause.ts';
+import type { ActDeps, ActionAsker } from './types.ts';
 
 export interface OnceKey {
   readonly operation: string;
@@ -12,6 +16,7 @@ export interface OnceKey {
 }
 
 interface ReplayRead {
+  readonly asker: ActionAsker;
   readonly inputDigest: string | null;
   readonly acceptsMarkedOutput?: boolean;
 }
@@ -36,13 +41,64 @@ export async function readOnceReplay(
 ): Promise<OnceReplay> {
   const row = await ktx.db
     .selectFrom('kernel_actions')
-    .select(['action_id', 'input_digest', 'settled_event_id'])
+    .select([
+      'action_id',
+      'input_digest',
+      'settled_event_id',
+      'actor_id',
+      'work',
+      'started_event_id',
+    ])
     .where('operation', '=', key.operation)
     .where('once_key', '=', key.once)
     .executeTakeFirst();
 
   if (row === undefined) {
     return { kind: 'none' };
+  }
+
+  const asker = read.asker;
+  const work = parseWork(row.work);
+
+  const hidden = {
+    kind: 'result',
+    result: { kind: 'unreachable', operation: key.operation },
+  } as const;
+
+  if (
+    row.actor_id !== asker.actor.id ||
+    !isSameWork(work, asker.work) ||
+    deps.context.actors.isRetired(asker.actor.id) ||
+    (await readStoppedCause(ktx, asker.cause)) !== null
+  ) {
+    return hidden;
+  }
+
+  const installed = deps.context.operations.get(key.operation);
+
+  if (
+    work !== undefined &&
+    installed !== undefined &&
+    !canReachOperation(deps.context, work.caller, installed)
+  ) {
+    return hidden;
+  }
+
+  if (work !== undefined) {
+    const event = await deps.context.log.readEnvelope(ktx.tx, row.started_event_id);
+
+    if (event === null) {
+      return hidden;
+    }
+
+    const clear = parseActionClear(ACTION_STARTED, event.clear);
+
+    if (
+      JSON.stringify(clear.onlyUses ?? []) !== JSON.stringify(asker.onlyUses) ||
+      (await readStoppedCause(ktx, clear.cause)) !== null
+    ) {
+      return hidden;
+    }
   }
 
   if (read.inputDigest !== null && row.input_digest !== read.inputDigest) {

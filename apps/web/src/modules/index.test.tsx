@@ -1022,7 +1022,7 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
     agentID: 'agent-two',
     name: 'Plover',
     state: 'active',
-    isOriginal: false,
+
     model: null,
     memory: false,
     tools: [],
@@ -1150,7 +1150,7 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
 test('it finds a linked held schedule across pages and cancels that schedule', async () => {
   const stub = buildStubNixie({
     'agents.list': {
-      agents: [{ agentID: 'agent-1', name: 'Finch', state: 'active', isOriginal: true }],
+      agents: [{ agentID: 'agent-1', name: 'Finch', state: 'active' }],
       defaultAgentID: 'agent-1',
     },
     'conversation.cancel-schedule': { scheduleID: 'sch_reef' },

@@ -10,6 +10,7 @@ import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 
 interface Source {
   readonly type: 'conversation.message' | 'threads.message' | 'threads.thread' | 'kernel.action';
@@ -29,20 +30,20 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   const nixie = testHost.nixie;
 
   const inThread = (threadID: string) =>
-    nixie.host.capability(nixie.actors.assistant, ['memory.remember'], {
+    nixie.host.capability(getTestAgent(nixie), ['memory.remember'], {
       cause: [{ type: 'threads.thread', id: threadID }],
     });
 
   // The assistant with the notebook at hand.
   const noting = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['memory.recall', 'notebook.write', 'notebook.link', 'notebook.read'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
   // The assistant with its moments at hand.
   const keeping = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['memory.recall', 'moments.keep', 'moments.link', 'moments.read'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );

@@ -11,17 +11,16 @@ async function setupTest() {
 
   const distribution = await startTestDistribution((given) => {
     const owner = given.owner;
-    const originalActor = { id: 'kiln-keeper', label: 'Alder' };
 
     const registry = agents({
+      actors: given.ports,
       accounts: { types: ['workshop.account'], list: () => Promise.resolve(accounts) },
       pickSkills: () => Promise.resolve({ kind: 'found' }),
       parsePlaces: (places) => ({ kind: 'parsed', places }),
       collectWiderPlaces: (asked, held) => asked.filter((place) => !held.includes(place)),
-      isOwner: (actor) => actor.id === owner.id,
-      ownerName: owner.label,
-      originalActor,
-      installedActors: [owner, originalActor],
+      canGrant: (actor) => actor.id === owner.id,
+      canInspect: (actor) => actor.id === owner.id,
+      reservedNames: [owner.label],
       listPermitted: () => tools,
       keptOperations: [],
     });
@@ -39,16 +38,32 @@ async function setupTest() {
     accounts,
     tools,
     owner: distribution.owner,
-    registerOriginal: () => distribution.kernel.host.writePorts(registry.registerOriginal),
+    chooseAgent: async () => {
+      const agent = await distribution.owner.act('agents.create', { name: 'Alder' });
+
+      await distribution.owner.act('agents.choose-default', { agentID: agent.agentID });
+
+      return agent;
+    },
     readDefault: () => distribution.kernel.host.readPorts(registry.readDefault),
     readAgent: (agentID: string) =>
       distribution.kernel.host.readPorts((wired) => registry.readAgent(wired, agentID)),
   };
 }
 
-test('it refuses to retire the original default and keeps it active', async () => {
+test('it registers the first agent without selecting a default', async () => {
   const ctx = await setupTest();
-  const registration = await ctx.registerOriginal();
+
+  await ctx.owner.act('agents.create', { name: 'Heather' });
+
+  const selected = await ctx.readDefault();
+
+  expect(selected).toBeNull();
+});
+
+test('it refuses to retire the explicitly chosen default and keeps it active', async () => {
+  const ctx = await setupTest();
+  const registration = await ctx.chooseAgent();
 
   const agentID = registration.agentID;
 
@@ -71,7 +86,7 @@ test('it refuses to retire the original default and keeps it active', async () =
 test('it refuses to retire the chosen replacement default and keeps it active', async () => {
   const ctx = await setupTest();
 
-  await ctx.registerOriginal();
+  await ctx.chooseAgent();
 
   const created = await ctx.owner.act('agents.create', { name: 'Flint' });
 
@@ -122,8 +137,8 @@ test('it keeps omitted settings when you rename an agent', async () => {
     identity: {
       agentID,
       actor: { id: expect.any(String), label: 'Opal' },
-      isOriginal: false,
-      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+
+      grant: { type: 'agents.lifetime', id: expect.any(String) },
     },
     profile: {
       name: 'Opal',
@@ -174,8 +189,8 @@ test('it restores default settings when you explicitly clear the limits and mode
     identity: {
       agentID,
       actor: { id: expect.any(String), label: 'Flint' },
-      isOriginal: false,
-      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+
+      grant: { type: 'agents.lifetime', id: expect.any(String) },
     },
     profile: {
       name: 'Flint',
@@ -210,8 +225,8 @@ test('it lets you give an agent empty grants in place of the defaults', async ()
     identity: {
       agentID,
       actor: { id: expect.any(String), label: 'Flint' },
-      isOriginal: false,
-      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+
+      grant: { type: 'agents.lifetime', id: expect.any(String) },
     },
     profile: {
       name: 'Flint',
@@ -241,8 +256,8 @@ test('it gives an agent an empty tool grant when you create it with no tools', a
     identity: {
       agentID: created.agentID,
       actor: { id: expect.any(String), label: 'Flint' },
-      isOriginal: false,
-      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+
+      grant: { type: 'agents.lifetime', id: expect.any(String) },
     },
     profile: {
       name: 'Flint',
@@ -289,8 +304,8 @@ test('it copies restricted settings when you clone an agent', async () => {
     identity: {
       agentID: clone.agentID,
       actor: { id: expect.any(String), label: 'Opal' },
-      isOriginal: false,
-      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+
+      grant: { type: 'agents.lifetime', id: expect.any(String) },
     },
     profile: {
       name: 'Opal',
@@ -323,13 +338,13 @@ test('it keeps default tools for a renamed agent and its clone as the catalog gr
 
   expect(listed).toStrictEqual({
     defaultAgentID: null,
+    availableTools: ['kiln_inspect', 'kiln_adjust'],
     agents: [
       {
         agentID: source.agentID,
         shortID: expect.any(String),
         name: 'Jasper',
         state: 'active',
-        isOriginal: false,
         model: null,
         memory: true,
         tools: ['kiln_inspect', 'kiln_adjust'],
@@ -341,7 +356,6 @@ test('it keeps default tools for a renamed agent and its clone as the catalog gr
         shortID: expect.any(String),
         name: 'Opal',
         state: 'active',
-        isOriginal: false,
         model: null,
         memory: true,
         tools: ['kiln_inspect', 'kiln_adjust'],
@@ -381,8 +395,8 @@ test('it replaces the default grant with named tools when memory is off', async 
     identity: {
       agentID,
       actor: { id: expect.any(String), label: 'Flint' },
-      isOriginal: false,
-      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+
+      grant: { type: 'agents.lifetime', id: expect.any(String) },
     },
     profile: {
       name: 'Flint',

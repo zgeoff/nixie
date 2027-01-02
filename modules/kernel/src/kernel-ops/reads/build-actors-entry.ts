@@ -29,14 +29,14 @@ export function buildActorsEntry(kit: KernelOpsKit): KernelOperationEntry {
         .orderBy('role')
         .execute();
 
-      const listed = kit.context.listAddedActors();
+      const listed = kit.context.actors.list();
 
       const managed = new Map(listed.map((entry) => [entry.actor.id, entry]));
 
       const installed = rows.map((row) => {
         const entry = managed.get(row.actor_id);
 
-        return entry === undefined
+        return entry === undefined || entry.state === 'active'
           ? { id: row.actor_id, role: row.role, label: row.label }
           : { id: row.actor_id, role: row.role, label: entry.actor.label, state: entry.state };
       });

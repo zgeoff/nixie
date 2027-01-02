@@ -40,11 +40,14 @@ export async function readActionView(
   const settled =
     reachEventID === null ? null : await deps.context.log.readEnvelope(ktx.tx, reachEventID);
 
+  const clear = parseActionClear(ACTION_STARTED, envelope.clear);
+
   return {
+    ...(clear.work === null ? {} : { work: clear.work }),
     operation: row.operation,
     actor: read.actor ?? { id: row.actor_id, label: row.actor_id },
     cause: SUBJECTS.parse(JSON.parse(row.cause)),
-    onlyUses: parseActionClear(ACTION_STARTED, envelope.clear).onlyUses ?? [],
+    onlyUses: clear.onlyUses ?? [],
     reach: settled === null ? [] : (parseActionClear(ACTION_SETTLED, settled.clear).reach ?? []),
     askedAtMs: row.asked_at_ms,
     startedSeq: envelope.seq,

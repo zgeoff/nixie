@@ -15,6 +15,7 @@ test('it recalls an item by the words of a query, with its sources, labels and s
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'The Elm Street library closes at six on Sundays',
       subject: 'owner',
       sourceIDs: [letter],
@@ -26,6 +27,7 @@ test('it recalls an item by the words of a query, with its sources, labels and s
 
   await ctx.owner.act('memory.remember', {
     ...ctx.labels,
+    isSystem: true,
     text: 'Allergic to hazelnuts',
     subject: 'owner',
   });
@@ -49,8 +51,8 @@ test('it recalls an item by the words of a query, with its sources, labels and s
         usage: 'never came up',
         state: 'active',
         subject: 'owner',
-        agentID: 'assistant',
-        isSystem: false,
+        agentID: null,
+        isSystem: true,
         provenance: 'owner',
         text: 'The Elm Street library closes at six on Sundays',
         gist: 'library hours',
@@ -117,7 +119,12 @@ test("it gives an edited item its current version's provenance", async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Likes rain',
+      subject: 'owner',
+    }),
   );
 
   await ctx.assistant.act('memory.edit', {
@@ -197,6 +204,7 @@ test('it finds items by their gist, topic and triggers as well as their text', a
 
   await ctx.owner.act('memory.remember', {
     ...ctx.labels,
+    isSystem: true,
     text: 'Opens at nine',
     subject: 'owner',
     gist: 'library hours',
@@ -240,6 +248,7 @@ test('it opens a topic as one line for each item, its sub-topics too, and lists 
   const cafe = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'The cafe opens at eight',
       gist: 'cafe hours',
       topic: 'Places/Cafe',
@@ -247,7 +256,12 @@ test('it opens a topic as one line for each item, its sub-topics too, and lists 
     }),
   );
 
-  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'shared' });
+  await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
+    isSystem: true,
+    text: 'Likes rain',
+    subject: 'shared',
+  });
 
   const topic = await ctx.assistant.act('memory.recall', { topic: 'places' });
   const topics = await ctx.assistant.act('memory.recall', { topics: true });
@@ -263,8 +277,8 @@ test('it opens a topic as one line for each item, its sub-topics too, and lists 
           topic: 'Places/Cafe',
           subject: 'owner',
           version: 1,
-          agentID: 'assistant',
-          isSystem: false,
+          agentID: null,
+          isSystem: true,
         },
       ],
       total: 1,
@@ -286,7 +300,12 @@ test('it counts what the assistant found, and nothing that you read', async () =
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Likes rain',
+      subject: 'owner',
+    }),
   );
 
   await ctx.owner.act('memory.recall', { query: 'rain' });
@@ -303,11 +322,21 @@ test('it returns every item a recall names, and names those that an asked limit 
   const ctx = await setupTest();
 
   const rain = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Likes rain',
+      subject: 'owner',
+    }),
   );
 
   const snow = await readDoneValue(
-    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes snow', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      isSystem: true,
+      text: 'Likes snow',
+      subject: 'owner',
+    }),
   );
 
   const itemIDs = [rain.itemID, snow.itemID];

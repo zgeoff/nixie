@@ -13,20 +13,21 @@ async function setupTest() {
       actorID: 'first-actor',
       name: 'Wren',
       state: 'active' as const,
-      isOriginal: true,
+      actorSource: 'installation' as const,
+      registeredSeq: 10,
     },
     {
       agentID: 'second',
       actorID: 'second-actor',
       name: 'Tern',
       state: 'retired' as const,
-      isOriginal: false,
+      actorSource: 'kernel' as const,
+      registeredSeq: 11,
     },
   ];
 
   const lookup = buildNixieAgentLookup({
     isUser: (actor) => actor.id === 'user-actor',
-    originalActorID: 'first-actor',
     readRegistry: () => ({
       directory: {
         listAgents: () => agents,
@@ -39,16 +40,8 @@ async function setupTest() {
 
 test.each<[name: string, actorID: string, reach: Reach | null]>([
   ['the user', 'user-actor', { kind: 'every' }],
-  [
-    'the original agent',
-    'first-actor',
-    { kind: 'agent', agentID: 'first', makers: { except: ['second-actor'] } },
-  ],
-  [
-    'another agent',
-    'second-actor',
-    { kind: 'agent', agentID: 'second', makers: { only: 'second-actor' } },
-  ],
+  ['the original agent', 'first-actor', { kind: 'agent', agentID: 'first' }],
+  ['another agent', 'second-actor', { kind: 'agent', agentID: 'second' }],
   ['an actor of no agent', 'stranger', null],
 ])('it gives %s its reach', async (_name, actorID, expected) => {
   const ctx = await setupTest();
@@ -62,7 +55,7 @@ test.each<[name: string, actorID: string, reach: Reach | null]>([
 
 test.each([
   ['its maker', 'second-actor', 'second'],
-  ['the original agent when no agent made it', 'user-actor', 'first'],
+  ['no agent when none made it', 'user-actor', null],
 ])('it gives an item to %s', async (_name, makerActorID, expected) => {
   const ctx = await setupTest();
 

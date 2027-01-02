@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { HealthCheck, PartReport } from '@heynixie/kernel';
 import {
   createTestIDs,
@@ -44,7 +45,10 @@ function setupTest() {
 
       const store = await createTestStore([]);
 
+      const ports = createKernelPorts();
+
       const started = await startInstalledHost(store, {
+        ports,
         isNew: true,
         keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 3)),
         clock,
@@ -53,8 +57,8 @@ function setupTest() {
         services: [
           timers.create(),
           threads.create({
-            actorID: 'assistant',
-            userID: 'owner',
+            capability: ports.capability,
+            worker: () => Promise.resolve({ kind: 'stopped' }),
             operationsFor: () => [],
             isKindNamed: () => true,
             wakeLimit: { times: 4 },

@@ -14,6 +14,12 @@ export async function writeHeldAnswer(
   await ktx.append({
     kind: ANSWER_HELD,
     subject: { type: 'kernel.question', id: answer.questionID },
+    clear: {
+      work:
+        answerer.work === undefined
+          ? null
+          : { ...answerer.work, audience: [...answerer.work.audience] },
+    },
     payload: z.record(z.string(), z.json()).parse(
       ANSWER_HELD_PAYLOAD.parse({
         actor: answerer.actor,

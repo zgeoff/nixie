@@ -1,9 +1,10 @@
 import type { ContactPlace } from '../places/types.ts';
-import type { Effect } from '../types.ts';
+import type { ActionOrigin, Effect } from '../types.ts';
 import type { RefusedPlace } from './types.ts';
 
 // The work a feature does with no action, such as its poll, or a service's renewal in its name.
 export interface FeatureWork {
+  readonly origin?: ActionOrigin;
   readonly feature: string;
   readonly work: Effect;
 }

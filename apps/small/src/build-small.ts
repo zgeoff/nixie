@@ -98,8 +98,9 @@ export function buildSmall(
         ];
 
   const threading = threads.create({
-    actorID: actors.assistant.id,
-    userID: actors.owner.id,
+    capability: ports.capability,
+    worker: actors.assistant.id,
+    isUserMessage: (id) => id === actors.owner.id,
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
     isKindNamed: (kind): boolean => capabilities.callers.some((caller) => caller === kind),
     wakeLimit: { times: WAKE_LIMIT },
@@ -193,7 +194,10 @@ export function buildSmall(
     services,
     capabilities,
     policy: chatting.guardPolicy((_wired, input) => Promise.resolve(decide(input, runsFreely))),
-    yourActorID: actors.owner.id,
+    authority: {
+      questionAccess: (id) => (id === actors.owner.id ? 'answer' : 'hidden'),
+      coversContact: (id, _action, work) => work === undefined && id === actors.owner.id,
+    },
     whenUnknown: { read: 'fail', change: 'ask' },
     outbox: threading.outbox,
     scrubText: secretsService.scrubText,

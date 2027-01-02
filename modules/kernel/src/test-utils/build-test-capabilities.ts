@@ -15,6 +15,7 @@ export function buildTestCapabilities(
   const rowNames = collected.kind === 'refused' ? [] : collected.rowNames;
 
   return {
+    forKind: () => listFixedOperations(features, services),
     rows: [...listFixedOperations(features, services), ...rowNames],
     callers: features.flatMap((feature) => feature.usableBy),
     bringers: features.flatMap((feature) =>

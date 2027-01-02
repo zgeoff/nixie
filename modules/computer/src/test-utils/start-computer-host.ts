@@ -93,8 +93,9 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     });
 
     const threading = threads.create({
-      actorID: ASSISTANT.id,
-      userID: USER.id,
+      capability: actions.ports.capability,
+      worker: ASSISTANT.id,
+      isUserMessage: (id) => id === USER.id,
       operationsFor: () => [],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },

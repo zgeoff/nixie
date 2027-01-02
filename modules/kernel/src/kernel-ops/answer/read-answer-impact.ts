@@ -7,9 +7,17 @@ import { pickEffects } from '../../act/pick-effects.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type { BorrowedImpact, KernelOpsKit, KernelReadTx } from '../../kernel-parts.ts';
 import { buildEditedInput } from '../../questions/decisions/build-edited-input.ts';
-import type { ActionID, Edit } from '../../types.ts';
+import { readQuestionAccess } from '../../questions/read-question-access.ts';
+import type { ActionID, Edit, Viewer } from '../../types.ts';
 import { ANSWER_ONLY_IMPACT, pickAnswerImpact } from '../decisions/pick-answer-impact.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
+
+interface AnswerRead {
+  readonly reads: SubjectRef[];
+  readonly viewer: Viewer;
+}
+
+const ANSWER_ONLY: BorrowedImpact = { impact: ANSWER_ONLY_IMPACT, answers: null };
 
 // The policy judges an answer that runs an action by that action's impact, with the answer's edits
 // applied, so approving a change that widens access reads as widening access.
@@ -17,9 +25,13 @@ export async function readAnswerImpact(
   kit: KernelOpsKit,
   ktx: KernelReadTx,
   value: unknown,
-  reads: SubjectRef[],
+  read: AnswerRead,
 ): Promise<BorrowedImpact> {
   const answer = KERNEL_OP_SCHEMAS.answer.parse(value);
+
+  if ((await readQuestionAccess(ktx, kit.context, read.viewer, answer.questionID)) !== 'answer') {
+    return ANSWER_ONLY;
+  }
 
   const row = await ktx.db
     .selectFrom('kernel_questions')
@@ -38,10 +50,8 @@ export async function readAnswerImpact(
   const edits = row?.send_id === null ? (answer.edits ?? []) : [];
   const actionID = toTagged<ActionID>(plan.actionID);
 
-  return readTargetImpact(kit, ktx, { actionID, edits, reads });
+  return readTargetImpact(kit, ktx, { actionID, edits, reads: read.reads });
 }
-
-const ANSWER_ONLY: BorrowedImpact = { impact: ANSWER_ONLY_IMPACT, answers: null };
 
 interface Target {
   readonly actionID: ActionID;

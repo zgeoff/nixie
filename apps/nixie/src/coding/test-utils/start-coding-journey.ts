@@ -12,6 +12,7 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { getTestAgent } from '../../test-utils/get-test-agent.ts';
 import { buildStandInNetwork } from '../../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
@@ -78,7 +79,7 @@ export async function startCodingJourney() {
   };
 
   const assistant = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['coding.start', 'coding.find-sessions'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );

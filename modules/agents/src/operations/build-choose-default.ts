@@ -1,11 +1,11 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { AGENT_SUBJECT_TYPE, DEFAULT_CHOSEN_KIND } from '../constants.ts';
+import { AGENT_SUBJECT_TYPE } from '../constants.ts';
 import { agentRefusalSchema } from '../schema/constants.ts';
 import type { AgentRefusal } from '../schema/constants.ts';
-import { readAgent } from '../state/read-agent.ts';
 import type { AgentsScope } from '../state/types.ts';
+import { writeDefault } from '../state/write-default.ts';
 import { describeAgentRefusal } from './describe-agent-refusal.ts';
 import type { AgentsParts } from './types.ts';
 
@@ -21,7 +21,7 @@ export function buildChooseDefault(
     input: selectionSchema,
     output: selectionSchema,
     refusal: agentRefusalSchema,
-    describeRefusal: (refusal) => describeAgentRefusal(refusal, parts.options.ownerName),
+    describeRefusal: describeAgentRefusal,
     impact: (input) => ({
       changesData: true,
       undoable: true,
@@ -31,23 +31,9 @@ export function buildChooseDefault(
     }),
     describe: () => ({ sentence: 'Choose the default agent', fields: [] }),
     apply: async (tx, input) => {
-      if (!parts.options.isOwner(tx.action.actor)) {
-        return refuse({ kind: 'only-owner' });
-      }
+      const selected = await writeDefault(tx, parts, input.agentID);
 
-      const selected = await readAgent(tx, parts, { kind: 'agent', agentID: input.agentID });
-
-      if (selected?.read.kind !== 'active') {
-        return refuse({ kind: 'unavailable' });
-      }
-
-      await tx.append({
-        kind: DEFAULT_CHOSEN_KIND,
-        subject: { type: AGENT_SUBJECT_TYPE, id: input.agentID },
-        clear: {},
-      });
-
-      return done(input);
+      return selected ? done(input) : refuse({ kind: 'unavailable' });
     },
   };
 }

@@ -9,7 +9,7 @@ export async function readAuthor(
   action: ActionOrigin,
   options: OrdinaryOptions,
 ) {
-  if (action.actor.id === options.userID) {
+  if (options.isUser(action.actor.id)) {
     return { author: { kind: 'user' }, sourceInboxID: undefined, originThreadID: null } as const;
   }
 

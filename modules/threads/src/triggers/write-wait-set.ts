@@ -2,6 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { Recent, ThreadsScope } from '../types.ts';
+import { pickStandingCause } from './pick-standing-cause.ts';
 import { pickWaitChange } from './pick-wait-change.ts';
 import { readRecent } from './read-recent.ts';
 import { readStandingWait } from './read-standing-wait.ts';
@@ -59,7 +60,14 @@ export async function writeWaitSet(
       ? tx.newSubject(WAIT_SUBJECT_TYPE)
       : ({ type: WAIT_SUBJECT_TYPE, id: change.waitID } as const);
 
-  const cause = await readStarterCause(tx, draft.cause);
+  const lasting = await readStarterCause(tx, draft.cause);
+
+  const grant =
+    draft.owner === 'thread' && draft.setBy !== undefined
+      ? (deps.targets?.readStepGrant?.(draft.setBy) ?? null)
+      : null;
+
+  const cause = pickStandingCause(lasting, grant);
 
   await tx.append({
     kind: WAIT_KINDS.set,

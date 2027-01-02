@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { SubjectID } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
+import { readAskedID, readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { readRecalled } from '../../test-utils/read-recalled.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
 import type { MemoryHostOptions } from '../../test-utils/start-memory-host.ts';
@@ -13,7 +13,7 @@ async function setupTest(options: MemoryHostOptions = {}) {
     ...ctx,
     remember: (text: string, topic: string) =>
       readDoneValue(
-        ctx.owner.act('memory.remember', { ...ctx.labels, text, topic, subject: 'owner' }),
+        ctx.assistant.act('memory.remember', { ...ctx.labels, text, topic, subject: 'owner' }),
       ),
     readTopics: async (itemIDs: readonly SubjectID<'memory.item'>[]) => {
       const recalled = await ctx.owner.act('memory.recall', { itemIDs: [...itemIDs] });
@@ -80,7 +80,9 @@ test('it gives one notice for a move, which has no undo', async () => {
   const undone = await ctx.owner.act('memory.undo', { notice: noticeID });
   const topics = await ctx.readTopics([cafe.itemID, library.itemID]);
 
-  expect({ notices: listed.notices, undone, topics }).toStrictEqual({
+  const moves = listed.notices.filter((notice) => notice.change === 'moved');
+
+  expect({ notices: moves, undone, topics }).toStrictEqual({
     notices: [
       {
         noticeID,
@@ -106,23 +108,41 @@ test('it gives one notice for a move, which has no undo', async () => {
 
 test('it leaves an item that joined the topic after the card was made', async () => {
   const ctx = await setupTest({ asksBeforeAssistantChanges: true });
-  const cafe = await ctx.remember('The cafe opens at eight', 'Places');
+
+  const remember = async (text: string) => {
+    const asked = await ctx.assistant.act('memory.remember', {
+      ...ctx.labels,
+      text,
+      topic: 'Places',
+      subject: 'owner',
+    });
+
+    await ctx.approve(readAskedID(asked));
+  };
+
+  await remember('The cafe opens at eight');
 
   const held = await ctx.assistant.act('memory.move-topic', {
     from: { topic: 'Places', subject: 'owner' },
     to: { topic: 'Town', subject: 'owner' },
   });
 
-  const later = await ctx.remember('The market is on Fridays', 'Places');
+  await remember('The market is on Fridays');
 
   invariant(held.kind === 'asked', 'the policy asks first');
 
   await ctx.approve(held.actionID);
 
-  const topics = await ctx.readTopics([cafe.itemID, later.itemID]);
+  const recalled = await ctx.owner.act('memory.recall', {});
 
-  expect(topics).toStrictEqual([
-    ['Town', 'owner', 'active'],
-    ['Places', 'owner', 'active'],
-  ]);
+  const facts = readRecalled(recalled);
+
+  const topics = Object.fromEntries(
+    facts.items.map((item) => [item.text, [item.topic, item.state]]),
+  );
+
+  expect(topics).toStrictEqual({
+    'The cafe opens at eight': ['Town', 'active'],
+    'The market is on Fridays': ['Places', 'active'],
+  });
 });

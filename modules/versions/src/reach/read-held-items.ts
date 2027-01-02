@@ -17,22 +17,22 @@ export async function readHeldItems(
   owners: ReadonlyMap<string, ItemOwner>,
   query: HeldQuery,
 ): Promise<ReadonlyMap<string, HeldItem>> {
-  const agentIDs = new Map<string, string>();
+  const agentIDs = new Map<string, string | null>();
   const held = new Map<string, HeldItem>();
 
   for (const [itemID, owner] of owners) {
-    const isOwn = isOwnMaker(query.reach, owner.makerActorID);
-
-    if (!isOwn && !owner.isSystem) {
-      continue;
-    }
-
     let agentID = agentIDs.get(owner.makerActorID);
 
     if (agentID === undefined) {
       agentID = await query.agents.readAgentID(wired, owner.makerActorID);
 
       agentIDs.set(owner.makerActorID, agentID);
+    }
+
+    const isOwn = isOwnMaker(query.reach, agentID);
+
+    if (!isOwn && !owner.isSystem) {
+      continue;
     }
 
     const item = { agentID, isSystem: owner.isSystem, isOwn };

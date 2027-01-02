@@ -1,5 +1,6 @@
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, Policy, SubjectRef } from '@heynixie/kernel';
 import {
   createTestPassNetwork,
@@ -89,7 +90,11 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
       reason: { text: 'the test policy', credits: [], detail: { effects: [...input.effects] } },
     });
 
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
+
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const secretsService = secrets.create({ alsoKnown: new Set() });
 
     const mail = createMail({
@@ -141,8 +146,9 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
       }),
       sandboxes.create({ runtime: runtime.runtime, onFailure: () => {} }),
       threads.create({
-        actorID: ASSISTANT.id,
-        userID: YOU.id,
+        capability: kernelPorts.capability,
+        worker: ASSISTANT.id,
+        isUserMessage: (id) => id === YOU.id,
         operationsFor: (kind) =>
           kind === 'chores' ? ['mail.arrived'] : ['mail.arrived', 'mail.send'],
         isKindNamed: () => true,
@@ -168,6 +174,9 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
   const current = { parts };
 
   const started = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: parts.features,
     services: parts.services,
     actors: [YOU, ASSISTANT],

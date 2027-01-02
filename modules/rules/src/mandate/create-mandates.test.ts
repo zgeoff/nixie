@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
@@ -19,12 +20,17 @@ async function setupTest() {
   const proposer: { threadID: string | null; asked: string[] } = { threadID: 'home', asked: [] };
 
   // Everything a process builds as it starts, so a crash can start the next one on new parts.
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
+
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const bench = buildBench({});
 
     const service = threads.create({
-      actorID: 'assistant',
-      userID: 'owner',
+      capability: kernelPorts.capability,
+      worker: 'assistant',
+      isUserMessage: (id) => id === 'owner',
       operationsFor: () => [],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -57,6 +63,9 @@ async function setupTest() {
   const parts = { ...first };
 
   const testHost = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: [first.rules.feature, first.bench.feature],
     services: [first.service],
     actors: [

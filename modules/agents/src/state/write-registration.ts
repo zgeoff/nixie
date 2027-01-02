@@ -7,7 +7,7 @@ interface Registration {
   readonly body: AgentBody;
   readonly identity: {
     readonly actorID: string;
-    readonly isOriginal: boolean;
+    readonly actorSource: 'kernel';
     readonly clonedFrom: string | null;
     readonly lifetimeID: string;
   };

@@ -8,6 +8,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { startComputerJourney } from './test-utils/start-computer-journey.ts';
 
@@ -92,7 +93,7 @@ test('it starts a turn when nobody takes over the computer within the hour', asy
 
   const nixie = testHost.nixie;
 
-  const assistant = nixie.host.capability(nixie.actors.assistant, ['computer.hand-over'], {
+  const assistant = nixie.host.capability(getTestAgent(nixie), ['computer.hand-over'], {
     cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
   });
 

@@ -29,8 +29,7 @@ export interface WakeLimit {
 
 // What the distribution and the installed types decide about messages.
 export interface DeliveryFacts {
-  // The one actor whose words are the user's.
-  readonly userID: string;
+  readonly isUserMessage: (actorID: string) => boolean;
 
   // Whether only the user's own view shows messages of a type.
   readonly isForUser: (type: string) => boolean;
@@ -132,7 +131,7 @@ export async function writeDelivery(
       type: request.type,
       sender: request.sender,
       keyDigest,
-      from: { ...toStoredFrom(request, facts.userID) },
+      from: { ...toStoredFrom(request, facts.isUserMessage) },
       wakes,
       ...(delivery.wakeChain === undefined ? {} : { wakeChain: delivery.wakeChain.kind }),
       ...(isWakeRefused ? { wakeLimitReached: true } : {}),
@@ -209,7 +208,10 @@ interface StoredFrom {
   readonly actionID: string | null;
 }
 
-function toStoredFrom(request: DeliveryRequest, userID: string): StoredFrom {
+function toStoredFrom(
+  request: DeliveryRequest,
+  isUserMessage: DeliveryFacts['isUserMessage'],
+): StoredFrom {
   const from = request.delivery.from;
 
   if (from === undefined) {
@@ -222,5 +224,5 @@ function toStoredFrom(request: DeliveryRequest, userID: string): StoredFrom {
 
   const actorID = from.action.actor.id;
 
-  return { kind: actorID === userID ? 'user' : 'actor', id: actorID, actionID: from.action.id };
+  return { kind: isUserMessage(actorID) ? 'user' : 'actor', id: actorID, actionID: from.action.id };
 }

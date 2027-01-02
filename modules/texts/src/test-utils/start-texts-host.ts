@@ -1,3 +1,4 @@
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, Impact, Policy } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
@@ -45,15 +46,20 @@ export async function startTextsHost() {
     });
   };
 
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
+
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const texts = createTexts({ provider, pollIntervalMs: 20_000 });
     const chores = buildChores();
 
     const services = [
       secrets.create({ alsoKnown: new Set() }),
       threads.create({
-        actorID: ASSISTANT.id,
-        userID: YOU.id,
+        capability: kernelPorts.capability,
+        worker: ASSISTANT.id,
+        isUserMessage: (id) => id === YOU.id,
         operationsFor: (kind) => (kind === 'chores' ? ['texts.arrived'] : []),
         isKindNamed: () => true,
         wakeLimit: { times: 9 },
@@ -66,6 +72,9 @@ export async function startTextsHost() {
   const parts = createParts();
 
   const started = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: parts.features,
     services: parts.services,
     actors: [YOU, ASSISTANT],

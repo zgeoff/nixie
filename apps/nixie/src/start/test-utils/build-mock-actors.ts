@@ -5,7 +5,6 @@ import type { Actors } from '../types.ts';
 export function buildMockActors(): Actors {
   return {
     owner: { id: 'actor-owner', label: 'you' },
-    assistant: { id: 'actor-assistant', label: 'the assistant' },
     host: { id: 'actor-host', label: 'the host' },
     'sign-in': { id: 'actor-sign-in', label: 'sign-in' },
     reader: { id: 'actor-reader', label: 'a reader' },

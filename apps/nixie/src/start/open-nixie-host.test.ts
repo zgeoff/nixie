@@ -10,6 +10,7 @@ import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 
 interface EventRows {
   readonly events_log: {
@@ -25,7 +26,7 @@ async function setupTest() {
   const nixie = testHost.nixie;
   const you = nixie.you;
 
-  const assistant = nixie.host.capability(nixie.actors.assistant, [
+  const assistant = nixie.host.capability(getTestAgent(nixie), [
     'conversation.forget',
     'kernel.activity',
     'notebook.find',

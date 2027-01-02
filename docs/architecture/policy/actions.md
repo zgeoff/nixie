@@ -67,8 +67,12 @@ A caller that might need to try again gives the request a key, a label it reuses
 action. While nixie holds the key for that operation, a repeat with the same input gets the current
 outcome. A question might now have an answer. A repeat with different input fails. A new key means a
 new request, even when the words match. A [script](../assistant/scripts.md) can also look up a
-previous result by key alone. Looking up what happened doesn't ask the server to check the input
-again.
+previous result without repeating the input.
+
+One actor can do work for different people. When a distribution gives that work a requester and an
+audience, the kernel checks the caller, actor, requester and audience before it returns a result by
+key or tells the caller that the input changed. A caller can't restart the action with a key used
+for someone else.
 
 A refusal normally keeps the key too. If all that was missing was
 [proof of the user's presence](devices.md), the rules can let the caller use the key again with

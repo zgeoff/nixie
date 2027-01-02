@@ -5,6 +5,7 @@ import type { InstalledOperation, KernelReadTx, KernelWriteTx } from '../kernel-
 import type { FoundPlace } from '../places/parse-found-place.ts';
 import type { Check, JudgedImpact, Presence, Ruling, WiredRead } from '../types.ts';
 import { buildPolicyFacts } from './build-policy-facts.ts';
+import { canReachOperation } from './can-reach-operation.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickEffects } from './pick-effects.ts';
@@ -120,6 +121,10 @@ export async function judgeAction(
 
   // The work's own limits decide these, so no rule is asked.
   const broughtBy = installed.broughtBy;
+
+  if (asker.work !== undefined && !canReachOperation(deps.context, asker.work.caller, installed)) {
+    return { ...ruled, ruling: buildDenial(installed.name) };
+  }
 
   if (broughtBy !== null && !isBroughtAllowed(asker.onlyUses, { ...installed, broughtBy })) {
     return { ...ruled, ruling: buildDenial(installed.name) };

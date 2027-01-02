@@ -14,6 +14,7 @@ test('it reads the envelope of each event in the log, oldest first', async () =>
 
   expect(kinds.filter((kind) => kind.startsWith('threads.'))).toStrictEqual([
     'threads.opened',
+    'threads.assigned',
     'threads.delivered',
     'threads.delivered',
   ]);

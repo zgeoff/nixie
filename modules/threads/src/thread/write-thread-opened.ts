@@ -2,12 +2,13 @@ import type { WriteTx } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { collectWithheld } from '../runs/collect-withheld.ts';
 import { parseFollowed, pickAllowed, pickColumnKind } from '../runs/pick-allowed.ts';
-import type { OperationsFor } from '../runs/pick-allowed.ts';
+import type { ThreadsOptions } from '../service/types.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import { OPERATION_LIST } from '../state/thread-schemas.ts';
 import type { Followed } from '../state/thread-schemas.ts';
 import type { NewThread, ThreadsScope } from '../types.ts';
+import { writeWorkerAssignment } from './write-worker-assignment.ts';
 
 export interface Opening {
   // The feature that opens the thread, and so runs it.
@@ -22,9 +23,10 @@ export interface Opening {
 // what its starter may not do, as the starter stands now.
 export async function writeThreadOpened(
   tx: WriteTx<ThreadsScope>,
-  operationsFor: OperationsFor,
+  options: Pick<ThreadsOptions, 'operationsFor' | 'worker'>,
   opening: Opening,
 ): Promise<void> {
+  const operationsFor = options.operationsFor;
   const feature = opening.feature;
   const thread = opening.thread;
 
@@ -72,6 +74,12 @@ export async function writeThreadOpened(
       })),
       ...(opening.followsStarter && starter !== null ? { followed: buildFollowed(starter) } : {}),
     },
+  });
+
+  await writeWorkerAssignment(tx, options.worker, {
+    id: thread.id,
+    cause: [{ type: THREAD_SUBJECT_TYPE, id: thread.id }, ...thread.cause],
+    assignment: null,
   });
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import { buildBench, buildDesk } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const link = 'https://seeds.test/guide?page=2';
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
@@ -101,14 +102,16 @@ async function setupTest() {
   });
 
   const service = threads.create({
-    actorID: assistant.id,
-    userID: user.id,
+    capability: kernelPorts.capability,
+    worker: assistant.id,
+    isUserMessage: (id) => id === user.id,
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [desk.feature, bench.feature, post],
     services: [service],
     actors: [user, assistant],

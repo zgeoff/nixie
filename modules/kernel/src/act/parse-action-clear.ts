@@ -9,6 +9,7 @@ import {
   CAUSE_STOPPED,
 } from './constants.ts';
 import { STORED_CREDITS } from './stored-credits.ts';
+import { workScope } from './work-scope.ts';
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
 const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
@@ -17,6 +18,7 @@ const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
 const startedClear = z.object({
   operation: z.string(),
   actorID: z.string(),
+  work: workScope.nullable(),
   cause: z.array(subjectRef),
 
   // The action keeps its work's limits, so an approval given later is judged under them again.

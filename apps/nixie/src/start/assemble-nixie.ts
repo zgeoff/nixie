@@ -31,12 +31,38 @@ export function assembleNixie(
     services,
     capabilities,
     policy: built.assistant.agents.guardPolicy(guarded),
-    managedActorID: actors.assistant.id,
-    findActor: built.assistant.agents.directory.findActor,
-    listActors: built.assistant.agents.directory.listActors,
+    findGrant: built.assistant.agents.directory.findGrant,
+    importActors: () =>
+      built.assistant.agents.directory
+        .listAgents()
+        .filter((agent) => agent.actorSource !== 'kernel')
+        .map((agent) => {
+          const actor = { id: agent.actorID, label: 'an agent' };
+          const state = agent.state;
+
+          if (agent.actorSource !== 'installation') {
+            return { actor, state };
+          }
+
+          return {
+            actor,
+            state,
+            role: 'assistant',
+            onImport: (wired) =>
+              built.assistant.writePreAgentItems(
+                wired,
+                plan.features,
+                agent.registeredSeq,
+                agent.agentID,
+              ),
+          };
+        }),
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
-    yourActorID: actors.owner.id,
+    authority: {
+      questionAccess: (id) => (id === actors.owner.id || id === actors.host.id ? 'answer' : 'read'),
+      coversContact: (id, _action, work) => work === undefined && id === actors.owner.id,
+    },
     whenUnknown: { read: 'fail', change: 'ask' },
     resultsKeptMs: RESULTS_KEPT_MS,
     readFileFacts: built.files.readFileFacts,

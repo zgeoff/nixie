@@ -4,7 +4,7 @@ import type { PermittedTool } from '../types.ts';
 // Who asks for tools for an agent. agent: an agent asking, which gives no more than it
 // holds. ownOperations is null for one whose limit the registry doesn't keep.
 export type Requester =
-  | { readonly kind: 'owner' }
+  | { readonly kind: 'authorized' }
   | {
       readonly kind: 'agent';
       readonly mayUse: (operation: string) => boolean;
@@ -48,7 +48,7 @@ export function pickGrant(request: GrantRequest): PickedGrant {
   // What the requester could give, so a refusal never offers a tool that the next call would refuse.
   const isGivable = (tool: PermittedTool) =>
     match(requester)
-      .with({ kind: 'owner' }, () => true)
+      .with({ kind: 'authorized' }, () => true)
       .with(
         { kind: 'agent' },
         (agent) =>

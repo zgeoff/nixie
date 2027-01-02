@@ -1,3 +1,4 @@
+import { createKernelPorts } from '@heynixie/kernel';
 import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
@@ -118,16 +119,20 @@ interface CodingHostWithRows extends CodingHost {
 export async function startCodingHostWithRows(
   options: CodingHostOptions = {},
 ): Promise<CodingHostWithRows> {
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
   const outside = createStandInService();
   const limit = { rounds: 2 };
 
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const bench = buildBench({ runStep: () => Promise.resolve() });
     const secretsService = secrets.create({ alsoKnown: new Set() });
 
     const threading = threads.create({
-      actorID: HELPER.id,
-      userID: 'owner',
+      capability: kernelPorts.capability,
+      worker: HELPER.id,
+      isUserMessage: (id) => id === 'owner',
       operationsFor: () => [],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -146,6 +151,9 @@ export async function startCodingHostWithRows(
   const judged: OpenCard[] = [];
 
   const testHost = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: [first.coding.feature, first.bench.feature],
     services: [first.secretsService, first.threading],
     actors: [{ id: 'owner', label: 'Owner' }, HELPER],

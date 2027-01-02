@@ -1,6 +1,7 @@
 import type { Feature } from '../types.ts';
 
 const KERNEL_SUBJECT_TYPES = [
+  'kernel.actor',
   'kernel.action',
   'kernel.question',
   'kernel.send',

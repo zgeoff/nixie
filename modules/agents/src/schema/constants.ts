@@ -163,7 +163,6 @@ const listedAgentSchema = z.strictObject({
   agentID: agentIDSchema,
   name: listedNameSchema,
   state: stateSchema,
-  isOriginal: z.boolean(),
 
   // The ID that a rule names the agent by, given to you alone, because a model reads agentID as it.
   shortID: z.string().optional(),
@@ -181,6 +180,7 @@ const listedAgentSchema = z.strictObject({
 
 export const listOutputSchema = z.strictObject({
   agents: z.array(listedAgentSchema),
+  availableTools: z.array(z.string()).optional(),
   defaultAgentID: agentIDSchema.nullable(),
 });
 
@@ -189,7 +189,6 @@ export type ListOutput = z.infer<typeof listOutputSchema>;
 const namesSchema = z.array(z.string()).readonly();
 
 export const agentRefusalSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('only-owner') }),
   z.strictObject({
     kind: z.literal('unknown-accounts'),
     unknown: namesSchema,

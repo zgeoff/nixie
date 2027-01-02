@@ -3,15 +3,14 @@ import { SUMMARY_ROLE } from '@heynixie/calls';
 import type { Participant } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import type { createModels } from '@heynixie/models';
+import type { ReadCallParent } from '../types.ts';
 import type { buildNixieAgents } from './build-nixie-agents.ts';
-import { readOriginalProfile } from './read-original-profile.ts';
-import { readProfileModel } from './read-profile-model.ts';
 
 type ModelChoice<Profile> = ReturnType<typeof createModels<Profile>>;
 
 interface ProfileNeeds<Profile> {
   readonly registry: ReturnType<typeof buildNixieAgents>;
-  readonly originalActorID: string;
+  readonly readCallParent: ReadCallParent;
   readonly readParticipation: (wired: WiredRead, inboxID: string) => Promise<Participant | null>;
   readonly modelChoice: ModelChoice<Profile>;
   readonly modelOptions: Pick<
@@ -21,8 +20,11 @@ interface ProfileNeeds<Profile> {
 }
 
 export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
-  const readProfile = (wired: WiredRead, threadID: string) =>
-    readOriginalProfile(wired, threadID, needs.registry, needs.originalActorID);
+  const readMember = async (wired: WiredRead, threadID: string) => {
+    const parent = await needs.readCallParent(wired, threadID);
+
+    return needs.readParticipation(wired, parent?.agentInboxID ?? threadID);
+  };
 
   const model = needs.modelChoice.buildAgentModel({
     ...needs.modelOptions,
@@ -41,38 +43,26 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
     },
   });
 
-  const reader = {
-    model,
-    readProfile,
-    readModel: needs.modelChoice.readModel,
-    readSandboxHost: needs.modelOptions.readSandboxHost,
-  };
-
   return {
-    model: {
-      ...model,
-      readModel: async (wired: WiredRead, asked: Parameters<typeof model.readModel>[1]) =>
-        (await needs.readParticipation(wired, asked.threadID)) === null
-          ? readProfileModel(reader, wired, asked)
-          : model.readModel(wired, asked),
-    },
+    model,
     readContextAccess: async (wired: WiredRead, threadID: string) => {
-      const member = await needs.readParticipation(wired, threadID);
+      const member = await readMember(wired, threadID);
 
-      const agent =
-        member === null
-          ? await readProfile(wired, threadID)
-          : await needs.registry.readAgent(wired, member.agentID);
-
-      if (agent !== null && agent.kind !== 'active') {
+      if (member === null) {
         return null;
       }
 
-      const allowed = agent?.access.kind === 'listed' ? agent.access.operations : undefined;
+      const agent = await needs.registry.readAgent(wired, member.agentID);
+
+      if (agent.kind !== 'active') {
+        return null;
+      }
+
+      const allowed = agent.access.kind === 'listed' ? agent.access.operations : undefined;
 
       return {
-        actorID: agent?.identity.actor.id ?? needs.originalActorID,
-        memory: agent?.profile.hasMemory ?? true,
+        actorID: agent.identity.actor.id,
+        memory: agent.profile.hasMemory,
         recall: allowed?.includes('memory.recall') ?? true,
         skills: allowed?.includes('skills.read') ?? true,
         moments: allowed?.includes('moments.read') ?? true,

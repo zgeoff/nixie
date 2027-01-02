@@ -124,7 +124,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
 
   const ruling = createRules({
     callers: buildMockCallerSource({
-      system: [{ name: 'host', actorID: 'system/host', words: 'a command typed on the host' }],
+      system: [{ name: 'host', actorID: 'host-command', words: 'a command typed on the host' }],
     }),
     readNamedUses: () => {
       cards.reads += 1;
@@ -137,7 +137,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     readPlaceScope: () => Promise.resolve(heldPlaces.current),
     consent: {
       you: 'owner',
-      widenByRule: [{ actorID: 'system/host', operations: ['devices.issue-operator-code'] }],
+      widenByRule: [{ actorID: 'host-command', operations: ['devices.issue-operator-code'] }],
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
@@ -195,8 +195,8 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'assistant', label: 'the assistant' },
-      { id: 'system/host', label: 'the host' },
-      { id: 'system/sign-in', label: 'sign-in' },
+      { id: 'host-command', label: 'the host' },
+      { id: 'sign-in', label: 'sign-in' },
     ],
     policy: ruling.policy,
     startMs: Date.UTC(2031, 2, 3),
@@ -876,7 +876,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
       body: { name: 'water the ferns', ruling, effects: ['garden.water'] },
     });
 
-    const result = await ctx.issueCodeAs('system/host').act('devices.issue-operator-code', {});
+    const result = await ctx.issueCodeAs('host-command').act('devices.issue-operator-code', {});
 
     expect(result).toStrictEqual({
       kind: 'done',
@@ -910,7 +910,7 @@ test('it refuses the host a code when a deny names that code beside an absent ef
     },
   });
 
-  const result = await ctx.issueCodeAs('system/host').act('devices.issue-operator-code', {});
+  const result = await ctx.issueCodeAs('host-command').act('devices.issue-operator-code', {});
 
   expect(result).toStrictEqual({
     kind: 'denied',
@@ -2303,8 +2303,8 @@ test('it refuses to test a draft of a rule that is not in force', async () => {
 });
 
 test.each([
-  ['runs for the host', 'system/host', 'done'],
-  ['asks for sign-in', 'system/sign-in', 'asked'],
+  ['runs for the host', 'host-command', 'done'],
+  ['asks for sign-in', 'sign-in', 'asked'],
   ['asks for the assistant', 'assistant', 'asked'],
 ] as const)(
   'it issues an operator code under basic rules: it %s',
@@ -2329,7 +2329,7 @@ test('it refuses the host a code when a deny on issuing codes stands beside basi
     body: { name: 'no new codes', ruling: 'deny', effects: ['devices.issue-operator-code'] },
   });
 
-  const result = await ctx.issueCodeAs('system/host').act('devices.issue-operator-code', {});
+  const result = await ctx.issueCodeAs('host-command').act('devices.issue-operator-code', {});
 
   expect(result.kind).toBe('denied');
 });

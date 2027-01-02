@@ -21,8 +21,9 @@ The [event log](../platform/event-log.md#erasing) erases the item the user selec
 
 A memory item, a note or a moment belongs to the agent that made it, and only that agent and the
 user can find or open it. Marking it system lets every agent see it. nixie works out whose an item
-is from who made its first version. An item that no agent made belongs to the original agent. A
-retired agent keeps what it made.
+is from who made its first version. A retired agent keeps what it made. When nixie imports the
+agents of an existing installation, it marks items that predate the agents as system and keeps the
+record of who wrote them.
 
 Every list, search and read by ID covers only the items that whoever asks can open. nixie takes who
 is asking from the actor of the action and never from its input. An item out of reach reads like one

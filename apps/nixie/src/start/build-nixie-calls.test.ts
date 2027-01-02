@@ -16,6 +16,7 @@ import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
@@ -636,7 +637,7 @@ test('it keeps failed turns out of speech and attributes another agent’s cross
   invariant(sender !== undefined);
 
   const assistant = ctx.nixie.host.capability(
-    ctx.nixie.actors.assistant,
+    getTestAgent(ctx.nixie),
     ['conversation.post-thread'],
     { cause: [{ type: 'threads.thread', id: sender.inboxID }] },
   );
@@ -1104,7 +1105,7 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
   invariant(member !== undefined);
 
   const own = await ctx.nixie.host
-    .capability(ctx.nixie.actors.assistant, ['notebook.write'], {
+    .capability(getTestAgent(ctx.nixie), ['notebook.write'], {
       cause: [{ type: 'threads.thread', id: member.inboxID }],
     })
     .act('notebook.write', { title: 'Twine', body: 'Two spools.' });
@@ -1236,7 +1237,7 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
     all: [
       expect.objectContaining({
         shortID: proposal.shortID,
-        actorID: ctx.nixie.actors.assistant.id,
+        actorID: getTestAgent(ctx.nixie).id,
       }),
       expect.objectContaining({ shortID: peerProposal.shortID, actorID: peerProposal.actorID }),
     ],
@@ -1452,7 +1453,7 @@ test('it lets a thread’s agent ring you with no price set, and asks nobody bec
   });
 
   const rung = await ctx.nixie.host
-    .capability(ctx.nixie.actors.assistant, ['calls.ring'], {
+    .capability(getTestAgent(ctx.nixie), ['calls.ring'], {
       cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
     })
     .act('calls.ring', { reason: 'The frost comes tonight.' });
@@ -1487,7 +1488,7 @@ test('it keeps the agent that rang when you choose another default before answer
   });
 
   const rung = await ctx.nixie.host
-    .capability(ctx.nixie.actors.assistant, ['calls.ring'], {
+    .capability(getTestAgent(ctx.nixie), ['calls.ring'], {
       cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
     })
     .act('calls.ring', { reason: 'The greenhouse door is open.' });
@@ -1578,7 +1579,7 @@ test('it lets a thread’s agent ring you, and says when no browser can', async 
   const ctx = await setupTest();
 
   const rung = await ctx.nixie.host
-    .capability(ctx.nixie.actors.assistant, ['calls.ring'], {
+    .capability(getTestAgent(ctx.nixie), ['calls.ring'], {
       cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
     })
     .act('calls.ring', { reason: 'The frost comes tonight.' });
@@ -1853,7 +1854,7 @@ test('it lets a call of the original thread write a note about the assistant its
   const thread = { type: 'threads.thread' as const, id: call.threadID };
 
   const remembered = await ctx.nixie.host
-    .capability(ctx.nixie.actors.assistant, ['memory.remember'], { cause: [thread] })
+    .capability(getTestAgent(ctx.nixie), ['memory.remember'], { cause: [thread] })
     .act('memory.remember', {
       text: 'Speaks too fast',
       gist: 'how fast the speech is',

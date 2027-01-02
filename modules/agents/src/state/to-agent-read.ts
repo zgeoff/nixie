@@ -4,7 +4,7 @@ import type { AgentBody } from '../schema/agent-body-schema.ts';
 import type { AgentAccess, AgentIdentity, AgentRead, AgentsOptions } from '../types.ts';
 import type { IdentityRow } from './types.ts';
 
-export type AgentReadOptions = Pick<AgentsOptions, 'originalActor' | 'listPermitted'>;
+export type AgentReadOptions = Pick<AgentsOptions, 'listPermitted'>;
 
 // What one agent's identity row and current version say about it now.
 export function toAgentRead(
@@ -12,16 +12,14 @@ export function toAgentRead(
   read: ItemRead<AgentBody>,
   options: AgentReadOptions,
 ): AgentRead {
-  const isOriginal = row.is_original === 1;
-
   const identity: AgentIdentity = {
     agentID: row.agent_id,
     actor: {
       id: row.actor_id,
       label: read.kind === 'found' ? read.item.body.name : UNREADABLE_LABEL,
     },
-    isOriginal,
-    lifetime: { type: LIFETIME_SUBJECT_TYPE, id: row.lifetime_id },
+
+    grant: { type: LIFETIME_SUBJECT_TYPE, id: row.lifetime_id },
   };
 
   if (read.kind === 'forgotten') {
@@ -30,10 +28,6 @@ export function toAgentRead(
 
   if (read.kind !== 'found') {
     return { kind: 'held', reason: 'unreadable', identity };
-  }
-
-  if (isOriginal && row.actor_id !== options.originalActor.id) {
-    return { kind: 'held', reason: 'mismatched-original', identity };
   }
 
   if (read.item.state === 'retired') {

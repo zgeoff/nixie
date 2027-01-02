@@ -209,6 +209,11 @@ export interface VersionedCore<
     base: number,
     options?: ChangeOptions,
   ) => Promise<VersionsResult<Body>>;
+  readonly writeFlagsBefore: (
+    tx: VersionsWriteTx<VersionsScope<Owner, Type, Tables>>,
+    flag: Flag,
+    beforeSeq: number,
+  ) => Promise<void>;
   readonly flag: (
     tx: VersionsWriteTx<VersionsScope<Owner, Type, Tables>>,
     item: SubjectRef,

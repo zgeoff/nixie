@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
+import { parseWork } from '../act/parse-work.ts';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID, KernelReads, WaitingQuestion } from '../types.ts';
 import { buildQuestionReason } from './decisions/build-question-reason.ts';
@@ -14,18 +15,34 @@ type Withdrawal = NonNullable<Parameters<KernelReads['readWaitingQuestions']>[1]
 
 const CAUSE = z.array(z.object({ type: z.string(), id: z.string() }));
 
+interface WaitingFilter {
+  readonly viewerID: string | undefined;
+  readonly actionBeingDescribed: ActionID | null | undefined;
+}
+
 // Every open question, oldest first, with no card drawn, so it stays cheap to read after a commit.
 export async function readWaitingQuestions(
   ktx: KernelReadTx,
   context: KernelContext,
   withdrawnBy: Withdrawal | undefined,
-  actionBeingDescribed: ActionID | null | undefined,
+  filter: WaitingFilter,
 ): Promise<readonly WaitingQuestion[]> {
+  const viewerID = filter.viewerID;
+
+  if (viewerID !== undefined && context.actors.isRetired(viewerID)) {
+    return [];
+  }
+
   const rows = await ktx.db
     .selectFrom('kernel_questions')
     .innerJoin('kernel_actions', 'kernel_actions.action_id', 'kernel_questions.action_id')
     .selectAll('kernel_questions')
-    .select(['kernel_actions.operation', 'kernel_actions.cause'])
+    .select([
+      'kernel_actions.operation',
+      'kernel_actions.cause',
+      'kernel_actions.actor_id',
+      'kernel_actions.work',
+    ])
     .where('kernel_questions.state', '=', 'open')
     .orderBy('kernel_questions.raised_at_ms')
     .orderBy(sql`kernel_questions.rowid`)
@@ -35,10 +52,24 @@ export async function readWaitingQuestions(
 
   for (const row of rows) {
     const cause = CAUSE.parse(JSON.parse(row.cause));
+    const work = parseWork(row.work);
+
+    if (
+      viewerID === undefined
+        ? work !== undefined
+        : context.authority.questionAccess(viewerID, {
+            actorID: row.actor_id,
+            cause,
+            operation: row.operation,
+            ...(work === undefined ? {} : { work }),
+          }) === 'hidden'
+    ) {
+      continue;
+    }
 
     if (
       withdrawnBy !== undefined &&
-      (row.action_id === actionBeingDescribed || !isWithdrawn(row, cause, withdrawnBy))
+      (row.action_id === filter.actionBeingDescribed || !isWithdrawn(row, cause, withdrawnBy))
     ) {
       continue;
     }

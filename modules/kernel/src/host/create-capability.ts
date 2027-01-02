@@ -5,12 +5,20 @@ import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import type { ActionsEnv } from '../act/types.ts';
+import { withActorLifetime } from '../actors/with-actor-lifetime.ts';
 import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import { readActorHold } from '../holds/read-actor-hold.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
-import type { ActOptions, ActionResult, Actor, Listing, UntypedCapability } from '../types.ts';
+import type {
+  ActOptions,
+  ActionResult,
+  Actor,
+  Listing,
+  UntypedCapability,
+  WorkScope,
+} from '../types.ts';
 import { buildListing, isEntryResultKept } from './build-listing.ts';
 import { buildToolName } from './build-tool-name.ts';
 import { buildUnknownCauseIssue } from './build-unknown-cause-issue.ts';
@@ -25,6 +33,7 @@ export interface CapabilityDeps {
 }
 
 export interface CapabilityGrant {
+  readonly work?: WorkScope;
   readonly actor: Actor;
   readonly reach: readonly string[];
   readonly onlyOperations?: readonly string[];
@@ -101,7 +110,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     });
 
   const readActionReach = (): readonly string[] =>
-    grant.onlyOperations === undefined
+    grant.onlyOperations === undefined && grant.work === undefined
       ? granted.filter((name) => (operations.get(name)?.broughtBy ?? null) === null)
       : listReached().map((entry) => entry.name);
 
@@ -119,17 +128,16 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
   // One that a release removed, or that a bringer has taken away since, can still be asked what an
   // earlier action under a key became.
   const hasGone = (name: string): boolean => operations.get(name) === undefined;
-  const stopped = deps.context.grants.signalFor(grant.cause);
+  const stopped = deps.context.grants.signalFor(withActorLifetime(grant.actor.id, grant.cause));
 
   const readFoundAction = (name: string, once: string) => {
     const isReached = findReached(name) !== undefined;
-    const askerID = isReached ? null : grant.actor.id;
 
     return isReached || hasGone(name)
       ? deps.actions.findAction(
           {
             key: { operation: name, once },
-            askerID,
+            asker: grant,
             acceptsMarkedOutput: grant.marksSecretOutput === true,
           },
           AbortSignal.any([deps.context.signal, stopped]),
@@ -164,6 +172,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
     const acted = deps.actions.act({
       actor: grant.actor,
+      ...(grant.work === undefined ? {} : { work: grant.work }),
       cause: grant.cause,
       onlyUses: grant.onlyUses,
       reach: readActionReach(),
@@ -267,7 +276,12 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     findAction: readFoundAction,
     stopped,
     follow: (afterSeq, signal) =>
-      followLog(deps, buildFollowScope(grant, installed), afterSeq, signal),
+      followLog(
+        deps,
+        buildFollowScope(grant, installed),
+        afterSeq,
+        AbortSignal.any([signal, stopped]),
+      ),
   };
 }
 
@@ -294,6 +308,7 @@ const FOLLOW_EVERY_MS = 250;
 // The changes a capability may see: the whole log for the user's own view, and otherwise only the
 // events of the areas its reach names, the kernel's records only when it reaches a kernel operation.
 interface FollowScope {
+  readonly scoped: boolean;
   readonly isWholeLog: boolean;
   readonly features: ReadonlySet<string>;
   readonly actorID: string;
@@ -307,6 +322,10 @@ async function* followLog(
   afterSeq: number,
   signal: AbortSignal,
 ): AsyncIterable<EventEnvelope> {
+  if (scope.scoped) {
+    return;
+  }
+
   let cursor = afterSeq;
 
   while (!signal.aborted) {
@@ -320,7 +339,7 @@ async function* followLog(
       });
 
       return {
-        stopped: await readStoppedCause(ktx, scope.cause),
+        stopped: await readStoppedCause(ktx, withActorLifetime(scope.actorID, scope.cause)),
         events: unbound === null ? await deps.context.log.read(ktx.tx, query) : [],
       };
     });
@@ -354,6 +373,7 @@ function buildFollowScope(
   installed: readonly InstalledOperation[],
 ): FollowScope {
   return {
+    scoped: grant.work !== undefined,
     isWholeLog: grant.inspection,
     features: new Set(installed.map((entry) => entry.feature)),
     actorID: grant.actor.id,

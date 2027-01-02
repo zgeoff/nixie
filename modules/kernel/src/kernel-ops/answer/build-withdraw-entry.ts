@@ -31,7 +31,7 @@ export function buildWithdrawEntry(kit: KernelOpsKit): KernelOperationEntry {
     apply: async (tx, request) => {
       const withdrawn = await kit
         .parts()
-        .questions.withdrawAsked(kit.enter(tx), request.proposalID, tx.action.actor);
+        .questions.withdrawAsked(kit.enter(tx), request.proposalID, tx.action);
 
       return match(withdrawn)
         .with('withdrawn', 'closed', (status) => ({ kind: 'done', value: { status } }) as const)

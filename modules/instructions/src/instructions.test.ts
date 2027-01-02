@@ -872,7 +872,6 @@ test('it redraws an agent’s pending append and withdraws a pending replacement
     version: 1,
     persona: null,
     instructions: 'Fill the tray before watering.',
-    usesLegacyPersona: false,
   });
 
   const owner = host.capability();
@@ -1449,7 +1448,7 @@ test('it keeps saved conversation and task history without widening either promp
   });
 });
 
-test('it previews upgrade differences and carries unchanged settings into their original scopes', async () => {
+test('it assigns the old persona to its agent and keeps it out of other prompts', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('instructions.edit', {
@@ -1488,7 +1487,6 @@ test('it previews upgrade differences and carries unchanged settings into their 
     version: 1,
     persona: null,
     instructions: null,
-    usesLegacyPersona: true,
   };
 
   const facts: ThreadPromptFacts = {
@@ -1507,6 +1505,10 @@ test('it previews upgrade differences and carries unchanged settings into their 
 
   const host = await ctx.testHost.restart([ctx.threadInstructions.feature]);
 
+  await host.host.writePorts((wired) =>
+    ctx.threadInstructions.writePersonaAssignment(wired, profile.agentID),
+  );
+
   const preview = await host.capability().act('instructions.render', {
     agentID: 'bee',
     threadID: 'bed',
@@ -1521,7 +1523,7 @@ test('it previews upgrade differences and carries unchanged settings into their 
   const forAnotherAgent = await host.read(ctx.threadInstructions.feature, (tx) =>
     ctx.threadInstructions.renderThread(tx.wired, {
       ...facts,
-      profile: { ...profile, agentID: 'ant', name: 'Ant', usesLegacyPersona: false },
+      profile: { ...profile, agentID: 'ant', name: 'Ant' },
     }),
   );
 
@@ -1545,13 +1547,13 @@ test('it previews upgrade differences and carries unchanged settings into their 
     ],
     sources: [
       { prompt: 'profile', version: 1 },
-      { prompt: 'persona', version: 1 },
+      { prompt: 'persona', version: 2 },
     ],
     duringTurn: preview.value.system,
     conversationEditInTurn: false,
     taskEditInTurn: false,
     personaForAnotherAgent: false,
-    labelPrompt: 'You are a cheerful gardener.\nWrite Iris on the tag.\nCopy no price.',
+    labelPrompt: '\nWrite Iris on the tag.\nCopy no price.',
   });
 });
 
@@ -1565,7 +1567,6 @@ test('it renders the unsaved instructions byte for byte as the next turn sees th
     version: 1,
     persona: null,
     instructions: 'Use metres.',
-    usesLegacyPersona: false,
   };
 
   const facts: ThreadPromptFacts = {
@@ -1614,7 +1615,6 @@ test('it keeps the draft and its rendered text out of the action log', async () 
     version: 1,
     persona: null,
     instructions: null,
-    usesLegacyPersona: false,
   };
 
   ctx.threads.set(JSON.stringify(['bee', null]), {
@@ -1664,7 +1664,6 @@ test('it refuses an invalid shared draft without quoting the invalid value in it
       version: 1,
       persona: null,
       instructions: null,
-      usesLegacyPersona: false,
     },
     thread: null,
     memory: 'off',
@@ -1699,7 +1698,6 @@ test('it reads one agent’s instructions and history independently of another a
     version: 1,
     persona: null,
     instructions: null,
-    usesLegacyPersona: false,
   });
 
   ctx.profiles.set('ant', {
@@ -1708,7 +1706,6 @@ test('it reads one agent’s instructions and history independently of another a
     version: 1,
     persona: null,
     instructions: 'Check the soil.',
-    usesLegacyPersona: false,
   });
 
   const owner = host.capability();
@@ -1755,7 +1752,6 @@ test('it draws an implicit prompt edit with the asking agent’s current text', 
     version: 1,
     persona: null,
     instructions: 'Fill the tray before watering.',
-    usesLegacyPersona: false,
   });
 
   const offered = await host.host
@@ -1803,7 +1799,6 @@ test('it warns before a draft layout leaves out safety and keeps the generated f
       version: 1,
       persona: null,
       instructions: null,
-      usesLegacyPersona: false,
     },
     thread: null,
     memory: 'off',
@@ -1864,7 +1859,6 @@ test('it withholds a settled model preview after a rule denies reading the selec
       version: 1,
       persona: null,
       instructions: 'Catalog the packets with green labels.',
-      usesLegacyPersona: false,
     },
     thread: { id: 'bed' },
     memory: 'off',
@@ -1918,7 +1912,6 @@ test('it previews the saved system text when another part changed after the draf
       version: 1,
       persona: null,
       instructions: null,
-      usesLegacyPersona: false,
     },
     thread: null,
     memory: 'off',

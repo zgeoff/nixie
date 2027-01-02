@@ -1,6 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type {
   Actor,
   Feature,
@@ -43,10 +44,12 @@ export async function startTestDistribution<const Features extends readonly Feat
   const searches: { readonly close: () => Promise<void> }[] = [];
 
   const createParts = () => {
+    const ports = createKernelPorts();
     const talk = buildTalkFeature();
     const operations: string[] = [];
 
     const services = buildTestServices(outside, {
+      capability: ports.capability,
       threadID: THREAD_ID,
       owner: OWNER,
       assistant: ASSISTANT,
@@ -55,6 +58,7 @@ export async function startTestDistribution<const Features extends readonly Feat
     });
 
     const built = build({
+      ports,
       threadID: THREAD_ID,
       readZone: services.readZone,
       owner: OWNER,
@@ -64,7 +68,7 @@ export async function startTestDistribution<const Features extends readonly Feat
     searches.push(services.search);
     operations.push(...built.features.flatMap((feature) => Object.keys(feature.operations)));
 
-    return { talk, services, operations, features: [...built.features, talk.feature] };
+    return { ports, talk, services, operations, features: [...built.features, talk.feature] };
   };
 
   const held = new Set<string>();
@@ -97,6 +101,9 @@ export async function startTestDistribution<const Features extends readonly Feat
   const startFirstHost = async () => {
     try {
       return await startTestHost<readonly Feature[], readonly Service[]>({
+        get ports() {
+          return current.parts.ports;
+        },
         features: current.parts.features,
         services: current.parts.services.all,
         actors: [OWNER, ASSISTANT],

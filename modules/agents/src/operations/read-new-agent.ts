@@ -14,7 +14,7 @@ export type NewAgentPlan =
 
 interface NewAgentRequest {
   readonly draft: AgentDraft;
-  readonly action: Pick<ActionOrigin, 'actor' | 'mayUse' | 'onlyUses'>;
+  readonly action: Pick<ActionOrigin, 'actor' | 'mayUse' | 'onlyUses'> | 'distribution';
 }
 
 // Read at the call and again at the write, so what changed while a card waited is refused.
@@ -25,7 +25,10 @@ export async function readNewAgent(
 ): Promise<NewAgentPlan> {
   const draft = request.draft;
 
-  const requester = await readRequester(tx, parts, request.action);
+  const requester =
+    request.action === 'distribution'
+      ? ({ kind: 'authorized' } as const)
+      : await readRequester(tx, parts, request.action);
 
   const grant = pickGrant({
     tools: draft.tools,
@@ -39,7 +42,7 @@ export async function readNewAgent(
 
   const settings = await readAgentSettings(tx, parts, {
     ...draft,
-    onlyUses: request.action.onlyUses,
+    onlyUses: request.action === 'distribution' ? [] : request.action.onlyUses,
   });
 
   if (settings.kind === 'refused') {

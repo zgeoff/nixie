@@ -392,7 +392,7 @@ test('it still says what is wrong with your edit of a suggested rule after you f
 
 test('it shows the agent of your edited rule as an ID when the agent retired while the card was folded', async () => {
   const ctx = setupTest();
-  const aster = { agentID: 'agent-aster', shortID: 'agn_4t9q', name: 'Aster', isOriginal: true };
+  const aster = { agentID: 'agent-aster', shortID: 'agn_4t9q', name: 'Aster' };
   const agents = [{ ...aster, state: 'active' }];
 
   ctx.updateValue('kernel.result', {

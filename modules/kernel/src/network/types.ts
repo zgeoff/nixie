@@ -1,5 +1,5 @@
 import type { ContactPlace } from '../places/types.ts';
-import type { ActionID, Effect } from '../types.ts';
+import type { ActionID, ActionOrigin, Effect } from '../types.ts';
 import type { networkPassMark } from './network-pass-mark.ts';
 import type { sealedSecretMark } from './sealed-secret-mark.ts';
 
@@ -90,6 +90,7 @@ export interface Reach {
 
 // The network a service opens for a feature that uses it.
 export interface WorkNetworkOptions {
+  readonly origin?: ActionOrigin;
   readonly feature: string;
 
   // What the rules know the work by, such as calls.step. The service lists it in its works.

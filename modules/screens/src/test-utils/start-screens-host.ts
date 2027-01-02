@@ -154,8 +154,9 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     });
 
     const threading = threads.create({
-      actorID: assistant.id,
-      userID: user.id,
+      capability: actions.ports.capability,
+      worker: assistant.id,
+      isUserMessage: (id) => id === user.id,
       operationsFor: () => ['screens.list'],
       isKindNamed: () => true,
       wakeLimit: { times: 100 },

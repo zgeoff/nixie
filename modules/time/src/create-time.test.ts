@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -35,12 +36,17 @@ async function setupTest(startAt: string) {
   const installed = { hasTime: true };
 
   // Each start builds fresh features and services, as a restarted process would.
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
+
   const createAll = () => {
+    kernelPorts = createKernelPorts();
+
     const chores = buildChores();
 
     const service = threads.create({
-      actorID: assistant.id,
-      userID: user.id,
+      capability: kernelPorts.capability,
+      worker: assistant.id,
+      isUserMessage: (id) => id === user.id,
       operationsFor: () => {
         script.onFiring?.();
 
@@ -72,6 +78,9 @@ async function setupTest(startAt: string) {
   const held: { operation: string | null } = { operation: null };
 
   const first = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: current.parts.features,
     services: current.parts.services,
     actors: [user, assistant],

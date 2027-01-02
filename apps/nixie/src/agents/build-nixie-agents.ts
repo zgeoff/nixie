@@ -14,14 +14,13 @@ import { pickAssistantTools } from './pick-assistant-tools.ts';
 
 interface NixieAgentsNeeds extends Pick<
   AgentsOptions,
-  'accounts' | 'onRetire' | 'readRetirementWork'
+  'actors' | 'accounts' | 'onRetire' | 'readRetirementWork'
 > {
   readonly pickSkills: ReturnType<typeof skills>['pickNamed'];
   readonly places: {
     readonly parseGrantPlaces: AgentsOptions['parsePlaces'];
     readonly collectWiderPlaces: AgentsOptions['collectWiderPlaces'];
   };
-  readonly ownerName: string;
 
   // What each caller reaches and what is installed, read when the registry asks.
   readonly reach: {
@@ -47,10 +46,10 @@ export function buildNixieAgents(
   needs: NixieAgentsNeeds,
 ): ReturnType<typeof agents> {
   return agents({
-    isOwner: (actor) => actor.id === actors.owner.id,
-    ownerName: needs.ownerName,
-    originalActor: actors.assistant,
-    installedActors: Object.values(actors),
+    actors: needs.actors,
+    canInspect: (actor) => actor.id === actors.owner.id,
+    canGrant: (actor) => actor.id === actors.owner.id || actor.id === actors.host.id,
+    reservedNames: Object.values(actors).map((actor) => actor.label),
     accounts: needs.accounts,
     pickSkills: (wired, names) =>
       needs.pickSkills(wired, { actor: actors.owner, cause: [] }, names),

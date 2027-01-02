@@ -8,8 +8,10 @@ import { KERNEL_DUE_LOOP } from '../host/constants.ts';
 import type { KernelContext, KernelParts, KernelReadTx } from '../kernel-parts.ts';
 import { answerQuestion } from '../questions/answer-question.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
-import type { QuestionID } from '../types.ts';
+import type { QuestionID, WorkScope } from '../types.ts';
+import { ANSWER_HELD } from './constants.ts';
 import { parseHeldAnswer } from './parse-held-answer.ts';
+import { parseHoldClear } from './parse-hold-clear.ts';
 import { readActorHold } from './read-actor-hold.ts';
 import { readHolds } from './read-holds.ts';
 import type { HeldAnswerRow } from './types.ts';
@@ -60,7 +62,12 @@ async function runHeldAnswer(
 
     const answering = answerQuestion(
       { context, parts },
-      { actor: given.actor, presence: given.presence, cause: given.cause },
+      {
+        actor: given.actor,
+        presence: given.presence,
+        cause: given.cause,
+        ...(ready.work === null ? {} : { work: ready.work }),
+      },
       { ...given.answer, questionID: toTagged<QuestionID>(row.question_id) },
       {
         kind: 'held',
@@ -93,7 +100,12 @@ async function runHeldAnswer(
 }
 
 type ReadyAnswer =
-  | { readonly kind: 'present'; readonly payload: JsonObject; readonly seq: number }
+  | {
+      readonly kind: 'present';
+      readonly payload: JsonObject;
+      readonly seq: number;
+      readonly work: WorkScope | null;
+    }
   | { readonly kind: 'lost' };
 
 // The answer as the user gave it, or null while something holds its work.
@@ -119,7 +131,9 @@ async function readReadyAnswer(
 
   invariant(envelope !== null, 'an event with a payload is in the log');
 
-  return { kind: 'present', payload: read.payload, seq: envelope.seq };
+  const work = parseHoldClear(ANSWER_HELD, envelope.clear).work;
+
+  return { kind: 'present', payload: read.payload, seq: envelope.seq, work };
 }
 
 // Whether nothing holds the work that the answer lets go on.

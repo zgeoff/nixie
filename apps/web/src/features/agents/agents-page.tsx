@@ -15,8 +15,7 @@ export function AgentsPage(): ReactNode {
   const listed = useQuery(buildOperationQuery(nixie, 'agents.list', {}));
   const [isAdding, setAdding] = useState(false);
   const agents = listed.data;
-  const original = agents?.agents.find((agent) => agent.isOriginal && agent.state === 'active');
-  const availableTools = original?.tools ?? [];
+  const availableTools = agents?.availableTools ?? [];
 
   return (
     <main className={pageStyles.page}>

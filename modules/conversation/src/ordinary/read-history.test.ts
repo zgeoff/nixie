@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
@@ -12,14 +13,16 @@ import { readHistory } from './read-history.ts';
 import { schemas } from './schemas.ts';
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const assistant = { id: 'assistant', label: 'Assistant' };
 
   const built = createTestConversation({
+    capability: kernelPorts.capability,
     ownerID: 'owner',
     assistantID: assistant.id,
     ordinary: {
-      userID: 'owner',
-      originalAgentID: 'first-agent',
+      isUser: (id) => id === 'owner',
+      initialAgentID: 'first-agent',
       readAgentID: () => Promise.resolve('first-agent'),
       readAgentName: (_wired, agentID) => Promise.resolve(`The ${agentID}`),
       resolveAgent: () => Promise.resolve({ agentID: 'first-agent' }),
@@ -37,6 +40,7 @@ async function setupTest() {
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: built.features,
     services: [...built.services, searching],
     actors: [{ id: 'owner', label: 'Owner' }, assistant],

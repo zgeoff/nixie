@@ -7,17 +7,19 @@ import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { readInboxWorker } from '../agents/read-inbox-worker.ts';
 import { CONTEXT_CALLER, WAKE_SETTINGS } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
+import type { ReadCallParent } from '../types.ts';
 import type { NixieReach } from './build-nixie-assistant.ts';
 
 type Ordinary = NonNullable<ReturnType<typeof createConversation>['ordinary']>;
 
 interface ThreadWiring extends Required<
-  Pick<ThreadsOptions, 'giveFiles' | 'scrubText' | 'wordRecent'>
+  Pick<ThreadsOptions, 'capability' | 'giveFiles' | 'scrubText' | 'wordRecent'>
 > {
   readonly actors: Actors;
   readonly parts: Pick<NixieParts, 'homeZone' | 'wakes'>;
   readonly reach: NixieReach;
   readonly readWakeLimit: ThreadsOptions['wakeLimit']['times'];
+  readonly readCallParent: ReadCallParent;
   readonly readOrdinary: () => Ordinary | undefined;
   readonly readRegistry: () => ReturnType<typeof buildNixieAgents>;
   readonly triggerTargets: NonNullable<ThreadsOptions['triggerTargets']>;
@@ -38,8 +40,8 @@ export function buildNixieThreads(wiring: ThreadWiring) {
     ordinary().readParticipation(...args);
 
   const threading = threads.create({
-    actorID: wiring.actors.assistant.id,
-    userID: wiring.actors.owner.id,
+    capability: wiring.capability,
+    isUserMessage: (id) => id === wiring.actors.owner.id,
     triggerTargets: wiring.triggerTargets,
     operationsFor: (kind) => [
       ...wiring.reach.forKind(kind),
@@ -70,11 +72,11 @@ export function buildNixieThreads(wiring: ThreadWiring) {
       readPlaces: (wired, query) => readRecord().readPlaces(wired, query),
       readTexts: (wired, messageIDs) => readRecord().readTexts(wired, messageIDs),
     },
-    resolveWorker: (wired, inboxID, cause) =>
+    worker: (wired, inboxID, cause) =>
       readInboxWorker(wired, inboxID, cause, {
         registry: wiring.readRegistry(),
-        originalActorID: wiring.actors.assistant.id,
         readParticipation,
+        readCallParent: wiring.readCallParent,
       }),
     scrubText: wiring.scrubText,
     giveFiles: wiring.giveFiles,

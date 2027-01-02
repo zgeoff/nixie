@@ -1,9 +1,10 @@
 import type { SubjectRef } from '../../core-tier/types.ts';
-import type { ActionID, WiredPort, WithdrawnBy } from '../../types.ts';
+import type { ActionID, WiredPort, WithdrawnBy, WorkScope } from '../../types.ts';
 import type { ActionResult } from '../types.ts';
 
 // The outbox: late outcomes, expired and withdrawn questions, in the kernel's transaction.
 export interface LateNotice {
+  readonly work?: WorkScope;
   readonly actionID: ActionID;
 
   // The operation the action ran, so a receiver can name the call.

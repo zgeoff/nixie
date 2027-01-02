@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import { defineFeature } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature } from '@heynixie/kernel';
 import type { Actor, Ruling, SubjectID, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -78,8 +78,11 @@ async function setupTest(
 
   // Runs at each named moment of a step, and in-attempt once a send has reached outside nixie.
   const at = (moment: string) => script.at?.(moment) ?? Promise.resolve();
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
 
   const buildAll = () => {
+    kernelPorts = createKernelPorts();
+
     const desk = buildDesk({
       model: (transcript, signal) => {
         script.heard.push(transcript);
@@ -131,8 +134,9 @@ async function setupTest(
     });
 
     const service = threads.create({
-      actorID: assistant.id,
-      userID: user.id,
+      capability: kernelPorts.capability,
+      worker: assistant.id,
+      isUserMessage: (id) => id === user.id,
       operationsFor: (kind) =>
         match(kind)
           .with('crew', () => ['crew.spawn'])
@@ -161,6 +165,9 @@ async function setupTest(
   ];
 
   const first = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: listFeatures(),
     services: [current.parts.service],
     actors: [user, assistant, screen],
@@ -1501,17 +1508,23 @@ test('#readRecord reads only what the user wrote, and refuses a thread another f
 });
 
 test('it refuses to start when no row names a kind of thread that a feature runs', async () => {
+  const kernelPorts = createKernelPorts();
   const desk = buildDesk({ model: buildScript({}) });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => false,
     wakeLimit: { times: 20 },
   });
 
-  const starting = startTestHost({ features: [desk.feature], services: [service] });
+  const starting = startTestHost({
+    ports: kernelPorts,
+    features: [desk.feature],
+    services: [service],
+  });
 
   await expect(starting).rejects.toThrow(
     'desk runs threads of the kind desk, which no row of the capabilities table names',
@@ -1519,6 +1532,8 @@ test('it refuses to start when no row names a kind of thread that a feature runs
 });
 
 test('it refuses to start beside a feature that takes the short ID prefix of a message', async () => {
+  const kernelPorts = createKernelPorts();
+
   const kit = defineFeature<object>()({
     name: 'mail',
     subjects: { letter: { shortIDPrefix: 'msg', forget: 'plain' } },
@@ -1528,19 +1543,25 @@ test('it refuses to start beside a feature that takes the short ID prefix of a m
   const mail = kit.feature({ operations: {} });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 20 },
   });
 
-  const starting = startTestHost({ features: [mail], services: [service] });
+  const starting = startTestHost({
+    ports: kernelPorts,
+    features: [mail],
+    services: [service],
+  });
 
   await expect(starting).rejects.toThrow('share the short ID prefix msg');
 });
 
 test('it throws when a feature delivers a type it never declared', async () => {
+  const kernelPorts = createKernelPorts();
   const types: MessageTypes = {};
 
   const kit = defineFeature<object>()({
@@ -1553,14 +1574,19 @@ test('it throws when a feature delivers a type it never declared', async () => {
   const mail = kit.feature({ operations: {} });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 20 },
   });
 
-  const host = await startTestHost({ features: [mail], services: [service] });
+  const host = await startTestHost({
+    ports: kernelPorts,
+    features: [mail],
+    services: [service],
+  });
 
   const delivering = host.write(mail, (tx) =>
     kit.uses.threads.deliver(tx.wired, 'home', 'letter', {
@@ -2164,17 +2190,23 @@ test('it refuses a step a page of its past that starts at another thread', async
 });
 
 test('it refuses to start when no row names a kind whose reach is what features bring', async () => {
+  const kernelPorts = createKernelPorts();
   const desk = buildDesk({ model: buildScript({}) });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => ['what yard brings'],
     isKindNamed: () => false,
     wakeLimit: { times: 20 },
   });
 
-  const starting = startTestHost({ features: [desk.feature], services: [service] });
+  const starting = startTestHost({
+    ports: kernelPorts,
+    features: [desk.feature],
+    services: [service],
+  });
 
   await expect(starting).rejects.toThrow(
     'desk runs threads of the kind desk, which no row of the capabilities table names',
@@ -2182,17 +2214,23 @@ test('it refuses to start when no row names a kind whose reach is what features 
 });
 
 test('it starts when a row names a kind whose only reach is what features bring', async () => {
+  const kernelPorts = createKernelPorts();
   const desk = buildDesk({ model: buildScript({}) });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => ['what yard brings'],
     isKindNamed: (kind) => kind === 'desk',
     wakeLimit: { times: 20 },
   });
 
-  const starting = startTestHost({ features: [desk.feature], services: [service] });
+  const starting = startTestHost({
+    ports: kernelPorts,
+    features: [desk.feature],
+    services: [service],
+  });
 
   await expect(starting).resolves.toBeDefined();
 });
@@ -2213,6 +2251,7 @@ test.each(['task', 'nowhere'])(
 );
 
 test('it refuses to start when a feature declares one message type twice', async () => {
+  const kernelPorts = createKernelPorts();
   const words = z.object({ words: z.string() });
   const weight = z.object({ weightGrams: z.int() });
 
@@ -2229,14 +2268,19 @@ test('it refuses to start when a feature declares one message type twice', async
   const mail = kit.feature({ operations: {} });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 20 },
   });
 
-  const starting = startTestHost({ features: [mail], services: [service] });
+  const starting = startTestHost({
+    ports: kernelPorts,
+    features: [mail],
+    services: [service],
+  });
 
   await expect(starting).rejects.toThrow('mail declares the message type letter twice');
 });
@@ -2772,10 +2816,13 @@ test('it never stops two threads that keep waking each other under a wake limit 
 });
 
 test('it accepts a fixed wake limit of 0', () => {
+  const kernelPorts = createKernelPorts();
+
   expect(() =>
     threads.create({
-      actorID: 'assistant',
-      userID: 'user',
+      capability: kernelPorts.capability,
+      worker: 'assistant',
+      isUserMessage: (id) => id === 'user',
       operationsFor: () => [],
       isKindNamed: () => true,
       wakeLimit: { times: 0 },
@@ -2806,10 +2853,13 @@ test('it asks for a wake limit that can change only for a message from a thread'
 });
 
 test.each([-1, 1.5])('it refuses a wake limit of %p', (times) => {
+  const kernelPorts = createKernelPorts();
+
   const creating = () =>
     threads.create({
-      actorID: 'assistant',
-      userID: 'user',
+      capability: kernelPorts.capability,
+      worker: 'assistant',
+      isUserMessage: (id) => id === 'user',
       operationsFor: () => [],
       isKindNamed: () => true,
       wakeLimit: { times },

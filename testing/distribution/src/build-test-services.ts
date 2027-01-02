@@ -2,7 +2,7 @@ import { agent, createModelWords } from '@heynixie/agent';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { files } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
-import type { Actor } from '@heynixie/kernel';
+import type { Actor, KernelPorts } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxesOptions } from '@heynixie/sandboxes';
 import { search } from '@heynixie/search';
@@ -25,6 +25,7 @@ export interface TestOutside {
 }
 
 export interface TestServiceOptions {
+  readonly capability: KernelPorts['capability'];
   readonly threadID: string;
   readonly owner: Actor;
   readonly assistant: Actor;
@@ -59,8 +60,9 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
   });
 
   const threading = threads.create({
-    actorID: options.assistant.id,
-    userID: options.owner.id,
+    capability: options.capability,
+    worker: options.assistant.id,
+    isUserMessage: (id) => id === options.owner.id,
     operationsFor: () => options.listOperations(),
     isKindNamed: () => true,
     wakeLimit: { times: 4 },

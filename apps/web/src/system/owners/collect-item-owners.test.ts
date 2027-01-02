@@ -2,9 +2,7 @@ import { expect, test } from 'bun:test';
 import { collectItemOwners } from './collect-item-owners.ts';
 
 test('it says nothing of whose an item is while there is one agent', () => {
-  const owners = collectItemOwners([
-    { agentID: 'first', name: 'Wren', state: 'active', isOriginal: true },
-  ]);
+  const owners = collectItemOwners([{ agentID: 'first', name: 'Wren', state: 'active' }]);
 
   expect(owners).toStrictEqual({
     isShown: false,
@@ -14,9 +12,9 @@ test('it says nothing of whose an item is while there is one agent', () => {
 
 test('it keeps a retired agent among the owners, marked', () => {
   const owners = collectItemOwners([
-    { agentID: 'first', name: 'Wren', state: 'active', isOriginal: true },
-    { agentID: 'second', name: 'Tern', state: 'retired', isOriginal: false },
-    { agentID: 'third', name: null, state: 'active', isOriginal: false },
+    { agentID: 'first', name: 'Wren', state: 'active' },
+    { agentID: 'second', name: 'Tern', state: 'retired' },
+    { agentID: 'third', name: null, state: 'active' },
   ]);
 
   expect(owners).toStrictEqual({

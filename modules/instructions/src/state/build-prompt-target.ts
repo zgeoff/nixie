@@ -4,9 +4,7 @@ import type { PromptProfile, PromptTarget } from '../types.ts';
 
 export function buildPromptTarget(prompt: string, profile: PromptProfile | null): PromptTarget {
   const isInstructions = prompt === INSTRUCTIONS_NAME;
-
-  const agentID =
-    profile === null || (!isInstructions && profile.usesLegacyPersona) ? null : profile.agentID;
+  const agentID = profile?.agentID ?? null;
 
   const fallback: PromptBody | null =
     profile === null

@@ -104,7 +104,6 @@ export interface PromptProfile {
   readonly version: number;
   readonly persona: string | null;
   readonly instructions: string | null;
-  readonly usesLegacyPersona: boolean;
 }
 
 export interface ThreadPromptFacts {

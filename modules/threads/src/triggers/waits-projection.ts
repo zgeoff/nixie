@@ -76,6 +76,13 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
         .onConflict((conflict) => conflict.column('wait_id').doUpdateSet(row))
         .execute();
     })
+    .with({ kind: WAIT_KINDS.rebound }, async (parsed) => {
+      await db
+        .updateTable('threads_waits')
+        .set({ cause: JSON.stringify(parsed.clear.cause) })
+        .where('wait_id', '=', waitID)
+        .execute();
+    })
     .with({ kind: WAIT_KINDS.heard }, async (parsed) => {
       const clear = parsed.clear;
 

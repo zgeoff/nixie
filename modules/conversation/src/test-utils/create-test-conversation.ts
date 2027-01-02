@@ -2,6 +2,7 @@ import { agent, createModelWords } from '@heynixie/agent';
 import type { AgentService, AgentSurface, WriteUpdate } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/agent/test-utils';
+import type { KernelPorts } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { GiveFiles } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
@@ -9,6 +10,7 @@ import { createConversation } from '../chat/create-conversation.ts';
 import type { CreateConversationOptions } from '../chat/types.ts';
 
 export interface TestConversationOptions {
+  readonly capability: KernelPorts['capability'];
   readonly ownerID: string;
   readonly assistantID: string;
   readonly ordinary?: CreateConversationOptions['ordinary'];
@@ -89,8 +91,9 @@ export function createTestConversation(options: TestConversationOptions) {
   });
 
   const service = threads.create({
-    actorID: options.assistantID,
-    userID: options.ownerID,
+    capability: options.capability,
+    worker: options.assistantID,
+    isUserMessage: (id) => id === options.ownerID,
     operationsFor: options.operationsFor ?? (() => []),
     isKindNamed: () => true,
     wakeLimit: options.wakeLimit ?? { times: 20 },

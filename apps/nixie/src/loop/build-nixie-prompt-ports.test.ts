@@ -24,7 +24,6 @@ async function setupTest(asks: readonly string[] = []) {
         persona: null,
         instructions: null,
         version: 1,
-        usesLegacyPersona: true,
       };
 
       const ports: ThreadPromptPorts = {

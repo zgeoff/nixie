@@ -26,6 +26,7 @@ import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildNixieFiles } from './build-nixie-files.ts';
 
@@ -182,7 +183,7 @@ async function setupTest() {
     // As the conversation's model runs code, which saves each file the program wrote.
     writeCodeFile: async (path: string, text: string) => {
       const ran = await nixie.host
-        .capability(nixie.actors.assistant, ['code.run'], {
+        .capability(getTestAgent(nixie), ['code.run'], {
           cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
         })
         .act('code.run', { language: 'bash', program: `write ${path} ${text}` });

@@ -42,6 +42,10 @@ async function setupTest() {
     features: [buildTestFerry(harbour)],
     services: [radio.service],
     network: net.network,
+    authority: {
+      questionAccess: (id) => (id === 'owner' ? 'answer' : 'hidden'),
+      coversContact: (id) => id === 'owner',
+    },
     actors: [
       { id: 'owner', label: 'Owner' },
       { id: 'assistant', label: 'Assistant' },
@@ -84,7 +88,9 @@ async function setupTest() {
     over,
     open: (
       reaches: readonly Reach[],
-      changes: Partial<Pick<WorkNetworkOptions, 'feature' | 'work' | 'runsWhileHeld'>> = {},
+      changes: Partial<
+        Pick<WorkNetworkOptions, 'feature' | 'work' | 'runsWhileHeld' | 'origin'>
+      > = {},
     ) => {
       invariant(held.context !== null, 'the service has started');
 
@@ -767,4 +773,36 @@ test('it refuses work that the service did not list', async () => {
   expect(() => ctx.open([{ origin: 'https://north.example' }], { work: 'ferry.sail' })).toThrow(
     'the radio service lists ferry.sail in its works',
   );
+});
+
+test('it keeps a contact approval within the worker, requester and audience it covered', async () => {
+  const ctx = await setupTest();
+
+  const watch = (requesterID: string, audience: string[]) =>
+    ctx.capability(['ferry.watch'], {
+      work: { caller: 'ferry', requesterID, audience },
+    });
+
+  const first = watch('owner', ['owner']);
+
+  const granted = await first.act('ferry.watch', { route: 'north' });
+
+  invariant(granted.kind === 'done');
+
+  ctx.rules.places.set('https://north.example', 'ask');
+
+  const reaches = [{ origin: 'https://north.example', coveredBy: granted.actionID }];
+
+  const own = await ctx.open(reaches, { origin: first.origin });
+
+  const broader = await ctx.open(reaches, {
+    origin: watch('owner', ['owner', 'assistant']).origin,
+  });
+
+  const other = await ctx.open(reaches, { origin: watch('assistant', ['owner']).origin });
+  const background = await ctx.open(reaches);
+
+  expect([own, broader, other, background].map((opened) => opened.refused.length)).toStrictEqual([
+    0, 1, 1, 1,
+  ]);
 });

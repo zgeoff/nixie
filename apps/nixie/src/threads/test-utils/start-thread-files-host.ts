@@ -5,7 +5,7 @@ import {
   createShed,
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
-import { defineFeature, done, field } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, done, field } from '@heynixie/kernel';
 import type { Actor, Scope, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -22,6 +22,7 @@ export interface ParcelItem {
 // and job, the shed paints pictures, and the post delivers parcels and fires a trigger as one
 // comes. A rule asks the user before the post hands over what it keeps.
 export async function startThreadFilesHost() {
+  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
@@ -33,8 +34,9 @@ export async function startThreadFilesHost() {
   });
 
   const service = threads.create({
-    actorID: assistant.id,
-    userID: user.id,
+    capability: kernelPorts.capability,
+    worker: assistant.id,
+    isUserMessage: (id) => id === user.id,
     operationsFor: () => ['shed.paint', 'post.came'],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
@@ -46,6 +48,7 @@ export async function startThreadFilesHost() {
   const post = buildPost();
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     features: [desk.feature, shed.feature, post.feature],
     services: [filing, service],
     actors: [user, assistant],

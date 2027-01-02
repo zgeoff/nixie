@@ -1,5 +1,5 @@
 import { files } from '@heynixie/files';
-import { defineFeature } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature } from '@heynixie/kernel';
 import type { Policy, Scope } from '@heynixie/kernel';
 import {
   buildSubjectsService,
@@ -29,6 +29,7 @@ const RETURN_URL = 'https://nixie.test/sign-in/return';
 // A host with the servers feature, the threads home and task that may use the servers' tools, and a
 // browser that is signed in as the session laptop. Its workers run on a clock that the test moves.
 export async function startOrchardHost(options: OrchardOptions) {
+  const kernelPorts = createKernelPorts();
   const clock = manualClock(0);
 
   // The thread of each step that ran, in order.
@@ -65,8 +66,9 @@ export async function startOrchardHost(options: OrchardOptions) {
     });
 
     const threadsService = threads.create({
-      actorID: 'assistant',
-      userID: 'owner',
+      capability: kernelPorts.capability,
+      worker: 'assistant',
+      isUserMessage: (id) => id === 'owner',
       operationsFor: () => ['what mcp brings'],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -136,6 +138,7 @@ export async function startOrchardHost(options: OrchardOptions) {
   const running = {
     parts: first,
     host: await startTestHost({
+      ports: kernelPorts,
       features: first.features,
       services: first.services,
       workers: 'running',

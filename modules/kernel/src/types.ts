@@ -321,7 +321,14 @@ export type {
 
 // ---------------------------------------------------------------------------------------------
 // Who acts, and the subjects that led to it.
+export interface WorkScope {
+  readonly caller: string;
+  readonly requesterID: string | null;
+  readonly audience: readonly string[];
+}
+
 export interface ActionOrigin {
+  readonly work?: WorkScope;
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
 

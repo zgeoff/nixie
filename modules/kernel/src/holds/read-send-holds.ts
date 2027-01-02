@@ -13,7 +13,7 @@ import type { ActorWork } from './types.ts';
 
 const SUBJECTS = z.array(z.object({ type: z.string(), id: z.string() }));
 
-type SendContext = Pick<KernelContext, 'findLifetime' | 'isActorBound' | 'isActorRetired'>;
+type SendContext = Pick<KernelContext, 'actors'>;
 
 interface CheckedSend {
   readonly row: SendRow;
@@ -52,9 +52,8 @@ export async function readSendHolds(
   return unbound === null ? holds : [...holds, unbound];
 }
 
-// A probe, and your word that a send happened or to drop it, only settle what became of it, so they
-// reach stopped work whose actor has a new lifetime since, as they reach a retired one's. Another
-// attempt still waits, because the new lifetime gives the old work nothing.
+// You can still settle an earlier attempt when the sender loses access. A new contact, including
+// a probe, needs the sender's current permission.
 async function readSenderHold(
   ktx: KernelReadTx | KernelWriteTx,
   context: SendContext,
@@ -62,9 +61,14 @@ async function readSenderHold(
   work: ActorWork,
 ): Promise<Hold | null> {
   const isReplaced =
-    !context.isActorBound(work.actorID, work.cause) && context.findLifetime(work.actorID) !== null;
+    !context.actors.isBound(work.actorID, work.cause) &&
+    context.actors.findGrant(work.actorID) !== null;
 
   const isSettling = isLookedAt(send.row) && send.isSendAgain !== true;
+
+  if (isSettling && context.actors.isRetired(work.actorID)) {
+    return null;
+  }
 
   if (isReplaced && isSettling && (await readStoppedCause(ktx, work.cause)) !== null) {
     return null;

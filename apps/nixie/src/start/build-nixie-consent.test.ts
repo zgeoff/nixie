@@ -10,18 +10,13 @@ import { buildNixieBaseRules } from '../rules/build-nixie-starter-rules.ts';
 import { buildSystemCallers } from '../rules/build-system-callers.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { TAP_LEVELS } from './constants.ts';
-import type { Actors, RuleSettings } from './types.ts';
+import { buildMockActors } from './test-utils/build-mock-actors.ts';
+import type { RuleSettings } from './types.ts';
 
 // Adds the taps that the test's own operations take to the ones nixie's take.
 async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-time'>> = {}) {
-  const actors: Actors = {
-    owner: { id: 'owner', label: 'you' },
-    assistant: { id: 'assistant', label: 'the assistant' },
-    host: { id: 'host', label: 'the host' },
-    'sign-in': { id: 'sign-in', label: 'sign-in' },
-    reader: { id: 'reader', label: 'a reader' },
-    screen: { id: 'screen', label: 'a wall screen' },
-  };
+  const actors = buildMockActors();
+  const worker = { id: 'assistant', label: 'the assistant' };
 
   // The evidence of a tap that the test's own transport took.
   const presence = { transport: 'test', evidence: 'tapped' };
@@ -95,7 +90,7 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
   const testHost = await startTestHost({
     features,
     policy: ruling.policy,
-    actors: Object.values(actors),
+    actors: [...Object.values(actors), worker],
     startMs: 1_800_000_000_000,
   });
 
@@ -113,7 +108,7 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
     { transport: 'test' },
   );
 
-  const assistant = testHost.host.capability(actors.assistant, [
+  const assistant = testHost.host.capability(worker, [
     'post.deliver',
     'rules.change',
     'places.mark',

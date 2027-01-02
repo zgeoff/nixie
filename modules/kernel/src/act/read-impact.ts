@@ -86,6 +86,7 @@ export async function readImpact(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs }),
         request.value,
         reads,
+        request.asker,
       );
 
       impact = borrowed.impact;

@@ -1,79 +1,62 @@
 import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Participant } from '@heynixie/conversation';
 import type { SubjectRef, WiredRead } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import type { ThreadWorker } from '@heynixie/threads';
+import type { ReadCallParent } from '../types.ts';
 import type { buildNixieAgents } from './build-nixie-agents.ts';
 
 interface InboxAgents {
-  readonly registry: Pick<ReturnType<typeof buildNixieAgents>, 'readByActor' | 'resolveWorker'>;
-  readonly originalActorID: string;
-  readonly readParticipation?: (
+  readonly registry: Pick<ReturnType<typeof buildNixieAgents>, 'resolveWorker'>;
+  readonly readCallParent: ReadCallParent;
+  readonly readParticipation: (
     wired: WiredRead,
     inboxID: string,
     mode?: 'current' | 'historical',
   ) => Promise<Participant | null>;
 }
 
+type InboxWorker = ThreadWorker & Awaited<ReturnType<InboxAgents['registry']['resolveWorker']>>;
+
 export async function readInboxWorker(
   wired: WiredRead,
   inboxID: string,
   cause: readonly SubjectRef[],
   agents: InboxAgents,
-): Promise<ThreadWorker> {
-  // A script runs on its own thread with the membership and authority of the inbox that started it.
-  const isScript = cause.some(
-    (subject) => subject.type === 'scripts.script' && subject.id === inboxID,
-  );
+): Promise<InboxWorker> {
+  const asking = findAskingThread(cause) ?? inboxID;
+  const call = cause.some((subject) => subject.type === 'calls.call');
+  const parent = call ? await agents.readCallParent(wired, asking) : null;
 
-  const askingInbox = isScript ? (findAskingThread(cause) ?? inboxID) : inboxID;
-
-  const participant = await agents.readParticipation?.(wired, askingInbox);
-
-  if (participant !== undefined && participant !== null) {
-    const membership = { type: 'conversation.membership', id: participant.membershipID } as const;
-
-    if (cause.some((subject) => subject.type === membership.type && subject.id !== membership.id)) {
-      return { kind: 'held', reason: 'inconsistent-binding' };
-    }
-
-    const worker = await agents.registry.resolveWorker(wired, participant.agentID);
-
-    return worker.kind === 'active' ? { ...worker, membership } : worker;
-  }
-
-  const historical = await agents.readParticipation?.(wired, askingInbox, 'historical');
-
-  if (historical !== undefined && historical !== null) {
-    return { kind: 'stopped' };
-  }
-
-  if (cause.some((subject) => subject.type === 'conversation.membership')) {
+  if (call && parent === null) {
     return { kind: 'held', reason: 'missing-identity' };
   }
 
-  const bound = cause.filter((subject) => subject.type === AGENT_SUBJECT_TYPE);
+  // A call keeps its own participants. Sending anything to its parent still requires live membership.
+  const inbox = parent?.agentInboxID ?? asking;
+  const mode = call ? 'historical' : 'current';
 
-  const agentIDs = new Set(bound.map((subject) => subject.id));
+  const participant = await agents.readParticipation(wired, inbox, mode);
 
-  if (agentIDs.size > 1) {
+  if (participant === null) {
+    const earlier = await agents.readParticipation(wired, inbox, 'historical');
+
+    return earlier === null ? { kind: 'held', reason: 'missing-identity' } : { kind: 'stopped' };
+  }
+
+  const membership = { type: 'conversation.membership', id: participant.membershipID };
+
+  const inconsistent = cause.some(
+    (subject) =>
+      (subject.type === membership.type && subject.id !== membership.id) ||
+      (subject.type === AGENT_SUBJECT_TYPE && subject.id !== participant.agentID),
+  );
+
+  if (inconsistent || (parent !== null && participant.threadID !== parent.threadID)) {
     return { kind: 'held', reason: 'inconsistent-binding' };
   }
 
-  const [agentID] = agentIDs;
+  const worker = await agents.registry.resolveWorker(wired, participant.agentID);
 
-  if (agentID !== undefined) {
-    return agents.registry.resolveWorker(wired, agentID);
-  }
-
-  if (inboxID !== CONVERSATION_THREAD_ID) {
-    return { kind: 'unmanaged' };
-  }
-
-  const original = await agents.registry.readByActor(wired, agents.originalActorID);
-
-  return original.kind === 'missing'
-    ? { kind: 'held', reason: 'missing-identity' }
-    : agents.registry.resolveWorker(wired, original.identity.agentID);
+  return worker.kind === 'active' && !call ? { ...worker, membership } : worker;
 }

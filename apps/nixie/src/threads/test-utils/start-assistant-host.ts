@@ -5,6 +5,7 @@ import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear, seedStaleProjections } from '@heynixie/events/test-utils';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import {
   buildMarket,
@@ -43,7 +44,6 @@ interface ProposalFilter {
 
 const ACTORS: Actors = {
   owner: USER,
-  assistant: ASSISTANT,
   host: { id: 'host', label: 'Host' },
   'sign-in': { id: 'sign-in', label: 'Sign-in' },
   reader: { id: 'reader', label: 'Reader' },
@@ -81,6 +81,7 @@ interface Facts {
 // The conversation on the real threads, agent, timers and files services, with the regular tools and a
 // scripted model. The worker loops run on the manual clock.
 export async function startAssistantHost(options: AssistantHostOptions = {}) {
+  const kernelPorts = createKernelPorts();
   const scripted = buildScriptedProvider();
   const storage = createOutsideStorage().storage;
   const model = { contextWindow: 200_000 };
@@ -147,8 +148,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const service = threads.create({
-      actorID: ASSISTANT.id,
-      userID: USER.id,
+      capability: kernelPorts.capability,
+      worker: ASSISTANT.id,
+      isUserMessage: (id) => id === USER.id,
       operationsFor: (kind) => columns.get(kind) ?? WORK,
       isKindNamed: () => true,
       wakeLimit: { times: (wired) => chat.readWakeLimit(wired) },
@@ -244,6 +246,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   const policy = options.isRuled === true ? ownPolicy : stubPolicy;
 
   let testHost = await startTestHost({
+    ports: kernelPorts,
     features: parts.features,
     services: parts.services,
     actors: [USER, ASSISTANT],

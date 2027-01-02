@@ -11,9 +11,17 @@ import type {
   QuestionID,
   QuestionReason,
   QuestionState,
+  QuestionsFilter,
   ReadTx,
+  Viewer,
 } from '../types.ts';
 import type { AnswerStep } from './decisions/pick-answer-step.ts';
+
+export interface QuestionRead extends QuestionsFilter {
+  readonly uses?: SubjectRef;
+  readonly includeSeen?: true;
+  readonly viewer?: Viewer;
+}
 
 export interface QuestionsTables {
   readonly kernel_questions: {
@@ -114,6 +122,7 @@ export interface ClaimRequest {
 }
 
 export type Claim =
+  | { readonly kind: 'unknown' }
   | ClaimedQuestion
   | { readonly kind: 'held'; readonly by: readonly Hold[] }
   | { readonly kind: 'stale'; readonly current: Description }

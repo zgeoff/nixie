@@ -63,19 +63,10 @@ interface WorkingLineProps {
 
 function WorkingLine(props: WorkingLineProps): ReactNode {
   const home = props.id === CONVERSATION_THREAD_ID;
-
-  const older = useThreadSummary(
-    props.id,
-    !home && !props.isLoading && props.subject === undefined,
-  );
-
+  const older = useThreadSummary(props.id, !props.isLoading && props.subject === undefined);
   const thread = props.subject ?? older.data;
   const member = thread?.participants.find((item) => item.inboxID === props.id);
-
-  const agent = props.agents.find((item) =>
-    home ? item.isOriginal : item.agentID === member?.agentID,
-  );
-
+  const agent = props.agents.find((item) => item.agentID === member?.agentID);
   const path = thread === undefined ? '/threads' : buildThreadPath(thread.threadID);
 
   return (

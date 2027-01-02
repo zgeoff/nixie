@@ -4,7 +4,7 @@ import type { ItemOwners, OwnedItem } from './types.ts';
 export function formatOwnerParts(item: OwnedItem, owners: ItemOwners): readonly string[] {
   const mark = item.isSystem ? ['System'] : [];
 
-  if (!owners.isShown) {
+  if (!owners.isShown || item.agentID === null) {
     return mark;
   }
 
