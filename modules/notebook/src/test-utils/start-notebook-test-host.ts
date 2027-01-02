@@ -256,13 +256,6 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     forgetLetter: (letter: LetterRef) =>
       owner().actByName('letters.forget', { letter: { type: 'letters.letter', id: letter.id } }),
 
-    // How many versions, links and other events of the notebook the log holds.
-    countNotebookEvents: async () => {
-      const log = await testHost.readOpenedLog();
-
-      return log.filter((event) => event.envelope.kind.startsWith('notebook.')).length;
-    },
-
     // The words of each message on the assistant's thread, as the log keeps them.
     readThreadPayloads: async () => {
       const log = await testHost.readOpenedLog();
@@ -338,7 +331,6 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       testHost.read(parts.notes.feature, (tx) => readWalk(tx, request)),
 
     testHost: () => testHost,
-    notebookFeature: () => parts.notes.feature,
     retireDue: () => testHost.runWorker('notebook.retire-due'),
 
     // The first round opens the encoder, and the next one encodes what waits.

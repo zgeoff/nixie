@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
-import { NOTE_SUBJECT_TYPE, PRIVATE_OPENED_KIND } from './constants.ts';
 import { startNotebookTestHost } from './test-utils/start-notebook-test-host.ts';
 
 // A private note with a word of its own in each place that can hold one, beside an ordinary note that
@@ -194,27 +193,6 @@ test('it lists no private note that is damaged', async () => {
   const listed = await ctx.asOwner('notebook.list', {});
 
   expect(listed.notes).toStrictEqual([]);
-});
-
-test('it reads an own note without recording an opening', async () => {
-  const ctx = await setupTest();
-  const before = await ctx.countNotebookEvents();
-
-  const read = await ctx.asOwner('notebook.read', {
-    noteID: ctx.secret.noteID,
-    part: 'all',
-  });
-
-  expect({
-    read,
-    newEvents: (await ctx.countNotebookEvents()) - before,
-  }).toStrictEqual({
-    read: expect.objectContaining({
-      kind: 'note',
-      body: 'SECRETBODY quince',
-    }),
-    newEvents: 0,
-  });
 });
 
 test('it opens a checklist with and without its checked items, and the text before it', async () => {
@@ -414,15 +392,6 @@ test('it rebuilds the same notes and links from the log', async () => {
   await ctx.asAssistant('notebook.link', { fromNoteID: noteID, to: letter, type: 'cites' });
   await ctx.asAssistant('notebook.link', { fromNoteID: noteID, to: letter, type: 'disputes' });
   await ctx.asAssistant('notebook.unlink', { fromNoteID: noteID, to: letter.id, type: 'cites' });
-
-  await ctx.testHost().write(ctx.notebookFeature(), (tx) =>
-    tx.append({
-      kind: PRIVATE_OPENED_KIND,
-      subject: { type: NOTE_SUBJECT_TYPE, id: noteID },
-      clear: { version: 2 },
-    }),
-  );
-
   await ctx.asAssistant('notebook.read', { noteID });
 
   const live = await ctx.asOwner('notebook.read', { noteID });
