@@ -21,8 +21,8 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 - preview: open "Show what nixie is doing" in Yap. Check for a sleeping monitor before the first
   desktop action. During an action, look for the desktop without pressing "Watch live". The preview
   takes no input and leaves the assistant undisturbed. Only "Watch live" and "Full view" start a
-  watch. When the installation has no computer, check for "No computer configured." Reopen the
-  window and check that Gossip lists no new refusal for either preview.
+  watch. When the installation has no computer, check for "No computer. Set up a sandbox host to add
+  one." Reopen the window and check that Gossip lists no new refusal for either preview.
 - live-view: the "Computer" page shows the desktop live. The user's keys and pointer do nothing
   there until they take over. The thread that asked, or else the thread that used the computer last,
   hears of the view opening and closing, each in a new turn.

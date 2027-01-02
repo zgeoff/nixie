@@ -115,7 +115,11 @@ export function startLiveDesktop(
     if (end.kind === 'refused') {
       state.isAwaitingMove = false;
 
-      leaveScreen({ status: 'refused', refusal: describeRefusedWatch(end.result) });
+      // a watch that broke may work on the next try, and a refusal stands until you change something
+      leaveScreen({
+        status: end.result.kind === 'failed' ? 'failed' : 'refused',
+        refusal: describeRefusedWatch(end.result),
+      });
 
       return;
     }
@@ -222,7 +226,17 @@ type RefusedWatch = Exclude<ResultOf<'computer.watch'>, { kind: 'done' }>;
 function describeRefusedWatch(result: RefusedWatch): string {
   const ending = pickActionEnding<'computer.watch'>(result);
 
-  return ending.kind === 'unfinished'
-    ? describeUnfinished(ending.result)
-    : 'The computer can’t be watched right now.';
+  if (ending.kind !== 'unfinished') {
+    return 'The computer can’t be watched right now.';
+  }
+
+  const reason = describeUnfinished(ending.result);
+
+  return match(ending.result)
+    .with({ kind: 'denied' }, () => `${reason} To watch, change it in Rules.`)
+    .with(
+      { kind: 'refused', refusal: { kind: 'no-computer' } },
+      () => `${reason} Set up a sandbox host to add one.`,
+    )
+    .otherwise(() => reason);
 }

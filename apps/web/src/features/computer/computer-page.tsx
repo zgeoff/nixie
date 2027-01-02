@@ -1,4 +1,4 @@
-import { Pressable } from '@heynixie/design-system';
+import { ErrorNote, Notice, Page, PageHeader, Pressable } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import { ignoreRejection } from '@zgeoff/std';
@@ -6,11 +6,11 @@ import type { ClipboardEvent, ReactNode, RefObject } from 'react';
 import { use, useEffect, useId, useRef, useState } from 'react';
 import { isMatching } from 'ts-pattern';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildPasteKeys } from './build-paste-keys.ts';
 import { focusHandBack } from './focus-hand-back.ts';
@@ -23,18 +23,6 @@ export interface ComputerPageProps {
   readonly startViewer: StartViewer;
 }
 
-const page = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '3',
-  marginInline: 'auto',
-  maxWidth: '6xl',
-  padding: { base: '3', md: '5' },
-  minWidth: '0',
-  width: 'full',
-  overflowWrap: 'anywhere',
-});
-
 const screen = css({
   aspectRatio: '16 / 10',
   backgroundColor: 'bg.card',
@@ -44,7 +32,6 @@ const screen = css({
   borderColor: 'border.card',
   borderRadius: 'panel',
   borderWidth: 'thin',
-  boxShadow: '5px 5px {colors.bg.slip}',
   overflow: 'hidden',
   width: '100%',
 
@@ -151,8 +138,8 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   const canTakeOver =
     desktop.status === 'watching' && desktop.holder === 'nobody' && !takeOver.isPending;
 
-  const isOver =
-    desktop.status === 'ended' || desktop.status === 'failed' || desktop.status === 'refused';
+  const canWatchAgain = desktop.status === 'ended' || desktop.status === 'failed';
+  const isOver = canWatchAgain || desktop.status === 'refused';
 
   const pressTakeOver = (): void => {
     if (connectionID !== null) {
@@ -201,110 +188,105 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   };
 
   return (
-    <main className={page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Computer</h1>
-        {isOver ? null : (
-          <div className={pageStyles.actions}>
-            {isHolding ? (
-              <Pressable
-                kind="plain"
-                size="medium"
-                label="Hand back"
-                ref={handBackButton}
-                aria-keyshortcuts="Control+Alt+."
-                disabled={handBack.isPending}
-                onClick={() => {
-                  if (connectionID !== null) {
-                    handBack.mutate(connectionID);
-                  }
-                }}
-              />
-            ) : (
+    <Page width="split">
+      <PageHeader
+        actions={
+          isOver ? null : (
+            <>
+              {isHolding ? (
+                <Pressable
+                  kind="plain"
+                  size="medium"
+                  label="Hand back"
+                  ref={handBackButton}
+                  aria-keyshortcuts="Control+Alt+."
+                  disabled={handBack.isPending}
+                  onClick={() => {
+                    if (connectionID !== null) {
+                      handBack.mutate(connectionID);
+                    }
+                  }}
+                />
+              ) : (
+                <Pressable
+                  kind="sky"
+                  size="medium"
+                  label="Take over"
+                  disabled={!canTakeOver}
+                  onClick={pressTakeOver}
+                />
+              )}
+            </>
+          )
+        }
+        facts={isOver ? null : <p role="status">{describeDesktop(desktop)}</p>}
+        title="Computer"
+      />
+      {isOver ? (
+        <Notice
+          action={
+            canWatchAgain ? (
               <Pressable
                 kind="sky"
                 size="medium"
-                label="Take over"
-                disabled={!canTakeOver}
-                onClick={pressTakeOver}
-              />
-            )}
-          </div>
-        )}
-      </div>
-      <div
-        className={
-          isOver
-            ? css({
-                backgroundColor: 'bg.slip',
-                padding: { base: '4', md: '6' },
-                display: 'flex',
-                gap: '4',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                borderRadius: 'panel',
-                justifyContent: 'space-between',
-                '& > p': { flex: '1 1 18rem', minWidth: '0' },
-              })
-            : pageStyles.rowHeader
-        }
-      >
-        <p role="status" className={isOver ? css({ textStyle: 'panelTitle' }) : pageStyles.muted}>
-          {describeDesktop(desktop)}
-        </p>
-        {isOver ? (
-          <Pressable
-            kind="sky"
-            size="medium"
-            label="Watch again"
-            onClick={() => {
-              takeOver.reset();
-              handBack.reset();
+                label="Watch again"
+                onClick={() => {
+                  takeOver.reset();
+                  handBack.reset();
 
-              setAttempt((earlier) => earlier + 1);
-            }}
-          />
-        ) : null}
-      </div>
+                  setAttempt((earlier) => earlier + 1);
+                }}
+              />
+            ) : null
+          }
+          tone={canWatchAgain ? 'yellow' : 'plain'}
+        >
+          <p role="status">{describeDesktop(desktop)}</p>
+        </Notice>
+      ) : null}
       {takeOver.isPending && !isHolding && !isOver ? (
         <p role="status">The computer is yours once the assistant’s action ends.</p>
       ) : null}
       <PressWait press={takeOverPress} />
       <PressWait press={handBackPress} />
       {takeOver.isError && !isHolding && takeOver.variables === connectionID ? (
-        <p role="alert">{describeTakeOverError(takeOver.error)}</p>
+        <ErrorNote>{describeTakeOverError(takeOver.error)}</ErrorNote>
       ) : null}
-      {handBack.isError && handBack.variables === connectionID ? (
-        <p role="alert">
-          {describePressError('You did not hand the computer back.', handBack.error)}
-        </p>
-      ) : null}
+      <PressError error={handBack.variables === connectionID ? handBack.error : null}>
+        You did not hand the computer back.
+      </PressError>
       {desktop.hasLostHold && !isHandingBack ? (
         <p role="status">Your hold on the computer ended.</p>
       ) : null}
-      {pasteNotice === null ? null : <p role="alert">{pasteNotice}</p>}
+      {pasteNotice === null ? null : <ErrorNote>{pasteNotice}</ErrorNote>}
       {uncopied === null ? null : (
-        <p role="alert">
-          The computer copied text that is not on your clipboard.{' '}
-          <Pressable
-            kind="plain"
-            size="medium"
-            label="Copy it"
-            onClick={() => {
-              ignoreRejection(
-                copyText(uncopied, newestCopy, setUncopied),
-                'the text keeps its button',
-              );
-            }}
-          />
-        </p>
+        <Notice
+          action={
+            <Pressable
+              kind="plain"
+              size="small"
+              label="Copy it"
+              onClick={() => {
+                ignoreRejection(
+                  copyText(uncopied, newestCopy, setUncopied),
+                  'the text keeps its button',
+                );
+              }}
+            />
+          }
+          tone="yellow"
+        >
+          <p role="alert">The computer copied text that is not on your clipboard.</p>
+        </Notice>
       )}
       {isHolding ? (
-        <p id={keyboardHint} className={pageStyles.muted}>
-          Click or tab into the desktop to type or paste. While it has focus, your keys go there,
-          including Tab and Escape. Press Ctrl+Alt+Period to focus Hand back, then Enter to return
-          control.
-        </p>
+        <Notice tone="plain">
+          <p id={keyboardHint}>
+            Click or tab into the desktop to type or paste. While it has focus, your keys go there,
+            including Tab and Escape. Press Ctrl+Alt+Period to focus Hand back, then Enter to return
+            control.
+          </p>
+        </Notice>
       ) : null}
       <div
         aria-label="The computer's desktop"
@@ -320,7 +302,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
         role="application"
         tabIndex={isHolding ? 0 : -1}
       />
-    </main>
+    </Page>
   );
 }
 
@@ -371,15 +353,16 @@ function useClearedOnLeave(clear: () => void): void {
   }, []);
 }
 
-const SENTENCES: Readonly<Record<Exclude<LiveDesktop['status'], 'refused'>, string>> = {
+const SENTENCES: Readonly<Record<LiveDesktop['status'], string>> = {
   idle: 'The computer is asleep.',
-  unavailable: 'No computer configured.',
+  unavailable: 'No computer. Set up a sandbox host to add one.',
   connecting: 'Connecting to the computer.',
   waking: 'The computer is waking.',
   watching: "Your input won't reach the computer until you take over.",
   moving: 'Your computer is moving to a new version.',
   ended: 'The connection to the computer ended.',
   failed: 'The computer can’t be watched right now.',
+  refused: 'nixie refused the watch.',
 };
 
 function describeDesktop(desktop: LiveDesktop): string {
@@ -391,7 +374,7 @@ function describeDesktop(desktop: LiveDesktop): string {
     return 'Another open page holds the computer. You can watch it here.';
   }
 
-  return desktop.status === 'refused' ? (desktop.refusal ?? '') : SENTENCES[desktop.status];
+  return desktop.refusal ?? SENTENCES[desktop.status];
 }
 
 const TOO_LATE = { kind: 'sent', outcome: { kind: 'failed', tooLate: true } } as const;
