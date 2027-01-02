@@ -1,5 +1,4 @@
 import { match } from 'ts-pattern';
-import type { ModelChoice } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { renderHeadsUp } from '../render/render-heads-up.ts';
 import { pickHeartbeatAtMs } from '../state/pick-heartbeat-at-ms.ts';
@@ -98,10 +97,6 @@ export async function runThreadWork(
   // Whether this step has gone on with a turn, beyond clearing up one that only ended.
   let hasRunTurn = false;
 
-  // The provider that the turn began with, once the rules refuse its place. The turn then takes the
-  // model chosen now, and keeps that one.
-  let refusedProvider: string | null = null;
-
   while (!ctx.signal.aborted) {
     const knownRecords = threadStep.knownRecords.get(thread.threadID);
 
@@ -131,18 +126,8 @@ export async function runThreadWork(
     );
 
     const newest = last?.kind === 'request-started' ? last.choice : null;
-
-    // A managed request may retry with a replacement key only on the account it started with.
     const isRefused = turn !== null && hasRefusedKey(turn.records);
-
-    const begun: ModelChoice | null =
-      runtime.pinsTurns !== true &&
-      newest?.grantID === undefined &&
-      (isRefused || newest?.provider === refusedProvider)
-        ? null
-        : newest;
-
-    const found = turn === null ? null : await runtime.readModel(begun);
+    const found = turn === null ? null : await runtime.readModel(newest);
     const model = found?.kind === 'ready' ? found : null;
     const waitsFor = found === null || found.kind === 'ready' ? null : found;
     const stepRuntime = buildStepRuntime(runtime, model);
@@ -292,11 +277,6 @@ export async function runThreadWork(
     }
 
     if (typeof moved === 'object') {
-      if (begun !== null && runtime.pinsTurns !== true && begun.grantID === undefined) {
-        refusedProvider = begun.provider;
-        continue;
-      }
-
       sendModelWait(run, moved.blockedBy);
 
       return endForRecheck(ctx, recheckMs, isTurnFull);

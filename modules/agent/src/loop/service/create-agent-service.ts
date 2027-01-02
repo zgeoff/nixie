@@ -323,16 +323,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         const readModel = async (inTurn: ModelChoice | null): Promise<LoopModel | ModelWait> => {
           waiting.add(threadID, running.lookAgain);
 
-          const kept = await readChosen(inTurn);
-
-          // A revoked permission cannot redirect a pending turn to another account.
-          const chosen =
-            kept.kind === 'ready' ||
-            inTurn === null ||
-            inTurn.grantID !== undefined ||
-            options.model.pinsTurns === true
-              ? kept
-              : await readChosen(null);
+          const chosen = await readChosen(inTurn);
 
           if (chosen.kind !== 'ready') {
             return chosen;
@@ -353,7 +344,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         };
 
         const runtime: LoopRuntime = {
-          pinsTurns: options.model.pinsTurns === true,
           actorID: step.capability.actor.id,
           readModel,
           guests,
