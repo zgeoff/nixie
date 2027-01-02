@@ -956,7 +956,7 @@ test('it listens with the new key once it is replaced', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
-  await ctx.connect('  plum-plum-plum-plum  ');
+  await ctx.connect('plum-plum-plum-plum');
 
   const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
 

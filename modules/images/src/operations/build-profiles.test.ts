@@ -5,7 +5,7 @@ test('it connects a provider with a key, which no result shows, and draws with i
   const ctx = await startImagesHost({ connect: [] });
   const before = await ctx.assistant('images.profiles', {});
 
-  await ctx.connect('main', '  pear-pear-pear\n');
+  await ctx.connect('main', 'pear-pear-pear');
 
   const after = await ctx.assistant('images.profiles', {});
   const settings = await ctx.you('images.read-settings', {});

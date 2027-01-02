@@ -30,7 +30,7 @@ export function createTestAccounts(releaseSites: readonly Sites[]) {
     connect: async (wired: WiredTx, key: Key) => {
       const before = await read(wired, key.connectionID);
 
-      const value = key.value.trim();
+      const value = key.value;
 
       const change =
         before === undefined

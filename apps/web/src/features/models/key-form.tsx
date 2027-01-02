@@ -53,9 +53,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
         setSetup({ ...draft, label: saved.label, ...result.value });
       }
 
-      if (lastDay === (saved.lastDay ?? '')) {
-        close();
-      }
+      close();
     },
     refresh,
   });
@@ -101,6 +99,10 @@ export function KeyForm(props: KeyFormProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
+        if (connect.isPending) {
+          return;
+        }
+
         const credential = pasted
           ? { key: connect.secret.trim(), ...(lastDay === '' ? {} : { lastDay }) }
           : {};
@@ -143,6 +145,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
           <label className={pageStyles.actions}>
             <TickBox
               label="This is the same account"
+              disabled={connect.isPending}
               isTicked={isConfirmed}
               onTick={(checked) => {
                 const approved = checked ? basis : null;
@@ -160,6 +163,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
           <div className={fieldStyles.pair}>
             <TextField
               label="Key"
+              disabled={connect.isPending}
               placeholder="Paste your key or token"
               autoComplete="off"
               onChange={(event) => {
@@ -170,6 +174,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
             />
             <TextField
               label="Last day it works, if it has one"
+              disabled={connect.isPending}
               type="date"
               onChange={(event) => {
                 setLastDay(event.target.value);

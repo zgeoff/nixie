@@ -34,7 +34,7 @@ test('it closes and forgets what you typed once nixie has the key', async () => 
   expect(ctx.page.getByLabelText(/^Last day it works/u)).toHaveValue('');
 });
 
-test('it stays open with a key you typed during a save', async () => {
+test('it keeps the submitted account and its uses together until the save finishes', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('models.connect', { connectionID: 'grove', pending: false });
@@ -42,43 +42,31 @@ test('it stays open with a key you typed during a save', async () => {
   const gate = ctx.stub.hold('models.connect');
 
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
-  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
 
+  const label = ctx.page.getByLabelText('Account name');
   const field = ctx.page.getByLabelText('Key');
+  const lastDay = ctx.page.getByLabelText(/^Last day it works/u);
+  const allow = ctx.page.getByRole('checkbox', { name: 'Allow conversation' });
 
+  await ctx.user.type(label, 'Grove');
   await ctx.user.type(field, 'a-key-to-paste');
+  await ctx.user.type(lastDay, '2030-03-11');
+  await ctx.user.click(allow);
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
   await ctx.page.findByRole('button', { name: 'Connecting…' });
-  await ctx.user.clear(field);
-  await ctx.user.type(field, 'a-newer-key');
+
+  expect(field).toBeDisabled();
+  expect(lastDay).toBeDisabled();
+  expect(allow).toBeDisabled();
+  expect(label).toBeDisabled();
+  expect(ctx.page.getByRole('button', { name: 'Cancel' })).toBeDisabled();
 
   gate.resolve();
 
-  await ctx.page.findByRole('button', { name: /^(?:Save the key|Connect)$/u });
+  await ctx.page.findByRole('button', { name: 'Connect' });
 
-  expect(ctx.page.queryByLabelText('Key')).toHaveValue('a-newer-key');
-});
-
-test('it stays open with a last day you typed during a save, and drops the saved key', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('models.connect', { connectionID: 'grove', pending: false });
-
-  const gate = ctx.stub.hold('models.connect');
-
-  await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
-  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
-  await ctx.user.type(ctx.page.getByLabelText('Key'), 'a-key-to-paste');
-  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
-  await ctx.page.findByRole('button', { name: 'Connecting…' });
-  await ctx.user.type(ctx.page.getByLabelText(/^Last day it works/u), '2027-03-14');
-
-  gate.resolve();
-
-  await ctx.page.findByRole('button', { name: /^(?:Save the key|Connect)$/u });
-
-  expect(ctx.page.queryByLabelText(/^Last day it works/u)).toHaveValue('2027-03-14');
-  expect(ctx.page.getByLabelText('Key')).toHaveValue('');
+  expect(ctx.page.queryByLabelText('Key')).not.toBeInTheDocument();
+  expect(ctx.stub.calls.filter((call) => call.operation === 'models.connect')).toHaveLength(1);
 });
 
 test('it takes a new ID for a key that you paste again after Cancel', async () => {
