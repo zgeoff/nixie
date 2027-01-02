@@ -100,7 +100,7 @@ export function buildChoose<Profile>(
 ): Operation<ModelsScope, ChooseInput, null, ChooseRefusal> {
   return {
     description:
-      'Chooses the default conversation model, the model for small requests, and the models agents can choose. Use it to change model settings for this nixie. Fields you leave out stay as they are.',
+      'Chooses the account and model for conversations, small requests or named agent models. Use it to change a choice without changing permission. Get the connectionID, provider and model from models_read. Fields you leave out stay as they are.',
     input: chooseInput,
     output: z.null(),
     refusal: chooseRefusal,

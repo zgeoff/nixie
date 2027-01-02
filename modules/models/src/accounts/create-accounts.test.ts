@@ -28,6 +28,18 @@ async function setupTest() {
   };
 }
 
+test('it refuses an unknown permission even when asked to stop it', async () => {
+  const ctx = await setupTest();
+  const connected = await ctx.connect('Oak', 'cedar-rain-rose');
+
+  const refused = await ctx.owner.attempt('models.revoke', {
+    connectionID: connected.connectionID,
+    purpose: 'invented',
+  });
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'unsupported' } });
+});
+
 test('it keeps the selected account disabled until that account has permission', async () => {
   const ctx = await setupTest();
   const first = await ctx.connect('Garden', 'chervil-tulip-pear');

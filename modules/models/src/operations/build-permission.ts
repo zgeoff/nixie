@@ -23,8 +23,8 @@ export function buildPermission(
   return {
     effects: effects.declared,
     description: allow
-      ? 'Allows one use of a connected account. Use the operation shown for the purpose in models_read. Choosing a model does not grant access.'
-      : 'Stops one use of an account, including requests in progress. Other permitted uses keep working.',
+      ? 'Allows one use of a connected account. Use it only when models_read lists models.allow for the purpose. Choose the model separately.'
+      : 'Stops one use of an account, including requests in progress. Use it to restrict one permission and keep the others working. To remove the account permanently, use models_disconnect.',
     input,
     output: z.null(),
     refusal,
@@ -64,6 +64,16 @@ export function buildPermission(
     },
     apply: async (tx, given) => {
       if (!allow) {
+        const current = await accounts.describe(tx, given);
+
+        if (current.providerID === null) {
+          return refuse({ kind: 'missing' } as const);
+        }
+
+        if (!current.isAvailable) {
+          return refuse({ kind: 'unsupported' } as const);
+        }
+
         await accounts.revoke(tx, given, tx.action.actor);
 
         return done(null);

@@ -25,7 +25,7 @@ export function buildReadSignIn(): Operation<
 > {
   return {
     description:
-      'Shows the page and short-lived pairing code for a model provider sign-in. Give both to {{ owner.name }} so they can finish the sign-in.',
+      'Returns the page and pairing code for one model account, or null while no code is available. Use it when models_read shows a sign-in in progress. Give both to {{ owner.name }} to finish signing in.',
     input: readSignInInput,
     output: readSignInOutput,
     impact: () => READS_MODELS,

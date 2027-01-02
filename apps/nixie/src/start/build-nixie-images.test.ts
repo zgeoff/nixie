@@ -296,7 +296,7 @@ async function setupTest() {
     readCards: async () => {
       const listed = await act('kernel.questions', { state: 'open' });
 
-      const value = z.object({ fields: z.array(z.unknown()) });
+      const value = z.object({ sentence: z.string(), fields: z.array(z.unknown()) });
       const description = z.object({ version: z.string(), value });
 
       return z.array(z.object({ id: z.string(), description })).parse(listed);
@@ -333,6 +333,46 @@ async function setupTest() {
     },
   };
 }
+
+test('it lets the assistant request permission on the chosen account and revoke only recordings', async () => {
+  const ctx = await setupTest();
+  const connectionID = await ctx.connect('gemini', 'garden-morning');
+
+  await ctx.runTool('recordings_change', { connectionID });
+
+  const before = await ctx.act('recordings.read', {});
+  const asked = await ctx.runTool('models_allow', { connectionID, purpose: 'recordings' });
+  const [card] = await ctx.readCards();
+
+  expect(before).toMatchObject({ connectionID, isConnected: false });
+  expect(asked).toContain('approval');
+
+  expect(card?.description.value).toMatchObject({
+    sentence: expect.stringContaining('Pond (Google Gemini)'),
+    fields: expect.arrayContaining([
+      { label: 'Destination', value: 'https://generativelanguage.googleapis.com' },
+      { label: 'Use', value: expect.stringContaining('entire audio file') },
+    ]),
+  });
+
+  invariant(card !== undefined);
+
+  await ctx.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  const during = await ctx.act('recordings.read', {});
+
+  expect(during).toMatchObject({ connectionID, isConnected: true });
+
+  await ctx.runTool('models_revoke', { connectionID, purpose: 'recordings' });
+
+  const accounts = await ctx.act('models.read', {});
+
+  expect(accounts).toMatchObject({ connections: [{ connectionID, permissions: ['pictures'] }] });
+});
 
 test('it draws a picture and changes it without asking, once a provider is connected', async () => {
   const ctx = await setupTest();

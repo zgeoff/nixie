@@ -5965,7 +5965,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Allows one use of a connected account. Use the operation shown for the purpose in models_read. Choosing a model does not grant access.
+    // Allows one use of a connected account. Use it only when models_read lists models.allow for the purpose. Choose the model separately.
     // effects: models.allow, models.allow.conversation.claude-plan, models.allow.activity.claude-plan, models.allow.call-summary.claude-plan, models.allow.conversation.chatgpt-plan, models.allow.activity.chatgpt-plan, models.allow.call-summary.chatgpt-plan, models.allow.conversation.anthropic-key, models.allow.activity.anthropic-key, models.allow.call-summary.anthropic-key, models.allow.conversation.openai-key, models.allow.activity.openai-key, models.allow.call-summary.openai-key, models.allow.pictures.openai-key, models.allow.conversation.openrouter, models.allow.activity.openrouter, models.allow.call-summary.openrouter, models.allow.pictures.gemini, models.allow.recordings.gemini, models.allow.pictures.venice
     readonly 'models.allow': {
       readonly input: {
@@ -5978,7 +5978,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Chooses the default conversation model, the model for small requests, and the models agents can choose. Use it to change model settings for this nixie. Fields you leave out stay as they are.
+    // Chooses the account and model for conversations, small requests or named agent models. Use it to change a choice without changing permission. Get the connectionID, provider and model from models_read. Fields you leave out stay as they are.
     // effects: models.choose
     readonly 'models.choose': {
       readonly input: {
@@ -6041,7 +6041,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Connects a new model account with a pasted key or a sign-in code. Use models_allow for each permitted use afterwards. A key pasted in chat stays in the transcript.
+    // Connects a new model account and returns its connectionID and whether sign-in is pending. Use it to add an account, even at a provider already connected. To rotate a key on the same account, use models_replace. A key pasted in chat stays in the transcript. Allow each use separately with the operation listed in models_read.
     // effects: models.connect, models.connect.claude-plan, models.connect.chatgpt-plan, models.connect.anthropic-key, models.connect.openai-key, models.connect.openrouter, models.connect.gemini, models.connect.venice, models.connect.xai
     readonly 'models.connect': {
       readonly input: {
@@ -6195,7 +6195,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Reads the model providers, how each stands, the models it offers, and what everything runs on.
+    // Lists providers, account IDs and status, permitted uses, model choices and prices. Use it to find a connectionID and check what each use sends before you change access. Each purpose lists its allowOperation. Choosing a model alone grants no permission.
     // effects: models.read
     readonly 'models.read': {
       readonly input: Readonly<Record<string, never>>;
@@ -6360,7 +6360,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Shows the page and short-lived pairing code for a model provider sign-in. Give both to {{ owner.name }} so they can finish the sign-in.
+    // Returns the page and pairing code for one model account, or null while no code is available. Use it when models_read shows a sign-in in progress. Give both to {{ owner.name }} to finish signing in.
     // effects: models.read-sign-in
     readonly 'models.read-sign-in': {
       readonly input: {
@@ -6374,7 +6374,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Replaces a key or restarts sign-in for the same model account. All its uses and waiting requests will use the replacement.
+    // Replaces a key or restarts sign-in for the same model account. Use it to rotate credentials for all permitted uses and waiting requests on that account. For a different account use models_connect. The old credential stays until the replacement succeeds.
     // effects: models.replace, models.replace.conversation.claude-plan, models.replace.activity.claude-plan, models.replace.call-summary.claude-plan, models.replace.conversation.chatgpt-plan, models.replace.activity.chatgpt-plan, models.replace.call-summary.chatgpt-plan, models.replace.conversation.anthropic-key, models.replace.activity.anthropic-key, models.replace.call-summary.anthropic-key, models.replace.conversation.openai-key, models.replace.activity.openai-key, models.replace.call-summary.openai-key, models.replace.pictures.openai-key, models.replace.conversation.openrouter, models.replace.activity.openrouter, models.replace.call-summary.openrouter, models.replace.pictures.gemini, models.replace.recordings.gemini, models.replace.pictures.venice, models.replace.live-speech.xai
     readonly 'models.replace': {
       readonly input: {
@@ -6390,7 +6390,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Stops one use of an account, including requests in progress. Other permitted uses keep working.
+    // Stops one use of an account, including requests in progress. Use it to restrict one permission and keep the others working. To remove the account permanently, use models_disconnect.
     // effects: models.revoke, models.revoke.conversation.claude-plan, models.revoke.activity.claude-plan, models.revoke.call-summary.claude-plan, models.revoke.conversation.chatgpt-plan, models.revoke.activity.chatgpt-plan, models.revoke.call-summary.chatgpt-plan, models.revoke.conversation.anthropic-key, models.revoke.activity.anthropic-key, models.revoke.call-summary.anthropic-key, models.revoke.conversation.openai-key, models.revoke.activity.openai-key, models.revoke.call-summary.openai-key, models.revoke.pictures.openai-key, models.revoke.conversation.openrouter, models.revoke.activity.openrouter, models.revoke.call-summary.openrouter, models.revoke.pictures.gemini, models.revoke.recordings.gemini, models.revoke.pictures.venice, models.revoke.live-speech.xai
     readonly 'models.revoke': {
       readonly input: {

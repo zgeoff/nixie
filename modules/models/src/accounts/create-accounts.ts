@@ -40,6 +40,7 @@ export function createAccounts(
     const grant = await readGrant(tx, input);
 
     return {
+      isAvailable: use !== undefined && isInstalled(tx.wired, use),
       providerID: product?.id ?? null,
       uses: row === undefined ? [] : [{ type: 'models.connection', id: row.connection_id }],
       label: row === undefined ? input.connectionID : await readLabel(tx, row),

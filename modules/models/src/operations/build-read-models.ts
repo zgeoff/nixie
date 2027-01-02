@@ -168,7 +168,7 @@ export function buildReadModels<Profile>(
 ): Operation<ModelsScope, z.infer<typeof readModelsInput>, z.infer<typeof readModelsOutput>> {
   return {
     description:
-      'Reads the model providers, how each stands, the models it offers, and what everything runs on.',
+      'Lists providers, account IDs and status, permitted uses, model choices and prices. Use it to find a connectionID and check what each use sends before you change access. Each purpose lists its allowOperation. Choosing a model alone grants no permission.',
     input: readModelsInput,
     output: readModelsOutput,
     impact: () => READS_MODELS,

@@ -176,10 +176,20 @@ export const TOOL_WORDING = {
       'code.run': 'To read another type of file, pass its fileID to code_run.',
     },
   },
+  'models.read': {
+    alongside: {
+      'calls.allow':
+        'For live speech use calls_allow. Grant call summaries separately on the conversation account.',
+      'images.change-settings':
+        'Bind each picture profile to its account with images_change_settings.',
+      'recordings.change': 'Choose the listening account and model with recordings_change.',
+      'calls.change': 'Choose the live speech account and model with calls_change.',
+    },
+  },
   'models.connect': {
     alongside: {
       'models.read-sign-in':
-        'For a plan sign-in, use models_read_sign_in to read the pairing code.',
+        'For a plan sign-in, give models_read_sign_in the new connectionID to read the pairing code.',
     },
   },
   'vault.sign-in': {

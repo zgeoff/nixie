@@ -35,7 +35,7 @@ export function buildReplace(
   return {
     effects: effects.declared,
     description:
-      'Replaces a key or restarts sign-in for the same model account. All its uses and waiting requests will use the replacement.',
+      'Replaces a key or restarts sign-in for the same model account. Use it to rotate credentials for all permitted uses and waiting requests on that account. For a different account use models_connect. The old credential stays until the replacement succeeds.',
     input,
     output: z.null(),
     refusal,

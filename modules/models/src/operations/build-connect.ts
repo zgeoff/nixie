@@ -39,7 +39,7 @@ export function buildConnect(
 
   return {
     description:
-      'Connects a new model account with a pasted key or a sign-in code. Use models_allow for each permitted use afterwards. A key pasted in chat stays in the transcript.',
+      'Connects a new model account and returns its connectionID and whether sign-in is pending. Use it to add an account, even at a provider already connected. To rotate a key on the same account, use models_replace. A key pasted in chat stays in the transcript. Allow each use separately with the operation listed in models_read.',
     input,
     effects: effects.declared,
     output,
