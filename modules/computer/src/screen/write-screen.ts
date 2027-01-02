@@ -8,12 +8,12 @@ import type { ComputerScope } from '../types.ts';
 import type { ScreenPlan, ScreenRead } from './run-screen-ask.ts';
 import type { ScreenView } from './screen-view.ts';
 
-// Saves what the screen showed as a view, and answers with it.
 export interface ScreenWrite {
   readonly by: ActIntent;
   readonly value: ScreenRead;
 }
 
+// Saves what the screen showed as a view, and answers with it.
 export async function writeScreen(
   tx: WriteTx<ComputerScope>,
   plan: Pick<ScreenPlan, 'files' | 'isWatched'>,
