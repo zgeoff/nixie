@@ -361,7 +361,7 @@ test('it says what forgetting a mail takes with it and what stays', async () => 
   await ctx.user.click(forget);
   await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
-  expect(rendered.getByRole('group', { name: 'Forget this mail' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Forget this mail?' })).toHaveTextContent(
     'This erases “Saturday”, its addresses and its private attachments. Saved files and the copy at your mail service stay. Other records and past conversations stay.',
   );
 });

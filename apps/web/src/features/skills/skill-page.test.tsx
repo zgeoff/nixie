@@ -267,7 +267,7 @@ test('it forgets the skill after you confirm that every version will be erased',
 
   await ctx.user.click(opener);
 
-  const asked = rendered.getByRole('group', { name: 'Forget this skill' });
+  const asked = rendered.getByRole('dialog', { name: 'Forget this skill?' });
 
   expect(asked).toHaveTextContent('nixie erases every version of it.');
 
