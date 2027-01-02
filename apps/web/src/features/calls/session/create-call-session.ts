@@ -86,6 +86,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
   const listeners = new Set<() => void>();
 
   const nixie = options.nixie;
+  const lastingNixie = buildLastingNixie(nixie);
   const state: { snapshot: CallSnapshot } = { snapshot: IDLE };
 
   // Another object for each call, so an answer that comes after its end finds that the call is over.
@@ -125,7 +126,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     finish('dropped');
 
     if (callID !== null) {
-      void hangUpQuietly(nixie, callID);
+      void hangUpQuietly(lastingNixie, callID);
     }
   };
 
@@ -382,7 +383,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
     if (parts !== mine) {
       // you hung up before nixie said that the call had started
-      await hangUpQuietly(nixie, opened.callID);
+      await hangUpQuietly(lastingNixie, opened.callID);
 
       return;
     }
@@ -405,7 +406,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       if (parts === mine) {
         refuse(describeStartError(null));
 
-        await hangUpQuietly(nixie, opened.callID);
+        await hangUpQuietly(lastingNixie, opened.callID);
       }
     }
   };
@@ -452,7 +453,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
     try {
       const ended = await runPress(
-        nixie,
+        lastingNixie,
         'calls.hang-up',
         { callID },
         { clientActionID: crypto.randomUUID(), onRetry: () => {} },
@@ -509,6 +510,19 @@ export function createCallSession(options: CallSessionOptions): CallSession {
         change({});
       }
     },
+  };
+}
+
+// The client for a hang-up, which goes on behind a lock as the call does, and ends with the session.
+function buildLastingNixie(nixie: NixieClient): NixieClient {
+  return {
+    ...nixie,
+    startTimer: (onTimeout, delayMs) =>
+      nixie.startLastingTimer(() => {
+        if (!nixie.sessionSignal.aborted) {
+          onTimeout();
+        }
+      }, delayMs),
   };
 }
 

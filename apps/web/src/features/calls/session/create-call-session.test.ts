@@ -22,10 +22,18 @@ function setupTest() {
 
   const signedIn = new AbortController();
 
+  const page = { isGone: false };
+
   const session = createCallSession({
     nixie: {
       ...stub.nixie,
       now: () => 5000 + timer.now(),
+      startTimer: (onTimeout, delayMs) =>
+        timer.startTimer(() => {
+          if (!page.isGone) {
+            onTimeout();
+          }
+        }, delayMs),
       startLastingTimer: timer.startTimer,
       sessionSignal: signedIn.signal,
       openSocket: (operation, input) =>
@@ -48,6 +56,11 @@ function setupTest() {
     session,
     signOut: () => {
       signedIn.abort();
+    },
+
+    // takes the page down as a lock does, while the call goes on
+    lockPage: () => {
+      page.isGone = true;
     },
     readPhase: () => session.readSnapshot().phase,
     readHangUps: () => stub.calls.filter((call) => call.operation === 'calls.hang-up').length,
@@ -675,6 +688,82 @@ test('#hangUp that fails stops the microphone, says so and lets you try again', 
     failed: { phase: 'ending', hasHangUpFailed: true, track: 'ended' },
     phase: 'ended',
   });
+});
+
+test('#hangUp sends a lost request again behind a lock, and ends the call', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
+
+  ctx.lockPage();
+
+  const gate = ctx.stub.hold('calls.hang-up');
+  const hangingUp = ctx.session.hangUp();
+
+  await waitFor(() => {
+    expect(ctx.readHangUps()).toBe(1);
+  });
+
+  ctx.stub.release('calls.hang-up');
+  gate.reject(new TypeError('Failed to fetch'));
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(2);
+  });
+
+  ctx.timer.advance(1000);
+
+  await hangingUp;
+
+  expect({ phase: ctx.readPhase(), hangUps: ctx.readHangUps() }).toStrictEqual({
+    phase: 'ended',
+    hangUps: 2,
+  });
+});
+
+test('#hangUp offers another try behind a lock once nixie gave no answer for a minute', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
+
+  ctx.lockPage();
+  ctx.stub.hold('calls.hang-up');
+
+  const hangingUp = ctx.session.hangUp();
+
+  ctx.timer.advance(60_000);
+
+  await hangingUp;
+
+  expect({
+    phase: ctx.readPhase(),
+    hasHangUpFailed: ctx.session.readSnapshot().hasHangUpFailed,
+  }).toStrictEqual({ phase: 'ending', hasHangUpFailed: true });
+});
+
+test('#hangUp sends nothing again once you signed out', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
+
+  const gate = ctx.stub.hold('calls.hang-up');
+
+  void ctx.session.hangUp();
+
+  await waitFor(() => {
+    expect(ctx.readHangUps()).toBe(1);
+  });
+
+  gate.reject(new TypeError('Failed to fetch'));
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(2);
+  });
+
+  ctx.signOut();
+  ctx.timer.advance(60_000);
+
+  expect(ctx.readHangUps()).toBe(1);
 });
 
 test('#hangUp while the call starts stops the microphone, and ends the call that then opens', async () => {
