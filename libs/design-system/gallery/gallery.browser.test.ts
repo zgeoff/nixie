@@ -153,3 +153,70 @@ test('it keeps a sticky search in view while its list scrolls', async () => {
 
   expect(top).toBe(0);
 });
+
+test('it keeps four short options on one line on a small phone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPhone('?part=segmented-control');
+
+  const lines = await ctx.view.evaluate(`(() => {
+    const options = document.querySelectorAll('[data-theme=light] [aria-label="Beds to show"] button');
+    return new Set([...options].map((option) => option.getBoundingClientRect().top)).size;
+  })()`);
+
+  expect(lines).toBe(1);
+});
+
+test('it keeps the label of a disclosure on one line, and moves its detail below', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPhone('?part=disclosure');
+
+  const isWhole = await ctx.view.evaluate(`(() => {
+    const words = [...document.querySelectorAll('summary span')].find((span) => span.textContent === 'Seeds, tools and the cost');
+    return words.getClientRects().length === 1 && words.getBoundingClientRect().height < 30;
+  })()`);
+
+  expect(isWhole).toBe(true);
+});
+
+test('it gives an empty text area that grows the height of its rows', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPhone('?part=text-area');
+
+  const rows = await ctx.view.evaluate(`(() => {
+    const area = document.querySelector('textarea[placeholder="One on each line"]');
+    const style = getComputedStyle(area);
+    const room = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    return Math.round(room / parseFloat(style.lineHeight));
+  })()`);
+
+  expect(rows).toBe(4);
+});
+
+test('it draws one line under a row that ends in a list', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPhone('?part=row');
+
+  const lines = await ctx.view.evaluate(`(() => {
+    const inner = [...document.querySelectorAll('[aria-label="Tools on the rack"] > li')];
+    return inner.slice(0, 2).map((row) => getComputedStyle(row).borderBottomWidth);
+  })()`);
+
+  expect(lines).toStrictEqual(['1px', '0px']);
+});
+
+test('it starts a page header at its title when its way back draws nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPhone('?part=page-header');
+
+  const gap = await ctx.view.evaluate(`(() => {
+    const title = [...document.querySelectorAll('h1')].find((heading) => heading.textContent === 'Garden on a wide screen');
+    return title.getBoundingClientRect().top - title.closest('header').getBoundingClientRect().top;
+  })()`);
+
+  expect(gap).toBe(0);
+});

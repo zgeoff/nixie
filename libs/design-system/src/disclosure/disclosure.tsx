@@ -25,6 +25,17 @@ const trigger = css({
   'details[open] > &': { backgroundColor: 'bg.waiting' },
 });
 
+// The detail moves below a label that leaves it no room.
+const words = css({
+  alignItems: 'center',
+  columnGap: '10px',
+  display: 'flex',
+  flex: '1',
+  flexWrap: 'wrap',
+  justifyContent: 'space-between',
+  minWidth: '0',
+});
+
 const toggle = css({
   display: 'grid',
   placeItems: 'center',
@@ -67,19 +78,14 @@ export function Disclosure(props: DisclosureProps): ReactNode {
             <path d="M7 2v10" />
           </svg>
         </span>
-        <span className={css({ minWidth: '0' })}>{label}</span>
-        {detail === undefined ? null : (
-          <span
-            className={css({
-              marginInlineStart: 'auto',
-              textStyle: 'note',
-              color: 'text.muted',
-              textAlign: 'end',
-            })}
-          >
-            {detail}
-          </span>
-        )}
+        <span className={words}>
+          <span className={css({ minWidth: '0' })}>{label}</span>
+          {detail === undefined ? null : (
+            <span className={css({ color: 'text.muted', minWidth: '0', textStyle: 'note' })}>
+              {detail}
+            </span>
+          )}
+        </span>
       </summary>
       <div className={css({ paddingBlock: '3', minWidth: '0', overflowWrap: 'anywhere' })}>
         {children}

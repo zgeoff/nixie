@@ -90,6 +90,14 @@ function CodeDialog(props: CodeDialogProps): ReactNode {
       }
       heading="Add a screen"
       onDismiss={issue.isPending ? null : props.onClose}
+      status={
+        <>
+          {issue.data?.kind === 'reused' ? (
+            <ErrorNote>The code did not come. Ask again.</ErrorNote>
+          ) : null}
+          <PressError error={issue.error}>The code did not come.</PressError>
+        </>
+      }
     >
       <p>
         Open nixie on the wall display and type the code there. The display shows what nixie puts on
@@ -105,10 +113,6 @@ function CodeDialog(props: CodeDialogProps): ReactNode {
           </Note>
         </div>
       )}
-      {issue.data?.kind === 'reused' ? (
-        <ErrorNote>The code did not come. Ask again.</ErrorNote>
-      ) : null}
-      <PressError error={issue.error}>The code did not come.</PressError>
     </Dialog>
   );
 }

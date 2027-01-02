@@ -174,3 +174,20 @@ test('it ignores a file field that was closed with no file', () => {
 
   expect(handleDismiss).not.toHaveBeenCalled();
 });
+
+test('it keeps what went wrong beside its buttons, out of the part that scrolls', () => {
+  const page = render(
+    <Dialog
+      footer={<button type="button">Close</button>}
+      heading="Herb spiral"
+      onDismiss={null}
+      status={<p role="alert">The bed was not saved.</p>}
+    >
+      Six plants.
+    </Dialog>,
+  );
+
+  const footer = page.getByRole('button', { name: 'Close' }).closest('[data-size]');
+
+  expect(footer).toContainElement(page.getByRole('alert'));
+});

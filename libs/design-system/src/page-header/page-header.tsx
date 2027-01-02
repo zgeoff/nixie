@@ -9,6 +9,9 @@ const headerStyles = css({
   minWidth: '0',
 });
 
+// A way back can draw nothing of its own accord.
+const backStyles = css({ _empty: { display: 'none' } });
+
 const rowStyles = css({
   alignItems: 'flex-start',
   columnGap: '4',
@@ -79,7 +82,7 @@ interface PageHeaderProps {
 export function PageHeader(props: PageHeaderProps): ReactNode {
   return (
     <header className={headerStyles}>
-      {isDrawn(props.back) && <div>{props.back}</div>}
+      {isDrawn(props.back) && <div className={backStyles}>{props.back}</div>}
       <div className={rowStyles}>
         <div className={wordsStyles}>
           <div className={nameStyles}>

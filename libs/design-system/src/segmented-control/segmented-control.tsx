@@ -31,6 +31,9 @@ const segment = css({
   minHeight: { base: '38px', _touch: '44px' },
   paddingInline: { base: '12px', md: '16px' },
   paddingBlock: '5px',
+
+  // the smallest phones, where four short options then share one line
+  '@media (max-width: 22rem)': { paddingInline: '6px' },
   borderWidth: '1.5px',
   borderColor: 'transparent',
   cursor: 'pointer',

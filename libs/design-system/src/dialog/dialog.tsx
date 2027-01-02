@@ -15,6 +15,9 @@ export interface DialogProps {
   // stays in view while the body scrolls
   readonly footer?: ReactNode;
 
+  // what an action waits for and why it stopped, just above the buttons of the footer
+  readonly status?: ReactNode;
+
   // null while an action is in flight, so nothing closes it
   readonly onDismiss: (() => void) | null;
 
@@ -42,7 +45,7 @@ export function Dialog(props: DialogProps): ReactNode {
       <div className={dialogColumnStyles}>
         <DialogBody heading={props.heading}>{props.children}</DialogBody>
         {footer === undefined || footer === null ? null : (
-          <DialogFooter size={size}>
+          <DialogFooter size={size} status={props.status}>
             <DialogAnswers>{footer}</DialogAnswers>
           </DialogFooter>
         )}

@@ -47,7 +47,13 @@ export default function PageHeaderSection(): ReactNode {
           <ActionMenu label="Tin actions" items={[{ label: 'Remove', onSelect: () => {} }]} />
         }
       />
+      <PageHeader back={<NoWayBack />} title="Garden on a wide screen" />
       <PageHeader icon={<Icon name="mic" size="26" />} title="Rain recordings" />
     </Stack>
   );
+}
+
+// a way back that the menu beside the page replaces
+function NoWayBack(): ReactNode {
+  return null;
 }

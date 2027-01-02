@@ -69,6 +69,12 @@ export default function RowSection(): ReactNode {
       >
         {isOpen ? <Notice tone="plain">A spade, a fork and a hoe.</Notice> : null}
       </Row>
+      <Row title="Tool rack" facts="What hangs on it">
+        <List aria-label="Tools on the rack" density="compact">
+          <Row title="Spade" />
+          <Row title="Fork" />
+        </List>
+      </Row>
       <Row title="averylongfilenamewithnospacesinitthatcannotbreakanywhereatall.json" end="4 kB" />
     </List>
   );

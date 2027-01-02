@@ -1,6 +1,5 @@
 import {
   Dialog,
-  Inline,
   List,
   Notice,
   Pressable,
@@ -87,6 +86,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
       heading="Add a model"
       onDismiss={saving.isBusy ? null : props.onClose}
       size="wide"
+      status={<SavingStatus saving={saving}>The model was not added.</SavingStatus>}
     >
       <AccountPicker
         connectionID={connectionID}
@@ -147,14 +147,11 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
           <option value="references">References</option>
         </Select>
       </SearchToolbar>
-      <Inline>
-        <p role="status">
-          {matches.length === 0
-            ? 'No matching models.'
-            : `${String(matches.length)} ${matches.length === 1 ? 'model' : 'models'}`}
-        </p>
-        <SavingStatus saving={saving}>The model was not added.</SavingStatus>
-      </Inline>
+      <p role="status">
+        {matches.length === 0
+          ? 'No matching models.'
+          : `${String(matches.length)} ${matches.length === 1 ? 'model' : 'models'}`}
+      </p>
       <List aria-label="Model catalogue">
         {matches.map((match) => {
           const model = match.model;

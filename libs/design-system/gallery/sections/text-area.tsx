@@ -24,6 +24,12 @@ export default function TextAreaSection() {
         growsWithContent
         label="Plants, one on each line"
       />
+      <TextArea
+        growsWithContent
+        label="What to plant next"
+        placeholder="One on each line"
+        rows={4}
+      />
     </div>
   );
 }

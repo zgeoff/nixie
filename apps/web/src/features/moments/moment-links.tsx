@@ -182,6 +182,7 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
       }
       heading="Link a memory"
       size="form"
+      status={<ChangeStatus change={change} />}
       onDismiss={change.isBusy ? null : props.onClosed}
     >
       <SearchForm
@@ -207,7 +208,6 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
           }
         }}
       />
-      <ChangeStatus change={change} />
       {isCurrent && found.isPending ? <Loading>Searching…</Loading> : null}
       {isCurrent ? <ReadProblem read={found}>The search did not finish.</ReadProblem> : null}
       {isCurrent && !found.isPlaceholderData && matches?.length === 0 ? (

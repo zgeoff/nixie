@@ -60,9 +60,9 @@ export function PlaceDialog(props: PlaceDialogProps): ReactNode {
         footer={<Pressable kind="plain" label="Close" onClick={props.onClose} size="medium" />}
         heading={props.mode === 'edit' ? 'Edit place' : 'Remove this place?'}
         onDismiss={props.onClose}
+        status={status}
       >
         <p role="alert">This place changed. Close and reopen it to see the latest details.</p>
-        {status}
       </Dialog>
     );
   }

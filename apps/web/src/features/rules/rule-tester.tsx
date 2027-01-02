@@ -14,7 +14,6 @@ import {
   TickGroup,
   TickRow,
 } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -115,6 +114,7 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
     >
       <FieldGrid>
         <TextField
+          font="code"
           hint="Enter one operation without wildcards."
           label="Operation"
           onChange={(event) => {
@@ -192,9 +192,7 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
         />
       </TickGroup>
       <Disclosure
-        detail={
-          <span className={css({ whiteSpace: 'nowrap' })}>{hasMore ? 'Included' : 'Optional'}</span>
-        }
+        detail={hasMore ? 'Included' : 'Optional'}
         label="Destinations, resources and price"
       >
         <Stack>

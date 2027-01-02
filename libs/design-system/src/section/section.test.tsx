@@ -27,3 +27,14 @@ test('it gives its heading the ID that a link on the page points at', () => {
     region: rendered.getByRole('region', { name: 'Ready to pick' }).tagName,
   }).toStrictEqual({ heading: 'ready', region: 'SECTION' });
 });
+
+test('it hides all of itself, and keeps what it holds', () => {
+  const rendered = render(
+    <Section hidden title="Ready to pick">
+      <input aria-label="Crop" defaultValue="Peas" />
+    </Section>,
+  );
+
+  expect(rendered.queryByRole('region')).toBeNull();
+  expect(rendered.getByLabelText('Crop')).toHaveValue('Peas');
+});

@@ -69,49 +69,48 @@ function PersonaText(props: PersonaTextProps): ReactNode {
   }, [forgotten, setDraft]);
 
   return (
-    <div hidden={props.hidden}>
-      <Section
-        detail={
-          props.agentName === undefined ? null : <Badge tone="plain">Only {props.agentName}</Badge>
-        }
-        title={name}
-      >
-        {read.isPending ? <Loading>Loading…</Loading> : null}
-        <ReadProblem read={read}>{`${name} did not load.`}</ReadProblem>
-        {persona === null ? null : (
-          <>
-            <TextSection
-              agentID={props.agentID}
-              canReset={
-                props.agentID !== undefined && persona.version !== null && persona.text !== ''
-              }
-              draft={draft}
-              name={name}
-              onDraft={setDraft}
-              onSaved={setSaved}
-              preview={props.preview}
-              prompt={prompt}
-              saved={saved}
-              text={{ part: null, label: name, builtIn: null, yours: persona.text, values: [] }}
-              version={persona.version}
-            />
-            <PromptHistory
-              agentID={props.agentID}
-              isEditing={() => draft !== null}
-              onUse={(change, source) => {
-                setDraft({
-                  source,
-                  text: change.after,
-                  start: change.after,
-                  base: persona.version,
-                  yours: persona.text,
-                });
-              }}
-              prompt={prompt}
-            />
-          </>
-        )}
-      </Section>
-    </div>
+    <Section
+      detail={
+        props.agentName === undefined ? null : <Badge tone="plain">Only {props.agentName}</Badge>
+      }
+      hidden={props.hidden}
+      title={name}
+    >
+      {read.isPending ? <Loading>Loading…</Loading> : null}
+      <ReadProblem read={read}>{`${name} did not load.`}</ReadProblem>
+      {persona === null ? null : (
+        <>
+          <TextSection
+            agentID={props.agentID}
+            canReset={
+              props.agentID !== undefined && persona.version !== null && persona.text !== ''
+            }
+            draft={draft}
+            name={name}
+            onDraft={setDraft}
+            onSaved={setSaved}
+            preview={props.preview}
+            prompt={prompt}
+            saved={saved}
+            text={{ part: null, label: name, builtIn: null, yours: persona.text, values: [] }}
+            version={persona.version}
+          />
+          <PromptHistory
+            agentID={props.agentID}
+            isEditing={() => draft !== null}
+            onUse={(change, source) => {
+              setDraft({
+                source,
+                text: change.after,
+                start: change.after,
+                base: persona.version,
+                yours: persona.text,
+              });
+            }}
+            prompt={prompt}
+          />
+        </>
+      )}
+    </Section>
   );
 }

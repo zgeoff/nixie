@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { css } from '../../src/css.ts';
-import { Dialog, Pressable } from '../../src/index.ts';
+import { Dialog, ErrorNote, Pressable } from '../../src/index.ts';
 
 const sizes = ['question', 'form', 'wide'] as const;
 const row = css({ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '3' });
@@ -38,6 +38,7 @@ export default function DialogSection() {
           heading="Sow a bed"
           onDismiss={close}
           size={size}
+          status={size === 'form' ? <ErrorNote>The bed was not saved.</ErrorNote> : null}
         >
           {[1, 2, 3, 4, 5].flatMap((bed) =>
             steps.map((step) => (

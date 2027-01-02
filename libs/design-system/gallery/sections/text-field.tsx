@@ -22,6 +22,7 @@ export default function TextFieldSection() {
         label="Days between"
         labelPlacement="side"
       />
+      <TextField defaultValue="beds.north.moisture" font="code" label="Sensor" />
       <TextField label="Find a bed" labelPlacement="hidden" placeholder="Find a bed" />
       <TextField defaultValue="Compost" disabled label="Bed you can't rename" />
     </div>

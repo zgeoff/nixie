@@ -132,7 +132,12 @@ const endStyles = css({
   maxWidth: 'full',
 });
 
-const openedStyles = css({ minWidth: '0', paddingBottom: 'var(--row-padding)' });
+// The row draws the line under itself, so a list that ends it draws none.
+const openedStyles = css({
+  '& > ul:last-child > li:last-child': { borderBottomWidth: '0' },
+  minWidth: '0',
+  paddingBottom: 'var(--row-padding)',
+});
 
 interface RowProps extends Omit<ComponentProps<'li'>, 'className' | 'style' | 'title'> {
   readonly title: ReactNode;

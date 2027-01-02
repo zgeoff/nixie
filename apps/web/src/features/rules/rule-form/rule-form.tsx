@@ -354,6 +354,7 @@ function CheckFields(props: CheckFieldsProps): ReactNode {
       <FieldGrid>
         <TextField
           aria-label={`${name} argument`}
+          font="code"
           label="Argument"
           onChange={(event) => {
             props.onCheck({ ...check, arg: event.target.value });

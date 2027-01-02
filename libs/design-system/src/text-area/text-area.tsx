@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { controlFontStyles } from '../field/control-font-styles.ts';
 import { FieldFrame } from '../field/field-frame.tsx';
 import type { FieldFrameProps } from '../field/types.ts';
-import { cva } from '../styled-system/css';
+import { cva, cx } from '../styled-system/css';
 
 export interface TextAreaProps
   extends FieldFrameProps, Omit<ComponentProps<'textarea'>, 'children' | 'className' | 'style'> {
@@ -13,16 +14,13 @@ export interface TextAreaProps
 const areaStyles = cva({
   base: { lineHeight: '1.5', resize: 'vertical', scrollbarWidth: 'thin' },
   variants: {
-    font: {
-      // The frame sets the words face on every control, so the code face needs the stronger selector.
-      code: { '&&&': { fontFamily: 'mono', fontSize: { base: '14px', _touch: '16px' } } },
-      words: {},
-    },
     grows: { true: { fieldSizing: 'content', maxHeight: '60dvh' }, false: {} },
   },
 });
 
 export function TextArea(props: TextAreaProps): ReactNode {
+  const isGrowing = props.growsWithContent === true;
+
   const {
     error,
     font = 'words',
@@ -45,9 +43,16 @@ export function TextArea(props: TextAreaProps): ReactNode {
         <textarea
           {...areaProps}
           {...control}
-          className={areaStyles({ font, grows: growsWithContent === true })}
+          className={cx(areaStyles({ grows: isGrowing }), controlFontStyles({ font }))}
+          style={isGrowing ? { minHeight: pickMinHeight(areaProps.rows) } : undefined}
         />
       )}
     </FieldFrame>
   );
+}
+
+// A field that takes its height from its words ignores its rows, so it starts from them here: the lines,
+// then the padding and the border, and no less than a finger needs.
+function pickMinHeight(rows = 1): string {
+  return `max(44px, calc(${String(rows)}lh + 1rem + 3px))`;
 }
