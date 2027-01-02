@@ -2,7 +2,7 @@
 
 The assistant answers once nixie has a [sandbox host](sandbox-host.md) and a model. Connect a
 provider in Tinker, then choose your models in Friends. You can connect several providers, and
-choose different models for agents, threads and small requests.
+choose different models for agents, threads and the line that shows what the assistant is doing.
 
 ## Connect a provider
 
@@ -31,15 +31,20 @@ which you aren't charged.
 ## Choose what runs on it
 
 In Friends, open "Models". Under "Default models", choose a model for each kind of work and press
-"Use it". A new choice counts from the next turn.
+"Use it". Agents use the new model on their next reply.
 
 - Under **Conversation**, choose the model agents use when neither the thread nor the agent has a
   named choice.
-- For "Small requests", choose a small, cheap model to write the line saying what the assistant is
-  doing during a long turn. Until you choose one, no line shows.
-- Under **Models that agents can choose**, select **Add a model for agents** to name a choice. Pick
-  a preferred model on the agent's card, or choose a model for that agent
-  [in an individual thread](threads.md#use-a-model-in-one-thread).
+- Under **Working updates**, choose a model to describe what the assistant is doing during a long
+  turn. Leave it off to skip these updates.
+
+Choose **Short** or **Long** under **Prompt cache preference**. Each provider decides how long it
+can keep a prompt. If you see **Upstream provider**, you can choose one or let the provider pick.
+
+Under **Agent and thread models**, press **Add a model for agents** and pick a model. Keep or edit
+the suggested name, describe when to use it and press **Save model**. Choose it in an agent's
+settings or [in one thread](threads.md#use-a-model-in-one-thread). The thread's choice takes
+priority.
 
 When a model stops working, such as after its key ends, the work waits. It goes on once you connect
 the provider again or choose another model.

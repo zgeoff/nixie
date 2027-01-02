@@ -44,8 +44,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open "Approvals" in the main navigation or in the pop-up, or "Answer in Approvals" under the
-  conversation.
+- Open "Approvals" in Gossip or in the pop-up, or "Answer in Approvals" under the conversation. Open
+  a row to see the full request. On a scheduled thread, compare the message and timing with the
+  folded row and check which agent will start the thread.
 
 ## How to drive it
 

@@ -1600,8 +1600,30 @@ test('it finds and pins an older thread on a phone and can reopen it after a rel
 
   expect(hidden).toBe(true);
 
-  await page.writeField('main input[aria-label="Thread subject"]', 'orchard');
+  const subjectField = 'main input[aria-label="Thread subject"]';
+
+  const readSearch = () =>
+    page.view.evaluate(`(async () => {
+    await document.fonts.ready;
+    const input = document.querySelector('${subjectField}');
+    const box = input.closest('form').getBoundingClientRect();
+    return {
+      width: box.width,
+      top: box.top,
+      listTop: document.querySelector('main ul[aria-label="Threads"]').getBoundingClientRect().top,
+    };
+  })()`);
+
+  const before = await readSearch();
+
+  await page.writeField(subjectField, 'orchard');
   await page.waitForSelector(oldest);
+  await page.waitForPaint();
+
+  const after = await readSearch();
+
+  expect(after).toStrictEqual(before);
+
   await page.view.click('main button[aria-label="Pin Plan the orchard"]');
   await page.waitForSelector('main button[aria-label="Unpin Plan the orchard"]');
   await page.view.navigate(`${served.url}/threads`);
@@ -2215,6 +2237,37 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
   await page.signIn();
   await page.send('Make me a file for each row.');
   await page.waitForText('I sent you the first row.');
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 1024,
+    height: 618,
+    mobile: false,
+    deviceScaleFactor: 1,
+  });
+
+  await page.clickButton('Show what nixie is doing');
+
+  const last = '[aria-label="Recent files"] button[aria-label="row-03.csv"]';
+
+  await page.waitForSelector(last);
+  await page.view.evaluate(`document.querySelector('${last}').focus()`);
+  await page.view.press('Enter');
+
+  const download = '[aria-label="File row-03.csv"] button';
+
+  await page.waitForSelector(download);
+  await page.waitForPaint();
+
+  const canSeeFile = await page.view.evaluate(`(() => {
+    const button = document.querySelector('${download}');
+    const rect = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 2));
+  })()`);
+
+  expect(canSeeFile).toBe(true);
+
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Show what nixie is doing"][aria-expanded=false]');
   await page.view.click('a[href="/files"]');
 
   const first = await page.waitForText('row-30.csv');
@@ -2362,7 +2415,7 @@ test('it shows on the open failures page what keeps failing, and that it recover
   // The clean-up waits 10 seconds after a round that failed, and shows from its second.
   ctx.clock.advance(10_000);
 
-  const failing = await page.waitForText('nixie keeps trying.');
+  const failing = await page.waitForText('Retrying');
 
   await page.waitForSelector('main li time[datetime]');
 
@@ -2374,7 +2427,7 @@ test('it shows on the open failures page what keeps failing, and that it recover
 
   expect({ failing, isGone: !recovered.includes('sandboxes.clean-up') }).toStrictEqual({
     failing: expect.stringMatching(
-      /sandboxes\.clean-up\s+Retrying\s+the sandbox runtime would not destroy 1 sandboxes\s+nixie keeps trying\.\s+Since .+ · 2 failures/u,
+      /sandboxes\.clean-up\s+Retrying\s+the sandbox runtime would not destroy 1 sandboxes\s+Since .+ · 2 failures/u,
     ),
     isGone: true,
   });

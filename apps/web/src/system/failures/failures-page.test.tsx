@@ -57,11 +57,12 @@ test('it says what each kind of failure means for you', async () => {
   const link = rendered.getByRole('link', { name: 'View action' });
 
   expect(link).toHaveAttribute('href', '/activity?action=action-1');
+  expect(rendered.queryByText('nixie keeps trying.')).toBeNull();
 
   expect(rows.map((row) => row.textContent)).toStrictEqual([
     expect.stringMatching(/kernel\.due.*Retrying.*the disk is full.*2027.*2 failures/u),
     expect.stringMatching(
-      /courier\.mail.*Waiting to send.*the rules were busy.*could not check your rules\. nixie keeps trying\..*2027/u,
+      /courier\.mail.*Waiting to send.*the rules were busy.*will check your rules again\..*2027/u,
     ),
     expect.stringMatching(
       /garden-beds.*Stopped.*the index is full.*misses anything newer until nixie restarts.*2027/u,

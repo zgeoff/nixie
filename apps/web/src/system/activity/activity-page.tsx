@@ -1,25 +1,26 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { css, cx } from '../../styled-system/css';
-import { buildOperationKey } from '../act/build-operation-query.ts';
+import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
 import { buildSearchOptions } from '../act/build-search-options.ts';
 import { runRead } from '../act/run-read.ts';
+import { useListSearch } from '../act/use-list-search.ts';
 import { formatActor } from '../actors/format-actor.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { Pressable } from '../design/pressable/pressable.tsx';
-import { SearchField } from '../design/search-field/search-field.tsx';
+import { SearchForm } from '../design/search-field/search-form.tsx';
+import { SearchToolbar } from '../design/search-field/search-toolbar.tsx';
 import { SegmentedControl } from '../design/segmented-control/segmented-control.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
+import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionRow } from './action-row.tsx';
 import { collectLatestRecords } from './collect-latest-records.ts';
 
-const firstPage: number | null = null;
 const pageSize = 200;
-const searchDelayMs = 200;
 const muted = css({ color: 'textMuted', fontSize: 'sm' });
 const list = css({ display: 'flex', flexDirection: 'column' });
 
@@ -28,6 +29,7 @@ const filters = css({
   display: 'flex',
   flexWrap: 'wrap',
   gap: '2',
+  maxWidth: 'min(100%, 31rem)',
   '& input, & select': { minHeight: '44px', fontSize: 'sm' },
   '& input[type=date]': { maxWidth: '100%', minWidth: '0', flex: '1 1 9rem' },
   '& select': {
@@ -40,18 +42,9 @@ const filters = css({
 
 const tools = css({
   flexShrink: '0',
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0,1fr)',
-  gap: '3',
   borderBottomWidth: '1px',
   borderColor: 'border',
   paddingBottom: '3',
-  '& form': { minWidth: '0', flex: '1' },
-  '@media (min-width: 52rem)': {
-    gridTemplateColumns: 'minmax(12rem,1fr) auto',
-    alignItems: 'center',
-    '& > div': { maxWidth: '31rem' },
-  },
 });
 
 const states = [
@@ -59,31 +52,41 @@ const states = [
   { label: 'Still open', value: true },
 ] as const;
 
+interface ActivityPageProps {
+  readonly actionID?: string | undefined;
+}
+
 // What nixie did, newest first, with the rule behind each decision: the client shows it with no
 // model in between.
-export function ActivityPage(): ReactNode {
+export function ActivityPage(props: ActivityPageProps): ReactNode {
   const nixie = useNixieClient();
   const actors = useActors();
+  const grouped = useWebModules().some((module) => module.area !== undefined);
   const [actorID, setActorID] = useState('');
   const [isOpenOnly, setOpenOnly] = useState(false);
-  const [query, setQuery] = useState('');
-  const [draft, setDraft] = useState('');
+  const search = useListSearch();
+  const query = search.query;
   const [day, setDay] = useState('');
   const hasFilters = query !== '' || day !== '' || isOpenOnly || actorID !== '';
 
-  useEffect(() => {
-    const words = draft.trim();
+  // A direct lookup includes routine reads and pending actions that the ordinary list omits.
+  // Its cursor puts the next records immediately below it even years back in the log.
+  const actionID = hasFilters ? undefined : props.actionID;
+  const target = actionID === undefined ? {} : { actionID };
 
-    return words === query
-      ? undefined
-      : nixie.startTimer(() => {
-          setQuery(words);
-        }, searchDelayMs);
-  }, [draft, nixie, query]);
+  const linked = useQuery({
+    ...buildOperationQuery(nixie, 'kernel.activity', target),
+    enabled: actionID !== undefined,
+  });
+
+  const waiting = actionID !== undefined && linked.isPending;
+  const anchor = linked.data?.records.find((record) => record.id === actionID);
+  const firstPage = anchor === undefined ? null : (linked.data?.nextBeforeSeq ?? null);
 
   const activity = useInfiniteQuery({
-    queryKey: [...buildOperationKey('kernel.activity'), 'pages', query, isOpenOnly, day],
-    ...buildSearchOptions(isOpenOnly, day),
+    queryKey: [...buildOperationKey('kernel.activity'), 'pages', query, isOpenOnly, day, firstPage],
+    ...buildSearchOptions(isOpenOnly, day, actionID, String(firstPage)),
+    enabled: !waiting,
     queryFn: (context) =>
       runRead(
         nixie,
@@ -102,7 +105,9 @@ export function ActivityPage(): ReactNode {
     getNextPageParam: (last) => (last.hasMore ? (last.nextBeforeSeq ?? undefined) : undefined),
   });
 
-  const records = collectLatestRecords(activity.data?.pages.flatMap((read) => read.records) ?? []);
+  const pages = activity.data?.pages.flatMap((read) => read.records) ?? [];
+  const listed = anchor === undefined ? pages : [anchor, ...pages];
+  const records = collectLatestRecords(listed);
 
   const filtered =
     actorID === '' ? records : records.filter((record) => record.actorID === actorID);
@@ -142,80 +147,68 @@ export function ActivityPage(): ReactNode {
               icon="close"
               label="Clear filters"
               onClick={() => {
-                setDraft('');
-                setQuery('');
+                search.field.onSearch('');
+
                 setActorID('');
                 setOpenOnly(false);
                 setDay('');
               }}
             />
           ) : null}
-          <Link className={pageStyles.sectionLink} to="/failures">
-            What keeps failing
-          </Link>
+          {props.actionID === undefined ? null : (
+            <Link className={pageStyles.sectionLink} to="/activity" search={{}}>
+              Latest
+            </Link>
+          )}
+          {grouped ? null : (
+            <Link className={pageStyles.sectionLink} to="/failures">
+              What keeps failing
+            </Link>
+          )}
         </div>
       </div>
       <div className={tools}>
-        <form
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-
-            setQuery(draft.trim());
-          }}
+        <SearchToolbar
+          search={<SearchForm label="Search activity" submitLabel="Search" {...search.field} />}
         >
-          <SearchField
-            enterKeyHint="search"
-            label="Search activity"
-            placeholder="Search activity"
-            submitLabel="Search"
-            words={draft}
-            onSearch={(text) => {
-              setDraft(text);
-
-              if (text.trim() === '') {
-                setQuery('');
-              }
-            }}
-          />
-        </form>
-        <div className={filters}>
-          <SegmentedControl
-            label="Activity status"
-            options={states}
-            value={isOpenOnly}
-            onChange={setOpenOnly}
-          />
-          <input
-            type="date"
-            aria-label="Date"
-            value={day}
-            onChange={(event) => {
-              setDay(event.currentTarget.value);
-            }}
-          />
-          <select
-            aria-label="Who"
-            value={actorID}
-            onChange={(event) => {
-              setActorID(event.currentTarget.value);
-            }}
-          >
-            <option value="">Everyone</option>
-            {choices.map((choice) => (
-              <option key={choice.id} value={choice.id}>
-                {choice.label}
-                {choices.some((other) => other.id !== choice.id && other.label === choice.label)
-                  ? ` · ${choice.id}`
-                  : ''}
-              </option>
-            ))}
-          </select>
-        </div>
+          <div className={filters}>
+            <SegmentedControl
+              label="Activity status"
+              options={states}
+              value={isOpenOnly}
+              onChange={setOpenOnly}
+            />
+            <input
+              type="date"
+              aria-label="Date"
+              value={day}
+              onChange={(event) => {
+                setDay(event.currentTarget.value);
+              }}
+            />
+            <select
+              aria-label="Who"
+              value={actorID}
+              onChange={(event) => {
+                setActorID(event.currentTarget.value);
+              }}
+            >
+              <option value="">Everyone</option>
+              {choices.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                  {choice.label}
+                  {choices.some((other) => other.id !== choice.id && other.label === choice.label)
+                    ? ` · ${choice.id}`
+                    : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        </SearchToolbar>
       </div>
       <div
-        key={JSON.stringify([actorID, isOpenOnly, day])}
-        aria-busy={activity.isPlaceholderData}
+        key={JSON.stringify([actorID, isOpenOnly, day, anchor?.id])}
+        aria-busy={waiting || activity.isPlaceholderData}
         className={css({
           minHeight: '9rem',
           overflowY: 'auto',
@@ -224,8 +217,32 @@ export function ActivityPage(): ReactNode {
           paddingBottom: '4',
         })}
       >
-        {activity.isPending ? <p className={muted}>Loading the activity…</p> : null}
-        {activity.isError ? (
+        {waiting ? (
+          <p className={muted} role="status">
+            Loading the action…
+          </p>
+        ) : null}
+        {actionID !== undefined && linked.isError ? (
+          <p role="alert">
+            The action did not load. {describeRequestError(linked.error)}{' '}
+            <button
+              className={pageStyles.button}
+              onClick={() => {
+                void linked.refetch();
+              }}
+              type="button"
+            >
+              Retry action
+            </button>
+          </p>
+        ) : null}
+        {actionID !== undefined && linked.isSuccess && anchor === undefined ? (
+          <p role="status">nixie has no record of this action.</p>
+        ) : null}
+        {!waiting && activity.isPending && anchor === undefined ? (
+          <p className={muted}>Loading the activity…</p>
+        ) : null}
+        {!waiting && activity.isError ? (
           <p role="alert">
             The activity did not load. {describeRequestError(activity.error)}{' '}
             <button
@@ -239,22 +256,28 @@ export function ActivityPage(): ReactNode {
             </button>
           </p>
         ) : null}
-        {activity.isSuccess && !activity.isPlaceholderData && filtered.length === 0 ? (
+        {actionID === undefined &&
+        activity.isSuccess &&
+        !activity.isPlaceholderData &&
+        filtered.length === 0 ? (
           <p className={muted} role="status">
             {activity.hasNextPage ? 'No matches in the activity loaded so far.' : emptyMessage}
           </p>
         ) : null}
         <ol aria-label="Activity" className={list}>
-          {filtered.map((record, index) => (
-            <ActionRow
-              actors={actors}
-              key={record.id}
-              record={record}
-              previousAtMs={filtered[index - 1]?.atMs}
-            />
-          ))}
+          {waiting
+            ? null
+            : filtered.map((record, index) => (
+                <ActionRow
+                  actors={actors}
+                  key={record.id}
+                  isOpenAtFirst={record.id === anchor?.id}
+                  record={record}
+                  previousAtMs={filtered[index - 1]?.atMs}
+                />
+              ))}
         </ol>
-        {activity.hasNextPage ? (
+        {!waiting && activity.hasNextPage ? (
           <button
             className={pageStyles.button}
             disabled={activity.isFetchingNextPage || activity.isPlaceholderData}

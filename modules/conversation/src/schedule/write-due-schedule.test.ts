@@ -623,6 +623,7 @@ test('it requires a fresh approval if the user’s default agent changes after a
   invariant(listed.kind === 'done', 'the schedules read');
 
   expect({
+    title: card.description.value.sentence,
     fields: card.description.value.fields,
     pending,
     redrawnFields: stale.value.current.fields,
@@ -632,15 +633,19 @@ test('it requires a fresh approval if the user’s default agent changes after a
     different,
     agents: listed.value.items.map((schedule) => schedule.agentID),
   }).toStrictEqual({
+    title: 'Schedule a thread',
     fields: expect.arrayContaining([
       {
         label: 'Agent',
-        value: 'The agent who asked, or cataloguer if you asked.',
+        value: 'The requesting agent. Your requests use the default agent (cataloguer).',
       },
     ]),
     pending: asked,
     redrawnFields: expect.arrayContaining([
-      { label: 'Agent', value: 'The agent who asked, or archivist if you asked.' },
+      {
+        label: 'Agent',
+        value: 'The requesting agent. Your requests use the default agent (archivist).',
+      },
     ]),
     beforeApproval: [],
     answered: { kind: 'answered', result: expect.objectContaining({ kind: 'done' }) },

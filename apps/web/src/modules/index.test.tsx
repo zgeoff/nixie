@@ -1118,9 +1118,10 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
     modules: [scheduledThreadsModule, triggersModule],
   });
 
-  const retire = await rendered.findByRole('button', { name: 'Retire Plover' });
+  const actions = await rendered.findByRole('button', { name: 'Actions for Plover' });
 
-  await user.click(retire);
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: 'Retire' }));
 
   const confirmation = within(rendered.getByRole('group', { name: 'Retire Plover' }));
 

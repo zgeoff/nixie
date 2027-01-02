@@ -18,15 +18,19 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - disconnect: removes the key after a confirmation, and says to end the key at the provider too.
 - a key that ends soon: the assistant hears of it when a transcript opens, from three days ahead,
   for the key that the conversation runs on. The page gives no warning.
-- choose: a model and an effort for the conversation and small requests. "More settings" holds the
-  time the prompt cache is kept, and the one provider that a model behind OpenRouter runs at.
+- choose: pick a model and effort for "Conversation" and "Working updates". Choose a short or long
+  prompt cache where the provider supports it. A model that can use a specific upstream provider has
+  a field for it.
+- named models: in "Agent and thread models", name a choice for [agents](feature-agents.md) and
+  [threads](feature-chat.md). Check which agents prefer it. Use "Actions for" the model to remove
+  it, or cancel the removal.
 - window: the most tokens in one request.
 - a model of your own: "Models and prices" under a provider opens its list, where "Add a model"
   takes one that the list lacks. Only a model that the user typed in has "Remove it", and nixie
   refuses to remove one that a choice names.
-- copies of requests: a switch for a day, for always or off. "Stop" leaves the copies there are.
-  "Stop and delete the copies" removes them all after a confirmation, and while copies are off the
-  button is "Delete the copies".
+- copies of requests: choose "Keep for 24 hours" or "Always keep". "Stop" leaves the existing copies
+  alone. Open "Request copy actions" to stop and delete the copies or to remove them after you stop.
+  Confirm with "Delete them" or cancel with "Keep".
 
 ## How a user reaches it
 
@@ -54,6 +58,10 @@ Then press its "Disconnect", and "Disconnect it", so no turn runs on the made-up
 To choose a model, open `/models`. Press `ArrowUp` or `ArrowDown` on the "Model" field in
 "Conversation" by its ref, then press "Use it". If the provider is disconnected, read the wait
 message on the same form.
+
+To name a choice, press "Add a model for agents" and pick a model. Check the suggested name. Type a
+different one, pick another model and check that your name stays. Fill in "What it is for", press
+"Save model" and find the choice in an agent's "Preferred model" list.
 
 ### Add a model for scripted replies
 

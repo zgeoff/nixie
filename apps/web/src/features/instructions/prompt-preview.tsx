@@ -46,7 +46,9 @@ export function PromptPreview(props: PromptPreviewProps): ReactNode {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    heading.current?.focus();
+    if (props.previewRequest > 0) {
+      heading.current?.focus();
+    }
   }, [props.previewRequest]);
 
   const rendered = useQuery({

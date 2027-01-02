@@ -263,18 +263,29 @@ test('it asks you as the rule that you saved says, writes the note once you appr
 
   expect(activity).toInclude('Add this rule: Ask before notebook.write.');
 
-  const link = await ctx.view.evaluate<string>(
-    `document.querySelector('main a[target="_blank"][href^="/activity?action="]').href`,
-  );
+  const reader = await ctx.openDevice();
+  const actions = await reader.act('kernel.activity', { newestFirst: true, limit: 50 });
 
-  await ctx.view.navigate(link);
-  await ctx.waitForSelector('main a[href="/activity"]');
+  invariant(actions.kind === 'done', 'the owner can read activity');
+
+  const written = actions.value.records.find((record) => record.operation === 'notebook.write');
+
+  invariant(written, 'the approved note has its own action');
+
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  const address = new URL('/activity', origin);
+
+  address.searchParams.set('action', written.id);
+
+  await ctx.view.navigate(address.href);
+  await ctx.waitForSelector('main input[aria-label="Search activity"]');
 
   const linked = await ctx.waitForText('They grow by the fence.');
 
   expect(linked).toInclude('Write a note → done');
 
-  await ctx.openPageLink('Show everything nixie did');
+  await ctx.openPageLink('Latest');
   await ctx.waitForSelector('main input[aria-label="Search activity"]');
   await ctx.clickButton('Still open');
   await ctx.clickButton('Clear filters');
@@ -897,6 +908,80 @@ test('it goes idle when a send receipt arrives after two devices have each start
   });
 });
 
+test('it opens a full agent form without moving the roster on a desktop', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  await ctx.openPage('Agents');
+  await ctx.waitForButton('Add an agent');
+
+  const readButton = () =>
+    ctx.view.evaluate(`(() => {
+    const button = [...document.querySelectorAll('button')].find(node => node.textContent === 'Add an agent');
+    return button?.getBoundingClientRect().toJSON();
+  })()`);
+
+  const before = await readButton();
+
+  await ctx.clickButton('Add an agent');
+  await ctx.waitForSelector('form[aria-label="Add an agent"]');
+  await ctx.waitForPaint();
+
+  const visible = await ctx.view.evaluate(`(() => {
+    const form = document.querySelector('form[aria-label="Add an agent"]');
+    const panel = form.closest('dialog[open]');
+    const bounds = panel?.getBoundingClientRect();
+    return !!bounds && bounds.width >= 560 && bounds.width <= innerWidth &&
+      bounds.bottom <= innerHeight && bounds.top >= 0 && panel.scrollWidth <= panel.clientWidth;
+  })()`);
+
+  expect(visible).toBe(true);
+
+  await ctx.updateOption('dialog select[aria-label="Tools access"]', 'choose');
+
+  const search = 'dialog input[aria-label="Find a tool"]';
+
+  await ctx.waitForPaint();
+
+  const tool = await ctx.view.evaluate<string>(
+    `document.querySelector('dialog h4 + div input[type="checkbox"]')?.getAttribute('aria-label')`,
+  );
+
+  expect(tool).toBeTruthy();
+
+  await ctx.writeField(search, tool);
+  await ctx.waitForPaint();
+
+  const picker = `dialog input[type="checkbox"][aria-label="${tool}"]`;
+
+  await ctx.view.evaluate(`document.querySelector('${picker}').focus()`);
+  await ctx.view.press(' ');
+  await ctx.waitForPaint();
+
+  const selected = await ctx.view.evaluate(`document.querySelector('${picker}').checked`);
+
+  expect(selected).toBe(true);
+
+  await ctx.view.evaluate(`document.querySelector('${search}').focus()`);
+  await ctx.view.press('Escape');
+  await ctx.waitForPaint();
+
+  const cleared = await ctx.view.evaluate(`document.querySelector('${search}').value`);
+
+  expect(cleared).toBe('');
+
+  const during = await readButton();
+
+  expect(during).toStrictEqual(before);
+
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('body:not(:has(dialog[open]))');
+  await ctx.waitForPaint();
+
+  const after = await readButton();
+
+  expect(after).toStrictEqual(before);
+});
+
 test('it gives the name field focus on a phone and returns to Add an agent on cancel', async () => {
   const ctx = await setupTest({ conversation: [] });
 
@@ -916,10 +1001,19 @@ test('it gives the name field focus on a phone and returns to Add an agent on ca
   const form = await ctx.view.evaluate(`(() => {
     const field = document.activeElement;
     const box = field.getBoundingClientRect();
+    const modal = field.closest('dialog');
+    const save = modal.querySelector('button[type="submit"]');
+    const visible = () => {
+      const rect = save.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight;
+    };
+    const before = visible();
+    modal.scrollTop = modal.scrollHeight;
     return {
       label: field.labels[0].textContent.trim(),
       visible: box.top >= 0 && box.bottom <= innerHeight,
-      fits: document.documentElement.scrollWidth <= innerWidth,
+      actions: before && visible(),
+      fits: modal.scrollWidth <= modal.clientWidth && document.documentElement.scrollWidth <= innerWidth,
     };
   })()`);
 
@@ -929,16 +1023,33 @@ test('it gives the name field focus on a phone and returns to Add an agent on ca
   const focused = await ctx.view.evaluate('document.activeElement.textContent.trim()');
 
   expect({ form, focused }).toStrictEqual({
-    form: { label: 'Name', visible: true, fits: true },
+    form: { label: 'Name', visible: true, actions: true, fits: true },
     focused: 'Add an agent',
   });
 });
 
 test('it returns from the phone preview to the agent instructions you were editing', async () => {
   const ctx = await setupTest({ conversation: [] });
-  const origin = await ctx.view.evaluate<string>('location.origin');
 
-  await ctx.view.navigate(`${origin}/instructions`);
+  await ctx.openPage('Agents');
+
+  const link = 'main a[aria-label^="Instructions for "]';
+
+  await ctx.waitForSelector(link);
+
+  const label = await ctx.view.evaluate<string>(
+    `document.querySelector('${link}').getAttribute('aria-label')`,
+  );
+
+  await ctx.openPageLink(label);
+  await ctx.waitForSelector('main select');
+
+  const agent = await ctx.view.evaluate(`(() => {
+    const chosen = document.querySelector('main select').value;
+    return chosen !== '' && chosen === new URL(location.href).searchParams.get('agentID');
+  })()`);
+
+  expect(agent).toBe(true);
 
   await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
     width: 390,
@@ -993,8 +1104,12 @@ test('it focuses the new file path and fits both skill files on a phone', async 
 
   await ctx.clickButton('Add a skill');
   await ctx.writeField('textarea[aria-label="Text of SKILL.md"]', 'Sort the shopping list.');
+  await ctx.clickButton('Import folder');
+  await ctx.waitForButton('Choose folder');
+  await ctx.waitForSelector('dialog[aria-label="Add a skill"]:not(:has(textarea))');
+  await ctx.clickButton('Write a skill');
   await ctx.clickButton('Add a file');
-  await ctx.waitForSelector('section[aria-label="Add a skill"] input:focus');
+  await ctx.waitForSelector('dialog[aria-label="Add a skill"] input:focus');
   await ctx.waitForPaint();
 
   const added: unknown = await ctx.view.evaluate(`(() => {
@@ -1017,6 +1132,61 @@ test('it focuses the new file path and fits both skill files on a phone', async 
     added: { field: 'Path of file 2', visible: true, fits: true },
     words: 'Sort the shopping list.',
   });
+});
+
+test('it suggests a model name without moving the list or overwriting a name on a phone', async () => {
+  const ctx = await setupTest({ conversation: [] });
+  const origin = await ctx.view.evaluate<string>('location.origin');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.navigate(`${origin}/models`);
+  await ctx.waitForText('Working updates');
+  await ctx.clickButton('Add a model for agents');
+
+  const choice = 'dialog[aria-label="Add a model for agents"] select';
+  const name = 'dialog input[type="text"]';
+
+  await ctx.waitForSelector(`${choice}:focus`);
+
+  const options = await ctx.view.evaluate<string[]>(`Array.from(
+    document.querySelector('${choice}').querySelectorAll('option:enabled'),
+    option => option.value,
+  ).filter(Boolean)`);
+
+  const [first, second] = options;
+
+  invariant(first !== undefined && second !== undefined, 'the build offers more than one model');
+
+  await ctx.updateOption(choice, first);
+  await ctx.waitForPaint();
+
+  const added = await ctx.view.evaluate(`(() => {
+    const input = document.querySelector('${name}');
+    const panel = input.closest('dialog');
+    return { suggested: !!input.value, fits: panel.scrollWidth <= panel.clientWidth };
+  })()`);
+
+  expect(added).toStrictEqual({ suggested: true, fits: true });
+
+  await ctx.writeField(name, 'tideline');
+  await ctx.updateOption(choice, second);
+
+  const kept = await ctx.view.evaluate(`document.querySelector('${name}').value`);
+
+  expect(kept).toBe('tideline');
+
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('main button:focus');
+
+  const focused = await ctx.view.evaluate('document.activeElement.textContent.trim()');
+
+  expect(focused).toBe('Add a model for agents');
 });
 
 test('it checks weekly tool charges on a phone without using the tool', async () => {

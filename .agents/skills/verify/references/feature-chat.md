@@ -30,8 +30,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   words of the answer it had shown. Your next message starts a turn. In a thread with several
   agents, each agent that works has a button of its own, such as "Interrupt Wren".
 - live work: press "Show what nixie is doing" to check work without moving the conversation. Expand
-  a recent file or open a schedule. Check the computer with "Watch live". Press Escape to close it.
-  To leave the conversation, open an active thread or follow "See all activity" to Gossip.
+  a recent file or open a schedule. An active [computer](feature-computer.md) appears here without
+  waking the assistant. "Watch live" can wake a sleeping computer. Press Escape to close the window.
+  Open an active thread or follow "See all activity" to Gossip.
 - options: open "Options" to inspect model input, show transcript records, start fresh, pause or
   stop this thread, or cancel outgoing sends and timers. Press "Options" again to close the menu. To
   change a model, open "Participants" and choose a model beside an agent.

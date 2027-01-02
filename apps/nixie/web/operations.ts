@@ -1310,7 +1310,9 @@ declare module '@heynixie/contract' {
     // Shows the screen of the computer live. It opens over a live connection.
     // effects: computer.watch
     readonly 'computer.watch': {
-      readonly input: Readonly<Record<string, never>>;
+      readonly input: {
+        readonly preview?: true;
+      };
       readonly output: {
         readonly connectionID: string;
         readonly actionID: string;

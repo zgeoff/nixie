@@ -1,43 +1,19 @@
 import type { ReactNode } from 'react';
-import { useEffect, useId, useRef } from 'react';
+import { use, useId } from 'react';
 import { css } from '../../styled-system/css';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { ThreadModelPicker } from '../../system/modules/thread-model-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAccessField } from './agent-access-field.tsx';
-import { AgentTools } from './agent-tools.tsx';
+import { AgentDirectoryContext } from './agent-directory-context.ts';
 import type { AgentValues } from './types.ts';
 
-const accessFields = [
-  {
-    name: 'accounts',
-    label: 'Connected accounts',
-    usual: 'Use connected accounts under the usual rules.',
-    placeholder: 'studio@prints.example',
-    instruction: 'Enter one address or account ID per line. Leave the list empty for no accounts.',
-  },
-  {
-    name: 'skills',
-    label: 'Skills',
-    usual: 'Use all enabled skills.',
-    placeholder: 'proofreading',
-    instruction: 'Enter one exact skill name per line. Leave the list empty for no skills.',
-  },
-  {
-    name: 'places',
-    label: 'Places',
-    usual: 'Apply the usual rules to every place.',
-    placeholder: 'host nursery.example',
-    instruction:
-      'Enter one place per line, such as address orders@prints.example. Outside this list, an action needs your approval or a rule that covers it.',
-  },
-] as const;
+const accessFields = ['tools', 'accounts', 'skills', 'places'] as const;
 
 export interface AgentFieldsProps {
   // the agent you edit, or undefined for a new one
   readonly agentID?: string | undefined;
-  readonly availableTools: readonly string[];
   readonly fields: 'create' | 'edit' | 'clone';
   readonly values: AgentValues;
   readonly onChange: (change: Partial<AgentValues>) => void;
@@ -52,15 +28,11 @@ const pair = css({
 export function AgentFields(props: AgentFieldsProps): ReactNode {
   const values = props.values;
   const memoryHintID = useId();
-  const nameField = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    nameField.current?.focus();
-  }, []);
+  const directory = use(AgentDirectoryContext);
 
   const name = (
     <TextField
-      ref={nameField}
+      data-dialog-focus=""
       label="Name"
       placeholder="Garden planner"
       onChange={(event) => {
@@ -100,7 +72,7 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
         >
           <ThreadModelPicker
             agentID={props.agentID}
-            emptyLabel="The usual model"
+            emptyLabel={directory.defaultModel}
             fallback={<ModelNameField {...props} />}
             label="Preferred model"
             model={values.model}
@@ -153,42 +125,14 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
         })}
       >
         <h3 className={pageStyles.subheading}>Access</h3>
-        <div>
-          <AgentAccessField
-            instruction={
-              props.availableTools.length === 0
-                ? 'Enter one tool name per line. Leave empty for no tools.'
-                : 'Pick from the first agent’s tools below or enter one name per line. Leave empty for no tools.'
-            }
-            placeholder="notebook_read"
-            label="Tools"
-            onChange={(tools) => {
-              props.onChange({ tools });
-            }}
-            usual="This agent gets every tool, with each one nixie gains later."
-            value={values.tools}
-          />
-          {props.availableTools.length === 0 ? null : (
-            <AgentTools
-              tools={props.availableTools}
-              value={values.tools}
-              onChange={(tools) => {
-                props.onChange({ tools });
-              }}
-            />
-          )}
-        </div>
         {accessFields.map((access) => (
           <AgentAccessField
-            instruction={access.instruction}
-            key={access.name}
-            label={access.label}
+            name={access}
+            key={access}
             onChange={(value) => {
-              props.onChange({ [access.name]: value });
+              props.onChange({ [access]: value });
             }}
-            placeholder={access.placeholder}
-            usual={access.usual}
-            value={values[access.name]}
+            value={values[access]}
           />
         ))}
       </section>
@@ -201,11 +145,11 @@ function ModelNameField(props: AgentFieldsProps): ReactNode {
   return (
     <TextField
       label="Preferred model"
-      hint="Enter a configured model name, or leave blank for the usual model."
+      hint="Leave blank to use the default."
       onChange={(event) => {
         props.onChange({ model: event.target.value });
       }}
-      placeholder="The usual model"
+      placeholder="Default"
       type="text"
       value={props.values.model}
     />

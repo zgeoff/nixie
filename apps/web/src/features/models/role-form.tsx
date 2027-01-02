@@ -60,21 +60,20 @@ export function RoleForm(props: RoleFormProps): ReactNode {
   const limitHint =
     !isWindowTyped && kept !== null && kept > most
       ? `This model holds ${formatCount(most)} tokens. Your saved limit of ${formatCount(kept)} still applies to larger models.`
-      : `Leave blank to use all ${formatCount(most)} tokens. A lower limit brings summaries forward, including for named models.`;
+      : `Leave blank for ${formatCount(most)} tokens. Lower limits trigger earlier summaries for all conversation models.`;
 
   return (
     <form
       aria-labelledby={headingID}
       className={css({
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '3',
-        minWidth: '0',
-        borderRadius: 'panel',
-        borderWidth: '1px',
+        display: 'grid',
+        gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,2fr)' },
+        gap: { base: '3', md: '6' },
+        alignItems: 'start',
+        borderTopWidth: '1px',
         borderColor: 'border.hairline',
-        backgroundColor: 'surface',
-        padding: '4',
+        paddingBlock: '5',
+        '& fieldset': { minWidth: '0' },
       })}
       onSubmit={(event) => {
         event.preventDefault();
@@ -89,58 +88,63 @@ export function RoleForm(props: RoleFormProps): ReactNode {
         });
       }}
     >
-      <h3 className={css({ textStyle: 'panelTitle' })} id={headingID}>
-        {props.label}
-      </h3>
-      <p className={pageStyles.muted}>
-        {role === 'conversation'
-          ? 'Agents use this unless you pick a model for the agent or thread.'
-          : 'During a long turn, this model describes what the assistant is doing. Turn it off to hide that line.'}
-      </p>
-      {waiting === null ? null : <p role="alert">{waiting}</p>}
-      <fieldset disabled={saving.isPending} className={pageStyles.stack}>
-        <ChoiceFields
-          current={current}
-          none={props.none}
-          onPick={(choice) => {
-            setDraft({ choice });
-          }}
-          picked={picked}
-          providers={models.providers}
-        />
-        {hasWindow ? (
-          <TextField
-            hint={limitHint}
-            label="Most tokens in one request"
-            inputMode="numeric"
-            onChange={(event) => {
-              setWindowDraft(event.target.value);
+      <div className={css({ display: 'grid', gap: '2', minWidth: '0' })}>
+        <h3 className={css({ textStyle: 'panelTitle' })} id={headingID}>
+          {props.label}
+        </h3>
+        <p className={pageStyles.muted}>
+          {role === 'conversation'
+            ? 'Agents use this unless you choose another model for an agent or a thread.'
+            : 'This model writes the line that tells you what an agent is doing during a long reply. Choose Off to hide it.'}
+        </p>
+        {waiting === null ? null : <p role="alert">{waiting}</p>}
+      </div>
+      <div className={pageStyles.stack}>
+        <fieldset disabled={saving.isPending} className={pageStyles.stack}>
+          <ChoiceFields
+            current={current}
+            none={props.none}
+            onPick={(choice) => {
+              setDraft({ choice });
             }}
-            placeholder={String(most)}
-            {...(isWindowTyped && tokens === undefined
-              ? { error: `Enter a whole number from 1 to ${formatCount(most)}.` }
-              : {})}
-            type="text"
-            value={windowDraft ?? (kept === null ? '' : String(kept))}
-          />
-        ) : null}
-      </fieldset>
-      <div className={pageStyles.actions}>
-        <Pressable size="small" kind="sky" disabled={!canSave} type="submit" label="Use it" />
-        {isChanged ? (
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Discard changes"
-            disabled={saving.isPending}
-            onClick={discard}
-          />
+            picked={picked}
+            providers={models.providers}
+          >
+            {hasWindow ? (
+              <TextField
+                hint={limitHint}
+                label="Most tokens in one request"
+                inputMode="numeric"
+                onChange={(event) => {
+                  setWindowDraft(event.target.value);
+                }}
+                placeholder={String(most)}
+                {...(isWindowTyped && tokens === undefined
+                  ? { error: `Enter a whole number from 1 to ${formatCount(most)}.` }
+                  : {})}
+                type="text"
+                value={windowDraft ?? (kept === null ? '' : String(kept))}
+              />
+            ) : null}
+          </ChoiceFields>
+        </fieldset>
+        <div className={pageStyles.actions}>
+          <Pressable size="small" kind="sky" disabled={!canSave} type="submit" label="Use it" />
+          {isChanged ? (
+            <Pressable
+              kind="plain"
+              size="small"
+              label="Discard changes"
+              disabled={saving.isPending}
+              onClick={discard}
+            />
+          ) : null}
+        </div>
+        <PressWait press={saving.press} />
+        {saving.isError ? (
+          <p role="alert">{describePressError('The choice was not saved.', saving.error)}</p>
         ) : null}
       </div>
-      <PressWait press={saving.press} />
-      {saving.isError ? (
-        <p role="alert">{describePressError('The choice was not saved.', saving.error)}</p>
-      ) : null}
     </form>
   );
 }

@@ -1,13 +1,15 @@
 import { useInfiniteQuery, useIsMutating, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { useListSearch } from '../../system/act/use-list-search.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { SearchForm } from '../../system/design/search-field/search-form.tsx';
+import { SearchToolbar } from '../../system/design/search-field/search-toolbar.tsx';
 import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -29,23 +31,17 @@ const levels = [
 ] as const;
 
 const filters = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: '3',
   paddingBlock: '2',
   backgroundColor: 'bg.page',
   position: 'sticky',
   top: '0',
   zIndex: '3',
-  '& > form': { flex: '1 1 16rem', minWidth: '0' },
   '@media (max-width: 22rem)': {
-    '& > [role=group]': { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', width: 'full' },
+    '& [role=group]': { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', width: 'full' },
   },
   '@media (max-height: 35rem)': { position: 'static' },
 });
 
-const searchDelayMs = 200;
 const pageSize = 200;
 const firstPage: string | null = null;
 
@@ -57,19 +53,8 @@ export function PlacesPage(): ReactNode {
   const [isAdding, setIsAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   const [level, setLevel] = useState<Filter>('all');
-  const [words, setWords] = useState('');
-  const [query, setQuery] = useState('');
-  const trimmed = words.trim();
-
-  useEffect(
-    () =>
-      trimmed === query
-        ? undefined
-        : nixie.startTimer(() => {
-            setQuery(trimmed);
-          }, searchDelayMs),
-    [nixie, query, trimmed],
-  );
+  const search = useListSearch();
+  const query = search.query;
 
   const input = {
     detail: true,
@@ -170,39 +155,29 @@ export function PlacesPage(): ReactNode {
         />
       ) : null}
       <div className={filters}>
-        <form
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-
-            setQuery(trimmed);
-          }}
+        <SearchToolbar
+          search={
+            <SearchForm
+              label="Search places"
+              placeholder="Search by name or place"
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              {...search.field}
+            />
+          }
         >
-          <SearchField
-            label="Search places"
-            placeholder="Search by name or place"
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-            words={words}
-            onSearch={(next) => {
-              setWords(next);
+          <SegmentedControl<Filter>
+            label="Show places"
+            options={levels}
+            value={level}
+            onChange={(next) => {
+              setLevel(next);
 
-              if (next.trim() === '') {
-                setQuery('');
-              }
+              search.field.onSubmit();
             }}
           />
-        </form>
-        <SegmentedControl<Filter>
-          label="Show places"
-          options={levels}
-          value={level}
-          onChange={(next) => {
-            setLevel(next);
-            setQuery(trimmed);
-          }}
-        />
+        </SearchToolbar>
       </div>
       {places.some((place) => place.level === 'blocked') ? (
         <p className={pageStyles.muted}>
@@ -261,7 +236,7 @@ export function PlacesPage(): ReactNode {
       <ul aria-busy={listed.isPlaceholderData} aria-label="Places" className={pageStyles.list}>
         {places.map((place) => (
           <PlaceRow
-            isOff={isUpdating || listed.isRefetchError || isMissingCursor || query !== trimmed}
+            isOff={isUpdating || listed.isRefetchError || isMissingCursor || search.isTyping}
             key={place.placeID ?? `own ${place.place ?? ''}`}
             place={place}
           />

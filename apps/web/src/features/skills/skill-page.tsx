@@ -122,7 +122,16 @@ function SkillView(props: SkillViewProps): ReactNode {
     <article aria-label={skill.name} className={pageStyles.stack}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>{skill.name}</h1>
-        {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
+        <div className={pageStyles.actions}>
+          {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
+          {written === null ? null : (
+            <SkillControls
+              key={`${written.skillID}/${written.version}/${written.state}`}
+              onForgotten={props.onForgotten}
+              skill={written}
+            />
+          )}
+        </div>
       </div>
       <p>{skill.description}</p>
       <p className={pageStyles.muted}>
@@ -139,7 +148,6 @@ function SkillView(props: SkillViewProps): ReactNode {
       ) : (
         <>
           <SkillEditor skill={written} />
-          <SkillControls onForgotten={props.onForgotten} skill={written} />
           <SkillHistory skill={written} />
         </>
       )}

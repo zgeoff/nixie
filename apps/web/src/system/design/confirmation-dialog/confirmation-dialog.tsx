@@ -5,6 +5,7 @@ import { css } from '../../../styled-system/css';
 interface ConfirmationDialogProps {
   readonly heading: string;
   readonly children: ReactNode;
+  readonly size?: 'form';
 
   // Keep the choice on screen while the operation is in flight.
   readonly onDismiss: (() => void) | null;
@@ -24,6 +25,7 @@ const dialog = css({
   paddingInlineEnd: 'slipX',
   paddingBottom: 'slipY',
   width: '28rem',
+  '&[data-size=form]': { width: '42rem' },
   _backdrop: { backgroundColor: 'scrim' },
 });
 
@@ -90,6 +92,7 @@ export function ConfirmationDialog(props: ConfirmationDialogProps): ReactNode {
   return (
     <dialog
       aria-label={props.heading}
+      data-size={props.size}
       className={dialog}
       ref={ref}
       onCancel={(event) => {

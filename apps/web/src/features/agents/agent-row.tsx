@@ -1,13 +1,15 @@
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { use, useLayoutEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAccess } from './agent-access.tsx';
 import { AgentAction } from './agent-action.tsx';
+import { AgentDirectoryContext } from './agent-directory-context.ts';
 import { CloneAgent } from './clone-agent.tsx';
 import { EditAgent } from './edit-agent.tsx';
 import type { AgentSettings, ListedAgent } from './types.ts';
@@ -25,7 +27,6 @@ interface AgentRowProps {
   readonly matches: boolean;
   readonly agent: ListedAgent;
   readonly defaultAgentID: string | null;
-  readonly availableTools: readonly string[];
 }
 
 const rosterRow = css({
@@ -79,14 +80,20 @@ export function AgentRow(props: AgentRowProps): ReactNode {
   const controls = pickControls(agent, isDefault);
   const shown = open !== null && controls.includes(open) ? open : null;
   const settings = pickSettings(agent);
+  const directory = use(AgentDirectoryContext);
+  const instructions = directory.instructionsPage;
+  const menu = controls.filter((control) => control !== 'edit');
 
   useLayoutEffect(() => {
     const lostMatch = !props.matches && row.current?.contains(document.activeElement) === true;
 
     if (lostMatch || (previous.current !== null && shown === null)) {
-      const opener = row.current?.querySelector<HTMLButtonElement>(
-        `button[data-control="${previous.current}"]`,
-      );
+      const selector =
+        previous.current === 'edit'
+          ? 'button[data-control="edit"]'
+          : 'button[aria-haspopup="menu"]';
+
+      const opener = row.current?.querySelector<HTMLButtonElement>(selector);
 
       if (!props.matches) {
         row.current
@@ -145,69 +152,79 @@ export function AgentRow(props: AgentRowProps): ReactNode {
             </div>
             {settings === null ? null : (
               <p
-                className={css({ color: 'text.muted', textStyle: 'listDetail', marginTop: '5px' })}
+                className={css({
+                  color: 'text.muted',
+                  textStyle: 'note',
+                  marginTop: '2',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  columnGap: '3',
+                  rowGap: '1',
+                  '& span:first-child': {
+                    backgroundColor: 'bg.slip',
+                    paddingInline: '2',
+                    paddingBlock: '1',
+                    borderRadius: 'panelField',
+                    color: 'text',
+                  },
+                })}
               >
-                {formatAgentSummary(settings)}
+                <span>{settings.model ?? directory.defaultModel}</span>
+                <span>{formatToolCount(settings)}</span>
+                <span>Auto memory {settings.memory ? 'on' : 'off'}</span>
               </p>
             )}
           </div>
         </div>
-        {shown === null && controls.length > 0 ? (
+        {controls.length > 0 ? (
           <div
             className={css({
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'center',
-              columnGap: '5',
+              columnGap: { base: '2', md: '3' },
               rowGap: '1',
               paddingBlock: '1',
               '& button': { minHeight: '44px', marginBlock: '0' },
             })}
           >
-            {controls.map((control) => {
-              const label = labels[control];
-
-              const onClick = () => {
-                setOpen(control);
-              };
-
-              const accessible = `${label} ${name}`;
-
-              return control === 'edit' ? (
-                <Pressable
-                  key={control}
-                  data-control={control}
-                  aria-label={accessible}
-                  kind="plain"
-                  size="medium"
-                  label={label}
-                  onClick={onClick}
-                />
-              ) : (
-                <TextAction
-                  key={control}
-                  data-control={control}
-                  aria-label={accessible}
-                  size="quiet"
-                  onClick={onClick}
-                >
-                  {label}
-                </TextAction>
-              );
-            })}
+            {instructions === undefined ? null : (
+              <Link
+                className={pageStyles.sectionLink}
+                to={instructions}
+                search={{ agentID: agent.agentID }}
+                aria-label={`Instructions for ${name}`}
+              >
+                Instructions
+              </Link>
+            )}
+            <Pressable
+              data-control="edit"
+              aria-label={`Edit ${name}`}
+              kind="plain"
+              size="medium"
+              label="Edit"
+              onClick={() => {
+                setOpen('edit');
+              }}
+            />
+            <ActionMenu
+              label={`Actions for ${name}`}
+              items={menu.map((control) => ({
+                label: labels[control],
+                onSelect: () => {
+                  setOpen(control);
+                },
+              }))}
+            />
           </div>
         ) : null}
       </div>
       {shown === null ? null : (
-        <AgentControlForm
-          agent={agent}
-          availableTools={props.availableTools}
-          name={name}
-          onClose={close}
-          shown={shown}
-        />
+        <AgentControlForm agent={agent} name={name} onClose={close} shown={shown} />
       )}
-      {shown === null && settings !== null && agent.state === 'active' ? (
+      {settings !== null && agent.state === 'active' ? (
         <Disclosure label="Review access">
           <AgentAccess settings={settings} />
         </Disclosure>
@@ -234,19 +251,16 @@ function pickSettings(agent: ListedAgent): AgentSettings | null {
     : { ...agent, memory, model, tools };
 }
 
-function formatAgentSummary(settings: AgentSettings): string {
+function formatToolCount(settings: AgentSettings): string {
   const count = settings.tools.length;
 
-  const tools = settings.usesDefaultTools
+  return settings.usesDefaultTools
     ? 'All tools'
     : `${String(count)} ${count === 1 ? 'tool' : 'tools'}`;
-
-  return `${settings.model ?? 'Usual model'} · ${tools} · Auto memory ${settings.memory ? 'on' : 'off'}`;
 }
 
 interface AgentControlFormProps {
   readonly agent: ListedAgent;
-  readonly availableTools: readonly string[];
   readonly name: string;
   readonly onClose: () => void;
   readonly shown: AgentControl;
@@ -264,13 +278,7 @@ function AgentControlForm(props: AgentControlFormProps): ReactNode {
 
   return match(props.shown)
     .with('edit', () => (
-      <EditAgent
-        agent={agent}
-        availableTools={props.availableTools}
-        name={name}
-        onClose={onClose}
-        settings={settings}
-      />
+      <EditAgent agent={agent} name={name} onClose={onClose} settings={settings} />
     ))
     .with('clone', () => (
       <CloneAgent agent={agent} name={name} onClose={onClose} settings={settings} />

@@ -6,7 +6,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SearchField } from '../../system/design/search-field/search-field.tsx';
-import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
+import { SearchToolbar } from '../../system/design/search-field/search-toolbar.tsx';
 import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -16,10 +16,8 @@ import { formatSkillPlace } from './format-skill-place.ts';
 import { formatVersion } from './format-version.ts';
 import { SkillSwitch } from './skill-switch.tsx';
 
-// The skills and their switches, with a form to add a skill.
 export function SkillsPage(): ReactNode {
   const nixie = useNixieClient();
-  const [isAdding, setAdding] = useState(false);
   const [isAll, setAll] = useState(false);
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
@@ -40,41 +38,18 @@ export function SkillsPage(): ReactNode {
     <main className={pageStyles.page}>
       <div className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Skills</h1>
-        {listed.data === undefined ? null : (
-          <Pressable
-            type="button"
-            kind={isAdding ? 'plain' : 'sky'}
-            size="medium"
-            label={isAdding ? 'Hide form' : 'Add a skill'}
-            aria-expanded={isAdding}
-            onClick={() => {
-              setAdding(!isAdding);
-            }}
-          />
-        )}
+        <AddSkill skills={listed.data?.skills} />
       </div>
-      {listed.data === undefined ? null : (
-        <div hidden={!isAdding}>
-          <SlippedCard variant="panel">
-            <div className={css({ padding: { base: '4', md: '6' } })}>
-              <AddSkill skills={skills} isOpen={isAdding} />
-            </div>
-          </SlippedCard>
-        </div>
-      )}
-      <p className={pageStyles.muted}>
-        The assistant reads a skill before work that matches it. A skill you turn off stays out of
-        the conversation.
-      </p>
-      <div className={pageStyles.rowHeader}>
-        <div className={css({ flex: '1 1 15rem' })}>
+      <SearchToolbar
+        search={
           <SearchField
             words={query}
             onSearch={setQuery}
             label="Find a skill"
             placeholder="Search names, descriptions or tools"
           />
-        </div>
+        }
+      >
         <label
           className={css({
             display: 'flex',
@@ -88,7 +63,7 @@ export function SkillsPage(): ReactNode {
           <TickBox isTicked={isAll} label="Show retired skills" onTick={setAll} />
           Show retired skills
         </label>
-      </div>
+      </SearchToolbar>
       {listed.isPending ? <p className={pageStyles.muted}>Loading the skills…</p> : null}
       {listed.isError ? (
         <p role="alert">

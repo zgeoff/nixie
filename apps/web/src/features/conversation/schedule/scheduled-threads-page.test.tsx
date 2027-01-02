@@ -680,14 +680,14 @@ test.each([
     description: {
       kind: 'drawn',
       value: {
-        sentence: 'Schedule fresh threads',
+        sentence: 'Schedule a thread',
         fields: [
           {
             label: 'Message',
             value: 'Check the watering can',
             edit: { kind: 'text', path: ['message'] },
           },
-          { label: 'When', value: 'Friday at noon' },
+          { label: 'When', value: 'once on Friday at noon' },
           { label: 'Agent', value: row.value },
         ],
       },
@@ -730,7 +730,7 @@ test.each([
 
   const line = await rendered.findByRole('button', { name: /Check the watering can/u });
 
-  expect(line).toHaveTextContent('Friday at noon');
+  expect(line).toHaveTextContent('Schedule “Check the watering can” · once on Friday at noon');
 
   await user.click(line);
 
@@ -740,7 +740,10 @@ test.each([
     expect(fields).toHaveTextContent(row.target);
   });
 
-  expect(rendered.getByText('Technical details').closest('details')).toHaveTextContent(row.value);
+  const recorded = rendered.getByText('Agent (as recorded)');
+
+  expect(recorded.closest('details')).not.toHaveAttribute('open');
+  expect(recorded.nextElementSibling).toHaveTextContent(row.value);
   expect(stub.calls.filter((call) => call.operation === 'kernel.answer')).toHaveLength(0);
 
   if (row.choice === 'Read') {

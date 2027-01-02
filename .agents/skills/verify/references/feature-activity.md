@@ -13,24 +13,26 @@ you can open each tool it used, and forget the action's input and result.
   row shows already are left out. For a note write, check the note's text. For a program, check
   whether it is waiting for approval or still running after approval. The details have no "Forget"
   button.
-- forget: in the conversation, open a completed turn's work summary, open a tool, and press
-  "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list. Check that Activity
-  hides the action's input and result.
+- forget: open the counts under a reply, expand the tool count and open the call. In "Tool actions",
+  choose "Forget". Press "Forget for good" or "Keep". After you confirm, check that Activity hides
+  the input and result and that the tool stays in the list.
 - working-line: beside the spinner, a line appears in a turn that has used a tool and is 6 seconds
   old. The line disappears when a card waits or the turn ends.
 
 ## How a user reaches it
 
-- Press "Gossip" in the main navigation, or press "See Activity." on an answered card. Choose "Still
-  open" to find pending actions. Use "Who" to filter the actions you have loaded.
+- Open "Gossip". Search the timeline, choose "Still open" to find pending actions or use "Who" to
+  filter the actions you have loaded.
+- Follow the Activity link on an answered card. Check the expanded row and the earlier actions below
+  it. Press "Latest" to return to the newest actions.
 - For the forget and the working line, stay on the conversation while a turn works. The working line
-  also needs a model for "Small requests" on `/models`.
+  also needs a model for "Working updates" on `/models`.
 
 ## How to drive it
 
-Choose the scripted model for small requests first. The form "Small requests" on `/models` starts at
-"Off". Press `End` on its "Model" field to pick the scripted model, which is last, then press "Use
-it" by its ref.
+Choose a model for the line that describes the work. The form "Working updates" on `/models` starts
+at "Off". Press `End` on its "Model" field to pick the scripted model, which is last, then press
+"Use it" by its ref.
 
 Then hold a turn open. Queue a tool use before the turn's reply, such as the notes that `--notebook`
 writes:
@@ -46,10 +48,10 @@ bun verify browser snapshot --until-text 'Counting the herons'
 Forget an earlier message while the turn is held. Check that the turn continues.
 
 Wait for "The count is in." Reload the conversation and press the blocks below that reply. Open a
-notebook write by its ref. Press "Forget", then "Forget for good". Check that the note in Notebook
-still has its text and the transcript still holds the tool call. Find the erased action's
-`subject_id` in the query below. Open `/activity?action=<subject_id>` and check that the action's
-input and result are gone.
+notebook write by its ref. In "Tool actions", press "Forget", then "Forget for good". Check that the
+note in Notebook still has its text and the transcript still holds the tool call. Find the erased
+action's `subject_id` in the query below. Open `/activity?action=<subject_id>` and check that the
+action's input and result are gone.
 
 ```wringer
 bun verify browser click --role link --name Gossip

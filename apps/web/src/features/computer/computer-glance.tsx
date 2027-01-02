@@ -8,6 +8,7 @@ import { PictureBlock } from '../../system/design/picture-block/picture-block.ts
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { makePreviewViewer } from './make-preview-viewer.ts';
 import { STARTING, startLiveDesktop } from './start-live-desktop.ts';
 import type { LiveDesktop, StartViewer } from './types.ts';
 
@@ -30,9 +31,11 @@ const controls = css({
   borderRadius: 'panelField',
   backgroundColor: 'bg.slip',
   '&:has(> svg + p)': { gridTemplateColumns: 'auto minmax(0,1fr)' },
+  '&:has(> svg + p + button) > button': { gridColumn: '1 / -1', justifySelf: 'end' },
 });
 
 const descriptions = {
+  idle: null,
   connecting: 'Connecting…',
   waking: 'Waking the computer…',
   watching: 'View only',
@@ -50,69 +53,119 @@ export function ComputerGlance(props: ComputerGlanceProps): ReactNode {
   const nixie = useNixieClient();
   const screen = useRef<HTMLDivElement>(null);
   const [desktop, setDesktop] = useState<LiveDesktop | null>(null);
-
-  const control = match(desktop?.status)
-    .with(undefined, () => ({ watching: false, label: 'Watch live' }))
-    .with('refused', () => ({ watching: false, label: null }))
-    .with('failed', 'ended', () => ({ watching: false, label: 'Reconnect' }))
-    .with('connecting', 'waking', 'moving', 'watching', () => ({
-      watching: true,
-      label: 'Stop watching',
-    }))
-    .exhaustive();
-
-  const watching = control.watching;
+  const [mode, setMode] = useState<'preview' | 'watch' | 'off'>('preview');
+  const readViewer = props.readViewer ?? readScreenViewer;
+  const watching = mode === 'watch';
 
   const viewer = useQuery({
     queryKey: ['computer', 'viewer'],
-    queryFn: props.readViewer ?? readScreenViewer,
+    queryFn: readViewer,
     enabled: watching,
     staleTime: Infinity,
     retry: false,
   });
 
-  useEffect(
-    () =>
-      nixie.page.subscribe((isShown) => {
-        if (!isShown) {
-          setDesktop(null);
-        }
-      }),
-    [nixie.page],
-  );
+  const startViewer = watching ? viewer.data : undefined;
 
-  const startViewer = viewer.data;
-
-  // Opening a live view can wake both the desktop and the agent.
   useEffect(() => {
     const target = screen.current;
 
-    const live =
-      watching && startViewer && target && nixie.page.isShown()
-        ? startLiveDesktop(nixie, {
-            target,
-            startViewer,
-            readOnly: true,
-            onChange: setDesktop,
-            onCopy: () => {},
-          })
-        : null;
+    if (!target || mode === 'off') {
+      return () => {};
+    }
 
-    return live?.stop;
-  }, [nixie, startViewer, watching]);
+    let stop = () => {};
+    let finished = false;
+    let shown: boolean | null = null;
+
+    const update = (visible: boolean) => {
+      if (finished || visible === shown) {
+        return;
+      }
+
+      shown = visible;
+
+      stop();
+
+      if (!visible) {
+        setDesktop(null);
+
+        if (mode === 'watch') {
+          finished = true;
+
+          setMode('preview');
+        }
+
+        return;
+      }
+
+      const start = mode === 'preview' ? makePreviewViewer(readViewer) : startViewer;
+
+      if (start) {
+        stop = startLiveDesktop(nixie, {
+          target,
+          startViewer: start,
+          mode,
+          onChange: (next) => {
+            if (next.status === 'refused' || next.status === 'failed' || next.status === 'ended') {
+              finished = true;
+
+              if (mode === 'watch') {
+                setMode('off');
+              }
+            }
+
+            setDesktop(next);
+          },
+          onCopy: () => {},
+        }).stop;
+      }
+    };
+
+    const unsubscribe = nixie.page.subscribe(update);
+
+    update(nixie.page.isShown());
+
+    return () => {
+      unsubscribe();
+      stop();
+    };
+  }, [mode, nixie, readViewer, startViewer]);
 
   const failed = watching && viewer.isError;
-  const label = failed ? 'Try again' : control.label;
+  const isPreview = mode === 'preview';
+  const isShowing = desktop?.status === 'watching' || desktop?.status === 'waking';
+  const showMonitor = !watching && !isShowing;
+
+  const label = match({ failed, watching, isShowing, isPreview, status: desktop?.status })
+    .with({ failed: true }, () => 'Try again')
+    .with({ watching: true }, () => 'Stop watching')
+    .with({ status: 'refused' }, { isShowing: true }, () => null)
+    .with(
+      { isPreview: false, status: 'failed' },
+      { isPreview: false, status: 'ended' },
+      () => 'Reconnect',
+    )
+    .otherwise(() => 'Watch live');
 
   const toggle = () => {
     if (failed) {
       void viewer.refetch();
-    } else {
-      const next = !watching && nixie.page.isShown() ? STARTING : null;
-
-      setDesktop(next);
+    } else if (watching) {
+      setMode('off');
+      setDesktop(null);
+    } else if (nixie.page.isShown()) {
+      setMode('watch');
+      setDesktop(STARTING);
     }
   };
+
+  const description = match({ failed, isPreview, desktop })
+    .with({ failed: true }, () => 'The viewer didn’t load.')
+    .with({ desktop: null }, () => null)
+    .with({ isPreview: true, desktop: { status: 'waking' } }, () => 'Connecting…')
+    .with({ isPreview: true, desktop: { status: 'failed' } }, () => 'Preview unavailable.')
+    .otherwise((state) => state.desktop?.refusal ?? descriptions[state.desktop?.status ?? 'idle']);
 
   return (
     <section aria-label="Computer">
@@ -122,32 +175,35 @@ export function ComputerGlance(props: ComputerGlanceProps): ReactNode {
           className={pageStyles.sectionLink}
           to="/computer"
           onClick={() => {
+            setMode('off');
             setDesktop(null);
           }}
         >
           Full view
         </Link>
       </div>
-      <div className={controls}>
-        {desktop === null || desktop.status === 'refused' ? <Monitor /> : null}
-        {desktop === null ? null : (
-          <p className={pageStyles.muted} role="status">
-            {failed ? 'The viewer didn’t load.' : (desktop.refusal ?? descriptions[desktop.status])}
-          </p>
-        )}
-        {label === null ? null : (
-          <Pressable
-            kind={watching ? 'plain' : 'sky'}
-            size="small"
-            label={label}
-            onClick={toggle}
-          />
-        )}
-      </div>
+      {isPreview && isShowing ? null : (
+        <div className={controls}>
+          {showMonitor ? <Monitor /> : null}
+          {description === null ? null : (
+            <p className={pageStyles.muted} role="status">
+              {description}
+            </p>
+          )}
+          {label === null ? null : (
+            <Pressable
+              kind={watching ? 'plain' : 'sky'}
+              size="small"
+              label={label}
+              onClick={toggle}
+            />
+          )}
+        </div>
+      )}
       <div
         aria-label="Computer preview"
         className={preview}
-        hidden={desktop?.status !== 'watching' && desktop?.status !== 'waking'}
+        hidden={!isShowing}
         inert
         ref={screen}
         role="img"

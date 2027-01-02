@@ -44,7 +44,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## How a user reaches it
 
 - The model saves a fact during a turn of the conversation, as the [chat map](feature-chat.md) says.
-- Open "Memory" in the main navigation. Open `/memory?query=` for a search, or `/memory?view=` for a
+- Open "Brain" in the main navigation. Open `/memory?query=` for a search, or `/memory?view=` for a
   list.
 
 ## How to drive it
@@ -57,8 +57,11 @@ bun verify action script-reply --memory 'The user keeps bees on the allotment.' 
 bun verify browser goto /
 bun verify browser type --role textbox --name Message --value 'I took the bees some sugar water today.'
 bun verify browser click --role button --name Send
-bun verify browser snapshot --until-text 'Remembered 1 fact'
+bun verify browser snapshot --until-text 'I will remember that.'
 ```
+
+Open the counts below the reply by ref, expand the tool count and open "Remembered 1 fact". Read
+which fact the assistant added and follow its link to the saved text.
 
 To script a fact with an end, a topic or a trigger, or any other call of memory's tools, pass the
 calls yourself. `$message` in a list stands for the message you send next:

@@ -24,7 +24,9 @@ thread. The user can also approve edits an agent proposes.
 
 ## How a user reaches it
 
-- Open "Instructions" in the main navigation, then press "Edit" under a text.
+- Open "Instructions" in Friends and choose an agent, or open "Instructions" beside the agent in
+  [Agents](feature-agents.md). Follow the same link after a reload to check who you are editing.
+- Open a prompt to see its layout first. Press "Edit" under the part you want to change.
 - Ask in the conversation for a change, then open "Approvals".
 
 ## How to drive it
@@ -53,9 +55,10 @@ bun verify action script-reply --text 'Latin it is.'
 Press "Edit safety in Shared guidance" to replace the safety part, and "Reset safety in Shared
 guidance" to put it back.
 
-To check an edit for one agent, select that agent and a thread where it takes part in the preview.
-Save the edit, then send a message in that thread. Use `bun verify model input --in-system` to
-compare the preview with the saved request from that turn.
+Choose a thread the agent takes part in. On a wide screen, read the saved prompt next to the editor.
+On a phone, press "Preview full prompt". Change the agent's instructions and press "Preview edit".
+Choose "Back to edit" to check the cursor returns to your draft. Save it and send a message in that
+thread. Compare the preview with the request in `bun verify model input --in-system`.
 
 ## Gotchas
 

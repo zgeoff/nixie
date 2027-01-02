@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import type { Press } from '../../system/act/types.ts';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentFields } from './agent-fields.tsx';
@@ -12,7 +12,6 @@ import type { AgentValues } from './types.ts';
 
 interface AgentFormProps {
   readonly agentID?: string;
-  readonly availableTools?: readonly string[];
   readonly label: string;
   readonly submitLabel: string;
   readonly base: AgentValues;
@@ -39,7 +38,13 @@ export function AgentForm(props: AgentFormProps): ReactNode {
     !saving.waitsForApproval && values.name.trim() !== '' && (props.isSendable?.(values) ?? true);
 
   return (
-    <SlippedCard variant="panel">
+    <ConfirmationDialog
+      heading={props.label}
+      {...(props.fields === 'clone' ? {} : { size: 'form' as const })}
+      onDismiss={
+        saving.isPending && saving.press.state !== 'waiting-for-tap' ? null : props.onCancel
+      }
+    >
       <form
         aria-label={props.label}
         className={css({
@@ -47,7 +52,7 @@ export function AgentForm(props: AgentFormProps): ReactNode {
           gridTemplateColumns: 'minmax(0,1fr)',
           display: 'grid',
           gap: '5',
-          padding: { base: '4', md: '6' },
+          '& input, & select, & textarea': { scrollMarginBottom: '6rem' },
           width: 'full',
           '& fieldset': { gap: '16px', minWidth: '0' },
           '& input:not([type=checkbox]):not([type=search]), & textarea, & select': {
@@ -62,14 +67,12 @@ export function AgentForm(props: AgentFormProps): ReactNode {
           }
         }}
       >
-        <h2 className={pageStyles.subheading}>{props.label}</h2>
         <fieldset
           className={pageStyles.stack}
           disabled={saving.isPending || saving.waitsForApproval}
         >
           <AgentFields
             agentID={props.agentID}
-            availableTools={props.availableTools ?? []}
             fields={props.fields}
             onChange={(change) => {
               setTyped((current) => ({ ...current, ...change }));
@@ -84,7 +87,12 @@ export function AgentForm(props: AgentFormProps): ReactNode {
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: '2',
-            paddingTop: '3',
+            position: 'sticky',
+            bottom: '0',
+            backgroundColor: 'bg.card',
+            zIndex: '1',
+            '& p': { flexBasis: 'full', textStyle: 'note', maxHeight: '20dvh', overflowY: 'auto' },
+            paddingBlock: '3',
             borderTopWidth: '1px',
             borderColor: 'border.hairline',
           })}
@@ -104,15 +112,15 @@ export function AgentForm(props: AgentFormProps): ReactNode {
             onClick={props.onCancel}
             type="button"
           />
+          <PressWait press={saving.press} />
+          {saving.waitsForApproval ? (
+            <p role="status">Open Approvals to review this request.</p>
+          ) : null}
+          {saving.error === null ? null : (
+            <p role="alert">{describePressError(props.failure, saving.error)}</p>
+          )}
         </div>
-        <PressWait press={saving.press} />
-        {saving.waitsForApproval ? (
-          <p role="status">Open Approvals to review this request.</p>
-        ) : null}
-        {saving.error === null ? null : (
-          <p role="alert">{describePressError(props.failure, saving.error)}</p>
-        )}
       </form>
-    </SlippedCard>
+    </ConfirmationDialog>
   );
 }

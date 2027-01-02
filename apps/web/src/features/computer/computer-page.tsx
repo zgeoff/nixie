@@ -104,6 +104,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
     }
 
     const live = startLiveDesktop(nixie, {
+      mode: 'control',
       target: element,
       startViewer,
       onChange: (next) => {
@@ -371,6 +372,7 @@ function useClearedOnLeave(clear: () => void): void {
 }
 
 const SENTENCES: Readonly<Record<Exclude<LiveDesktop['status'], 'refused'>, string>> = {
+  idle: 'The computer is asleep.',
   connecting: 'Connecting to the computer.',
   waking: 'The computer is waking.',
   watching: "Your input won't reach the computer until you take over.",

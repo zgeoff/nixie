@@ -1,10 +1,8 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import type { Actors } from '../actors/use-actors.ts';
 import { Disclosure } from '../design/disclosure/disclosure.tsx';
-import { pageStyles } from '../shell/page-styles.ts';
 import { formatSubject } from '../subjects/format-subject.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { ActionContents } from './action-contents.tsx';
@@ -200,17 +198,6 @@ export function ActionRow(props: ActionRowProps): ReactNode {
             ))}
         {isOpen ? (
           <div className={opened}>
-            {props.isOpenAtFirst === true ? null : (
-              <Link
-                to="/activity"
-                target="_blank"
-                rel="noopener noreferrer"
-                search={{ action: props.record.id }}
-                className={pageStyles.sectionLink}
-              >
-                Open action in new tab
-              </Link>
-            )}
             {props.record.cause.length === 0 ? null : (
               <Disclosure label="Related records">
                 <ol>

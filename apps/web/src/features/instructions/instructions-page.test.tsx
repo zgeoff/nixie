@@ -45,6 +45,48 @@ function setupTest() {
   return { user: userEvent.setup(), stub };
 }
 
+test('it previews the linked agent without first reading another agent’s instructions', async () => {
+  const ctx = setupTest();
+
+  const page = renderLivePages({
+    stub: ctx.stub,
+    module: instructionsModule,
+    path: '/instructions?agentID=two',
+  });
+
+  const agent = await page.findByRole('combobox', { name: 'Agent' });
+  const preview = await page.findByLabelText('Full system prompt');
+
+  expect(agent).toHaveValue('two');
+  expect(preview).toHaveTextContent('Saved words');
+
+  expect(
+    ctx.stub.calls
+      .filter((call) => call.operation === 'instructions.read')
+      .map((call) => pickField(call.input, 'agentID')),
+  ).toStrictEqual(['two', 'two']);
+});
+
+test('it asks you to choose an agent when the linked one has disappeared', async () => {
+  const ctx = setupTest();
+
+  const page = renderLivePages({
+    stub: ctx.stub,
+    module: instructionsModule,
+    path: '/instructions?agentID=gone',
+  });
+
+  const agent = await page.findByRole('combobox', { name: 'Agent' });
+
+  expect(page.getByRole('alert')).toHaveTextContent('Choose another agent');
+  expect(ctx.stub.calls.filter((call) => call.operation === 'instructions.read')).toHaveLength(0);
+
+  await ctx.user.selectOptions(agent, 'two');
+  await page.findByRole('button', { name: 'Edit Agent instructions' });
+
+  expect(agent).toHaveValue('two');
+});
+
 test('it shows the persona first, then each prompt in the order nixie lists them', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],

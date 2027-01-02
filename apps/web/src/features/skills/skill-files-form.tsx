@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { SkillFile } from './types.ts';
@@ -57,6 +59,22 @@ export function SkillFilesForm(props: SkillFilesFormProps): ReactNode {
     props.onChange(props.files.map((held, at) => (at === index ? next : held)));
   };
 
+  const pathControl =
+    file === undefined ? null : (
+      <label className={pageStyles.field}>
+        {props.files.length === 1 ? 'File path' : `Path of file ${index + 1}`}
+        <input
+          ref={path}
+          className={box}
+          onChange={(event) => {
+            change({ path: event.target.value, text: file.text });
+          }}
+          placeholder="references/seasons.md"
+          value={file.path}
+        />
+      </label>
+    );
+
   return (
     <div
       className={css({
@@ -66,9 +84,17 @@ export function SkillFilesForm(props: SkillFilesFormProps): ReactNode {
         minWidth: '0',
       })}
     >
-      <div className={pageStyles.rowHeader}>
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'end',
+          gap: '3',
+          flexWrap: 'wrap',
+          minWidth: '0',
+        })}
+      >
         {props.files.length < 2 ? (
-          <strong className={css({ textStyle: 'menuGroup' })}>{name}</strong>
+          <div className={css({ flex: '1 1 10rem', minWidth: '0' })}>{pathControl}</div>
         ) : (
           <label
             className={css({
@@ -117,18 +143,7 @@ export function SkillFilesForm(props: SkillFilesFormProps): ReactNode {
       </div>
       {file === undefined ? null : (
         <>
-          <label className={pageStyles.field}>
-            Path of file {index + 1}
-            <input
-              ref={path}
-              className={box}
-              onChange={(event) => {
-                change({ path: event.target.value, text: file.text });
-              }}
-              placeholder="references/seasons.md"
-              value={file.path}
-            />
-          </label>
+          {props.files.length < 2 ? null : pathControl}
           <textarea
             aria-label={`Text of ${name}`}
             className={box}
@@ -146,22 +161,32 @@ export function SkillFilesForm(props: SkillFilesFormProps): ReactNode {
           />
           {props.files.length < 2 ? null : (
             <div className={pageStyles.actions}>
+              <Pressable
+                kind="plain"
+                size="small"
+                label="Leave out"
+                aria-label={`Leave out ${name}`}
+                onClick={() => {
+                  setOmitting(file);
+                }}
+              />
               {omitting === file ? (
-                <>
-                  <p>Leave {name} out of this draft?</p>
-                  <Pressable
-                    kind="plain"
-                    size="small"
-                    label="Keep file"
-                    onClick={() => {
+                <ConfirmationDialog
+                  heading={`Leave out ${name}?`}
+                  onDismiss={() => {
+                    setOmitting(null);
+                  }}
+                >
+                  <p>This removes the file from the draft.</p>
+                  <ConfirmButtons
+                    cancelLabel="Keep file"
+                    confirmLabel="Leave it out"
+                    disabled={false}
+                    pending={false}
+                    onCancel={() => {
                       setOmitting(null);
                     }}
-                  />
-                  <Pressable
-                    kind="pink"
-                    size="small"
-                    label="Leave it out"
-                    onClick={() => {
+                    onConfirm={() => {
                       setOmitting(null);
 
                       const previous = index === 0 ? 1 : index - 1;
@@ -172,21 +197,12 @@ export function SkillFilesForm(props: SkillFilesFormProps): ReactNode {
                       });
 
                       props.onChange(props.files.filter((_held, at) => at !== index));
-                      path.current?.focus();
+
+                      added.current = true;
                     }}
                   />
-                </>
-              ) : (
-                <Pressable
-                  kind="plain"
-                  size="small"
-                  label="Leave out"
-                  aria-label={`Leave out ${name}`}
-                  onClick={() => {
-                    setOmitting(file);
-                  }}
-                />
-              )}
+                </ConfirmationDialog>
+              ) : null}
             </div>
           )}
         </>

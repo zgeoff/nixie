@@ -31,7 +31,7 @@ export function FailureSentence(props: FailureSentenceProps): ReactNode {
         </span>
       </div>
       <p>{entry.reason}</p>
-      <p>{failure.detail}</p>
+      {failure.detail === null ? null : <p>{failure.detail}</p>}
       <div className={pageStyles.rowHeader}>
         <p className={pageStyles.muted}>
           {entry.times > 1 ? 'Since' : 'At'} <ShownTime atMs={entry.sinceMs} />
@@ -55,7 +55,7 @@ function describeFailure(entry: FailureSentenceProps['entry']) {
   if (entry.send !== undefined) {
     return {
       label: 'Waiting to send',
-      detail: 'nixie could not check your rules. nixie keeps trying.',
+      detail: 'nixie will check your rules again.',
     };
   }
 
@@ -74,5 +74,5 @@ function describeFailure(entry: FailureSentenceProps['entry']) {
     return { label: 'Failed', detail: 'nixie does not try it again.' };
   }
 
-  return { label: 'Retrying', detail: 'nixie keeps trying.' };
+  return { label: 'Retrying', detail: null };
 }

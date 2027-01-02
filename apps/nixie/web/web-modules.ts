@@ -1,6 +1,6 @@
 import type { WebModule } from '@heynixie/web';
 import {
-  agentsModule,
+  buildAgentsModule,
   buildMomentsModule,
   buildNotebookModule,
   buildWalletModule,
@@ -89,7 +89,92 @@ export const webModules: readonly WebModule<string>[] = [
     ...buildMomentsModule({ memory: { module: 'memory', type: 'memory.item', to: '/memory' } }),
   },
   { ...screensModule, area: 'Tinker', group: 'Displays' },
-  { ...agentsModule, area: 'Friends' },
+  {
+    area: 'Friends',
+    ...buildAgentsModule({
+      instructionsPage: '/instructions',
+      model: {
+        operation: 'models.read',
+        read: async (read) => {
+          const models = await read('models.read', {});
+
+          return models.conversation.choice?.model ?? null;
+        },
+      },
+      accounts: {
+        operation: 'google.list-accounts',
+        read: async (read) => {
+          const result = await read('google.list-accounts', {});
+
+          const connected = result.accounts.filter((account) => account.isOn);
+
+          return connected.map((account) => {
+            const unique =
+              connected.filter((other) => other.address === account.address).length === 1;
+
+            const label = unique ? account.address : `${account.address} (${account.shortID})`;
+
+            return {
+              label,
+              value: unique ? account.address : account.accountID,
+              detail: account.state === 'working' ? undefined : 'Check the connection',
+            };
+          });
+        },
+      },
+      skills: {
+        operation: 'skills.list',
+        read: async (read) => {
+          const result = await read('skills.list', {});
+
+          return result.skills
+            .filter((skill) => skill.state === 'in-force')
+            .map((skill) => ({
+              value: skill.name,
+              label: skill.name,
+              detail: skill.description,
+              group: skill.isOn ? 'Enabled' : 'Switched off',
+            }));
+        },
+      },
+      places: {
+        operation: 'places.list',
+        read: async (read) => {
+          const choices = [];
+          let after: string | null = null;
+
+          do {
+            const input: { after?: string } = after === null ? {} : { after };
+
+            const page = await read('places.list', input);
+
+            for (const entry of page.places) {
+              if (
+                entry.level === 'blocked' ||
+                entry.place === null ||
+                (entry.kind !== 'site' && entry.kind !== 'address')
+              ) {
+                continue;
+              }
+
+              const kind = entry.kind === 'site' ? 'host' : 'address';
+
+              choices.push({
+                value: `${kind} ${entry.place}`,
+                label: entry.name ?? entry.place,
+                ...(entry.name === null ? {} : { detail: entry.place }),
+                group: entry.kind === 'site' ? 'Sites' : 'Email addresses',
+              });
+            }
+
+            after = page.nextAfter;
+          } while (after !== null);
+
+          return choices;
+        },
+      },
+    }),
+  },
   { ...instructionsModule, area: 'Friends' },
   { ...skillsModule, area: 'Friends' },
   { ...rulesModule, area: 'Tinker', group: 'Access' },

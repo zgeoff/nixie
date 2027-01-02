@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { use } from 'react';
 import { css } from '../../styled-system/css';
+import { AgentDirectoryContext } from './agent-directory-context.ts';
 import type { AgentSettings } from './types.ts';
 
 interface AgentAccessProps {
@@ -15,34 +17,52 @@ const details = css({
   paddingInline: '3',
   paddingBlock: '2',
   '& dt': { color: 'text.muted', textStyle: 'noteStrong' },
-  '& dd': { overflowWrap: 'anywhere', _phone: { marginBottom: '2' } },
+  '& dd': {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '1.5',
+    overflowWrap: 'anywhere',
+    _phone: { marginBottom: '2' },
+  },
+  '& dd span': {
+    backgroundColor: 'bg.slip',
+    borderRadius: 'panelField',
+    paddingInline: '2',
+    paddingBlock: '1',
+    textStyle: 'note',
+  },
 });
 
 export function AgentAccess(props: AgentAccessProps): ReactNode {
   const settings = props.settings;
+  const directory = use(AgentDirectoryContext);
 
   return (
     <dl className={details}>
       {props.showPreferences === true ? (
         <>
           <dt>Preferred model</dt>
-          <dd>{settings.model ?? 'The usual model'}</dd>
+          <dd>{settings.model ?? directory.defaultModel}</dd>
           <dt>Memory</dt>
           <dd>{settings.memory ? 'On' : 'Off'}</dd>
         </>
       ) : null}
       <dt>Tools</dt>
-      <dd>{settings.usesDefaultTools === true ? 'Every tool' : formatSelection(settings.tools)}</dd>
+      <dd>{settings.usesDefaultTools === true ? 'Every tool' : renderSelection(settings.tools)}</dd>
       <dt>Connected accounts</dt>
-      <dd>{formatSelection(settings.accounts)}</dd>
+      <dd>{renderSelection(settings.accounts)}</dd>
       <dt>Skills</dt>
-      <dd>{formatSelection(settings.skills)}</dd>
+      <dd>{renderSelection(settings.skills)}</dd>
       <dt>Places</dt>
-      <dd>{formatSelection(settings.places, 'External places need approval or a rule')}</dd>
+      <dd>{renderSelection(settings.places, 'External places need approval or a rule')}</dd>
     </dl>
   );
 }
 
-function formatSelection(values: readonly string[] | undefined, empty = 'None'): string {
-  return values === undefined ? 'Usual access' : values.join(', ') || empty;
+function renderSelection(values: readonly string[] | undefined, empty = 'None'): ReactNode {
+  if (values === undefined) {
+    return 'Default access';
+  }
+
+  return values.length === 0 ? empty : values.map((value) => <span key={value}>{value}</span>);
 }

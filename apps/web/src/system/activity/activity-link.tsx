@@ -7,7 +7,7 @@ export interface ActivityLinkProps {
   readonly children: string;
 }
 
-// Opens the activity page with the one action, already open.
+// Opens the action in the timeline.
 export function ActivityLink(props: ActivityLinkProps): ReactNode {
   return (
     <Link className={pageStyles.link} search={{ action: props.actionID }} to="/activity">

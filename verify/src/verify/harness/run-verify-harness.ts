@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createShopComputerImage } from './create-shop-computer-image.ts';
 import { pickStartSwitches } from './pick-start-switches.ts';
 import { runControlProgram } from './run-control-program.ts';
 import { startContainerRemoval } from './start-container-removal.ts';
@@ -8,9 +9,6 @@ import { startPrivateToolServer } from './start-private-tool-server.ts';
 import { startShop } from './start-shop.ts';
 import { startWidgetSource } from './start-widget-source.ts';
 import { writeLocalNixie } from './write-local-nixie.ts';
-import { writeShopComputerImage } from './write-shop-computer-image.ts';
-
-const SHOP_COMPUTER_IMAGE = 'nixie-verify-computer:local';
 
 // The app of the verify CLI's `local` target. It prints one ready line with its endpoints, and stops
 // everything on SIGTERM.
@@ -20,6 +18,11 @@ export async function runVerifyHarness(): Promise<void> {
   process.once('SIGTERM', () => {
     stopped.abort();
   });
+
+  // Keep the image under this process until the detached cleanup takes over.
+  const base = process.env['NIXIE_VERIFY_COMPUTER'] ?? '';
+
+  await using computer = base === '' ? null : await createShopComputerImage(base);
 
   const folder = await mkdtemp(join(tmpdir(), 'nixie-verify-'));
 
@@ -31,10 +34,7 @@ export async function runVerifyHarness(): Promise<void> {
   stack.defer(() => cleanup.run());
 
   const switches = pickStartSwitches(process.env);
-
-  // A start with NIXIE_VERIFY_COMPUTER=<image> runs the assistant's computer in a container of it.
-  const computerImage = process.env['NIXIE_VERIFY_COMPUTER'] ?? '';
-  const shop = computerImage === '' ? null : await startShop(folder);
+  const shop = computer === null ? null : await startShop(folder);
 
   if (shop !== null) {
     stack.defer(shop.stop);
@@ -43,13 +43,7 @@ export async function runVerifyHarness(): Promise<void> {
   const local = await writeLocalNixie({
     folder,
     ...switches,
-    computer:
-      shop === null
-        ? null
-        : {
-            image: await writeShopComputerImage(computerImage, SHOP_COMPUTER_IMAGE),
-            site: shop,
-          },
+    computer: shop === null || computer === null ? null : { image: computer.name, site: shop },
   });
 
   const hasContainers = switches.hasCode || switches.hasDrawing || shop !== null;
@@ -62,6 +56,8 @@ export async function runVerifyHarness(): Promise<void> {
       dataPath: local.env.NIXIE_DATA_PATH,
       env: local.env,
     });
+
+    computer?.handOffRemoval();
   }
 
   const widget = startWidgetSource();

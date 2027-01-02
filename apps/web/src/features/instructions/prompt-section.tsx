@@ -25,7 +25,7 @@ export interface PromptSectionProps {
   readonly isHere: boolean;
 }
 
-// One prompt with its parts in order, then the layout and the history.
+// One prompt with its layout, parts and history.
 export function PromptSection(props: PromptSectionProps): ReactNode {
   const nixie = useNixieClient();
   const [drafts, setDrafts] = useState<Readonly<Record<string, TextDraft | null>>>({});

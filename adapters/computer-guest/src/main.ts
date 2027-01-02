@@ -31,7 +31,7 @@ if (command === 'serve') {
       process.exit(exitCode);
     },
   });
-} else if (command === 'connect') {
+} else if (command === 'connect' || command === 'preview') {
   await mkdir(GUEST_FOLDER, { recursive: true, mode: 0o700 });
 
   await runBridge({
@@ -39,16 +39,19 @@ if (command === 'serve') {
     write: makeStdoutWriter(),
     socketPath: GUEST_SOCKET_PATH,
     lockPath: GUEST_LOCK_PATH,
-    startGuest: () => {
-      ignoreRejection(startServing(), 'the bridge ends when no guest comes up');
-    },
+    startGuest:
+      command === 'preview'
+        ? null
+        : () => {
+            ignoreRejection(startServing(), 'the bridge ends when no guest comes up');
+          },
     startWaitMs: START_WAIT_MS,
     clock: systemClock,
   });
 
   process.exit(0);
 } else {
-  process.stderr.write('say connect or serve\n');
+  process.stderr.write('say connect, preview or serve\n');
   process.exit(2);
 }
 

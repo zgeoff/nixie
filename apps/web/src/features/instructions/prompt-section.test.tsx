@@ -42,9 +42,9 @@ test('it shows each part and the layout, with what you changed marked against th
       .map((button) => button.getAttribute('aria-label')),
   }).toStrictEqual({
     regions: [
+      'Layout in The conversation',
       'placement note in The conversation',
       'safety in The conversation',
-      'Layout in The conversation',
       'History',
     ],
     removed: 'no',

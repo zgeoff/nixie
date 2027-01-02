@@ -10,6 +10,7 @@ import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
+import { pickField } from '../utils/pick-field.ts';
 import { ActivityPage } from './activity-page.tsx';
 
 function setupTest() {
@@ -296,7 +297,114 @@ test('it searches unfinished actions on the server and pages past an empty scan'
   });
 });
 
-test('it groups consecutive actions by local day and links an expanded entry to its record', async () => {
+test('it opens a linked action in the timeline and reads earlier activity from its cursor', async () => {
+  const ctx = setupTest();
+  const linked = buildMockActionRecord({ summary: { sentence: 'Count seeds', fields: [] } });
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records:
+      pickField(input, 'actionID') === linked.id
+        ? [linked]
+        : [linked, buildMockActionRecord({ id: 'action-2' })],
+    nextAfterSeq: 80,
+    nextBeforeSeq: 80,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  const rendered = renderWithRouter(<ActivityPage actionID={linked.id} />, {
+    nixie: ctx.stub.nixie,
+    modules: [{ name: 'garden', area: 'Stuff' }],
+  });
+
+  const result = await rendered.findByRole('region', { name: 'Result' });
+
+  await rendered.findByRole('button', { name: /garden.water/u });
+
+  expect(result.querySelector('pre')?.textContent).toBe('nine\nten');
+  expect(rendered.getAllByRole('listitem')).toHaveLength(2);
+  expect(rendered.getByRole('link', { name: 'Latest' })).toHaveAttribute('href', '/activity');
+  expect(rendered.queryByRole('link', { name: 'What keeps failing' })).toBeNull();
+
+  expect(
+    ctx.stub.calls.filter((call) => call.operation === 'kernel.activity').map((call) => call.input),
+  ).toStrictEqual([{ actionID: 'action-1' }, { newestFirst: true, limit: 200, beforeSeq: 80 }]);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Still open' }));
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.findLast((call) => call.operation === 'kernel.activity')?.input,
+    ).toStrictEqual({
+      newestFirst: true,
+      limit: 200,
+      state: 'open',
+    });
+  });
+
+  expect(rendered.queryByRole('region', { name: 'Result' })).toBeNull();
+});
+
+test('it keeps the timeline available when the linked action is missing', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records: pickField(input, 'actionID') === undefined ? [buildMockActionRecord()] : [],
+    nextAfterSeq: 0,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  const rendered = renderWithRouter(<ActivityPage actionID="unavailable" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  await rendered.findByText('nixie has no record of this action.');
+  await rendered.findByRole('button', { name: /garden.water/u });
+
+  expect(rendered.queryByRole('region', { name: 'Result' })).toBeNull();
+});
+
+test('it retries a failed action link without replacing the timeline with an error page', async () => {
+  const ctx = setupTest();
+  const linked = buildMockActionRecord({ summary: { sentence: 'Sort the seeds', fields: [] } });
+
+  const page = {
+    records: [linked],
+    nextAfterSeq: 83,
+    nextBeforeSeq: 83,
+    hasMore: false,
+    isStoppedEarly: false,
+  };
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => {
+    if (pickField(input, 'actionID') !== undefined) {
+      throw new Error('Lost connection');
+    }
+
+    return page;
+  });
+
+  const rendered = renderWithRouter(<ActivityPage actionID={linked.id} />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const toggle = await rendered.findByRole('button', { name: /Sort the seeds/u });
+
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(rendered.getByRole('alert')).toHaveTextContent('The action did not load');
+
+  ctx.stub.updateValue('kernel.activity', page);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Retry action' }));
+  await rendered.findByRole('region', { name: 'Result' });
+
+  expect(rendered.queryByRole('alert')).toBeNull();
+  expect(rendered.getAllByRole('listitem')).toHaveLength(1);
+});
+
+test('it groups consecutive actions by day and reads an action in place', async () => {
   const ctx = setupTest();
 
   const noon = new Date(2025, 3, 11, 12).getTime();
@@ -325,11 +433,9 @@ test('it groups consecutive actions by local day and links an expanded entry to 
   invariant(first, 'Missing first action');
 
   await ctx.user.click(first);
+  await rendered.findByRole('region', { name: 'Result' });
 
-  const link = rendered.getByRole('link', { name: 'Open action in new tab' });
-
-  expect(link).toHaveAttribute('href', '/activity?action=action-1');
-  expect(link).toHaveAttribute('target', '_blank');
+  expect(rendered.queryByRole('link', { name: 'Open action in new tab' })).toBeNull();
 });
 
 test('it requests a calendar day in local time from one midnight to the next', async () => {

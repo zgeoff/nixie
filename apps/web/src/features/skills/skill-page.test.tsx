@@ -202,10 +202,37 @@ test('it drops your text for the new version when you take that one', async () =
   expect(rendered.queryByRole('group', { name: 'A newer version' })).toBeNull();
 });
 
-test.each([
-  ['Retire', 'in-force', 'skills.retire'],
-  ['Bring back', 'retired', 'skills.restore'],
-] as const)('it runs the change that %s names', async (label, state, operation) => {
+test('it asks before retiring a skill and gives the focus back when cancelled', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, { nixie: ctx.stub.nixie });
+
+  const actions = await rendered.findByRole('button', { name: 'Skill actions' });
+
+  await ctx.user.click(actions);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Retire' }));
+
+  expect(rendered.getByRole('button', { name: 'Keep active' })).toHaveFocus();
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(actions).toHaveFocus();
+  expect(ctx.stub.calls.filter((call) => call.operation === 'skills.retire')).toStrictEqual([]);
+
+  await ctx.user.click(actions);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Retire' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Retire skill' }));
+
+  expect(ctx.stub.calls).toContainEqual({
+    operation: 'skills.retire',
+    input: { name: 'kites' },
+    clientActionID: expect.any(String),
+  });
+});
+
+test('it brings back a retired skill', async () => {
+  const label = 'Bring back';
+  const state = 'retired';
+  const operation = 'skills.restore';
   const ctx = setupTest({ state });
 
   const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, {
@@ -232,7 +259,11 @@ test('it forgets the skill after you confirm that every version will be erased',
     nixie: ctx.stub.nixie,
   });
 
-  const opener = await rendered.findByRole('button', { name: 'Forget' });
+  const actions = await rendered.findByRole('button', { name: 'Skill actions' });
+
+  await ctx.user.click(actions);
+
+  const opener = rendered.getByRole('menuitem', { name: 'Forget' });
 
   await ctx.user.click(opener);
 
@@ -270,7 +301,11 @@ test('it warns of older backups once a skill is forgotten, and not before', asyn
     nixie: ctx.stub.nixie,
   });
 
-  const ask = await rendered.findByRole('button', { name: 'Forget' });
+  const actions = await rendered.findByRole('button', { name: 'Skill actions' });
+
+  await ctx.user.click(actions);
+
+  const ask = rendered.getByRole('menuitem', { name: 'Forget' });
 
   await ctx.user.click(ask);
 
@@ -377,7 +412,9 @@ test('it takes the text off the page once the skill is forgotten elsewhere', asy
     refusal: { kind: 'not-found' },
   });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Retire' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Skill actions' }));
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Retire' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Retire skill' }));
   await rendered.findByText('No skill has this ID. It may be forgotten.');
 
   expect(rendered.queryByDisplayValue('Check the wind.')).toBeNull();
@@ -452,9 +489,10 @@ test('it keeps the buttons of the next skill on after one was forgotten while th
 
   await rendered.router.navigate({ to: '/skills/skill-tides' });
   await rendered.findByRole('heading', { name: 'tides' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Skill actions' }));
 
   await waitFor(() => {
-    expect(rendered.getByRole('button', { name: 'Retire' })).toBeEnabled();
+    expect(rendered.getByRole('menuitem', { name: 'Retire' })).toBeEnabled();
   });
 });
 
@@ -552,6 +590,10 @@ test('it keeps the edited file when you cancel leaving it out', async () => {
   await ctx.user.selectOptions(picker, 'flags.md');
   await ctx.user.type(rendered.getByLabelText('Text of flags.md'), ' Or blue.');
   await ctx.user.click(rendered.getByRole('button', { name: 'Leave out flags.md' }));
+
+  expect(rendered.getByRole('dialog', { name: 'Leave out flags.md?' })).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Keep file' })).toHaveFocus();
+
   await ctx.user.click(rendered.getByRole('button', { name: 'Keep file' }));
 
   expect(rendered.getByLabelText('Text of flags.md')).toHaveValue('Use red. Or blue.');

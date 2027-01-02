@@ -2,7 +2,10 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css, cx } from '../../../styled-system/css';
+import { useListSearch } from '../../../system/act/use-list-search.ts';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
+import { SearchForm } from '../../../system/design/search-field/search-form.tsx';
+import { SearchToolbar } from '../../../system/design/search-field/search-toolbar.tsx';
 import { SegmentedControl } from '../../../system/design/segmented-control/segmented-control.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
@@ -12,7 +15,6 @@ import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/co
 import type { ThreadID } from '../types.ts';
 import { NewThreadLink } from './new-thread-link.tsx';
 import { ThreadRows } from './thread-rows.tsx';
-import { ThreadSearch } from './thread-search.tsx';
 import type { ThreadRead } from './types.ts';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadList } from './use-thread-list.ts';
@@ -28,12 +30,6 @@ const header = css({
 });
 
 const tools = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  '& form': { flex: '1 1 16rem' },
-  '& > div': { flexGrow: '1' },
-  gap: '3',
   backgroundColor: 'canvas',
   paddingBlock: '3',
   marginBlock: '-2',
@@ -49,7 +45,8 @@ const views = [
 
 export function ThreadsPage(): ReactNode {
   const [view, setView] = useState<'all' | 'pinned'>('all');
-  const [query, setQuery] = useState('');
+  const search = useListSearch();
+  const query = search.query;
   const agents = useThreadAgents().agents ?? [];
   const modules = useWebModules();
   const hasConversation = modules.some((module) => module.name === 'conversation');
@@ -66,6 +63,7 @@ export function ThreadsPage(): ReactNode {
 
   const searching = query !== '';
   const showingPins = !searching && view === 'pinned';
+  const status = threads.isPlaceholderData ? 'Searching…' : `Results for “${query}”`;
 
   const olderHome = useThreadSummary(
     CONVERSATION_THREAD_ID,
@@ -123,39 +121,22 @@ export function ThreadsPage(): ReactNode {
         ) : null}
       </div>
       <div className={tools}>
-        <ThreadSearch
-          label="Thread subject"
-          placeholder="Search all titles"
-          submitLabel="Find threads"
-          onSearch={setQuery}
-        />
-        {searching ? (
-          <p
-            role="status"
-            className={css({ textStyle: 'menuGroup', truncate: true, maxWidth: 'full' })}
-          >
-            {threads.isPlaceholderData ? 'Searching…' : `Results for “${query}”`}
-          </p>
-        ) : (
-          <div
-            className={css({
-              display: 'flex',
-              alignItems: 'center',
-              gap: '3',
-              justifyContent: 'space-between',
-            })}
-          >
-            <SegmentedControl
-              label="Show threads"
-              options={views}
-              value={view}
-              onChange={setView}
+        <SearchToolbar
+          search={
+            <SearchForm
+              label="Thread subject"
+              placeholder="Search all titles"
+              submitLabel="Find threads"
+              {...search.field}
             />
-            <span className={pageStyles.muted}>
-              {showingPins ? 'In this browser' : 'Latest first'}
-            </span>
-          </div>
-        )}
+          }
+          status={searching ? status : undefined}
+        >
+          <SegmentedControl label="Show threads" options={views} value={view} onChange={setView} />
+          <span className={pageStyles.muted}>
+            {view === 'pinned' ? 'In this browser' : 'Latest first'}
+          </span>
+        </SearchToolbar>
       </div>
       <div
         key={view}

@@ -245,3 +245,19 @@ test('it waits 2 seconds after a hand-back', async () => {
   expect(early.at(-1)).toMatchObject({ type: 'computer.handedBack' });
   expect(late.at(-1)).toMatchObject({ value: { isWatched: false } });
 });
+
+test('it reports the last viewer leaving even when a preview request is still in flight', async () => {
+  const ctx = await startComputerHost();
+  const page = await ctx.openPage();
+
+  await ctx.runWorker('computer.tell-watching');
+  await ctx.user.act('computer.watch', { preview: true });
+
+  page.close();
+
+  await ctx.runWorker('computer.tell-watching');
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toMatchObject([{ value: { isWatched: true } }, { value: { isWatched: false } }]);
+});

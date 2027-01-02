@@ -108,6 +108,7 @@ test('it filters the skill list by description without clearing a draft or revea
   const name = rendered.getByLabelText('Name');
 
   await user.type(name, 'baskets');
+  await user.keyboard('{Escape}');
   await user.type(rendered.getByRole('searchbox', { name: 'Find a skill' }), 'Coast');
 
   expect(rendered.getByRole('link', { name: 'tides' })).toBeInTheDocument();
@@ -117,7 +118,10 @@ test('it filters the skill list by description without clearing a draft or revea
   await user.click(rendered.getByRole('button', { name: 'Clear the search' }));
 
   expect(rendered.getByRole('link', { name: 'kites' })).toBeInTheDocument();
-  expect(name).toHaveValue('baskets');
+
+  await user.click(add);
+
+  expect(rendered.getByLabelText('Name')).toHaveValue('baskets');
 });
 
 test('it keeps a pending switch and reports a failed change across searches', async () => {
@@ -168,9 +172,43 @@ test('it keeps the draft when you hide and reopen the form', async () => {
 
   await user.click(add);
   await user.type(rendered.getByLabelText('Name'), 'lanterns');
-  await user.click(rendered.getByRole('button', { name: 'Hide form' }));
+
+  expect(rendered.getByRole('dialog', { name: 'Add a skill' })).toBeVisible();
+  expect(rendered.queryByLabelText('Take it from a folder')).toBeNull();
+
+  await user.click(rendered.getByRole('button', { name: 'Import folder' }));
+
+  expect(rendered.getByRole('button', { name: 'Choose folder' })).toBeVisible();
+  expect(rendered.queryByRole('textbox', { name: 'Text of SKILL.md' })).toBeNull();
+
+  await user.click(rendered.getByRole('button', { name: 'Write a skill' }));
+
+  expect(rendered.getByLabelText('Name')).toHaveValue('lanterns');
+
+  await user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  expect(add).toHaveFocus();
+  expect(rendered.queryByRole('dialog')).toBeNull();
+
   await user.click(rendered.getByRole('button', { name: 'Add a skill' }));
 
   expect(rendered.getByLabelText('Name')).toHaveValue('lanterns');
   expect(rendered.getByLabelText('Name')).toHaveFocus();
+});
+
+test('it keeps Add a skill in the header while checking for existing skills', async () => {
+  const stub = buildStubNixie({ 'skills.list': { skills: [] } });
+  const gate = stub.hold('skills.list');
+  const rendered = renderWithRouter(<SkillsPage />, { nixie: stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add a skill' });
+
+  expect(add).toBeDisabled();
+  expect(rendered.queryByRole('dialog')).toBeNull();
+
+  gate.resolve();
+
+  await rendered.findByText(/No active skills/u);
+
+  expect(add).toBeEnabled();
 });

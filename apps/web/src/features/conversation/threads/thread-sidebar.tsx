@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { css } from '../../../styled-system/css';
+import { useListSearch } from '../../../system/act/use-list-search.ts';
 import { Pressable } from '../../../system/design/pressable/pressable.tsx';
+import { SearchForm } from '../../../system/design/search-field/search-form.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
@@ -10,7 +11,6 @@ import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
 import { NewThreadLink } from './new-thread-link.tsx';
 import { ThreadRows } from './thread-rows.tsx';
-import { ThreadSearch } from './thread-search.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadList } from './use-thread-list.ts';
 import { useThreadPins } from './use-thread-pins.ts';
@@ -69,7 +69,8 @@ export function ThreadSidebar(): ReactNode {
   const hasConversation = modules.some((module) => module.name === 'conversation');
   const hasSchedules = modules.some((module) => module.name === SCHEDULED_THREADS_MODULE);
   const agents = useThreadAgents().agents;
-  const [query, setQuery] = useState('');
+  const search = useListSearch();
+  const query = search.query;
   const list = useThreadList(query, 'recent');
   const threads = list.threads;
   const rows = list.rows;
@@ -98,11 +99,11 @@ export function ThreadSidebar(): ReactNode {
   return (
     <div className={sidebar}>
       <div className={toolbar}>
-        <ThreadSearch
+        <SearchForm
           label="Find a thread"
           placeholder="Search"
           submitLabel="Search threads"
-          onSearch={setQuery}
+          {...search.field}
         />
         <NewThreadLink compact />
       </div>

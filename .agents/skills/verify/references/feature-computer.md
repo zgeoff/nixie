@@ -18,6 +18,10 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 - live connection: a page can send and receive messages over a WebSocket.
 - card: when a rule asks before a press or a typed text, the user finds the site, the text and the
   control on the card. Only the card for a click on the screen has a picture.
+- preview: open "Show what nixie is doing" in Yap. Check for a sleeping monitor before the first
+  desktop action. During an action, look for the desktop without pressing "Watch live". The preview
+  takes no input and leaves the assistant undisturbed. Only "Watch live" and "Full view" start a
+  watch.
 - live-view: the "Computer" page shows the desktop live. The user's keys and pointer do nothing
   there until they take over. The thread that asked, or else the thread that used the computer last,
   hears of the view opening and closing, each in a new turn.
@@ -30,6 +34,7 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 
 ## How a user reaches it
 
+- "Show what nixie is doing" beside the conversation controls. Follow "Full view" to the computer.
 - "Computer" in "Stuff", at `/computer`.
 - "Take over" in the line that shows on every page while the assistant asks.
 - Ask in the conversation for something on a web page.
@@ -41,6 +46,11 @@ On `local`, build the computer image from the same worktree as the app with
 `NIXIE_VERIFY_COMPUTER=computer:local bun verify up --restart` and set the variable again on each
 later restart. Use only `tide-shop.example` and `tide-signin.example` because the test build can
 send requests to other hosts on the public web. Use invented accounts and files.
+
+Check the preview before you start a live watch. While a desktop action waits for your approval,
+open the work window in Yap and take a screenshot. Close it and check `bun verify conversation turn`
+for an unexpected new turn. Leave the request waiting until you have checked that the same desktop
+appears when you reopen the window.
 
 To check which thread hears, have a second thread use the computer last, then take over and hand
 back, and read both threads. To open a second thread, follow the [chat map](feature-chat.md).
@@ -160,6 +170,7 @@ message.
 
 ## Gotchas
 
+- If the guest image predates previews, open "Watch live" to see the desktop.
 - The desktop is a picture, so look at a `browser screenshot`: a snapshot shows none of it. A new
   page shows a moment late, so take screenshots until one shows the page, then type.
 - A click on the desktop lands in its middle. Move to a field with Tab or Shift+Tab, one press at a

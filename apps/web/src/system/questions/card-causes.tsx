@@ -5,6 +5,7 @@ import type { Question } from './types.ts';
 export interface CardCausesProps {
   // each step by its name, from where it began
   readonly question: Question;
+  readonly original: { readonly label: string; readonly value: string } | undefined;
   readonly causes: readonly string[];
 }
 
@@ -50,6 +51,12 @@ export function CardCauses(props: CardCausesProps): ReactNode {
           <code>{question.actorID}</code>
         </dd>
       </div>
+      {props.original === undefined ? null : (
+        <div>
+          <dt>{props.original.label} (as recorded)</dt>
+          <dd>{props.original.value}</dd>
+        </div>
+      )}
       {props.causes.length === 0 ? null : (
         <div>
           <dt>Source records</dt>

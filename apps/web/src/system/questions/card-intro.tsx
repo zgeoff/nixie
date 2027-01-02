@@ -120,12 +120,7 @@ export function CardIntro(props: CardIntroProps): ReactNode {
         )}
       </dl>
       <Disclosure label="Technical details" className={css({ minWidth: '0', textStyle: 'note' })}>
-        {props.original === undefined ? null : (
-          <p className={css({ marginBottom: '2' })}>
-            <strong>Recorded {props.original.label}</strong> {props.original.value}
-          </p>
-        )}
-        <CardCauses question={question} causes={names.causes} />
+        <CardCauses question={question} causes={names.causes} original={props.original} />
         {noRule && reason.kind === 'ruling' ? (
           <p className={css({ marginTop: '2' })}>{reason.reason.text}</p>
         ) : null}

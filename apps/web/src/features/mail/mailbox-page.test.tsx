@@ -5,15 +5,18 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { fireEvent, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { mailModule } from './mail-module.ts';
 import { buildMockListedMail } from './test-utils/build-mock-listed-mail.ts';
 
 function setupTest() {
+  const timer = buildStubTimer();
+
   const mailbox = {
     mailboxID: 'mailbox-1',
     address: 'nixie@mail.example',
@@ -31,6 +34,7 @@ function setupTest() {
 
   return {
     ...stub,
+    timer,
     mailbox,
     user: userEvent.setup(),
     readChanges: () =>
@@ -56,7 +60,7 @@ function setupTest() {
           <RouterProvider router={router} />
         </CatchUpContext>,
         {
-          nixie: stub.nixie,
+          nixie: { ...stub.nixie, startTimer: timer.startTimer },
           modules: [mailModule],
         },
       );
@@ -428,6 +432,10 @@ test('it searches unread mail as you type and keeps the words when you switch to
 
   await ctx.user.type(search, '  pebble ');
 
+  act(() => {
+    ctx.timer.advance(300);
+  });
+
   await waitFor(() => {
     expect(ctx.calls.at(-1)?.input).toStrictEqual({
       box: 'received',
@@ -509,7 +517,7 @@ test('it keeps a forget question attached to its mail while you search and clear
 
   const search = rendered.getByRole('searchbox', { name: 'Search subject and message' });
 
-  await ctx.user.type(search, 'sea');
+  await ctx.user.type(search, 'sea{Enter}');
 
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
@@ -670,6 +678,11 @@ test('it keeps received mail visible during typing without showing it under Sent
   await ctx.user.type(search, 'herbs');
 
   expect(subject).toBeVisible();
+  expect(ctx.calls.at(-1)?.input).not.toHaveProperty('text');
+
+  act(() => {
+    ctx.timer.advance(300);
+  });
 
   await waitFor(() => {
     expect(ctx.calls.at(-1)?.input).toHaveProperty('text', 'herbs');

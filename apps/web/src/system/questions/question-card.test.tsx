@@ -1513,7 +1513,7 @@ test('it marks a card that always asks, and says how long it has left by the clo
     { nixie: ctx.nixie },
   );
 
-  expect(rendered.getByRole('region')).toHaveTextContent(/Always asks.*Lapses in 3 daysJan 18/u);
+  expect(rendered.getByRole('region')).toHaveTextContent(/Always asks.*Expires in 3 daysJan 18/u);
 });
 
 test('it lists each step from the starting message to the task that asked, by name', async () => {

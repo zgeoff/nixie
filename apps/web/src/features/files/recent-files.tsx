@@ -74,7 +74,9 @@ export function RecentFiles(): ReactNode {
           </button>
           {opened === file.file ? (
             <div
+              ref={handleOpenFile}
               className={css({
+                scrollMarginBlock: '2',
                 backgroundColor: 'surface',
                 borderRadius: 'panelField',
                 padding: '2',
@@ -89,4 +91,24 @@ export function RecentFiles(): ReactNode {
       ))}
     </section>
   );
+}
+
+// The file details can arrive after the row opens at the bottom of the window.
+function handleOpenFile(node: HTMLDivElement | null): (() => void) | undefined {
+  if (node === null) {
+    return undefined;
+  }
+
+  const observer = new ResizeObserver(() => {
+    if (node.previousElementSibling === node.ownerDocument.activeElement) {
+      node.scrollIntoView({ block: 'nearest' });
+    }
+  });
+
+  node.scrollIntoView({ block: 'nearest' });
+  observer.observe(node);
+
+  return () => {
+    observer.disconnect();
+  };
 }

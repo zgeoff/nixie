@@ -364,3 +364,17 @@ test('it passes nothing after a malformed message, even a viewing one', () => {
     isInput: false,
   });
 });
+
+test('it keeps other viewers connected when a page asks for an exclusive screen', () => {
+  const ctx = setupTest();
+
+  ctx.filter.push(new Uint8Array([...ctx.version, 1]));
+
+  const init = ctx.filter.push(new Uint8Array([0]));
+
+  expect(init).toStrictEqual({
+    forward: [new Uint8Array([1])],
+    isMalformed: false,
+    isInput: false,
+  });
+});

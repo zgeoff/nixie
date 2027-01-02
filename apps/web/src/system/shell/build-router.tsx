@@ -11,7 +11,6 @@ import {
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
-import { LinkedActionPage } from '../activity/linked-action-page.tsx';
 import { readActivitySearch } from '../activity/read-activity-search.ts';
 import { FailuresPage } from '../failures/failures-page.tsx';
 import type { WebModule } from '../modules/types.ts';
@@ -147,9 +146,5 @@ function QuestionRoute(): ReactNode {
 function ActivityRoute(): ReactNode {
   const search = readActivitySearch(useSearch({ strict: false }));
 
-  return search.action === undefined ? (
-    <ActivityPage />
-  ) : (
-    <LinkedActionPage actionID={search.action} key={search.action} />
-  );
+  return <ActivityPage actionID={search.action} key={search.action} />;
 }

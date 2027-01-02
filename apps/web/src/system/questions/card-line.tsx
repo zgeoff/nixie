@@ -64,7 +64,7 @@ function CardTime(props: Pick<CardLineProps, 'question' | 'isPutOff'>): ReactNod
   if (question.expiry !== null) {
     return (
       <>
-        · due <ShownTime atMs={question.expiry.atMs} />
+        · expires <ShownTime atMs={question.expiry.atMs} />
       </>
     );
   }

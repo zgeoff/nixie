@@ -1,6 +1,7 @@
 import {
   CONNECT_ARGV,
   MAX_FRAME_BYTES,
+  PREVIEW_ARGV,
   encodeMessage,
   encodeScreenBytes,
   fromGuestMessage,
@@ -61,8 +62,9 @@ export async function connectGuest(
   const hello = options.helloSignal ?? options.signal;
 
   hello?.throwIfAborted();
+  const argv = options.hello.previewGuest === undefined ? CONNECT_ARGV : PREVIEW_ARGV;
 
-  const stream = await sandbox.spawn({ argv: CONNECT_ARGV, maxMessageBytes: MAX_FRAME_BYTES });
+  const stream = await sandbox.spawn({ argv, maxMessageBytes: MAX_FRAME_BYTES });
 
   const state: ConnectionState = {
     stream,

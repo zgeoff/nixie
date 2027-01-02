@@ -3,7 +3,7 @@ import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import type { Actor, Clock, Policy } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import type { ExecStream, Guest } from '@heynixie/sandbox';
+import type { ExecStream, Guest, SpawnSpec } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import { threads } from '@heynixie/threads';
@@ -51,7 +51,7 @@ const toldSchema = z.object({ threadID: z.string(), type: z.string() });
 export interface ComputerHostOptions {
   readonly policy?: Policy;
   readonly workers?: 'running';
-  readonly wrapStream?: (stream: ExecStream) => ExecStream;
+  readonly wrapStream?: (stream: ExecStream, command: SpawnSpec) => ExecStream;
   readonly afterBrowserOpen?: (actionID: string) => Promise<void>;
   readonly beforeBrowserOpen?: () => Promise<void>;
   readonly beforeTakeOverCommit?: () => void;
@@ -179,7 +179,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
       spawn: async (command) => {
         const stream = await guest.spawn(command);
 
-        return wrap?.(stream) ?? stream;
+        return wrap?.(stream, command) ?? stream;
       },
     });
 
@@ -304,8 +304,8 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
       },
 
       // Opens the page of the user that shows the live view.
-      openPage: async (): Promise<FakeUserPage> => {
-        const watched = await user.act('computer.watch', {});
+      openPage: async (request: { readonly preview?: true } = {}): Promise<FakeUserPage> => {
+        const watched = await user.act('computer.watch', request);
 
         invariant(watched.kind === 'done', 'the live view opens');
 

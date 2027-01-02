@@ -20,6 +20,7 @@ function setupTest() {
       sessionSignal: new AbortController().signal,
     },
     {
+      mode: 'control',
       target: document.createElement('div'),
       startViewer: viewers.startViewer,
       onChange: (desktop) => {

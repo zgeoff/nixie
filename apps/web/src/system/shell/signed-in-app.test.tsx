@@ -14,7 +14,7 @@ import type { NixieClient } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { SignedInApp } from './signed-in-app.tsx';
 
-test('it opens the list of what keeps failing from the activity page', async () => {
+test('it reaches failures from activity when the distribution has no Gossip menu', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({

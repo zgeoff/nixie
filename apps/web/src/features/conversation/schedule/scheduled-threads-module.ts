@@ -29,7 +29,7 @@ export const scheduledThreadsModule: WebModule<'scheduled-threads' | 'conversati
       const words = message.value.trim();
       const preview = words.length > 96 ? `${words.slice(0, 96)}…` : words;
 
-      return `Schedule “${preview}” for ${when.value}`;
+      return `Schedule “${preview}” · ${when.value}`;
     },
   },
   needs: ['conversation.list-schedules'],

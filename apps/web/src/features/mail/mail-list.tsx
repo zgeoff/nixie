@@ -1,12 +1,13 @@
 import type { OutputOf } from '@heynixie/contract';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { useListSearch } from '../../system/act/use-list-search.ts';
+import { SearchForm } from '../../system/design/search-field/search-form.tsx';
 import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -35,8 +36,8 @@ export function MailList(): ReactNode {
   const nixie = useNixieClient();
   const [box, setBox] = useState<MailBox>('received');
   const words = BOX_WORDS[box];
-  const [search, setSearch] = useState('');
-  const [text, setText] = useState('');
+  const search = useListSearch(searchDelayMs);
+  const text = search.query;
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [forgetting, setForgetting] = useState<string | null>(null);
   const isUnread = box === 'received' && unreadOnly;
@@ -48,28 +49,12 @@ export function MailList(): ReactNode {
     ...(isUnread ? { isUnread: true as const } : {}),
   };
 
-  const typed = search.trim();
-  const isTyping = typed !== text;
-
-  // Searching opens each message on the server, so wait until typing pauses.
-  useEffect(() => {
-    const delay = typed === '' ? 0 : searchDelayMs;
-
-    const timer = setTimeout(() => {
-      setText(typed);
-    }, delay);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [typed]);
-
   const [didForget, setDidForget] = useState(false);
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('mail.list'), 'pages', filter],
     ...buildSearchOptions(box, isUnread),
-    enabled: !isTyping,
+    enabled: !search.isTyping,
     queryFn: (page) =>
       runRead(nixie, 'mail.list', {
         ...filter,
@@ -79,7 +64,7 @@ export function MailList(): ReactNode {
     getNextPageParam: (page: OutputOf<'mail.list'>) => page.next,
   });
 
-  const isSearching = isTyping || listed.isPlaceholderData;
+  const isSearching = search.isTyping || listed.isPlaceholderData;
   const mails = (listed.data?.pages ?? []).flatMap((page) => page.mails);
   const isConfirming = mails.some((mail) => mail.mailID === forgetting);
   const noMail = isUnread ? 'No unread mail.' : words.empty;
@@ -115,12 +100,12 @@ export function MailList(): ReactNode {
             </label>
           ) : null}
         </div>
-        <SearchField label="Search subject and message" words={search} onSearch={setSearch} />
+        <SearchForm label="Search subject and message" {...search.field} />
       </fieldset>
       {didForget ? <AfterForgetLines /> : null}
       {listed.isPending || (isSearching && mails.length === 0) ? (
         <p role="status" className={pageStyles.muted}>
-          {typed === '' ? 'Loading the mail…' : 'Searching mail…'}
+          {search.field.words.trim() === '' ? 'Loading the mail…' : 'Searching mail…'}
         </p>
       ) : null}
       {!isSearching && listed.isSuccess && mails.length === 0 ? (
@@ -142,7 +127,7 @@ export function MailList(): ReactNode {
           />
         ))}
       </ul>
-      {!isTyping && listed.isError ? (
+      {!search.isTyping && listed.isError ? (
         <p role="alert">
           {listed.isFetchNextPageError ? 'Older mail did not load.' : 'The mail did not load.'}{' '}
           {describeRequestError(listed.error)}{' '}

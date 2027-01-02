@@ -1,4 +1,5 @@
 export { agentsModule } from '../features/agents/agents-module.ts';
+export { buildAgentsModule } from '../features/agents/build-agents-module.tsx';
 export { callsModule } from '../features/calls/calls-module.tsx';
 export { codeModule } from '../features/code/code-module.ts';
 export { codingModule } from '../features/coding/coding-module.tsx';

@@ -7,7 +7,7 @@ import type { ComputerScope, PageChecks } from '../types.ts';
 import { connectGuest } from './connect-guest.ts';
 import { noteTabs } from './note-tabs.ts';
 import { readDesktopFacts } from './read-desktop-facts.ts';
-import type { DesktopFacts, DesktopRun, GuestConnection } from './types.ts';
+import type { DesktopFacts, DesktopPreviews, DesktopRun, GuestConnection } from './types.ts';
 
 export interface DesktopPlan {
   // Null for a nixie with no computer.
@@ -18,6 +18,7 @@ export interface DesktopPlan {
 
   // Names this start of nixie to the guest. Every connection of one start gives the same.
   readonly run: DesktopRun;
+  readonly previews: DesktopPreviews;
 
   // The acts that have the desktop open, and when the last one let go.
   readonly acts: {
@@ -33,6 +34,7 @@ export interface DesktopPlan {
 export interface Desktop extends AsyncDisposable {
   readonly guest: GuestConnection;
   readonly sandbox: OpenSandbox;
+  readonly stopPreview: () => void;
 }
 
 type OpeningContext = Pick<AttemptContext<ComputerScope>, 'network' | 'read' | 'signal' | 'write'>;
@@ -206,13 +208,15 @@ export async function connectDesktop(
   const signal = connecting.signal ?? new AbortController().signal;
 
   try {
+    const hello = {
+      nixie: facts.nixie,
+      timeZone: plan.timeZone(),
+      locale: plan.locale,
+      firstTab: plan.run.lastTab + 1,
+    };
+
     const connected = await connectGuest(sandbox, {
-      hello: {
-        nixie: facts.nixie,
-        timeZone: plan.timeZone(),
-        locale: plan.locale,
-        firstTab: plan.run.lastTab + 1,
-      },
+      hello,
       pageChecks: plan.pageChecks,
       helloSignal: connecting.helloSignal ?? signal,
       signal,
@@ -237,10 +241,20 @@ export async function connectDesktop(
       await connecting.onCleared(facts.clearingIDs);
     }
 
+    const stopPreview = plan.previews.offer({
+      sandbox,
+      hello: { ...hello, previewGuest: guest.guest },
+    });
+
+    void stopWhenEnded(guest, stopPreview);
+
     return {
       guest,
       sandbox,
+      stopPreview,
       [Symbol.asyncDispose]: async () => {
+        stopPreview();
+
         await guest.close();
         await sandbox.close();
       },
@@ -268,4 +282,10 @@ async function clearSites(
       changed: 'nothing',
     });
   }
+}
+
+async function stopWhenEnded(guest: GuestConnection, stopPreview: () => void): Promise<void> {
+  await guest.ended;
+
+  stopPreview();
 }

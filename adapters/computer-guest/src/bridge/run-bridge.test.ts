@@ -44,7 +44,7 @@ async function setupTest() {
   return {
     guests,
     socketPath,
-    openBridge: () => {
+    openBridge: (mode: 'watch' | 'preview' = 'watch') => {
       const input = new TransformStream<Uint8Array, Uint8Array>();
 
       const writer = input.writable.getWriter();
@@ -62,9 +62,12 @@ async function setupTest() {
         },
         socketPath,
         lockPath: join(folder, 'guest.lock'),
-        startGuest: () => {
-          ignoreRejection(startGuest(), 'the bridge reports a guest that never starts');
-        },
+        startGuest:
+          mode === 'preview'
+            ? null
+            : () => {
+                ignoreRejection(startGuest(), 'the bridge reports a guest that never starts');
+              },
         startWaitMs: 3000,
         clock: systemClock,
       });
@@ -147,4 +150,23 @@ test('it ends with no hello, and starts no guest', async () => {
   await bridge.ended;
 
   expect(ctx.guests).toHaveLength(0);
+});
+
+test('it leaves an absent guest alone when a preview arrives as it goes to sleep', async () => {
+  const ctx = await setupTest();
+
+  const bridge = ctx.openBridge('preview');
+
+  bridge.send({
+    kind: 'hello',
+    nixie: 'nixie-one',
+    timeZone: 'UTC',
+    locale: null,
+    firstTab: 1,
+    previewGuest: 'guest-1',
+  });
+
+  await bridge.ended;
+
+  expect([ctx.guests.length, bridge.messages]).toStrictEqual([0, []]);
 });
