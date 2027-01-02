@@ -58,7 +58,9 @@ export function ThreadSidebar(): ReactNode {
   const pins = useThreadPins();
   const searching = query !== '';
   const recentHome = rows.get(CONVERSATION_THREAD_ID);
-  const heading = searching ? `Results for “${query}”` : 'Recent';
+  const label = list.isEarlier ? 'Earlier threads' : 'Search results';
+  const found = list.isEarlier ? 'Earlier threads' : `Results for “${query}”`;
+  const heading = searching ? found : 'Recent';
 
   const olderHome = useThreadSummary(
     CONVERSATION_THREAD_ID,
@@ -130,12 +132,7 @@ export function ThreadSidebar(): ReactNode {
         visible.length === 0 ? (
           <Empty isSearch>No threads found.</Empty>
         ) : null}
-        <ThreadRows
-          label={searching ? 'Search results' : 'Recent'}
-          rows={rows}
-          pins={pins}
-          ids={visible}
-        />
+        <ThreadRows label={searching ? label : 'Recent'} rows={rows} pins={pins} ids={visible} />
         <MoreThreads
           label={searching ? 'Show more results' : 'Show more threads'}
           threads={threads}

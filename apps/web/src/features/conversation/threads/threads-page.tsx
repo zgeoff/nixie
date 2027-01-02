@@ -52,7 +52,8 @@ export function ThreadsPage(): ReactNode {
 
   const searching = query !== '';
   const showingPins = !searching && view === 'pinned';
-  const status = threads.isPlaceholderData ? 'Searching…' : `Results for “${query}”`;
+  const found = list.isEarlier ? 'Earlier threads' : `Results for “${query}”`;
+  const status = threads.isPlaceholderData ? 'Searching…' : found;
 
   const olderHome = useThreadSummary(
     CONVERSATION_THREAD_ID,

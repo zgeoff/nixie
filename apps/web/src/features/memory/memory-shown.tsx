@@ -28,28 +28,47 @@ const waitingStyles = css({
   '&[aria-busy=true]': { opacity: '0.6', transition: 'opacity 150ms 200ms' },
 });
 
-// What the search or the filters find. The last list stays in view until the next one has loaded.
+// What the search or the filters find. The last list stays in view until the next one has loaded, and
+// under the error of one that fails.
 export function MemoryShown(props: MemoryShownProps): ReactNode {
   const search = props.search;
-  const [held, setHeld] = useState(search);
-  const isWaiting = formatSearchKey(held) !== formatSearchKey(search);
+  const searchKey = formatSearchKey(search);
+  const [loaded, setLoaded] = useState<MemorySearch | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const isFailed = failedKey === searchKey;
+  const earlier = loaded === null || formatSearchKey(loaded) === searchKey ? null : loaded;
 
-  return (isWaiting ? [held, search] : [search]).map((shown) => {
-    const isHeld = isWaiting && shown === held;
+  if (failedKey !== null && !isFailed) {
+    setFailedKey(null);
+  }
+
+  return (earlier === null ? [search] : [search, earlier]).map((shown) => {
+    const isWaiting = shown === earlier && !isFailed;
 
     return (
       <div
-        aria-busy={isHeld}
+        aria-busy={isWaiting}
         className={waitingStyles}
-        hidden={isWaiting && !isHeld}
-        inert={isHeld}
+        hidden={earlier !== null && shown === search && !isFailed}
+        inert={isWaiting}
         key={formatSearchKey(shown)}
       >
         <MemoryFound
-          isWaiting={isHeld}
-          onReady={() => {
-            if (!isHeld) {
-              setHeld(shown);
+          isWaiting={isWaiting}
+          onSettled={(hasLoaded) => {
+            if (shown === earlier) {
+              return;
+            }
+
+            if (!hasLoaded) {
+              setFailedKey(searchKey);
+            }
+
+            // Nothing on an earlier list says that it holds another agent's items.
+            if (hasLoaded) {
+              setLoaded(shown);
+            } else if (loaded?.whose !== shown.whose) {
+              setLoaded(null);
             }
           }}
           search={shown}
@@ -141,7 +160,7 @@ function MemoryMatches(props: MemoryMatchesProps): ReactNode {
 
   const matches = found.data?.kind === 'recalled' ? found.data : null;
 
-  useReadySignal(found.isPending, props.onReady);
+  useReadySignal({ hasLoaded: found.data !== undefined, isError: found.isError }, props.onSettled);
 
   return (
     <Section

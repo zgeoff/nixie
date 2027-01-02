@@ -369,6 +369,40 @@ test('it keeps an older pin and offers to read it again when its next read fails
   expect(retry).not.toBeInTheDocument();
 });
 
+test('it keeps the last threads when a new search fails', async () => {
+  const stub = buildStubNixie(
+    {
+      'conversation.list': {
+        items: [
+          {
+            threadID: 'clay',
+            subject: 'Clay types',
+            heartbeatMinutes: null,
+            membershipVersion: 1,
+            participants: [],
+            messageID: 'clay-message',
+          },
+        ],
+        next: null,
+      },
+    },
+    { 'conversation.find': { kind: 'stopped', hasBegun: false } },
+  );
+
+  const rendered = renderWithRouter(<ThreadSidebar />, { nixie: stub.nixie });
+  const user = userEvent.setup();
+
+  await rendered.findByRole('link', { name: 'Clay types' });
+  await user.type(rendered.getByRole('searchbox', { name: 'Find a thread' }), 'kiln{Enter}');
+
+  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
+    /^The threads did not load\./u,
+  );
+
+  expect(rendered.getByRole('link', { name: 'Clay types' })).toBeVisible();
+  expect(rendered.getByRole('heading', { name: 'Earlier threads' })).toBeVisible();
+});
+
 test('it keeps other actors’ pins private and leaves out destinations that are absent', async () => {
   const stub = buildStubNixie({
     'conversation.list': {

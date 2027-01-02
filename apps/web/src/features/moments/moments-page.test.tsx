@@ -222,6 +222,34 @@ test('it keeps the moments in view while a filter changes', async () => {
   gate.resolve();
 });
 
+test('it keeps the last moments when a new search fails', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary({ title: 'The ladder on the stairs' })],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  const rendered = renderLivePages({
+    module: buildMomentsModule({ memory: null }),
+    path: '/moments?query=ladder',
+    stub: ctx.stub,
+  });
+
+  const row = await rendered.findByRole('listitem', { name: 'The ladder on the stairs' });
+
+  ctx.stub.updateResult('moments.find', { kind: 'unreachable', operation: 'moments.find' });
+
+  await ctx.user.type(rendered.getByRole('searchbox', { name: 'Words' }), 's{Enter}');
+
+  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
+    /^The moments did not load\./u,
+  );
+
+  expect(row).toBeVisible();
+});
+
 test('it searches for the words you type', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();

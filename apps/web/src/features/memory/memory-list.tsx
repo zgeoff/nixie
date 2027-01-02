@@ -25,7 +25,7 @@ export function MemoryList(props: MemoryListProps): ReactNode {
   const isShort = isNew && !isExpanded && pages.rows.length > overviewLimit;
   const rows = isShort ? pages.rows.slice(0, overviewLimit) : pages.rows;
 
-  useReadySignal(pages.read.isPending, props.onReady);
+  useReadySignal({ hasLoaded: pages.hasLoaded, isError: pages.read.isError }, props.onSettled);
 
   return (
     <Section

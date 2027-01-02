@@ -2195,6 +2195,72 @@ test('it keeps the recent list visible while the first search loads', async () =
   expect(link).not.toBeInTheDocument();
 });
 
+test('it keeps the last results in reach when a new search fails, until it finds something', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem()],
+    missing: [],
+    after: null,
+  });
+
+  const rendered = renderLivePages({
+    module: memoryModule,
+    path: '/memory?query=fern',
+    stub: ctx.stub,
+  });
+
+  const link = await rendered.findByRole('link', { name: 'fern watering' });
+
+  ctx.stub.updateResult('memory.recall', { kind: 'stopped', hasBegun: false });
+
+  await user.type(rendered.getByRole('searchbox', { name: 'Words' }), 's{Enter}');
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(/^The search did not finish\./u);
+  expect(alert).toBeVisible();
+  expect(rendered.getByRole('link', { name: 'fern watering' })).toBe(link);
+  expect(link.closest('[inert], [hidden], [aria-busy=true]')).toBeNull();
+
+  ctx.stub.updateValue('memory.recall', { kind: 'recalled', items: [], missing: [], after: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
+  await rendered.findByText('No active item matches.');
+
+  expect(link).not.toBeInTheDocument();
+});
+
+test("it takes one agent's items off the page when the read of another agent's fails", async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('memory.list', {
+    items: [{ kind: 'item', item: buildMockMemoryItem() }],
+    total: 1,
+    after: null,
+  });
+
+  const rendered = renderLivePages({
+    module: memoryModule,
+    path: '/memory?view=active&whose=agent-larch',
+    stub: ctx.stub,
+  });
+
+  const link = await rendered.findByRole('link', { name: 'fern watering' });
+
+  ctx.stub.updateResult('memory.list', { kind: 'stopped', hasBegun: false });
+
+  await act(() => rendered.router.navigate({ to: '/memory?view=active&whose=agent-aspen' }));
+
+  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
+    /^The list did not load\./u,
+  );
+
+  expect(link).not.toBeInTheDocument();
+});
+
 test('it returns to the checked row and search after opening a memory with the keyboard', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();
