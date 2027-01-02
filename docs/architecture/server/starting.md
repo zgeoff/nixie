@@ -37,6 +37,20 @@ service it depends on can leave it able to take requests but unable to finish so
 advisory check can report trouble without changing readiness. A pause stops work without hiding
 failures. The user still needs to know whether resuming will help.
 
+## Platform issues
+
+A platform issue is something nixie can't do until it is fixed, such as use a Google account whose
+sign-in ended. Each part reports what is wrong with it, and the server keeps each issue that stays
+open. It opens an issue at the first check when only the user can fix it. Anything else has to keep
+failing for a while first, so a fault that clears by itself never reaches the user. The issue closes
+at the first completed check that no longer reports it. A check that fails to finish closes nothing.
+
+The server keeps open issues across a restart, so the user hears of each one once. Every page shows
+them with a link to the page that fixes each one, and [notices](../connections/notifications.md)
+carry them to the user's browsers. nixie posts no message about an issue in any thread. An agent
+that wants to act on one sets a [trigger](../assistant/threads.md#which-news-wakes-the-thread) for
+it.
+
 ## Work in progress at shutdown
 
 The server stops taking on new work and gives work in progress time to finish. When that time runs

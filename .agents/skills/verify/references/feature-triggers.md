@@ -7,6 +7,8 @@ and stops triggers on the Triggers page.
 ## Sub-features
 
 - match: set a trigger with `triggers_set`, with the event and the fields it must match.
+- platform issues: a trigger on `health.issue` wakes its thread when an issue starts and clears, as
+  the [health map](feature-health.md#how-to-drive-it) says.
 - list: get the trigger's ID and state from `triggers_list`.
 - stop: use `triggers_stop` to end future deliveries.
 - To see a trigger's note and who set it, open "Options" in its thread and tick "Show transcript

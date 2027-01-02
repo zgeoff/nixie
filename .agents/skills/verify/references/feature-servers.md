@@ -16,7 +16,7 @@ The page is `/servers`.
 - disconnect: removes the server, its tools and its sign-in after a confirmation.
 - use: the assistant finds a server's tool by search. A read runs at once, and a change waits for
   the user's approval.
-- changed tools: a line in the conversation names the tools that are new, changed or gone. When a
+- changed tools: the "Servers" page lists the new tools, with no message in the conversation. When a
   tool changes while a call of it waits, nixie asks once more after the user approves the call, and
   the second card says what the tool does now.
 - answer with mismatched data: if a tool's structured data fails its output schema, the assistant
@@ -66,8 +66,8 @@ data that fails the tool's output schema. In `bun verify model input`, check tha
 text and dropped the structured data. In "Approvals", check that the call has no "Did it happen?"
 card.
 
-Change the server's tools, and move the clock. Queue a reply, send a message, and read the line in
-the conversation:
+Change the server's tools, and move the clock. Queue a reply, send a message, and read the tools on
+`/servers`:
 
 ```wringer
 bun verify action tool-server --state changed
@@ -75,10 +75,11 @@ bun verify action advance-clock --minutes 2
 ```
 
 To see the second card of a changed tool, leave a `water_bed` call waiting before you change the
-tools, and approve it after the line shows.
+tools, and approve it after `/servers` lists the new tools.
 
 To see a server's trouble, use `--state off` in the same way. Then move the clock 2 minutes more,
-reload `/servers`, and read the reason and the next try.
+reload `/servers`, and read the reason and the next try. After 10 minutes of failed checks, every
+page shows a line that opens "Servers", as the [health map](feature-health.md) says.
 
 ## Gotchas
 

@@ -137,7 +137,7 @@ export const verifyFeatures = [
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
   {
     name: 'health',
-    summary: 'See how the plan sign-ins stand, and which part is not ready',
+    summary: 'See how the plan sign-ins stand, which part is not ready, and what needs a fix',
     area: 'Work',
   },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },

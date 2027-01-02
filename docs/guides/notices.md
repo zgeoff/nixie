@@ -1,6 +1,7 @@
 # Get notices on your phone and computer
 
-When you leave nixie, you get one notice with a question for each card that needs your answer. Even
+When you leave nixie, you get one notice with a line for each card that needs your answer and for
+each thing nixie can't do until it is fixed, such as use a Google account whose sign-in ended. Even
 while you have nixie open, you can get a message from the assistant or a notice that nixie is
 calling. Ordinary replies in the conversation don't trigger notices. Your phone shows the text on
 the lock screen unless you turn off notification previews.
@@ -29,6 +30,14 @@ Safari sends notices only to a web app on the Home Screen, from iOS and iPadOS 1
 On the "Notices" page, fill in "From" and "Until", and press "Save". Messages the assistant hasn't
 marked urgent arrive when quiet hours end. Urgent messages and
 [rings](voice-calls.md#let-the-assistant-ring-you) can still reach you.
+
+## When something stops working
+
+Every page shows a line for each thing nixie can't do until it is fixed. Press the line to open the
+page that fixes it. The line and its part of the notice go once nixie finds it fixed.
+
+To have an agent act on these too, ask it in a thread to watch for platform issues. It then hears
+when one starts and when it clears. To stop it, press "Stop" on the "Triggers" page.
 
 ## When no notice comes
 

@@ -1,7 +1,8 @@
 # notifications
 
-nixie sends each browser with notices on a single notice with one question per waiting card. Alerts
-wait while the user has nixie on screen. The model can send a separate message.
+nixie sends each browser with notices on a single notice with one line per waiting card and open
+[platform issue](feature-health.md). Alerts wait while the user has nixie on screen. The model can
+send a separate message.
 
 ## Sub-features
 
@@ -9,6 +10,7 @@ wait while the user has nixie on screen. The model can send a separate message.
 - alert: a push with each card's question, sent once no page has been on screen for 2 minutes. A tap
   opens `/approvals`. Can't be driven: the test build's browser shows no notification, so nobody can
   tap one.
+- platform issue: a push with the issue's text, which opens the page that fixes it.
 - silent change: after an answer, a push that replaces the text and makes no sound.
 - message: on a fresh install, `notifications_send` sends a message without raising a card. An
   urgent message goes through during quiet hours.

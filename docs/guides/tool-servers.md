@@ -34,6 +34,11 @@ Use an HTTPS address for the sign-in site.
 Expect "Signed in" for OAuth, or "Connected with a key" for a key. Each connection lists the
 server's tools. Each one says whether it only reads or changes things.
 
+## When a server stops working
+
+When nixie can't reach a server for 10 minutes, or a server's sign-in ends, every page shows a line
+that opens "Servers", and a browser with [notices](notices.md) on gets one.
+
 ## Decide what it may do
 
 nixie asks you each time the assistant uses a tool that changes things. It doesn't ask about a tool

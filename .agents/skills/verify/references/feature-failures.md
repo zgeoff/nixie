@@ -7,16 +7,15 @@ user's rules keep background work from. Each entry stays until it clears.
 
 - list: what keeps failing, since when and why.
 - refused-places: each address that the user's rules keep background work from.
-- notice: the user sees a notice on every page once work that nixie keeps trying has failed for 10
-  minutes. Can't be driven: the page counts on the browser's own clock, which no command moves.
+- issue: work that nixie keeps trying and that has failed for 10 minutes is a platform issue, which
+  the [health map](feature-health.md) covers.
 
 ## How a user reaches it
 
 The main navigation has no direct link to `/failures`.
 
 - Open "Activity" in the main navigation, and press "What keeps failing".
-- Press "See what fails" in the notice that nixie shows on every page while background work keeps
-  failing.
+- Press the line that every page shows for a platform issue of background work.
 - Open `/failures` by its address.
 
 ## How to drive it

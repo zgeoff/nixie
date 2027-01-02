@@ -36,8 +36,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   can read. The card says that others can read the Doc. A rule can allow the replacement.
 - missing-permission: the page names a permission that the user left out, and the tools that need
   it. Can't be driven: the stand-in's page has no permissions to untick.
-- ended-sign-in: nixie tells the user on the page, and the assistant, that Google ended a sign-in.
-  Can't be driven: no command ends one.
+- ended-sign-in: once Google ends a sign-in, every page shows a line that opens "Google", and a
+  browser with notices on gets one. The conversation gets no message. Signing in again removes the
+  line.
 - answer-wakes: an answer to a mail that the assistant sent starts a turn. Can't be driven:
   `deliver-gmail` starts a new mail thread each time.
 
@@ -103,6 +104,18 @@ bun verify action script-reply --tool-calls '{"calls":[{"name":"drive_search","i
   Doc. Read the Doc in the stand-in before you answer the card. Follow the
   [approvals map](feature-approvals.md) to approve or reject the replacement, then read the Doc
   again. Expect the new text if you approved the card and the original text if you rejected it.
+
+### An ended sign-in
+
+End the sign-in at the stand-in, and move the clock past nixie's next look for new mail:
+
+```wringer
+bun verify action end-google-sign-in --account fern@example.org
+bun verify action advance-clock --minutes 3
+```
+
+Read the line on any page, and the push as the [notifications map](feature-notifications.md) says.
+Then press "Sign in again" on "Google". The line goes, and the push that follows is silent.
 
 ### Incoming mail
 

@@ -25,9 +25,10 @@ silently, or send a result to another thread by posting it there.
 ## Which news wakes the thread
 
 An agent or the user can set a trigger that waits for an event such as
-[mail](../connections/mail.md) or a time. If two triggers that wake one inbox match an email, the
-inbox hears about it once, at the earliest time either allows. Other news can arrive before the
-agent starts work and join the same wake-up.
+[mail](../connections/mail.md), a time, or a [platform issue](../server/starting.md#platform-issues)
+that starts or clears. If two triggers that wake one inbox match an email, the inbox hears about it
+once, at the earliest time either allows. Other news can arrive before the agent starts work and
+join the same wake-up.
 
 A trigger belongs to a thread, and by default wakes every agent there. nixie reads who is there when
 the trigger fires, so an agent that joined later hears it. The trigger stands when its setter leaves
