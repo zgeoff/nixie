@@ -1137,7 +1137,7 @@ test('it checks the stored stop before reporting a refusal after a restart', asy
   expect(status).toMatchObject({ kind: 'done', value: { refusedPlaces: [] } });
 });
 
-test('it preserves an earlier refusal if the next request stops before the rule check', async () => {
+test('it keeps a refusal through cancellation before the rule check and clears it after success', async () => {
   const ctx = await setupTest();
 
   const place = 'https://north.example';
@@ -1167,7 +1167,7 @@ test('it preserves an earlier refusal if the next request stops before the rule 
   expect(after).toBeEmpty();
 });
 
-test('it preserves an earlier refusal if the next request stops during the rule check', async () => {
+test('it keeps a refusal through cancellation during the rule check and clears it after success', async () => {
   const ctx = await setupTest();
 
   const place = 'https://north.example';
