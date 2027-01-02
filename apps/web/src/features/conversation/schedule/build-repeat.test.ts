@@ -28,6 +28,18 @@ test.each([
     change: {},
     built: { frequency: 'weekly', starts: '2032-04-20', at: ['09:00'] },
   },
+  {
+    name: 'keeps the ticked day of a weekly repeat when its start date moves to another weekday',
+    repeat: { frequency: 'weekly', interval: 2, starts: '2032-04-20', at: ['09:00'] },
+    change: { starts: '2032-04-21' },
+    built: {
+      frequency: 'weekly',
+      interval: 2,
+      byDay: ['tue'],
+      starts: '2032-04-21',
+      at: ['09:00'],
+    },
+  },
 ] satisfies readonly {
   name: string;
   repeat: RepeatSchedule['repeat'];
@@ -38,6 +50,144 @@ test.each([
 
   expect(buildRepeat(saved, { ...toRepeatDraft(saved), ...row.change })).toStrictEqual({
     schedule: { repeat: row.built, zone: 'owner', catchUp: 'skip' },
+  });
+});
+
+// The days that a minutely, an hourly or a daily repeat names limit when it opens. In the other
+// frequencies the days are the repeat itself, which the form asks for again.
+test.each<[RepeatSchedule['repeat'], RepeatSchedule['repeat']]>([
+  [
+    { frequency: 'minutely', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'hourly', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+  ],
+  [
+    { frequency: 'minutely', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'daily', byDay: ['mon'], byMonthDay: [1], byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'minutely', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'weekly', byDay: ['mon'], byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'minutely', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'monthly', byMonth: [3], at: ['09:00'], starts: '2032-04-20' },
+  ],
+  [
+    { frequency: 'minutely', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'yearly', at: ['09:00'], starts: '2032-04-20' },
+  ],
+  [
+    { frequency: 'hourly', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'minutely', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+  ],
+  [
+    { frequency: 'hourly', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'daily', byDay: ['mon'], byMonthDay: [1], byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'hourly', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'weekly', byDay: ['mon'], byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'hourly', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'monthly', byMonth: [3], at: ['09:00'], starts: '2032-04-20' },
+  ],
+  [
+    { frequency: 'hourly', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+    { frequency: 'yearly', at: ['09:00'], starts: '2032-04-20' },
+  ],
+  [
+    { frequency: 'daily', byDay: ['mon'], byMonthDay: [1], byMonth: [3], at: ['09:00'] },
+    { frequency: 'minutely', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+  ],
+  [
+    { frequency: 'daily', byDay: ['mon'], byMonthDay: [1], byMonth: [3], at: ['09:00'] },
+    { frequency: 'hourly', byDay: ['mon'], byMonthDay: [1], byMonth: [3] },
+  ],
+  [
+    { frequency: 'daily', byDay: ['mon'], byMonthDay: [1], byMonth: [3], at: ['09:00'] },
+    { frequency: 'weekly', byDay: ['mon'], byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'daily', byDay: ['mon'], byMonthDay: [1], byMonth: [3], at: ['09:00'] },
+    { frequency: 'monthly', byMonth: [3], at: ['09:00'], starts: '2032-04-20' },
+  ],
+  [
+    { frequency: 'daily', byDay: ['mon'], byMonthDay: [1], byMonth: [3], at: ['09:00'] },
+    { frequency: 'yearly', at: ['09:00'], starts: '2032-04-20' },
+  ],
+  [
+    { frequency: 'weekly', byDay: ['mon'], byMonth: [3], at: ['09:00'] },
+    { frequency: 'minutely', byMonth: [3] },
+  ],
+  [
+    { frequency: 'weekly', byDay: ['mon'], byMonth: [3], at: ['09:00'] },
+    { frequency: 'hourly', byMonth: [3] },
+  ],
+  [
+    { frequency: 'weekly', byDay: ['mon'], byMonth: [3], at: ['09:00'] },
+    { frequency: 'daily', byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'weekly', byDay: ['mon'], byMonth: [3], at: ['09:00'] },
+    { frequency: 'monthly', byMonth: [3], at: ['09:00'], starts: '2032-04-20' },
+  ],
+  [
+    { frequency: 'weekly', byDay: ['mon'], byMonth: [3], at: ['09:00'] },
+    { frequency: 'yearly', at: ['09:00'], starts: '2032-04-20' },
+  ],
+  [
+    { frequency: 'monthly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'minutely', byMonth: [3] },
+  ],
+  [
+    { frequency: 'monthly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'hourly', byMonth: [3] },
+  ],
+  [
+    { frequency: 'monthly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'daily', byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'monthly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'weekly', byDay: ['fri'], byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'monthly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'yearly', at: ['09:00'], starts: '2032-04-20' },
+  ],
+  [
+    { frequency: 'yearly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'minutely', byMonth: [3] },
+  ],
+  [
+    { frequency: 'yearly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'hourly', byMonth: [3] },
+  ],
+  [
+    { frequency: 'yearly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'daily', byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'yearly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'weekly', byDay: ['fri'], byMonth: [3], at: ['09:00'] },
+  ],
+  [
+    { frequency: 'yearly', byDay: [{ day: 'fri', nth: -1 }], byMonth: [3], at: ['09:00'] },
+    { frequency: 'monthly', byMonth: [3], at: ['09:00'], starts: '2032-04-20' },
+  ],
+])('it turns %j into %j', (repeat, built) => {
+  const saved: RepeatSchedule = { repeat, zone: 'owner', catchUp: 'skip' };
+
+  const draft = {
+    ...toRepeatDraft(saved),
+    frequency: built.frequency,
+    times: '09:00',
+    starts: '2032-04-20',
+  };
+
+  expect(buildRepeat(saved, draft)).toStrictEqual({
+    schedule: { repeat: built, zone: 'owner', catchUp: 'skip' },
   });
 });
 

@@ -5,10 +5,13 @@ import type { RepeatDraft, RepeatIssue, RepeatSchedule } from './types.ts';
 
 type Repeat = RepeatSchedule['repeat'];
 
+const LIMITED: ReadonlySet<string> = new Set(['minutely', 'hourly', 'daily']);
+
 const CLOCK_TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u;
 
-// The saved repeat with the draft's changes, or what is wrong with the draft. A new frequency drops
-// the days and times that only the old one takes. Every other field that the form leaves out stays.
+// The saved repeat with the draft's changes, or what is wrong with the draft. A new frequency keeps
+// each saved limit that it can take, and drops what only the old one takes. Every other field that
+// the form leaves out stays.
 export function buildRepeat(
   saved: RepeatSchedule,
   draft: RepeatDraft,
@@ -38,17 +41,34 @@ export function buildRepeat(
     return { field: 'starts', message: 'Choose a start date.' };
   }
 
+  // These name days only to limit when they open. In the other frequencies, the days are the repeat
+  // itself, which the form asks for again.
+  const keepsDays = LIMITED.has(repeat.frequency) && LIMITED.has(draft.frequency);
+
   const kept: Repeat = isSame
     ? repeat
     : {
         frequency:
           FREQUENCIES.find((frequency) => frequency.value === draft.frequency)?.value ??
           repeat.frequency,
-        ...(repeat.byMonth === undefined ? {} : { byMonth: repeat.byMonth }),
+        ...(keepsDays && repeat.byDay !== undefined ? { byDay: repeat.byDay } : {}),
+        ...(keepsDays && repeat.byMonthDay !== undefined ? { byMonthDay: repeat.byMonthDay } : {}),
+
+        // each month named would open a yearly repeat once more a year
+        ...(repeat.byMonth === undefined || draft.frequency === 'yearly'
+          ? {}
+          : { byMonth: repeat.byMonth }),
         ...(repeat.starts === undefined ? {} : { starts: repeat.starts }),
       };
 
-  const hasNewDays = isWeekly && (!isSame || draft.days !== toRepeatDraft(saved).days);
+  const shown = toRepeatDraft(saved);
+
+  // With no days of its own, a weekly repeat would leave the ticked day to follow a new start date.
+  const hasNewDays =
+    isWeekly &&
+    (!isSame ||
+      draft.days !== shown.days ||
+      (repeat.byDay === undefined && draft.starts !== shown.starts));
 
   return {
     schedule: {
