@@ -19,6 +19,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { AddItem } from './add-item.tsx';
 import { EntryRow } from './entry-row.tsx';
 import { LockedSecrets } from './locked-secrets.tsx';
+import { sortEntries } from './sort-entries.ts';
 import type { VaultEntry, VaultGroup, VaultModuleOptions } from './types.ts';
 import { VaultGroups } from './vault-groups.tsx';
 
@@ -146,7 +147,7 @@ function Entries(props: EntriesProps): ReactNode {
           />
           {matches.size === 0 ? <Empty isSearch>No entries match your search.</Empty> : null}
           <List aria-label="Entries">
-            {props.entries.map((entry) => (
+            {sortEntries(props.entries).map((entry) => (
               <EntryRow
                 entry={entry}
                 groups={props.groups}
