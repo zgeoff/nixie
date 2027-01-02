@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { PressWait } from '../act/press-wait.tsx';
@@ -98,16 +98,6 @@ interface CardAnswer extends GivenAnswer {
 
 const title = css({ textStyle: 'openedTitle' });
 const meta = css({ color: 'text.muted', textStyle: 'note' });
-
-const changed = css({
-  backgroundColor: 'bg.raised',
-  borderRadius: 'panelField',
-  textStyle: 'noteStrong',
-  padding: '3',
-
-  // clear of the screen's edge, where a part of a pixel would be cut off
-  scrollMargin: '2',
-});
 
 // One question as a card. Its words come from the drawn description, the rule that asked and the
 // API's answer, never from a model's reply, and the raw input shows only in the closed part of a
@@ -234,15 +224,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const isStale =
     answer.data?.kind === 'stale' || (answer.data?.kind === 'held' && props.outcome === null);
-
-  const changedRef = useRef<HTMLDivElement>(null);
-
-  // The card can be taller than the screen, and the press was at its end.
-  useEffect(() => {
-    if (isStale) {
-      changedRef.current?.scrollIntoView({ block: 'nearest' });
-    }
-  }, [isStale]);
 
   const areChoicesOff =
     isCatchingUp ||
@@ -431,10 +412,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         />
       )}
       {outcome === null && isWhole && hasChanged && !isCatchingUp ? (
-        <div aria-label="What changed" className={changed} ref={changedRef} role="alert">
-          <p>This changed after you opened it. Check it before you answer.</p>
-          <DescriptionChanges changes={changes} />
-        </div>
+        <DescriptionChanges changes={changes} isStale={isStale} />
       ) : null}
       {isWhole ? (
         <>
