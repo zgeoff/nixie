@@ -1054,6 +1054,65 @@ test('it adds a card', async () => {
   ]);
 });
 
+test.each([
+  {
+    label: 'Card number',
+    result: {
+      kind: 'invalid' as const,
+      issues: [{ path: ['number'], message: 'Check the card number.' }],
+    },
+    words: 'Check the card number.',
+  },
+  {
+    label: 'Security code',
+    result: {
+      kind: 'invalid' as const,
+      issues: [{ path: ['code'], message: 'Write the digits of the code.' }],
+    },
+    words: 'Write the digits of the code.',
+  },
+  {
+    label: /^Expiry/u,
+    result: {
+      kind: 'invalid' as const,
+      issues: [{ path: ['expiry'], message: 'This card has expired.' }],
+    },
+    words: 'This card has expired.',
+  },
+])('it says at the field why nixie refused a card: $words', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('vault.add', row.result);
+
+  const rendered = ctx.show();
+
+  const open = await rendered.findByRole('button', { name: 'Add an item' });
+
+  await userEvent.click(open);
+  await userEvent.click(rendered.getByRole('button', { name: 'Card' }));
+
+  const fields = within(rendered.getByRole('dialog', { name: 'Add an item' }));
+
+  await userEvent.type(fields.getByLabelText('Card label'), 'Garden card');
+  await userEvent.type(fields.getByLabelText('Card number'), '4000000000000002');
+  await userEvent.type(fields.getByLabelText(/^Expiry/u), '09/21');
+  await userEvent.type(fields.getByLabelText('Security code'), '123');
+  await userEvent.click(fields.getByRole('button', { name: 'Add card' }));
+
+  const field = fields.getByLabelText(row.label);
+
+  await waitFor(() => {
+    expect(field).toBeInvalid();
+  });
+
+  expect(field).toHaveAccessibleDescription(row.words);
+  expect(fields.getAllByText(row.words, { exact: false })).toHaveLength(1);
+
+  await userEvent.type(field, '1');
+
+  expect(field).toBeValid();
+});
+
 test('it offers no card form while nixie takes no cards', async () => {
   const ctx = setupTest();
 

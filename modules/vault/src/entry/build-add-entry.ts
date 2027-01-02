@@ -1,5 +1,6 @@
-import { done, field } from '@heynixie/kernel';
+import { done, field, invalid } from '@heynixie/kernel';
 import { z } from 'zod';
+import { parseCardExpiry } from '../card/parse-card-expiry.ts';
 import {
   CHANGES_VAULT,
   ENTRY_SUBJECT_TYPE,
@@ -30,6 +31,10 @@ export function buildAddEntry(kit: VaultKit, plan: VaultPlan) {
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
     check: async (input, tx) => {
+      if (input.kind === 'card' && hasEnded(input.expiry, tx.nowMs)) {
+        return invalid('expiry', 'This card has expired.');
+      }
+
       const refused = await readRefusal(plan, tx, input);
 
       return refused ?? undefined;
@@ -71,6 +76,12 @@ export function buildAddEntry(kit: VaultKit, plan: VaultPlan) {
       });
     },
   });
+}
+
+function hasEnded(expiry: string, nowMs: number): boolean {
+  const parsed = parseCardExpiry(expiry);
+
+  return parsed !== null && parsed.endsAtMs <= nowMs;
 }
 
 type AddInput = z.infer<typeof vaultInputs.add>;

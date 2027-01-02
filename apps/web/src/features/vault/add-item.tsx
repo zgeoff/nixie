@@ -5,6 +5,7 @@ import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { AccountFields, readAccount } from './account-fields.tsx';
 import { CardFields, readCard } from './card-fields.tsx';
+import { pickCardIssue } from './pick-card-issue.ts';
 import type { VaultGroup } from './types.ts';
 import { useEntryAdd } from './use-entry-add.ts';
 
@@ -86,6 +87,7 @@ function AddItemDialog(props: AddItemDialogProps): ReactNode {
   const isCard = props.takesCards && props.item === 'card';
   const shown = isCard ? card : account;
   const add = shown.add;
+  const cardIssue = isCard ? pickCardIssue(card.add.error) : null;
   const noun = isCard ? 'card' : 'entry';
 
   return (
@@ -101,7 +103,9 @@ function AddItemDialog(props: AddItemDialogProps): ReactNode {
       status={
         <>
           <PressWait press={shown.press} />
-          <PressError error={add.error}>{`The ${noun} was not added.`}</PressError>
+          <PressError
+            error={cardIssue === null ? add.error : null}
+          >{`The ${noun} was not added.`}</PressError>
           {add.isSuccess ? <p role="status">The {noun} is added.</p> : null}
           {add.data?.warning === undefined ? null : (
             <div role="alert">
@@ -134,7 +138,7 @@ function AddItemDialog(props: AddItemDialogProps): ReactNode {
       {props.takesCards ? (
         <fieldset aria-label="Card" hidden={!isCard} onChange={card.onChange} ref={card.fields}>
           <Stack key={card.round}>
-            <CardFields groups={props.groups} isShown={isCard} />
+            <CardFields groups={props.groups} isShown={isCard} issue={cardIssue} />
           </Stack>
         </fieldset>
       ) : null}
