@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { schemas } from '../../ordinary/schemas.ts';
 import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { startTalkHost } from '../../test-utils/start-talk-host.ts';
@@ -32,73 +34,112 @@ async function setupTest() {
         agentID: 'shed-agent',
       });
 
-      await host.settle();
+      const threadID = schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
 
-      return schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
+      const read = await host.you().act('conversation.read-thread', { threadID });
+
+      const [participant] = pickDoneValue(read).thread.participants;
+
+      invariant(participant !== undefined, 'the thread has its agent');
+
+      await waitFor(async () => {
+        const turns = await host.readTurns(participant.inboxID);
+
+        expect(turns).toMatchObject([{ outcome: 'finished' }]);
+      });
+
+      return threadID;
     },
     addAgent: async (threadID: ReturnType<typeof schemas.threadIDInput.parse>) => {
       await host.you().act('conversation.add-agent', { threadID, agentID: 'orchard-agent' });
     },
-    read: async (threadID: ReturnType<typeof schemas.threadIDInput.parse>) => {
+
+    // Posts a message that the model refuses each agent of the thread, so each one's turn fails.
+    failTurns: async (threadID: ReturnType<typeof schemas.threadIDInput.parse>) => {
       const read = await host.you().act('conversation.read-thread', { threadID });
 
-      return pickDoneValue(read);
+      const participants = pickDoneValue(read).thread.participants;
+      const refused = { fail: { error: 'invalid_request', detail: 'body rejected' } } as const;
+
+      host.script(...participants.map(() => refused));
+
+      await host.you().act('conversation.post-thread', { threadID, message: 'Which part drips?' });
+
+      await waitFor(async () => {
+        const turns = await Promise.all(participants.map((each) => host.readTurns(each.inboxID)));
+
+        expect(turns.map((each) => each.at(-1)?.outcome)).toStrictEqual(
+          participants.map(() => 'failed'),
+        );
+      });
     },
 
-    // The inbox of each retry that was delivered.
-    readRetried: async () => {
-      const log = await host.readOpenedLog();
+    // How each turn of an agent of the thread ended, oldest first.
+    readOutcomes: async (
+      threadID: ReturnType<typeof schemas.threadIDInput.parse>,
+      agentID: string,
+    ) => {
+      const read = await host.you().act('conversation.read-thread', { threadID });
 
-      return log
-        .filter(
-          (event) =>
-            event.envelope.clear['type'] === 'conversation.retried' &&
-            event.envelope.clear['threadID'] !== undefined,
-        )
-        .map((event) => event.envelope.clear['threadID']);
+      const participant = pickDoneValue(read).thread.participants.find(
+        (each) => each.agentID === agentID,
+      );
+
+      invariant(participant !== undefined, 'the agent takes part');
+
+      const turns = await host.readTurns(participant.inboxID);
+
+      return turns.map((turn) => turn.outcome);
     },
   };
 }
 
-test('it retries the turn of the one agent of the named thread', async () => {
+test('it retries the failed turn of the one agent of the named thread', async () => {
   const ctx = await setupTest();
   const threadID = await ctx.openThread();
+
+  await ctx.failTurns(threadID);
 
   ctx.script({ text: 'Trying again.' });
 
   const retried = await ctx.you().act('conversation.retry', { threadID });
 
-  await ctx.settle();
+  await waitFor(async () => {
+    const outcomes = await ctx.readOutcomes(threadID, 'shed-agent');
 
-  const page = await ctx.read(threadID);
-
-  expect({ retried: retried.kind, woken: await ctx.readRetried() }).toStrictEqual({
-    retried: 'done',
-    woken: page.thread.participants.map((participant) => participant.inboxID),
+    expect(outcomes).toStrictEqual(['finished', 'failed', 'finished']);
   });
+
+  expect(retried.kind).toBe('done');
 });
 
-test('it retries the turn of the named agent of a group', async () => {
+test('it retries the failed turn of the named agent of a group, and no other', async () => {
   const ctx = await setupTest();
   const threadID = await ctx.openThread();
 
   await ctx.addAgent(threadID);
+  await ctx.failTurns(threadID);
 
-  ctx.script({ text: 'Trying again.' });
+  // Held, so that the other agent has heard no reply of this turn when its turns are read.
+  const trying = ctx.scriptHeld({ text: 'Trying again.' });
 
   const retried = await ctx.you().act('conversation.retry', { threadID, agentID: 'orchard-agent' });
 
-  await ctx.settle();
+  await trying.entered;
 
-  const page = await ctx.read(threadID);
+  const other = await ctx.readOutcomes(threadID, 'shed-agent');
 
-  const named = page.thread.participants.find(
-    (participant) => participant.agentID === 'orchard-agent',
-  );
+  trying.release();
 
-  expect({ retried: retried.kind, woken: await ctx.readRetried() }).toStrictEqual({
+  await waitFor(async () => {
+    const outcomes = await ctx.readOutcomes(threadID, 'orchard-agent');
+
+    expect(outcomes).toStrictEqual(['failed', 'finished']);
+  });
+
+  expect({ retried: retried.kind, other }).toStrictEqual({
     retried: 'done',
-    woken: [named?.inboxID],
+    other: ['finished', 'failed'],
   });
 });
 

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { field } from '@heynixie/kernel';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { schemas } from '../../ordinary/schemas.ts';
@@ -43,9 +44,21 @@ async function setupTest() {
         agentID: 'shed-agent',
       });
 
-      await host.settle();
+      const threadID = schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
 
-      return schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
+      const read = await host.you().act('conversation.read-thread', { threadID });
+
+      const [participant] = pickDoneValue(read).thread.participants;
+
+      invariant(participant !== undefined, 'the thread has its agent');
+
+      await waitFor(async () => {
+        const turns = await host.readTurns(participant.inboxID);
+
+        expect(turns).toMatchObject([{ outcome: 'finished' }]);
+      });
+
+      return threadID;
     },
     addAgent: async (threadID: ReturnType<typeof schemas.threadIDInput.parse>) => {
       await host.you().act('conversation.add-agent', { threadID, agentID: 'orchard-agent' });

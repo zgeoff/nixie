@@ -103,9 +103,9 @@ export async function startTalkHost(
 
   const you = () => testHost.capability();
 
-  const readTurnViews = async () => {
+  const readTurnViews = async (inboxID: string = CONVERSATION_THREAD_ID) => {
     const read = await you().actByName('agent.turns', {
-      threadID: CONVERSATION_THREAD_ID,
+      threadID: inboxID,
       sinceMs: 0,
     });
 
@@ -171,8 +171,8 @@ export async function startTalkHost(
         'text' in message ? message.text : message.state,
       );
     },
-    readTurns: async () => {
-      const turns = await readTurnViews();
+    readTurns: async (inboxID?: string) => {
+      const turns = await readTurnViews(inboxID);
 
       return turns.map((turn) => ({
         outcome: turn.outcome,
