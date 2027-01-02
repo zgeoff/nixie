@@ -22,6 +22,7 @@ export const callsModule: WebModule<'calls'> = {
         operation: 'calls.change',
         input: { connectionID: choice.connectionID, model: choice.model },
       }),
+    describeStop: describeSpeechStop,
   },
   settings: { label: 'Call settings', to: '/call-settings' },
   needs: ['calls.read'],
@@ -58,6 +59,27 @@ export const callsModule: WebModule<'calls'> = {
   OnCover: CallCover,
   describeLock: describeCallLock,
 };
+
+// A call keeps the account it began with, whichever one Call settings names now.
+async function describeSpeechStop(connectionID: string, read: ReadAct): Promise<string | null> {
+  const current = await read('calls.read', {});
+
+  const call = current.call;
+
+  if (call === null) {
+    return null;
+  }
+
+  const details = await read('calls.read', { callID: call.callID });
+
+  const asked = details.asked;
+
+  if (asked === null || asked.state === 'ended' || asked.connectionID !== connectionID) {
+    return null;
+  }
+
+  return asked.state === 'ringing' ? 'the call that is ringing' : 'your call';
+}
 
 async function describeCallLock(read: ReadAct): Promise<string | null> {
   const calls = await read('calls.read', {});

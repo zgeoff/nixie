@@ -9,6 +9,7 @@ import { buildPermission } from './build-permission.ts';
 import { PressFeedback } from './press-feedback.tsx';
 import type { ShownConnection, ShownPurpose } from './types.ts';
 import { useAccountRefresh } from './use-account-refresh.ts';
+import { useStopEnds } from './use-stop-ends.ts';
 
 interface AccountUseProps {
   readonly account: ShownConnection;
@@ -34,6 +35,8 @@ export function AccountUse(props: AccountUseProps): ReactNode {
       }
     : buildPermission(modules, use, account.connectionID);
 
+  const allowed = isOn ? [use.id] : [];
+  const ends = useStopEnds(account.connectionID, allowed);
   const refresh = useAccountRefresh();
   const press = usePress(action?.operation ?? 'models.allow', account);
 
@@ -66,6 +69,7 @@ export function AccountUse(props: AccountUseProps): ReactNode {
       )}
       hint={`${use.disclosure} ${use.origin}`}
       label={props.label}
+      status={ends === null ? null : `Turning it off ends ${ends}.`}
     >
       {change.isPending || isOpen || (isOut && props.isElsewhere === true) ? (
         <Stack gap="tight">
