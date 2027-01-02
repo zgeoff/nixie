@@ -446,6 +446,32 @@ test('it draws with the other provider when the assistant names its profile', as
   ]);
 });
 
+test('it explains a disabled account on a drawing profile while another can draw', async () => {
+  const ctx = await setupTest();
+  const other = await ctx.connect('gemini', 'lily-cabin-thrush');
+  const connectionID = await ctx.connect('gemini', 'pine-cedar-heather');
+
+  const choice = { provider: 'gemini', model: 'gemini-3.1-flash-image' };
+
+  await ctx.act('images.change-settings', {
+    profiles: {
+      google: { ...choice, connectionID },
+      landscape: { ...choice, connectionID: other },
+    },
+    defaultProfile: 'landscape',
+  });
+
+  await ctx.act('models.revoke', { connectionID, purpose: 'pictures' });
+
+  const input = { profile: 'google', prompt: 'a sparrow in the snow' };
+
+  const told = await ctx.runTool('images_draw', input);
+
+  expect(told).toContain('Allow pictures for this account');
+  expect(told).not.toContain("isn't connected");
+  expect(ctx.apis.requests).toStrictEqual([]);
+});
+
 test('it tells the assistant every profile with its model when the one it names has no provider', async () => {
   const ctx = await setupTest();
 
@@ -454,7 +480,7 @@ test('it tells the assistant every profile with its model when the one it names 
   const told = await ctx.runTool('images_draw', { prompt: 'a heron asleep', profile: 'google' });
 
   expect(told).toBe(
-    "The provider of the profile google isn't connected. The profiles are openai (gpt-image-2.6-flare, the default); google (gemini-nano-banana-3, not connected).",
+    'The profile google can’t draw yet. Choose an account and allow pictures for it. The profiles are openai (gpt-image-2.6-flare, the default); google (gemini-nano-banana-3, unavailable).',
   );
 
   expect(ctx.apis.requests).toStrictEqual([]);

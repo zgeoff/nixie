@@ -75,6 +75,13 @@ export async function readDrawPlan(
 
   const account = await deps.drawing.resolve(tx.wired, facts);
 
+  if (account !== null && 'message' in account) {
+    return {
+      kind: 'refused',
+      refusal: { kind: 'not-connected', unavailable: account, profile, profiles },
+    };
+  }
+
   if (provider === undefined || account === null || account.provider !== provider.id) {
     return { kind: 'refused', refusal: { kind: 'not-connected', profile, profiles } };
   }

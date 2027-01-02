@@ -69,7 +69,7 @@ export function buildNixieImages(
           model: profile.model,
         });
 
-        return bind(read);
+        return read.kind === 'ready' ? bind(read) : read;
       },
       resolveQueued: async (wired, provider, grantID, model) => {
         const read = await accounts.resolveQueued(wired, grantID, model);

@@ -2,6 +2,7 @@ import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CALL_ENDS, CALL_SUBJECT_TYPE } from '../constants.ts';
+import { speechProblem } from '../refusals/call-refusals.ts';
 import { CALLS_VALUES } from '../settings/build-calls-settings.ts';
 import { readCall } from '../state/read-call.ts';
 import { readRunningCall } from '../state/read-running-call.ts';
@@ -47,6 +48,7 @@ const askedCall = z.object({
 
 const output = z.object({
   isConnected: z.boolean(),
+  unavailable: speechProblem.optional(),
   service: z.string(),
   company: z.string(),
   origin: z.string(),
@@ -80,6 +82,8 @@ export function buildRead(
       const access =
         connectionID === undefined ? null : await service.describe(tx.wired, connectionID);
 
+      const account = await service.resolve(tx.wired, settings.values);
+
       const speech = access?.speaker ?? service.suggestion;
 
       const call = await readRunningCall(tx);
@@ -88,7 +92,8 @@ export function buildRead(
       const sessionID = parts.options.pickSessionID(tx.action.cause);
 
       return done({
-        isConnected: (await service.resolve(tx.wired, settings.values)) !== null,
+        isConnected: account !== null && 'open' in account,
+        ...(account !== null && 'message' in account ? { unavailable: account } : {}),
         service: speech.name,
         company: speech.company,
         origin: speech.origin,

@@ -60,6 +60,7 @@ export function buildAgentModel<Profile>(
           kind: 'model' as const,
           provider: waiting.provider,
           text: waiting.text,
+          ...(waiting.requiresNewTurn === true ? { requiresNewTurn: true as const } : {}),
         }))
         .with({ kind: 'ready' }, (chosen) => chosen)
         .exhaustive();

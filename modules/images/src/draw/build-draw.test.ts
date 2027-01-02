@@ -411,7 +411,7 @@ test('it names every profile with its model when it refuses an unknown one', asy
   expect(refused).toMatchObject({
     kind: 'refused',
     sentence:
-      'There is no image profile easel. The profiles are main (model-a, the default); second (model-b, not connected).',
+      'There is no image profile easel. The profiles are main (model-a, the default); second (model-b, unavailable).',
   });
 });
 
@@ -422,7 +422,7 @@ test('it names every profile with its model when the provider of one is not conn
   expect(refused).toMatchObject({
     kind: 'refused',
     sentence:
-      "The provider of the profile second isn't connected. The profiles are main (model-a, the default); second (model-b, not connected).",
+      'The profile second can’t draw yet. Choose an account and allow pictures for it. The profiles are main (model-a, the default); second (model-b, unavailable).',
   });
 });
 

@@ -53,6 +53,7 @@ export async function readChosenModel<Profile>(
         purpose:
           asked.purpose ??
           ('role' in asked && asked.role === 'small' ? 'activity' : 'conversation'),
+        inTurn: asked.inTurn !== undefined,
         choice: chosen.choice,
         added: read.added,
         mostTokens: pickMostTokens(read.contextWindows, asked),
@@ -86,6 +87,7 @@ function buildWait(provider: string | null, text: string): WaitingModel {
 
 interface ReadyFacts extends Pick<ReadChoices, 'added'> {
   readonly purpose: string;
+  readonly inTurn: boolean;
   readonly choice: ModelChoice;
   readonly mostTokens: number | null;
 }
@@ -110,7 +112,9 @@ async function readReady<Profile>(
   }
 
   if (provider.connect.kind !== 'none' && choice.connectionID === undefined) {
-    return buildWait(provider.id, `Choose an account for ${provider.name}.`);
+    return facts.inTurn
+      ? buildLostPermission(provider.id)
+      : buildWait(provider.id, `Choose an account for ${provider.name}.`);
   }
 
   const connection =
@@ -124,6 +128,10 @@ async function readReady<Profile>(
         });
 
   if (connection !== null && connection.kind !== 'ready') {
+    if (facts.inTurn && (connection.kind === 'missing' || connection.kind === 'disallowed')) {
+      return buildLostPermission(provider.id);
+    }
+
     return buildWait(provider.id, connection.message);
   }
 
@@ -180,6 +188,15 @@ async function readReady<Profile>(
       },
     ],
     send: makeSend(connection?.secret ?? null),
+  };
+}
+
+function buildLostPermission(provider: string): WaitingModel {
+  return {
+    kind: 'waiting',
+    provider,
+    requiresNewTurn: true,
+    text: 'This turn lost access to its original account. Interrupt the turn and send a new message once your chosen account is ready.',
   };
 }
 

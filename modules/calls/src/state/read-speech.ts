@@ -10,8 +10,9 @@ export async function readSpeech(
 
   if (call === undefined) {
     const saved = await parts.settings.read(tx);
+    const account = await speech.resolve(tx.wired, saved.values);
 
-    return speech.resolve(tx.wired, saved.values);
+    return account !== null && 'open' in account ? account : null;
   }
 
   if (call.connection_id === null || call.grant_id === null) {
@@ -24,5 +25,10 @@ export async function readSpeech(
     model: call.model,
   });
 
-  return account?.origin === call.origin && account.provider === call.provider ? account : null;
+  return account !== null &&
+    'open' in account &&
+    account.origin === call.origin &&
+    account.provider === call.provider
+    ? account
+    : null;
 }

@@ -9,8 +9,7 @@ export interface ProfileDeps {
   readonly drawing: DrawingService;
 }
 
-// Each profile in force, with whether its provider has a key. A profile whose provider this nixie no
-// longer has reads as not connected.
+// A profile can draw only on its selected account, even if another permits the same model.
 export async function readProfiles(
   tx: ReadTx<ImagesScope>,
   deps: ProfileDeps,

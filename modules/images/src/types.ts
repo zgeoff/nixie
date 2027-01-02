@@ -124,7 +124,10 @@ export interface DrawingService {
     }
   >;
   readonly list: WiredReadPort<[], readonly DrawingAccount[]>;
-  readonly resolve: WiredReadPort<[profile: ImageProfile], Drawing | null>;
+  readonly resolve: WiredReadPort<
+    [profile: ImageProfile],
+    Drawing | { readonly kind: string; readonly message: string } | null
+  >;
   readonly resolveQueued: WiredReadPort<
     [provider: string, grantID: string, model: string],
     Drawing | null

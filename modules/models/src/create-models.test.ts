@@ -748,6 +748,37 @@ test('it tells where in the log the provider was last connected', async () => {
   ]);
 });
 
+test('it tells you to interrupt a turn whose original permission ended even after you allow a new one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('orchard', 'cherry-lantern-mint');
+
+  const connectionID = ctx.account('orchard');
+
+  await ctx.act('models.choose', {
+    conversation: { connectionID, provider: 'orchard', model: 'pear-1' },
+  });
+
+  const started = await ctx.readModel({ role: 'conversation' });
+
+  invariant(started?.kind === 'ready');
+
+  await ctx.act('models.revoke', { connectionID, purpose: 'conversation' });
+  await ctx.act('models.allow', { connectionID, purpose: 'conversation' });
+  await ctx.restart({});
+
+  const waiting = await ctx.readModel({ role: 'conversation', inTurn: started.choice });
+  const next = await ctx.readModel({ role: 'conversation' });
+
+  expect(waiting).toMatchObject({
+    kind: 'waiting',
+    requiresNewTurn: true,
+    text: expect.stringContaining('Interrupt'),
+  });
+
+  expect(next).toMatchObject({ kind: 'ready', choice: { connectionID } });
+});
+
 test('it waits once a provider is disconnected, and keeps the choice', async () => {
   const ctx = await setupTest();
 

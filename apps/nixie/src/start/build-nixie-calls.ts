@@ -63,7 +63,11 @@ export function buildNixieCalls(
           connectionID: selection.connectionID,
         });
 
-        if (read.kind !== 'ready' || read.actionID === null) {
+        if (read.kind !== 'ready') {
+          return read;
+        }
+
+        if (read.actionID === null) {
           return null;
         }
 

@@ -161,7 +161,10 @@ export interface SpeechService {
     [connectionID: string, action: Decision],
     'missing' | 'unsupported' | null
   >;
-  readonly resolve: WiredReadPort<[selection: SpeechSelection], SpeechAccount | null>;
+  readonly resolve: WiredReadPort<
+    [selection: SpeechSelection],
+    SpeechAccount | { readonly kind: string; readonly message: string } | null
+  >;
   readonly quote: (dollarsPerMinute: number | null) => number | null;
 }
 

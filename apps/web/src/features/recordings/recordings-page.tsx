@@ -36,7 +36,7 @@ export function RecordingsPage(): ReactNode {
           <p>
             {recordings.isConnected
               ? `nixie can listen to a recording that you attach in the conversation. ${recordings.listener} does the listening.`
-              : `nixie can’t listen to recordings yet. Choose an account and allow recordings before asking about one.`}
+              : `nixie can’t listen to recordings yet. ${recordings.unavailable?.message ?? 'Choose an account and allow recordings before asking about one.'}`}
           </p>
           <p className={pageStyles.muted}>
             When the assistant asks about a recording, nixie sends the recording to{' '}

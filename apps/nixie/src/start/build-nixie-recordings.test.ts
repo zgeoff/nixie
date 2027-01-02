@@ -407,6 +407,17 @@ test('it shares a Gemini key without sharing permission to upload recordings', a
     [before, during, after].map((item) => item.kind === 'done' && item.value.isConnected),
   ).toStrictEqual([false, true, false]);
 
+  expect(after).toMatchObject({
+    value: {
+      unavailable: { kind: 'disallowed', message: expect.stringContaining('Allow recordings') },
+    },
+  });
+
+  await ctx.you.act('models.disconnect', { connectionID });
+
+  const gone = await ctx.you.act('recordings.read', {});
+
+  expect(gone).toMatchObject({ value: { unavailable: { kind: 'missing' } } });
   expect(listed.value.connections.map((item) => item.permissions)).toStrictEqual([['pictures']]);
 });
 

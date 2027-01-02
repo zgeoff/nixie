@@ -199,6 +199,31 @@ async function setupTest() {
   };
 }
 
+test('it names the missing speech permission on both the call settings and a refused call', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('models.revoke', { connectionID: ctx.connectionID, purpose: 'live-speech' });
+
+  const read = await ctx.desk.act('calls.read', {});
+
+  const started = await ctx.desk.act('calls.start', {
+    tabID: 'tab-speech',
+    threadID: CONVERSATION_THREAD_ID,
+  });
+
+  expect(read).toMatchObject({
+    value: { isConnected: false, unavailable: { kind: 'disallowed' } },
+  });
+
+  expect(started).toMatchObject({
+    kind: 'refused',
+    refusal: { unavailable: { kind: 'disallowed' } },
+    sentence: expect.stringContaining('Allow live speech'),
+  });
+
+  expect(ctx.speech.sessions).toHaveLength(0);
+});
+
 test('it reconnects a live call with its original account and stops only for that permission', async () => {
   const ctx = await setupTest();
   const live = await ctx.startCall();

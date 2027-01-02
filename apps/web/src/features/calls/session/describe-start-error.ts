@@ -21,7 +21,10 @@ export function describeStartError(error: unknown): string {
   }
 
   return match(pickField(result.refusal, 'kind'))
-    .with('not-connected', () => 'This nixie has no speech service to call through.')
+    .with(
+      'not-connected',
+      () => result.sentence || 'Choose an account and allow live speech in Call settings.',
+    )
     .with('call-running', () => 'A call is already running.')
     .with(P.union('ring-over', 'not-found'), () => RING_OVER)
     .otherwise(() => describeUnfinished(result));

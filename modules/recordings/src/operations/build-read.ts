@@ -1,6 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
+import { listenerProblem } from '../ask/ask-refusal.ts';
 import type { Listener, RecordingsScope, RecordingsSettings } from '../types.ts';
 
 const readInput = z.strictObject({});
@@ -8,6 +9,7 @@ const readInput = z.strictObject({});
 const readOutput = z.object({
   connectionID: z.string().nullable(),
   isConnected: z.boolean().describe('Whether the chosen account may listen now.'),
+  unavailable: listenerProblem.optional(),
   listener: z.string(),
   origin: z.string().describe('Where a recording goes when a question is asked about it.'),
   model: z.string(),
@@ -41,7 +43,8 @@ export function buildRead(
           : await listener.describe(tx.wired, kept.values.connectionID);
 
       return done({
-        isConnected: connection !== null,
+        isConnected: connection !== null && 'ask' in connection,
+        ...(connection !== null && 'message' in connection ? { unavailable: connection } : {}),
         listener: chosen?.label ?? listener.name,
         origin: chosen?.origin ?? listener.origin,
         ...kept.values,

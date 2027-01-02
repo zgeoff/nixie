@@ -606,6 +606,10 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly isConnected: boolean;
+        readonly unavailable?: {
+          readonly kind: string;
+          readonly message: string;
+        };
         readonly service: string;
         readonly company: string;
         readonly origin: string;
@@ -667,6 +671,10 @@ declare module '@heynixie/contract' {
       readonly refusal:
         | {
             readonly kind: 'not-connected';
+            readonly unavailable?: {
+              readonly kind: string;
+              readonly message: string;
+            };
           }
         | {
             readonly kind: 'call-running';
@@ -2793,7 +2801,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Reads the profiles that draw pictures, their prices, and which provider has a key.
+    // Reads drawing profiles, their selected accounts and prices. A provider is available when at least one account permits pictures. Check the permissions of the chosen account before drawing.
     // effects: images.read-settings
     readonly 'images.read-settings': {
       readonly input: Readonly<Record<string, never>>;
@@ -7560,6 +7568,10 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly connectionID: string | null;
         readonly isConnected: boolean;
+        readonly unavailable?: {
+          readonly kind: string;
+          readonly message: string;
+        };
         readonly listener: string;
         readonly origin: string;
         readonly model: string;

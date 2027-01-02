@@ -87,7 +87,7 @@ export function buildNixieRecordings(
           model: values.model,
         });
 
-        return bind(read);
+        return read.kind === 'ready' ? bind(read) : read;
       },
       resolveQueued: async (wired, grantID, model) => {
         const read = await accounts.resolveQueued(wired, grantID, model);

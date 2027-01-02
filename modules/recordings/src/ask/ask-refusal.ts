@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { MOST_RECORDING_SECONDS } from '../constants.ts';
 import { formatClockTime } from '../range/format-clock-time.ts';
 
+export const listenerProblem = z.object({ kind: z.string(), message: z.string() });
+
 export const ASK_REFUSAL = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('not-connected') }),
+  z.object({ kind: z.literal('not-connected'), unavailable: listenerProblem.optional() }),
   z.object({ kind: z.literal('no-file') }),
   z.object({ kind: z.literal('unreadable') }),
   z.object({ kind: z.literal('too-long') }),
@@ -18,7 +20,9 @@ export function describeAskRefusal(refusal: AskRefusal): string {
   return match(refusal)
     .with(
       { kind: 'not-connected' },
-      () => 'Choose a model account and allow it to listen to recordings.',
+      (blocked) =>
+        blocked.unavailable?.message ??
+        'Choose a model account and allow it to listen to recordings.',
     )
     .with({ kind: 'no-file' }, () => 'This recording is no longer here.')
     .with(

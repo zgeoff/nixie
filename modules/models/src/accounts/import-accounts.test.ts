@@ -200,7 +200,11 @@ test('it resumes an earlier turn only with the imported permission that covered 
 
   const next = await result.readPending();
 
-  expect(next).toMatchObject({ kind: 'waiting' });
+  expect(next).toMatchObject({
+    kind: 'waiting',
+    requiresNewTurn: true,
+    text: expect.stringContaining('Interrupt'),
+  });
 });
 
 test('it binds old choices once and preserves the original permissions through replay', async () => {

@@ -182,6 +182,7 @@ export type AskedFor = { readonly role: ModelRole } | { readonly agentModel: str
 // No request can go out, and text says why, in words for the user.
 export interface WaitingModel {
   readonly kind: 'waiting';
+  readonly requiresNewTurn?: true;
   readonly provider: string | null;
   readonly text: string;
 }

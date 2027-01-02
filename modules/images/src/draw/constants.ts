@@ -84,13 +84,22 @@ export const alternatives = z.array(
   listedProfile.pick({ profile: true, model: true, isConnected: true, isDefault: true }),
 );
 
+const drawingProblem = z.object({ kind: z.string(), message: z.string() });
+
 export const drawRefusal = z.discriminatedUnion('kind', [
   noImage,
   forgottenImage,
 
   // The profile isn't one, its provider has no key, or it draws from words alone.
   z.object({
-    kind: z.enum(['no-profile', 'not-connected', 'takes-no-picture']),
+    kind: z.enum(['no-profile', 'takes-no-picture']),
+    profile: z.string(),
+    profiles: alternatives,
+  }),
+
+  z.object({
+    kind: z.literal('not-connected'),
+    unavailable: drawingProblem.optional(),
     profile: z.string(),
     profiles: alternatives,
   }),

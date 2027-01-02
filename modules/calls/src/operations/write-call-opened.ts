@@ -58,7 +58,7 @@ export async function writeCallOpened(
 
   const account = await parts.options.speech.resolve(tx.wired, values);
 
-  invariant(account !== null, 'a call needs an approved account');
+  invariant(account !== null && 'open' in account, 'a call needs an approved account');
 
   await tx.append(event);
 

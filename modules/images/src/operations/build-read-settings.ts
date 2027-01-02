@@ -35,7 +35,7 @@ export function buildReadSettings(
 ): Operation<ImagesScope, z.infer<typeof readSettingsInput>, z.infer<typeof readSettingsOutput>> {
   return {
     description:
-      'Reads the profiles that draw pictures, their prices, and which provider has a key.',
+      'Reads drawing profiles, their selected accounts and prices. A provider is available when at least one account permits pictures. Check the permissions of the chosen account before drawing.',
     input: readSettingsInput,
     output: readSettingsOutput,
     impact: () => READS_IMAGES,

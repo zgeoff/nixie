@@ -42,6 +42,10 @@ export async function readAsked(
     return { kind: 'not-connected' };
   }
 
+  if ('message' in connection) {
+    return { kind: 'not-connected', unavailable: connection };
+  }
+
   const file = await deps.files.readInfo(tx, input.fileID);
 
   if (file === null || 'kind' in file) {

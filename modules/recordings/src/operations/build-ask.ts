@@ -50,8 +50,9 @@ export function buildAsk(
 
   const readOffered = async (tx: ReadTx<RecordingsScope>) => {
     const saved = await options.settings.read(tx);
+    const listening = await listener.resolve(tx.wired, saved.values);
 
-    return (await listener.resolve(tx.wired, saved.values)) !== null;
+    return listening !== null && 'ask' in listening;
   };
 
   return {
@@ -84,7 +85,9 @@ export function buildAsk(
     },
     describe: async (input, tx) => {
       const kept = await options.settings.read(tx);
-      const target = await listener.resolve(tx.wired, kept.values);
+      const resolved = await listener.resolve(tx.wired, kept.values);
+
+      const target = resolved !== null && 'ask' in resolved ? resolved : null;
 
       return {
         basis: JSON.stringify([target?.grantID, target?.revision, kept.values]),

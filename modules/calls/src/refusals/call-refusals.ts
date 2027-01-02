@@ -1,9 +1,14 @@
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 
+export const speechProblem = z.object({ kind: z.string(), message: z.string() });
+
 // Every reason that an operation of calls gives.
 export const CALL_REFUSALS = {
-  notConnected: buildBareRefusal('not-connected'),
+  notConnected: z.object({
+    kind: z.literal('not-connected'),
+    unavailable: speechProblem.optional(),
+  }),
   callRunning: buildBareRefusal('call-running'),
   doNotDisturb: buildBareRefusal('do-not-disturb'),
   noBrowser: buildBareRefusal('no-browser'),
@@ -32,7 +37,9 @@ export function describeCallRefusal(refusal: CallRefusal): string {
   return match(refusal)
     .with(
       { kind: 'not-connected' },
-      () => 'Choose a connected account in Call settings and allow live speech on it.',
+      (blocked) =>
+        blocked.unavailable?.message ??
+        'Choose a connected account in Call settings and allow live speech on it.',
     )
     .with({ kind: 'call-running' }, () => 'A call is already going on or ringing.')
     .with(

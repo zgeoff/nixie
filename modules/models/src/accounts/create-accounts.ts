@@ -251,7 +251,10 @@ export async function resolveAccount(
   const grant = await readGrant(tx, input);
 
   if (grant === undefined || (input.grantID !== undefined && input.grantID !== grant.grant_id)) {
-    return { kind: 'disallowed', message: `Allow ${purpose} for this account and try again.` };
+    return {
+      kind: 'disallowed',
+      message: `Allow ${purpose.replaceAll('-', ' ')} for this account and try again.`,
+    };
   }
 
   const approved = await readHasApproval(tx, grant, use);

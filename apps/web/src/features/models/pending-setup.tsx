@@ -41,6 +41,12 @@ export function PendingSetup(props: PendingSetupProps): ReactNode {
           {account?.signIn?.state === 'failed' ? 'Setup stopped.' : 'Waiting for sign-in.'} No
           permissions or choices have changed.
         </p>
+        {step !== undefined && account?.signIn?.state !== 'failed' ? (
+          <p>
+            Keep this page open to finish setup. If you leave, you can set permissions and choose
+            models later.
+          </p>
+        ) : null}
         <button type="button" className={pageStyles.button} onClick={onClose}>
           Skip remaining steps
         </button>

@@ -117,9 +117,14 @@ test('it has a thread wait for the sandbox host, or for what its model waits for
   const noHost = await ctx.read((wired) => ctx.build(ctx.ready, false).readModel(wired, asked));
   const waits = await ctx.read((wired) => ctx.build(ctx.waiting).readModel(wired, asked));
 
-  expect([noHost, waits]).toStrictEqual([
+  const stopped = ctx.build({ ...ctx.waiting, requiresNewTurn: true, text: 'Start again.' });
+
+  const ended = await ctx.read((wired) => stopped.readModel(wired, asked));
+
+  expect([noHost, waits, ended]).toStrictEqual([
     { kind: 'sandbox-host' },
     { kind: 'model', provider: 'orchard', text: 'The orchard is not connected.' },
+    { kind: 'model', provider: 'orchard', text: 'Start again.', requiresNewTurn: true },
   ]);
 });
 

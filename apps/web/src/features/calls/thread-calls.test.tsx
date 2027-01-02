@@ -684,6 +684,28 @@ test('it asks who to call by name when several agents are in the thread', async 
   expect(before).toStrictEqual([]);
 });
 
+test('it explains the missing permission on a connected speech account', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      isConnected: false,
+      unavailable: { kind: 'disallowed', message: 'Allow live speech for this account.' },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const button = await rendered.findCallButton();
+
+  await ctx.user.click(button);
+
+  expect(rendered.getByText(/Allow live speech for this account/u)).toBeVisible();
+  expect(rendered.getByRole('link', { name: 'Call settings' })).toBeVisible();
+  expect(ctx.readInputs('calls.start')).toStrictEqual([]);
+});
+
 test('it sends an unconnected caller to Call settings, and offers no call', async () => {
   const ctx = setupTest();
 

@@ -430,6 +430,8 @@ test('it waits for the new account to finish sign-in even when another account a
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Get a code' }));
   await ctx.page.findByText(/Waiting for sign-in/u);
 
+  expect(ctx.page.getByText(/Keep this page open/u)).toHaveTextContent('finish setup');
+
   await waitFor(() => {
     expect(
       ctx.stub.calls

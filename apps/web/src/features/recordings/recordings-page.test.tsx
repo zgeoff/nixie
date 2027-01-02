@@ -50,6 +50,17 @@ test('it says that nixie can not listen yet, and where a recording would go', as
   });
 });
 
+test('it tells you to renew a refused credential before using the listener again', async () => {
+  const ctx = setupTest({
+    connectionID: 'pond',
+    unavailable: { kind: 'refused', message: 'Check the key for this account.' },
+  });
+
+  const problem = await ctx.page.findByText(/^nixie can’t listen to recordings yet\./u);
+
+  expect(problem).toHaveTextContent('Check the key for this account.');
+});
+
 test('it omits the old prices when you choose another listener model', async () => {
   const ctx = setupTest({ connectionID: 'willows', isConnected: true });
 

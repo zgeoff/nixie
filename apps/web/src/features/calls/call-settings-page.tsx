@@ -60,7 +60,10 @@ function LoadedSettings(props: LoadedSettingsProps): ReactNode {
           ) : null}
         </>
       ) : (
-        <p>Choose an account for live speech and allow it before you call.</p>
+        <p>
+          {read.unavailable?.message ??
+            'Choose an account for live speech and allow it before you call.'}
+        </p>
       )}
       <p className={pageStyles.muted}>
         During a call you send your voice, the agent’s persona and instructions, recent chat and

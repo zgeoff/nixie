@@ -119,7 +119,12 @@ export type ModelWait =
   | { readonly kind: 'sandbox-host' }
 
   // No model is chosen, or its provider can't be used now. provider is null when none is chosen.
-  | { readonly kind: 'model'; readonly provider: string | null; readonly text: string }
+  | {
+      readonly kind: 'model';
+      readonly provider: string | null;
+      readonly text: string;
+      readonly requiresNewTurn?: true;
+    }
 
   // The rules refuse the place the model is at.
   | { readonly kind: 'place'; readonly origin: string; readonly text: string };
