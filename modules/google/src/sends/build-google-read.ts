@@ -12,7 +12,7 @@ import { GoogleAnswerError } from '../wire/google-answer-error.ts';
 import { makeAskGoogle } from '../wire/make-ask-google.ts';
 import { SignInEndedError } from '../wire/sign-in-ended-error.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
-import { READ_LIMIT_MS, READ_TRIES, WAIT_MS } from './constants.ts';
+import { LONGEST_MAIL_WAIT_MS, READ_LIMIT_MS, READ_TRIES, WAIT_MS } from './constants.ts';
 import { readSettled } from './read-settled.ts';
 import type { SettledAsk } from './read-settled.ts';
 import { settledItem } from './settled-item.ts';
@@ -84,6 +84,9 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
   ReadIntent<Input>,
   ReadEnd<Found>
 > {
+  // A rule reads no argument of a mail read, such as the words of a search.
+  const isMail = spec.permission === 'gmail';
+
   const toAsk = (input: Input, onlyUses: SettledAsk['onlyUses']): SettledAsk => ({
     accountID: input.accountID,
     itemID: spec.pickItemID?.(input) ?? null,
@@ -100,7 +103,7 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
     description: spec.description,
     input: spec.input,
     output: spec.output,
-    content: [],
+    ...(isMail ? {} : { content: [] }),
     refusal: accountRefusal,
     describeRefusal: (refusal) => describeAccountRefusal(refusal, deps.ownerName),
     recordsUse: [SEEN_KIND],
@@ -183,6 +186,17 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
             throw error.isMissing
               ? new SendRefusedError('Gmail no longer has this mail.', { changed: 'nothing' })
               : toRefusedError(error.reply);
+          }
+
+          if (
+            isMail &&
+            error instanceof SendRefusedError &&
+            (error.retryAfterMs ?? 0) > LONGEST_MAIL_WAIT_MS
+          ) {
+            throw new SendRefusedError(error.message, {
+              changed: 'nothing',
+              retryAfterMs: error.retryAfterMs ?? 0,
+            });
           }
 
           throw error;

@@ -2,13 +2,13 @@ import { done, field, refuse } from '@heynixie/kernel';
 import type { ActionOrigin } from '@heynixie/kernel';
 import { decodeCharset, parseContentType } from '@heynixie/mail-text';
 import { collectTextParts } from '@heynixie/page-text';
-import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
 import { buildGoogleRead } from '../../sends/build-google-read.ts';
 import type { ReadDeps } from '../../sends/build-google-read.ts';
+import { getNamedItem } from '../../sends/get-named-item.ts';
 import type { GoogleOptions } from '../../types.ts';
 import { createGmail } from '../../wire/gmail/create-gmail.ts';
 import type { Gmail, GmailDraft } from '../../wire/gmail/create-gmail.ts';
@@ -131,12 +131,15 @@ export function buildMailRead(deps: MailReadDeps) {
     describe: () => ({ sentence: 'Read a mail', fields: [] }),
     pickItemID: (input) => input.messageID ?? input.draftID ?? null,
     read: async (asked, line) => {
-      invariant(asked.item, 'a read of a mail names one');
-
       const gmail = createGmail(deps.callAccount, line, line.accountID);
       const read = asked.input.messageID === undefined ? readDraft : readMessage;
 
-      const found = await read(gmail, asked.item.googleID, deps.readWords, line.signal);
+      const found = await read(
+        gmail,
+        getNamedItem(asked.item).googleID,
+        deps.readWords,
+        line.signal,
+      );
 
       return { ...found, cause: line.action.cause };
     },

@@ -4,6 +4,9 @@ export const REQUEST_LIMIT_MS = 15_000;
 // The same for a read, whose answer can be a whole attachment.
 export const READ_LIMIT_MS = 20_000;
 
+// The longest wait that Google may ask of a mail read with whoever asked still waiting.
+export const LONGEST_MAIL_WAIT_MS = 30_000;
+
 // One more try after the first, for a read whose caller still waits.
 export const READ_TRIES = 2;
 

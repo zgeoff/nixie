@@ -1,3 +1,4 @@
+import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { accountRefusal } from '../accounts/account-refusal.ts';
 import { describeAccountRefusal } from '../accounts/describe-account-refusal.ts';
@@ -30,11 +31,12 @@ export const gmailRefusal = z.discriminatedUnion('kind', [
 export type GmailRefusal = z.output<typeof gmailRefusal>;
 
 export function describeGmailRefusal(refusal: GmailRefusal, ownerName: string): string {
-  return (
-    findWords(refusal.kind) ?? describeAccountRefusal(accountRefusal.parse(refusal), ownerName)
-  );
-}
-
-function findWords(kind: string): string | undefined {
-  return new Map<string, string>(Object.entries(WORDS)).get(kind);
+  return match(refusal)
+    .with(
+      {
+        kind: P.union('no-file', 'too-many-bytes', 'nobody-left', 'bad-address', 'draft-too-long'),
+      },
+      (mail) => WORDS[mail.kind],
+    )
+    .otherwise((account) => describeAccountRefusal(account, ownerName));
 }

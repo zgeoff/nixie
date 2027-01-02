@@ -144,3 +144,25 @@ test("it keeps the words of an event marked as outside words when they copy nixi
     );
   }
 });
+
+test('it tries again once when Google fails, and no sooner than Google asks', async () => {
+  const ctx = await setupTest();
+
+  const events = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+
+  ctx.addDays(1);
+
+  ctx.google.answers.set(events, () => {
+    ctx.google.answers.delete(events);
+
+    return Response.json(
+      { error: { code: 403, errors: [{ reason: 'userRateLimitExceeded' }] } },
+      { status: 403, headers: { 'retry-after': '45' } },
+    );
+  });
+
+  const listed = await ctx.actOverTime('google.calendar-list-events', ctx.week);
+
+  expect(listed.result).toMatchObject({ kind: 'done', value: { events: [{ title: 'Row 1' }] } });
+  expect(listed.tookMs).toBeGreaterThanOrEqual(45_000);
+});

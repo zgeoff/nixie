@@ -53,19 +53,30 @@ test('it reads again within seconds after an error of Google', async () => {
   expect(ended.tookMs).toBeWithin(1000, 3000);
 });
 
-test('it waits out a wait that Google asks for', async () => {
+test('it waits out a short wait that Google asks for, and ends at a long one with its length', async () => {
   const ctx = await setupTest();
 
-  ctx.google.answers.set(ctx.listAddress, () => {
-    ctx.google.answers.delete(ctx.listAddress);
+  const waits = ['25', '600'];
 
-    return new Response('', { status: 429, headers: { 'retry-after': '45' } });
+  ctx.google.answers.set(ctx.listAddress, () => {
+    const wait = waits.shift();
+
+    return wait === undefined
+      ? Response.json({ messages: [] })
+      : new Response('', { status: 429, headers: { 'retry-after': wait } });
   });
 
   const ended = await ctx.actOverTime('google.mail-search', { query: 'ladder' });
 
-  expect(ended.result).toMatchObject({ kind: 'done', value: { messages: [] } });
-  expect(ended.tookMs).toBeGreaterThanOrEqual(45_000);
+  expect(ended.result).toMatchObject({
+    kind: 'sent',
+    outcome: {
+      kind: 'failed',
+      reason: 'Google asks to wait 600 seconds before the next request.',
+    },
+  });
+
+  expect(ended.tookMs).toBe(30_000);
 });
 
 test('it asks for a new sign-in when Google ended this one, and asks Google for nothing', async () => {

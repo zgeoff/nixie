@@ -2,12 +2,12 @@ import type { Files, StagedFile } from '@heynixie/files';
 import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
 import { decodeCharset, parseContentType } from '@heynixie/mail-text';
 import { collectTextParts } from '@heynixie/page-text';
-import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
 import { buildGoogleRead } from '../../sends/build-google-read.ts';
 import type { ReadDeps } from '../../sends/build-google-read.ts';
+import { getNamedItem } from '../../sends/get-named-item.ts';
 import { createGmail } from '../../wire/gmail/create-gmail.ts';
 import { toShown } from '../../words/to-shown.ts';
 import { MESSAGE_SUBJECT_TYPE, MOST_FILE_BYTES } from '../constants.ts';
@@ -81,9 +81,7 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
     describe: () => ({ sentence: 'Read an attachment of a mail', fields: [] }),
     pickItemID: (input) => input.messageID,
     read: async (asked, line) => {
-      invariant(asked.item, 'a read of an attachment names its mail');
-
-      const googleID = asked.item.googleID;
+      const googleID = getNamedItem(asked.item).googleID;
       const gmail = createGmail(deps.callAccount, line, line.accountID);
 
       const message = await gmail.readMessage(googleID, 'full');
