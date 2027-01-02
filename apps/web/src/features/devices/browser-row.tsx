@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
@@ -8,10 +8,11 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Ground } from '../../system/design/ground/ground.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { RequestSignOutContext } from '../../system/session/request-sign-out-context.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { collectEndedSessions } from './collect-ended-sessions.ts';
 import { describeSignOut } from './describe-sign-out.ts';
@@ -26,12 +27,19 @@ export interface BrowserRowProps {
   readonly onSignedOut: (ended: readonly (string | null)[]) => void;
 }
 
-// One signed-in browser, which you can sign out here unless it is the one in use.
 export function BrowserRow(props: BrowserRowProps): ReactNode {
   const session = props.session;
   const name = getName(props.names, session);
   const kind = session.sessionKind === 'screen' ? 'Screen' : 'Browser';
-  const [confirmation, setConfirmation] = useState<'closed' | 'open' | 'cancelled'>('closed');
+  const [confirming, setConfirming] = useState(false);
+  const request = use(RequestSignOutContext);
+  const consequences = session.isThisOne ? listSentences(props) : [];
+
+  const start = session.isThisOne
+    ? request
+    : () => {
+        setConfirming(true);
+      };
 
   const state = match(session.lock)
     .with('open', () => kind)
@@ -103,16 +111,14 @@ export function BrowserRow(props: BrowserRowProps): ReactNode {
             {session.isThisOne ? 'This browser' : state}
           </p>
         </div>
-        {session.isThisOne || confirmation === 'open' ? null : (
+        {start === null ? null : (
           <div className={css({ flexShrink: 0 })}>
             <Pressable
-              autoFocus={confirmation === 'cancelled'}
-              aria-label={`Sign out ${name}`}
+              aria-label={session.isThisOne ? 'Sign out this browser' : `Sign out ${name}`}
+              aria-haspopup="dialog"
               kind="plain"
               size="small"
-              onClick={() => {
-                setConfirmation('open');
-              }}
+              onClick={start}
               label="Sign out"
             />
           </div>
@@ -135,25 +141,27 @@ export function BrowserRow(props: BrowserRowProps): ReactNode {
           </>
         )}
       </p>
-      {session.isThisOne ? (
-        <>
-          <p
-            className={css({
-              maxWidth: '64ch',
-              textStyle: 'note',
-              paddingInlineStart: { md: '54px' },
-            })}
-          >
-            {[
-              'Open the controls at the top of the page and press Sign out.',
-              ...listSentences(props),
-            ].join(' ')}
-          </p>
-          <Ground />
-        </>
-      ) : null}
-      {confirmation === 'open' ? (
-        <SignOutConfirmation {...props} name={name} onClose={setConfirmation} />
+      {consequences.map((sentence) => (
+        <p
+          key={sentence}
+          className={css({
+            maxWidth: '64ch',
+            textStyle: 'note',
+            paddingInlineStart: { md: '54px' },
+          })}
+        >
+          {sentence}
+        </p>
+      ))}
+      {session.isThisOne ? <Ground /> : null}
+      {confirming ? (
+        <SignOutConfirmation
+          {...props}
+          name={name}
+          onClose={() => {
+            setConfirming(false);
+          }}
+        />
       ) : null}
     </li>
   );
@@ -189,7 +197,7 @@ function listSentences(
 
 interface SignOutConfirmationProps extends BrowserRowProps {
   readonly name: string;
-  readonly onClose: (state: 'closed' | 'cancelled') => void;
+  readonly onClose: () => void;
 }
 
 function SignOutConfirmation(props: SignOutConfirmationProps): ReactNode {
@@ -201,37 +209,39 @@ function SignOutConfirmation(props: SignOutConfirmationProps): ReactNode {
     mutationFn: () => runForValue(press, { sessionID: session.sessionID }),
     onSuccess: (value) => {
       props.onSignedOut(value.ended);
-      props.onClose('closed');
+      props.onClose();
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('devices.list') }),
   });
 
+  const pending = signOut.isPending && press.openSheet === null;
+
   return (
-    <>
-      <div aria-label={`Sign out ${props.name}`} className={pageStyles.stack} role="group">
-        {listSentences(props).map((sentence) => (
-          <p key={sentence}>{sentence}</p>
-        ))}
-        <div className={pageStyles.confirmation}>
-          <span>Sign out “{props.name}”?</span>
-          <ConfirmButtons
-            disabled={signOut.isPending}
-            pending={signOut.isPending}
-            confirmLabel="Sign it out"
-            cancelLabel="Keep it signed in"
-            onConfirm={() => {
-              signOut.mutate();
-            }}
-            onCancel={() => {
-              props.onClose('cancelled');
-            }}
-          />
-        </div>
-      </div>
-      <PressWait press={press} />
+    <ConfirmationDialog
+      heading={`Sign out ${props.name}?`}
+      onDismiss={pending ? null : props.onClose}
+    >
+      {listSentences(props).map((sentence) => (
+        <p key={sentence}>{sentence}</p>
+      ))}
+      <ConfirmButtons
+        key={press.openSheet === null ? 'confirm' : 'extra-press'}
+        disabled={pending}
+        pending={pending}
+        confirmLabel={press.openSheet === null ? 'Sign it out' : 'Use your passkey'}
+        cancelLabel="Keep it signed in"
+        onConfirm={
+          press.openSheet ??
+          (() => {
+            signOut.mutate();
+          })
+        }
+        onCancel={props.onClose}
+      />
+      {press.openSheet === null ? <PressWait press={press} /> : null}
       {signOut.isError ? (
         <p role="alert">{describePressError('It was not signed out.', signOut.error)}</p>
       ) : null}
-    </>
+    </ConfirmationDialog>
   );
 }

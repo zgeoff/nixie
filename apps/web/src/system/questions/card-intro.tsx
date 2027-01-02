@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
+import { pickField } from '../utils/pick-field.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { CardCauses } from './card-causes.tsx';
@@ -17,6 +19,7 @@ import type { CardNames } from './use-card-names.ts';
 export interface CardIntroProps {
   readonly question: Question;
   readonly names: CardNames;
+  readonly original: { readonly label: string; readonly value: string } | undefined;
 
   // whether nixie could draw what the action does
   readonly isDescribed: boolean;
@@ -26,15 +29,34 @@ export interface CardIntroProps {
   readonly isWaiting: boolean;
 }
 
-const meta = css({ color: 'text.muted', textStyle: 'reason' });
+const meta = css({ color: 'text.muted', textStyle: 'note' });
+
+const dates = css({
+  textStyle: 'note',
+  display: 'flex',
+  flexWrap: 'wrap',
+  columnGap: '5',
+  rowGap: '2',
+  '& > div': { display: 'grid', minWidth: '0', gap: '0.5' },
+  '& dt': { textStyle: 'noteStrong' },
+  '& time': { color: 'text.muted', fontVariantNumeric: 'tabular-nums' },
+});
 
 const mark = css({
-  borderColor: 'borderStrong',
-  borderRadius: 'full',
-  borderWidth: '1px',
-  fontSize: 'xs',
-  paddingBlock: '0.5',
-  paddingInline: '2',
+  display: 'inline-flex',
+  alignItems: 'center',
+  textStyle: 'tapLabel',
+  gap: '2',
+  _before: {
+    content: '""',
+    width: '12px',
+    height: '12px',
+    borderWidth: 'picture',
+    borderColor: 'border.block',
+    borderRadius: '4px',
+    backgroundColor: 'bright.pink',
+    transform: 'rotate(-7deg)',
+  },
 });
 
 // Why nixie asks, who asked, what it came from and how long the card has left.
@@ -52,48 +74,64 @@ export function CardIntro(props: CardIntroProps): ReactNode {
     setNowMs(nixie.now());
   });
 
+  const reason = question.reason;
+  const detail = reason.kind === 'ruling' ? reason.reason.detail : undefined;
+  const takes = pickField(detail, 'answerTakes');
+  const noRule = pickField(pickField(detail, 'held'), 'by') === 'no-rule';
+  const needsTap = isTapWait(question) || takes === 'every-time';
+  const asks = takes === 'recent' ? 'Needs a recent passkey tap' : 'Always asks';
+
   return (
-    <div>
-      <p className={meta}>
-        {isKindKnown &&
-        question.reason.kind === 'ruling' &&
-        !isRoutineQuestion(question) &&
-        !isTapWait(question) ? (
-          <>
-            <strong className={mark}>Always asks</strong>{' '}
-          </>
-        ) : null}
-        {formatSentenceStart(formatQuestionReason(question.reason))} {names.asker} at{' '}
-        <time dateTime={new Date(question.raisedAtMs).toISOString()}>
-          {formatTime(question.raisedAtMs)}
-        </time>
-        .
-        {question.laterUntilMs === null || !props.isPutOff ? null : (
-          <>
-            {' '}
-            You put it off until{' '}
-            <time dateTime={new Date(question.laterUntilMs).toISOString()}>
-              {formatTime(question.laterUntilMs)}
+    <div className={css({ display: 'grid', gap: '2.5', minWidth: '0' })}>
+      {isKindKnown && reason.kind === 'ruling' && !isRoutineQuestion(question) ? (
+        <p className={mark}>{needsTap ? 'Needs your tap' : asks}</p>
+      ) : null}
+      <p className={css({ textStyle: 'reason' })}>
+        {formatSentenceStart(formatQuestionReason(reason))}
+      </p>
+      <dl className={dates}>
+        <div>
+          <dt>{names.asker}</dt>
+          <dd>
+            <time dateTime={new Date(question.raisedAtMs).toISOString()}>
+              {formatTime(question.raisedAtMs)}
             </time>
-            .
-          </>
+          </dd>
+        </div>
+        {question.laterUntilMs === null || !props.isPutOff ? null : (
+          <div>
+            <dt>Put off until</dt>
+            <dd>
+              <time dateTime={new Date(question.laterUntilMs).toISOString()}>
+                {formatTime(question.laterUntilMs)}
+              </time>
+            </dd>
+          </div>
         )}
         {question.expiry === null || !props.isWaiting ? null : (
-          <>
-            {' '}
-            {formatLapsesIn(question.expiry.atMs, nowMs)}, on{' '}
-            <time dateTime={new Date(question.expiry.atMs).toISOString()}>
-              {formatTime(question.expiry.atMs)}
-            </time>
-            .
-          </>
+          <div>
+            <dt>{formatLapsesIn(question.expiry.atMs, nowMs)}</dt>
+            <dd>
+              <time dateTime={new Date(question.expiry.atMs).toISOString()}>
+                {formatTime(question.expiry.atMs)}
+              </time>
+            </dd>
+          </div>
         )}
-      </p>
-      <CardCauses causes={names.causes} />
+      </dl>
+      <Disclosure label="Technical details" className={css({ minWidth: '0', textStyle: 'note' })}>
+        {props.original === undefined ? null : (
+          <p className={css({ marginBottom: '2' })}>
+            <strong>Recorded {props.original.label}</strong> {props.original.value}
+          </p>
+        )}
+        <CardCauses question={question} causes={names.causes} />
+        {noRule && reason.kind === 'ruling' ? (
+          <p className={css({ marginTop: '2' })}>{reason.reason.text}</p>
+        ) : null}
+      </Disclosure>
       <SendChecks reason={question.reason} />
-      {props.isDescribed ? (
-        <p className={meta}>{question.operation}</p>
-      ) : (
+      {props.isDescribed ? null : (
         <p className={meta}>The details of this action are gone, so nixie can only reject it.</p>
       )}
       {names.credits.length === 0 ? null : (

@@ -1,24 +1,79 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { Disclosure } from '../design/disclosure/disclosure.tsx';
+import type { Question } from './types.ts';
 
 export interface CardCausesProps {
   // each step by its name, from where it began
+  readonly question: Question;
   readonly causes: readonly string[];
 }
 
-const details = css({ color: 'textMuted', fontSize: 'sm', '& > summary': { cursor: 'pointer' } });
-const steps = css({ listStyleType: 'decimal', paddingInlineStart: '6' });
+const details = css({
+  color: 'text.muted',
+  textStyle: 'note',
+  minWidth: '0',
+  display: 'grid',
+  gap: '2',
+  '& dt': { textStyle: 'noteStrong' },
+  '& dd': { color: 'text', minWidth: '0', overflowWrap: 'anywhere' },
+  '& code': { fontSize: '0.9em' },
+  '& ol': { listStyleType: 'decimal', paddingInlineStart: '5' },
+  '& li + li': { marginTop: '1' },
+});
 
-// Each step from your message to what asked, folded, so a long chain never moves the buttons.
 export function CardCauses(props: CardCausesProps): ReactNode {
-  return props.causes.length === 0 ? null : (
-    <Disclosure label="How this came about" className={details}>
-      <ol aria-label="How this came about" className={steps}>
-        {props.causes.map((cause, index) => (
-          <li key={index}>{cause}</li>
-        ))}
-      </ol>
-    </Disclosure>
+  const question = props.question;
+
+  return (
+    <dl className={details}>
+      <div>
+        <dt>Operation</dt>
+        <dd>
+          <code>{question.operation}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>Request</dt>
+        <dd>
+          <code>{question.shortID}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>Action</dt>
+        <dd>
+          <code>{question.actionID}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>Actor</dt>
+        <dd>
+          <code>{question.actorID}</code>
+        </dd>
+      </div>
+      {props.causes.length === 0 ? null : (
+        <div>
+          <dt>Source records</dt>
+          <dd>
+            <ol aria-label="Source records">
+              {props.causes.map((cause, index) => {
+                const original = question.cause[index];
+                const identity = original === undefined ? null : `${original.type} ${original.id}`;
+
+                return (
+                  <li key={index}>
+                    {cause}
+                    {identity === null || identity === cause ? null : (
+                      <code className={css({ display: 'block', color: 'text.muted' })}>
+                        {identity}
+                      </code>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </dd>
+        </div>
+      )}
+    </dl>
   );
 }

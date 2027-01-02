@@ -13,8 +13,10 @@ import { UnsentItem } from '../../../system/unsent/unsent-item.tsx';
 import { useUnsentMessages } from '../../../system/unsent/use-unsent-messages.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { Composer } from '../composer/composer.tsx';
+import type { Draft } from '../composer/types.ts';
 import { buildThreadPath } from './build-thread-path.ts';
 import { ThreadsLink } from './threads-link.tsx';
+import type { NewThreadChoices } from './types.ts';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 
@@ -75,6 +77,11 @@ const pending = css({
   },
 });
 
+interface OpeningThread {
+  readonly draft: Draft;
+  readonly choices: NewThreadChoices;
+}
+
 export function NewThreadPage(): ReactNode {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -85,8 +92,10 @@ export function NewThreadPage(): ReactNode {
   const hasNoDefault = listed.defaultAgentID !== undefined && defaultAgent === undefined;
   const unsent = useUnsentMessages();
   const draft = useThreadDraft('new-thread');
-  const agentID = draft.newThreadChoices.agentID;
-  const model = draft.newThreadChoices.model;
+  const [opening, setOpening] = useState<OpeningThread | null>(null);
+  const active = opening?.choices ?? draft.newThreadChoices;
+  const agentID = active.agentID;
+  const model = active.model;
   const [isModelAvailable, setModelAvailable] = useState(false);
 
   const selected =
@@ -113,6 +122,20 @@ export function NewThreadPage(): ReactNode {
 
   const posted = entries.findLast((entry) => entry.state === 'sent');
   const openedThreadID = pickField(posted?.value, 'threadID');
+  const outgoing = entries.length === 1 ? entries[0] : undefined;
+
+  const starting =
+    opening !== null &&
+    outgoing !== undefined &&
+    (outgoing.state === 'sending' ||
+      outgoing.state === 'sent' ||
+      (outgoing.state === 'waiting' &&
+        outgoing.message.retryAtMs === null &&
+        outgoing.message.failures === 0));
+
+  if (opening !== null && !starting) {
+    setOpening(null);
+  }
 
   useEffect(() => {
     if (typeof openedThreadID === 'string') {
@@ -126,7 +149,7 @@ export function NewThreadPage(): ReactNode {
     <main className={page}>
       <ThreadsLink />
       <h1 className={pageStyles.heading}>New thread</h1>
-      {entries.length > 0 ? (
+      {entries.length > 0 && !starting ? (
         entries.map((entry) => {
           const recipient = entry.message.fields?.['agentID'];
           const agent = listed.agents?.find((candidate) => candidate.agentID === recipient);
@@ -151,69 +174,97 @@ export function NewThreadPage(): ReactNode {
         })
       ) : (
         <>
-          <Composer
-            draft={draft.draft}
-            isSendDisabled={
-              isEmpty || hasNoAgents || needsAgent || (model !== '' && !isModelAvailable)
-            }
-            onDraftChange={draft.updateDraft}
-            onSend={(message) => {
-              unsent.add({
-                ...message,
-                operation: 'conversation.create-thread',
-                about: null,
-                fields: { agentID, model },
-              });
+          <fieldset className={css({ display: 'contents' })} disabled={starting} inert={starting}>
+            <Composer
+              draft={opening?.draft ?? draft.draft}
+              isSendDisabled={
+                starting ||
+                isEmpty ||
+                hasNoAgents ||
+                needsAgent ||
+                (model !== '' && !isModelAvailable)
+              }
+              onDraftChange={draft.updateDraft}
+              onSend={(message) => {
+                setOpening({ draft: draft.draft, choices: draft.newThreadChoices });
 
-              draft.updateNewThreadChoices({ agentID: '', model: '' });
-            }}
-            sendLabel="Start thread"
-          />
-          <div className={choices}>
+                unsent.add({
+                  ...message,
+                  operation: 'conversation.create-thread',
+                  about: null,
+                  fields: { agentID, model },
+                });
+
+                draft.updateNewThreadChoices({ agentID: '', model: '' });
+              }}
+              sendLabel="Start thread"
+            />
+            <div className={choices}>
+              {hasAgentList ? (
+                <label>
+                  Agent
+                  <select
+                    value={agentID}
+                    disabled={hasNoAgents}
+                    onChange={(event) => {
+                      draft.updateNewThreadChoices({
+                        agentID: event.currentTarget.value,
+                        model: '',
+                      });
+                    }}
+                  >
+                    <option value="" disabled={hasNoDefault}>
+                      {hasNoDefault ? 'Choose an agent' : formatDefaultAgent(defaultAgent)}
+                    </option>
+                    {needsAgent && agentID !== '' ? (
+                      <option disabled value={agentID}>
+                        Unavailable agent
+                      </option>
+                    ) : null}
+                    {agents?.map((agent) => (
+                      <option value={agent.agentID} key={agent.agentID}>
+                        {formatAgent(agent)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {needsAgent || hasNoAgents ? null : (
+                <ThreadModelPicker
+                  agentID={agentID === '' ? undefined : agentID}
+                  emptyLabel={
+                    selected?.model === undefined || selected.model === null
+                      ? 'Agent’s default'
+                      : `${selected.model} (default)`
+                  }
+                  model={model}
+                  onAvailabilityChange={setModelAvailable}
+                  onChange={(choice) => {
+                    draft.updateNewThreadChoices({ agentID, model: choice });
+                  }}
+                />
+              )}
+            </div>
             {hasAgentList ? (
-              <label>
-                Agent
-                <select
-                  value={agentID}
-                  disabled={hasNoAgents}
-                  onChange={(event) => {
-                    draft.updateNewThreadChoices({ agentID: event.currentTarget.value, model: '' });
+              <AgentNotice listed={listed} hasNoAgents={hasNoAgents} needsAgent={needsAgent} />
+            ) : null}
+          </fieldset>
+          {starting ? (
+            <div role="status" className={pageStyles.muted}>
+              Sending…
+              {outgoing.isStored ? null : ' Keep this page open until it sends.'}
+              {outgoing.state === 'waiting' ? (
+                <button
+                  type="button"
+                  className={pageStyles.button}
+                  onClick={() => {
+                    unsent.discard(outgoing.message.clientActionID);
                   }}
                 >
-                  <option value="" disabled={hasNoDefault}>
-                    {hasNoDefault ? 'Choose an agent' : formatDefaultAgent(defaultAgent)}
-                  </option>
-                  {needsAgent && agentID !== '' ? (
-                    <option disabled value={agentID}>
-                      Unavailable agent
-                    </option>
-                  ) : null}
-                  {agents?.map((agent) => (
-                    <option value={agent.agentID} key={agent.agentID}>
-                      {formatAgent(agent)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            {needsAgent || hasNoAgents ? null : (
-              <ThreadModelPicker
-                agentID={agentID === '' ? undefined : agentID}
-                emptyLabel={
-                  selected?.model === undefined || selected.model === null
-                    ? 'Agent’s default'
-                    : `${selected.model} (default)`
-                }
-                model={model}
-                onAvailabilityChange={setModelAvailable}
-                onChange={(choice) => {
-                  draft.updateNewThreadChoices({ agentID, model: choice });
-                }}
-              />
-            )}
-          </div>
-          {hasAgentList ? (
-            <AgentNotice listed={listed} hasNoAgents={hasNoAgents} needsAgent={needsAgent} />
+                  Discard
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </>
       )}

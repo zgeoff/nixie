@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Fragment, createElement, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -29,10 +30,9 @@ interface Shown {
 
 const fields = css({
   display: 'grid',
-  gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'repeat(2,minmax(0,1fr))' },
+  gridTemplateColumns: 'minmax(0,1fr)',
   gap: '4',
   alignItems: 'start',
-  '& > button': { justifySelf: 'start', gridColumn: '1 / -1' },
 });
 
 // Adds a passkey, with a code from the host or with a tap of one you have.
@@ -40,6 +40,7 @@ export function PasskeyAddForm(props: PasskeyAddFormProps): ReactNode {
   const nixie = useNixieClient();
   const modules = useWebModules();
   const queryClient = useQueryClient();
+  const [isOpen, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [label, setLabel] = useState('');
   const [answer, setAnswer] = useState<((choice: PressChoice) => void) | null>(null);
@@ -78,6 +79,7 @@ export function PasskeyAddForm(props: PasskeyAddFormProps): ReactNode {
     },
     onSuccess: (shown) => {
       if (shown.isAdded) {
+        setOpen(false);
         setCode('');
         setLabel('');
       }
@@ -101,106 +103,148 @@ export function PasskeyAddForm(props: PasskeyAddFormProps): ReactNode {
     }
   }, [add.isPending, needsCode]);
 
+  const dismiss = () => {
+    setOpen(false);
+    setCode('');
+    setLabel('');
+
+    add.reset();
+  };
+
   return (
     <>
-      <form
-        aria-label="Add a passkey"
-        className={fields}
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          if (add.isPending || needsCode) {
-            return;
-          }
-
-          add.mutate({
-            code: typedCode === '' ? null : typedCode,
-            label: typedLabel === '' ? null : typedLabel,
-          });
-        }}
-      >
-        <TextField
-          label="Name (optional)"
-          name="passkey-name"
-          disabled={add.isPending}
-          hint="Leave blank to use this browser’s name."
-          placeholder="My laptop"
-          maxLength={64}
-          onChange={(event) => {
-            add.reset();
-
-            setLabel(event.target.value);
-          }}
-          value={label}
-        />
-        <TextField
-          label="Code from nixie enrol-code"
-          name="enrolment-code"
-          ref={codeInput}
-          type="password"
-          disabled={add.isPending}
-          required={!props.hasLivePasskey}
-          placeholder="Paste the enrolment code"
-          hint={
-            props.hasLivePasskey
-              ? 'Leave blank to approve with an existing passkey.'
-              : 'Run nixie enrol-code on the host for a one-time code.'
-          }
-          autoComplete="off"
-          onChange={(event) => {
-            add.reset();
-
-            setCode(event.target.value);
-          }}
-          value={code}
-          spellCheck={false}
-          autoCapitalize="none"
-        />
+      <div>
         <Pressable
           kind="sky"
           size="medium"
-          type="submit"
-          ref={submit}
-          disabled={add.isPending || needsCode}
-          label={
-            props.hasLivePasskey && typedCode === '' ? 'Add with a passkey' : 'Add with the code'
-          }
-        />
-      </form>
-      {add.isPending && answer === null ? <p role="status">Adding your passkey…</p> : null}
-      {answer === null ? null : (
-        <div
-          className={pageStyles.actions}
-          role="group"
-          aria-label="Continue adding a passkey"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation();
+          icon="add"
+          label="Add a passkey"
+          aria-haspopup="dialog"
+          onClick={() => {
+            add.reset();
 
-              answer('cancel');
-            }
+            setOpen(true);
           }}
-        >
-          <Pressable
-            kind="sky"
-            autoFocus
-            size="medium"
-            label="Use your passkey"
-            onClick={() => {
-              answer('continue');
+        />
+      </div>
+      {isOpen ? (
+        <ConfirmationDialog heading="Add a passkey" onDismiss={add.isPending ? null : dismiss}>
+          <form
+            aria-label="Add a passkey"
+            className={fields}
+            onSubmit={(event) => {
+              event.preventDefault();
+
+              if (add.isPending || needsCode) {
+                return;
+              }
+
+              add.mutate({
+                code: typedCode === '' ? null : typedCode,
+                label: typedLabel === '' ? null : typedLabel,
+              });
             }}
-          />
-          <Pressable
-            kind="plain"
-            size="medium"
-            label="Cancel"
-            onClick={() => {
-              answer('cancel');
-            }}
-          />
-        </div>
-      )}
-      {sentence === null ? null : <p role="alert">{sentence}</p>}
+          >
+            <TextField
+              data-dialog-focus=""
+              label="Name (optional)"
+              name="passkey-name"
+              disabled={add.isPending}
+              hint="Leave blank to use this browser’s name."
+              placeholder="My laptop"
+              maxLength={64}
+              onChange={(event) => {
+                add.reset();
+
+                setLabel(event.target.value);
+              }}
+              value={label}
+            />
+            <TextField
+              label="Code from nixie enrol-code"
+              name="enrolment-code"
+              ref={codeInput}
+              type="password"
+              disabled={add.isPending}
+              required={!props.hasLivePasskey}
+              placeholder="Paste the enrolment code"
+              hint={
+                props.hasLivePasskey
+                  ? 'Leave blank to approve with an existing passkey.'
+                  : 'Run nixie enrol-code on the host for a one-time code.'
+              }
+              autoComplete="off"
+              onChange={(event) => {
+                add.reset();
+
+                setCode(event.target.value);
+              }}
+              value={code}
+              spellCheck={false}
+              autoCapitalize="none"
+            />
+            <div className={pageStyles.actions}>
+              <Pressable
+                kind="sky"
+                size="medium"
+                type="submit"
+                ref={submit}
+                disabled={add.isPending || needsCode}
+                label={
+                  props.hasLivePasskey && typedCode === ''
+                    ? 'Add with a passkey'
+                    : 'Add with the code'
+                }
+              />
+              {answer === null ? (
+                <Pressable
+                  type="button"
+                  kind="plain"
+                  size="medium"
+                  label="Cancel"
+                  onClick={dismiss}
+                  disabled={add.isPending}
+                />
+              ) : null}
+            </div>
+          </form>
+          {add.isPending && answer === null ? <p role="status">Adding your passkey…</p> : null}
+          {answer === null ? null : (
+            <div
+              className={pageStyles.actions}
+              role="group"
+              aria-label="Continue adding a passkey"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+
+                  answer('cancel');
+                }
+              }}
+            >
+              <Pressable
+                kind="sky"
+                autoFocus
+                size="medium"
+                label="Use your passkey"
+                onClick={() => {
+                  answer('continue');
+                }}
+              />
+              <Pressable
+                kind="plain"
+                size="medium"
+                label="Cancel"
+                onClick={() => {
+                  answer('cancel');
+                }}
+              />
+            </div>
+          )}
+          {sentence === null ? null : <p role="alert">{sentence}</p>}
+        </ConfirmationDialog>
+      ) : null}
       {add.data?.isAdded === true ? <p role="status">The passkey was added.</p> : null}
       {createElement(Fragment, null, ...(add.data?.notes ?? []))}
     </>

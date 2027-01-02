@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
@@ -10,8 +10,10 @@ import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { pickAskingThreadID } from '../../system/questions/pick-asking-thread-id.ts';
 import { useSubjectNames } from '../../system/subjects/use-subject-names.ts';
 import { ChangeNotice } from '../../system/timeline/change-notice.tsx';
+import type { NixieClient } from '../../system/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileChanges } from './file-changes.tsx';
 import { formatVersion } from './format-version.ts';
@@ -20,6 +22,29 @@ import { useSkillReads } from './use-skill-reads.ts';
 
 export interface SkillNoticeProps {
   readonly notice: SkillNoticeData;
+  readonly isInTool?: boolean;
+}
+
+export function formatSkillChange(notice: SkillNoticeData): string {
+  return `${notice.isNew ? 'Added' : 'Updated'} skill “${notice.name}”`;
+}
+
+// The asking thread and final ruling stay the same after the action has finished.
+export function buildSkillActionQuery(nixie: NixieClient, actionID: string) {
+  return queryOptions({
+    queryKey: ['skill-notice-ruling', actionID],
+    queryFn: async () => {
+      const activity = await runRead(nixie, 'kernel.activity', { actionID });
+
+      const record = activity.records.find((candidate) => candidate.id === actionID);
+
+      return {
+        inboxID: record === undefined ? null : pickAskingThreadID(record),
+        ruling: record?.rulings.at(-1)?.ruling,
+      };
+    },
+    staleTime: Number.POSITIVE_INFINITY,
+  });
 }
 
 // One line under a turn for a version of a skill that nixie saved in it, with the rule that let it.
@@ -27,20 +52,20 @@ export interface SkillNoticeProps {
 export function SkillNotice(props: SkillNoticeProps): ReactNode {
   const notice = props.notice;
   const nixie = useNixieClient();
-  const verb = notice.isNew ? 'Added' : 'Updated';
-
-  // The rulings of an action that is done never change, so this key stays out of the live reads, which
-  // read the activity again on every event.
-  const activity = useQuery({
-    queryKey: ['skill-notice-ruling', notice.actionID],
-    queryFn: () => runRead(nixie, 'kernel.activity', { actionID: notice.actionID }),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-
-  const ruling = activity.data?.records[0]?.rulings.at(-1)?.ruling;
+  const activity = useQuery(buildSkillActionQuery(nixie, notice.actionID));
+  const ruling = activity.data?.ruling;
   const rules = useSubjectNames(ruling?.reason.credits.map((credit) => credit.item) ?? []);
   const under = rules.length === 0 ? '' : ` under ${rules.join(' and ')}`;
-  const summary = `${verb} skill “${notice.name}”${under}`;
+  const summary = `${formatSkillChange(notice)}${under}`;
+
+  if (props.isInTool === true) {
+    return (
+      <>
+        {rules.length === 0 ? null : <p>Allowed by {rules.join(' and ')}</p>}
+        <NoticeChange notice={notice} />
+      </>
+    );
+  }
 
   return (
     <ChangeNotice role="note" summary={summary} tone="yellow">

@@ -36,16 +36,22 @@ export function MemoryNotice(props: MemoryNoticeProps): ReactNode {
 
   return (
     <ChangeNotice aria-label={summary} summary={summary} tone="yellow">
-      <ul aria-label="Memory changes" className={entries}>
-        {props.notices.map((notice) =>
-          notice.change === 'moved' ? (
-            <MoveEntry key={notice.noticeID} notice={notice} />
-          ) : (
-            <ItemEntry key={notice.noticeID} notice={notice} />
-          ),
-        )}
-      </ul>
+      <MemoryEntries notices={props.notices} />
     </ChangeNotice>
+  );
+}
+
+export function MemoryEntries(props: MemoryNoticeProps): ReactNode {
+  return (
+    <ul aria-label="Memory changes" className={entries}>
+      {props.notices.map((notice) =>
+        notice.change === 'moved' ? (
+          <MoveEntry key={notice.noticeID} notice={notice} />
+        ) : (
+          <ItemEntry key={notice.noticeID} notice={notice} />
+        ),
+      )}
+    </ul>
   );
 }
 

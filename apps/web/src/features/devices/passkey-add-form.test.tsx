@@ -40,6 +40,7 @@ test('it adds a passkey with a code from the host, under the name you give it', 
   const ctx = setupTest();
   const rendered = render(<PasskeyAddForm hasLivePasskey={false} />, { nixie: ctx.nixie });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Name (optional)' }), ' Phone ');
   await ctx.user.type(rendered.getByLabelText('Code from nixie enrol-code'), ' FERNS-2345 ');
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with the code' }));
@@ -58,6 +59,30 @@ test('it adds a passkey with a code from the host, under the name you give it', 
     ],
   });
 
+  expect(rendered.queryByRole('dialog')).toBeNull();
+  expect(rendered.getByRole('button', { name: 'Add a passkey' })).toHaveFocus();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+
+  expect(rendered.getByLabelText('Code from nixie enrol-code')).toHaveValue('');
+});
+
+test('it clears the code and name on cancellation without starting registration', async () => {
+  const ctx = setupTest();
+  const rendered = render(<PasskeyAddForm hasLivePasskey={false} />, { nixie: ctx.nixie });
+  const add = rendered.getByRole('button', { name: 'Add a passkey' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name (optional)' }), 'Studio');
+  await ctx.user.type(rendered.getByLabelText('Code from nixie enrol-code'), 'SAMPLE-CODE');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel' }));
+
+  expect(add).toHaveFocus();
+  expect(ctx.stub.passkeyAdds).toStrictEqual({ begun: [], finished: [] });
+
+  await ctx.user.click(add);
+
+  expect(rendered.getByRole('textbox', { name: 'Name (optional)' })).toHaveValue('');
   expect(rendered.getByLabelText('Code from nixie enrol-code')).toHaveValue('');
 });
 
@@ -65,6 +90,7 @@ test('it adds a passkey with a tap of one you have when you type no code', async
   const ctx = setupTest();
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with a passkey' }));
   await rendered.findByText('The passkey was added.');
 
@@ -80,6 +106,9 @@ test('it adds a passkey with a tap of one you have when you type no code', async
 test('it needs a code while you have no passkey', async () => {
   const ctx = setupTest();
   const rendered = render(<PasskeyAddForm hasLivePasskey={false} />, { nixie: ctx.nixie });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+
   const before = rendered.getByRole('button', { name: 'Add with the code' });
 
   expect(before).toBeDisabled();
@@ -95,6 +124,9 @@ test('it says that a code is wrong, makes no passkey, and keeps what you typed',
   ctx.stub.updateBegunPasskey({ kind: 'refused', why: 'bad-code' });
 
   const rendered = render(<PasskeyAddForm hasLivePasskey={false} />, { nixie: ctx.nixie });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+
   const code = rendered.getByLabelText('Code from nixie enrol-code');
 
   await ctx.user.type(code, 'WRONG-CODE');
@@ -114,6 +146,7 @@ test('it opens the sheet again on another press when the browser wants one', asy
 
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with a passkey' }));
 
   const press = await rendered.findByRole('button', { name: 'Use your passkey' });
@@ -132,6 +165,7 @@ test('it adds nothing when you close the sheet of the passkey you have, and take
 
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with a passkey' }));
 
   const alert = await rendered.findByRole('alert');
@@ -150,6 +184,7 @@ test.each([{ why: 'other-address' as const }, { why: 'too-many' as const }])(
 
     const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
 
+    await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
     await ctx.user.click(rendered.getByRole('button', { name: 'Add with a passkey' }));
     await rendered.findByText('The passkey was added.');
 
@@ -165,6 +200,9 @@ test('it opens that dialog when no passkey you have works at this address, and s
   ctx.request.mockResolvedValueOnce('left');
 
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+
   const button = rendered.getByRole('button', { name: 'Add with a passkey' });
 
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Name (optional)' }), 'Phone');
@@ -186,6 +224,7 @@ test('it shows what a module says to do next with the new passkey', async () => 
     ],
   });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with a passkey' }));
 
   await expect(rendered.findByText('Show it the shed too.')).resolves.toBeInTheDocument();
@@ -198,6 +237,7 @@ test('it hands that dialog the code and the name you typed', async () => {
 
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Name (optional)' }), 'Phone');
   await ctx.user.type(rendered.getByLabelText('Code from nixie enrol-code'), 'FERNS-2345');
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with the code' }));
@@ -206,9 +246,12 @@ test('it hands that dialog the code and the name you typed', async () => {
   expect(ctx.request.mock.calls).toStrictEqual([[{ code: 'FERNS-2345', label: 'Phone' }]]);
 });
 
-test('it masks the code and explains how to get one for the first passkey', () => {
+test('it masks the code and explains how to get one for the first passkey', async () => {
   const ctx = setupTest();
   const rendered = render(<PasskeyAddForm hasLivePasskey={false} />, { nixie: ctx.nixie });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+
   const code = rendered.getByLabelText('Code from nixie enrol-code');
 
   expect(code).toHaveAttribute('type', 'password');
@@ -223,6 +266,7 @@ test('it cancels an extra press without reopening the sheet or registering a pas
 
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with a passkey' }));
   await rendered.findByRole('button', { name: 'Use your passkey' });
   await ctx.user.click(rendered.getByRole('button', { name: 'Cancel' }));
@@ -241,6 +285,7 @@ test('it stops before registration when you cancel the extra press to approve wi
 
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with a passkey' }));
 
   const press = await rendered.findByRole('button', { name: 'Use your passkey' });
@@ -264,6 +309,7 @@ test('it returns focus to the code when the last passkey disappeared during appr
 
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with a passkey' }));
   await rendered.findByRole('button', { name: 'Use your passkey' });
 

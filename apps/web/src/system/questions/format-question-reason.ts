@@ -1,13 +1,20 @@
 import { match } from 'ts-pattern';
+import { pickField } from '../utils/pick-field.ts';
 import type { Question } from './types.ts';
 
 // Why nixie asks, from the rule's own words or the send it lost track of, as whole sentences. An unknown
 // send never reads as sent.
 export function formatQuestionReason(reason: Question['reason']): string {
   return match(reason)
-    .with({ kind: 'ruling' }, (ruling) =>
-      ruling.reason.text === '' ? 'A rule asks you first.' : addFullStop(ruling.reason.text),
-    )
+    .with({ kind: 'ruling' }, (ruling) => {
+      const held = pickField(ruling.reason.detail, 'held');
+
+      if (pickField(held, 'by') === 'no-rule') {
+        return 'No rule allows this action yet.';
+      }
+
+      return ruling.reason.text === '' ? 'A rule asks you first.' : addFullStop(ruling.reason.text);
+    })
     .with(
       { kind: 'unknown-send' },
       (unknown) =>

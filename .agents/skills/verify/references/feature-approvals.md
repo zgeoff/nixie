@@ -10,17 +10,20 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- parts: `/approvals` lists the cards as "Did it happen?", "Waiting for a tap", "Always asks",
-  "Routine", and "Put off". For when a card waits for a tap, read the
+- parts: `/approvals` lists the cards as "Did it happen?", "Waiting for a tap", "Always asks", "No
+  passkey needed" and "Put off". For a card that waits for a tap, read the
   [locked-secrets map](feature-locked-secrets.md).
-- card: each card outside "Did it happen?" is one line that opens. It has "Approve", or the action's
-  own name, "Reject" and "Ask me later".
+- card: open a request. Check who asked, what would happen and when it expires. Expand "Technical
+  details" to check how the action started. You can approve the action, reject it or press "Ask me
+  later". For "Did it happen?", check for a duplicate before you send again.
 - reject: "Reject" opens a note, and a second press sends it. "Keep it" goes back.
 - edit: the user changes the card's text before approving. A card under "Did it happen?" has no
   "Edit", because "Send it again" sends the same words.
 - always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
   passkey. The card then says "Rule added", with "Undo".
-- several: the user approves the ticked routine cards, or all of them, with one press.
+- several: under "No passkey needed", tick individual cards or press "Select all". Check the count
+  on "Approve selected". When another card arrives, check that it stays out of the selection. If a
+  selected card changes, check that you need to select it again.
 - follow: after the user approves something that nixie sends, such as a web fetch, the card changes
   with no reload until it says how the send ended. While a pause or anything else holds what the
   user approved, the card says that nixie goes on "once the hold ends".

@@ -4,6 +4,7 @@ import type { ItemNotice } from '../types.ts';
 export function buildMockMemoryNotice(overrides: Partial<ItemNotice> = {}): ItemNotice {
   return {
     noticeID: 'notice-1',
+    actionID: null,
     seq: 1,
     atMs: 1_800_000_000_000,
     actorID: 'actor-assistant',

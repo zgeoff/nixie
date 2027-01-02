@@ -6,13 +6,13 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import type { ThreadLogMessage } from '../../system/timeline/types.ts';
 import type { NixieClient } from '../../system/types.ts';
@@ -29,6 +29,9 @@ export interface CallLineProps {
 export function CallLine(props: CallLineProps): ReactNode {
   const line = props.line;
   const isYours = line.who === 'user';
+
+  const at = new Date(line.atMs);
+
   const queryClient = useQueryClient();
   const [isForgottenHere, setForgottenHere] = useState(false);
 
@@ -37,28 +40,44 @@ export function CallLine(props: CallLineProps): ReactNode {
     await readAgain(queryClient, buildOperationKey('threads.read'));
   };
 
-  const forget = (
-    <MessageForgetControl
-      call={{
-        operation: 'kernel.forget',
-        input: { subject: { type: MESSAGE_SUBJECT_TYPE, id: line.messageID } },
-      }}
-      messageID={line.messageID}
-      noun="line"
-      onForgotten={() => {
-        setForgottenHere(true);
-        void refreshAfterForget();
-      }}
-      shownBy="threads.read"
-    />
+  const stamp = (
+    <time
+      className={css({ textStyle: 'replySummary', color: 'text.muted' })}
+      dateTime={at.toISOString()}
+      title={at.toLocaleString()}
+    >
+      {at.toLocaleTimeString()}
+    </time>
+  );
+
+  const footer = (
+    <div className={css({ display: 'flex', alignItems: 'center', gap: '1' })}>
+      {stamp}
+      <MessageForgetControl
+        call={{
+          operation: 'kernel.forget',
+          input: { subject: { type: MESSAGE_SUBJECT_TYPE, id: line.messageID } },
+        }}
+        messageID={line.messageID}
+        noun="line"
+        renderActions={(onSelect, disabled) => (
+          <ActionMenu label="Line actions" items={[{ label: 'Forget', onSelect, disabled }]} />
+        )}
+        onForgotten={() => {
+          setForgottenHere(true);
+          void refreshAfterForget();
+        }}
+        shownBy="threads.read"
+      />
+    </div>
   );
 
   const words = line.isCut ? (
-    <LongLine line={line} forget={forget} />
+    <LongLine line={line} footer={footer} />
   ) : (
     <>
       <SpokenLine isYours={isYours} text={line.text} />
-      {forget}
+      {footer}
     </>
   );
 
@@ -70,21 +89,18 @@ export function CallLine(props: CallLineProps): ReactNode {
         gap: '1',
         overflowWrap: 'anywhere',
         '&[data-you]': { alignItems: 'flex-end' },
-        '& > button': { alignSelf: 'flex-start' },
-        '&[data-you] > button': { alignSelf: 'flex-end' },
+        '&:not([data-you])': { alignItems: 'flex-start' },
       })}
       data-you={isYours || undefined}
     >
-      <div className={pageStyles.actions}>
-        <strong className={css({ textStyle: 'menuPlace' })}>
-          {isYours ? 'You' : (props.agentName ?? 'nixie')}
-        </strong>
-        <span className={pageStyles.muted}>
-          <ShownTime atMs={line.atMs} />
-        </span>
-      </div>
+      <strong className={css({ textStyle: 'menuPlace' })}>
+        {isYours ? 'You' : (props.agentName ?? 'nixie')}
+      </strong>
       {line.text === null || isForgottenHere ? (
-        <span className={pageStyles.muted}>— forgotten</span>
+        <>
+          <span className={pageStyles.muted}>— forgotten</span>
+          {stamp}
+        </>
       ) : (
         words
       )}
@@ -94,7 +110,7 @@ export function CallLine(props: CallLineProps): ReactNode {
 }
 
 interface LongLineProps {
-  readonly forget: ReactNode;
+  readonly footer: ReactNode;
   readonly line: ThreadLogMessage;
 }
 
@@ -144,7 +160,7 @@ function LongLine(props: LongLineProps): ReactNode {
             }}
           />
         )}
-        {props.forget}
+        {props.footer}
       </div>
     </>
   );

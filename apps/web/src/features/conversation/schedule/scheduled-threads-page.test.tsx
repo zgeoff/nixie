@@ -3,8 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QuestionsPage } from '../../../system/questions/questions-page.tsx';
+import { buildMockQuestion } from '../../../system/test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
 import { render } from '../../../system/test-utils/render.tsx';
+import { scheduledThreadsModule } from './scheduled-threads-module.ts';
 import { ScheduledThreadsPage } from './scheduled-threads-page.tsx';
 import type { EditableRepeat, ScheduleEdit, ScheduleItem } from './types.ts';
 
@@ -612,4 +616,171 @@ test('it shows one opening time and names a self-scheduling agent once', async (
     agents: row.textContent?.match(/Cataloguer/gu),
     zone: row.textContent?.match(/UTC/gu),
   }).toStrictEqual({ times: ['09:00'], agents: ['Cataloguer'], zone: ['UTC'] });
+});
+
+test.each([
+  {
+    choice: 'Read',
+    by: 'actor-helper',
+    named: undefined,
+    label: 'Wicker',
+    value: 'Recorded fallback',
+    target: 'Wicker',
+  },
+  {
+    choice: 'Read',
+    by: 'actor-you',
+    named: undefined,
+    label: 'You',
+    value: 'Recorded fallback',
+    target: 'Your default agent',
+  },
+  {
+    choice: 'Read',
+    by: 'actor-helper',
+    named: 'beech',
+    label: 'Wicker',
+    value: 'beech',
+    target: 'Beech',
+  },
+  {
+    choice: 'Read',
+    by: 'actor-helper',
+    named: 'beech',
+    label: 'Wicker',
+    value: 'changed',
+    target: 'changed',
+  },
+  {
+    choice: 'Schedule',
+    by: 'actor-helper',
+    named: 'beech',
+    label: 'Wicker',
+    value: 'recorded-target',
+    target: 'recorded-target',
+  },
+  {
+    choice: 'Reject',
+    by: 'actor-helper',
+    named: 'beech',
+    label: 'Wicker',
+    value: 'recorded-target',
+    target: 'recorded-target',
+  },
+])('it keeps the schedule message and target for $by with $value after $choice', async (row) => {
+  const user = userEvent.setup();
+
+  const question = buildMockQuestion({
+    actorID: row.by,
+    operation: 'conversation.schedule',
+    choices: [
+      { choice: 'approve', label: 'Schedule', takesEdits: true },
+      { choice: 'reject', label: 'Reject' },
+    ],
+    description: {
+      kind: 'drawn',
+      value: {
+        sentence: 'Schedule fresh threads',
+        fields: [
+          {
+            label: 'Message',
+            value: 'Check the watering can',
+            edit: { kind: 'text', path: ['message'] },
+          },
+          { label: 'When', value: 'Friday at noon' },
+          { label: 'Agent', value: row.value },
+        ],
+      },
+      version: 'schedule-1',
+    },
+  });
+
+  const stub = buildStubNixie({
+    'kernel.actors': [
+      { id: row.by, label: row.label, role: row.by === 'actor-you' ? 'owner' : 'assistant' },
+    ],
+    'kernel.questions': [question],
+    'kernel.result': {
+      input: {
+        kind: 'present',
+        value: {
+          message: 'Check the watering can',
+          when: { at: 1_800_000_000_000 },
+          ...(row.named === undefined ? {} : { agentID: row.named }),
+        },
+      },
+      result: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<QuestionsPage />, {
+    nixie: stub.nixie,
+    modules: [
+      scheduledThreadsModule,
+      {
+        name: 'garden',
+        useThreadAgents: () => ({
+          agents: [{ name: 'Beech', agentID: 'beech', isOriginal: false, state: 'active' }],
+          isError: false,
+          refetch: () => {},
+        }),
+      },
+    ],
+  });
+
+  const line = await rendered.findByRole('button', { name: /Check the watering can/u });
+
+  expect(line).toHaveTextContent('Friday at noon');
+
+  await user.click(line);
+
+  const fields = await rendered.findByLabelText('Request fields');
+
+  await waitFor(() => {
+    expect(fields).toHaveTextContent(row.target);
+  });
+
+  expect(rendered.getByText('Technical details').closest('details')).toHaveTextContent(row.value);
+  expect(stub.calls.filter((call) => call.operation === 'kernel.answer')).toHaveLength(0);
+
+  if (row.choice === 'Read') {
+    return;
+  }
+
+  const shown = row.choice === 'Schedule' ? 'Check the stream' : 'Check the watering can';
+
+  await user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const text = rendered.getByRole('textbox', { name: 'Message' });
+
+  await user.clear(text);
+  await user.type(text, 'Check the stream');
+
+  const result =
+    row.choice === 'Schedule'
+      ? { kind: 'done' as const, actionID: 'action-1', value: null }
+      : { kind: 'rejected' as const, actionID: 'action-1', byActorID: 'actor-you' };
+
+  stub.updateValue('kernel.answer', { kind: 'answered', result });
+
+  await user.click(rendered.getByRole('button', { name: row.choice }));
+
+  if (row.choice === 'Reject') {
+    await user.click(rendered.getByRole('button', { name: 'Reject' }));
+  }
+
+  await rendered.findByRole('status');
+
+  const folded = await rendered.findByRole('button', { name: /Friday at noon/u });
+
+  expect(folded).toHaveTextContent(shown);
+
+  await user.click(folded);
+
+  const reopened = rendered.getByLabelText('Request fields');
+
+  expect(reopened).toHaveTextContent(shown);
+  expect(reopened).toHaveTextContent('recorded-target');
+  expect(reopened).not.toHaveTextContent('Beech');
+  expect(stub.calls.filter((call) => call.operation === 'kernel.answer')).toHaveLength(1);
 });

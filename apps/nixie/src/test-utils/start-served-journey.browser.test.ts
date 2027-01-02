@@ -800,8 +800,6 @@ test('it marks pasted text for the model and sends a BMP as a file', async () =>
     'li[id^="message-"] img[alt="seed-swap.bmp"],li[id^="message-"] button[aria-label^="Download seed-swap.bmp"]',
   );
 
-  await page.waitForSelector('button[aria-label^="How "][aria-label*=" answered"]');
-
   const button = 'button[aria-label="Message actions"]';
 
   const readLayout = () =>
@@ -818,6 +816,7 @@ test('it marks pasted text for the model and sends a BMP as a file', async () =>
 
   await page.view.click(button);
   await page.waitForButton('Forget');
+  await page.waitForSelector('button[aria-label^="How "][aria-label*=" answered"]');
   await page.waitForPaint();
 
   const layout = await readLayout();
@@ -2142,15 +2141,8 @@ test('it forgets an action from the conversation and keeps the program’s files
 
   await page.clickButton('Run a bash program in a sandbox with no network → done');
   await page.waitForText('exitCode');
-
-  await page.view.evaluate(`(() => {
-    const result = document.querySelector('dialog[open] section[aria-label=Result]');
-    const forget = [...result.parentElement.querySelectorAll(':scope > button')].find((button) => button.textContent === 'Forget');
-    forget.setAttribute('data-forget-action', '');
-    forget.scrollIntoView({ block: 'nearest' });
-  })()`);
-
-  await page.view.click('[data-forget-action]');
+  await page.clickButton('Tool actions');
+  await page.clickButton('Forget');
   await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
 
   const asked = await page.view.evaluate<string>(
@@ -3770,6 +3762,7 @@ test('it adds a passkey with a code from the host on the Passkeys page, and list
   await page.view.navigate(`${served.url}/passkeys`);
   await page.addAuthenticator();
   await page.waitForText('You have no passkey yet.');
+  await page.clickButton('Add a passkey');
 
   const code = await served.issueCode();
 
@@ -3814,6 +3807,7 @@ test('it says that a code from the host is wrong, and adds no passkey', async ()
   await page.view.navigate(`${served.url}/passkeys`);
   await page.addAuthenticator();
   await page.waitForText('You have no passkey yet.');
+  await page.clickButton('Add a passkey');
 
   await page.writeField(
     'form[aria-label="Add a passkey"] input[name=enrolment-code]',
@@ -3848,6 +3842,10 @@ test('it brings a browser to the enrolment form once another browser signs it ou
 
   await page.view.reload();
   await page.waitForText('Potting shed');
+  await page.clickButton('Sign out this browser');
+  await page.waitForButton('Stay signed in');
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Sign out this browser"]:focus');
   await page.clickButton('Sign out Potting shed');
   await page.waitForButton('Keep it signed in');
   await page.view.press('Escape');
@@ -3876,6 +3874,28 @@ test('it brings a browser to the enrolment form once another browser signs it ou
   await page.waitForSelector('input[autocomplete=one-time-code]');
 
   expect(ended).toMatchObject({ kind: 'done', value: { ended: [other?.deviceName] } });
+});
+
+test('it goes home when a bookmark opens the sign-in page with no return to finish', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(new URL('/sign-in/finish', served.url).href);
+  await page.waitForSelector('textarea[aria-label="Message"]');
+
+  const address = await page.view.evaluate('location.pathname');
+
+  expect(address).toBe('/');
+
+  await page.view.navigate(new URL('/sign-in/return?error=access_denied', served.url).href);
+  await page.waitForText('No sign-in waits for this page.');
+
+  const cleared = await page.view.evaluate('location.pathname + location.search + location.hash');
+
+  expect(cleared).toBe('/sign-in/finish');
 });
 
 test('it brings a return from an outside sign-in to the page that finishes it, and keeps no code in the address', async () => {
@@ -4047,6 +4067,7 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
 
   await first.view.click('button[aria-label="Session controls"]');
   await first.clickButton('Sign out');
+  await first.clickButton('Sign out now');
 
   await waitForWatchers(0);
 

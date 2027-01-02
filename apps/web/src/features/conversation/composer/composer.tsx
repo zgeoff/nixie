@@ -2,7 +2,6 @@ import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { MessageBox } from '../../../system/design/message-box/message-box.tsx';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { subscribeToDismissal } from '../../../system/shell/subscribe-to-dismissal.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { AttachedFiles } from './attached-files.tsx';
@@ -157,18 +156,50 @@ export function Composer(props: ComposerProps): ReactNode {
           {notice}
         </p>
       ))}
-      {props.onInterrupt === undefined ? null : (
-        <div className={css({ alignSelf: 'flex-end' })}>
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Interrupt"
-            disabled={isCatchingUp}
-            onClick={props.onInterrupt}
-          />
-        </div>
-      )}
       <MessageBox
+        secondaryAction={
+          props.onInterrupt === undefined ? null : (
+            <button
+              type="button"
+              aria-label="Interrupt"
+              title="Interrupt"
+              className={css({
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: '0',
+                gap: '2',
+                minHeight: '40px',
+                paddingInline: '3',
+                borderRadius: 'round',
+                textStyle: 'pressSmall',
+                backgroundColor: 'bg.slip',
+                color: 'text',
+                _hover: { backgroundColor: 'bright.yellow', color: 'text.onBright' },
+                _disabled: { opacity: 0.55 },
+                _phone: {
+                  width: '44px',
+                  minHeight: '44px',
+                  paddingInline: '0',
+                  marginInlineEnd: '-1',
+                },
+              })}
+              disabled={isCatchingUp}
+              onClick={props.onInterrupt}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                aria-hidden="true"
+                fill="currentColor"
+              >
+                <rect x="1" y="1" width="14" height="14" rx="4" />
+              </svg>
+              <span className={css({ _phone: { srOnly: true } })}>Interrupt</span>
+            </button>
+          )
+        }
         menuRef={attachMenu}
         sendLabel={props.sendLabel}
         isSendDisabled={isSendDisabled}

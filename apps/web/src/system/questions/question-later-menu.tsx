@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { Pressable } from '../design/pressable/pressable.tsx';
+import { TextAction } from '../design/text-action/text-action.tsx';
 import { TextField } from '../design/text-field/text-field.tsx';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
@@ -59,14 +60,12 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   });
 
   const button = (
-    <Pressable
+    <TextAction
       ref={toggle}
       disabled={props.isDisabled}
       name="later"
-      kind="plain"
-      size="small"
+      size="quiet"
       aria-expanded={isOpen}
-      label={isOpen ? 'Cancel' : props.label}
       onClick={() => {
         const next = isOpen ? null : '';
 
@@ -74,7 +73,9 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
 
         props.onCustom(next);
       }}
-    />
+    >
+      {isOpen ? 'Cancel' : props.label}
+    </TextAction>
   );
 
   if (custom === null) {

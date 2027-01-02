@@ -9,6 +9,7 @@ import { buildVersionOptions } from './build-version-options.ts';
 import type { VersionFacts } from './build-version-options.ts';
 import { pickWriteOutcome } from './pick-write-outcome.ts';
 import type { WriteOutcome } from './pick-write-outcome.ts';
+import { toNoticeWriter } from './to-notice-writer.ts';
 
 export interface NextVersion {
   readonly found: FoundItem;
@@ -38,8 +39,11 @@ export async function writeNextVersion(
   const writer = next.text === item.body.text ? toWriter(change.found.facts) : maker;
   const wordsVersion = pickWordsVersion(change.found, next);
 
+  const writing =
+    change.moveID === undefined && change.isPart !== true ? toNoticeWriter(tx, maker) : tx;
+
   const result = await parts.items.edit(
-    tx,
+    writing,
     item.item,
     { base: item.version, body: next },
     buildVersionOptions({

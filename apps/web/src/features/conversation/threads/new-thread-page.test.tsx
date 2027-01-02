@@ -177,6 +177,70 @@ test('it restores the chosen recipient and model with the message when you retur
   expect(ctx.rendered.getByRole('button', { name: 'Start thread' })).toBeDisabled();
 });
 
+test.each(['Enter', 'Start thread'])(
+  'it keeps the first message in place until the thread opens with %s',
+  async (submit) => {
+    const ctx = setupTest();
+    const gate = ctx.stub.hold('conversation.create-thread');
+
+    ctx.stub.updateValue('agents.list', {
+      agents: [
+        { agentID: 'agent-pine', name: 'Pine', state: 'active', isOriginal: true },
+        { agentID: 'agent-beech', name: 'Beech', state: 'active', isOriginal: false },
+      ],
+      defaultAgentID: 'agent-pine',
+    });
+
+    ctx.stub.updateValue('models.list', {
+      models: [{ name: 'drift', about: 'Everyday replies.' }],
+    });
+
+    ctx.stub.updateValue('conversation.create-thread', {
+      threadID: 'river',
+      messageID: 'first',
+      wakes: true,
+      wakeLimitReached: false,
+    });
+
+    await ctx.rendered.findByRole('option', { name: 'Beech' });
+    await ctx.user.selectOptions(ctx.rendered.getByLabelText('Agent'), 'agent-beech');
+    await ctx.rendered.findByRole('option', { name: 'drift' });
+    await ctx.user.selectOptions(ctx.rendered.getByLabelText('Model'), 'drift');
+
+    const field = ctx.rendered.getByRole('textbox', { name: 'Message' });
+    const button = ctx.rendered.getByRole('button', { name: 'Start thread' });
+
+    await ctx.user.type(field, 'Which footpath follows the river?');
+
+    await (submit === 'Enter' ? ctx.user.keyboard('{Enter}') : ctx.user.click(button));
+
+    try {
+      await waitFor(() => {
+        expect(ctx.stub.calls.some((call) => call.operation === 'conversation.create-thread')).toBe(
+          true,
+        );
+      });
+
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Which footpath follows the river?');
+      expect(button).toBeDisabled();
+      expect(ctx.rendered.getByLabelText('Agent')).toHaveValue('agent-beech');
+      expect(ctx.rendered.getByLabelText('Model')).toHaveValue('drift');
+      expect(ctx.rendered.getByRole('status')).toHaveTextContent('Sending…');
+    } finally {
+      gate.resolve();
+    }
+
+    await waitFor(() => {
+      expect(ctx.rendered.router.state.location.pathname).toBe('/threads/river');
+    });
+
+    expect(
+      ctx.stub.calls.filter((call) => call.operation === 'conversation.create-thread'),
+    ).toHaveLength(1);
+  },
+);
+
 test('it starts a fresh draft with the defaults after discarding a refused message', async () => {
   const ctx = setupTest();
 

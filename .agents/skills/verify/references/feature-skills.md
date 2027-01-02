@@ -13,9 +13,10 @@ the assistant can edit, retire or restore the same skill and share its history.
   The user can edit a skill the assistant wrote.
 - history: open "History" to check who made each change. Press "View" to see what changed from the
   preceding version.
-- notice: in the original conversation, look for the skill name and the rule that let the assistant
-  save it. Press "View" to see the version and changed files. Press "Hide" to close the details.
-  "Undo" restores the previous files after an edit. For a new or restored skill, "Undo" retires it.
+- notice: under the reply, press the counts, expand the tool calls and open the skill change. Check
+  the rule that allowed it, the version and the changed files. When there is no matching reply,
+  press "View" on the notice in the conversation. "Undo" restores the previous files after an edit.
+  For a new or restored skill, "Undo" retires it.
 - card: the user reads on the card of a waiting edit what it replaces, and can change the
   replacement.
 - cover: a skill that names tools in its header shows itself before the first call of one of them.
@@ -23,23 +24,21 @@ the assistant can edit, retire or restore the same skill and share its history.
 ## How a user reaches it
 
 - Open "Skills" in Friends, then a skill's name.
-- After the assistant saves a skill, open the [conversation](feature-chat.md). Press "View" on the
-  notice, then "Open the skill" to reach its page.
+- After the assistant saves a skill, open the change in the [conversation](feature-chat.md). Press
+  "Open the skill" to reach its page.
 
 ## How to drive it
 
 Queue a reply that writes a skill, and send a message as the [chat map](feature-chat.md) says. Queue
-one that edits it, and send another. Open the notice of the edit and press "Undo" to restore the
-preceding text:
+one that edits it, and send another. Open the edit and press "Undo" to restore the preceding text:
 
 ```wringer
 bun verify action script-reply --skill-write '{"name":"kites","description":"Picks a kite for the wind.","text":"Check the wind before you pick a kite."}' --text 'I saved how to pick a kite.'
 bun verify action script-reply --skill-edit '{"name":"kites","find":"the wind before","replace":"the gusts before"}' --text 'I changed the kite skill.'
-bun verify browser snapshot --until-text 'Updated skill “kites”'
 ```
 
-To undo the first version before editing it, press "View" on its notice, then "Undo". Find the
-retired skill under "Show retired skills".
+To undo the first version before editing it, open that change and press "Undo". Find the retired
+skill under "Show retired skills".
 
 To check the shared history, open the skill the assistant wrote. Press "Edit", change the text and
 press "Save". Ask the assistant to edit it again, then open "History" to see who made each change.

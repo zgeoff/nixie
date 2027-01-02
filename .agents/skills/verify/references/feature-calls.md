@@ -15,21 +15,20 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   off and check that unsaved edits stay. Under "Key and privacy", replace the key or press
   "Disconnect" and then "Keep" to stay connected.
 - call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
-  "Mute", "Hang up" and "Show the words". With several agents in the thread, "Call" asks who. With
-  no speech key, or while a call runs for another thread, it starts nothing and opens a note that
-  says why, with a link.
+  "Mute", "Hang up" and "Transcript". With several agents in the thread, "Call" asks who. With no
+  speech key, or while a call runs for another thread, it starts nothing and opens a note that says
+  why, with a link.
 - bar: during a call, visit another page in the same tab. Check the call status and agent name when
   available. Press "Mute". Press "Back to the call" to return to the thread. Check that the
   microphone stays muted.
 - ring: follow the notice to the ringing agent's thread. Look for the caller and time left to
   answer. Press "Answer" or "Decline".
-- transcript: open "Transcript" on the report. Use "Show more" for later lines or "Show earlier
-  words" during the call. For a shortened line, press "Read full line". Press "Forget" on a line.
-  Press "Forget for good" to confirm. Look for the marker in its place after a reload.
-- diagnostics: open "Call diagnostics" during a live call. Press "Mark interruption". Visit another
-  page in the same tab. Return to the call. Reopen "Call diagnostics" to check that the mark
-  remains. Press "Save call log". Check that the download starts. Can't be driven: the browser
-  reports the download name and URL but can't read the saved file.
+- transcript: press "Transcript" on the call or its report. Use "Show more" for later lines or "Show
+  earlier words" during the call. Press "Read full line" on a shortened line. To erase a line, open
+  "Line actions", press "Forget", then "Forget for good". Reload and check the marker.
+- call log: during a call, open "Call log actions" and press "Mark interruption". Visit another
+  page, return with "Back to the call" and check the count. Press "Save call log" and check that the
+  download starts. Can't be driven: the browser reports the name and URL but can't read the file.
 - quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
   is in progress, or the speech key is missing.

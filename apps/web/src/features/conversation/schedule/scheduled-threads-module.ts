@@ -2,12 +2,36 @@ import type { InputOf } from '@heynixie/contract';
 import { createRoute } from '@tanstack/react-router';
 import type { ReadAct, WebModule } from '../../../system/modules/types.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from './constants.ts';
+import { ScheduleAgent } from './schedule-agent.tsx';
 import { ScheduledThreadsRoute } from './scheduled-threads-route.tsx';
 import { UpcomingThreads } from './upcoming-threads.tsx';
 
 export const scheduledThreadsModule: WebModule<'scheduled-threads' | 'conversation' | 'timers'> = {
   name: SCHEDULED_THREADS_MODULE,
   Glance: UpcomingThreads,
+  approval: {
+    operation: 'conversation.schedule',
+    label: 'Agent',
+    Field: ScheduleAgent,
+    preview: (fields) => {
+      const message = fields.find((field) => field.label === 'Message');
+      const when = fields.find((field) => field.label === 'When');
+
+      if (
+        message === undefined ||
+        !('value' in message) ||
+        when === undefined ||
+        !('value' in when)
+      ) {
+        return null;
+      }
+
+      const words = message.value.trim();
+      const preview = words.length > 96 ? `${words.slice(0, 96)}…` : words;
+
+      return `Schedule “${preview}” for ${when.value}`;
+    },
+  },
   needs: ['conversation.list-schedules'],
   routes: (root) => [
     createRoute({

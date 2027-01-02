@@ -26,9 +26,8 @@ conversation.
 - passkey: after enrolment or when an action needs a passkey, press "Add a passkey" or "Not now".
   The user can also add one on the Passkeys page. If "Passkey added" offers a next step, follow it
   or press "Later".
-- sign-out: "Sign out" ends the session and returns to the enrolment form. If this browser has
-  unsent messages, check how many it would remove before confirming. Press "Stay signed in" or
-  Escape to keep the messages.
+- sign-out: press "Sign out" and confirm with "Sign out now". If messages might still be waiting,
+  check how many copies you would remove. Press "Stay signed in" or Escape to keep them.
 
 ## How a user reaches it
 
@@ -39,10 +38,9 @@ conversation.
 
 ## How to drive it
 
-On a preview, the browser signs in automatically. To check an interrupted return without using a
-service, open `/sign-in/finish` in that browser. With no sign-in waiting, press "Go to the first
-page". Check that you can use the conversation. Use the local test build for the enrolment form
-below.
+On a preview, the browser signs in automatically. Open `/sign-in/finish` without a service return.
+Check that nixie takes you straight to the conversation. Use the local test build to check the
+enrolment form.
 
 Load the start page before the browser signs in, and read the form:
 
@@ -99,6 +97,7 @@ Sign out and check that you see the form again and the device has left the list.
 ```wringer
 bun verify browser click --role button --name 'Session controls'
 bun verify browser click --role button --name 'Sign out'
+bun verify browser click --role button --name 'Sign out now'
 bun verify browser snapshot --until-text 'heading "Enrol this browser"'
 bun verify http request --method POST --path /control/devices
 ```
@@ -122,4 +121,4 @@ bun verify http request --method POST --path /control/devices
   drops it and signs in again, so it never shows the form.
 - The harness signs in too, as a device named `verify harness`, so find yours by its device name.
 - Check the enrolment form on `local`. A preview signs in each browser that opens a page. On a
-  preview, the form appears only between pressing "Sign out" and loading the next page.
+  preview, the form appears only between confirming sign-out and loading the next page.

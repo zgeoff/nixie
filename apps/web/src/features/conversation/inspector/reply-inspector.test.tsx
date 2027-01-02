@@ -1,9 +1,11 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import invariant from 'tiny-invariant';
 import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../../system/test-utils/render.tsx';
+import { buildMockTranscriptRecord } from '../test-utils/build-mock-transcript-record.ts';
 import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
 import { collectPlacedTools } from '../turns/collect-placed-tools.ts';
 import { ReplyInspector } from './reply-inspector.tsx';
@@ -78,6 +80,9 @@ function setupTest() {
     user,
     stub,
     read,
+    showReply: (current: ReplyDetails) => {
+      rendered.rerender(build(current));
+    },
     rendered,
     turn,
     onMove,
@@ -98,6 +103,8 @@ test('it identifies the selected reply and counts tool calls without fetching th
   );
 
   expect(ctx.rendered.getByText('37 of 200 context tokens')).toBeVisible();
+  expect(ctx.rendered.queryByText('Inspect model input')).toBeNull();
+  expect(ctx.rendered.queryByText('check_soil → refused its input')).toBeNull();
   expect(ctx.rendered.queryByRole('list', { name: 'Tools' })).toBeNull();
   expect(ctx.read).not.toHaveBeenCalled();
   expect(ctx.stub.calls).toStrictEqual([]);
@@ -119,7 +126,95 @@ test('it shows the actual tool name beside a result with a different operation n
   const result = await ctx.rendered.findByRole('region', { name: 'Result' });
 
   expect(result).toHaveTextContent('damp');
+  expect(ctx.rendered.getByText('Tool')).toBeVisible();
   expect(ctx.rendered.getByText('check_soil')).toBeVisible();
+});
+
+test.each([
+  { name: 'whole', cut: 0, wanted: 'Found the second tool' },
+  {
+    name: 'complete after a refused silent end',
+    cut: 0,
+    wanted: 'Found the second tool',
+    silent: true,
+  },
+  { name: 'missing the first input', cut: 1, wanted: 'The full call isn’t available.' },
+])('it follows repeated search IDs only when the transcript is $name', async (row) => {
+  const ctx = setupTest();
+
+  const turn = buildMockTurn({
+    tools: [
+      { name: 'tool_search', actionID: null, outcome: 'done' },
+      { name: 'tool_search', actionID: null, outcome: 'done' },
+    ],
+  });
+
+  const records = [
+    buildMockTranscriptRecord(),
+    ...(row.silent === true
+      ? [
+          buildMockTranscriptRecord({
+            eventID: 'silent',
+            kind: 'message',
+            detail: { toolUses: [{ id: 'same', name: 'turn_end_silently' }] },
+          }),
+          buildMockTranscriptRecord({
+            eventID: 'silent-input',
+            kind: 'tool-use-input',
+            detail: { toolUseID: 'same' },
+          }),
+          buildMockTranscriptRecord({
+            eventID: 'silent-result',
+            kind: 'tool-use-ended',
+            detail: { toolUseID: 'same', outcome: 'invalid' },
+          }),
+        ]
+      : []),
+    ...['first', 'second'].flatMap((word) => [
+      buildMockTranscriptRecord({
+        eventID: word,
+        kind: 'message',
+        detail: { toolUses: [{ id: 'same', name: 'tool_search' }] },
+      }),
+      buildMockTranscriptRecord({
+        eventID: `${word}-input`,
+        kind: 'tool-use-input',
+        detail: { toolUseID: 'same' },
+        text: JSON.stringify({ input: { query: word } }),
+      }),
+      buildMockTranscriptRecord({
+        eventID: `${word}-result`,
+        kind: 'tool-use-ended',
+        detail: { toolUseID: 'same', outcome: 'done' },
+        text: JSON.stringify({ text: `Found the ${word} tool` }),
+      }),
+    ]),
+    buildMockTranscriptRecord({ eventID: 'end', kind: 'turn-ended' }),
+  ];
+
+  ctx.stub.updateValue('agent.transcript', records.slice(row.cut));
+
+  ctx.showReply({
+    messageID: 'msg-2',
+    name: 'Oriole',
+    inboxID: 'east',
+    turn,
+    shown: [],
+    tools: collectPlacedTools(turn, new Map()),
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: '2 tool calls' }));
+
+  const searches = ctx.rendered.getAllByRole('button', { name: 'Searched for a tool' });
+  const [, second] = searches;
+
+  invariant(second !== undefined);
+
+  await ctx.user.click(second);
+  await ctx.rendered.findByText(row.wanted);
+
+  expect(ctx.rendered.queryByText('Found the first tool')).toBeNull();
+  expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual(['agent.transcript']);
 });
 
 test('it copies the recorded turn without adding later action results or fetching the model input', async () => {
@@ -238,10 +333,10 @@ test('it lets you navigate back twice from the keyboard', async () => {
   expect(ctx.onMove.mock.calls).toStrictEqual([['msg-1'], ['msg-0']]);
 });
 
-test('it opens model input from the visible hint and announces the context count', async () => {
+test('it opens model input from the context count and names the action for a screen reader', async () => {
   const ctx = setupTest();
 
-  await ctx.user.click(ctx.rendered.getByText('Inspect model input'));
+  await ctx.user.click(ctx.rendered.getByText('37 of 200 context tokens'));
 
   expect(
     ctx.rendered.getByRole('button', { name: /Hide model input.*37 of 200 context tokens/u }),

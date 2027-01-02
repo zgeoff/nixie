@@ -1,33 +1,18 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PictureBlock } from '../design/picture-block/picture-block.tsx';
 import { Pressable } from '../design/pressable/pressable.tsx';
 import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from './page-styles.ts';
+import { useWideWindow } from './use-wide-window.ts';
 
 export function AgentWindow(): ReactNode {
-  const desktop = useSyncExternalStore(subscribeWidth, readWidth);
+  const desktop = useWideWindow();
 
   return <WorkWindow key={desktop ? 'popover' : 'dialog'} desktop={desktop} />;
-}
-
-const wide = '(min-width: 48rem)';
-
-function subscribeWidth(update: () => void) {
-  const query = globalThis.matchMedia(wide);
-
-  query.addEventListener('change', update);
-
-  return () => {
-    query.removeEventListener('change', update);
-  };
-}
-
-function readWidth() {
-  return 'showPopover' in HTMLElement.prototype && globalThis.matchMedia(wide).matches;
 }
 
 interface WorkWindowProps {
@@ -58,6 +43,7 @@ function WorkWindow(props: WorkWindowProps): ReactNode {
         className={css({
           cursor: 'pointer',
           padding: '2',
+          anchorName: '--live-work',
           borderRadius: 'xl',
           _expanded: { backgroundColor: 'bg.slip' },
           _hover: { backgroundColor: 'surface' },
@@ -86,6 +72,12 @@ function WorkWindow(props: WorkWindowProps): ReactNode {
             borderWidth: '0',
             top: 'token(sizes.appBar)',
             insetInlineEnd: '3',
+            '@supports (position-anchor: --live-work)': {
+              positionAnchor: '--live-work',
+              top: 'min(calc(anchor(bottom) + 8px), 25dvh)',
+              insetInlineEnd: 'clamp(12px, anchor(right), calc(100vw - 26rem - 12px))',
+              maxHeight: 'calc(100dvh - anchor(bottom) - 16px)',
+            },
             margin: '0',
             paddingRight: 'slipX',
             paddingBottom: 'slipY',

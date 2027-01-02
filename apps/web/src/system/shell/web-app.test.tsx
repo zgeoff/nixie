@@ -301,6 +301,7 @@ test('it goes to the sign-in form when you sign out of a locked browser', async 
   const button = await rendered.findByRole('button', { name: 'Sign out' });
 
   await ctx.user.click(button);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out now' }));
 
   await waitFor(() => {
     expect(rendered.getByRole('heading', { name: 'Enrol this browser' })).toBeInTheDocument();
@@ -335,6 +336,7 @@ test('it tells what a page left running behind a lock that the session ended, on
   const isOverAtLock = signal?.aborted;
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out now' }));
   await rendered.findByRole('heading', { name: 'Enrol this browser' });
 
   expect({ isOverAtLock, isOver: signal?.aborted }).toStrictEqual({
@@ -358,6 +360,7 @@ test('it gives the pages of the next session a signal of their own', async () =>
   const signOut = await rendered.findByRole('button', { name: 'Sign out' });
 
   await ctx.user.click(signOut);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out now' }));
 
   const code = await rendered.findByLabelText('Enrolment code');
 

@@ -20,6 +20,7 @@ const handset = css({
 });
 
 interface CallStatusProps {
+  readonly compact?: boolean;
   readonly agentName: string | undefined;
   readonly snapshot: CallSnapshot;
 }
@@ -29,8 +30,16 @@ export function CallStatus(props: CallStatusProps): ReactNode {
   const isOngoing = isCallShown(snapshot.phase);
   const isMuted = isOngoing && snapshot.phase !== 'ending' && snapshot.isMuted;
 
+  const mutedOnly =
+    props.compact === true &&
+    isMuted &&
+    snapshot.phase === 'live' &&
+    !snapshot.isMissed &&
+    !snapshot.isUnstable;
+
   return (
     <div
+      data-compact={props.compact}
       className={css({
         display: 'flex',
         alignItems: 'center',
@@ -38,6 +47,11 @@ export function CallStatus(props: CallStatusProps): ReactNode {
         minWidth: '0',
         maxWidth: '22rem',
         overflowWrap: 'anywhere',
+        '@media (max-width: 40rem)': {
+          '&[data-compact=true] > span': { display: 'none' },
+          '&[data-compact=true] strong': { textStyle: 'noteStrong', lineClamp: '1' },
+          '&[data-compact=true] [role=timer]': { whiteSpace: 'nowrap' },
+        },
       })}
     >
       <span className={handset} data-muted={isMuted || undefined}>
@@ -53,8 +67,8 @@ export function CallStatus(props: CallStatusProps): ReactNode {
           ) : null}
         </div>
         <p role="status" className={css({ textStyle: 'note' })}>
-          <span>{formatCallStatus(snapshot)}</span>
-          {isMuted ? ' · Muted' : null}
+          <span>{mutedOnly ? 'Muted' : formatCallStatus(snapshot)}</span>
+          {isMuted && !mutedOnly ? ' · Muted' : null}
         </p>
       </div>
     </div>

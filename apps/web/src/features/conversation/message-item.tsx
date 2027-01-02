@@ -28,7 +28,7 @@ export interface MessageItemProps {
   readonly onForgotten: (messageID: string) => void;
 }
 
-const speaker = css({
+export const speaker = css({
   color: 'textMuted',
   display: 'block',
   fontFamily: 'name',
@@ -37,7 +37,7 @@ const speaker = css({
   marginBottom: '1',
 });
 
-const reply = css({
+export const replyStyles = css({
   textStyle: 'reply',
   _phone: { textStyle: 'replyPhone' },
   minWidth: '0',
@@ -115,7 +115,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
     ) : null;
 
   return (
-    <li className={isYours ? yours : reply} id={toMessageAnchor(message.messageID)}>
+    <li className={isYours ? yours : replyStyles} id={toMessageAnchor(message.messageID)}>
       <strong className={isYours ? css({ srOnly: true }) : speaker}>
         {formatSpeaker(message, props.actors)}
       </strong>{' '}
@@ -179,7 +179,8 @@ export function MessageItem(props: MessageItemProps): ReactNode {
                 display: 'flex',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: '1',
+                columnGap: '4',
+                rowGap: '1',
                 color: 'textMuted',
                 '& > button': { alignSelf: 'center' },
               })}

@@ -4,9 +4,11 @@ export function buildSearchOptions(...filters: readonly (string | boolean | unde
 
   return {
     meta: { searchScope },
-    placeholderData: <Data>(
+    placeholderData<Data>(
       previous: Data | undefined,
       query: { readonly meta: Record<string, unknown> | undefined } | undefined,
-    ) => (query?.meta?.['searchScope'] === searchScope ? previous : undefined),
+    ) {
+      return query?.meta?.['searchScope'] === searchScope ? previous : undefined;
+    },
   };
 }

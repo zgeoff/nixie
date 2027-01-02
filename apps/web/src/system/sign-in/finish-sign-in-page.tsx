@@ -26,7 +26,8 @@ export function FinishSignInPage(): ReactNode {
   });
 
   const finished = finishing.data;
-  const to = finished?.kind === 'finished' ? finished.to : null;
+  const fallback = finished === null ? '/' : null;
+  const to = finished?.kind === 'finished' ? finished.to : fallback;
 
   useEffect(() => {
     if (to !== null) {

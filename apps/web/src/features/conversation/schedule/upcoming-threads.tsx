@@ -10,27 +10,16 @@ import { SCHEDULED_THREADS_PATH } from './constants.ts';
 
 export function UpcomingThreads(): ReactNode {
   const query = useQuery(buildOperationQuery(useNixieClient(), 'conversation.list-schedules', {}));
+  const items = query.isSuccess ? query.data.items : [];
 
-  if (query.isError) {
-    return (
-      <Link to={SCHEDULED_THREADS_PATH} className={pageStyles.sectionLink}>
-        Couldn’t load upcoming threads. Check schedules
-      </Link>
-    );
-  }
-
-  const upcoming =
-    query.data?.items
-      .filter((item) => item.state === 'scheduled' && item.nextAtMs !== null)
-      .toSorted((left, right) => (left.nextAtMs ?? 0) - (right.nextAtMs ?? 0))
-      .slice(0, 2) ?? [];
+  const upcoming = items
+    .filter((item) => item.state === 'scheduled' && item.nextAtMs !== null)
+    .toSorted((left, right) => (left.nextAtMs ?? 0) - (right.nextAtMs ?? 0))
+    .slice(0, 2);
 
   // Pages are ordered by creation time. Older schedules can open sooner than this page's.
-  const hasEarlier = query.data !== undefined && query.data.next !== null;
-
-  if (upcoming.length === 0 && !hasEarlier) {
-    return null;
-  }
+  const hasEarlier = query.isSuccess && query.data.next !== null;
+  const hasHeld = items.some((item) => item.state === 'held');
 
   return (
     <section aria-label="Scheduled threads">
@@ -40,6 +29,11 @@ export function UpcomingThreads(): ReactNode {
           All schedules
         </Link>
       </div>
+      {query.isPending ? <p className={pageStyles.muted}>Loading schedules…</p> : null}
+      {query.isError ? <p className={pageStyles.muted}>Couldn’t load upcoming threads.</p> : null}
+      {query.isSuccess && upcoming.length === 0 ? (
+        <p className={pageStyles.muted}>{describeEmpty(hasHeld, hasEarlier)}</p>
+      ) : null}
       {upcoming.map((item) => (
         <Link
           className={css({ display: 'block', paddingBlock: '2', _hover: { color: 'link' } })}
@@ -80,4 +74,12 @@ export function UpcomingThreads(): ReactNode {
       ))}
     </section>
   );
+}
+
+function describeEmpty(hasHeld: boolean, hasEarlier: boolean): string {
+  if (hasHeld) {
+    return 'You have schedules on hold.';
+  }
+
+  return hasEarlier ? 'Nothing pending in the latest schedules.' : 'Nothing scheduled.';
 }

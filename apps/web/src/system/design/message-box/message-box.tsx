@@ -63,6 +63,8 @@ const inputStyles = css({
   fieldSizing: 'content',
   borderWidth: '0',
   borderRadius: '0',
+  minHeight: '1lh',
+  lineHeight: '1.4',
   maxHeight: '40dvh',
   padding: '0',
   resize: 'none',
@@ -116,12 +118,13 @@ interface MessageBoxProps extends Omit<
 > {
   readonly menuRef: Ref<HTMLDetailsElement>;
   readonly menu: ReactNode;
+  readonly secondaryAction?: ReactNode;
   readonly sendLabel?: string | undefined;
   readonly isSendDisabled: boolean;
 }
 
 export function MessageBox(props: MessageBoxProps): ReactNode {
-  const { menuRef, menu, sendLabel, isSendDisabled, ...inputProps } = props;
+  const { menuRef, menu, secondaryAction, sendLabel, isSendDisabled, ...inputProps } = props;
 
   return (
     <div className={formStyles}>
@@ -135,6 +138,7 @@ export function MessageBox(props: MessageBoxProps): ReactNode {
           {menu}
         </details>
         <textarea {...inputProps} className={inputStyles} />
+        {secondaryAction}
         {sendLabel === undefined ? (
           <Send disabled={isSendDisabled} type="submit" />
         ) : (

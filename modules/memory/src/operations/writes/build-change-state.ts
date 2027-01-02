@@ -21,6 +21,7 @@ import { buildChangeImpact, listChangeEffects, readItemSubjects } from './build-
 import { buildStateOptions } from './build-state-options.ts';
 import { buildWritten, pickWriteOutcome } from './pick-write-outcome.ts';
 import { readItemField } from './read-item-field.ts';
+import { toNoticeWriter } from './to-notice-writer.ts';
 import { writeNextVersion } from './write-next-version.ts';
 import type { VersionOutcome } from './write-next-version.ts';
 
@@ -165,7 +166,12 @@ async function writeRetirement(
 
   const options = buildStateOptions(writer);
 
-  const result = await parts.items.retire(tx, item.item, item.version, options);
+  const result = await parts.items.retire(
+    toNoticeWriter(tx, writer),
+    item.item,
+    item.version,
+    options,
+  );
 
   const retired = pickWriteOutcome(result, item.shortID, parts.ownerName);
 
@@ -209,7 +215,7 @@ async function writeRestoration(
   const options = buildStateOptions(writer);
 
   const result = await parts.items.restore(
-    tx,
+    toNoticeWriter(tx, writer),
     item.item,
     endless?.item.version ?? item.version,
     options,

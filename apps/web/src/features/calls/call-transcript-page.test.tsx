@@ -138,7 +138,8 @@ test('it forgets one line for good once you confirm, and keeps its place', async
 
   invariant(line !== null, 'the words sit in a list item');
 
-  await user.click(within(line).getByRole('button', { name: 'Forget' }));
+  await user.click(within(line).getByRole('button', { name: 'Line actions' }));
+  await user.click(within(line).getByRole('menuitem', { name: 'Forget' }));
   await user.click(within(line).getByRole('button', { name: 'Forget for good' }));
 
   await within(line).findByText('— forgotten');
@@ -189,7 +190,7 @@ test('it offers no Forget on a line that is forgotten already', async () => {
 
   await rendered.findByText('— forgotten');
 
-  expect(rendered.queryAllByRole('button', { name: 'Forget' })).toStrictEqual([]);
+  expect(rendered.queryAllByRole('button', { name: 'Line actions' })).toStrictEqual([]);
 });
 
 test('it says that nixie has no record of a call it does not know', async () => {
@@ -318,7 +319,7 @@ test('it hides the preview when a line has been forgotten since the transcript o
   await rendered.findByText('— forgotten');
 
   expect(rendered.queryByText('Bring the parcel')).toBeNull();
-  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Line actions' })).toBeNull();
 
   rendered.rerender(<div />);
 
@@ -337,7 +338,7 @@ test('it hides the preview when a line has been forgotten since the transcript o
   await rendered.findByText(/The words did not load/u);
 
   expect(rendered.queryByText('Bring the parcel')).toBeNull();
-  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Line actions' })).toBeNull();
   expect(rendered.getByText('— forgotten')).toBeInTheDocument();
 });
 
@@ -376,7 +377,8 @@ test('it forgets an expanded line and keeps it gone when the transcript cannot r
     reason: 'Storage unavailable',
   });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Forget' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Line actions' }));
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Forget for good' }));
   await rendered.findByText('— forgotten');
   await rendered.findByText(/The words did not load/u);

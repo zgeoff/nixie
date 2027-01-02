@@ -36,7 +36,11 @@ function setupTest(record: Partial<ActionRecord> = {}) {
         { nixie: stub.nixie, modules },
       );
 
-      const forget = await rendered.findByRole('button', { name: 'Forget' });
+      const menu = await rendered.findByRole('button', { name: 'Tool actions' });
+
+      await user.click(menu);
+
+      const forget = rendered.getByRole('menuitem', { name: 'Forget' });
 
       await user.click(forget);
 
@@ -44,6 +48,37 @@ function setupTest(record: Partial<ActionRecord> = {}) {
     },
   };
 }
+
+test('it keeps the original result as coloured JSON and puts Forget in the tool menu', async () => {
+  const ctx = setupTest();
+  const value = { total: 3, beds: ['east', 'north'], labels: { first: 'plum' } };
+
+  ctx.stub.updateValue('kernel.result', {
+    input: { kind: 'present', value: { query: 'Nursery', limit: 3, includeArchived: false } },
+    result: { kind: 'done', actionID: 'action-1', value },
+  });
+
+  const rendered = render(
+    <ActionContents actionID="action-1" offersForget shows="input-and-result" />,
+    { nixie: ctx.stub.nixie },
+  );
+
+  const result = await rendered.findByRole('region', { name: 'Result' });
+
+  const input = rendered.getByRole('region', { name: 'Input' });
+
+  expect({
+    words: result.querySelector('pre')?.textContent,
+    coloured: result.querySelector('[data-token]') !== null,
+    keys: [...input.querySelectorAll('code')].map((label) => label.textContent),
+    forget: rendered.queryByText('Forget'),
+  }).toStrictEqual({
+    words: JSON.stringify(value, null, 2),
+    coloured: true,
+    keys: ['query', 'limit', 'includeArchived'],
+    forget: null,
+  });
+});
 
 test('it formats only the declared script input and shows the exact recorded source on request', async () => {
   const ctx = setupTest();
@@ -183,7 +218,7 @@ test('it forgets an action, and drops its words with no live updates', async () 
       .filter((call) => call.operation === 'kernel.forget')
       .map((call) => call.input),
     words: rendered.queryByText('nine', { exact: false }),
-    forget: rendered.queryByRole('button', { name: 'Forget' }),
+    forget: rendered.queryByRole('button', { name: 'Tool actions' }),
   }).toStrictEqual({
     forgets: [{ subject: { type: 'kernel.action', id: 'action-1' } }],
     words: null,
@@ -198,8 +233,10 @@ test('it forgets nothing when you press Keep', async () => {
   const keep = await rendered.findByRole('button', { name: 'Keep' });
 
   await ctx.user.click(keep);
-  await rendered.findByRole('button', { name: 'Forget' });
 
+  const menu = await rendered.findByRole('button', { name: 'Tool actions' });
+
+  expect(menu).toHaveFocus();
   expect(ctx.stub.calls.map((call) => call.operation)).not.toContain('kernel.forget');
 });
 
@@ -301,5 +338,5 @@ test.each([
 
   expect(result).toHaveTextContent(row.shown);
   expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('a = 9');
-  expect(rendered.getByRole('button', { name: 'Forget' })).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Tool actions' })).toBeVisible();
 });

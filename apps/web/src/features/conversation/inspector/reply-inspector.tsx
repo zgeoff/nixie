@@ -6,8 +6,8 @@ import { TextAction } from '../../../system/design/text-action/text-action.tsx';
 import { ShownTime } from '../../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
 import { toMessageAnchor } from '../to-message-anchor.ts';
-import { formatToolOutcome } from '../turns/format-tool-outcome.ts';
 import { ToolItem } from '../turns/tool-item.tsx';
+import { TranscriptCall } from '../turns/transcript-call.tsx';
 import type { Message, ThreadID } from '../types.ts';
 import { EvidenceRow } from './evidence-row.tsx';
 import { InspectorButton } from './inspector-button.tsx';
@@ -214,12 +214,11 @@ function ReplyCard(props: ReplyInspectorProps): ReactNode {
 
   const count = entry.tools.length;
   const toolCount = count === 1 ? '1 tool call' : `${count} tool calls`;
-  const [firstTool] = entry.tools;
 
   const groups = [
     ...entry.shown.map((part) => `shown-${part.view.namespace}`),
     ...(count === 0 ? [] : ['tools']),
-    ...entry.tools.flatMap((tool, index) => (tool.actionID === null ? [] : [`call-${index}`])),
+    ...entry.tools.map((_, index) => `call-${index}`),
     'input',
   ];
 
@@ -407,7 +406,7 @@ function ReplyCard(props: ReplyInspectorProps): ReactNode {
               </EvidenceRow>
             );
           })}
-          {firstTool === undefined ? null : (
+          {count === 0 ? null : (
             <EvidenceRow
               title={toolCount}
               label={toolCount}
@@ -416,7 +415,6 @@ function ReplyCard(props: ReplyInspectorProps): ReactNode {
               onToggle={() => {
                 toggle('tools');
               }}
-              preview={formatToolOutcome(firstTool)}
             >
               <ol aria-label="Tools">
                 {entry.tools.map((tool, index) => (
@@ -424,6 +422,11 @@ function ReplyCard(props: ReplyInspectorProps): ReactNode {
                     key={`${index}-${tool.actionID ?? ''}`}
                     order={index + 1}
                     tool={tool}
+                    transcript={
+                      tool.actionID === null ? (
+                        <TranscriptCall turn={turn} inboxID={entry.inboxID} index={index} />
+                      ) : undefined
+                    }
                     expanded={opened.has(`call-${index}`)}
                     onExpand={() => {
                       toggle(`call-${index}`);
@@ -441,7 +444,6 @@ function ReplyCard(props: ReplyInspectorProps): ReactNode {
             onToggle={() => {
               toggle('input');
             }}
-            preview={context === null ? undefined : 'Inspect model input'}
           >
             <RequestInputPane
               key={JSON.stringify([props.revision, selection])}

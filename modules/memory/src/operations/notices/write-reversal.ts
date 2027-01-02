@@ -7,6 +7,7 @@ import { writeWithoutPassedEnd } from '../writes/build-change-state.ts';
 import { buildStateOptions } from '../writes/build-state-options.ts';
 import { buildVersionOptions } from '../writes/build-version-options.ts';
 import { pickWriteOutcome } from '../writes/pick-write-outcome.ts';
+import { toNoticeWriter } from '../writes/to-notice-writer.ts';
 import { pickWordsVersion, toWriter } from '../writes/write-next-version.ts';
 import type { VersionOutcome } from '../writes/write-next-version.ts';
 import { readItemChanges } from './read-item-changes.ts';
@@ -50,7 +51,7 @@ export async function writeReversal(
 
   const options = buildStateOptions(writer);
 
-  const result = await parts.items.undo(tx, reversed.changeID, options);
+  const result = await parts.items.undo(toNoticeWriter(tx, writer), reversed.changeID, options);
 
   const undone = toOutcome(parts, found, result, found.facts.words_version);
 
@@ -97,6 +98,8 @@ async function writeEditReversal(
   const body = earlier.item.body;
   const wordsVersion = pickWordsVersion(found, body);
 
+  const maker = await readWriter(tx, parts);
+
   const options = buildVersionOptions({
     body,
     provenance: facts.provenance,
@@ -105,10 +108,10 @@ async function writeEditReversal(
     editedVersion:
       wordsVersion === found.facts.words_version ? found.facts.edited_version : wordsVersion,
     isApproved: facts.is_approved === 1,
-    maker: await readWriter(tx, parts),
+    maker,
   });
 
-  const result = await parts.items.undo(tx, reversed.changeID, options);
+  const result = await parts.items.undo(toNoticeWriter(tx, maker), reversed.changeID, options);
 
   return toOutcome(parts, found, result, wordsVersion);
 }

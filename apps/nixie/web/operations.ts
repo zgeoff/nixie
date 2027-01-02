@@ -5613,6 +5613,7 @@ declare module '@heynixie/contract' {
         readonly notices: readonly (
           | {
               readonly noticeID: string;
+              readonly actionID: string | null;
               readonly seq: number;
 
               // field: time
@@ -5644,6 +5645,7 @@ declare module '@heynixie/contract' {
             }
           | {
               readonly noticeID: string;
+              readonly actionID: string;
               readonly seq: number;
 
               // field: time

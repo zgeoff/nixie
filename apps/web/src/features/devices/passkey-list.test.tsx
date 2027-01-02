@@ -37,13 +37,13 @@ test('it says how each passkey was added and used, and puts a removed one last w
 
   expect(rows).toStrictEqual([
     expect.stringMatching(
-      /^Desk keyOn one device · Added [^·]* with a code from the host · Never usedRemove$/u,
+      /^Desk keyOn one device · Never usedAdded .+ with a code from the hostRemove$/u,
     ),
     expect.stringMatching(
-      /^Passkey with no nameSynced between your devices · Added [^·]* with another passkey · Last used [^·]*Remove$/u,
+      /^Passkey with no nameSynced · Last used .+Added .+ with another passkeyRemove$/u,
     ),
     expect.stringMatching(
-      /^Old phoneOn one device · Added [^·]* with a code from the host · Never usedRemoved [^·]*$/u,
+      /^Old phoneOn one device · Never usedAdded .+ with a code from the hostRemoved .+$/u,
     ),
   ]);
 });
@@ -87,12 +87,12 @@ test('it removes a passkey with a tap, and says that a synced one stays in your 
 
   await user.click(remove);
 
-  const asked = rendered.getByRole('group', { name: 'Remove Phone' }).textContent;
+  const asked = rendered.getByRole('dialog', { name: 'Remove Phone?' }).textContent;
 
   await user.click(rendered.getByRole('button', { name: 'Remove the passkey' }));
   await rendered.findByText('You have no active passkeys.');
 
-  expect(asked).toContain('It stays in your password manager, so delete it there too.');
+  expect(asked).toContain('The passkey stays in your password manager.');
 
   expect(stub.askedTaps).toStrictEqual([
     {
@@ -199,21 +199,34 @@ test('it offers a refused removal again once a later read says nothing needs the
   await expect(rendered.findByRole('button', { name: 'Remove Phone' })).resolves.toBeEnabled();
 });
 
-test('it shows the form that adds a passkey only once the list is there, so its button stays put', async () => {
+test('it waits for the list before offering the add dialog, then restores focus on Escape', async () => {
+  const user = userEvent.setup();
   const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey({ label: 'Phone' })] });
   const gate = stub.hold('devices.list-passkeys');
   const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
 
   await rendered.findByText('Loading the passkeys…');
 
-  const before = rendered.queryByRole('form', { name: 'Add a passkey' });
+  const before = rendered.queryByRole('button', { name: 'Add a passkey' });
 
   gate.resolve();
 
   await rendered.findByRole('listitem', { name: 'Phone' });
 
   expect(before).toBeNull();
+  expect(rendered.queryByRole('form')).toBeNull();
+
+  const add = rendered.getByRole('button', { name: 'Add a passkey' });
+
+  await user.click(add);
+
+  expect(rendered.getByRole('dialog', { name: 'Add a passkey' })).toBeInTheDocument();
   expect(rendered.getByRole('button', { name: 'Add with a passkey' })).toBeEnabled();
+
+  await user.keyboard('{Escape}');
+
+  expect(add).toHaveFocus();
+  expect(rendered.queryByRole('dialog')).toBeNull();
 });
 
 test('it counts no removed passkey as one that can allow another', async () => {
@@ -222,6 +235,11 @@ test('it counts no removed passkey as one that can allow another', async () => {
   });
 
   const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+  const user = userEvent.setup();
+
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
+
+  await user.click(add);
 
   await expect(
     rendered.findByRole('button', { name: 'Add with the code' }),
@@ -259,7 +277,7 @@ test('it warns before removing the last passkey and returns focus on Escape', as
 
   await user.click(trigger);
 
-  const question = rendered.getByRole('group', { name: 'Remove Phone' }).textContent;
+  const question = rendered.getByRole('dialog', { name: 'Remove Phone?' }).textContent;
 
   await user.keyboard('{Escape}');
 
@@ -352,6 +370,10 @@ test('it leaves confirmation closed when a passkey becomes removable again', asy
   globalThis.dispatchEvent(new Event('visibilitychange'));
 
   await rendered.findByText(/Only this passkey opens one note/u);
+
+  expect(rendered.queryByRole('dialog')).toBeNull();
+
+  await user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
 
   const name = rendered.getByLabelText('Name (optional)');
 

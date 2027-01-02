@@ -839,6 +839,43 @@ test('it takes only the selected tile away at once, and reads the list once for 
   });
 });
 
+test('it keeps recent files and the archive link in the window while loading and when empty', async () => {
+  const ctx = setupTest();
+  const waiting = ctx.hold('files.list');
+  const rendered = ctx.renderRecent();
+
+  await rendered.findByRole('heading', { name: 'Recent files' });
+
+  const link = rendered.getByRole('link', { name: 'All files' });
+
+  expect(rendered.getByText('Loading files…')).toBeInTheDocument();
+  expect(link).toHaveAttribute('href', '/files');
+
+  waiting.resolve();
+
+  await rendered.findByText('No files yet.');
+
+  expect(link).toBeInTheDocument();
+});
+
+test('it keeps the recent files header and archive link when the read fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('files.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  const rendered = ctx.renderRecent();
+
+  await rendered.findByText('Couldn’t load recent files.');
+
+  expect(rendered.getByRole('heading', { name: 'Recent files' })).toBeInTheDocument();
+  expect(rendered.getByRole('link', { name: 'All files' })).toHaveAttribute('href', '/files');
+  expect(rendered.queryByText('No files yet.')).toBeNull();
+});
+
 test('it removes a forgotten file from the agent window before the next read returns', async () => {
   const ctx = setupTest();
 

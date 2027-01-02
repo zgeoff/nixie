@@ -188,7 +188,19 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   });
 
   const notes = useThreadNotes(
-    { inboxIDs: historicalInboxes },
+    {
+      inboxIDs: historicalInboxes,
+      sinceMs: placed.messages.reduce<number | null>(
+        (earliest, message) =>
+          earliest === null ? message.atMs : Math.min(earliest, message.atMs),
+        null,
+      ),
+      actionIDs: new Set(
+        turns.turns.flatMap((turn) =>
+          turn.tools.flatMap((tool) => (tool.actionID === null ? [] : [tool.actionID])),
+        ),
+      ),
+    },
     placed.messages.map((message) => toTimelineMessage(message, actors.youID)),
   );
 
@@ -499,6 +511,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     <ThreadRequestInspection
       agentLabel={props.agentLabel}
       actions={turns.actions}
+      changes={notes.actions}
       showsRecords={transcript.isOn}
       inboxes={turns.inboxes}
       labels={labels}

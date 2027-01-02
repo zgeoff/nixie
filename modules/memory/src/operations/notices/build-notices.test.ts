@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
+import invariant from 'tiny-invariant';
 import { readAskedID, readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
 
@@ -32,6 +34,7 @@ test('it gives one notice, with the text and the cited source, for an item the a
     notices: [
       {
         noticeID: expect.any(String),
+        actionID: expect.any(String),
         seq: expect.toBePositive(),
         atMs: 1_000_000,
         actorID: 'assistant',
@@ -79,6 +82,69 @@ test('it gives a notice for each kind of change the assistant makes, newest firs
     'restored',
     'retired',
     'edited',
+  ]);
+});
+
+test('it keeps each action distinct when a fact is retired and restored in the same version', async () => {
+  const ctx = await setupTest();
+
+  const agent = ctx.inThread('orchard');
+
+  const written = await agent.act('memory.remember', {
+    ...ctx.labels,
+    text: 'The north gate is open',
+    subject: 'owner',
+  });
+
+  invariant(written.kind === 'done');
+
+  const item = { itemID: written.value.itemID, version: written.value.version };
+
+  const retired = await agent.act('memory.retire', item);
+  const restored = await agent.act('memory.restore', item);
+
+  invariant(retired.kind === 'done' && restored.kind === 'done');
+
+  const restarted = await ctx.restart();
+
+  const listed = await readDoneValue(
+    restarted.owner.act('memory.notices', { threadID: 'orchard' }),
+  );
+
+  expect(listed.notices.map((notice) => [notice.change, notice.actionID])).toStrictEqual([
+    ['restored', restored.actionID],
+    ['retired', retired.actionID],
+    ['remembered', written.actionID],
+  ]);
+});
+
+test('it leaves an earlier notice unlinked after a rebuild even beside an action on the same item', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'The library closes at six.',
+      subject: 'owner',
+    }),
+  );
+
+  const retired = await ctx.seedUnlinkedRetirement(written.itemID, 'town');
+
+  const restored = await ctx
+    .inThread('town')
+    .act('memory.restore', { itemID: written.itemID, version: 1 });
+
+  invariant(retired.kind === 'applied' && restored.kind === 'done');
+
+  await seedStaleProjections(ctx.store);
+
+  const restarted = await ctx.restart();
+  const listed = await readDoneValue(restarted.owner.act('memory.notices', { threadID: 'town' }));
+
+  expect(listed.notices.map((notice) => [notice.change, notice.actionID])).toStrictEqual([
+    ['restored', restored.actionID],
+    ['retired', null],
   ]);
 });
 

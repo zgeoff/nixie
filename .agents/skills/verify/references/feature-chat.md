@@ -12,7 +12,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   assistant".
 - tool-calls: while the agent works, open the line of tools in the conversation. After a reply,
   press the counts below it and expand the tool count. Open a call to read its input and result.
-  Press "Show all" to expand clipped text. Reload and open the same reply again.
+  Press "Show all" to expand clipped text. Open a search to check which tool the agent looked for.
+  Open a memory, place or skill change to check its details. Reload and open the same reply again.
 - reply details: press "Inspect model input" to read what the model received. Switch between "Show
   raw turn record" and "Show reply details". Use "Earlier" and "Later" to compare replies without
   closing the panel.
@@ -24,13 +25,13 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   stay under a name that ends in "· unfinished", until you reload or leave the page. "This turn was
   interrupted." stands below them, and the next turn answers. While a tool runs, the message waits
   for the tool to finish.
-- interrupt: while a turn runs, the button "Interrupt" stands above "Send". A page that you open
-  partway through the turn shows it too. Press it, and the page shows "This turn was interrupted."
-  below any words of the answer it had shown. Your next message starts a turn. In a thread with
-  several agents, each agent that works has a button of its own, such as "Interrupt Wren".
+- interrupt: while a turn runs, look for "Interrupt" beside "Send". A page that you open partway
+  through the turn shows it too. Press it, and the page shows "This turn was interrupted." below any
+  words of the answer it had shown. Your next message starts a turn. In a thread with several
+  agents, each agent that works has a button of its own, such as "Interrupt Wren".
 - live work: press "Show what nixie is doing" to check work without moving the conversation. Expand
-  a recent file or check the computer when available. Press Escape to close the window. To leave the
-  conversation, open an active thread or follow "See all activity" to Gossip.
+  a recent file or open a schedule. Check the computer with "Watch live". Press Escape to close it.
+  To leave the conversation, open an active thread or follow "See all activity" to Gossip.
 - options: open "Options" to inspect model input, show transcript records, start fresh, pause or
   stop this thread, or cancel outgoing sends and timers. Press "Options" again to close the menu. To
   change a model, open "Participants" and choose a model beside an agent.
@@ -72,7 +73,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   agent that failed has an alert with its name and its own "Retry". A retired agent has neither.
 - forget: open "Message actions" for a message or reply and press "Forget". Read what text stays,
   then choose "Forget for good" or "Keep". A forgotten message stays in the list as "— forgotten".
-  Open a tool to find its own "Forget" button, which erases the action's input and result. Check the
+  Open "Tool actions" on a call and press "Forget" to erase its input and result. Check the
   transcript separately because it can still hold both.
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of

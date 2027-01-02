@@ -27,19 +27,7 @@ export function RecentFiles(): ReactNode {
     getNextPageParam: (page) => page.next,
   });
 
-  const [page] = query.data?.pages ?? [];
-
-  if (query.isError) {
-    return (
-      <Link to="/files" className={pageStyles.sectionLink}>
-        Couldn’t load recent files. Open Files
-      </Link>
-    );
-  }
-
-  if (page === undefined || page.files.length === 0) {
-    return null;
-  }
+  const files = query.isSuccess ? (query.data.pages[0]?.files ?? []) : [];
 
   return (
     <section aria-label="Recent files">
@@ -49,7 +37,12 @@ export function RecentFiles(): ReactNode {
           All files
         </Link>
       </div>
-      {page.files.map((file) => (
+      {query.isPending ? <p className={pageStyles.muted}>Loading files…</p> : null}
+      {query.isError ? <p className={pageStyles.muted}>Couldn’t load recent files.</p> : null}
+      {query.isSuccess && files.length === 0 ? (
+        <p className={pageStyles.muted}>No files yet.</p>
+      ) : null}
+      {files.map((file) => (
         <div key={file.file}>
           <button
             type="button"

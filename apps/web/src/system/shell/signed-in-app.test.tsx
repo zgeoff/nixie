@@ -792,7 +792,7 @@ test('it says how many messages nixie may not have before you sign out, and remo
 
   expect({ text, before, left: Object.keys(globalThis.localStorage) }).toStrictEqual({
     text: expect.stringContaining(
-      'nixie may not have 1 message you wrote. Signing out removes it from this browser.',
+      'One message might not have reached Nixie. Signing out deletes the copy on this device.',
     ),
     before: 0,
     left: ['nixie.unsent.signed-out'],
@@ -884,6 +884,7 @@ test('it takes no more words on the page while a sign-out is under way', async (
   const before = rendered.container.querySelector('[inert]');
 
   await user.click(signOut);
+  await user.click(rendered.getByRole('button', { name: 'Sign out now' }));
 
   const during = rendered.container.querySelector('[inert]');
 
@@ -949,6 +950,7 @@ test.each([
     const button = await rendered.findByRole('button', { name: 'Sign out' });
 
     await user.click(button);
+    await user.click(rendered.getByRole('button', { name: 'Sign out now' }));
 
     expect(signOut).toHaveBeenCalledOnce();
     streams.opened[0]?.fail(new ORPCError('UNAUTHORIZED'));

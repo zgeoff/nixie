@@ -1,6 +1,6 @@
 import { FINISH_PATH } from './constants.ts';
 import { parseSignInReturn } from './parse-sign-in-return.ts';
-import type { SignInReturn } from './types.ts';
+import type { BrowserSignInReturn } from './types.ts';
 
 // The address that the browser shows.
 export interface PageAddress {
@@ -12,14 +12,15 @@ export interface PageAddress {
 }
 
 // Reads the return out of the page's address, and clears it there, so the history keeps no code.
-export function takeSignInReturn(address: PageAddress): SignInReturn | null {
+export function takeSignInReturn(address: PageAddress): BrowserSignInReturn {
   if (address.pathname !== FINISH_PATH) {
     return null;
   }
 
-  const returned = parseSignInReturn(address.hash);
+  const fragment = address.hash;
+  const returned = parseSignInReturn(fragment);
 
   address.replace(FINISH_PATH);
 
-  return returned;
+  return returned === null && fragment !== '' && fragment !== '#' ? 'incomplete' : returned;
 }

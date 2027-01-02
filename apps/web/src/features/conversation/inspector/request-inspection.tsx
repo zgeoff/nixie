@@ -64,10 +64,17 @@ export function RequestInspection(props: RequestInspectionProps): ReactNode {
   const selectedReply = selection?.kind === 'reply' ? replies.get(selection.messageID) : undefined;
 
   const foldedTurns = new Set<string>();
+  const foldedActions = new Set<string>();
 
   if (!isOn && props.showsRecords !== true) {
     for (const reply of replies.values()) {
       foldedTurns.add(reply.turn.turnID);
+
+      for (const tool of reply.tools) {
+        if (tool.change !== undefined) {
+          foldedActions.add(tool.change.actionID);
+        }
+      }
     }
   }
 
@@ -97,6 +104,7 @@ export function RequestInspection(props: RequestInspectionProps): ReactNode {
         isOn,
         replies,
         foldedTurns,
+        foldedActions,
         toggle: (button) => {
           opener.current = button;
 

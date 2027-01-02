@@ -1,6 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { PromptEnd } from '../../system/passkeys/types.ts';
+import { RequestSignOutContext } from '../../system/session/request-sign-out-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { BrowserList } from './browser-list.tsx';
@@ -40,12 +42,42 @@ test('it shows the kind of each browser, and on your own row what ends when you 
 
   expect(rows).toStrictEqual([
     expect.stringMatching(
-      /^LaptopThis browserSigned in .+Open the controls at the top of the page and press Sign out\. This also signs out “Porch tablet”, signed in from it\. It may also sign out “Hall screen”, because the browser that signed it in is gone\.$/u,
+      /^LaptopThis browserSigned in .+This also signs out “Porch tablet”, signed in from it\.It may also sign out “Hall screen”, because the browser that signed it in is gone\.$/u,
     ),
     expect.stringMatching(/^PhoneBrowserSign outLast used .+/u),
     expect.stringMatching(/^Porch tabletBrowserSign outLast used .+/u),
     expect.stringMatching(/^Hall screenScreenSign outLast used .+/u),
   ]);
+});
+
+test('it uses the session’s sign-out dialog for this browser and preserves related device names', async () => {
+  const user = userEvent.setup();
+  const request = mock(() => {});
+
+  const stub = buildStubNixie({
+    'devices.list': [
+      buildMockSession({ sessionID: 'desk', deviceName: 'Workroom', isThisOne: true }),
+      buildMockSession({ sessionID: 'lamp', deviceName: 'Reading lamp', issuedOn: 'desk' }),
+    ],
+  });
+
+  const rendered = render(
+    <RequestSignOutContext value={request}>
+      <BrowserList />
+    </RequestSignOutContext>,
+    { nixie: stub.nixie },
+  );
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out this browser' });
+
+  expect(rendered.getByRole('listitem', { name: 'Workroom' })).toHaveTextContent(
+    'This also signs out “Reading lamp”',
+  );
+
+  await user.click(signOut);
+
+  expect(request).toHaveBeenCalledOnce();
+  expect(stub.calls).toStrictEqual([{ operation: 'devices.list', input: {} }]);
 });
 
 test('it tells two browsers with one name apart in the row and on its buttons', async () => {
@@ -157,7 +189,7 @@ test('it names every browser that ends before you confirm, your own too, and wha
 
   await user.click(signOut);
 
-  const asked = rendered.getByRole('group', { name: 'Sign out Phone' });
+  const asked = rendered.getByRole('dialog', { name: 'Sign out Phone?' });
   const said = [...asked.querySelectorAll('p')].map((line) => line.textContent);
 
   stub.updateValue('devices.list', [
@@ -277,8 +309,48 @@ test('it returns focus to the same sign-out button on Escape', async () => {
   const trigger = await rendered.findByRole('button', { name: 'Sign out Phone' });
 
   await user.click(trigger);
+
+  expect(rendered.getByRole('button', { name: 'Keep it signed in' })).toHaveFocus();
+
   await user.keyboard('{Escape}');
 
   expect(rendered.getByRole('button', { name: 'Sign out Phone' })).toHaveFocus();
   expect(stub.calls).toStrictEqual([{ operation: 'devices.list', input: {} }]);
+});
+
+test('it lets you keep a browser signed in before a second passkey press', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'devices.list': [buildMockSession({ sessionID: 'phone', deviceName: 'Phone' })],
+  });
+
+  stub.updateResult('devices.revoke', {
+    kind: 'needs-tap',
+    level: 'every-time',
+    hasPasskey: true,
+  });
+
+  const tap = mock((): Promise<PromptEnd> => Promise.resolve({ kind: 'needs-press' }));
+
+  const nixie = {
+    ...stub.nixie,
+    passkeys: { ...stub.nixie.passkeys, prompts: { ...stub.nixie.passkeys.prompts, tap } },
+  };
+
+  const rendered = render(<BrowserList />, { nixie });
+
+  const trigger = await rendered.findByRole('button', { name: 'Sign out Phone' });
+
+  await user.click(trigger);
+  await user.click(rendered.getByRole('button', { name: 'Sign it out' }));
+  await rendered.findByRole('button', { name: 'Use your passkey' });
+
+  expect(rendered.getByRole('button', { name: 'Keep it signed in' })).toHaveFocus();
+
+  await user.keyboard('{Escape}');
+
+  expect(trigger).toHaveFocus();
+  expect(rendered.queryByRole('dialog')).toBeNull();
+  expect(tap).toHaveBeenCalledOnce();
 });

@@ -9,6 +9,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -23,9 +24,8 @@ const passkeyRow = css({
   borderColor: 'border.hairline',
   borderBottomWidth: '1px',
   paddingBlock: '4',
-  gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'minmax(0,1fr) auto' },
-  '& > :is(strong,span)': { gridColumn: '1' },
-  '& > [role]': { gridColumn: '1 / -1' },
+  gridTemplateColumns: 'minmax(0,1fr) auto',
+  '& > span': { gridColumn: '1 / -1' },
 });
 
 export interface PasskeyRowProps {
@@ -40,17 +40,21 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
   const neededFor = passkey.neededFor;
 
   const details = (
-    <span className={pageStyles.muted}>
-      {passkey.isSynced ? 'Synced between your devices' : 'On one device'} · Added{' '}
-      <ShownTime atMs={passkey.addedAtMs} />{' '}
-      {passkey.allowedBy === 'host-code' ? 'with a code from the host' : 'with another passkey'} ·{' '}
-      {passkey.lastUsedAtMs === null ? (
-        'Never used'
-      ) : (
-        <>
-          Last used <ShownTime atMs={passkey.lastUsedAtMs} />
-        </>
-      )}
+    <span className={css({ display: 'grid', gap: '1', textStyle: 'note', color: 'text.muted' })}>
+      <span>
+        {passkey.isSynced ? 'Synced' : 'On one device'} ·{' '}
+        {passkey.lastUsedAtMs === null ? (
+          'Never used'
+        ) : (
+          <>
+            Last used <ShownTime atMs={passkey.lastUsedAtMs} />
+          </>
+        )}
+      </span>
+      <span>
+        Added <ShownTime atMs={passkey.addedAtMs} />{' '}
+        {passkey.allowedBy === 'host-code' ? 'with a code from the host' : 'with another passkey'}
+      </span>
     </span>
   );
 
@@ -112,17 +116,13 @@ interface RemovePasskeyProps extends PasskeyRowProps {
 
 function RemovePasskey(props: RemovePasskeyProps): ReactNode {
   const name = props.name;
-  const [confirmation, setConfirmation] = useState<'closed' | 'open' | 'cancelled'>('closed');
-
-  if (confirmation === 'open') {
-    return <RemoveConfirmation {...props} onClose={setConfirmation} />;
-  }
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <div
       className={css({
-        gridColumn: { md: '2' },
-        gridRow: { md: '1 / 3' },
+        gridColumn: '2',
+        gridRow: '1',
         alignSelf: 'center',
       })}
     >
@@ -130,18 +130,26 @@ function RemovePasskey(props: RemovePasskeyProps): ReactNode {
         kind="plain"
         size="small"
         label="Remove"
-        autoFocus={confirmation === 'cancelled'}
+        aria-haspopup="dialog"
         aria-label={`Remove ${name}`}
         onClick={() => {
-          setConfirmation('open');
+          setConfirming(true);
         }}
       />
+      {confirming ? (
+        <RemoveConfirmation
+          {...props}
+          onClose={() => {
+            setConfirming(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
 interface RemoveConfirmationProps extends RemovePasskeyProps {
-  readonly onClose: (state: 'closed' | 'cancelled') => void;
+  readonly onClose: () => void;
 }
 
 function RemoveConfirmation(props: RemoveConfirmationProps): ReactNode {
@@ -154,7 +162,7 @@ function RemoveConfirmation(props: RemoveConfirmationProps): ReactNode {
   const remove = useMutation({
     mutationFn: () => runOperation(press, { passkeyID: passkey.passkeyID }),
     onSuccess: (end) => {
-      props.onClose('closed');
+      props.onClose();
 
       if (end.kind === 'ran') {
         queryClient.setQueryData(
@@ -172,7 +180,7 @@ function RemoveConfirmation(props: RemoveConfirmationProps): ReactNode {
       const needs = pickNeeds(error);
 
       if (needs !== null) {
-        props.onClose('closed');
+        props.onClose();
 
         queryClient.setQueryData(
           buildOperationQuery(nixie, 'devices.list-passkeys', {}).queryKey,
@@ -187,19 +195,23 @@ function RemoveConfirmation(props: RemoveConfirmationProps): ReactNode {
       queryClient.invalidateQueries({ queryKey: buildOperationKey('devices.list-passkeys') }),
   });
 
+  const pending = remove.isPending && press.openSheet === null;
+
   return (
-    <div aria-label={`Remove ${name}`} className={pageStyles.stack} role="group">
-      <span>
-        Remove “{name}”? You won’t be able to use it with nixie again.
-        {props.isLast
-          ? ' This is your last passkey. Add another before you lock a browser, or you’ll need to sign out and enrol it again.'
-          : null}
-        {passkey.isSynced ? ' It stays in your password manager, so delete it there too.' : null}
-      </span>
+    <ConfirmationDialog heading={`Remove ${name}?`} onDismiss={pending ? null : props.onClose}>
+      {props.isLast ? (
+        <p>
+          This is your last passkey. If a browser locks before you add another, you’ll need to sign
+          out and enrol it again.
+        </p>
+      ) : null}
+      {passkey.isSynced ? (
+        <p className={pageStyles.muted}>The passkey stays in your password manager.</p>
+      ) : null}
       <ConfirmButtons
         key={press.openSheet === null ? 'confirm' : 'extra-press'}
-        disabled={remove.isPending && press.openSheet === null}
-        pending={remove.isPending && press.openSheet === null}
+        disabled={pending}
+        pending={pending}
         confirmLabel={press.openSheet === null ? 'Remove the passkey' : 'Use your passkey'}
         cancelLabel="Keep it"
         onConfirm={
@@ -208,15 +220,13 @@ function RemoveConfirmation(props: RemoveConfirmationProps): ReactNode {
             remove.mutate();
           })
         }
-        onCancel={() => {
-          props.onClose('cancelled');
-        }}
+        onCancel={props.onClose}
       />
       {press.openSheet === null ? <PressWait press={press} /> : null}
       {remove.isError ? (
         <p role="alert">{describePressError('The passkey was not removed.', remove.error)}</p>
       ) : null}
-    </div>
+    </ConfirmationDialog>
   );
 }
 

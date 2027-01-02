@@ -8,6 +8,7 @@ import type { PlacedTool } from './types.ts';
 export interface ToolItemProps {
   readonly tool: PlacedTool;
   readonly order?: number;
+  readonly transcript?: ReactNode;
   readonly expanded?: boolean;
   readonly onExpand?: (open: boolean) => void;
 }
@@ -73,13 +74,14 @@ const detail = css({
 });
 
 // One tool of a turn. It opens in place to what it was given and what came back, which loads only
-// then. A tool that began no action has neither.
+// then. The transcript keeps the words of calls such as tool searches that began no action.
 export function ToolItem(props: ToolItemProps): ReactNode {
   const [localOpen, setLocalOpen] = useState(false);
   const isOpen = props.expanded ?? localOpen;
   const setOpen = props.onExpand ?? setLocalOpen;
   const actionID = props.tool.actionID;
   const result = props.tool.record?.result ?? props.tool.outcome;
+  const searched = props.tool.name === 'tool_search' && result === 'done';
 
   const label = (
     <>
@@ -91,11 +93,14 @@ export function ToolItem(props: ToolItemProps): ReactNode {
           data-failed={result === 'failed' || undefined}
         />
       )}
-      <span>{formatToolOutcome(props.tool)}</span>
+      <span>
+        {props.tool.change?.label ??
+          (searched ? 'Searched for a tool' : formatToolOutcome(props.tool))}
+      </span>
     </>
   );
 
-  if (actionID === null) {
+  if (actionID === null && props.transcript === undefined) {
     return (
       <li>
         <div className={row}>{label}</div>
@@ -117,15 +122,18 @@ export function ToolItem(props: ToolItemProps): ReactNode {
       </button>
       {isOpen ? (
         <div className={detail}>
-          <code className={css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' })}>
-            {props.tool.name}
-          </code>
-          <ActionContents
-            actionID={actionID}
-            operation={props.tool.record?.operation}
-            offersForget
-            shows="input-and-result"
-          />
+          {props.tool.change?.details}
+          {actionID === null ? (
+            props.transcript
+          ) : (
+            <ActionContents
+              actionID={actionID}
+              toolName={props.tool.name}
+              operation={props.tool.record?.operation}
+              offersForget
+              shows="input-and-result"
+            />
+          )}
         </div>
       ) : null}
     </li>

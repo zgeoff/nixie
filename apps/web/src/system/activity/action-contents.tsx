@@ -16,7 +16,7 @@ import { ActionForgetControl } from './action-forget-control.tsx';
 import { collectUnshownFields } from './collect-unshown-fields.ts';
 import type { SummaryField } from './collect-unshown-fields.ts';
 import type { Contents, ReadAction } from './format-action-contents.ts';
-import { formatActionContents } from './format-action-contents.ts';
+import { formatActionContents, formatToolInput, formatValue } from './format-action-contents.ts';
 
 interface ActionSummary {
   readonly sentence: string;
@@ -26,6 +26,7 @@ interface ActionSummary {
 export interface ActionContentsProps {
   readonly actionID: string;
   readonly operation?: string | undefined;
+  readonly toolName?: string;
 
   // An approval card shows the input alone, since the card says how the action ended.
   readonly shows: 'input' | 'input-and-result';
@@ -40,6 +41,22 @@ export interface ActionContentsProps {
 
 const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
 const muted = css({ color: 'textMuted' });
+
+const tool = css({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '2',
+  textStyle: 'noteStrong',
+  minWidth: '0',
+});
+
+const code = css({
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  overflowWrap: 'anywhere',
+  minWidth: '0',
+  marginInlineEnd: 'auto',
+});
 
 // What one action was given and what came back. It reads as it mounts and keeps nothing once it goes.
 // A failed read hides what came before it, since a forget may have been what set it off.
@@ -102,7 +119,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   }
 
   const standing = isAsked && !isWaiting ? { ...read.data, result: null } : read.data;
-  const shown = formatActionContents(standing);
+  const shown = formatActionContents(standing, props.offersForget);
 
   const scriptField = modules.find(
     (module) => module.javascriptInput?.operation === props.operation,
@@ -123,6 +140,20 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
 
   return (
     <div className={contents}>
+      {props.offersForget === true ? (
+        <div className={tool}>
+          <span>Tool</span>
+          <code className={code}>{props.toolName ?? props.operation}</code>
+          {read.data.input.kind === 'forgotten' ? null : (
+            <ActionForgetControl
+              actionID={props.actionID}
+              onForgotten={() => {
+                setForgotten(true);
+              }}
+            />
+          )}
+        </div>
+      ) : null}
       <CardFieldList fields={fields} renderField={(field) => field.value} />
       <ContentsSection contents={shown.input} title="Input" scriptField={scriptField} />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
@@ -141,15 +172,6 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
             />
           );
         })}
-      {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
-        <ActionForgetControl
-          actionID={props.actionID}
-          onForgotten={() => {
-            setForgotten(true);
-          }}
-        />
-      ) : null}
-
       {forgotten === null ? null : <AfterForgetLines />}
     </div>
   );
@@ -167,6 +189,26 @@ function collectReadValues(read: ReadAction): readonly unknown[] {
   return [...given, ...returned];
 }
 
+interface RecordedToolProps {
+  readonly name: string;
+  readonly input: unknown;
+  readonly result: string;
+}
+
+// Calls without actions have no kernel.result or independent Forget operation.
+export function RecordedTool(props: RecordedToolProps): ReactNode {
+  return (
+    <div className={contents}>
+      <div className={tool}>
+        <span>Tool</span>
+        <code className={code}>{props.name}</code>
+      </div>
+      <ContentsSection contents={formatToolInput(props.input)} title="Input" />
+      <ContentsSection contents={formatValue(props.result)} title="Result" />
+    </div>
+  );
+}
+
 interface ContentsSectionProps {
   readonly title: string;
   readonly contents: Contents;
@@ -175,9 +217,40 @@ interface ContentsSectionProps {
 
 const section = css({ display: 'flex', flexDirection: 'column', gap: '2', minWidth: '0' });
 const title = css({ fontWeight: 'semibold' });
-const fieldLabel = css({ color: 'textMuted', marginBottom: '1.5' });
+
+const field = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  gap: '1.5',
+  minWidth: '0',
+  '& > pre': {
+    flex: '1 1 8rem',
+    minWidth: '0',
+    maxWidth: 'full',
+    paddingBlock: '1',
+    paddingInline: '2',
+  },
+  '& > button': { flexBasis: 'full', textAlign: 'start' },
+});
+
+const fieldLabel = css({
+  color: 'textMuted',
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  overflowWrap: 'anywhere',
+});
 
 function ContentsSection(props: ContentsSectionProps): ReactNode {
+  if (props.contents.kind === 'json') {
+    return (
+      <section aria-label={props.title} className={section}>
+        <p className={title}>{props.title}</p>
+        <ClippedText language="json" text={props.contents.text} />
+      </section>
+    );
+  }
+
   return (
     <section aria-label={props.title} className={section}>
       <p className={title}>{props.title}</p>
@@ -188,8 +261,8 @@ function ContentsSection(props: ContentsSectionProps): ReactNode {
           part.label === props.scriptField ? (
             <ScriptText key={part.label} text={part.text} />
           ) : (
-            <div key={part.label ?? ''}>
-              {part.label === null ? null : <p className={fieldLabel}>{part.label}</p>}
+            <div key={part.label ?? ''} className={field}>
+              {part.label === null ? null : <code className={fieldLabel}>{part.label}</code>}
               {part.text === '' ? <p className={muted}>empty</p> : <ClippedText text={part.text} />}
             </div>
           ),

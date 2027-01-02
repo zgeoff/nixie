@@ -2,7 +2,8 @@ import { useQueries } from '@tanstack/react-query';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { ShownThread, TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { MemoryNotice } from './memory-notice.tsx';
+import { formatNoticeSummary } from './format-notice-summary.ts';
+import { MemoryEntries, MemoryNotice } from './memory-notice.tsx';
 
 const NOTICE_LIMIT = 100;
 
@@ -22,7 +23,22 @@ export function useMemoryNotes(thread: ShownThread): TimelineNotes {
     .toSorted((first, second) => second.seq - first.seq);
 
   return {
-    notes: listed.map((notice) => ({ key: notice.noticeID, atMs: notice.atMs })),
+    notes: listed.map((notice) => {
+      const note = { key: notice.noticeID, atMs: notice.atMs };
+
+      if (notice.actionID === null) {
+        return note;
+      }
+
+      return {
+        ...note,
+        action: {
+          actionID: notice.actionID,
+          label: formatNoticeSummary([notice]),
+          details: notice.change === 'moved' ? null : <MemoryEntries notices={[notice]} />,
+        },
+      };
+    }),
     isFailed: reads.some((read) => read.isError),
     retry: () => {
       for (const read of reads) {

@@ -19,6 +19,7 @@ export interface ConfirmButtonsProps extends Omit<
   readonly pending: boolean;
   readonly cancelLabel: string;
   readonly confirmLabel: string;
+  readonly confirmDescriptionID?: string;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }
@@ -31,6 +32,7 @@ export function ConfirmButtons(props: ConfirmButtonsProps) {
     pending,
     cancelLabel,
     confirmLabel,
+    confirmDescriptionID,
     onCancel,
     onConfirm,
     onKeyDown,
@@ -53,6 +55,7 @@ export function ConfirmButtons(props: ConfirmButtonsProps) {
         disabled={disabled}
         kind="pink"
         label={confirmLabel}
+        aria-describedby={confirmDescriptionID}
         onClick={onConfirm}
         size="medium"
       />
@@ -70,8 +73,8 @@ export function ConfirmButtons(props: ConfirmButtonsProps) {
 }
 
 function focusCancel(button: HTMLButtonElement | null) {
-  // The dialog records the previous focus before it opens and focuses the safe choice itself.
-  if (button?.closest('dialog') === null) {
+  // A dialog takes focus on opening. A new choice inside an already open dialog takes its own.
+  if (button?.closest('dialog:not([open])') === null) {
     button.focus();
   }
 }

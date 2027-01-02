@@ -22,8 +22,8 @@ export function RoutineGroups(props: RoutineGroupsProps): ReactNode {
   const groups = Map.groupBy(props.cards, (card) => pickQuestionGroup(modules, card.question));
 
   return props.cards.length === 0 ? null : (
-    <div aria-label="Routine" className={column} role="group">
-      <h2 className={pageStyles.subheading}>Routine</h2>
+    <div aria-label="No passkey needed" className={column} role="group">
+      <h2 className={pageStyles.subheading}>No passkey needed</h2>
       {props.children}
       {[...groups].map(([group, cards]) => {
         const source =

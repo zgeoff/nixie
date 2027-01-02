@@ -1,15 +1,13 @@
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { P, match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { focusRingStyles } from '../../system/design/focus-ring/focus-ring-styles.ts';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { CallControls } from './call-controls.tsx';
 import { CallDiagnostics } from './call-diagnostics.tsx';
 import { CallStatus } from './call-status.tsx';
-import { CallWords } from './call-words.tsx';
 import { formatCallEnd } from './format-call-end.ts';
-import { isCallShown } from './is-call-shown.ts';
 import type { CallSession } from './session/create-call-session.ts';
 import { useCallSnapshot } from './session/use-call-snapshot.ts';
 
@@ -31,14 +29,12 @@ const controls = css({
   paddingBlock: '1',
 });
 
-// The call of this tab: what it does, the way out of it, and its words once you ask for them.
 export function CurrentCall(props: CurrentCallProps): ReactNode {
   const session = props.session;
   const snapshot = useCallSnapshot(session);
   const phase = snapshot.phase;
   const log = snapshot.log;
-  const [showWords, setShowWords] = useState(false);
-  const isOngoing = isCallShown(phase);
+  const callID = snapshot.callID;
 
   return (
     <section
@@ -76,43 +72,40 @@ export function CurrentCall(props: CurrentCallProps): ReactNode {
           ))
           .exhaustive()}
       </div>
-      <div className={pageStyles.actions}>
-        {snapshot.threadID === null ? null : (
-          <Pressable
-            kind={showWords ? 'sky' : 'plain'}
-            size="small"
-            label={showWords ? 'Hide the words' : 'Show the words'}
-            aria-expanded={showWords}
-            onClick={() => {
-              setShowWords(!showWords);
-            }}
-          />
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          columnGap: '3',
+          '& > a': {
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '2',
+            minHeight: '44px',
+            textStyle: 'noteStrong',
+            borderRadius: 'panelField',
+            _hover: { textDecoration: 'underline' },
+            _after: {
+              content: '""',
+              width: '7px',
+              height: '7px',
+              borderInlineEndWidth: '2px',
+              borderBlockStartWidth: '2px',
+              transform: 'rotate(45deg)',
+            },
+          },
+        })}
+      >
+        {callID === null || snapshot.threadID === null ? null : (
+          <Link className={focusRingStyles} to="/call-transcript/$callID" params={{ callID }}>
+            Transcript
+          </Link>
         )}
         {log === null || phase === 'refused' ? null : (
           <CallDiagnostics isLive={phase === 'live'} log={log} />
         )}
       </div>
-      {showWords && snapshot.threadID !== null ? (
-        <div
-          className={css({
-            display: 'flex',
-            maxHeight: '25dvh',
-            overflowY: 'auto',
-            scrollbarWidth: 'thin',
-            paddingInline: '1',
-            '&[data-live]': { flexDirection: 'column-reverse' },
-            '& > section': { flexShrink: '0', width: 'full' },
-          })}
-          data-live={isOngoing || undefined}
-        >
-          <CallWords
-            hasEnded={phase === 'ended' || phase === 'refused'}
-            agentName={props.agentName}
-            isNewestFirst={isOngoing}
-            threadID={snapshot.threadID}
-          />
-        </div>
-      ) : null}
     </section>
   );
 }

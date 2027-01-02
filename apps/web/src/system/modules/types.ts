@@ -5,6 +5,7 @@ import type { TapOpener } from '../passkeys/types.ts';
 import type { LaterSettings } from '../questions/build-later-times.ts';
 import type { SchemaDraft } from '../questions/collect-edits.ts';
 import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
+import type { QuestionField } from '../questions/types.ts';
 import type { InspectionSelection, ReadInspectedInput } from '../timeline/inspection/types.ts';
 import type { InboxID, NixieClient, WireEvent } from '../types.ts';
 import type { MessageSend } from '../unsent/build-message-send.ts';
@@ -54,12 +55,24 @@ export type NavArea = 'Yap' | 'Gossip' | 'Brain' | 'Stuff' | 'Friends' | 'Tinker
 export interface TimelineNote {
   readonly key: string;
   readonly atMs: number;
+  readonly action?: TimelineAction;
+}
+
+// A feature can put the effect and its controls inside the call that caused it.
+export interface TimelineAction {
+  readonly actionID: string;
+  readonly label: string;
+  readonly details?: ReactNode;
 }
 
 export interface ShownThread {
   // The inbox of each agent that takes part or left. What an agent did names its inbox, never the
   // thread.
   readonly inboxIDs: readonly InboxID[];
+  readonly actionIDs?: ReadonlySet<string>;
+
+  // Earliest visible message time, inclusive. Null when the page has no messages yet.
+  readonly sinceMs?: number | null;
 }
 
 // One module's notes, which it shows itself as one group at the end of each turn.
@@ -232,6 +245,12 @@ export interface RuleCardParts<Feature extends string> {
   readonly RuleAdded: ComponentType<RuleAddedProps>;
 }
 
+export interface ApprovalFieldProps {
+  readonly field: string;
+  readonly actorID: string;
+  readonly actionID: string;
+}
+
 interface FollowedLine<Feature extends string> {
   // the operation whose card has the line
   readonly operation: OperationOf<Feature>;
@@ -366,6 +385,15 @@ export interface WebModule<Feature extends string> {
 
   // The line of a card that says what the words of its action do, which the user can change there.
   readonly followedLine?: FollowedLine<Feature>;
+
+  // Give a held action a recognisable title and a name for one read-only field.
+  // The full recorded value stays available on the card.
+  readonly approval?: {
+    readonly operation: OperationOf<Feature>;
+    readonly label: string;
+    readonly preview: (fields: readonly QuestionField[]) => string | null;
+    readonly Field: ComponentType<ApprovalFieldProps>;
+  };
 
   // How an offer of this module's operation on a card stands now. The card reads it again when the
   // module's watch fires.

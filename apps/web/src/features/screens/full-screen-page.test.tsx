@@ -140,6 +140,11 @@ test('it says that the screen is still signed in when the sign-out failed', asyn
 
   await ctx.user.click(shown.rendered.getByRole('button', { name: 'Sign out' }));
 
+  expect(ctx.left.signOuts).toBe(0);
+  expect(shown.rendered.getByRole('button', { name: 'Stay signed in' })).toHaveFocus();
+
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Sign out now' }));
+
   await waitFor(() => {
     expect(shown.rendered.getByRole('alert').textContent).toStartWith(
       'This screen is still signed in.',

@@ -8,10 +8,10 @@ import { describeRequestError } from '../errors/describe-request-error.ts';
 import type { WebModule } from '../modules/types.ts';
 import { AccessPanel } from '../session/access-panel.tsx';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
+import { SignOutDialog } from '../session/sign-out-dialog.tsx';
 import { pageStyles } from '../shell/page-styles.ts';
 import type { NixieClient } from '../types.ts';
 import { MESSAGE_PREFIX } from '../unsent/constants.ts';
-import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 import { removeUnsentMessages } from '../unsent/remove-unsent-messages.ts';
 import { NixieClientContext } from '../utils/nixie-client-context.ts';
 import { runUnlock } from './run-unlock.ts';
@@ -214,41 +214,37 @@ function CoverActions(props: CoverActionsProps): ReactNode {
             }}
           />
         ) : null}
-        {isAsking ? (
-          <p
-            id="lock-sign-out-warning"
-            role="status"
-            className={css({
-              textStyle: 'noteStrong',
-              padding: '3',
-              backgroundColor: 'bg.needsYou',
-              borderRadius: 'panelField',
-            })}
-          >
-            {describeLostMessages(lost)}
-          </p>
-        ) : null}
         <button
           aria-busy={isSigningOut}
-          aria-describedby={isAsking ? 'lock-sign-out-warning' : undefined}
           className={pageStyles.button}
           disabled={isSigningOut}
           onClick={() => {
-            if (lost > 0 && !isAsking) {
-              setAsking(true);
-            } else {
-              void signOut();
-            }
+            setMessage(null);
+            setAsking(true);
           }}
           type="button"
         >
-          {isAsking ? `Sign out and remove ${lost === 1 ? 'it' : 'them'}` : 'Sign out'}
+          Sign out
         </button>
+        {isAsking ? (
+          <SignOutDialog
+            lost={lost}
+            pending={isSigningOut}
+            onCancel={() => {
+              setAsking(false);
+            }}
+            onConfirm={() => {
+              void signOut();
+            }}
+          >
+            {message === null ? null : <p role="alert">{message}</p>}
+          </SignOutDialog>
+        ) : null}
       </div>
       <p className={pageStyles.muted}>
         Lost your passkey? Sign out and enrol this browser again with a new code.
       </p>
-      {message === null ? null : <p role="alert">{message}</p>}
+      {message === null || isAsking ? null : <p role="alert">{message}</p>}
     </>
   );
 }

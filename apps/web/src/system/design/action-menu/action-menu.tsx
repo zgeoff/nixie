@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { css, cx } from '../../../styled-system/css';
+import { css } from '../../../styled-system/css';
 import { subscribeToDismissal } from '../../shell/subscribe-to-dismissal.ts';
-import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
+import { MoreButton } from '../more-button/more-button.tsx';
 
 interface MenuAction {
   readonly label: string;
@@ -14,19 +14,6 @@ interface ActionMenuProps {
   readonly label: string;
   readonly items: readonly MenuAction[];
 }
-
-const dots = css({
-  display: 'inline-grid',
-  placeItems: 'center',
-  flexShrink: 0,
-  width: { base: '9', _touch: '11' },
-  height: { base: '8', _touch: '11' },
-  borderRadius: 'round',
-  color: 'text.muted',
-  cursor: 'pointer',
-  _expanded: { backgroundColor: 'bg.slip', color: 'text' },
-  _hoverable: { _hover: { backgroundColor: 'bg.slip', color: 'text' } },
-});
 
 const panel = css({
   position: 'fixed',
@@ -142,10 +129,8 @@ export function ActionMenu(props: ActionMenuProps): ReactNode {
 
   return (
     <>
-      <button
-        type="button"
+      <MoreButton
         ref={trigger}
-        className={cx(dots, focusRingStyles)}
         aria-label={props.label}
         title={props.label}
         aria-expanded={start !== null}
@@ -165,13 +150,7 @@ export function ActionMenu(props: ActionMenuProps): ReactNode {
             setStart(next);
           }
         }}
-      >
-        <svg aria-hidden="true" width="20" height="6" viewBox="0 0 20 6" fill="currentColor">
-          <circle cx="3" cy="3" r="2" />
-          <circle cx="10" cy="3" r="2" />
-          <circle cx="17" cy="3" r="2" />
-        </svg>
-      </button>
+      />
       {start === null ? null : (
         <div
           id={id}

@@ -33,7 +33,7 @@ export function CardFieldList<Field extends Pick<QuestionField, 'label'>>(
   props: CardFieldListProps<Field>,
 ): ReactNode {
   return props.fields.length === 0 ? null : (
-    <dl className={fieldList}>
+    <dl aria-label="Request fields" className={fieldList}>
       {props.fields.map((field, index) =>
         props.isHidden?.(field) === true ? null : (
           <div key={index}>

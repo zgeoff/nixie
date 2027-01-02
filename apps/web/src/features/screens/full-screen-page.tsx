@@ -4,8 +4,11 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { SignOutDialog } from '../../system/session/sign-out-dialog.tsx';
 import { useSignOut } from '../../system/session/use-sign-out.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { MESSAGE_PREFIX } from '../../system/unsent/constants.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { DrawnScreen } from './drawn-screen.tsx';
 import { FullscreenButton } from './fullscreen-button.tsx';
 import { ScreenConnection } from './screen-connection.tsx';
@@ -46,6 +49,8 @@ export function FullScreenPage(props: FullScreenPageProps): ReactNode {
   const connection = held.state.connection;
   const scene = held.state.scene;
   const leave = useSignOut();
+  const nixie = useNixieClient();
+  const [isAsking, setAsking] = useState(false);
   const signOut = useMutation({ mutationFn: leave });
   const [hasSwitchFailed, setSwitchFailed] = useState(false);
   const [hasFocus, setFocus] = useState(false);
@@ -54,15 +59,38 @@ export function FullScreenPage(props: FullScreenPageProps): ReactNode {
   useWakeLock(connection === 'open' && scene?.isOn === true);
 
   const signOutButton = (
-    <Pressable
-      kind="plain"
-      size="medium"
-      label="Sign out"
-      disabled={signOut.isPending}
-      onClick={() => {
-        signOut.mutate();
-      }}
-    />
+    <>
+      <Pressable
+        kind="plain"
+        size="medium"
+        label="Sign out"
+        onClick={() => {
+          signOut.reset();
+
+          setAsking(true);
+        }}
+      />
+      {isAsking ? (
+        <SignOutDialog
+          lost={nixie.storage.listKeys(MESSAGE_PREFIX).length}
+          pending={signOut.isPending}
+          onCancel={() => {
+            signOut.reset();
+
+            setAsking(false);
+          }}
+          onConfirm={() => {
+            signOut.mutate();
+          }}
+        >
+          {signOut.isError ? (
+            <p role="alert">
+              This screen is still signed in. {describeRequestError(signOut.error)}
+            </p>
+          ) : null}
+        </SignOutDialog>
+      ) : null}
+    </>
   );
 
   const closeButton =
@@ -102,14 +130,11 @@ export function FullScreenPage(props: FullScreenPageProps): ReactNode {
           {closeButton}
           {signOutButton}
         </div>
-        {signOut.isError ? (
-          <p role="alert">This screen is still signed in. {describeRequestError(signOut.error)}</p>
-        ) : null}
       </main>
     );
   }
 
-  const isShown = touch.isRevealed || hasFocus || signOut.isError || hasSwitchFailed;
+  const isShown = touch.isRevealed || hasFocus || isAsking || hasSwitchFailed;
 
   return (
     <>
@@ -127,9 +152,6 @@ export function FullScreenPage(props: FullScreenPageProps): ReactNode {
           setFocus(false);
         }}
       >
-        {signOut.isError ? (
-          <p role="alert">This screen is still signed in. {describeRequestError(signOut.error)}</p>
-        ) : null}
         {closeButton}
         <FullscreenButton />
         <ScreenSwitch isOn onFailedChange={setSwitchFailed} />

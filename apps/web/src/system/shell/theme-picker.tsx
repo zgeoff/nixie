@@ -9,6 +9,7 @@ const picker = css({
   justifyContent: 'space-between',
   gap: '3',
   fontWeight: 'medium',
+  minWidth: '0',
 });
 
 const select = css({
@@ -16,6 +17,10 @@ const select = css({
   borderColor: 'borderStrong',
   borderRadius: 'xl',
   minHeight: '44px',
+  flex: '1',
+  minWidth: '0',
+  fontWeight: 'normal',
+  fontFamily: 'words',
   borderWidth: '1px',
   color: 'text',
 });

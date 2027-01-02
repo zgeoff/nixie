@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  Outlet,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -15,7 +16,9 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { CallBar } from './call-bar.tsx';
 import { CallBrowserContext } from './call-browser-context.ts';
+import { callsModule } from './calls-module.tsx';
 import { buildMockCallsRead } from './test-utils/build-mock-calls-read.ts';
 import { buildStubCallBrowser } from './test-utils/build-stub-call-browser.ts';
 import { ThreadCalls } from './thread-calls.tsx';
@@ -57,11 +60,19 @@ function setupTest() {
       path: string,
       agents: ThreadPanelProps['agents'] = [{ agentID: 'agent-fern', name: 'Fern' }],
     ) => {
-      const root = createRootRoute();
+      const root = createRootRoute({
+        component: () => (
+          <>
+            <CallBar />
+            <Outlet />
+          </>
+        ),
+      });
 
       const router = createRouter({
         history: createMemoryHistory({ initialEntries: [path] }),
         routeTree: root.addChildren([
+          ...(callsModule.routes?.(root) ?? []),
           createRoute({
             getParentRoute: () => root,
             path: '$',
@@ -78,7 +89,17 @@ function setupTest() {
         </MicrophoneContext>,
         {
           nixie,
-          modules: [{ name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` }],
+          modules: [
+            { name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` },
+            {
+              name: 'agents',
+              useThreadAgents: () => ({
+                agents: agents.map((agent) => ({ ...agent, state: 'active', isOriginal: false })),
+                isError: false,
+                refetch: () => {},
+              }),
+            },
+          ],
         },
       );
 
@@ -117,10 +138,9 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
   await rendered.findByText('Connected');
 
   const time = rendered.getByRole('timer').textContent;
+  const save = rendered.getByRole('button', { name: 'Save call log' });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Call diagnostics' }));
-
-  const saves = rendered.queryAllByRole('button', { name: 'Save call log' }).length;
+  expect(save).toHaveAccessibleDescription('Download timing and volume levels as JSON.');
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
 
@@ -128,7 +148,7 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
 
   expect({
     time,
-    saves,
+    saves: rendered.queryAllByRole('button', { name: 'Save call log' }).length,
     ended: ended.textContent,
     again: rendered.queryAllByRole('button', { name: 'Close' }).length,
     hangUps: ctx.readInputs('calls.hang-up'),
@@ -141,7 +161,7 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
   });
 });
 
-test('it keeps the words of a call closed until you ask for them, and lists what was said, oldest first', async () => {
+test('it opens the live call thread from Transcript and keeps call controls beside it', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('threads.read', {
@@ -166,12 +186,42 @@ test('it keeps the words of a call closed until you ask for them, and lists what
 
   await ctx.user.click(start);
 
-  const show = await rendered.findByRole('button', { name: 'Show the words' });
+  const show = await rendered.findByRole('link', { name: 'Transcript' });
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      asked: {
+        state: 'live',
+        endedBy: null,
+        isHere: true,
+        wasLive: true,
+        threadID: 'calls/call-1',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+      },
+    }),
+  );
 
   const readsBefore = ctx.readInputs('threads.read');
 
   await ctx.user.click(show);
   await rendered.findByText('Friday at nine.');
+
+  expect(rendered.router.state.location.pathname).toBe('/call-transcript/call-1');
+  expect(rendered.queryByRole('region', { name: 'Call' })).toBeNull();
+
+  expect(rendered.getByRole('link', { name: 'Back to the call' })).toHaveAttribute(
+    'href',
+    '/threads/garden',
+  );
+
+  expect(rendered.queryByRole('link', { name: 'Back to the thread' })).toBeNull();
+  expect(rendered.getByRole('button', { name: 'Hang up' })).toBeEnabled();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Mute' }));
+
+  expect(rendered.getByRole('button', { name: 'Unmute' })).toBeEnabled();
 
   const words = rendered.getByRole('region', { name: 'Words of the call' });
 
@@ -208,11 +258,30 @@ test('it keeps a forgotten line of a call gone when nixie cannot be read again',
 
   await ctx.user.click(start);
 
-  const show = await rendered.findByRole('button', { name: 'Show the words' });
+  const show = await rendered.findByRole('link', { name: 'Transcript' });
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      asked: {
+        state: 'live',
+        endedBy: null,
+        isHere: true,
+        wasLive: true,
+        threadID: 'calls/call-1',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+      },
+    }),
+  );
 
   await ctx.user.click(show);
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const actions = await rendered.findByRole('button', { name: 'Line actions' });
+
+  await ctx.user.click(actions);
+
+  const forget = rendered.getByRole('menuitem', { name: 'Forget' });
 
   ctx.stub.updateResult('threads.read', {
     kind: 'failed',
@@ -223,8 +292,11 @@ test('it keeps a forgotten line of a call gone when nixie cannot be read again',
   await ctx.user.click(forget);
   await ctx.user.click(rendered.getByRole('button', { name: 'Forget for good' }));
   await rendered.findByText('— forgotten');
-  await ctx.user.click(rendered.getByRole('button', { name: 'Hide the words' }));
-  await ctx.user.click(rendered.getByRole('button', { name: 'Show the words' }));
+  await ctx.user.click(rendered.getByRole('link', { name: 'Back to the call' }));
+
+  const reopen = await rendered.findByRole('link', { name: 'Transcript' });
+
+  await ctx.user.click(reopen);
 
   const words = await rendered.findByRole('region', { name: 'Words of the call' });
 
@@ -902,7 +974,7 @@ test('it names the caller and shows how long you have to answer in a shared thre
   expect(within(incoming).getByRole('timer', { name: 'Time to answer' })).toHaveTextContent('0:43');
 });
 
-test('it confirms a marked interruption in the diagnostics of a live call', async () => {
+test('it keeps a log marker on the call without leaving a diagnostics panel open', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderThread('/threads/garden');
 
@@ -919,16 +991,13 @@ test('it confirms a marked interruption in the diagnostics of a live call', asyn
     ctx.sockets.opened[0]?.push('ready');
   });
 
-  const diagnostics = rendered.getByRole('button', { name: 'Call diagnostics' });
+  const diagnostics = rendered.getByRole('button', { name: 'Call log actions' });
 
   await ctx.user.click(diagnostics);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Mark interruption' }));
-  await ctx.user.click(diagnostics);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Mark interruption' }));
 
   expect(diagnostics).toHaveAttribute('aria-expanded', 'false');
-  expect(rendered.queryByText('1 interruption marked')).toBeNull();
-
-  await ctx.user.click(diagnostics);
-
+  expect(diagnostics).toHaveFocus();
   expect(rendered.getByText('1 interruption marked')).toBeInTheDocument();
+  expect(rendered.getByRole('button', { name: 'Save call log' })).toBeEnabled();
 });

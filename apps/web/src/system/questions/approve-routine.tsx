@@ -9,7 +9,6 @@ import { usePress } from '../act/use-press.ts';
 import { Pressable } from '../design/pressable/pressable.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { formatAnswer } from './format-answer.ts';
 import { isDoneOutcome } from './is-done-outcome.ts';
@@ -31,7 +30,8 @@ export interface ApproveRoutineProps {
 
   // Keep the toolbar in place when you start editing or answering one of the waiting cards.
   readonly waitingCount: number;
-  readonly selectedIDs: ReadonlySet<string>;
+  readonly selected: readonly Question[];
+  readonly onSelectAll: (questions: readonly Question[]) => void;
   readonly isDisabled: boolean;
 
   // told which questions the press answers as it starts, and none once it ends
@@ -48,7 +48,8 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
   const press = usePress('kernel.answer', null);
   const queryClient = useQueryClient();
   const modules = useWebModules();
-  const selected = props.questions.filter((question) => props.selectedIDs.has(question.id));
+  const selected = props.selected;
+  const allSelected = selected.length > 0 && selected.length === props.questions.length;
 
   const markIdle = (question: Question, reason: string): void => {
     props.onIdle({ questionID: question.id, text: `${readSentence(question)}: ${reason}` });
@@ -93,44 +94,40 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
   return (
     <>
       {props.waitingCount > 1 || selected.length > 0 || approve.isPending ? (
-        <div className={css({ display: 'grid', minWidth: '0', gap: '2' })}>
-          <p className={pageStyles.muted} aria-live="polite">
-            {selected.length} selected
-          </p>
-          <div
-            className={css({
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 12rem), 1fr))',
-              maxWidth: '27rem',
-              minWidth: '0',
-              gap: '2',
-            })}
-          >
-            <Pressable
-              kind="sky"
-              size="small"
-              label="Approve selected"
-              disabled={props.isDisabled || approve.isPending || selected.length === 0}
-              onClick={() => {
-                approve.mutate(selected);
-              }}
-            />
-            {props.waitingCount > 1 || approve.isPending ? (
-              <Pressable
-                kind="plain"
-                size="small"
-                label={
-                  props.questions.length > 1
-                    ? `Approve all ${String(props.questions.length)} routine`
-                    : 'Approve all routine'
-                }
-                disabled={props.isDisabled || approve.isPending || props.questions.length < 2}
-                onClick={() => {
-                  approve.mutate(props.questions);
-                }}
-              />
-            ) : null}
-          </div>
+        <div
+          className={css({
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '2',
+            paddingBlock: '1',
+            '& > button': { minWidth: 'max-content' },
+          })}
+        >
+          <Pressable
+            kind="plain"
+            size="small"
+            label={allSelected ? 'Clear selection' : `Select all ${props.questions.length}`}
+            disabled={
+              props.isDisabled || approve.isPending || (!allSelected && props.questions.length < 2)
+            }
+            onClick={() => {
+              const next = allSelected ? [] : props.questions;
+
+              props.onSelectAll(next);
+            }}
+          />
+          <Pressable
+            kind="sky"
+            size="small"
+            label={
+              selected.length === 0 ? 'Approve selected' : `Approve selected (${selected.length})`
+            }
+            disabled={props.isDisabled || approve.isPending || selected.length === 0}
+            onClick={() => {
+              approve.mutate(selected);
+            }}
+          />
         </div>
       ) : null}
       <PressWait press={press} />

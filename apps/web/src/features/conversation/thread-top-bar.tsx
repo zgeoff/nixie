@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { use, useEffect, useId, useRef, useState } from 'react';
 import { css, cx } from '../../styled-system/css';
 import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
+import { PageToolsContext } from '../../system/shell/page-tools-context.ts';
 import { subscribeToDismissal } from '../../system/shell/subscribe-to-dismissal.ts';
 import { ThreadTitle } from './threads/thread-title.tsx';
 import { ThreadsLink } from './threads/threads-link.tsx';
@@ -86,6 +87,7 @@ export interface ThreadTopBarProps {
 }
 
 export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
+  const tools = use(PageToolsContext);
   const title = useRef<HTMLHeadingElement>(null);
   const [isTruncated, setTruncated] = useState(false);
   const options = useRef<HTMLDetailsElement>(null);
@@ -208,6 +210,9 @@ export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
         )}
       </div>
       {props.panels}
+      {tools === null ? null : (
+        <div ref={tools} className={css({ display: 'flex', gap: '1', alignItems: 'center' })} />
+      )}
       <details
         ref={options}
         onToggle={(event) => {

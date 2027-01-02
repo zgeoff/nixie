@@ -21,7 +21,11 @@ export function usePlaceNarrowings(thread: ShownThread): TimelineNotes {
   const narrowings = collectPlaceNarrowings(activity.data?.records ?? [], thread.inboxIDs);
 
   return {
-    notes: narrowings.map((narrowing) => ({ key: narrowing.key, atMs: narrowing.atMs })),
+    notes: narrowings.map((narrowing) => ({
+      key: narrowing.key,
+      atMs: narrowing.atMs,
+      action: { actionID: narrowing.key, label: formatPlaceNarrowing(narrowing) },
+    })),
     isFailed: activity.isError,
     retry: () => {
       void activity.refetch();

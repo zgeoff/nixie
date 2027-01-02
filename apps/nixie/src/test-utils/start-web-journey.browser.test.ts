@@ -13,6 +13,122 @@ function setupTest(plan: WebJourneyPlan) {
   return startWebJourney(plan);
 }
 
+test('it centres a line in the message box and keeps the thread pickers within the window', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  await ctx.waitForSelector('textarea[aria-label="Message"]');
+  await ctx.view.click('textarea[aria-label="Message"]');
+  await ctx.view.type('A field guide');
+
+  for (const width of [1280, 320]) {
+    await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 760,
+      mobile: width < 600,
+      deviceScaleFactor: 1,
+    });
+
+    await ctx.waitForPaint();
+
+    const offset = await ctx.view.evaluate<number>(`(async () => {
+      await document.fonts.ready;
+      const field = document.querySelector('textarea[aria-label="Message"]');
+      const button = field.closest('form').querySelector('summary[aria-label="Attach or dictate"]');
+      const face = button.getBoundingClientRect();
+      const style = getComputedStyle(field);
+      const row = document.createElement('span');
+      row.style.font = style.font;
+      row.style.position = 'absolute';
+      row.style.visibility = 'hidden';
+      row.textContent = field.value;
+      document.body.append(row);
+      const line = row.getBoundingClientRect().height;
+      row.remove();
+      const top = field.getBoundingClientRect().top + parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
+      return Math.abs(top + line / 2 - (face.top + face.height / 2));
+    })()`);
+
+    expect(offset).toBeLessThanOrEqual(2);
+  }
+
+  const address = await ctx.view.evaluate<string>('location.origin + "/threads/new"');
+
+  await ctx.view.navigate(address);
+  await ctx.waitForSelector('main select');
+  await ctx.waitForPaint();
+
+  const visible = await ctx.view
+    .evaluate(`[...document.querySelectorAll('main select')].every(field => {
+    const box = field.getBoundingClientRect();
+    const menu = getComputedStyle(field, '::picker(select)');
+    return box.left >= 0 && box.right <= innerWidth &&
+      (!CSS.supports('appearance', 'base-select') ||
+       (menu.appearance === 'base-select' && parseFloat(menu.borderTopLeftRadius) > 0));
+  })`);
+
+  expect(visible).toBe(true);
+});
+
+test('it keeps work and session controls beside Options on desktop and reachable on phones', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  await ctx.waitForSelector('button[aria-label="Show what nixie is doing"]');
+  await ctx.waitForSelector('main textarea[aria-label="Message"]');
+
+  for (const width of [1280, 320]) {
+    await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 800,
+      deviceScaleFactor: 1,
+      mobile: width < 600,
+    });
+
+    await ctx.waitForPaint();
+
+    const tools = await ctx.view.evaluate(`(() => {
+      const items = ['Show what nixie is doing', 'Session controls'].map(label =>
+        document.querySelector('button[aria-label="' + label + '"]'));
+      return items.map(button => {
+        const box = button.getBoundingClientRect();
+        return {
+          inConversation: button.closest('main') !== null,
+          visible: box.right <= innerWidth && box.left >= 0 && button.contains(document.elementFromPoint(
+            box.left + box.width / 2, box.top + box.height / 2)),
+        };
+      });
+    })()`);
+
+    expect(tools).toStrictEqual([
+      { inConversation: width >= 768, visible: true },
+      { inConversation: width >= 768, visible: true },
+    ]);
+
+    await ctx.clickButton('Show what nixie is doing');
+    await ctx.waitForText('Recent files');
+    await ctx.waitForText('Coming up');
+    await ctx.waitForSelector('[aria-label="What nixie is doing"] a[href="/computer"]');
+    await ctx.view.press('Escape');
+    await ctx.waitForSelector('button[aria-label="Show what nixie is doing"][aria-expanded=false]');
+    await ctx.clickButton('Session controls');
+    await ctx.waitForSelector('dialog[open] select');
+    await ctx.waitForPaint();
+
+    const stack = await ctx.view.evaluate(`(() => {
+      const dialog = document.querySelector('dialog[open][aria-label="Session controls"]');
+      const picker = dialog.querySelector('select').getBoundingClientRect();
+      const commands = [...dialog.querySelectorAll('button')].filter(button =>
+        ['Sign out','Pause nixie','Lock now'].includes(button.textContent)).map(button => button.getBoundingClientRect());
+      return picker.width > 120 && commands.length >= 2 && commands.every((box,index) =>
+        box.top >= (commands[index-1]?.bottom ?? picker.bottom) && box.left >= 0 && box.right <= innerWidth);
+    })()`);
+
+    expect(stack).toBe(true);
+
+    await ctx.view.press('Escape');
+    await ctx.waitForSelector('body:not(:has(dialog[open]))');
+  }
+});
+
 test('it keeps the unavailable computer and its retry button on a narrow phone', async () => {
   const ctx = await setupTest({ conversation: [] });
   const origin = await ctx.view.evaluate<string>('location.origin');
@@ -1525,18 +1641,20 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   await ctx.send('The sun is too strong after nine.');
   await ctx.waitForText('I will keep that.');
 
-  const view = 'li[aria-label="Remembered 1 fact"] button[aria-expanded=false]';
+  const reply = 'ol[aria-label="Conversation"] button[aria-label^="How "][aria-label*="1 tool"]';
 
-  await ctx.waitForSelector(view);
-  await ctx.view.click(view);
+  await ctx.waitForSelector(reply);
+  await ctx.view.click(reply);
+  await ctx.clickButton('1 tool call');
+  await ctx.clickButton('Remembered 1 fact');
   await ctx.waitForSelector('ul[aria-label="Memory changes"] a[href^="/memory"]');
 
   const remembered = await ctx.waitForText('Waters before nine');
 
   expect(remembered).toInclude('Open in memory');
 
-  await ctx.clickButton('Hide');
-  await ctx.waitForSelector(view);
+  await ctx.clickButton('Close reply details');
+  await ctx.waitForSelector(reply);
   await ctx.openPage('Memory');
   await ctx.openPageLink('morning watering');
   await ctx.waitForSelector('ul[aria-label=Sources]');
@@ -1709,19 +1827,23 @@ test('it keeps the place and the changed skill in the conversation on a narrow p
 
   await ctx.send('Save how to sort the seeds and block the old catalogue.');
   await ctx.waitForText('Both changes are in.');
+
+  const reply = 'ol[aria-label="Conversation"] button[aria-label^="How "][aria-label*="4 tools"]';
+
+  await ctx.waitForSelector(reply);
+  await ctx.view.click(reply);
+  await ctx.clickButton('4 tool calls');
   await ctx.waitForText(`Blocked ${place}`);
-  await ctx.waitForSelector('li[role=note] button[aria-expanded=false]');
-  await ctx.view.click('li[role=note] button[aria-expanded=false]');
+  await ctx.clickButton('Added skill “seed-sorting”');
   await ctx.waitForText('Sort by sowing month.');
   await ctx.waitForPaint();
 
   const layout = await ctx.view.evaluate(`(() => {
-    const list = document.querySelector('ol[aria-label="Conversation"]');
-    const toggle = list.querySelector('li[role=note] button[aria-expanded=true]');
-    const description = document.getElementById(toggle.getAttribute('aria-describedby'));
+    const list = document.querySelector('ol[aria-label="Tools"]');
+    const toggle = list.querySelector('li:nth-child(3) > button[aria-expanded=true]');
     return {
-      fits: list.scrollWidth <= list.clientWidth,
-      named: description?.textContent.includes('seed-sorting'),
+      fits: list.scrollWidth <= list.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+      named: toggle.textContent.includes('seed-sorting'),
       target: toggle.getBoundingClientRect().height >= 44,
     };
   })()`);
@@ -1729,7 +1851,10 @@ test('it keeps the place and the changed skill in the conversation on a narrow p
   expect(layout).toStrictEqual({ fits: true, named: true, target: true });
 
   await ctx.view.press('Enter');
-  await ctx.waitForSelector('li[role=note] button[aria-expanded=false]');
+  await ctx.waitForSelector('ol[aria-label="Tools"] li:nth-child(3) > button[aria-expanded=false]');
+  await ctx.view.click('ol[aria-label="Tools"] > li:first-child > button');
+  await ctx.waitForText('skills_write');
+  await ctx.clickButton('Close reply details');
 });
 
 test('it shows the picture that you sent from another device, and opens it in full size', async () => {
@@ -1990,8 +2115,10 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   speech.hear('Note the two beds.');
 
-  await ctx.clickButton('Show the words');
+  await ctx.openPageLink('Transcript');
   await ctx.waitForText('The beds are noted.');
+  await ctx.view.click('[aria-label="Call in progress"] a');
+  await ctx.waitForSelector('section[aria-label="Call"]');
 
   await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
     width: 320,
@@ -2000,7 +2127,7 @@ test('it takes your call once you save the key, writes the note that you ask for
     deviceScaleFactor: 1,
   });
 
-  await ctx.clickButton('Call diagnostics');
+  await ctx.clickButton('Call log actions');
   await ctx.clickButton('Mark interruption');
   await ctx.waitForText('1 interruption marked');
   await ctx.waitForPaint();
@@ -2027,14 +2154,14 @@ test('it takes your call once you save the key, writes the note that you ask for
     .evaluate(`[...document.querySelectorAll('${bar} :is(button,a)')].filter(el=>{
     const rect=el.getBoundingClientRect();
     return rect.left>=0 && rect.right<=innerWidth && el.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
-  }).map(el => el.textContent.trim())`);
+  }).map(el => el.getAttribute('aria-label') ?? el.textContent.trim())`);
 
   expect(controls).toStrictEqual(['Back to the call', 'Unmute', 'Hang up']);
 
   await ctx.clickButton('Unmute');
   await ctx.view.click(`${bar} a`);
   await ctx.waitForSelector('section[aria-label="Call"]');
-  await ctx.clickButton('Call diagnostics');
+  await ctx.clickButton('Call log actions');
   await ctx.clickButton('Mark interruption');
   await ctx.waitForText('2 interruptions marked');
   await ctx.clickButton('Hang up');
@@ -2056,6 +2183,7 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   expect(transcriptFits).toBe(true);
 
+  await ctx.clickButton('Line actions');
   await ctx.clickButton('Forget');
   await ctx.clickButton('Forget for good');
   await ctx.waitForText('— forgotten');

@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { Ground } from '../../system/design/ground/ground.tsx';
 import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -11,8 +10,6 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PasskeyAddForm } from './passkey-add-form.tsx';
 import { PasskeyRow } from './passkey-row.tsx';
 
-// Your passkeys, the removed ones last, and the form that adds one. The form waits for the list, so
-// its button never moves under your finger.
 export function PasskeyList(): ReactNode {
   const nixie = useNixieClient();
   const listed = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
@@ -22,7 +19,7 @@ export function PasskeyList(): ReactNode {
 
   return (
     <>
-      <p>Use a passkey to unlock this browser and approve actions when nixie asks.</p>
+      {listed.data === undefined ? null : <PasskeyAddForm hasLivePasskey={live.length > 0} />}
       {listed.isPending ? (
         <p role="status" className={pageStyles.muted}>
           Loading the passkeys…
@@ -65,13 +62,6 @@ export function PasskeyList(): ReactNode {
             ))}
           </ul>
         </Disclosure>
-      )}
-      {listed.data === undefined ? null : (
-        <>
-          <Ground />
-          <h2 className={pageStyles.subheading}>Add a passkey</h2>
-          <PasskeyAddForm hasLivePasskey={live.length > 0} />
-        </>
       )}
     </>
   );

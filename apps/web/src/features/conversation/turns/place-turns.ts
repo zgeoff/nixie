@@ -111,6 +111,7 @@ function placeTurn(turn: Turn, input: PlaceTurnsInput): readonly Placed[] {
         key: `${turn.turnID}/tools/${index}`,
         atMs: line.atMs,
         kind: 'tools' as const,
+        turnID: turn.turnID,
         tools: line.tools,
         totals: index === lines.length - 1 && !isRunning ? turn : null,
       },

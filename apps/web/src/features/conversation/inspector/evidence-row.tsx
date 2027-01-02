@@ -4,7 +4,6 @@ import { css } from '../../../styled-system/css';
 interface EvidenceRowProps {
   readonly label: string;
   readonly title: string;
-  readonly preview?: string | undefined;
   readonly tone: 'sky' | 'yellow' | 'blank';
   readonly expanded: boolean;
   readonly onToggle: () => void;
@@ -60,22 +59,7 @@ export function EvidenceRow(props: EvidenceRowProps) {
               '&[data-tone=blank]': { backgroundColor: 'bright.blank' },
             })}
           />
-          <span className={css({ minWidth: '0' })}>
-            <span>{props.title}</span>
-            {!props.expanded && props.preview !== undefined ? (
-              <span
-                className={css({
-                  display: 'block',
-                  textStyle: 'note',
-                  color: 'textMuted',
-                  truncate: true,
-                  marginTop: '1',
-                })}
-              >
-                {props.preview}
-              </span>
-            ) : null}
-          </span>
+          <span className={css({ minWidth: '0' })}>{props.title}</span>
         </button>
       </h3>
       {props.expanded ? (

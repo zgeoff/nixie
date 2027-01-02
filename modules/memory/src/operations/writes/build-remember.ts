@@ -22,6 +22,7 @@ import { buildChangeImpact, listChangeEffects } from './build-change-impact.ts';
 import { buildVersionOptions } from './build-version-options.ts';
 import { buildWritten, pickWriteOutcome } from './pick-write-outcome.ts';
 import { readSourceFields } from './read-source-fields.ts';
+import { toNoticeWriter } from './to-notice-writer.ts';
 
 const NAME = 'memory.remember';
 
@@ -83,7 +84,7 @@ export function buildRemember(
         maker: writer,
       });
 
-      const result = await parts.items.write(tx, body, {
+      const result = await parts.items.write(toNoticeWriter(tx, writer), body, {
         ...options,
         ...(input.isSystem === true ? { flags: [SYSTEM_FLAG] } : {}),
       });

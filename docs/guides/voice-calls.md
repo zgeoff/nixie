@@ -32,7 +32,7 @@ To replace the key or disconnect, open "Key and privacy" under "Grok Voice".
 1. Open the thread that you want to talk about, and press "Call", the phone button at the top. When
    several agents are in the thread, pick one by name. Allow microphone access and wait for
    "Connected".
-2. Talk. Press "Show the words" to read along. If a line ends early, press "Read full line". You can
+2. Talk. Press "Transcript" to read along. If a line ends early, press "Read full line". You can
    move to any other page of nixie during the call.
 
 The call opens with the recent chat of its thread, and you talk to the thread's agent, or to the one
@@ -41,8 +41,8 @@ that you picked. What you ask for on the call, such as a trigger or a file, stay
 When the call ends, the thread gets a report of it, with a summary when the model writes one. To
 read every word, press "Transcript" on the report. nixie keeps no sound.
 
-To erase one line, press "Forget" beside it, then "Forget for good". If the report repeats those
-words, forget the report in the thread too.
+To erase a line, open "Line actions" beside it. Press "Forget", then "Forget for good". If the
+report repeats those words, forget the report in the thread too.
 
 ## Let the assistant ring you
 

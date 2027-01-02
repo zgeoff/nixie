@@ -1915,7 +1915,16 @@ test('it keeps an older failed turn in chat history after a silent turn', async 
 test('it replaces a streamed answer when the same reply arrives under its public message ID', async () => {
   const ctx = setupTest();
 
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({
+      turnID: 'orchard-turn',
+      replyID: 'inbox-reply',
+      context: { tokens: 75, window: 200_000 },
+    }),
+  ]);
+
   await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.rendered.findByText(/75 \/ 200k/u);
 
   ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
 
@@ -1931,6 +1940,8 @@ test('it replaces a streamed answer when the same reply arrives under its public
   });
 
   await ctx.rendered.findByText('The pears need thinning.');
+
+  expect(ctx.rendered.queryByText(/75 \/ 200k/u)).toBeNull();
 
   ctx.stub.updateValue('conversation.read-thread', {
     thread: {
@@ -1976,6 +1987,7 @@ test('it replaces a streamed answer when the same reply arrives under its public
 
   await ctx.rendered.findByRole('button', { name: 'Message actions' });
 
+  expect(ctx.rendered.getByRole('button', { name: /How .* answered.*75 \/ 200k/u })).toBeVisible();
   expect(ctx.rendered.getAllByText('The pears need thinning.')).toHaveLength(1);
 });
 
@@ -2579,6 +2591,7 @@ test('it shows what each agent of the thread changed, and nothing from another t
 
   const plumNotice = {
     noticeID: 'plum-notice',
+    actionID: null,
     seq: 1,
     atMs: 2000,
     actorID: 'actor-assistant',
@@ -2676,6 +2689,140 @@ test('it shows what each agent of the thread changed, and nothing from another t
   });
 
   expect(lines.map((line) => line.textContent)).toStrictEqual(['Blocked pests.example']);
+});
+
+test('it puts a change on its own tool call, keeping an unlinked notice available at the same time', async () => {
+  const ctx = setupTest(undefined, [memoryModule]);
+
+  const turn = buildMockTurn({
+    tools: [
+      { name: 'memory_retire', actionID: 'retired', outcome: 'done' },
+      { name: 'memory_restore', actionID: 'restored', outcome: 'done' },
+    ],
+  });
+
+  const item = {
+    actionID: null,
+    noticeID: 'old-change',
+    seq: 1,
+    atMs: turn.startedAtMs + 1,
+    actorID: 'assistant',
+    threadID: 'conversation',
+    itemID: 'gate',
+    shortID: 'mem_gate',
+    agentID: 'agent-larch',
+    isSystem: false,
+    change: 'remembered' as const,
+    version: 1,
+    text: 'The gate opens at eight.',
+    untilMs: null,
+    sources: [],
+    state: 'active' as const,
+    undo: 'changed-since' as const,
+  };
+
+  ctx.stub.updateValue('memory.notices', {
+    kind: 'notices',
+    notices: [
+      {
+        ...item,
+        seq: 3,
+        actionID: 'restored',
+        noticeID: 'restore-event',
+        change: 'restored',
+        undo: 'available',
+      },
+      { ...item, seq: 2, actionID: 'retired', noticeID: 'retire-event', change: 'retired' },
+      item,
+    ],
+  });
+
+  ctx.stub.updateValue('agent.turns', [turn]);
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'retired',
+        operation: 'memory.retire',
+        atMs: turn.startedAtMs + 1,
+      }),
+      buildMockActionRecord({
+        id: 'restored',
+        operation: 'memory.restore',
+        atMs: turn.startedAtMs + 3,
+      }),
+    ],
+    nextAfterSeq: 0,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  ctx.stub.updateValue('kernel.result', {
+    input: { kind: 'present', value: { itemID: 'gate' } },
+    result: { kind: 'done', actionID: 'restored', value: { version: 1 } },
+  });
+
+  ctx.stub.updateValue('memory.undo', {
+    kind: 'written',
+    itemID: 'gate',
+    shortID: 'mem_gate',
+    version: 1,
+    wordsVersion: 1,
+  });
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [
+        buildMockThreadMessage(),
+        buildMockThreadMessage({
+          messageID: 'follow-up',
+          text: 'Keep that for tomorrow.',
+          atMs: turn.startedAtMs + 2,
+        }),
+        buildMockThreadMessage({
+          messageID: 'public-reply',
+          author: { kind: 'agent', agentID: 'agent-larch' },
+          sourceMessageID: 'msg-2',
+          turnID: turn.turnID,
+          atMs: turn.endedAtMs ?? 0,
+          text: 'The gate is back on the list.',
+        }),
+      ],
+    }),
+  );
+
+  const inspect = await ctx.rendered.findByRole('button', { name: /How .* answered.*2 tools/u });
+  const changes = await ctx.rendered.findByRole('listitem', { name: /Remembered/u });
+
+  expect(changes).toHaveAccessibleName('Remembered 1 fact');
+
+  await ctx.user.click(inspect);
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: '2 tool calls' }));
+
+  const calls = within(ctx.rendered.getByRole('list', { name: 'Tools' }));
+
+  expect(calls.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+    'Retired 1 fact',
+    'Restored 1 fact',
+  ]);
+
+  expect(ctx.rendered.getByRole('list', { name: 'Conversation' })).not.toHaveTextContent(
+    'memory retire',
+  );
+
+  await ctx.user.click(calls.getByRole('button', { name: 'Restored 1 fact' }));
+
+  const undo = await calls.findByRole('button', { name: 'Undo' });
+
+  await ctx.user.click(undo);
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.filter((call) => call.operation === 'memory.undo').map((call) => call.input),
+    ).toStrictEqual([{ notice: 'restore-event' }]);
+  });
 });
 
 test('it shows what another module has for the thread, with the agents in it', async () => {

@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { SourceCode } from './source-code.tsx';
 
 export interface ClippedTextProps {
   readonly text: string;
+  readonly language?: 'json' | undefined;
 }
 
 const clipLength = 600;
@@ -25,6 +27,7 @@ const value = css({
 export function ClippedText(props: ClippedTextProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
   const isLong = props.text.length > clipLength;
+  const text = isLong && !isOpen ? `${props.text.slice(0, clipLength)}…` : props.text;
 
   return (
     <>
@@ -40,7 +43,7 @@ export function ClippedText(props: ClippedTextProps): ReactNode {
         </button>
       ) : null}
       <pre className={value}>
-        {isLong && !isOpen ? `${props.text.slice(0, clipLength)}…` : props.text}
+        {props.language === undefined ? text : <SourceCode language={props.language} text={text} />}
       </pre>
     </>
   );

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
+import { Icon } from '../../system/design/icon/icon.tsx';
+import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallLog } from './session/create-call-log.ts';
 
@@ -11,55 +13,47 @@ export interface CallDiagnosticsProps {
 }
 
 export function CallDiagnostics(props: CallDiagnosticsProps): ReactNode {
-  const [isOpen, setOpen] = useState(false);
   const [markers, setMarkers] = useState(props.log.readMarkCount);
+
+  const mark = () => {
+    props.log.mark();
+
+    setMarkers(props.log.readMarkCount());
+  };
 
   return (
     <>
-      <Pressable
-        kind={isOpen ? 'sky' : 'plain'}
-        size="small"
-        label="Call diagnostics"
-        aria-expanded={isOpen}
-        onClick={() => {
-          setOpen(!isOpen);
-        }}
-      />
-      {isOpen ? (
-        <div className={css({ flexBasis: 'full', display: 'grid', gap: '2', minWidth: '0' })}>
-          <div className={pageStyles.actions}>
-            {props.isLive ? (
-              <Pressable
-                size="small"
-                kind="plain"
-                label="Mark interruption"
-                onClick={() => {
-                  props.log.mark();
-
-                  setMarkers(props.log.readMarkCount());
-                }}
-              />
-            ) : null}
-            <Pressable
-              size="small"
-              kind="plain"
-              label="Save call log"
-              icon="download"
-              onClick={props.log.write}
-            />
-            {markers === 0 ? null : (
-              <p role="status">
-                {markers === 1
-                  ? '1 interruption marked'
-                  : `${String(markers)} interruptions marked`}
-              </p>
-            )}
-          </div>
-          <p className={pageStyles.muted}>
-            Save timing and volume levels without audio or transcripts.
-          </p>
-        </div>
-      ) : null}
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '2',
+          marginInlineStart: 'auto',
+          minHeight: '44px',
+        })}
+      >
+        <TextAction
+          size="note"
+          title="Download timing and volume levels as JSON."
+          onClick={props.log.write}
+        >
+          <span className={css({ display: 'flex', alignItems: 'center', gap: '1' })}>
+            <Icon name="download" size="17" />
+            Save call log
+          </span>
+        </TextAction>
+        {props.isLive ? (
+          <ActionMenu
+            label="Call log actions"
+            items={[{ label: 'Mark interruption', onSelect: mark }]}
+          />
+        ) : null}
+      </div>
+      {markers === 0 ? null : (
+        <p className={pageStyles.muted} role="status">
+          {markers === 1 ? '1 interruption marked' : `${String(markers)} interruptions marked`}
+        </p>
+      )}
     </>
   );
 }

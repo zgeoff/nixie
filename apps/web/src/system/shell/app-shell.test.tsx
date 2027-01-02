@@ -181,6 +181,35 @@ test('it keeps session controls separate from the grouped navigation', async () 
   }).toStrictEqual({ menu: null, destinations: 0, theme: 'SELECT', signOut: 'BUTTON' });
 });
 
+test('it lets you stay signed in before signing out even with no drafts', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render(true);
+
+  const controls = await rendered.findByRole('button', { name: 'Session controls' });
+
+  await ctx.user.click(controls);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+
+  const dialog = await rendered.findByRole('dialog', { name: 'Sign out' });
+
+  expect(within(dialog).getByRole('button', { name: 'Stay signed in' })).toHaveFocus();
+  expect(dialog).toHaveTextContent('Sign out of this browser?');
+  expect(ctx.signOut).not.toHaveBeenCalled();
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(rendered.queryByRole('dialog', { name: 'Sign out' })).toBeNull();
+  expect(controls).toHaveFocus();
+
+  await ctx.user.click(controls);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out now' }));
+
+  await waitFor(() => {
+    expect(ctx.signOut).toHaveBeenCalledOnce();
+  });
+});
+
 test('it leaves a later message alone when another tab clears the sign-out warning', async () => {
   const ctx = setupTest();
   const device = buildStubDevice();

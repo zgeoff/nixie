@@ -13,27 +13,51 @@ interface ContentsPart {
 
 export type Contents =
   | { readonly kind: 'sentence'; readonly text: string }
+  | { readonly kind: 'json'; readonly text: string }
   | { readonly kind: 'parts'; readonly parts: readonly ContentsPart[] };
 
 // What an action was given and what came back, each as its text or as the reason it can't be shown.
-export function formatActionContents(read: ReadAction): {
+export function formatActionContents(
+  read: ReadAction,
+  isTool = false,
+): {
   readonly input: Contents;
   readonly result: Contents;
 } {
-  return { input: formatInput(read.input), result: formatResult(read.result) };
+  return { input: formatInput(read.input, isTool), result: formatResult(read.result, isTool) };
 }
 
-function formatInput(input: ReadAction['input']): Contents {
+function formatInput(input: ReadAction['input'], isTool: boolean): Contents {
   return match(input)
-    .with({ kind: 'present' }, (present) => formatValue(present.value))
+    .with({ kind: 'present' }, (present) =>
+      isTool ? formatToolInput(present.value) : formatValue(present.value),
+    )
     .with({ kind: 'forgotten' }, () => toSentence('This was forgotten.'))
     .with({ kind: 'damaged' }, () => toSentence('This record is damaged.'))
     .exhaustive();
 }
 
+export function formatToolInput(value: unknown): Contents {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return formatValue(value);
+  }
+
+  const entries: readonly (readonly [string, unknown])[] = Object.entries(value);
+
+  return entries.length === 0
+    ? formatValue(value)
+    : {
+        kind: 'parts',
+        parts: entries.map(([label, field]) => ({
+          label,
+          text: typeof field === 'string' ? field : JSON.stringify(field, null, 2),
+        })),
+      };
+}
+
 // Each text field on its own, so a program keeps its lines, and whatever else there is as JSON. The
 // output of a program is a text inside a field, and keeps its lines too.
-function formatValue(value: unknown): Contents {
+export function formatValue(value: unknown): Contents {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return { kind: 'parts', parts: [{ label: null, text: formatWhole(value) }] };
   }
@@ -92,16 +116,21 @@ function toSentence(text: string): Contents {
 
 // A result that is gone reads as failed, with the reason it is gone, so that reason stands alone and
 // never as what went wrong when the action ran.
-function formatResult(result: ReadAction['result']): Contents {
+function formatResult(result: ReadAction['result'], isTool: boolean): Contents {
   if (result === null) {
     return toSentence('This has not finished.');
   }
 
+  const formatReturned = (value: unknown): Contents =>
+    isTool && typeof value === 'object' && value !== null
+      ? { kind: 'json', text: JSON.stringify(value, null, 2) }
+      : formatValue(value);
+
   return match(result)
-    .with({ kind: 'done' }, (done) => formatValue(done.value))
+    .with({ kind: 'done' }, (done) => formatReturned(done.value))
     .with({ kind: 'sent' }, (sent) =>
       match(sent.outcome)
-        .with({ kind: 'done' }, (delivered) => formatValue(delivered.sent))
+        .with({ kind: 'done' }, (delivered) => formatReturned(delivered.sent))
         .otherwise((outcome) => toSentence(describeUnfinished({ ...sent, outcome }))),
     )
     .with({ kind: 'sending', heldBy: P.array() }, () =>

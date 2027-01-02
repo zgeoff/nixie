@@ -14,14 +14,16 @@ import { useThreadLink } from './use-thread-link.ts';
 const bar = css({
   alignItems: 'center',
   backgroundColor: 'bg.waiting',
-  justifyContent: 'center',
+  flexShrink: '0',
   borderBottomWidth: '1px',
   display: 'flex',
-  flexWrap: 'wrap',
-  columnGap: '4',
-  rowGap: '2',
+  columnGap: { base: '1.5', md: '4' },
   paddingBlock: '2',
-  paddingInline: '4',
+  paddingInline: { base: '2', md: '4' },
+  '& > a': { flexShrink: '0', alignSelf: 'center' },
+  '@media (max-width: 40rem)': {
+    '& > a > span:last-child': { srOnly: true },
+  },
   overflowWrap: 'anywhere',
 });
 
@@ -45,20 +47,11 @@ export function CallBar(): ReactNode {
 
   return (
     <div aria-label="Call in progress" className={bar} role="region">
-      <div
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          gap: '3',
-          minWidth: '0',
-          maxWidth: 'full',
-          '& > a': { minWidth: '0', flexShrink: '0', maxWidth: '50%' },
-        })}
-      >
+      {threadPath === undefined ? null : <BackLink to={threadPath} label="Back to the call" />}
+      <div className={css({ flex: '1', minWidth: '0' })}>
         <BarStatus snapshot={snapshot} />
-        {threadPath === undefined ? null : <BackLink to={threadPath} label="Back to the call" />}
       </div>
-      <CallControls session={session} />
+      <CallControls session={session} compact />
     </div>
   );
 }
@@ -71,5 +64,5 @@ function BarStatus(props: BarStatusProps): ReactNode {
   const owners = useItemOwners();
   const agentName = owners.options.find((agent) => agent.agentID === props.snapshot.agentID)?.label;
 
-  return <CallStatus agentName={agentName} snapshot={props.snapshot} />;
+  return <CallStatus compact agentName={agentName} snapshot={props.snapshot} />;
 }

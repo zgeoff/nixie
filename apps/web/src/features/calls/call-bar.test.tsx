@@ -71,6 +71,10 @@ test('#CallBar shows the call on every page but that of its thread, with the way
 
   const back = await rendered.findByRole('link', { name: 'Back to the call' });
 
+  const region = rendered.getByRole('region', { name: 'Call in progress' });
+
+  expect(region.firstElementChild).toBe(back);
+
   const name = rendered.getByText('Fern').textContent;
   const mutes = rendered.queryAllByRole('button', { name: 'Mute' }).length;
 

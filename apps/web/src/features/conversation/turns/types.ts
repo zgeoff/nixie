@@ -1,5 +1,6 @@
 import type { OutputOf } from '@heynixie/contract';
 import type { ActionRecord } from '../../../system/activity/types.ts';
+import type { TimelineAction } from '../../../system/modules/types.ts';
 import type { InboxID } from '../../../system/types.ts';
 import type { TranscriptRecord } from '../types.ts';
 
@@ -20,6 +21,7 @@ export interface PlacedTool {
 
   // what nixie recorded of the action it began, or null for none
   readonly record: ActionRecord | null;
+  readonly change?: TimelineAction | undefined;
 }
 
 // One line of a turn. tools: tools that follow each other, with the turn's totals after its last.
@@ -33,6 +35,7 @@ export type TurnEntry = {
 } & (
   | {
       readonly kind: 'tools';
+      readonly turnID: string;
       readonly tools: readonly PlacedTool[];
       readonly totals: Turn | null;
     }

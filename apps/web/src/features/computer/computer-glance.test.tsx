@@ -22,7 +22,7 @@ function setupTest() {
   const show = async () => {
     const rendered = renderGlance(() => Promise.resolve(viewers.startViewer));
 
-    const button = await rendered.findByRole('button', { name: 'Show computer' });
+    const button = await rendered.findByRole('button', { name: 'Watch live' });
 
     fireEvent.click(button);
 
@@ -48,6 +48,9 @@ test('it offers the full page without loading or connecting to the computer', as
 
   const link = await rendered.findByRole('link', { name: 'Full view' });
 
+  expect(rendered.getByRole('heading', { name: 'Computer' })).toBeInTheDocument();
+  expect(rendered.getByRole('button', { name: 'Watch live' })).toBeEnabled();
+
   expect({ href: link.getAttribute('href'), loads, opened: ctx.sockets.opened }).toStrictEqual({
     href: '/computer',
     loads: [],
@@ -55,7 +58,7 @@ test('it offers the full page without loading or connecting to the computer', as
   });
 });
 
-test('it watches without forwarding input and closes the viewer when hidden', async () => {
+test('it watches without forwarding input and closes the viewer when you stop watching', async () => {
   const ctx = setupTest();
 
   const rendered = await ctx.show();
@@ -71,7 +74,9 @@ test('it watches without forwarding input and closes the viewer when hidden', as
 
   const [viewer] = ctx.viewers.started;
 
-  fireEvent.click(rendered.getByRole('button', { name: 'Hide computer' }));
+  expect(rendered.getByRole('status')).toHaveTextContent('View only');
+
+  fireEvent.click(rendered.getByRole('button', { name: 'Stop watching' }));
 
   expect({
     frames: viewer?.received,
@@ -79,6 +84,53 @@ test('it watches without forwarding input and closes the viewer when hidden', as
     stopped: viewer?.isStopped(),
     closed: socket?.isClosed(),
   }).toStrictEqual({ frames: [[1, 2]], sentInput: false, stopped: true, closed: true });
+});
+
+test('it starts and stops from the keyboard without losing focus', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = ctx.renderGlance(() => Promise.resolve(ctx.viewers.startViewer));
+
+  const watch = await rendered.findByRole('button', { name: 'Watch live' });
+
+  watch.focus();
+
+  await user.keyboard('{Enter}');
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(1);
+  });
+
+  expect(rendered.getByRole('button', { name: 'Stop watching' })).toHaveFocus();
+
+  await user.keyboard(' ');
+
+  expect(watch).toHaveFocus();
+  expect(watch).toHaveTextContent('Watch live');
+  expect(ctx.sockets.opened[0]?.isClosed()).toBe(true);
+});
+
+test('it lets you reconnect directly when the live preview breaks', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const rendered = await ctx.show();
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ connectionID: 'viewer', actionID: 'watch' });
+    ctx.viewers.started[0]?.events.onBroken();
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent('The computer is unavailable.');
+
+  await user.click(rendered.getByRole('button', { name: 'Reconnect' }));
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(2);
+  });
+
+  expect(ctx.sockets.opened[0]?.isClosed()).toBe(true);
+  expect(rendered.getByRole('status')).toHaveTextContent('Connecting…');
 });
 
 test('it closes a background preview and waits for you to show it again', async () => {
@@ -94,7 +146,7 @@ test('it closes a background preview and waits for you to show it again', async 
   expect({
     closed: ctx.sockets.opened.map((socket) => socket.isClosed()),
     label: rendered.getByRole('button').textContent,
-  }).toStrictEqual({ closed: [true], label: 'Show computer' });
+  }).toStrictEqual({ closed: [true], label: 'Watch live' });
 });
 
 test('it shows the refusal instead of a blank screen', async () => {
@@ -113,11 +165,30 @@ test('it shows the refusal instead of a blank screen', async () => {
   expect(rendered.getByRole('status').textContent).toContain('studio is closed');
 });
 
+test('it offers no retry when this installation has no computer', async () => {
+  const ctx = setupTest();
+
+  const rendered = await ctx.show();
+
+  act(() => {
+    ctx.sockets.opened[0]?.answer({
+      kind: 'refused',
+      actionID: 'watch',
+      refusal: { kind: 'no-computer', message: 'This nixie has no computer to watch.' },
+      sentence: 'This nixie has no computer to watch.',
+    });
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent('This nixie has no computer to watch.');
+  expect(rendered.queryByRole('button')).toBeNull();
+  expect(ctx.viewers.started).toHaveLength(0);
+});
+
 test('it keeps the socket closed if the viewer fails to load', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderGlance(() => Promise.reject(new Error('viewer unavailable')));
 
-  const show = await rendered.findByRole('button', { name: 'Show computer' });
+  const show = await rendered.findByRole('button', { name: 'Watch live' });
 
   fireEvent.click(show);
 
@@ -139,7 +210,7 @@ test('it tries the viewer again without reloading the conversation', async () =>
 
   const rendered = ctx.renderGlance(load);
 
-  const show = await rendered.findByRole('button', { name: 'Show computer' });
+  const show = await rendered.findByRole('button', { name: 'Watch live' });
 
   await user.click(show);
   await rendered.findByText(/The viewer didn’t load/u);

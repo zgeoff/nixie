@@ -589,7 +589,7 @@ test('it shows no buttons, takes no more words and names no ending when a questi
 
   await ctx.user.click(within(card).getByRole('button', { name: 'Water the tomato bed' }));
 
-  expect(within(card).getByRole('definition')).toHaveTextContent(/^Tomatoes and peas$/u);
+  expect(within(card).getByText('Tomatoes and peas', { selector: 'dd' })).toBeInTheDocument();
   expect(within(card).queryByRole('textbox')).toBeNull();
 });
 
@@ -700,7 +700,7 @@ test('it turns the buttons on once a name has failed, and shows it by its type a
 
   expect({ isOffWhileLoading, card: rendered.getByRole('region').textContent }).toStrictEqual({
     isOffWhileLoading: true,
-    card: expect.stringContaining('How this came aboutgarden.bed bed-1'),
+    card: expect.stringContaining('Source recordsgarden.bed bed-1'),
   });
 });
 
@@ -725,13 +725,13 @@ test('it keeps the buttons off until it knows who asked', async () => {
 
   gate.resolve();
 
-  await rendered.findByText(/Watering waits for the owner\. The assistant asked for this at/u);
+  await rendered.findByText('The assistant asked for this');
 
   expect(approve).toBeEnabled();
 
   expect({ isOffWhileLoading, early }).toStrictEqual({
     isOffWhileLoading: true,
-    early: expect.stringContaining('Watering waits for the owner. Asked at '),
+    early: expect.stringContaining('Watering waits for the owner.Asked'),
   });
 });
 
@@ -843,6 +843,7 @@ test.each([true, false])(
         timer.advance(burstQuietMs);
       });
 
+      expect(rendered.queryByText('the tomato bed')).toBeNull();
       expect(rendered.getByText('garden.bed bed-1')).toBeInTheDocument();
       expect(approve).toBeEnabled();
     });
@@ -1022,7 +1023,69 @@ test('it keeps an answered question’s description, reason and credits after it
   });
 });
 
-test('it approves every routine question with one press, each by its own answer, and leaves the rest', async () => {
+test('it clears a changed drawing from the selected set and leaves new requests unchecked', async () => {
+  const ctx = setupTest();
+
+  const reason = {
+    kind: 'ruling',
+    reason: { text: 'asks', credits: [], detail: { answerTakes: 'none' } },
+    sendID: null,
+  } as const;
+
+  const first = buildMockQuestion({ id: 'first', reason });
+  const second = buildMockQuestion({ id: 'second', reason });
+
+  ctx.stub.updateValue('kernel.questions', [first, second]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const select = await rendered.findByRole('button', { name: 'Select all 2' });
+
+  await waitFor(() => {
+    expect(select).toBeEnabled();
+  });
+
+  await ctx.user.click(select);
+
+  expect(ctx.readAnswers()).toHaveLength(0);
+  expect(rendered.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
+
+  ctx.stub.updateValue('kernel.questions', [
+    {
+      ...first,
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Water the silver birch', fields: [] },
+        version: 'version-2',
+      },
+    },
+    second,
+    buildMockQuestion({ id: 'third', reason }),
+  ]);
+
+  ctx.pushEvent('kernel.question-raised');
+
+  await rendered.findByRole('button', { name: 'Water the silver birch' });
+
+  await waitFor(() => {
+    expect(rendered.getAllByRole('checkbox', { checked: true })).toHaveLength(1);
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (1)' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toStrictEqual([
+      { questionID: 'second', choice: 'approve', seenDescriptionVersion: 'version-1' },
+    ]);
+  });
+});
+
+test('it selects all requests with no passkey requirement before approving them, and leaves the rest', async () => {
   const ctx = setupTest();
 
   const reason = {
@@ -1046,13 +1109,14 @@ test('it approves every routine question with one press, each by its own answer,
 
   await ctx.openCards(rendered);
 
-  const approve = await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+  const select = await rendered.findByRole('button', { name: 'Select all 2' });
 
   await waitFor(() => {
-    expect(approve).toBeEnabled();
+    expect(select).toBeEnabled();
   });
 
-  await ctx.user.click(approve);
+  await ctx.user.click(select);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (2)' }));
 
   await waitFor(() => {
     expect(rendered.getAllByText('Approved. nixie ran it.')).toHaveLength(2);
@@ -1097,7 +1161,8 @@ test('it leaves a routine card out of a group approval while you choose when to 
   await ctx.openCards(rendered);
   await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Note (optional)' }), 'After lunch');
-  await ctx.user.click(rendered.getByRole('button', { name: /^Approve all/u }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Select all 2' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (2)' }));
 
   await waitFor(() => {
     expect(ctx.readAnswers()).toStrictEqual([
@@ -1125,7 +1190,7 @@ test('it keeps the group controls in place when only one routine request remains
 
   await ctx.openCards(rendered);
 
-  const controls = await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+  const controls = await rendered.findByRole('button', { name: 'Select all 2' });
 
   const [reject] = rendered.getAllByRole('button', { name: 'Reject' });
 
@@ -1177,10 +1242,10 @@ test('it leaves a routine card out of the press while you edit it', async () => 
   );
 
   await ctx.openCards(rendered);
-  await rendered.findByRole('button', { name: 'Approve all 3 routine' });
+  await rendered.findByRole('button', { name: 'Select all 3' });
   await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
 
-  expect(rendered.getByRole('button', { name: 'Approve all 2 routine' })).toBeInTheDocument();
+  expect(rendered.getByRole('button', { name: 'Select all 2' })).toBeInTheDocument();
 });
 
 test('it lists a card you put off among those that wait once its time has passed, and approves it with the other routine ones', async () => {
@@ -1221,7 +1286,7 @@ test('it lists a card you put off among those that wait once its time has passed
 
   expect({
     cards: rendered.getAllByRole('region').map((card) => card.textContent),
-    approvesBoth: rendered.queryByRole('button', { name: 'Approve all 2 routine' }) !== null,
+    approvesBoth: rendered.queryByRole('button', { name: 'Select all 2' }) !== null,
   }).toStrictEqual({
     cards: [
       expect.stringMatching(/^Water the tomato bed/u),
@@ -1274,13 +1339,13 @@ test('it drops the time you put a card off to from an open page the moment the c
   });
 
   await ctx.openCards(rendered);
-  await rendered.findByText(/You put it off until/u);
+  await rendered.findByText(/Put off until/u);
 
   act(() => {
     timer.advance(89_999);
   });
 
-  const early = rendered.queryByText(/You put it off until/u);
+  const early = rendered.queryByText(/Put off until/u);
 
   act(() => {
     timer.advance(1);
@@ -1288,7 +1353,7 @@ test('it drops the time you put a card off to from an open page the moment the c
 
   expect({
     isPutOffBefore: early !== null,
-    isPutOffAfter: rendered.queryByText(/You put it off until/u) !== null,
+    isPutOffAfter: rendered.queryByText(/Put off until/u) !== null,
   }).toStrictEqual({ isPutOffBefore: true, isPutOffAfter: false });
 });
 
@@ -1373,7 +1438,7 @@ test('it groups cards by their named subject and folds the cards you put off wit
 
   await rendered.findByRole('heading', { name: 'The tomato bed' });
 
-  const parts = rendered.getAllByRole('group').map((part) => ({
+  const parts = rendered.getAllByRole('group', { name: /.+/u }).map((part) => ({
     name: part.getAttribute('aria-label'),
     cards: within(part).getAllByRole('region', { hidden: true }).length,
   }));
@@ -1386,7 +1451,7 @@ test('it groups cards by their named subject and folds the cards you put off wit
     parts: [
       { name: 'Did it happen?', cards: 1 },
       { name: 'Always asks', cards: 1 },
-      { name: 'Routine', cards: 2 },
+      { name: 'No passkey needed', cards: 2 },
       { name: 'Put off', cards: 1 },
     ],
     putOff: 'Put off (1)',
@@ -1442,7 +1507,10 @@ test('it lists an approved action that waits for your passkey first, with what i
   });
 
   const waiting = rendered.getByRole('group', { name: 'Waiting for a tap' }).textContent;
-  const parts = rendered.getAllByRole('group').map((part) => part.getAttribute('aria-label'));
+
+  const parts = rendered
+    .getAllByRole('group', { name: /.+/u })
+    .map((part) => part.getAttribute('aria-label'));
 
   await ctx.user.click(resume);
 
@@ -1519,7 +1587,7 @@ test('it puts a card that comes while the page is open in the part it belongs to
     { nixie: ctx.nixie },
   );
 
-  await rendered.findByRole('group', { name: 'Routine' });
+  await rendered.findByRole('group', { name: 'No passkey needed' });
 
   ctx.stub.updateValue('kernel.questions', [
     buildMockQuestion({ id: 'asks' }),
@@ -1531,8 +1599,8 @@ test('it puts a card that comes while the page is open in the part it belongs to
   await rendered.findByRole('group', { name: 'Always asks' });
 
   expect(
-    rendered.getAllByRole('group').map((part) => part.getAttribute('aria-label')),
-  ).toStrictEqual(['Always asks', 'Routine']);
+    rendered.getAllByRole('group', { name: /.+/u }).map((part) => part.getAttribute('aria-label')),
+  ).toStrictEqual(['Always asks', 'No passkey needed']);
 });
 
 test('it approves only the routine cards you tick, one answer each, and lists each answer that changed nothing', async () => {
@@ -1611,7 +1679,7 @@ test('it approves a routine card that comes while the page is open with the othe
     { nixie: ctx.nixie },
   );
 
-  await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+  await rendered.findByRole('button', { name: 'Select all 2' });
 
   ctx.stub.updateValue('kernel.questions', [
     ...first,
@@ -1620,13 +1688,14 @@ test('it approves a routine card that comes while the page is open with the othe
 
   ctx.pushEvent('kernel.question-raised');
 
-  const approve = await rendered.findByRole('button', { name: 'Approve all 3 routine' });
+  const select = await rendered.findByRole('button', { name: 'Select all 3' });
 
   await waitFor(() => {
-    expect(approve).toBeEnabled();
+    expect(select).toBeEnabled();
   });
 
-  await ctx.user.click(approve);
+  await ctx.user.click(select);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (3)' }));
 
   await waitFor(() => {
     expect(rendered.getAllByRole('status')).toHaveLength(3);
@@ -1664,7 +1733,7 @@ test('it locks the selected checkboxes until the group finishes', async () => {
 
   const gate = ctx.stub.hold('kernel.answer');
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (2)' }));
 
   const locked = ticks.map((tick) => tick.hasAttribute('disabled'));
 
@@ -1700,15 +1769,16 @@ test('it sends an answer for exactly the routine cards that stood there, when on
     { nixie: ctx.nixie },
   );
 
-  const approve = await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+  const select = await rendered.findByRole('button', { name: 'Select all 2' });
 
   await waitFor(() => {
-    expect(approve).toBeEnabled();
+    expect(select).toBeEnabled();
   });
 
   const gate = ctx.stub.hold('kernel.answer');
 
-  await ctx.user.click(approve);
+  await ctx.user.click(select);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Approve selected (2)' }));
 
   ctx.stub.updateValue('kernel.questions', [
     ...first,
@@ -1780,19 +1850,20 @@ test('it moves a card you put off here to those put off, and back to its part on
   const inAnHour = await rendered.findByRole('button', { name: 'In 1 hour' });
 
   await ctx.user.click(inAnHour);
-  await rendered.findByRole('button', { name: 'Approve all 2 routine' });
+  await rendered.findByRole('button', { name: 'Select all 2' });
 
   act(() => {
     timer.advance(3_600_000);
   });
 
-  const approveAll = await rendered.findByRole('button', { name: 'Approve all 3 routine' });
+  const approveAll = await rendered.findByRole('button', { name: 'Select all 3' });
 
   expect({
-    cards: within(rendered.getByRole('group', { name: 'Routine' })).getAllByRole('region').length,
+    cards: within(rendered.getByRole('group', { name: 'No passkey needed' })).getAllByRole('region')
+      .length,
     isPutOffShown: rendered.queryByRole('group', { name: 'Put off' }) !== null,
     approves: approveAll.textContent,
-  }).toStrictEqual({ cards: 3, isPutOffShown: false, approves: 'Approve all 3 routine' });
+  }).toStrictEqual({ cards: 3, isPutOffShown: false, approves: 'Select all 3' });
 });
 
 test('it reads again how an offer stands when a change comes during the first read', async () => {

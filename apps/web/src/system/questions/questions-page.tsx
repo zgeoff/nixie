@@ -11,6 +11,7 @@ import { ApproveRoutine } from './approve-routine.tsx';
 import { isPutOff } from './is-put-off.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
 import type { CardPart } from './pick-card-part.ts';
+import { pickDrawingVersion } from './pick-drawing-version.ts';
 import type { PageAnswer } from './pick-question-cards.ts';
 import { pickRoutineCards } from './pick-routine-cards.ts';
 import { QuestionCard } from './question-card.tsx';
@@ -43,7 +44,7 @@ export function QuestionsPage(): ReactNode {
   // the cards you opened again after they ended, which each fold as they end
   const [openEndedIDs, setOpenEndedIDs] = useState<ReadonlySet<string>>(new Set());
   const [idle, setIdle] = useState<readonly IdleAnswer[]>([]);
-  const [selectedIDs, setSelectedIDs] = useState<ReadonlySet<string>>(new Set());
+  const [selectionKeys, setSelectionKeys] = useState<ReadonlySet<string>>(new Set());
   const cards = page.cards;
 
   const pickPart = (part: CardPart): readonly PageCard[] =>
@@ -59,12 +60,21 @@ export function QuestionsPage(): ReactNode {
 
   const routineIDs = new Set(routine.map((question) => question.id));
 
+  const selected = routine.filter((question) => selectionKeys.has(toSelectionKey(question)));
+
+  const selectedIDs = new Set(selected.map((question) => question.id));
+
+  // Drop a selection when the drawing changes or the card leaves the group, even temporarily.
+  if (selected.length !== selectionKeys.size) {
+    setSelectionKeys(new Set(selected.map((question) => toSelectionKey(question))));
+  }
+
   const onSettled = (question: Question, answer: PageAnswer): void => {
     page.onSettled(question, answer);
 
     if (answer.kind === 'answered' && isSettledAnswer(answer.answer)) {
       setOpenIDs((current) => toggle(current, question.id, false));
-      setSelectedIDs((current) => toggle(current, question.id, false));
+      setSelectionKeys((current) => toggle(current, toSelectionKey(question), false));
     }
   };
 
@@ -79,7 +89,7 @@ export function QuestionsPage(): ReactNode {
       isSelected: selectedIDs.has(id) && routineIDs.has(id),
       isDisabled: answeringIDs.has(id) || !routineIDs.has(id),
       onSelect: (isSelected: boolean) => {
-        setSelectedIDs((current) => toggle(current, id, isSelected));
+        setSelectionKeys((current) => toggle(current, toSelectionKey(card.question), isSelected));
       },
     };
 
@@ -159,14 +169,17 @@ export function QuestionsPage(): ReactNode {
           }}
           onSettled={(question, answer) => {
             onSettled(question, answer);
-            setSelectedIDs((current) => toggle(current, question.id, false));
+            setSelectionKeys((current) => toggle(current, toSelectionKey(question), false));
           }}
           onIdle={(answer) => {
             setIdle((current) => [...current, answer]);
           }}
           questions={routine}
           waitingCount={waitingRoutineCount}
-          selectedIDs={selectedIDs}
+          selected={selected}
+          onSelectAll={(all) => {
+            setSelectionKeys(new Set(all.map((question) => toSelectionKey(question))));
+          }}
         />
       </RoutineGroups>
       {later.length === 0 ? null : (
@@ -183,6 +196,10 @@ export function QuestionsPage(): ReactNode {
       )}
     </main>
   );
+}
+
+function toSelectionKey(question: Question): string {
+  return JSON.stringify([question.id, pickDrawingVersion(question)]);
 }
 
 function toggle(ids: ReadonlySet<string>, id: string, isIn: boolean): ReadonlySet<string> {

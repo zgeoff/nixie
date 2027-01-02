@@ -5,8 +5,9 @@ own, the user sees every passkey, adds one and removes one.
 
 ## Sub-features
 
-- browsers: look for "This browser" first. Before signing another browser out, check which other
-  sessions might end with it.
+- browsers: press "Sign out this browser" on the first row. Check the count of unsent messages when
+  shown. Press Escape to stay signed in. Before signing out another browser, check which sessions
+  might end with it.
 - signed-out-page: after the user signs a browser out from another one, the signed-out browser shows
   the enrolment form. Can't be driven: the harness has one browser, which holds one session at a
   time.
@@ -47,9 +48,9 @@ bun verify browser click --role button --name 'Sign it out'
 - To run a host command, take `cli` and `db` from `data.endpoints` of `bun verify status`, and run
   `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> sessions`. To sign a wall screen in, run
   `enrol-code screen` the same way, and type its code as the [screens map](feature-screens.md) says.
-- To add a passkey, open `/passkeys`. Get a code with the host command `enrol-code`. To check how
-  nixie handles a wrong code, try a made-up code first. Use `browser type` to enter the code in
-  "Code from nixie enrol-code". Press "Add with the code".
+- To add a passkey, open `/passkeys` and press "Add a passkey". Get a code with `enrol-code` on the
+  host. Try a made-up code first to check the error. Use `browser type` to enter the code in "Code
+  from nixie enrol-code". Press "Add with the code".
 - To cancel removal, press "Remove" beside a passkey. Choose "Keep it". Check that the passkey stays
   under "Active".
 - To remove the passkey, press "Remove" again. Press "Remove the passkey". The test browser taps for

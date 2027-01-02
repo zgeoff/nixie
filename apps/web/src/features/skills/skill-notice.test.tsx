@@ -88,6 +88,26 @@ test.each([
   expect(note).toHaveTextContent('Version 9c1f02ab41d0');
 });
 
+test('it shows the skill change and its undo directly inside the expanded tool', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(<SkillNotice notice={buildMockSkillNotice()} isInTool />, {
+    nixie: ctx.nixie,
+  });
+
+  const undo = await rendered.findByRole('button', { name: 'Undo' });
+
+  expect(undo).toBeEnabled();
+
+  expect(rendered.getByRole('link', { name: 'Open the skill' })).toHaveAttribute(
+    'href',
+    '/skills/skill-kites',
+  );
+
+  expect(rendered.queryByRole('button', { name: 'View' })).toBeNull();
+  expect(rendered.getByText(/Allowed by .*rule-1/u)).toBeVisible();
+});
+
 test('it identifies the open change and links to the saved skill', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();

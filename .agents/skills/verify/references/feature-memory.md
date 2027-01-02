@@ -5,10 +5,14 @@ and the records it came from. A starter rule allows the write, because it can be
 conversation shows the user a notice. The memory page lists every fact, and the user corrects,
 moves, retires, restores, forgets and exports facts there.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
-- notice: a turn that changed memory shows a line such as "Remembered 1 fact". "View" opens it, with
-  "Undo". A move of many facts is one line with no undo.
+- notice: open the counts under the reply, expand the tool calls and press a change such as
+  "Remembered 1 fact". Check the words before pressing "Undo". When the change has no matching
+  reply, open it in the conversation. A move of many facts has no undo.
 - in-view: a turn's line counts the facts the model had before it, such as "2 memories", and opens
   to them. Each shows its short ID, its score and its first line, and opens to its whole text. The
   score is "–" when no search by words brought the fact.

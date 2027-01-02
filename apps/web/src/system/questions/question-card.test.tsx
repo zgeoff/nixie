@@ -646,11 +646,11 @@ test('it turns every button of the card off while the page catches up', () => {
     .filter((button) => button.hasAttribute('disabled'));
 
   expect(off.map((button) => button.textContent)).toStrictEqual([
-    'Water',
-    'Reject',
+    'Always allow',
     'Edit',
     'Later',
-    'Always allow',
+    'Reject',
+    'Water',
   ]);
 });
 
@@ -699,10 +699,12 @@ test('it keeps the HTML of a mail off the card once you approved your own text',
   await ctx.user.click(rendered.getByRole('button', { name: 'Send' }));
   await rendered.findByText('Approved. nixie ran it.');
 
-  expect(rendered.getAllByRole('definition').map((line) => line.textContent)).toStrictEqual([
-    'Does 10 suit you?!',
-    'Bring gloves',
-  ]);
+  expect(
+    rendered
+      .getAllByRole('definition')
+      .filter((line) => line.closest('dl[aria-label="Request fields"]') !== null)
+      .map((line) => line.textContent),
+  ).toStrictEqual(['Does 10 suit you?!', 'Bring gloves']);
 });
 
 test('it keeps the HTML of a mail off while the card shows your text after another browser answered', async () => {
@@ -1146,7 +1148,10 @@ test.each(['instructions.edit', 'skills.edit'])(
     await ctx.user.click(rendered.getByRole('button', { name: 'Approve' }));
     await rendered.findByText('Approved. nixie ran it.');
 
-    const shown = rendered.getAllByRole('definition').map((line) => line.textContent);
+    const shown = rendered
+      .getAllByRole('definition')
+      .filter((line) => line.closest('dl[aria-label="Request fields"]') !== null)
+      .map((line) => line.textContent);
 
     expect({ boxes, answers: ctx.readAnswers(), shown }).toStrictEqual({
       boxes: ['misty dew', 'shade'],
@@ -1445,6 +1450,54 @@ test('it keeps Reject alone on a card whose details are gone, and says so', () =
   }).toStrictEqual({ buttons: ['Reject'], isTold: true });
 });
 
+test('it keeps the decision separate from the underlying rule, IDs and full chain', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        cause: [
+          { type: 'garden.bed', id: 'bed-1' },
+          { type: 'garden.patch', id: 'patch-2' },
+        ],
+        expiry: { atMs: 1_800_000_000_000 + 3 * 86_400_000, source: 'policy' },
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: { held: { by: 'no-rule' } },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  const explanation = rendered.getByText('No rule allows this action yet.');
+  const details = rendered.getByText('Technical details').closest('details');
+  const card = rendered.getByRole('region');
+
+  expect(explanation.closest('details')).toBeNull();
+  expect(details).not.toHaveAttribute('open');
+  expect(details).toHaveTextContent('garden.water');
+  expect(details).toHaveTextContent('garden.bed bed-1');
+  expect(details).toHaveTextContent('garden.patch patch-2');
+  expect(details).toHaveTextContent('action-1');
+  expect(card.querySelectorAll('time')).toHaveLength(2);
+  expect(card.querySelector('time')?.parentElement).not.toBe(explanation.parentElement);
+
+  await user.click(rendered.getByText('Technical details'));
+
+  expect(details).toHaveAttribute('open');
+  expect(rendered.getByRole('button', { name: 'Water' })).toBeEnabled();
+});
+
 test('it marks a card that always asks, and says how long it has left by the clock it is given', () => {
   const ctx = setupTest();
 
@@ -1460,9 +1513,7 @@ test('it marks a card that always asks, and says how long it has left by the clo
     { nixie: ctx.nixie },
   );
 
-  expect(rendered.getByRole('region')).toHaveTextContent(
-    /Always asks.*Lapses in 3 days, on Jan 18/u,
-  );
+  expect(rendered.getByRole('region')).toHaveTextContent(/Always asks.*Lapses in 3 daysJan 18/u);
 });
 
 test('it lists each step from the starting message to the task that asked, by name', async () => {
@@ -1499,7 +1550,10 @@ test('it lists each step from the starting message to the task that asked, by na
 
   const steps = rendered.getAllByRole('listitem', { hidden: true }).map((step) => step.textContent);
 
-  expect(steps).toStrictEqual(['the message message-1', 'the task task-1']);
+  expect(steps).toStrictEqual([
+    'the message message-1garden.message message-1',
+    'the task task-1garden.task task-1',
+  ]);
 });
 
 test('it lists no steps for a card with no cause', () => {
@@ -1515,7 +1569,7 @@ test('it lists no steps for a card with no cause', () => {
     { nixie: ctx.nixie },
   );
 
-  expect(rendered.queryByText('How this came about')).toBeNull();
+  expect(rendered.queryByText('Source records')).toBeNull();
 });
 
 test('it runs what the card offers beside the action, then approves the card', async () => {

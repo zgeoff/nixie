@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { ConfirmationDialog } from '../design/confirmation-dialog/confirmation-dialog.tsx';
 import { Icon } from '../design/icon/icon.tsx';
 import { Pressable } from '../design/pressable/pressable.tsx';
 import { Wordmark } from '../design/wordmark/wordmark.tsx';
@@ -13,21 +12,23 @@ import { LockNotice } from '../lock/lock-notice.tsx';
 import { LockNow } from '../lock/lock-now.tsx';
 import { ModuleNotices } from '../modules/module-notices.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
+import { RequestSignOutContext } from '../session/request-sign-out-context.ts';
 import { RetryNotice } from '../session/retry-notice.tsx';
-import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
+import { SignOutDialog } from '../session/sign-out-dialog.tsx';
 import { useUnsentMessages } from '../unsent/use-unsent-messages.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
-import { AgentWindow } from './agent-window.tsx';
 import { AreaTabs } from './area-tabs.tsx';
 import { buildNavigation } from './build-navigation.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
-import { pageStyles } from './page-styles.ts';
+import { PageToolsContext } from './page-tools-context.ts';
 import { PauseBanner } from './pause-banner.tsx';
 import { PauseControl } from './pause-control.tsx';
 import { pickPause } from './pick-pause.ts';
 import { PhoneLinks, SectionLinks } from './section-links.tsx';
+import { ShellTools } from './shell-tools.tsx';
 import { ThemePicker } from './theme-picker.tsx';
 import { useFirstStatus } from './use-first-status.ts';
+import { useWideWindow } from './use-wide-window.ts';
 
 const shell = css({
   display: 'flex',
@@ -78,19 +79,13 @@ const session = css({
   maxWidth: 'calc(100vw - 1.5rem)',
   maxHeight: 'calc(100dvh - {sizes.appBar} - 1rem)',
   width: '19rem',
+  '@supports (position-anchor: --session-tools)': {
+    positionAnchor: '--session-tools',
+    top: 'min(calc(anchor(bottom) + 8px), 25dvh)',
+    insetInlineEnd: 'clamp(12px, anchor(right), max(12px, calc(100vw - 19rem - 12px)))',
+    maxHeight: 'calc(100dvh - anchor(bottom) - 16px)',
+  },
   _backdrop: { backgroundColor: 'scrim' },
-});
-
-const sessionButton = css({
-  cursor: 'pointer',
-  borderRadius: 'round',
-  backgroundColor: 'bg.raised',
-  flexShrink: '0',
-  display: 'grid',
-  placeItems: 'center',
-  width: '40px',
-  height: '40px',
-  _hover: { backgroundColor: 'bg.slip' },
 });
 
 const bottom = css({
@@ -134,21 +129,6 @@ const drawerActions = css({
   display: { base: 'flex', xl: 'none' },
   flexWrap: 'wrap',
   gap: '2',
-});
-
-const menuButton = css({
-  backgroundColor: 'surface',
-  borderRadius: 'full',
-  fontFamily: 'name',
-  fontWeight: 'semibold',
-  minHeight: '9',
-  _hover: { backgroundColor: 'slip' },
-  cursor: 'pointer',
-  flexShrink: '0',
-  _disabled: { cursor: 'default', opacity: 0.5 },
-  fontSize: 'sm',
-  paddingBlock: '1',
-  paddingInline: '3',
 });
 
 const navLink = css({
@@ -218,6 +198,8 @@ export function AppShell(props: AppShellProps): ReactNode {
   const current = nav.current;
   const entries = nav.entries;
   const hasWindow = areas.length > 0 && modules.some((module) => module.Glance !== undefined);
+  const [destination, setDestination] = useState<HTMLDivElement | null>(null);
+  const wide = useWideWindow();
   const threadsRef = useRef<HTMLDialogElement>(null);
   const yap = areas.find((section) => section.label === 'Yap');
   const [showThreads, setShowThreads] = useState(false);
@@ -225,7 +207,7 @@ export function AppShell(props: AppShellProps): ReactNode {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const signOut = useMutation({ mutationFn: props.signOut });
-  const [isAsking, setAsking] = useState(false);
+  const [signOutChoice, setSignOutChoice] = useState<'clear' | 'unsent' | null>(null);
   const unsent = useUnsentMessages();
   const lost = unsent.entries.filter((entry) => entry.state !== 'sent').length;
   const nixie = useNixieClient();
@@ -233,23 +215,25 @@ export function AppShell(props: AppShellProps): ReactNode {
   const isStatusSettled = useFirstStatus();
 
   const startSignOut = (): void => {
-    if (lost === 0) {
-      signOut.mutate();
-    } else {
-      setAsking(true);
-    }
+    signOut.reset();
+
+    const choice = lost > 0 ? 'unsent' : 'clear';
+
+    setSignOutChoice(choice);
   };
 
   const staySignedIn = (): void => {
-    setAsking(false);
+    signOut.reset();
+
+    setSignOutChoice(null);
   };
 
-  const isConfirming = isAsking && lost > 0;
-
   // A retry or another tab can clear the queue while the warning is open.
-  if (isAsking && lost === 0) {
-    setAsking(false);
+  if (signOutChoice === 'unsent' && lost === 0 && !signOut.isPending) {
+    setSignOutChoice(null);
   }
+
+  const isConfirming = signOutChoice !== null;
 
   const failure = signOut.isError ? (
     <p className={isConfirming ? undefined : alert} role="alert">
@@ -313,7 +297,6 @@ export function AppShell(props: AppShellProps): ReactNode {
             ))}
           </nav>
         )}
-        {hasWindow && isStatusSettled ? <AgentWindow /> : null}
         <CatchUpNotice />
         {grouped || holds === undefined ? null : (
           <div className={css({ display: { base: 'none', lg: 'block' }, flexShrink: '0' })}>
@@ -333,26 +316,14 @@ export function AppShell(props: AppShellProps): ReactNode {
             />
           </div>
         )}
-        <button
-          aria-expanded={isOpen}
-          aria-haspopup="dialog"
-          aria-label={controls}
-          className={grouped ? sessionButton : menuButton}
-          title={controls}
-          onClick={handleOpen}
-          ref={buttonRef}
-          type="button"
-        >
-          {grouped ? (
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-              <circle cx="5" cy="12" r="2.1" />
-              <circle cx="12" cy="12" r="2.1" />
-              <circle cx="19" cy="12" r="2.1" />
-            </svg>
-          ) : (
-            'Menu'
-          )}
-        </button>
+        <ShellTools
+          label={controls}
+          destination={destination}
+          hasWindow={hasWindow && isStatusSettled}
+          isOpen={isOpen}
+          onOpen={handleOpen}
+          buttonRef={buttonRef}
+        />
         <dialog
           aria-label={controls}
           className={grouped ? session : drawer}
@@ -391,7 +362,13 @@ export function AppShell(props: AppShellProps): ReactNode {
             <ThemePicker />
             <div
               className={
-                grouped ? css({ display: 'flex', flexWrap: 'wrap', gap: '2' }) : drawerActions
+                grouped
+                  ? css({
+                      display: 'grid',
+                      gap: '2.5',
+                      '& button': { width: 'full' },
+                    })
+                  : drawerActions
               }
             >
               {holds === undefined ? null : <PauseControl holds={holds} onPaused={closeDrawer} />}
@@ -403,6 +380,7 @@ export function AppShell(props: AppShellProps): ReactNode {
                 disabled={signOut.isPending}
                 onClick={() => {
                   closeDrawer();
+                  buttonRef.current?.focus({ preventScroll: true });
                   startSignOut();
                 }}
                 type="button"
@@ -432,34 +410,16 @@ export function AppShell(props: AppShellProps): ReactNode {
         <RetryNotice />
         <LockNotice className={alert} />
         {isConfirming ? (
-          <ConfirmationDialog
-            heading="Sign out"
-            onDismiss={signOut.isPending ? null : staySignedIn}
+          <SignOutDialog
+            lost={lost}
+            pending={signOut.isPending}
+            onCancel={staySignedIn}
+            onConfirm={() => {
+              signOut.mutate();
+            }}
           >
-            <div aria-label="Sign out" className={pageStyles.stack} role="group">
-              <p>{describeLostMessages(lost)}</p>
-              {failure}
-              <div className={pageStyles.actions}>
-                <Pressable
-                  data-dialog-focus=""
-                  disabled={signOut.isPending}
-                  kind="plain"
-                  label="Stay signed in"
-                  onClick={staySignedIn}
-                  size="medium"
-                />
-                <Pressable
-                  disabled={signOut.isPending}
-                  kind="pink"
-                  label={`Sign out and remove ${lost === 1 ? 'it' : 'them'}`}
-                  onClick={() => {
-                    signOut.mutate();
-                  }}
-                  size="medium"
-                />
-              </div>
-            </div>
-          </ConfirmationDialog>
+            {failure}
+          </SignOutDialog>
         ) : (
           failure
         )}
@@ -509,7 +469,13 @@ export function AppShell(props: AppShellProps): ReactNode {
         ) : null}
         <div className={content}>
           {current && pathname !== '/tinker' ? <PhoneLinks section={current} /> : null}
-          <div className={page}>{isStatusSettled ? props.children : null}</div>
+          <div className={page}>
+            <RequestSignOutContext value={startSignOut}>
+              <PageToolsContext value={grouped && wide ? setDestination : null}>
+                {isStatusSettled ? props.children : null}
+              </PageToolsContext>
+            </RequestSignOutContext>
+          </div>
         </div>
       </div>
       {areas.length > 0 ? <div className={bottom} /> : null}
