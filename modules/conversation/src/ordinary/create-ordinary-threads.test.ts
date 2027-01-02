@@ -713,6 +713,68 @@ test('it finds for an inbox only what was delivered or shared to it', async () =
   });
 });
 
+test('it finds for an inbox an earlier post that only its delivery stands for, until you forget it', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const posted = await ctx.owner.act('conversation.post', { text: 'Use the small crate.' });
+
+  const earlier = pickDoneValue(posted).messageID;
+
+  await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+    share: [field.id('conversation.message').parse(earlier)],
+  });
+
+  const guest = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.resolveParticipant(tx.wired, { threadID, agentID: 'second-agent' }),
+  );
+
+  invariant(guest !== null);
+
+  const readHeld = () =>
+    ctx.host.read(ctx.feature, async (tx) => {
+      const lookup = ctx.ordinary.recordLookup;
+
+      const found = await lookup.readPlaces(tx.wired, {
+        threadID,
+        inboxID: guest.inboxID,
+        includesFailures: false,
+      });
+
+      const places = found?.places ?? [];
+      const ids = places.flatMap((place) => (place.kind === 'message' ? [place.messageID] : []));
+
+      const texts = await lookup.readTexts(tx.wired, ids);
+
+      return { places, texts: [...texts.values()] };
+    });
+
+  const shared = await readHeld();
+
+  await ctx.owner.act('conversation.forget', { messageID: earlier });
+
+  const forgotten = await readHeld();
+
+  expect(shared).toStrictEqual({
+    places: [
+      {
+        kind: 'message',
+        messageID: expect.not.stringMatching(earlier),
+        threadID,
+        seq: expect.any(Number),
+        atMs: expect.any(Number),
+        who: 'user',
+      },
+    ],
+    texts: [{ text: 'Use the small crate.' }],
+  });
+
+  expect(forgotten).toStrictEqual({ places: shared.places, texts: [null] });
+});
+
 test('it rolls back membership and its version when a shared attachment cannot be given', async () => {
   const ctx = await setupTest();
 

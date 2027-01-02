@@ -130,7 +130,7 @@ interface WordTypeQuery {
 }
 
 // The types of message that hold words, known once the host starts. A reference type keeps its words
-// on another message, so a read that shows that message too leaves the type out.
+// on another message, so a read whose lookup gives that message a place leaves the type out.
 export type ListWordTypes = (query?: WordTypeQuery) => readonly string[];
 
 type ReadRecordInput = z.input<typeof input> & Readonly<Record<string, unknown>>;

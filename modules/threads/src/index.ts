@@ -27,6 +27,7 @@ export type {
   ForgetMessage,
   ForgottenMessage,
   OrdinaryRecordLookup,
+  OrdinaryRecordPlace,
   ReadRecord,
   RecordQuery,
   RecordedMessage,
