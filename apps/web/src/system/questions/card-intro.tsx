@@ -82,7 +82,7 @@ export function CardIntro(props: CardIntroProps): ReactNode {
             </time>
           </dd>
         </div>
-        {question.laterUntilMs === null || !props.isPutOff ? null : (
+        {question.laterUntilMs === null || !props.isPutOff || !props.isWaiting ? null : (
           <div>
             <dt>Put off until</dt>
             <dd>

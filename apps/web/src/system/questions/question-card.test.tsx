@@ -283,6 +283,28 @@ function setupTest() {
   };
 }
 
+test.each([
+  ['shows while the card waits', null, true],
+  ['leaves out once the card is answered', { kind: 'gone' }, false],
+] as const)('it %s the time you put a card off to', async (_case, outcome, isShown) => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <QuestionCard
+      areNamesSettled
+      isPutOff
+      onSettled={() => {}}
+      outcome={outcome}
+      question={buildMockQuestion({ laterUntilMs: 1_900_000_000_000 })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByText('Water the tomato bed');
+
+  expect(rendered.queryByText('Put off until') !== null).toBe(isShown);
+});
+
 test('it folds the rule in words under the card, with a value as code and no ID', () => {
   const ctx = setupTest();
 
