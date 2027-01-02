@@ -118,6 +118,40 @@ export interface ThreadAgentsRead {
   readonly refetch: () => void;
 }
 
+export interface AccountControlsProps {
+  readonly purposes: readonly string[];
+}
+
+export interface AccountPickerProps {
+  readonly purpose: string;
+  readonly provider?: string;
+  readonly connectionID: string | null;
+  readonly onPick: (connectionID: string | null, provider: string | null) => void;
+}
+
+export interface AccountChoice {
+  readonly connectionID: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly name: string;
+}
+
+// The feature supplies its own change, including the settings to preserve on a partial edit.
+export interface AccountUse<Feature extends string> {
+  readonly purpose: string;
+  readonly read: OperationOf<Feature>;
+  readonly event: NameFor<Feature>;
+  readonly change: OperationOf<Feature>;
+  readonly allow?: (
+    connectionID: string,
+  ) => Extract<OperationCall, { operation: OperationOf<Feature> }>;
+  readonly needsName?: boolean;
+  readonly choose: (
+    choice: AccountChoice,
+    read: ReadAct,
+  ) => Promise<Extract<OperationCall, { operation: OperationOf<Feature> }>>;
+}
+
 export interface ThreadModelPickerProps {
   // what the field is called, "Model" when left out
   readonly label?: string;
@@ -403,6 +437,14 @@ export interface WebModule<Feature extends string> {
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
   readonly useThreadAgents?: () => ThreadAgentsRead;
+  readonly AccountControls?: ComponentType<AccountControlsProps>;
+  readonly AccountPicker?: ComponentType<AccountPickerProps>;
+  readonly accountRead?: {
+    readonly operation: OperationOf<Feature>;
+    readonly events: readonly NameFor<Feature>[];
+  };
+  readonly accountUse?: AccountUse<Feature>;
+
   readonly ThreadModelPicker?: ComponentType<ThreadModelPickerProps>;
   readonly shownItems?: ShownItemsView;
 

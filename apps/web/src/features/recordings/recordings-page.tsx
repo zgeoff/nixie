@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AccountControls } from '../../system/modules/account-controls.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { DisconnectControl } from './disconnect-control.tsx';
-import { KeyForm } from './key-form.tsx';
 import { ListenerForm } from './listener-form.tsx';
 
 // Whether nixie can listen to a recording, who listens, and what a question costs.
@@ -38,17 +36,15 @@ export function RecordingsPage(): ReactNode {
           <p>
             {recordings.isConnected
               ? `nixie can listen to a recording that you attach in the conversation. ${recordings.listener} does the listening.`
-              : `nixie can’t listen to recordings yet. Save a key for ${recordings.listener}, and you can attach one in the conversation.`}
+              : `nixie can’t listen to recordings yet. Choose an account and allow recordings before asking about one.`}
           </p>
           <p className={pageStyles.muted}>
             When the assistant asks about a recording, nixie sends the recording to{' '}
             {recordings.listener}, at {new URL(recordings.origin).host}.
           </p>
-          <ListHeading title="Listening key" detail={recordings.listener} />
-          <KeyForm recordings={recordings} />
-          <DisconnectControl recordings={recordings} />
+          <AccountControls purposes={['recordings']} />
           <ListenerForm
-            key={`${recordings.model} ${recordings.dollarsPerSecond} ${recordings.dollarsPerQuestion}`}
+            key={`${recordings.connectionID} ${recordings.model} ${recordings.dollarsPerSecond} ${recordings.dollarsPerQuestion}`}
             recordings={recordings}
           />
         </>

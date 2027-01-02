@@ -57,6 +57,7 @@ export function NamedModelForm(props: NamedModelFormProps): ReactNode {
       ) : null}
       {isTaken ? <p role="alert">There is a model named {name} already. Change that one.</p> : null}
       <ChoiceFields
+        purpose="conversation"
         current={saved?.choice ?? null}
         none={null}
         onPick={setChoice}

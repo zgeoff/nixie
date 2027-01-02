@@ -107,6 +107,12 @@ export function AgentRow(props: AgentRowProps): ReactNode {
             {agent.state === 'retired' ? <span className={pageStyles.muted}>Retired</span> : null}
             {agent.state === 'held' ? <span className={pageStyles.muted}>Unavailable</span> : null}
           </div>
+          {agent.withheldOperations?.length ? (
+            <p role="alert">
+              Review the tools that are now off for this agent.{' '}
+              {agent.withheldOperations.join(', ')}
+            </p>
+          ) : null}
           {settings === null ? null : (
             <p className={css({ color: 'text.muted', textStyle: 'listDetail', marginTop: '5px' })}>
               {formatAgentSummary(settings)}

@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import type { InputOf, OperationName } from '@heynixie/contract';
+import type { OperationName } from '@heynixie/contract';
 import { onlineManager } from '@tanstack/react-query';
 import {
   RouterProvider,
@@ -40,8 +40,6 @@ function setupTest() {
   const stub = buildStubNixie({
     'images.list': { images: [], next: null },
     'images.read-settings': settings,
-    'images.connect': null,
-    'images.disconnect': true,
     'images.change-settings': null,
   });
 
@@ -670,37 +668,13 @@ test('it explains how to start drawing without putting key forms in the gallery'
   const user = userEvent.setup();
 
   await user.click(rendered.getByRole('link', { name: 'Drawing settings' }));
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
   expect(
     rendered.getByText(
-      'The assistant can draw once you connect a provider with its API key. Each picture costs money there.',
+      'Choose an account and allow pictures before drawing. Your provider may charge for each picture.',
     ),
   ).toBeVisible();
-});
-
-test('it leaves the settings open after the first key, for a second one', async () => {
-  const user = userEvent.setup();
-  const ctx = setupTest();
-
-  ctx.updateValue('images.read-settings', {
-    ...ctx.settings,
-    providers: ctx.settings.providers.map((provider) => ({ ...provider, isConnected: false })),
-  });
-
-  const rendered = ctx.show('/drawing-settings');
-
-  const form = await rendered.findByRole('form', { name: 'Orchard' });
-
-  ctx.updateValue('images.read-settings', ctx.settings);
-
-  await user.type(within(form).getByLabelText('API key'), 'pear-pear-pear-pear');
-  await user.click(within(form).getByRole('button', { name: 'Save' }));
-
-  const connected = await rendered.findByText('Orchard: connected');
-
-  expect(connected).toBeVisible();
-  expect(rendered.getByRole('form', { name: 'Meadow' })).toBeVisible();
 });
 
 test('it opens the connected providers from the gallery and returns to the images', async () => {
@@ -713,7 +687,7 @@ test('it opens the connected providers from the gallery and returns to the image
   expect(rendered.queryByRole('form', { name: 'Orchard' })).toBeNull();
 
   await user.click(settings);
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
   expect(rendered.router.state.location.pathname).toBe('/drawing-settings');
   expect(rendered.queryByRole('checkbox', { name: 'Show all' })).toBeNull();
@@ -724,82 +698,12 @@ test('it opens the connected providers from the gallery and returns to the image
   expect(rendered.router.state.location.pathname).toBe('/images');
 });
 
-test('it sends a pasted key without the space around it, and then drops it from the page', async () => {
-  const user = userEvent.setup();
-  const ctx = setupTest();
-  const rendered = ctx.show('/drawing-settings');
-
-  await rendered.findByRole('form', { name: 'Orchard' });
-
-  const form = within(rendered.getByRole('form', { name: 'Meadow' }));
-  const field = form.getByLabelText('API key');
-
-  await user.type(field, ' pear-pear-pear-pear ');
-  await user.click(form.getByRole('button', { name: 'Save' }));
-
-  await waitFor(() => {
-    expect(field).toHaveValue('');
-  });
-
-  const expected: InputOf<'images.connect'> = { provider: 'meadow', key: 'pear-pear-pear-pear' };
-
-  expect(ctx.readInputs('images.connect')).toStrictEqual([expected]);
-});
-
-test('it disconnects a provider, and says to end its key there too', async () => {
-  const user = userEvent.setup();
-  const ctx = setupTest();
-  const rendered = ctx.show('/drawing-settings');
-
-  await rendered.findByRole('form', { name: 'Orchard' });
-
-  const form = within(rendered.getByRole('form', { name: 'Orchard' }));
-
-  ctx.updateValue('images.read-settings', {
-    ...ctx.settings,
-    providers: ctx.settings.providers.map((provider) => ({ ...provider, isConnected: false })),
-  });
-
-  await user.click(form.getByRole('button', { name: 'Disconnect' }));
-
-  const said = await rendered.findByText(
-    'nixie no longer has the key. It still works at Orchard, so end it there too.',
-  );
-
-  expect(said).toBeVisible();
-  expect(ctx.readInputs('images.disconnect')).toStrictEqual([{ provider: 'orchard' }]);
-});
-
-test('it says so when nixie does not take a key', async () => {
-  const user = userEvent.setup();
-  const ctx = setupTest();
-
-  ctx.updateResult('images.connect', {
-    kind: 'invalid',
-    issues: [{ path: ['key'], message: 'paste the whole key' }],
-  });
-
-  const rendered = ctx.show('/drawing-settings');
-
-  await rendered.findByRole('form', { name: 'Orchard' });
-
-  const form = within(rendered.getByRole('form', { name: 'Meadow' }));
-
-  await user.type(form.getByLabelText('API key'), 'pear');
-  await user.click(form.getByRole('button', { name: 'Save' }));
-
-  const alert = await form.findByRole('alert');
-
-  expect(alert).toHaveTextContent('The key was not saved.');
-  expect(form.getByLabelText('API key')).toHaveValue('pear');
-});
-
 test('it saves a changed profile with the others as they were, and sends no price', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
   const form = within(rendered.getByRole('form', { name: 'Profile second' }));
 
@@ -831,7 +735,7 @@ test('it refuses an empty model identifier', async () => {
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
   const form = within(rendered.getByRole('form', { name: 'Profile first' }));
 
@@ -847,7 +751,7 @@ test('it shows a saved estimate, and neither asks you for a price nor sends one'
   const user = userEvent.setup();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
   const form = within(rendered.getByRole('form', { name: 'Profile first' }));
 
@@ -873,7 +777,7 @@ test('it makes another profile the default on a press', async () => {
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
   const form = within(rendered.getByRole('form', { name: 'Profile second' }));
 
@@ -911,10 +815,13 @@ test('it keeps what you typed when the settings fail to load again, and loads th
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
-  const field = within(rendered.getByRole('form', { name: 'Meadow' })).getByLabelText('API key');
+  const field = within(rendered.getByRole('form', { name: 'Profile first' })).getByLabelText(
+    'Model',
+  );
 
+  await user.clear(field);
   await user.type(field, 'pear');
 
   ctx.updateResult('images.read-settings', {
@@ -948,7 +855,7 @@ test('it holds every Save while one change of the settings is under way', async 
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
   const first = within(rendered.getByRole('form', { name: 'Profile first' }));
   const second = within(rendered.getByRole('form', { name: 'Profile second' }));
@@ -970,7 +877,7 @@ test('it saves no setting while the read after a change waits or is under way', 
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
   const first = within(rendered.getByRole('form', { name: 'Profile first' }));
   const second = within(rendered.getByRole('form', { name: 'Profile second' }));
@@ -1040,7 +947,7 @@ test('it filters the catalogue and adds the chosen model without copying prices 
 
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
   await user.click(rendered.getByRole('button', { name: 'Add model' }));
   await user.selectOptions(rendered.getByLabelText('Filter by capability'), 'Edit');
 
@@ -1071,7 +978,7 @@ test('it removes only the confirmed profile and keeps the default', async () => 
   const user = userEvent.setup();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
 
   const form = within(rendered.getByRole('form', { name: 'Profile second' }));
 
@@ -1096,7 +1003,7 @@ test('it refuses a duplicate manual name and adds a new profile with unknown pri
   const user = userEvent.setup();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('form', { name: 'Orchard' });
+  await rendered.findByRole('heading', { name: 'Models' });
   await user.click(rendered.getByRole('button', { name: 'Add model' }));
   await user.click(rendered.getByRole('button', { name: 'Add a model manually' }));
 

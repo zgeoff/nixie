@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { pickReadInterval } from './pick-read-interval.ts';
+import { buildMockConnection } from './test-utils/build-mock-connection.ts';
 import { buildMockProvider } from './test-utils/build-mock-provider.ts';
 import type { ModelsRead } from './types.ts';
 
 function setupTest() {
   const models: ModelsRead = {
     providers: [buildMockProvider()],
+    connections: [],
     conversation: { choice: null, waiting: null },
     small: null,
     agentModels: {},
@@ -43,7 +45,7 @@ test('it reads again soon when the read after the copies ended failed', () => {
 test('it reads again soon while someone signs in', () => {
   const ctx = setupTest();
   const signIn = { state: 'waiting' as const, endsAtMs: 900_000, reason: null };
-  const data = { ...ctx.models, providers: [buildMockProvider({ signIn })] };
+  const data = { ...ctx.models, connections: [buildMockConnection({ signIn })] };
 
   expect(pickReadInterval({ data, dataUpdatedAt: 100_000, errorUpdatedAt: 0 })).toBe(10_000);
 });

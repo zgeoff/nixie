@@ -60,7 +60,7 @@ export function buildMediaProviders(clock: Clock, stop: NonNullable<Purpose['sto
         allowOperation: 'calls.allow',
         stop,
         disclosure:
-          'Send live microphone audio, conversation context and tool results to speak on a call.',
+          'Send microphone audio, recent chat, the agent’s persona and instructions, its memory index and tool results, including memories it looks up. Short memories can go in full.',
       }),
     ),
   ];

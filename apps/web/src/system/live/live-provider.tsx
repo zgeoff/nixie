@@ -10,6 +10,7 @@ import { buildFileInfoKey } from '../files/build-file-info-key.ts';
 import { dropFileBytes } from '../files/drop-file-bytes.ts';
 import { dropListedFile } from '../files/omit-forgotten-files.ts';
 import { useBrowserLock } from '../lock/use-browser-lock.ts';
+import { buildAccountWatches } from '../modules/build-account-watches.ts';
 import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
 import { buildOfferStandingKey } from '../modules/build-offer-standing-key.ts';
 import { collectWatchedCardOffers } from '../modules/collect-watched-card-offers.ts';
@@ -102,7 +103,11 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
   const [dropper] = useState(() => createReadDropper(queryClient));
 
   const [feed] = useState(() => {
-    const watches = [...systemWatches, ...modules.flatMap((module) => module.watches ?? [])];
+    const watches = [
+      ...systemWatches,
+      ...buildAccountWatches(modules),
+      ...modules.flatMap((module) => module.watches ?? []),
+    ];
 
     // Answers whether the page now shows what nixie holds.
     const readOperation = (operation: OperationName, event: WireEvent | null): Promise<boolean> => {

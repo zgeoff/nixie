@@ -18,9 +18,10 @@ function setupTest() {
 test('it closes and forgets what you typed once nixie has the key', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('models.connect', null);
+  ctx.stub.updateValue('models.connect', { connectionID: 'grove', pending: false });
 
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
   await ctx.user.type(ctx.page.getByLabelText('Key'), 'a-key-to-paste');
   await ctx.user.type(ctx.page.getByLabelText(/^Last day it works/u), '2027-03-14');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
@@ -36,11 +37,12 @@ test('it closes and forgets what you typed once nixie has the key', async () => 
 test('it stays open with a key you typed during a save', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('models.connect', null);
+  ctx.stub.updateValue('models.connect', { connectionID: 'grove', pending: false });
 
   const gate = ctx.stub.hold('models.connect');
 
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
 
   const field = ctx.page.getByLabelText('Key');
 
@@ -60,11 +62,12 @@ test('it stays open with a key you typed during a save', async () => {
 test('it stays open with a last day you typed during a save, and drops the saved key', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('models.connect', null);
+  ctx.stub.updateValue('models.connect', { connectionID: 'grove', pending: false });
 
   const gate = ctx.stub.hold('models.connect');
 
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
   await ctx.user.type(ctx.page.getByLabelText('Key'), 'a-key-to-paste');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
   await ctx.page.findByRole('button', { name: 'Connecting…' });
@@ -82,11 +85,13 @@ test('it takes a new ID for a key that you paste again after Cancel', async () =
   const ctx = setupTest();
 
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
   await ctx.user.type(ctx.page.getByLabelText('Key'), 'a-key-to-paste');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
   await ctx.page.findByRole('alert');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
   await ctx.user.type(ctx.page.getByLabelText('Key'), 'a-key-to-paste');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
   await ctx.page.findByRole('alert');

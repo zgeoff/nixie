@@ -5,6 +5,22 @@ export type ModelsRead = OutputOf<'models.read'>;
 
 export type ShownProvider = ModelsRead['providers'][number];
 
+export type ShownConnection = ModelsRead['connections'][number];
+
+export type ShownPurpose = ShownProvider['purposes'][number];
+
+export interface SetupDraft {
+  readonly allowed: readonly string[];
+  readonly choices: Readonly<Record<string, string>>;
+  readonly profile: string;
+}
+
+export interface AccountSetup extends SetupDraft {
+  readonly label: string;
+  readonly connectionID: string;
+  readonly pending: boolean;
+}
+
 export type ShownModel = ShownProvider['models'][number];
 
 export type ShownNamedModel = ModelsRead['agentModels'][string];

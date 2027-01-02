@@ -77,7 +77,9 @@ test('it tells the form which input nixie saved', async () => {
   ctx.press('pear-pear-pear');
 
   await waitFor(() => {
-    expect(ctx.onSaved.mock.calls).toStrictEqual([[{ key: 'pear-pear-pear' }]]);
+    expect(ctx.onSaved.mock.calls).toStrictEqual([
+      [{ key: 'pear-pear-pear' }, { kind: 'ran', value: { isReplaced: false } }],
+    ]);
   });
 });
 

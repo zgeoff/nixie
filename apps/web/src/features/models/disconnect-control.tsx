@@ -1,53 +1,51 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import type { ShownProvider } from './types.ts';
+import type { ShownConnection, ShownProvider } from './types.ts';
+import { useAccountRefresh } from './use-account-refresh.ts';
 
 export interface DisconnectControlProps {
   readonly provider: ShownProvider;
+  readonly account: ShownConnection;
+  readonly onDisconnected: (message: string) => void;
 }
 
 // Removes what nixie keeps for the provider. No provider takes a word from nixie that a key ended,
 // so the page then says to end it there.
 export function DisconnectControl(props: DisconnectControlProps): ReactNode {
   const provider = props.provider;
-  const press = usePress('models.disconnect', provider);
-  const queryClient = useQueryClient();
+  const press = usePress('models.disconnect', props.account);
+  const refresh = useAccountRefresh();
   const [isOpen, setOpen] = useState(false);
 
   const disconnect = useMutation({
-    mutationFn: () => runOperation(press, { provider: provider.id }),
+    mutationFn: () => runOperation(press, { connectionID: props.account.connectionID }),
     onSuccess: () => {
       setOpen(false);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') }),
-  });
 
-  if (provider.fingerprint === null) {
-    return disconnect.isSuccess ? (
-      <p role="status">
-        nixie no longer has it. It still works at {provider.name}, so end it there too.
-      </p>
-    ) : null;
-  }
+      props.onDisconnected(
+        `${props.account.label} disconnected. ${provider.connect === 'paste' ? `End the key at ${provider.name} if you no longer need it.` : 'Choose another account for the models that used it.'}`,
+      );
+    },
+    onSettled: refresh,
+  });
 
   return (
     <>
       {isOpen ? (
         <div
-          aria-label={`Disconnect ${provider.name}`}
+          aria-label={`Disconnect ${props.account.label}`}
           className={pageStyles.confirmation}
           role="group"
         >
           <span>
-            Disconnect {provider.name}? What runs on it waits until you connect it again or choose
-            another model.
+            Disconnect {props.account.label} permanently? This stops all its uses and waiting
+            requests. Choose another account for each model that used it.
           </span>
           <button
             disabled={disconnect.isPending}

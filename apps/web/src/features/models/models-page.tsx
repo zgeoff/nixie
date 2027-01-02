@@ -1,36 +1,26 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link, useMatchRoute } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { AccountList } from './account-list.tsx';
 import { ChosenModels } from './chosen-models.tsx';
-import { collectShownProviders } from './collect-shown-providers.ts';
-import { pickReadInterval } from './pick-read-interval.ts';
 import { ProviderRow } from './provider-row.tsx';
 import { RequestCopies } from './request-copies.tsx';
+import { useAccountReads } from './use-account-reads.ts';
 
 // Where the user connects the places that run models, and chooses what runs on them.
 export function ModelsPage(): ReactNode {
   const matchRoute = useMatchRoute();
   const isProvidersPage = Boolean(matchRoute({ to: '/model-providers' }));
-  const nixie = useNixieClient();
-
-  const read = useQuery({
-    ...buildOperationQuery(nixie, 'models.read', {}),
-
-    // No event says that a rule starts to keep nixie from the provider, or that the copies ended.
-    refetchInterval: (query) => pickReadInterval(query.state),
-  });
-
+  const read = useAccountReads();
   const models = read.data;
 
   const needsSetup =
     models?.conversation.choice === null &&
     models.providers.some((provider) => provider.connect !== 'none') &&
-    !models.providers.some((provider) => provider.state === 'connected');
+    !models.connections.some((account) => account.state === 'connected') &&
+    !models.providers.some((provider) => provider.connect === 'none');
 
   return (
     <main className={pageStyles.page}>
@@ -67,10 +57,11 @@ export function ModelsPage(): ReactNode {
             </p>
           ))}
           {models.providers.length === 0 ? <p>No model providers are available.</p> : null}
+          <AccountList models={models} />
           {isProvidersPage ? (
             <ul aria-label="Providers" className={pageStyles.stack}>
-              {collectShownProviders(models.providers).map((provider) => (
-                <ProviderRow key={provider.id} provider={provider} />
+              {models.providers.map((provider) => (
+                <ProviderRow key={provider.id} provider={provider} accounts={models.connections} />
               ))}
             </ul>
           ) : (

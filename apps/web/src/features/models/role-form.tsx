@@ -81,6 +81,7 @@ export function RoleForm(props: RoleFormProps): ReactNode {
       </h3>
       {waiting === null ? null : <p role="alert">{waiting}</p>}
       <ChoiceFields
+        purpose={role === 'small' ? 'activity' : 'conversation'}
         current={current}
         none={props.none}
         onPick={(choice) => {

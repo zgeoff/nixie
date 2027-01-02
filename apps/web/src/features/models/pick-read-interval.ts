@@ -18,7 +18,7 @@ export function pickReadInterval(last: LastRead): number | false {
     return false;
   }
 
-  if (last.data.providers.some((provider) => provider.signIn?.state === 'waiting')) {
+  if (last.data.connections.some((connection) => connection.signIn?.state === 'waiting')) {
     return SHORTEST_READ_MS;
   }
 

@@ -1,97 +1,202 @@
-import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
+import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { fieldStyles } from './field-styles.ts';
-import type { ShownProvider } from './types.ts';
+import { namePurpose } from './name-purpose.ts';
+import { PendingSetup } from './pending-setup.tsx';
+import { SetupFields } from './setup-fields.tsx';
+import type { AccountSetup, SetupDraft, ShownConnection, ShownProvider } from './types.ts';
+import { useAccountRefresh } from './use-account-refresh.ts';
 
-export interface KeyFormProps {
+interface KeyFormProps {
   readonly provider: ShownProvider;
+  readonly account?: ShownConnection;
+  readonly accounts?: readonly ShownConnection[];
 }
 
-// Takes a pasted key. The page drops it once nixie has it, and shows only its fingerprint.
+const empty: SetupDraft = { allowed: [], choices: {}, profile: '' };
+
+// A new connection never changes an existing one. Rotation names the revision the owner saw.
 export function KeyForm(props: KeyFormProps): ReactNode {
   const provider = props.provider;
-  const queryClient = useQueryClient();
-  const [isOpen, setOpen] = useState(false);
+  const account = props.account;
+  const accounts = props.accounts;
+  const refresh = useAccountRefresh();
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState('');
   const [lastDay, setLastDay] = useState('');
+  const [draft, setDraft] = useState(empty);
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const [setup, setSetup] = useState<AccountSetup | null>(null);
+  const pasted = provider.connect === 'paste';
+  const basis = JSON.stringify([account?.revision, account?.permissions, account?.choices]);
+  const isConfirmed = confirmed === basis;
 
   const close = () => {
     setOpen(false);
+    setLabel('');
     setLastDay('');
+    setConfirmed(null);
+    setDraft(empty);
   };
 
-  const connect = useSecretSave('models.connect', provider, {
-    onSaved: (saved) => {
+  const operation = account === undefined ? 'models.connect' : 'models.replace';
+
+  const connect = useSecretSave(operation, account ?? provider, {
+    onSaved: (saved, result) => {
+      if ('label' in saved && result.kind === 'ran' && result.value !== null) {
+        setSetup({ ...draft, label: saved.label, ...result.value });
+      }
+
       if (lastDay === (saved.lastDay ?? '')) {
         close();
       }
     },
-    refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') }),
+    refresh,
   });
 
-  if (!isOpen) {
+  const replace = pasted ? 'Replace the key' : 'Sign in again';
+  const action = account === undefined ? 'Connect' : replace;
+  const submit = pasted ? 'Save the key' : 'Get a code';
+  const failed = pasted ? 'The key was not saved.' : 'The sign-in did not start.';
+  const pendingAccount = accounts?.find((item) => item.connectionID === setup?.connectionID);
+
+  if (!open) {
     return (
-      <button
-        className={pageStyles.button}
-        onClick={() => {
-          setOpen(true);
-        }}
-        type="button"
-      >
-        {provider.state === 'connected' ? 'Replace the key' : 'Connect'}
-      </button>
+      <>
+        {setup === null ? null : (
+          <PendingSetup
+            key={setup.connectionID}
+            setup={setup}
+            provider={provider}
+            account={pendingAccount}
+            onClose={() => {
+              setSetup(null);
+            }}
+          />
+        )}
+        <button
+          className={pageStyles.button}
+          type="button"
+          onClick={() => {
+            setSetup(null);
+            setOpen(true);
+          }}
+        >
+          {action}
+        </button>
+      </>
     );
   }
 
   return (
     <form
-      aria-label={`Connect ${provider.name}`}
+      aria-label={`${action} ${account?.label ?? provider.name}`}
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
 
-        connect.mutate({
-          provider: provider.id,
-          key: connect.secret,
-          ...(lastDay === '' ? {} : { lastDay }),
-        });
+        const credential = pasted
+          ? { key: connect.secret.trim(), ...(lastDay === '' ? {} : { lastDay }) }
+          : {};
+
+        if (account === undefined) {
+          connect.mutate({ provider: provider.id, label: label.trim(), ...credential });
+        } else if (isConfirmed) {
+          connect.mutate({
+            connectionID: account.connectionID,
+            expectedRevision: account.revision,
+            sameAccount: true,
+            ...credential,
+          });
+        }
       }}
     >
-      {provider.asks === null ? null : <p>{provider.asks}</p>}
-      <div className={fieldStyles.pair}>
+      {account === undefined ? (
         <TextField
-          label="Key"
-          placeholder="Paste your key or token"
-          autoComplete="off"
+          required
+          label="Account name"
+          maxLength={120}
+          disabled={connect.isPending}
+          placeholder="Studio"
+          value={label}
           onChange={(event) => {
-            connect.setSecret(event.target.value);
+            setLabel(event.target.value);
           }}
-          type="password"
-          value={connect.secret}
         />
-        <TextField
-          label="Last day it works, if it has one"
-          onChange={(event) => {
-            setLastDay(event.target.value);
-          }}
-          type="date"
-          value={lastDay}
-        />
-      </div>
-      {provider.isPlainHTTP ? <p role="note">Anyone on your network can read this key.</p> : null}
+      ) : (
+        <>
+          <p>
+            Waiting requests and all permitted uses will use the new sign-in for {account.label}. To
+            change billing accounts, connect a new account.
+          </p>
+          <p className={pageStyles.muted}>
+            Permitted uses ·{' '}
+            {account.permissions.map((purpose) => namePurpose(purpose)).join(', ') || 'None'}
+          </p>
+          <label className={pageStyles.actions}>
+            <TickBox
+              label="This is the same account"
+              isTicked={isConfirmed}
+              onTick={(checked) => {
+                const approved = checked ? basis : null;
+
+                setConfirmed(approved);
+              }}
+            />
+            This is the same account
+          </label>
+        </>
+      )}
+      {pasted ? (
+        <>
+          {provider.asks === null ? null : <p>{provider.asks}</p>}
+          <div className={fieldStyles.pair}>
+            <TextField
+              label="Key"
+              placeholder="Paste your key or token"
+              autoComplete="off"
+              onChange={(event) => {
+                connect.setSecret(event.target.value);
+              }}
+              type="password"
+              value={connect.secret}
+            />
+            <TextField
+              label="Last day it works, if it has one"
+              type="date"
+              onChange={(event) => {
+                setLastDay(event.target.value);
+              }}
+              value={lastDay}
+            />
+          </div>
+          {provider.isPlainHTTP ? (
+            <p role="note">Anyone on your network can read this key.</p>
+          ) : null}
+        </>
+      ) : null}
+      {account === undefined ? (
+        <fieldset disabled={connect.isPending} className={pageStyles.stack}>
+          <SetupFields provider={provider} draft={draft} onDraft={setDraft} />
+        </fieldset>
+      ) : null}
       <div className={pageStyles.actions}>
         <button
           className={pageStyles.button}
-          disabled={connect.isPending || connect.secret.trim() === ''}
+          disabled={
+            connect.isPending ||
+            (pasted && connect.secret.trim() === '') ||
+            (account === undefined ? label.trim() === '' : !isConfirmed)
+          }
           type="submit"
         >
-          {connect.isPending ? 'Connecting…' : 'Save the key'}
+          {connect.isPending ? 'Connecting…' : submit}
         </button>
         <button
           className={pageStyles.button}
@@ -108,7 +213,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
       </div>
       <PressWait press={connect.press} />
       {connect.error === null ? null : (
-        <p role="alert">{describePressError('The key was not saved.', connect.error)}</p>
+        <p role="alert">{describePressError(failed, connect.error)}</p>
       )}
     </form>
   );

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { AccountPicker } from './account-picker.tsx';
 import { buildChoice } from './build-choice.ts';
 import { fieldStyles } from './field-styles.ts';
 import { findShownModel } from './find-shown-model.ts';
@@ -10,6 +11,7 @@ import type { ShownChoice, ShownProvider } from './types.ts';
 
 export interface ChoiceFieldsProps {
   readonly providers: readonly ShownProvider[];
+  readonly purpose: string;
 
   // The choice that nixie has, whose cache time and pinned provider belong to its model.
   readonly current: ShownChoice | null;
@@ -22,7 +24,11 @@ export interface ChoiceFieldsProps {
 
 // Picks a model, its effort and what belongs to the model alone.
 export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
-  const providers = props.providers;
+  const providers = props.providers.filter(
+    (product) =>
+      product.connect === 'none' || product.purposes.some((use) => use.id === props.purpose),
+  );
+
   const picked = props.picked;
   const found = picked === null ? null : findShownModel(providers, picked);
 
@@ -39,7 +45,14 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
       return;
     }
 
-    const choice = { provider: option.provider.id, model: option.model.id, effort };
+    const choice = {
+      provider: option.provider.id,
+      model: option.model.id,
+      effort,
+      ...(picked?.provider === option.provider.id && picked.connectionID !== undefined
+        ? { connectionID: picked.connectionID }
+        : {}),
+    };
 
     props.onPick(buildChoice(props.current, choice));
   };
@@ -65,7 +78,7 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
               </option>
             ) : null}
             {providers.map((provider) => (
-              <optgroup key={provider.id} label={formatGroup(provider)}>
+              <optgroup key={provider.id} label={provider.name}>
                 {provider.models.map((model) => (
                   <option key={model.id} value={toValue(provider.id, model.id)}>
                     {model.name}
@@ -96,6 +109,24 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
       </div>
       {picked === null || found === null ? null : (
         <>
+          <AccountPicker
+            purpose={props.purpose}
+            provider={picked.provider}
+            connectionID={picked.connectionID ?? null}
+            onPick={(connectionID) => {
+              props.onPick(
+                buildChoice(props.current, {
+                  provider: picked.provider,
+                  model: picked.model,
+                  effort: picked.effort,
+                  ...(connectionID === null ? {} : { connectionID }),
+                }),
+              );
+            }}
+          />
+          {picked.connectionID === undefined && found.provider.connect !== 'none' ? (
+            <p className={pageStyles.muted}>Choose an account before this model can run.</p>
+          ) : null}
           <p className={pageStyles.muted}>{formatPrices(found.model.prices)}</p>
           <Disclosure label="More settings">
             <div className={pageStyles.stack}>
@@ -137,10 +168,6 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
 
 function toValue(provider: string, model: string): string {
   return JSON.stringify([provider, model]);
-}
-
-function formatGroup(provider: ShownProvider): string {
-  return provider.state === 'connected' ? provider.name : `${provider.name} (not connected)`;
 }
 
 function toPinned(choice: ShownChoice, text: string): ShownChoice {

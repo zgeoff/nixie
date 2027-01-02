@@ -11,6 +11,18 @@ import { ThreadCalls } from './thread-calls.tsx';
 // other page and on the lock's cover.
 export const callsModule: WebModule<'calls'> = {
   name: 'calls',
+  accountUse: {
+    event: 'calls.settings-changed',
+    purpose: 'live-speech',
+    read: 'calls.read',
+    change: 'calls.change',
+    allow: (connectionID) => ({ operation: 'calls.allow', input: { connectionID } }),
+    choose: (choice) =>
+      Promise.resolve({
+        operation: 'calls.change',
+        input: { connectionID: choice.connectionID, model: choice.model },
+      }),
+  },
   settings: { label: 'Call settings', to: '/call-settings' },
   needs: ['calls.read'],
   routes: (root: AnyRoute) => [
