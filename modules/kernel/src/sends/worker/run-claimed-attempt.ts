@@ -36,7 +36,7 @@ export function runClaimedAttempt(
         key: claim.key,
         attempt: claim.attempt,
         times: claim.times,
-        given: claim.given,
+        isAnswered: claim.isAnswered,
         signal: access.signal,
         log: nameLog(deps.context.writeLine, claim.feature),
         destinations: claim.destinations,

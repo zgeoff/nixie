@@ -7,7 +7,6 @@ import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { undoInput } from '../../inputs/notices-input.ts';
 import type { UndoInput } from '../../inputs/notices-input.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
-import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import type { MemoryScope, MemorySubject } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
@@ -58,18 +57,6 @@ export function buildUndo(
 
       if (itemID === null || lookup?.kind !== 'found') {
         return refuse({ kind: 'not-found', message: 'No notice that can be undone has that ID.' });
-      }
-
-      const subjects = await readTouchedSubjects(tx, parts, {
-        itemID,
-        notice: input.notice,
-        reach,
-      });
-
-      const refusal = await readOwnNotesRefusal(tx, parts, tx.action, subjects);
-
-      if (refusal !== null) {
-        return refuse(refusal);
       }
 
       const changes = await readItemChanges(tx, itemID);

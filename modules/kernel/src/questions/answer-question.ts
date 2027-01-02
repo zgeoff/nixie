@@ -3,14 +3,12 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { StoredInput, WaitMarks } from '../act/types.ts';
 import { withWriteSkippingWait } from '../act/with-write-skipping-wait.ts';
-import type { JsonObject } from '../core-tier/types.ts';
 import { writeHeldAnswer } from '../holds/write-held-answer.ts';
 import type { Answerer, KernelContext, KernelParts, KernelWriteTx } from '../kernel-parts.ts';
 import type { Answer, AnswerResult, Hold, Issue, UserEdit } from '../types.ts';
 import {
   buildAnswerSnapshot,
   claimQuestion,
-  isAsk,
   readAnswerFacts,
   readQuestionRow,
 } from './claim-question.ts';
@@ -74,20 +72,12 @@ export async function answerQuestion(
     return { kind: 'stale', current: step.current };
   }
 
-  const given = isAsk(before.row) ? buildGiven(before.reading.facts.current, answer) : null;
-
-  if (given?.kind === 'invalid') {
-    return { kind: 'invalid-edit', issues: given.issues };
-  }
-
   // Whether a send happened changes nothing until its work goes on. The question stays open.
   if (step.kind === 'unknown-send' && before.heldBy.length > 0) {
     return writeHeld(area, answerer, answer, { by: before.heldBy, when });
   }
 
   if (step.kind !== 'approve-action') {
-    const value = given?.value ?? null;
-
     return withWriteSkippingWait(area, async (ktx, marks) => {
       if (when.kind === 'now') {
         await when.checkAgain(ktx);
@@ -100,14 +90,13 @@ export async function answerQuestion(
       const claimed = await claimQuestion(ktx, area.parts, {
         answer,
         answerer,
-        input: value,
+        input: null,
         heldAtMs,
       });
 
       return runClaim(ktx, area.parts, claimed, {
         marks,
         answerer,
-        given: value,
         note: answer.note,
         heldAtMs,
       });
@@ -172,28 +161,6 @@ export async function answerQuestion(
   return { kind: 'answered', result: resumed };
 }
 
-type Given =
-  | { readonly kind: 'given'; readonly value: JsonObject }
-  | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
-
-// What the user filled in for an attempt that asked, under each field's edit path. An approval with
-// no edits gives an empty object, so the next attempt never reads an older answer.
-function buildGiven(current: AnswerFacts['current'], answer: Answer): Given | null {
-  if (answer.choice !== 'approve' || current?.kind !== 'drawn') {
-    return null;
-  }
-
-  const filled = buildEditedInput({}, current.value, answer.edits ?? []);
-
-  if (filled.kind === 'invalid-edit') {
-    return { kind: 'invalid', issues: filled.issues };
-  }
-
-  const value = z.record(z.string(), z.json()).parse(filled.input);
-
-  return { kind: 'given', value };
-}
-
 interface Held {
   readonly by: readonly Hold[];
   readonly when: GivenWhen;
@@ -220,7 +187,6 @@ function writeHeld(
 interface GivenAnswer {
   readonly marks: WaitMarks;
   readonly answerer: Answerer;
-  readonly given: JsonObject | null;
   readonly note: string | undefined;
   readonly heldAtMs: number | null;
 }
@@ -274,7 +240,6 @@ async function runClaim(
     .with({ kind: 'attempt' }, async (attempt) => {
       await parts().sends.onAttemptAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
         choice: attempt.choice,
-        given: answered.given,
         atMs: answered.heldAtMs ?? ktx.nowMs,
       });
     })

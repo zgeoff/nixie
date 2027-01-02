@@ -187,7 +187,7 @@ test('it holds a send for an attempt question, then queues it once the owner app
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',
     atMs: 5000,
-    clear: { choice: 'approve', hasGiven: false },
+    clear: { choice: 'approve' },
   });
 
   const send = await ctx.readSend('s-1');
@@ -202,7 +202,7 @@ test('it holds a send for an attempt question, then queues it once the owner app
   });
 });
 
-test('it counts an attempt that asked the user apart, and keeps the event that holds the answer', async () => {
+test('it counts an attempt that asked the user apart, and keeps the event of the answer', async () => {
   const ctx = await setupTest();
 
   await ctx.appendSendEvent('s-1', {
@@ -234,8 +234,7 @@ test('it counts an attempt that asked the user apart, and keeps the event that h
   const answered = await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',
     atMs: 5000,
-    clear: { choice: 'approve', hasGiven: true },
-    payload: { given: { depth: '20' } },
+    clear: { choice: 'approve' },
   });
 
   const send = await ctx.readSend('s-1');
@@ -253,7 +252,7 @@ test('it counts an attempt that asked the user apart, and keeps the event that h
   });
 });
 
-test("it keeps what the user filled in for an attempt when they later approve the rules' question", async () => {
+test("it keeps the user's answer to an attempt when they later approve the rules' question", async () => {
   const ctx = await setupTest();
 
   await ctx.appendSendEvent('s-1', {
@@ -279,8 +278,7 @@ test("it keeps what the user filled in for an attempt when they later approve th
   const given = await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',
     atMs: 3000,
-    clear: { choice: 'approve', hasGiven: true },
-    payload: { given: { depth: '20' } },
+    clear: { choice: 'approve' },
   });
 
   await ctx.appendSendEvent('s-1', {
@@ -292,8 +290,7 @@ test("it keeps what the user filled in for an attempt when they later approve th
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',
     atMs: 5000,
-    clear: { choice: 'approve', hasGiven: true },
-    payload: { given: {} },
+    clear: { choice: 'approve' },
   });
 
   const send = await ctx.readSend('s-1');
@@ -377,7 +374,7 @@ test('it records when the owner chose to send an unknown send again', async () =
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',
     atMs: 90_000,
-    clear: { choice: 'retry', hasGiven: false },
+    clear: { choice: 'retry' },
   });
 
   const send = await ctx.readSend('s-1');
@@ -478,7 +475,7 @@ test('it looks first at a send you answered midway, also when the record of when
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',
     atMs: 5000,
-    clear: { choice: 'approve', hasGiven: false },
+    clear: { choice: 'approve' },
   });
 
   const send = await ctx.readSend('s-1');
@@ -523,7 +520,7 @@ test('it looks first at a send you answered midway when the clock moved back dur
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',
     atMs: 5000,
-    clear: { choice: 'approve', hasGiven: false },
+    clear: { choice: 'approve' },
   });
 
   const send = await ctx.readSend('s-1');

@@ -167,12 +167,11 @@ async function writeNewSendEvent(
 
       const held = await readRow();
 
-      // What the user fills in for an attempt never approves it, and an approval for the rules never
-      // replaces what they filled in.
-      const given: Partial<SendRow> = answered.hasGiven ? { given_event_id: event.eventID } : {};
-
+      // An answer to an attempt never approves it, and an approval for the rules never replaces it.
       const answeredAttempt: Partial<SendRow> =
-        held.held_by === 'attempt' ? given : { answered_at_ms: answered.givenAtMs ?? event.atMs };
+        held.held_by === 'attempt'
+          ? { given_event_id: event.eventID }
+          : { answered_at_ms: answered.givenAtMs ?? event.atMs };
 
       const values: Partial<SendRow> =
         answered.choice === 'approve'

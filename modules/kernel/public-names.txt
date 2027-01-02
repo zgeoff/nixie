@@ -94,7 +94,7 @@
 @heynixie/kernel AttemptContext.destinations
 @heynixie/kernel AttemptContext.destinations.id
 @heynixie/kernel AttemptContext.destinations.kind
-@heynixie/kernel AttemptContext.given
+@heynixie/kernel AttemptContext.isAnswered
 @heynixie/kernel AttemptContext.key
 @heynixie/kernel AttemptContext.log
 @heynixie/kernel AttemptContext.network
@@ -455,6 +455,10 @@
 @heynixie/kernel NeedsUserError
 @heynixie/kernel NeedsUserError.changed
 @heynixie/kernel NeedsUserError.fields
+@heynixie/kernel NeedsUserError.fields.file
+@heynixie/kernel NeedsUserError.fields.html
+@heynixie/kernel NeedsUserError.fields.label
+@heynixie/kernel NeedsUserError.fields.value
 @heynixie/kernel NetworkPass
 @heynixie/kernel NetworkRequest
 @heynixie/kernel NetworkRequest.maxBytes

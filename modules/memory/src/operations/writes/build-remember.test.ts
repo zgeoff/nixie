@@ -230,30 +230,6 @@ test('it refuses a cited record of a type no feature declares', async () => {
   expect(written).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-source' } });
 });
 
-test('it refuses a thread that may not write notes about the assistant, also on an approved card', async () => {
-  const ctx = await startMemoryHost({ allowsOwnNotes: false, asksBeforeAssistantChanges: true });
-
-  const held = await ctx.inThread('thread-1').act('memory.remember', {
-    ...ctx.labels,
-    text: 'Answers too long',
-    subject: 'self',
-  });
-
-  expect(held).toMatchObject({ kind: 'refused', refusal: { kind: 'own-notes-not-allowed' } });
-});
-
-test('it refuses every thread a note about the assistant when memory has no port for that grant', async () => {
-  const ctx = await startMemoryHost({ omitsOwnNotesPort: true });
-
-  const written = await ctx.inThread('thread-1').act('memory.remember', {
-    ...ctx.labels,
-    text: 'Answers too long',
-    subject: 'self',
-  });
-
-  expect(written).toMatchObject({ kind: 'refused', refusal: { kind: 'own-notes-not-allowed' } });
-});
-
 test('it keeps the thread and the model that wrote an item', async () => {
   const ctx = await setupTest();
 

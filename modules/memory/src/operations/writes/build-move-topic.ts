@@ -1,6 +1,8 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { requireReach } from '@heynixie/versions';
+import type { Reach } from '@heynixie/versions';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { moveTopicInput } from '../../inputs/move-topic-input.ts';
@@ -8,7 +10,6 @@ import type { MoveTopicInput } from '../../inputs/move-topic-input.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
-import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import { buildMovePlan } from '../../move/build-move-plan.ts';
 import type { MovePlan } from '../../move/build-move-plan.ts';
@@ -43,7 +44,8 @@ export function buildMoveTopic(
     describeRefusal: describeMemoryRefusal,
     effects: listChangeEffects(NAME),
     check: async (input, tx) => {
-      const plan = await readMovePlan(tx, parts, input, tx.action);
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const plan = await readMovePlan(tx, parts, input, reach);
 
       return plan.kind === 'refused' ? plan : undefined;
     },
@@ -84,7 +86,8 @@ export function buildMoveTopic(
       };
     },
     apply: async (tx, input) => {
-      const plan = await readMovePlan(tx, parts, input, tx.action);
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const plan = await readMovePlan(tx, parts, input, reach);
 
       if (plan.kind === 'refused') {
         return plan;
@@ -105,8 +108,6 @@ export function buildMoveTopic(
         });
       }
 
-      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
-
       const lookups = await readMemoryItems(
         tx,
         parts,
@@ -117,14 +118,15 @@ export function buildMoveTopic(
       for (const [index, move] of moves.entries()) {
         const found = lookups[index];
 
-        if (found?.kind !== 'found') {
-          return refuse(
-            pickItemRefusal(found ?? { kind: 'missing' }, move.row.version, parts.ownerName) ?? {
-              kind: 'not-found',
-              message: `Item ${move.row.shortID} is gone, so nothing moved.`,
-            },
-          );
+        invariant(found !== undefined, 'each item that moves was looked up');
+
+        const stale = pickItemRefusal(found, move.row.version, parts.ownerName);
+
+        if (stale !== null) {
+          return refuse(stale);
         }
+
+        invariant(found.kind === 'found', 'an item that is missing or damaged was refused');
 
         const moved = await writeNextVersion(tx, parts, {
           found,
@@ -150,9 +152,8 @@ async function readMovePlan(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   input: MoveTopicInput,
-  action: ActionOrigin,
+  reach: Reach,
 ): Promise<MovePlan> {
-  const reach = await requireReach(tx.wired, parts.agents, action.actor);
   const rows = await readLabelRows(tx, parts, { reach });
 
   if (input.expected !== undefined) {
@@ -169,18 +170,7 @@ async function readMovePlan(
     }
   }
 
-  const plan = buildMovePlan(rows, input);
-
-  if (plan.kind === 'refused') {
-    return plan;
-  }
-
-  const refusal = await readOwnNotesRefusal(tx, parts, action, [
-    ...plan.moves.map((move) => move.row.subject),
-    input.to.subject,
-  ]);
-
-  return refusal === null ? plan : refuse(refusal);
+  return buildMovePlan(rows, input);
 }
 
 // The place in the log of each item's last change.

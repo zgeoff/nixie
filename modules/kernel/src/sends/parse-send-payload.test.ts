@@ -4,7 +4,6 @@ import { parseSendPayload } from './parse-send-payload.ts';
 
 test.each([
   ['kernel.send-queued', { intent: { bed: 'north' } }],
-  ['kernel.send-answered', { given: { code: 'heron' } }],
   ['kernel.send-outcome', { sent: { orderID: 'order-1' } }],
   ['kernel.send-outcome', { reason: 'the shop is shut' }],
   ['kernel.send-outcome', {}],
@@ -22,7 +21,6 @@ test('it drops a field it does not know, and keeps the whole intent', () => {
 
 test.each([
   ['kernel.send-queued', {}, 'intent'],
-  ['kernel.send-answered', { given: 'heron' }, 'given'],
   ['kernel.send-outcome', { reason: 42 }, 'reason'],
 ] as const)('it refuses %s with %o, and names the field', (kind, stored, field) => {
   expect(() => parseSendPayload(kind, stored)).toThrowWithMessage(

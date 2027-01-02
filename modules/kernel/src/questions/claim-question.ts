@@ -194,8 +194,7 @@ export async function readCurrentCard(
 }
 
 // An attempt asked the user with NeedsUserError, so its card shows what the attempt asked, which
-// nothing redraws, and what the user fills in goes to the next attempt, never into the action's
-// input.
+// nothing redraws.
 export function isAsk(row: QuestionRow): boolean {
   return (
     row.send_id !== null &&

@@ -11,7 +11,6 @@ const SENTENCES: Readonly<Record<RefusalKind, string>> = {
   'not-retired': 'The item is not retired.',
   unchanged: 'The item is that way already.',
   damaged: 'nixie cannot read the item. It can still be forgotten.',
-  'own-notes-not-allowed': 'This thread may not write notes about the assistant.',
   'empty-move': 'No item has that topic.',
   'same-topic': 'Every item is under that topic already.',
   'topic-too-long': 'An item would get a topic that is too long.',

@@ -23,7 +23,6 @@ export const memoryRefusal = z.object({
     'not-retired',
     'unchanged',
     'damaged',
-    'own-notes-not-allowed',
     'empty-move',
     'same-topic',
     'topic-too-long',

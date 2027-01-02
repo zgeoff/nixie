@@ -77,7 +77,9 @@ export function pickAnswerStep(
     return invalid(['choice'], 'the time to send it again has passed');
   }
 
-  if ((answer.edits ?? []).length > 0 && offered.takesEdits !== true) {
+  const takesEdits = offered.takesEdits === true && question.target === 'action';
+
+  if ((answer.edits ?? []).length > 0 && !takesEdits) {
     return invalid(['edits'], `${answer.choice} takes no edits`);
   }
 

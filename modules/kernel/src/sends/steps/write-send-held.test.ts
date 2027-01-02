@@ -93,12 +93,12 @@ async function setupTest() {
         new SendRefusedError('mail.test is busy', { changed: 'nothing', canClear: true }),
       ),
 
-    // The service wants a code before it takes the mail, and says where to put it.
-    askForCode: () =>
+    // The service wants the user's word before it takes the mail.
+    askFirst: () =>
       Promise.reject(
-        new NeedsUserError('mail.test asks: What is the sign-in code?', {
+        new NeedsUserError('mail.test asks: Is this you?', {
           changed: 'nothing',
-          fields: [{ label: 'Code', edit: { path: ['code'], kind: 'text' } }],
+          fields: [{ label: 'Signed in from', value: 'Leith' }],
         }),
       ),
     hangUntilCut: (request: CourierRequest) =>
@@ -109,12 +109,11 @@ async function setupTest() {
       }),
     readOpenQuestions,
     readNextAsk,
-    answer: (ask: AttemptAsk, choice: string, code?: string) =>
+    answer: (ask: AttemptAsk, choice: string) =>
       owner.act('kernel.answer', {
         questionID: ask.id,
         choice,
         seenDescriptionVersion: ask.version,
-        ...(code === undefined ? {} : { edits: [{ path: ['code'], value: code }] }),
       }),
     readSend: () =>
       testHost.store.withReadTransaction((tx) =>
@@ -151,10 +150,10 @@ test('it tells of an approved mail once, when the mail went out', async () => {
   expect(ctx.notices.map((notice) => notice.result.kind)).toStrictEqual(['done']);
 });
 
-test("it shows you the service's question with the fields it asks you to fill in", async () => {
+test("it shows you the service's question with its lines", async () => {
   const ctx = await setupTest();
 
-  ctx.mailbox.deliver = ctx.askForCode;
+  ctx.mailbox.deliver = ctx.askFirst;
 
   await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
@@ -167,8 +166,8 @@ test("it shows you the service's question with the fields it asks you to fill in
     description: {
       kind: 'drawn',
       value: {
-        sentence: 'mail.test asks: What is the sign-in code?',
-        fields: [{ label: 'Code', edit: { path: ['code'], kind: 'text' } }],
+        sentence: 'mail.test asks: Is this you?',
+        fields: [{ label: 'Signed in from', value: 'Leith' }],
       },
       version: expect.any(String),
     },
@@ -184,21 +183,8 @@ test("it scrubs the service's question before the log keeps it", async () => {
       new NeedsUserError('mail.test asks you to confirm hose-key-77', {
         changed: 'nothing',
         fields: [
-          { label: 'Code for hose-key-77', edit: { path: ['code'], kind: 'text' } },
-          { label: 'Hint', value: 'It starts with hose-key-77' },
+          { label: 'Hint for hose-key-77', value: 'It starts with hose-key-77' },
           { label: 'Page', html: '<p>hose-key-77</p>' },
-          {
-            label: 'Reply',
-            edit: {
-              path: ['reply'],
-              kind: 'schema',
-              schema: {
-                type: 'object',
-                description: 'Quote hose-key-77',
-                properties: { 'hose-key-77': { type: 'string' } },
-              },
-            },
-          },
         ],
       }),
     );
@@ -220,31 +206,18 @@ test("it scrubs the service's question before the log keeps it", async () => {
   expect(description).toStrictEqual({
     sentence: 'mail.test asks you to confirm [cut]',
     fields: [
-      { label: 'Code for [cut]', edit: { path: ['code'], kind: 'text' } },
-      { label: 'Hint', value: 'It starts with [cut]' },
+      { label: 'Hint for [cut]', value: 'It starts with [cut]' },
       { label: 'Page', html: '<p>[cut]</p>' },
-      {
-        label: 'Reply',
-        edit: {
-          path: ['reply'],
-          kind: 'schema',
-          schema: {
-            type: 'object',
-            description: 'Quote [cut]',
-            properties: { '[cut]': { type: 'string' } },
-          },
-        },
-      },
     ],
   });
 });
 
 test.each(['restart', 'crash'] as const)(
-  'it hands what you filled in to the next attempt, after a %s too',
+  'it tells the next attempt that you answered, after a %s too',
   async (end) => {
     const ctx = await setupTest();
 
-    ctx.mailbox.deliver = ctx.askForCode;
+    ctx.mailbox.deliver = ctx.askFirst;
 
     await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
@@ -252,7 +225,7 @@ test.each(['restart', 'crash'] as const)(
 
     ctx.mailbox.deliver = ctx.hangUntilCut;
 
-    await ctx.answer(ask, 'approve', '4521');
+    await ctx.answer(ask, 'approve');
 
     await waitForQuiet();
 
@@ -269,45 +242,25 @@ test.each(['restart', 'crash'] as const)(
 
     await waitForQuiet();
 
-    expect(ctx.mailbox.requests.map((request) => request.given)).toStrictEqual([
-      null,
-      { code: '4521' },
-      { code: '4521' },
+    expect(ctx.mailbox.requests.map((request) => request.isAnswered)).toStrictEqual([
+      false,
+      true,
+      true,
     ]);
   },
 );
 
-test('it keeps what you filled in when the action is forgotten', async () => {
-  const ctx = await setupTest();
-
-  ctx.mailbox.deliver = ctx.askForCode;
-
-  const mailed = await ctx.you.act('courier.mail', { to: 'fern@example.test' });
-  const ask = await ctx.readNextAsk();
-
-  invariant(mailed.kind === 'sending', `the mail ended ${mailed.kind}`);
-
-  ctx.mailbox.deliver = ctx.hangUntilCut;
-
-  await ctx.answer(ask, 'approve', '4521');
-  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: mailed.actionID } });
-
-  const answered = await ctx.readKindPayloads('kernel.send-answered');
-
-  expect(answered).toStrictEqual([expect.objectContaining({ kind: 'present' })]);
-});
-
 test('it keeps asking you, and never fails the mail, when the service asks five times in a row', async () => {
   const ctx = await setupTest();
 
-  ctx.mailbox.deliver = ctx.askForCode;
+  ctx.mailbox.deliver = ctx.askFirst;
 
   await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
-  for (const code of ['1', '2', '3', '4', '5']) {
+  for (let asked = 0; asked < 5; asked += 1) {
     const ask = await ctx.readNextAsk();
 
-    await ctx.answer(ask, 'approve', code);
+    await ctx.answer(ask, 'approve');
   }
 
   await ctx.readNextAsk();
@@ -324,7 +277,7 @@ test('it keeps asking you, and never fails the mail, when the service asks five 
 test('it calls the mail off, and sends nothing more, when you reject what the service asks', async () => {
   const ctx = await setupTest();
 
-  ctx.mailbox.deliver = ctx.askForCode;
+  ctx.mailbox.deliver = ctx.askFirst;
 
   await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
@@ -348,7 +301,7 @@ test('it calls the mail off, and sends nothing more, when you reject what the se
 test("it asks you a rule's question after you answer the service, and keeps your answer for the attempt", async () => {
   const ctx = await setupTest();
 
-  ctx.mailbox.deliver = ctx.askForCode;
+  ctx.mailbox.deliver = ctx.askFirst;
 
   await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
@@ -357,7 +310,7 @@ test("it asks you a rule's question after you answer the service, and keeps your
   ctx.rule.asksBeforeAttempt = true;
   ctx.mailbox.deliver = () => Promise.resolve('msg-1');
 
-  await ctx.answer(serviceAsk, 'approve', '4521');
+  await ctx.answer(serviceAsk, 'approve');
 
   const ruleAsk = await ctx.readNextAsk();
 
@@ -372,7 +325,7 @@ test("it asks you a rule's question after you answer the service, and keeps your
   expect({
     reason: ruleAsk.question.reason,
     requestsBeforeApproval,
-    given: ctx.mailbox.requests.map((request) => request.given),
+    answered: ctx.mailbox.requests.map((request) => request.isAnswered),
   }).toStrictEqual({
     reason: {
       kind: 'ruling',
@@ -380,7 +333,7 @@ test("it asks you a rule's question after you answer the service, and keeps your
       sendID: expect.any(String),
     },
     requestsBeforeApproval: 1,
-    given: [null, { code: '4521' }],
+    answered: [false, true],
   });
 });
 
@@ -465,7 +418,7 @@ test('it closes the question whether the mail went out, and says that it may hav
 test('it fails the mail after five refusals, never counting a question the service asked you as a try', async () => {
   const ctx = await setupTest();
 
-  ctx.mailbox.deliver = ctx.askForCode;
+  ctx.mailbox.deliver = ctx.askFirst;
 
   await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
@@ -473,7 +426,7 @@ test('it fails the mail after five refusals, never counting a question the servi
 
   ctx.mailbox.deliver = ctx.refuseBusy;
 
-  await ctx.answer(asked, 'approve', '1234');
+  await ctx.answer(asked, 'approve');
 
   await waitFor(async () => {
     ctx.clock.advance(1_800_000);
@@ -507,7 +460,7 @@ test('it fails the mail after five refusals, never counting a question the servi
 test("it calls the mail off as a stop, and sends nothing more, when a newer mail's question replaces the service's question", async () => {
   const ctx = await setupTest();
 
-  ctx.mailbox.deliver = ctx.askForCode;
+  ctx.mailbox.deliver = ctx.askFirst;
 
   const mailed = await ctx.inRun('run-3').act('courier.mail', { to: 'fern@example.test' });
 

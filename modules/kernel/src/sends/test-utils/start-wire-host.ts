@@ -79,8 +79,8 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
     },
     readQuestions,
 
-    // Answers the one open question, as the user does on its card, with what they fill in.
-    answer: async (choice: string, given: Readonly<Record<string, string>> = {}) => {
+    // Answers the one open question, as the user does on its card.
+    answer: async (choice: string) => {
       const [question] = await readQuestions();
 
       invariant(question !== undefined, 'a question is open');
@@ -90,7 +90,6 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
         choice,
         seenDescriptionVersion:
           question.description.kind === 'drawn' ? question.description.version : null,
-        edits: Object.entries(given).map(([name, value]) => ({ path: [name], value })),
       });
 
       await waitForQuiet();

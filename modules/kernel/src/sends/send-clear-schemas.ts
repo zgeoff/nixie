@@ -24,7 +24,6 @@ export const sendClearSchemas = {
   }),
   'kernel.send-answered': z.object({
     choice: z.enum(['approve', 'retry']),
-    hasGiven: z.boolean(),
     givenAtMs: timeMs.exactOptional(),
   }),
   'kernel.send-attempt-started': z.object({ attempt: z.int(), key: z.string() }),

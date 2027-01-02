@@ -10,12 +10,11 @@ type MemoryPorts = Pick<
   | 'describeRecord'
   | 'probeOwnMessage'
   | 'probeOwnTurn'
-  | 'readOwnNotesGrant'
   | 'scrubText'
 >;
 
 // Memory's ports for a test that runs no model: no thread has a model or a transcript, no record has
-// words, no secret is known, and every thread may write the assistant's own notes.
+// words and no secret is known.
 export function buildTestPorts(): MemoryPorts {
   return {
     agents: buildAgentLookup({ userIDs: ['owner'], agentIDs: ['assistant'] }),
@@ -26,6 +25,5 @@ export function buildTestPorts(): MemoryPorts {
     describeRecord: () => Promise.resolve(null),
     probeOwnMessage: () => Promise.resolve(false),
     probeOwnTurn: () => Promise.resolve(false),
-    readOwnNotesGrant: () => Promise.resolve(true),
   };
 }

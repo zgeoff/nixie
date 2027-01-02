@@ -321,7 +321,6 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
             subject: { type: 'kernel.send', id: sendID },
             clear: {
               choice: 'retry',
-              hasGiven: false,
               ...(answer.atMs === ktx.nowMs ? {} : { givenAtMs: answer.atMs }),
             },
           });
@@ -351,14 +350,8 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         subject: { type: 'kernel.send', id: sendID },
         clear: {
           choice: 'approve',
-          hasGiven: answer.given !== null,
           ...(answer.atMs === ktx.nowMs ? {} : { givenAtMs: answer.atMs }),
         },
-        ...(answer.given === null
-          ? {}
-          : {
-              payload: { given: answer.given },
-            }),
       });
 
       // The attempt that asked may have changed something, so its probe goes before the next one. The

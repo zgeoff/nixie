@@ -1,6 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
 import { requireReach } from '@heynixie/versions';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
@@ -11,7 +12,6 @@ import { pickStateRefusal } from '../../items/pick-state-refusal.ts';
 import type { StateChange } from '../../items/pick-state-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import type { FoundItem } from '../../items/read-memory-items.ts';
-import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import { readWriter } from '../../items/read-writer.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
@@ -128,26 +128,17 @@ async function readChangeable(
 
   const stale = pickItemRefusal(lookup, input.version, parts.ownerName);
 
-  if (stale !== null || lookup.kind !== 'found') {
-    return refuse(
-      stale ?? {
-        kind: 'not-found',
-        message: 'No memory item has that ID. Find it with memory_recall.',
-      },
-    );
+  if (stale !== null) {
+    return refuse(stale);
   }
+
+  invariant(lookup.kind === 'found', 'an item that is missing or damaged was refused');
 
   const item = lookup.item;
   const stateRefusal = pickStateRefusal(change, item);
 
   if (stateRefusal !== null) {
     return refuse(stateRefusal);
-  }
-
-  const ownNotes = await readOwnNotesRefusal(tx, parts, request.action, [item.body.subject]);
-
-  if (ownNotes !== null) {
-    return refuse(ownNotes);
   }
 
   return { kind: 'found', found: lookup };
