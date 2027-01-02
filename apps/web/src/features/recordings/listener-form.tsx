@@ -65,8 +65,8 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
         change.mutate({
           ...(connectionID === recordings.connectionID ? {} : { connectionID }),
           model: model.trim(),
-          ...(dollarsPerSecond === undefined ? {} : { dollarsPerSecond }),
-          ...(dollarsPerQuestion === undefined ? {} : { dollarsPerQuestion }),
+          dollarsPerSecond: dollarsPerSecond ?? null,
+          dollarsPerQuestion: dollarsPerQuestion ?? null,
         });
       }}
     >
@@ -74,8 +74,13 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
       <AccountPicker
         purpose="recordings"
         connectionID={connectionID}
-        onPick={(id) => {
+        onPick={(id, _provider, suggested) => {
           setConnectionID(id);
+
+          if (suggested !== null) {
+            setModel(suggested);
+          }
+
           resetPrices();
         }}
       />

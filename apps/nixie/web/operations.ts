@@ -7546,14 +7546,14 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Chooses the account and model that listen to recordings and sets their prices. Use it when you want a different listener or price. Changing accounts or models clears any price overrides. Give the account permission separately.
+    // Chooses the account and model that listen to recordings and sets their prices. Use it when you want a different listener or price. Changing accounts or models clears any price overrides. When changing providers, omit the model to use the new provider’s suggestion. Give the account permission separately.
     // effects: recordings.change
     readonly 'recordings.change': {
       readonly input: {
         readonly connectionID?: string | null;
         readonly model?: string;
-        readonly dollarsPerSecond?: number;
-        readonly dollarsPerQuestion?: number;
+        readonly dollarsPerSecond?: number | null;
+        readonly dollarsPerQuestion?: number | null;
       };
       readonly output: null;
       readonly refusal: {

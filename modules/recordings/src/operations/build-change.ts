@@ -4,7 +4,19 @@ import { z } from 'zod';
 import { LISTENER_VALUES } from '../settings/build-recordings-settings.ts';
 import type { Listener, RecordingsScope, RecordingsSettings } from '../types.ts';
 
-const changeInput = LISTENER_VALUES.partial().strict();
+const changeInput = LISTENER_VALUES.extend({
+  dollarsPerSecond: LISTENER_VALUES.shape.dollarsPerSecond
+    .nullable()
+    .describe('What a second costs at most. Give null to restore the suggested price.'),
+  dollarsPerQuestion: LISTENER_VALUES.shape.dollarsPerQuestion
+    .nullable()
+    .describe(
+      'What each question costs beside the seconds. Give null to restore the suggested price.',
+    ),
+})
+  .partial()
+  .strict();
+
 const refusal = z.object({ kind: z.literal('unsupported') });
 
 type ChangeInput = z.output<typeof changeInput>;
@@ -26,13 +38,40 @@ export function buildChange(
 
     const id = input.connectionID === undefined ? saved.values.connectionID : input.connectionID;
     const target = id === null ? null : await listener.describe(tx.wired, id);
+    const previous = saved.values;
+    const moved = id !== previous.connectionID;
+    const defaults = target?.defaults ?? listener.defaults;
+    let model = input.model ?? previous.model;
 
-    return { saved, target };
+    if (moved && input.model === undefined) {
+      const prior =
+        previous.connectionID === null
+          ? listener
+          : await listener.describe(tx.wired, previous.connectionID);
+
+      if (target === null || target.providerID !== prior.providerID) {
+        model = defaults.model;
+      }
+    }
+
+    const reset = moved || model !== previous.model;
+
+    const price = (key: 'dollarsPerQuestion' | 'dollarsPerSecond') =>
+      input[key] === undefined && !reset ? previous[key] : (input[key] ?? defaults[key]);
+
+    const next = {
+      connectionID: id,
+      model,
+      dollarsPerSecond: price('dollarsPerSecond'),
+      dollarsPerQuestion: price('dollarsPerQuestion'),
+    };
+
+    return { previous, target, next };
   };
 
   return {
     description:
-      'Chooses the account and model that listen to recordings and sets their prices. Use it when you want a different listener or price. Changing accounts or models clears any price overrides. Give the account permission separately.',
+      'Chooses the account and model that listen to recordings and sets their prices. Use it when you want a different listener or price. Changing accounts or models clears any price overrides. When changing providers, omit the model to use the new provider’s suggestion. Give the account permission separately.',
     input: changeInput,
     output: z.null(),
     refusal,
@@ -63,7 +102,9 @@ export function buildChange(
       const target = read.target;
 
       const fields = (['model', 'dollarsPerSecond', 'dollarsPerQuestion'] as const).flatMap((key) =>
-        input[key] === undefined ? [] : [{ label: LABELS[key], value: String(input[key]) }],
+        input[key] === undefined && read.previous[key] === read.next[key]
+          ? []
+          : [{ label: LABELS[key], value: String(read.next[key]) }],
       );
 
       return {
@@ -76,28 +117,13 @@ export function buildChange(
           { label: 'Destination', value: target?.origin ?? 'Unavailable' },
           ...fields,
         ],
-        basis: JSON.stringify([read.saved.values, target?.basis]),
+        basis: JSON.stringify([read.previous, target?.basis, read.next]),
       };
     },
     apply: async (tx, input) => {
       const read = await readTarget(tx, input);
 
-      const before = read.saved;
-
-      const changed =
-        (input.connectionID !== undefined && input.connectionID !== before.values.connectionID) ||
-        (input.model !== undefined && input.model !== before.values.model);
-
-      const defaults = read.target?.defaults ?? listener.defaults;
-
-      const reset = changed
-        ? {
-            dollarsPerSecond: defaults.dollarsPerSecond,
-            dollarsPerQuestion: defaults.dollarsPerQuestion,
-          }
-        : {};
-
-      await settings.change(tx, { ...reset, ...input });
+      await settings.change(tx, read.next);
 
       return done(null);
     },

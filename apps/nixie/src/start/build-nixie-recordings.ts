@@ -66,6 +66,7 @@ export function buildNixieRecordings(
 
   return createRecordings({
     listener: {
+      providerID: first.id,
       name: first.name,
       origin: first.origin,
       defaults: first.defaults,

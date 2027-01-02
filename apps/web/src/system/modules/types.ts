@@ -126,7 +126,11 @@ export interface AccountPickerProps {
   readonly purpose: string;
   readonly provider?: string;
   readonly connectionID: string | null;
-  readonly onPick: (connectionID: string | null, provider: string | null) => void;
+  readonly onPick: (
+    connectionID: string | null,
+    provider: string | null,
+    suggestedModel: string | null,
+  ) => void;
 }
 
 export interface AccountChoice {

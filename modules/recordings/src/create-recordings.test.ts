@@ -1040,3 +1040,34 @@ test('it keeps the model and the price it was asked with, when they change while
     { dollars: expect.closeTo(0.03, 9), isGivenBack: false },
   ]);
 });
+
+test('it restores one suggested listener price without changing the other or a custom model', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  await ctx.you.act('recordings.change', {
+    model: 'fern-private',
+    dollarsPerSecond: 0,
+    dollarsPerQuestion: 0.08,
+  });
+
+  await ctx.you.act('recordings.change', { dollarsPerQuestion: null });
+
+  const question = await ctx.you.act('recordings.read', {});
+
+  await ctx.you.act('recordings.change', { dollarsPerSecond: null });
+
+  const second = await ctx.you.act('recordings.read', {});
+
+  expect([question, second]).toMatchObject([
+    {
+      kind: 'done',
+      value: { model: 'fern-private', dollarsPerQuestion: 0.01, dollarsPerSecond: 0 },
+    },
+    {
+      kind: 'done',
+      value: { model: 'fern-private', dollarsPerQuestion: 0.01, dollarsPerSecond: 0.001 },
+    },
+  ]);
+});

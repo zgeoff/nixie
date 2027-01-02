@@ -47,6 +47,7 @@ export function createScriptedListener() {
     };
 
     const listener: Listener = {
+      providerID: 'fern',
       name: 'Fern Ear',
       origin: ORIGIN,
       defaults: { model: 'fern-ear-1', dollarsPerSecond: 0.001, dollarsPerQuestion: 0.01 },
@@ -54,6 +55,7 @@ export function createScriptedListener() {
       describe: (_wired, id) =>
         Promise.resolve({
           provider: 'Fern',
+          providerID: 'fern',
           label: 'Fern Ear',
           origin: id === connectionID ? ORIGIN : null,
           uses: [],

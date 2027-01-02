@@ -71,7 +71,10 @@ test('it omits the old prices when you choose another listener model', async () 
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save' }));
 
   expect(ctx.readPresses()).toStrictEqual([
-    { operation: 'recordings.change', input: { model: 'ear-3' } },
+    {
+      operation: 'recordings.change',
+      input: { model: 'ear-3', dollarsPerSecond: null, dollarsPerQuestion: null },
+    },
   ]);
 });
 
@@ -134,4 +137,20 @@ test('it loads again after a read that failed', async () => {
   const heading = await ctx.page.findByText(/^nixie can’t listen/u);
 
   expect(heading).toBeInTheDocument();
+});
+
+test('it restores the suggested price when you clear the per-question price alone', async () => {
+  const ctx = setupTest({ connectionID: 'cove', dollarsPerQuestion: 0.04, dollarsPerSecond: 0 });
+
+  const question = await ctx.page.findByLabelText('Dollars for a question');
+
+  await ctx.user.clear(question);
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save' }));
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'recordings.change',
+      input: { model: 'ear-2', dollarsPerSecond: 0, dollarsPerQuestion: null },
+    },
+  ]);
 });

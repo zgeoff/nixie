@@ -39,8 +39,13 @@ export function AccountPicker(props: AccountPickerProps): ReactNode {
           value={props.connectionID ?? ''}
           onChange={(event) => {
             const chosen = accounts.find((account) => account.connectionID === event.target.value);
+            const provider = offered.find((offer) => offer.id === chosen?.provider);
+            const use = provider?.purposes.find((option) => option.id === props.purpose);
 
-            props.onPick(chosen?.connectionID ?? null, chosen?.provider ?? null);
+            const suggested =
+              current?.provider === chosen?.provider ? null : (use?.models[0] ?? null);
+
+            props.onPick(chosen?.connectionID ?? null, chosen?.provider ?? null, suggested);
           }}
         >
           <option value="" disabled={props.purpose === 'live-speech'}>

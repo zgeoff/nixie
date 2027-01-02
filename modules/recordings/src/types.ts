@@ -32,6 +32,7 @@ export interface Listening {
 }
 
 export interface Listener {
+  readonly providerID: string;
   readonly name: string;
   readonly origin: string;
   readonly defaults: Omit<ListenerValues, 'connectionID'>;
@@ -39,6 +40,7 @@ export interface Listener {
     [connectionID: string],
     {
       readonly provider: string;
+      readonly providerID: string | null;
       readonly label: string;
       readonly origin: string | null;
       readonly uses: readonly SubjectRef[];

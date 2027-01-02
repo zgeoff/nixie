@@ -252,7 +252,16 @@ test('it draws and listens with a new provider through the two existing contract
     defaultProfile: 'paper',
   });
 
-  await ctx.you.act('recordings.change', { connectionID, model: 'ear' });
+  await ctx.connect();
+  await ctx.you.act('recordings.change', { model: 'fern-custom', dollarsPerSecond: 0.5 });
+  await ctx.you.act('recordings.change', { connectionID });
+
+  const switched = await ctx.you.act('recordings.read', {});
+
+  expect(switched).toMatchObject({
+    kind: 'done',
+    value: { connectionID, model: 'ear', dollarsPerSecond: 0.001, dollarsPerQuestion: 0.04 },
+  });
 
   const file = await ctx.sendRecording('A morning in the garden.');
   const listening = await ctx.askIn(CONVERSATION_THREAD_ID, file);
@@ -271,6 +280,31 @@ test('it draws and listens with a new provider through the two existing contract
     ['/listen', false, true],
     ['/draw', true, false],
   ]);
+});
+
+test('it keeps a custom model but clears its prices on another account with the same provider', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  await ctx.you.act('recordings.change', {
+    model: 'ear-wide',
+    dollarsPerQuestion: 0.04,
+    dollarsPerSecond: 0.001,
+  });
+
+  const second = await ctx.connect('marsh-willow-garden');
+  const choice = await ctx.you.act('recordings.read', {});
+
+  expect(choice).toMatchObject({
+    kind: 'done',
+    value: {
+      connectionID: second,
+      model: 'ear-wide',
+      dollarsPerQuestion: 0.00825,
+      dollarsPerSecond: 0.00005,
+    },
+  });
 });
 
 test('it refuses a choice on an account that cannot serve that purpose before saving it', async () => {
