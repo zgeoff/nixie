@@ -2,6 +2,7 @@ import type { ChangeEvent, ComponentProps, KeyboardEvent } from 'react';
 import { useRef } from 'react';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import { Icon } from '../icon/icon.tsx';
+import { PressButton } from '../press-button/press-button.tsx';
 import { css, cx } from '../styled-system/css';
 
 const fieldStyles = css({
@@ -115,14 +116,14 @@ export function SearchField(props: SearchFieldProps) {
           <Icon name="search" size="22" />
         </span>
       ) : (
-        <button
+        <PressButton
           aria-label={submitLabel}
           className={cx(actionStyles, focusRingStyles)}
           disabled={inputProps.disabled}
           type="submit"
         >
           <Icon name="search" size="22" />
-        </button>
+        </PressButton>
       )}
       <input
         placeholder={label}
@@ -136,15 +137,14 @@ export function SearchField(props: SearchFieldProps) {
         value={words}
       />
       {words !== '' && (
-        <button
+        <PressButton
           aria-label="Clear the search"
           className={cx(actionStyles, focusRingStyles)}
           disabled={inputProps.disabled === true || inputProps.readOnly === true}
           onClick={handleClear}
-          type="button"
         >
           <Icon name="close" size="20" />
-        </button>
+        </PressButton>
       )}
     </div>
   );

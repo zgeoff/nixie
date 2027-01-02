@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
+import { PressButton } from '../press-button/press-button.tsx';
 import { css, cx } from '../styled-system/css';
 
 interface MoreButtonProps extends Omit<ComponentProps<'button'>, 'type'> {
@@ -26,7 +27,7 @@ export function MoreButton(props: MoreButtonProps): ReactNode {
   const { children, className, ...button } = props;
 
   return (
-    <button type="button" className={cx(dots, focusRingStyles, className)} {...button}>
+    <PressButton className={cx(dots, focusRingStyles, className)} {...button}>
       {children ?? (
         <svg aria-hidden="true" width="20" height="6" viewBox="0 0 20 6" fill="currentColor">
           <circle cx="3" cy="3" r="2" />
@@ -34,6 +35,6 @@ export function MoreButton(props: MoreButtonProps): ReactNode {
           <circle cx="17" cy="3" r="2" />
         </svg>
       )}
-    </button>
+    </PressButton>
   );
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { MoreButton } from '../more-button/more-button.tsx';
+import { PressButton } from '../press-button/press-button.tsx';
 import { css } from '../styled-system/css';
 import { subscribeToDismissal } from './subscribe-to-dismissal.ts';
 
@@ -198,9 +199,8 @@ export function ActionMenu(props: ActionMenuProps): ReactNode {
           }}
         >
           {props.items.map((item) => (
-            <button
+            <PressButton
               className={option}
-              type="button"
               role="menuitem"
               key={item.label}
               disabled={item.disabled}
@@ -212,7 +212,7 @@ export function ActionMenu(props: ActionMenuProps): ReactNode {
               }}
             >
               {item.label}
-            </button>
+            </PressButton>
           ))}
         </div>
       )}
