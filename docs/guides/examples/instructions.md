@@ -4,9 +4,10 @@ nixie comes with no persona, and with prompts that say how it works. Open **Inst
 choose an **Agent**. Pick a **Thread** and press **Preview full prompt** to see the system prompt
 for that conversation. Choose **No thread** to preview the agent on its own.
 
-Press **Edit** in the section you want and enter your words. In **Persona**, **Agent instructions**
-or **Shared guidance**, press **Preview edit** to try your draft in the full prompt. Press **Save**
-to use the new words from the next turn.
+Press **Edit** in the section you want and enter your words. While you write in **Persona**, **Agent
+instructions** or **Shared guidance**, an open preview shows your draft in the full prompt. When the
+preview is hidden, or on a phone, press **Preview edit**. Press **Save** to use the new words from
+the next turn.
 
 Put a wish that always holds here. Put a fact about you in memory, and a way of doing one kind of
 work in a [skill](skills.md).
@@ -47,8 +48,8 @@ When nothing changed, say so in one line.
 - To bring back an earlier version, find it under "History" and press "Show what version 2 changed",
   with its own number. Then press "Use this text", and "Save".
 - Keep the safety text in **Shared guidance** so the agent knows how to read outside content such as
-  mail. If you edit the safety text, press **Preview edit** in **Shared guidance** and check the
-  safety warning before you save.
+  mail. If you edit the safety text in **Shared guidance**, check the safety warning in the preview
+  before you save.
 
 You can ask for a change too, such as "From now on, give prices in euros." The assistant proposes
 the new words, and they count once you approve the card. Press "Always allow" on the card to stop
