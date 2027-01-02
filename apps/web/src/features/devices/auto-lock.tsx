@@ -32,7 +32,7 @@ export function AutoLock(props: AutoLockProps): ReactNode {
   const passkeys = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
   const hasPasskey = passkeys.data?.some((passkey) => passkey.endedAtMs === null) === true;
   const isSet = lock.data !== undefined && lock.data.afterMinutes !== null;
-  const isStranding = isSet && passkeys.isSuccess && !hasPasskey;
+  const isStranding = isSet && passkeys.data !== undefined && !hasPasskey;
 
   if (!hasPasskey && !isSet && !lock.isError) {
     if (passkeys.isPending || lock.isPending) {
@@ -62,6 +62,7 @@ export function AutoLock(props: AutoLockProps): ReactNode {
     <Section title="Auto-lock this browser">
       {lock.isPending ? <Loading>Loading the setting…</Loading> : null}
       <ReadProblem read={lock}>The setting did not load.</ReadProblem>
+      <ReadProblem read={passkeys}>Couldn’t check passkeys.</ReadProblem>
       {lock.isSuccess ? (
         <p role="status">
           {lock.data.afterMinutes === null
