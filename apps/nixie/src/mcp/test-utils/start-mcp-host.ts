@@ -17,6 +17,7 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../../start/test-utils/stop-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
 import { connectToolServer } from '../../test-utils/recover/connect-tool-server.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { SignInDoor } from './start-sign-in-door.ts';
@@ -168,7 +169,7 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
 
       scripted.push(...toolUses.map((use) => ({ toolUses: [use] })), { text: 'That is done.' });
 
-      const posted = await nixie.you.act('conversation.post', { text: 'See to the orchard.' });
+      const posted = await postTestMessage(nixie.you, { message: 'See to the orchard.' });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 

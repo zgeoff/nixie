@@ -3,6 +3,7 @@ import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { CONTEXT_OPERATIONS } from './constants.ts';
@@ -41,7 +42,7 @@ test('it lists no group of a feature that is off', async () => {
     conversation: { provider: 'shed', model: 'orchard-small' },
   });
 
-  await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic.' });
+  await postTestMessage(testHost.nixie.you, { message: 'Plant the garlic.' });
 
   const request = await waitFor(() => {
     const [first] = testHost.scripted.requests;

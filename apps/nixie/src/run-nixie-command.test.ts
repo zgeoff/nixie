@@ -48,6 +48,7 @@ import { openImpdRuntime } from './start/open-impd-runtime.ts';
 import { startNixieHost } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
 import { findServingURL } from './test-utils/find-serving-url.ts';
+import { postTestMessage } from './test-utils/post-test-message.ts';
 import { writeInstalledStore } from './test-utils/write-installed-store.ts';
 
 // The model files never download in a test, so a test that needs them runs only where this names a
@@ -451,10 +452,7 @@ function setupTest() {
 
       await nixie.files.writeUpload(fileID, { name: 'beans.png', bytes: picture });
 
-      const posted = await nixie.you.act('conversation.post', {
-        text: 'the beans',
-        files: [fileID],
-      });
+      const posted = await postTestMessage(nixie.you, { message: 'the beans', files: [fileID] });
 
       invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
 
@@ -840,7 +838,7 @@ test("it runs none of the user's own operations for a caller of the host socket"
   const asked = await requestAction(
     ctx.socketPath,
     fetch,
-    { operation: 'conversation.post', input: { text: 'Water the peas.' } },
+    { operation: 'conversation.create-thread', input: { message: 'Water the peas.' } },
     5000,
   );
 

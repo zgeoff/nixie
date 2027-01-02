@@ -5,6 +5,7 @@ import type { HostActionCommand } from '../host/act-through-host.ts';
 import { openHostCommands } from '../host/open-host-commands.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { parseMemoryArgs } from './parse-memory-args.ts';
 import type { MemoryCommandName } from './parse-memory-args.ts';
 import { runMemoryCommand } from './run-memory-command.ts';
@@ -192,7 +193,7 @@ test('it takes a chat message and another forget between the facts of a reset', 
 
   invariant(first.kind === 'done' && first.value.left, 'the first forget counted what remains');
 
-  const posted = await ctx.nixie.you.act('conversation.post', { text: 'Hello' });
+  const posted = await postTestMessage(ctx.nixie.you, { message: 'Hello' });
   const other = await ctx.run('reset', '--only', 'memories', '--yes');
 
   const last = await ctx.nixie.you.act('memory.forget', {

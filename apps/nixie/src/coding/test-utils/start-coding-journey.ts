@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { startFakeATCGateway } from '@heynixie/coding-atc/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { openNetwork } from '@heynixie/network';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
@@ -81,7 +80,7 @@ export async function startCodingJourney() {
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['coding.start', 'coding.find-sessions'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   return {

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionID, SubjectID, SubjectRef } from '@heynixie/kernel';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { openTestProcess } from '@heynixie/script-replay/test-utils';
@@ -15,6 +14,9 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import type { AssistantTestHostOptions } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
+import { readTestThread } from '../test-utils/read-test-thread.ts';
 
 interface NoteInput {
   readonly title: string;
@@ -37,7 +39,7 @@ async function setupTest(
 
   const waitForAnswer = (answer: string) =>
     waitFor(async () => {
-      const read = await nixie.you.act('conversation.read', {});
+      const read = await readTestMessages(nixie.you);
 
       expect(JSON.stringify(read)).toInclude(answer);
     });
@@ -53,7 +55,7 @@ async function setupTest(
       'memory.recall',
       'kernel.result',
     ],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   return {
@@ -104,7 +106,7 @@ async function setupTest(
       return subjects;
     },
     post: async (text: string) => {
-      const posted = await nixie.you.act('conversation.post', { text });
+      const posted = await postTestMessage(nixie.you, { message: text });
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
     },
@@ -112,8 +114,7 @@ async function setupTest(
 
     // Posts a message, and waits until the conversation shows the assistant's answer to it.
     postAndWait: async (text: string, answer: string) => {
-      await nixie.you.act('conversation.post', { text });
-
+      await postTestMessage(nixie.you, { message: text });
       await waitForAnswer(answer);
     },
     askBefore: (operation: string) =>
@@ -208,7 +209,11 @@ async function setupTest(
       return counts;
     },
     readTranscriptText: async () => {
-      const read = await nixie.you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const thread = await readTestThread(nixie.you);
+
+      invariant(thread !== null, 'a thread is open');
+
+      const read = await nixie.you.act('agent.transcript', { threadID: thread.inboxID });
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
@@ -668,9 +673,7 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
 
   invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
 
-  const messages = await ctx.you.act('conversation.read', {});
-
-  invariant(messages.kind === 'done', `the conversation read ended ${messages.kind}`);
+  const messages = await readTestMessages(ctx.you);
 
   const left = {
     reasons: activity.value.records
@@ -680,12 +683,12 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
         new Set(record.rulings.map((ruling) => ruling.ruling.reason.text)),
       ]),
     note: await ctx.you.act('notebook.read', { noteID: written.noteID }),
-    texts: messages.value.map((message) => (message.state === 'present' ? message.text : null)),
+    texts: messages.value.map((message) => message.text),
   };
 
   expect(left).toStrictEqual({
     reasons: [
-      ['conversation.post', new Set(['you acted'])],
+      ['conversation.create-thread', new Set(['you acted'])],
       ['threads.wait', new Set(['you acted'])],
       ['notebook.write', new Set([expect.stringContaining('allows notebook.write')])],
       ['notebook.link', new Set([expect.stringContaining('allows notebook.link')])],

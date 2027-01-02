@@ -1,6 +1,5 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
 import type { Log } from '@heynixie/logger';
@@ -103,7 +102,7 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
           'computer.cancel-hand-over',
           'places.block',
         ],
-        { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+        { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
       ),
       issueCode: async (): Promise<string> => {
         const issued = await commands.issueCode();

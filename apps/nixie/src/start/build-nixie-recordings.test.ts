@@ -17,6 +17,7 @@ import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
@@ -152,7 +153,7 @@ async function setupTest(hasRecordings = true, media?: MediaAdapters) {
     sendRecording: async (text: string, seconds = 20) => {
       const file = await upload('greenhouse.wav', seconds);
 
-      await you.act('conversation.post', { text, files: [file] });
+      await postTestMessage(you, { message: text, files: [file] });
 
       return file;
     },
@@ -503,7 +504,7 @@ test('it lets the assistant answer from a part of a recording that you sent', as
     { text: 'It is the tap.' },
   );
 
-  await ctx.you.act('conversation.post', { text: 'What is that noise?' });
+  await postTestMessage(ctx.you, { message: 'What is that noise?' });
 
   await waitFor(() => {
     expect(ctx.scripted.requests).toHaveLength(3);

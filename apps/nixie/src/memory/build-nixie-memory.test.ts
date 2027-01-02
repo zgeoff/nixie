@@ -11,6 +11,7 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 
 interface Source {
   readonly type: 'conversation.message' | 'threads.message' | 'threads.thread' | 'kernel.action';
@@ -38,25 +39,25 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   const noting = nixie.host.capability(
     getTestAgent(nixie),
     ['memory.recall', 'notebook.write', 'notebook.link', 'notebook.read'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   // The assistant with its moments at hand.
   const keeping = nixie.host.capability(
     getTestAgent(nixie),
     ['memory.recall', 'moments.keep', 'moments.link', 'moments.read'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   const post = async (text: string): Promise<Source> => {
-    const posted = await nixie.you.act('conversation.post', { text });
+    const posted = await postTestMessage(nixie.you, { message: text });
 
     invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
     return { type: 'threads.message', id: posted.value.messageID };
   };
 
-  const thread: Source = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
+  const thread: Source = { type: 'threads.thread', id: 'garden-inbox' };
 
   const readThread = async (threadID: string) => {
     const read = await nixie.you.act('conversation.read-thread', {
@@ -784,14 +785,14 @@ test('it answers a recall of an item another agent keeps as for an ID that nixie
 
   const remembered = await nixie.host
     .capability(juniper, ['memory.remember'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
     })
     .act('memory.remember', {
       text: 'The roses need shade',
       gist: 'where the roses go',
       topic: 'Garden',
       subject: 'owner',
-      sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
     });
 
   invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
@@ -809,7 +810,7 @@ test('it answers a recall of an item another agent keeps as for an ID that nixie
     { text: 'Done.' },
   );
 
-  await nixie.you.act('conversation.post', { text: 'Look them up.' });
+  await postTestMessage(nixie.you, { message: 'Look them up.' });
 
   await waitFor(() => {
     expect(testHost.scripted.requests).toHaveLength(3);

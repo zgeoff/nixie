@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 
 function setupTest() {
   return startAssistantTestHost([{ text: 'I put the sketch in the folder.' }]);
@@ -33,7 +34,7 @@ test('it sends a new turn to the preferred model of the installed agent', async 
 
   invariant(changed.kind === 'done');
 
-  await ctx.nixie.you.act('conversation.post', { text: 'Where is the sketch?' });
+  await postTestMessage(ctx.nixie.you, { message: 'Where is the sketch?' });
 
   await waitFor(() => {
     expect(ctx.usedModels).toStrictEqual(['orchard-small']);

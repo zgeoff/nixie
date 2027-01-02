@@ -22,6 +22,7 @@ import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
 import { readAgentID } from '../../test-utils/read-agent-id.ts';
 import { buildStandInNetwork } from '../../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
@@ -370,7 +371,7 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
           operation: 'google.mail-send',
           askedBy: await readAgentID(nixie),
           input: {},
-          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+          cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
           impact: {
             changesData: true,
             undoable: false,
@@ -392,6 +393,6 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
 
       return read.value.parts.map((part) => part.part);
     },
-    post: (text: string) => nixie.you.act('conversation.post', { text }),
+    post: (text: string) => postTestMessage(nixie.you, { message: text }),
   };
 }

@@ -25,6 +25,7 @@ import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { runLogExport } from './run-log-export.ts';
 
@@ -147,8 +148,8 @@ async function setupTest() {
 
       await nixie.files.writeUpload(file, { name, bytes });
 
-      const posted = await nixie.you.actByName('conversation.post', {
-        text: 'A bed.',
+      const posted = await nixie.you.actByName('conversation.create-thread', {
+        message: 'A bed.',
         files: [file],
       });
 
@@ -219,7 +220,8 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
   });
 
   // Before nixie knows the value, so the message keeps it.
-  await nixie.you.act('conversation.post', { text: 'The gate token is gate-token-5512-abcdef.' });
+  await postTestMessage(nixie.you, { message: 'The gate token is gate-token-5512-abcdef.' });
+
   await ctx.putSecret(nixie, 'gate-token-5512-abcdef');
   await ctx.postPicture(nixie, 'north-bed.png');
 
@@ -360,10 +362,7 @@ test('it makes a file only its owner reads, with nothing beside it', async () =>
 test('it exports a forgotten message as a gap and keeps the separate transcript', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.start();
-
-  const posted = await nixie.you.act('conversation.post', {
-    text: 'The key is under the blue pot.',
-  });
+  const posted = await postTestMessage(nixie.you, { message: 'The key is under the blue pot.' });
 
   invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 

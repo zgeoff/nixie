@@ -24,6 +24,8 @@ import type { PickedSurfaces } from '../../start/test-utils/types.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
+import { readTestMessages } from '../../test-utils/read-test-messages.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { createPostOffice } from './create-post-office.ts';
@@ -106,6 +108,7 @@ export async function startScriptJourney(
 
   return {
     act,
+    post: (text: string) => postTestMessage(current.nixie.you, { message: text }),
     clock,
     script: scripted.push,
 
@@ -118,7 +121,7 @@ export async function startScriptJourney(
 
       await current.nixie.files.writeUpload(fileID, { name: 'beans.png', bytes });
 
-      await act('conversation.post', { text: 'Look.', files: [fileID] });
+      await postTestMessage(current.nixie.you, { message: 'Look.', files: [fileID] });
 
       const shortID = await current.nixie.host.shortIDs.readShortID({
         type: 'files.file',
@@ -145,12 +148,12 @@ export async function startScriptJourney(
     // Waits until the conversation shows this reply, so its turn is over.
     waitForReply: (text: string) =>
       waitFor(async () => {
-        const read = await current.nixie.you.act('conversation.read', {});
+        const read = await readTestMessages(current.nixie.you);
 
         invariant(read.kind === 'done', `the conversation read ended ${read.kind}`);
 
         const isShown = read.value.some(
-          (message) => message.state === 'present' && message.text === text,
+          (message) => message.text !== null && message.text === text,
         );
 
         invariant(isShown, `the conversation does not show: ${text}`);

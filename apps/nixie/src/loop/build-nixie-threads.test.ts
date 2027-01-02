@@ -15,6 +15,7 @@ import invariant from 'tiny-invariant';
 import { systemIDs } from '../start/system-ids.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 import type { AssistantTestHostOptions } from './test-utils/start-assistant-test-host.ts';
 
@@ -304,6 +305,17 @@ async function setupTest(
     asAgent,
     postAsAgent,
     postAsUser,
+
+    // The ID of the first message that reached an inbox after this point of the log.
+    readDeliveryID: async (afterSeq: number) => {
+      for await (const event of nixie.you.follow(afterSeq, AbortSignal.timeout(2000))) {
+        if (event.kind === 'threads.delivered' && event.subject.type === 'threads.message') {
+          return event.subject.id;
+        }
+      }
+
+      throw new Error('nothing reached an inbox');
+    },
   };
 }
 
@@ -622,7 +634,7 @@ test('it stops the turn of every agent in the conversation, and wakes none until
   // What the page does on Stop and on Resume.
   const holds = [
     { type: 'conversation.thread', id: CONVERSATION_THREAD_ID },
-    { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
+    { type: 'threads.thread', id: 'garden-inbox' },
   ];
 
   for (const only of holds) {
@@ -693,7 +705,7 @@ test.each([
   });
 
   const inbox = await you.act('kernel.resume', {
-    only: { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
+    only: { type: 'threads.thread', id: 'garden-inbox' },
   });
 
   await waitFor(() => {
@@ -1220,7 +1232,11 @@ test.each([
 
     invariant(inboxID !== undefined);
 
+    const sentAtSeq = await ctx.readNixie().host.readHeadSeq();
+
     await ctx[fixture.send](inboxID, ctx.threadID, words);
+
+    const deliveryID = await ctx.readDeliveryID(sentAtSeq);
 
     const canonicalBefore = await ctx.you.act('conversation.read-thread', {
       threadID: ctx.threadID,
@@ -1236,15 +1252,7 @@ test.each([
 
     const canonicalMessageID = field.id('conversation.message').parse(canonicalID);
 
-    const inbox = await ctx.you.act('conversation.read', {});
-
-    invariant(inbox.kind === 'done');
-
-    const delivery = inbox.value.find(
-      (message) => message.state === 'present' && message.text === words,
-    );
-
-    invariant(delivery !== undefined && delivery.messageID !== canonicalID);
+    invariant(deliveryID !== canonicalID);
 
     const readingAgent = ctx.asAgent(inboxID);
     const query = { threadID: ctx.threadID, messageID: canonicalMessageID };
@@ -1258,20 +1266,18 @@ test.each([
       () => JSON.stringify({ before, logBefore }),
     );
 
-    const forget = await ctx.you.act('conversation.forget', { messageID: delivery.messageID });
+    const forget = await ctx.you.act('conversation.forget', { messageID: deliveryID });
 
-    const [inboxAfter, canonicalAfter, historyAfter, logAfter] = await Promise.all([
-      ctx.you.act('conversation.read', { messageID: delivery.messageID }),
+    const [canonicalAfter, historyAfter, logAfter] = await Promise.all([
       ctx.you.act('conversation.read-thread', { threadID: ctx.threadID }),
       readingAgent.actByName('conversation.history', query),
       readingAgent.actByName('threads.read', logQuery),
     ]);
 
-    invariant(inboxAfter.kind === 'done' && canonicalAfter.kind === 'done');
+    invariant(canonicalAfter.kind === 'done');
 
     expect({
       forget: forget.kind,
-      inbox: inboxAfter.value.map((message) => message.state),
       canonical: canonicalAfter.value.messages.find((message) => message.messageID === canonicalID)
         ?.text,
       history: historyAfter.kind,
@@ -1279,7 +1285,6 @@ test.each([
       exposesWords: JSON.stringify([historyAfter, logAfter]).includes(words),
     }).toStrictEqual({
       forget: 'done',
-      inbox: ['forgotten'],
       canonical: null,
       history: 'done',
       log: 'done',
@@ -2451,7 +2456,8 @@ test('it wakes the agent of a thread with a heartbeat after each wait, and no ot
 
   ctx.scripted.push(...Array.from({ length: 5 }, () => ctx.silent));
 
-  await ctx.you.act('conversation.post', { text: 'Sort the yarn.' });
+  await postTestMessage(ctx.you, { message: 'Sort the yarn.' });
+
   await ctx.waitForEndedTurns(ctx.original.inboxID, 1);
 
   const loom = await ctx.openThread('Check the loom.');
@@ -2487,7 +2493,8 @@ test('it gives the original conversation a heartbeat once you set one', async ()
 
   ctx.scripted.push(...Array.from({ length: 2 }, () => ctx.silent));
 
-  await ctx.you.act('conversation.post', { text: 'Sort the yarn.' });
+  await postTestMessage(ctx.you, { message: 'Sort the yarn.' });
+
   await ctx.waitForEndedTurns(ctx.original.inboxID, 1);
   await ctx.setHeartbeat(ctx.threadID, 15);
 

@@ -10,6 +10,7 @@ import { createCheckoutSite } from '../computer/test-utils/create-checkout-site.
 import { startComputerJourney } from '../computer/test-utils/start-computer-journey.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { openBrowserPage } from '../test-utils/open-browser-page.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { readStoredTexts } from '../test-utils/read-stored-texts.ts';
 import { writeJourneyStore } from '../test-utils/write-journey-store.ts';
 import { writeWebClientBuild } from '../test-utils/write-web-client-build.ts';
@@ -43,7 +44,7 @@ async function setupTest() {
   const askFor = async (toolUse: ScriptedToolUse, texts: readonly string[]): Promise<string> => {
     started.scripted.push({ toolUses: [toolUse] }, ...texts.map((text) => ({ text })));
 
-    await started.nixie.you.act('conversation.post', { text: 'Carry on at the library.' });
+    await postTestMessage(started.nixie.you, { message: 'Carry on at the library.' });
 
     await waitFor(() => {
       expect(started.scripted.countLeft()).toBe(texts.length - 1);

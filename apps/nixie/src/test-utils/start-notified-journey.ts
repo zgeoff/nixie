@@ -1,4 +1,3 @@
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import { checkNetworkPass } from '@heynixie/kernel';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
@@ -109,7 +108,7 @@ export async function startNotifiedJourney(plan: NotifiedJourneyPlan) {
     });
 
     const conversation = nixie.host.capability(getTestAgent(nixie), ['rules.propose-mandate'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
     });
 
     return {

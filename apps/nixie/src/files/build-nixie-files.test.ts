@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import {
   addCameraData,
   addEXIFSegment,
@@ -27,6 +26,8 @@ import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildNixieFiles } from './build-nixie-files.ts';
 
@@ -181,19 +182,19 @@ async function setupTest() {
     post: (files: readonly string[]) =>
       nixie
         .youOn(phone.sessionID)
-        .actByName('conversation.post', { text: 'from the allotment', files }),
+        .actByName('conversation.create-thread', { message: 'from the allotment', files }),
     postFromLaptop: (files: readonly string[]) =>
       nixie
         .youOn(laptop.sessionID)
-        .actByName('conversation.post', { text: 'from the shed', files }),
-    readMessages: () => nixie.you.act('conversation.read', {}),
+        .actByName('conversation.create-thread', { message: 'from the shed', files }),
+    readMessages: () => readTestMessages(nixie.you),
     open: (file: string) => nixie.you.actByName('files.open', { file }),
 
     // As the conversation's model runs code, which saves each file the program wrote.
     writeCodeFile: async (path: string, text: string) => {
       const ran = await nixie.host
         .capability(getTestAgent(nixie), ['code.run'], {
-          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+          cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
         })
         .act('code.run', { language: 'bash', program: `write ${path} ${text}` });
 
@@ -267,7 +268,7 @@ test.each([
       refusal: { kind: 'too-many-files', fileID: files.at(-1) },
       sentence: 'The message holds more files of one kind than a message takes.',
     },
-    read: { kind: 'done', actionID: expect.any(String), value: [], sources: [] },
+    read: { kind: 'done', value: [] },
   });
 });
 
@@ -497,9 +498,9 @@ test('it takes a picture that the web client uploads, and shows it on the messag
 
   invariant(uploaded.kind === 'uploaded', 'nixie took the picture');
 
-  const posted = await ctx.client.act(
-    'conversation.post',
-    { text: 'What grows here?', files: [uploaded.fileID] },
+  const posted = await postTestMessage(
+    ctx.client,
+    { message: 'What grows here?', files: [uploaded.fileID] },
     { clientActionID: 'press-1' },
   );
 

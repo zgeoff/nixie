@@ -1,4 +1,3 @@
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Actor } from '@heynixie/kernel';
 import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { getTestAgent } from '../../test-utils/get-test-agent.ts';
@@ -18,7 +17,7 @@ export function writeTestNote(
 ) {
   return nixie.host
     .capability(writer, ['notebook.write'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
     })
     .act('notebook.write', note);
 }

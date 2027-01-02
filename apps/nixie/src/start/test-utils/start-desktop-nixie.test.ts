@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -30,7 +29,7 @@ async function setupTest() {
   const nixie = started.nixie;
 
   const assistant = nixie.host.capability(getTestAgent(nixie), ['computer.browser-open'], {
-    cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
   });
 
   return { stack, desktop: started.desktop, assistant, proxies: started.proxies };

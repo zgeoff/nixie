@@ -4,6 +4,8 @@ import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 async function setupTest(
@@ -20,11 +22,11 @@ async function setupTest(
   const you = testHost.nixie.you;
 
   const readTexts = async () => {
-    const read = await you.act('conversation.read', {});
+    const read = await readTestMessages(you);
 
     invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-    return read.value.map((message) => (message.state === 'present' ? message.text : null));
+    return read.value.map((message) => message.text);
   };
 
   return {
@@ -55,7 +57,7 @@ async function setupTest(
     // Posts from a device in a zone, and returns once the model has answered.
     post: async (text: string, zone: string) => {
       const before = await readTexts();
-      const posted = await you.act('conversation.post', { text, zone });
+      const posted = await postTestMessage(you, { message: text, zone });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
@@ -73,7 +75,7 @@ test('it tells an agent that has memory and no recall tool nothing about recall'
 
   await ctx.post('My name is Robin.', 'Australia/Sydney');
 
-  const messages = await ctx.you.act('conversation.read', {});
+  const messages = await readTestMessages(ctx.you);
 
   invariant(messages.kind === 'done', 'the conversation loaded');
 
@@ -212,7 +214,7 @@ test('it gives each agent of one thread its own memories and the system ones, an
     agentID: created.value.agentID,
   });
 
-  await ctx.you.act('conversation.post', { text: 'Good morning.' });
+  await postTestMessage(ctx.you, { message: 'Good morning.' });
 
   const read = (name: string) => {
     const input = ctx.readInputOf(name);
@@ -310,7 +312,7 @@ test('it tells an agent that was added to the conversation what changed in memor
     agentID: created.value.agentID,
   });
 
-  await ctx.you.act('conversation.post', { text: 'Good morning.' });
+  await postTestMessage(ctx.you, { message: 'Good morning.' });
 
   await waitFor(() => {
     expect([
@@ -328,7 +330,7 @@ test('it tells an agent that was added to the conversation what changed in memor
     isSystem: true,
   });
 
-  await ctx.you.act('conversation.post', { text: 'Good evening.' });
+  await postTestMessage(ctx.you, { message: 'Good evening.' });
 
   await waitFor(() => {
     expect(ctx.readInputOf('You are Juniper')).toContain('Memory changed outside');

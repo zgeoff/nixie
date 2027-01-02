@@ -26,6 +26,9 @@ import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import type { TestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
@@ -46,11 +49,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   const readRemembering = () => buildAssistantMemory(nixie);
 
   const readTexts = async () => {
-    const read = await readYou().act('conversation.read', {});
+    const read = await readTestMessages(readYou());
 
     invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-    return read.value.map((message) => (message.state === 'present' ? message.text : null));
+    return read.value.map((message) => message.text);
   };
 
   const coder = (threadID: string) =>
@@ -107,7 +110,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
   const assistant = () =>
     nixie.host.capability(getTestAgent(nixie), ['skills.write'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
     });
 
   return {
@@ -255,7 +258,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return nixie.host
         .capability(getTestAgent(nixie), reach, {
-          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+          cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
         })
         .act('code.run', {
           language: 'bash',
@@ -297,11 +300,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return { file: made.value.file, data: await new Bun.Image(bytes).png().toBase64() };
     },
-    post: async (
-      text: string,
-      options: Omit<Parameters<typeof nixie.you.act<'conversation.post'>>[1], 'text'> = {},
-    ) => {
-      const posted = await readYou().act('conversation.post', { text, ...options });
+    post: async (text: string, options: Omit<TestMessage, 'message'> = {}) => {
+      const posted = await postTestMessage(readYou(), { message: text, ...options });
 
       invariant(posted.kind === 'done', `the owner's post ended ${posted.kind}`);
 
@@ -310,11 +310,18 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     postFromDevice: async (deviceName: string, text: string) => {
       const device = await signInDevice(nixie, deviceName);
 
-      const writer = nixie.host.capability(nixie.actors.owner, ['conversation.post'], {
-        cause: [{ type: 'devices.session', id: device.sessionID }],
-      });
+      const writer = nixie.host.capability(
+        nixie.actors.owner,
+        [
+          'conversation.list',
+          'conversation.create-thread',
+          'conversation.read-thread',
+          'conversation.send',
+        ],
+        { cause: [{ type: 'devices.session', id: device.sessionID }] },
+      );
 
-      await writer.act('conversation.post', { text });
+      await postTestMessage(writer, { message: text });
 
       return {
         rename: (name: string) =>
@@ -322,7 +329,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
             sessionID: device.sessionID,
             deviceName: name,
           }),
-        post: (next: string) => writer.act('conversation.post', { text: next }),
+        post: (next: string) => postTestMessage(writer, { message: next }),
       };
     },
 
@@ -471,7 +478,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       testHost.scripted.push({ toolUses: [{ name, input }] }, { text: 'Done.' });
 
-      await readYou().act('conversation.post', { text: 'Look it up.' });
+      await postTestMessage(readYou(), { message: 'Look it up.' });
 
       await waitFor(() => {
         expect(testHost.scripted.requests).toHaveLength(count);
@@ -620,30 +627,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
         expect(texts).toContain(reply);
       });
-    },
-    readPagedTexts: async () => {
-      const texts: (string | null)[] = [];
-      let after: string | undefined;
-
-      while (true) {
-        const cursor = after === undefined ? {} : { afterMessageID: after };
-
-        const read = await readYou().act('conversation.read', { limit: 1, ...cursor });
-
-        invariant(read.kind === 'done', `the read ended ${read.kind}`);
-
-        const [message] = read.value;
-
-        if (message === undefined) {
-          return texts;
-        }
-
-        const text = message.state === 'present' ? message.text : null;
-
-        texts.push(text);
-
-        after = message.messageID;
-      }
     },
     readUserTexts: (index: number) =>
       (testHost.scripted.requests[index]?.messages ?? []).flatMap((message) =>
@@ -1247,7 +1230,7 @@ test('it keeps a held call outcome out of your conversation, page by page, while
     expect(texts.at(-1)).toBe('Noted again.');
   });
 
-  const pages = await ctx.readPagedTexts();
+  const pages = await ctx.readTexts();
 
   const heard = ctx
     .readUserTexts(2)

@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import { systemClock } from '@zgeoff/std';
@@ -62,7 +61,7 @@ async function setupTest() {
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['texts.send', 'texts.list', 'texts.forget', 'threads.wait'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   // Connecting asks the provider for texts at once.

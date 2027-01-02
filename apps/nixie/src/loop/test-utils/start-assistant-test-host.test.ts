@@ -7,6 +7,8 @@ import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { signInDevice } from '../../start/test-utils/sign-in-device.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
+import { readTestMessages } from '../../test-utils/read-test-messages.ts';
 import { startAssistantTestHost } from './start-assistant-test-host.ts';
 
 function setupTest() {
@@ -38,7 +40,7 @@ test('it previews the same original conversation prompt the model receives', asy
 
   ctx.scripted.push({ text: 'I have the map.' });
 
-  await ctx.nixie.you.act('conversation.post', { text: 'Bring the map.' });
+  await postTestMessage(ctx.nixie.you, { message: 'Bring the map.' });
 
   const system = await waitFor(() => {
     const [request] = ctx.scripted.requests;
@@ -115,7 +117,7 @@ test('it starts ordinary chat with thread list, find and send and returns the si
     { text: 'I found the crossing notes.' },
   );
 
-  const sent = await ctx.nixie.you.act('conversation.post', { text: 'Find my canal notes.' });
+  const sent = await postTestMessage(ctx.nixie.you, { message: 'Find my canal notes.' });
 
   invariant(sent.kind === 'done', 'the Conversation message was posted');
 
@@ -180,7 +182,7 @@ test('it lets the assistant end a heartbeat without a reply or notification', as
 
   const ended = new AbortController();
 
-  await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
+  await postTestMessage(testHost.nixie.you, { message: 'Plant the garlic in March.' });
 
   for await (const event of testHost.nixie.you.follow(afterSeq, ended.signal)) {
     if (event.kind === 'agent.turn-ended') {
@@ -208,7 +210,7 @@ test('it lets the assistant end a heartbeat without a reply or notification', as
 
   invariant(registered.kind === 'done', 'the browser could not receive notifications');
 
-  const before = await testHost.nixie.you.act('conversation.read', {});
+  const before = await readTestMessages(testHost.nixie.you);
   const afterReply = await testHost.nixie.host.readHeadSeq();
 
   const finished = new AbortController();
@@ -233,7 +235,7 @@ test('it lets the assistant end a heartbeat without a reply or notification', as
     }
   }
 
-  const after = await testHost.nixie.you.act('conversation.read', {});
+  const after = await readTestMessages(testHost.nixie.you);
 
   invariant(before.kind === 'done' && after.kind === 'done', 'the conversation read failed');
 
@@ -297,20 +299,18 @@ test('it keeps the host clock still between the moves of a test that asks for it
 test('it answers a message on a store in memory, and writes no file', async () => {
   const testHost = await startAssistantTestHost([{ text: 'Noted.' }], { isStoreInMemory: true });
 
-  await testHost.nixie.you.act('conversation.post', { text: 'Sow the peas.' });
+  await postTestMessage(testHost.nixie.you, { message: 'Sow the peas.' });
 
   await waitFor(() => {
     expect(testHost.scripted.requests).toHaveLength(1);
   });
 
   await waitFor(async () => {
-    const read = await testHost.nixie.you.act('conversation.read', {});
+    const read = await readTestMessages(testHost.nixie.you);
 
     invariant(read.kind === 'done', 'the read did not finish');
 
-    expect(
-      read.value.map((message) => (message.state === 'present' ? message.text : null)),
-    ).toStrictEqual(['Sow the peas.', 'Noted.']);
+    expect(read.value.map((message) => message.text)).toStrictEqual(['Sow the peas.', 'Noted.']);
   });
 
   expect(readdirSync(testHost.folder)).toStrictEqual([]);

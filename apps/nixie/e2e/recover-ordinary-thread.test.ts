@@ -10,6 +10,7 @@ import type { ProcessHandle } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { startNixieHost } from '../src/start/start-nixie-host.ts';
 import { systemIDs } from '../src/start/system-ids.ts';
+import { readTestMessages } from '../src/test-utils/read-test-messages.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 import { removeContainers } from '../src/test-utils/recover/remove-containers.ts';
 import { startTurnModel } from '../src/test-utils/recover/start-turn-model.ts';
@@ -115,7 +116,7 @@ test.each([
     return history;
   });
 
-  const original = await you.act('conversation.read', {});
+  const original = await readTestMessages(you);
 
   expect({
     threads: threads.map((entry) => entry.subject),

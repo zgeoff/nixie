@@ -6,6 +6,8 @@ import { waitFor } from '@zgeoff/testing';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
+import { postTestMessage } from './post-test-message.ts';
+import { readTestMessages } from './read-test-messages.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
 import { writeJourneyStore } from './write-journey-store.ts';
@@ -27,11 +29,9 @@ async function setupTest() {
         texts.map((text) => () => ({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' })),
       ),
     readTexts: async (journey: MemoryJourney) => {
-      const read = await journey.you.act('conversation.read', {});
+      const read = await readTestMessages(journey.you);
 
-      return read.kind === 'done'
-        ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-        : [];
+      return read.kind === 'done' ? read.value.map((message) => message.text) : [];
     },
   };
 }
@@ -48,7 +48,7 @@ test('it stops nixie when the test ends', async () => {
 
   // runs after the cleanup that the start registered
   onTestFinished(async () => {
-    const read = await journey.you.act('conversation.read', {});
+    const read = await journey.you.act('conversation.list', {});
 
     expect(read).toStrictEqual({ kind: 'stopped', hasBegun: false });
   });
@@ -66,7 +66,7 @@ test('it keeps the conversation across a restart, and writes nothing to the stor
     clock: ctx.clock,
   });
 
-  await first.you.act('conversation.post', { text: 'Where are the seeds?' });
+  await postTestMessage(first.you, { message: 'Where are the seeds?' });
 
   await waitFor(async () => {
     const texts = await ctx.readTexts(first);
@@ -76,7 +76,7 @@ test('it keeps the conversation across a restart, and writes nothing to the stor
 
   const second = await first.restart();
 
-  await second.you.act('conversation.post', { text: 'Is the shed open?' });
+  await postTestMessage(second.you, { message: 'Is the shed open?' });
 
   const texts = await waitFor(async () => {
     const read = await ctx.readTexts(second);

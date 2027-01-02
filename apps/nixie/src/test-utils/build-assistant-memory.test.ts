@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from './build-assistant-memory.ts';
 
@@ -17,7 +16,7 @@ test('it writes a memory as the assistant, which you then read', async () => {
     gist: 'a taste',
     topic: 'Music',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
   });
 
   const listed = await ctx.nixie.you.act('memory.list', { state: 'active' });

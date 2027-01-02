@@ -10,6 +10,8 @@ import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { createTestStack } from './create-test-stack.ts';
+import { postTestMessage } from './post-test-message.ts';
+import { readTestMessages } from './read-test-messages.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import { writeStoreCopy } from './write-store-copy.ts';
 
@@ -94,11 +96,11 @@ test('it keeps what one store writes out of the next store it writes for the sam
   const first = await writeStoreCopy(ctx.folder, Date.UTC(2026, 2, 4, 9));
   const firstNixie = await ctx.start(first);
 
-  await firstNixie.you.act('conversation.post', { text: 'Water the ferns' });
+  await postTestMessage(firstNixie.you, { message: 'Water the ferns' });
 
   const second = await writeStoreCopy(ctx.otherFolder, Date.UTC(2026, 2, 4, 9));
   const secondNixie = await ctx.start(second);
-  const read = await secondNixie.you.act('conversation.read', {});
+  const read = await readTestMessages(secondNixie.you);
 
   expect(read).toMatchObject({ kind: 'done', value: [] });
 });

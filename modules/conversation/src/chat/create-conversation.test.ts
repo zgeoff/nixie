@@ -103,7 +103,7 @@ test('it leaves posting and reading one conversation to a distribution without t
     ownerName: 'Robin',
     readZone: () => Promise.resolve('UTC'),
     wordForUser: () => Promise.resolve(null),
-    readToolUses: () => Promise.resolve([]),
+    readToolUses: () => Promise.reject(new Error('no test here reads a tool use')),
   });
 
   expect({

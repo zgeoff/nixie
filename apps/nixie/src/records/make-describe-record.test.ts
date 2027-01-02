@@ -8,6 +8,7 @@ import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 
 // A note that links to a message you sent in the conversation.
 async function setupTest() {
@@ -15,7 +16,7 @@ async function setupTest() {
 
   const nixie = testHost.nixie;
 
-  const posted = await nixie.you.act('conversation.post', { text: 'The hives moved today.' });
+  const posted = await postTestMessage(nixie.you, { message: 'The hives moved today.' });
 
   invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
 
@@ -56,7 +57,7 @@ async function setupTest() {
         { text: 'One note.' },
       );
 
-      await nixie.you.act('conversation.post', { text: 'What notes are there?' });
+      await postTestMessage(nixie.you, { message: 'What notes are there?' });
 
       await waitFor(() => {
         expect(testHost.scripted.requests).toHaveLength(3);
@@ -86,7 +87,7 @@ async function setupTest() {
         { text: 'Read it.' },
       );
 
-      await nixie.you.act('conversation.post', { text: 'What does the note say?' });
+      await postTestMessage(nixie.you, { message: 'What does the note say?' });
 
       await waitFor(() => {
         expect(testHost.scripted.requests).toHaveLength(3);
@@ -129,7 +130,7 @@ async function setupTest() {
     readTitlesWithoutRecall: async () => {
       const read = await nixie.host
         .capability(getTestAgent(nixie), ['notebook.read'], {
-          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+          cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
         })
         .act('notebook.read', { noteID });
 

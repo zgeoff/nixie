@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
   const outside = createStandInService();
@@ -31,7 +32,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
   const assistant = testHost.nixie.host.capability(
     getTestAgent(testHost.nixie),
     ['coding.start', 'coding.steer', 'coding.stop', 'coding.find-sessions'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   const readQuestions = async () => {
@@ -71,7 +72,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       waitFor(async () => {
         testHost.advanceClock(1000);
 
-        const read = await you.act('conversation.read', {});
+        const read = await readTestMessages(you);
 
         expect(JSON.stringify(read)).toContain(words);
       }),
@@ -192,7 +193,9 @@ test('it uses the conversation wake limit for coding notes and keeps them for th
   ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The pine is wet.' });
 
   await ctx.waitForMessage('The pine is wet.');
-  await ctx.you.act('conversation.post', { text: 'How is the gate?' });
+
+  await postTestMessage(ctx.you, { message: 'How is the gate?' });
+
   await ctx.waitForMessage('I am here.');
 
   const last = JSON.stringify(ctx.requests[1]?.messages);
@@ -206,7 +209,7 @@ test('it uses the conversation wake limit for coding notes and keeps them for th
 test('it offers every coding tool once a service is connected, in words that name only tools it offers', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
-  await ctx.you.act('conversation.post', { text: 'The gate is broken.' });
+  await postTestMessage(ctx.you, { message: 'The gate is broken.' });
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -277,13 +280,13 @@ test('it brings the memories that bear on a start before the next request', asyn
       gist: 'a fact',
       topic: 'Home',
       subject: 'owner',
-      sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
     });
 
     invariant(kept.kind === 'done', JSON.stringify(kept));
   }
 
-  await ctx.you.act('conversation.post', { text: 'Go on, please.' });
+  await postTestMessage(ctx.you, { message: 'Go on, please.' });
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(2);

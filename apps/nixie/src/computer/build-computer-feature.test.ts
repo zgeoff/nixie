@@ -3,7 +3,6 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildControl, openUserPage } from '@heynixie/computer/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -94,7 +93,7 @@ test('it starts a turn when nobody takes over the computer within the hour', asy
   const nixie = testHost.nixie;
 
   const assistant = nixie.host.capability(getTestAgent(nixie), ['computer.hand-over'], {
-    cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
   });
 
   await assistant.act('computer.hand-over', { reason: 'The shop asks for a code' });

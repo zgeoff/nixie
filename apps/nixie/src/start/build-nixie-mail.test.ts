@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import { buildRawMail } from '@heynixie/mail-text/test-utils';
 import type { RawMail } from '@heynixie/mail-text/test-utils';
@@ -16,6 +15,7 @@ import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issu
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
@@ -75,7 +75,7 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['mail.send', 'mail.reply', 'mail.list', 'threads.wait'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   // Connecting asks the service for mail at once.
@@ -570,7 +570,7 @@ test('it wakes the agent that sent a mail when the reply comes, and no other age
 test('it tells the conversation how to open a link of a mail, and where your own mail is, by tools that it has', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('conversation.post', { text: 'What can you do with mail?' });
+  await postTestMessage(ctx.you, { message: 'What can you do with mail?' });
 
   await waitFor(() => {
     expect(ctx.modelRequests).toHaveLength(1);

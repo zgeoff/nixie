@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import type { NixieClient } from '@heynixie/contract';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { postTestMessage } from '../src/test-utils/post-test-message.ts';
+import { readTestMessages } from '../src/test-utils/read-test-messages.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 import { waitForKill } from '../src/test-utils/recover/wait-for-kill.ts';
 
@@ -9,13 +11,13 @@ async function setupTest() {
   return {
     nixie: await createFaultNixie(createTempDir('recover-post').path),
     post: (you: NixieClient) =>
-      you.act('conversation.post', { text: 'Water the ferns.' }, { clientActionID: 'ferns' }),
+      postTestMessage(you, { message: 'Water the ferns.' }, { clientActionID: 'ferns' }),
     readTexts: async (you: NixieClient) => {
-      const read = await you.act('conversation.read', {});
+      const read = await readTestMessages(you);
 
       invariant(read.kind === 'done', `nixie read no conversation: ${JSON.stringify(read)}`);
 
-      return read.value.map((message) => (message.state === 'present' ? message.text : null));
+      return read.value.map((message) => message.text);
     },
   };
 }

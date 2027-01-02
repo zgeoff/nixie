@@ -8,6 +8,7 @@ import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
 import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts';
 import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
@@ -696,7 +697,7 @@ test('it shows a saved reply request with the same bytes the provider received a
   await ctx.post('Which row should I weed?');
   await ctx.waitForTexts(2);
 
-  const messages = await ctx.you.act('conversation.read', {});
+  const messages = await readTestMessages(ctx.you);
 
   invariant(messages.kind === 'done', 'the conversation can be read');
 
@@ -746,7 +747,7 @@ test('it keeps the copy that quotes a reply once the reply is forgotten', async 
 
   const kept = ctx.copies.size;
 
-  const read = await ctx.you.act('conversation.read', {});
+  const read = await readTestMessages(ctx.you);
 
   invariant(read.kind === 'done', 'the read was refused');
 

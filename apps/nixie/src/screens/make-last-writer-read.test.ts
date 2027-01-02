@@ -10,6 +10,7 @@ import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
 async function setupTest() {
@@ -75,8 +76,8 @@ test('it finds the browser that sent your newest message', async () => {
   const phone = await ctx.openBrowser('phone');
   const laptop = await ctx.openBrowser('laptop');
 
-  await phone.act('conversation.post', { text: 'Water the ferns.' });
-  await laptop.act('conversation.post', { text: 'And the moss.' });
+  await postTestMessage(phone, { message: 'Water the ferns.' });
+  await postTestMessage(laptop, { message: 'And the moss.' });
 
   const writers = await ctx.readWriters();
 
@@ -88,7 +89,8 @@ test('it finds the browser that sent your newest message in any thread', async (
   const phone = await ctx.openBrowser('phone');
   const laptop = await ctx.openBrowser('laptop');
 
-  await laptop.act('conversation.post', { text: 'Water the ferns.' });
+  await postTestMessage(laptop, { message: 'Water the ferns.' });
+
   await phone.act('conversation.create-thread', { message: 'Plan the orchard.' });
 
   const writers = await ctx.readWriters();
@@ -105,7 +107,7 @@ test('it still finds the browser you wrote from after a scheduled message opens 
     when: { at: Date.UTC(2031, 2, 3, 1) },
   });
 
-  await phone.act('conversation.post', { text: 'Water the ferns.' });
+  await postTestMessage(phone, { message: 'Water the ferns.' });
 
   ctx.clock.advance(3_600_000);
 

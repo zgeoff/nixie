@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import type { JsonObject } from '@heynixie/kernel';
@@ -20,6 +19,8 @@ import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
@@ -169,6 +170,7 @@ async function setupTest() {
     apis,
     act,
     connect,
+    readMessages: () => readTestMessages(nixie.you),
 
     // Gives the whole result, for an operation that refuses.
     actByName: (operation: string, input: unknown) => nixie.you.actByName(operation, input),
@@ -206,7 +208,7 @@ async function setupTest() {
       // The assistant publishes, so a tap on the page that you place goes back to the conversation.
       await nixie.host
         .capability(getTestAgent(nixie), ['screens.publish-widget'], {
-          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+          cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
         })
         .actByName('screens.publish-widget', { widgetID, revision: 1 });
 
@@ -272,7 +274,7 @@ async function setupTest() {
 
       scripted.push({ toolUses: [{ name, input }] }, { text: 'Done.' });
 
-      await act('conversation.post', { text: 'A picture, please.' });
+      await postTestMessage(nixie.you, { message: 'A picture, please.' });
 
       const last = await waitFor(() => {
         expect(scripted.requests).toHaveLength(before + 2);
@@ -314,7 +316,7 @@ async function setupTest() {
 
       scripted.push({ text: 'A fine fence.' });
 
-      const posted = await act('conversation.post', { text: 'My fence.', files: [file] });
+      const posted = await postTestMessage(nixie.you, { message: 'My fence.', files: [file] });
 
       const shown = await waitFor(() => {
         const found = /fle_\w+/u.exec(JSON.stringify(scripted.requests.at(-1)?.messages));
@@ -793,17 +795,14 @@ test('it serves the published copy of a photo after its message is forgotten and
   const [ticket] = path.split('/');
   const picturePath = `pictures/${photo.fileID}`;
 
-  const messages = await ctx.act('conversation.read', {});
+  const messages = await ctx.readMessages();
   const widgets = await ctx.act('screens.list-widgets', {});
   const page = await ctx.readFrame(path);
   const picture = await ctx.readFrame(`${ticket}/${picturePath}`);
 
-  expect(messages).toContainEqual({
-    state: 'forgotten',
-    messageID: photo.messageID,
-    atMs: expect.any(Number),
-    author: { kind: 'actor', actorID: expect.any(String) },
-  });
+  expect(messages.value).toContainEqual(
+    expect.objectContaining({ messageID: photo.messageID, text: null }),
+  );
 
   expect(widgets).toMatchObject([{ widgetID, publishedRevision: 1 }]);
   expect(page?.body).toContain(`<img src="${picturePath}">`);

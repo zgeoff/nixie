@@ -29,7 +29,9 @@ import { buildSearchTurn } from './build-search-turn.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
 import { getTestAgent } from './get-test-agent.ts';
 import { openBrowserPage } from './open-browser-page.ts';
+import { postTestMessage } from './post-test-message.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
+import { readTestMessages } from './read-test-messages.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
@@ -710,17 +712,17 @@ test('it marks pasted text for the model and sends a BMP as a file', async () =>
 
   const client = served.client(laptop.token);
 
-  const messages = await client.act('conversation.read', {});
+  const messages = await readTestMessages(client);
 
   invariant(messages.kind === 'done', `the read ended ${messages.kind}`);
 
   const sent = messages.value.find(
-    (message) => message.state === 'present' && message.files !== undefined,
+    (message) => message.text !== null && message.fileIDs !== undefined,
   );
 
-  invariant(sent?.state === 'present' && sent.files !== undefined, 'the message has a file');
+  invariant(sent?.fileIDs !== undefined, 'the message has a file');
 
-  const opened = await client.openFile(sent.files[0] ?? '');
+  const opened = await client.openFile(sent.fileIDs[0] ?? '');
 
   const bytes = opened.kind === 'opened' ? await opened.file.bytes() : null;
   const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
@@ -745,15 +747,13 @@ test.each([
 
     const you = served.client(laptop.token);
 
-    const first = await you.act('conversation.post', { text: `The first bed ${'x'.repeat(300)}` });
+    const first = await postTestMessage(you, { message: `The first bed ${'x'.repeat(300)}` });
 
     await Promise.all(
-      Array.from({ length: 100 }, (_, index) =>
-        you.act('conversation.post', { text: `Bed ${index}` }),
-      ),
+      Array.from({ length: 100 }, (_, index) => postTestMessage(you, { message: `Bed ${index}` })),
     );
 
-    await you.act('conversation.post', { text: 'The last bed' });
+    await postTestMessage(you, { message: 'The last bed' });
 
     invariant(first.kind === 'done', 'the first message was posted');
 
@@ -800,16 +800,14 @@ test('it keeps the message you read in place on a phone while older ones load ab
 
   const you = served.client(laptop.token);
 
-  await you.act('conversation.post', { text: 'The first bed' });
+  await postTestMessage(you, { message: 'The first bed' });
 
   // A message of one line takes the same height in whatever order they arrive, and a paused nixie
   // starts no turn whose line would move the messages, so one scroll comes near enough to the start.
   await you.act('kernel.pause', {});
 
   await Promise.all(
-    Array.from({ length: 60 }, (_, index) =>
-      you.act('conversation.post', { text: `Bed ${index}` }),
-    ),
+    Array.from({ length: 60 }, (_, index) => postTestMessage(you, { message: `Bed ${index}` })),
   );
 
   const page = await openBrowserPage(served.url, served.issueCode);
@@ -970,7 +968,7 @@ test('it brings why an approval was refused into view, on a card taller than a p
     body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
   });
 
-  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+  await postTestMessage(laptop, { message: 'Note when to water the tomatoes.' });
 
   await page.view.cdp('Emulation.setDeviceMetricsOverride', {
     width: 390,
@@ -1265,7 +1263,9 @@ test('it leaves session controls free beside a card that pops up on a phone', as
   });
 
   await page.signIn();
-  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+
+  await postTestMessage(laptop, { message: 'Note when to water the tomatoes.' });
+
   await page.waitForSelector('aside[aria-label="Approval"] details summary');
   await page.waitForPaint();
 
@@ -1315,7 +1315,8 @@ test('it keeps the place of a card that pops up, with room to grow, as you open 
   });
 
   await page.signIn();
-  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+
+  await postTestMessage(laptop, { message: 'Note when to water the tomatoes.' });
 
   const summary = 'aside[aria-label="Approval"] details summary';
 
@@ -1398,9 +1399,7 @@ test('it runs a read that a rule asks about once you approve its card', async ()
     body: { name: 'ask me', ruling: 'ask', effects: ['threads.list-waits'] },
   });
 
-  await laptop.act('conversation.post', {
-    text: 'Set a trigger to water the ferns, then list it.',
-  });
+  await postTestMessage(laptop, { message: 'Set a trigger to water the ferns, then list it.' });
 
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
@@ -1448,7 +1447,7 @@ test('it keeps the second question in place when the first is refused as stale a
     body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
   });
 
-  await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
+  await postTestMessage(laptop, { message: 'Note when to water each bed.' });
 
   await waitFor(async () => {
     const open = await laptop.act('kernel.questions', { state: 'open' });
@@ -1823,7 +1822,7 @@ test('it shows on the open failures page what keeps failing, and that it recover
   const first = await ctx.start(model);
   const phone = await first.enrol('Phone');
 
-  await first.client(phone.token).act('conversation.post', { text: 'Make me a sowing plan.' });
+  await postTestMessage(first.client(phone.token), { message: 'Make me a sowing plan.' });
 
   await waitFor(() => {
     expect(model.requests).toHaveLength(3);
@@ -2507,7 +2506,7 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
 
     const named = await you.act('agents.edit', { agentID, name: 'Cedar' });
     const limit = await you.act('conversation.set-wake-limit', { times: 1 });
-    const posted = await you.act('conversation.post', { text: 'Which gate is open?' });
+    const posted = await postTestMessage(you, { message: 'Which gate is open?' });
 
     invariant(rules.kind === 'done' && named.kind === 'done' && limit.kind === 'done');
     invariant(posted.kind === 'done');

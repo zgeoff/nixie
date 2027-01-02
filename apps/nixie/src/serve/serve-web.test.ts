@@ -34,6 +34,7 @@ import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { serveWeb } from './serve-web.ts';
 
@@ -433,17 +434,18 @@ test('it acts once for a press that a page sends twice at once, and answers both
 
   const press = () =>
     phone.client.act(
-      'conversation.post',
-      { text: 'Water the ferns.' },
+      'conversation.create-thread',
+      { message: 'Water the ferns.' },
       { clientActionID: 'press-1' },
     );
 
   const [first, second] = await Promise.all([press(), press()]);
-  const read = await phone.client.act('conversation.read', {});
+  const read = await readTestMessages(phone.client);
 
-  invariant(read.kind === 'done', `the read ended ${read.kind}`);
-
-  expect({ isSame: Bun.deepEquals(first, second), posted: read.value.length }).toStrictEqual({
+  expect({
+    isSame: Bun.deepEquals(first, second),
+    posted: read.value.filter((message) => message.author.kind === 'user').length,
+  }).toStrictEqual({
     isSame: true,
     posted: 1,
   });
@@ -459,8 +461,8 @@ test('it posts once when the answer was lost, nixie restarted and the page sent 
 
   const press = () =>
     phone.client.act(
-      'conversation.post',
-      { text: 'Water the ferns.' },
+      'conversation.create-thread',
+      { message: 'Water the ferns.' },
       { clientActionID: 'press-1' },
     );
 
@@ -475,11 +477,13 @@ test('it posts once when the answer was lost, nixie restarted and the page sent 
   ctx.attach(restarted);
 
   const again = await press();
-  const read = await phone.client.act('conversation.read', {});
+  const read = await readTestMessages(phone.client);
 
-  invariant(read.kind === 'done', `the read ended ${read.kind}`);
-
-  expect({ lost: lost.status, again: again.kind, posted: read.value.length }).toStrictEqual({
+  expect({
+    lost: lost.status,
+    again: again.kind,
+    posted: read.value.filter((message) => message.author.kind === 'user').length,
+  }).toStrictEqual({
     lost: 'rejected',
     again: 'done',
     posted: 1,
@@ -496,10 +500,10 @@ test('it refuses a client action ID that came before for another input with CLIE
 
   const press = { clientActionID: 'press-1' };
 
-  await phone.client.act('conversation.post', { text: 'Water the ferns.' }, press);
+  await phone.client.act('conversation.create-thread', { message: 'Water the ferns.' }, press);
 
   const reused = await toSettledResult(
-    phone.client.act('conversation.post', { text: 'Water the moss.' }, press),
+    phone.client.act('conversation.create-thread', { message: 'Water the moss.' }, press),
   );
 
   invariant(reused.status === 'rejected', 'the second press is refused');
@@ -521,17 +525,18 @@ test('it takes one client action ID from two sessions as two presses', async () 
 
   const press = { clientActionID: 'press-1' };
 
-  await phone.client.act('conversation.post', { text: 'Water the ferns.' }, press);
+  await phone.client.act('conversation.create-thread', { message: 'Water the ferns.' }, press);
 
-  const found = await laptop.client.find('conversation.post', 'press-1');
+  const found = await laptop.client.find('conversation.create-thread', 'press-1');
 
-  await laptop.client.act('conversation.post', { text: 'Water the moss.' }, press);
+  await laptop.client.act('conversation.create-thread', { message: 'Water the moss.' }, press);
 
-  const read = await phone.client.act('conversation.read', {});
+  const read = await readTestMessages(phone.client);
 
-  invariant(read.kind === 'done', `the read ended ${read.kind}`);
-
-  expect({ found, posted: read.value.length }).toStrictEqual({ found: null, posted: 2 });
+  expect({
+    found,
+    posted: read.value.filter((message) => message.author.kind === 'user').length,
+  }).toStrictEqual({ found: null, posted: 2 });
 });
 
 test('it finds what a press became, also after nixie restarted', async () => {
@@ -543,8 +548,8 @@ test('it finds what a press became, also after nixie restarted', async () => {
   const phone = await ctx.signIn(nixie, 'phone');
 
   const posted = await phone.client.act(
-    'conversation.post',
-    { text: 'Water the ferns.' },
+    'conversation.create-thread',
+    { message: 'Water the ferns.' },
     { clientActionID: 'press-1' },
   );
 
@@ -554,7 +559,7 @@ test('it finds what a press became, also after nixie restarted', async () => {
 
   ctx.attach(restarted);
 
-  const found = await phone.client.find('conversation.post', 'press-1');
+  const found = await phone.client.find('conversation.create-thread', 'press-1');
 
   invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
@@ -568,12 +573,13 @@ test('it finds nothing for a press that never reached nixie, and posts nothing b
   ctx.attach(nixie);
 
   const phone = await ctx.signIn(nixie, 'phone');
-  const found = await phone.client.find('conversation.post', 'press-1');
-  const read = await phone.client.act('conversation.read', {});
+  const found = await phone.client.find('conversation.create-thread', 'press-1');
+  const read = await readTestMessages(phone.client);
 
-  invariant(read.kind === 'done', `the read ended ${read.kind}`);
-
-  expect({ found, posted: read.value.length }).toStrictEqual({ found: null, posted: 0 });
+  expect({
+    found,
+    posted: read.value.filter((message) => message.author.kind === 'user').length,
+  }).toStrictEqual({ found: null, posted: 0 });
 });
 
 test('it refuses a client action ID for an operation that names its own repeats, and issues no code', async () => {
@@ -605,8 +611,8 @@ test('it keeps the posting receipt after the delivered message is forgotten', as
   const phone = await ctx.signIn(nixie, 'phone');
 
   const posted = await phone.client.act(
-    'conversation.post',
-    { text: 'Water the ferns.' },
+    'conversation.create-thread',
+    { message: 'Water the ferns.' },
     { clientActionID: 'press-1' },
   );
 
@@ -616,7 +622,7 @@ test('it keeps the posting receipt after the delivered message is forgotten', as
     messageID: posted.value.messageID,
   });
 
-  const found = await phone.client.find('conversation.post', 'press-1');
+  const found = await phone.client.find('conversation.create-thread', 'press-1');
 
   expect({ forgotten: forgotten.kind, found }).toStrictEqual({
     forgotten: 'done',
@@ -663,10 +669,10 @@ test('it posts nothing for a browser signed out before its message commits, and 
   });
 
   const refused = await toSettledResult(
-    phone.client.act('conversation.post', { text: 'Water the ferns.' }),
+    phone.client.act('conversation.create-thread', { message: 'Water the ferns.' }),
   );
 
-  const read = await nixie.you.act('conversation.read', {});
+  const read = await readTestMessages(nixie.you);
 
   invariant(refused.status === 'rejected', 'the post is refused');
 
@@ -684,19 +690,19 @@ test('it lets a reader token read the conversation, and lists nothing else', asy
 
   const phone = await ctx.signIn(nixie, 'phone');
 
-  await phone.client.act('conversation.post', { text: 'Water the ferns.' });
+  await phone.client.act('conversation.create-thread', { message: 'Water the ferns.' });
 
   const reader = ctx.buildClient('dashboard-token');
 
   const listed = await reader.list({});
-  const read = await reader.act('conversation.read', {});
+  const read = await reader.act('conversation.list', {});
 
   expect({
     operations: listed.operations.map((listing) => listing.operation).toSorted(),
     read,
   }).toMatchObject({
-    operations: ['conversation.read'],
-    read: { kind: 'done', value: [{ text: 'Water the ferns.' }] },
+    operations: ['conversation.list'],
+    read: { kind: 'done', value: { items: [{ subject: expect.any(String) }] } },
   });
 });
 
@@ -710,12 +716,12 @@ test('it runs no other operation for a reader token, and notes no refusal of it'
 
   const posted = await ctx
     .buildClient('dashboard-token')
-    .act('conversation.post', { text: 'Water the ferns.' });
+    .act('conversation.create-thread', { message: 'Water the ferns.' });
 
   const headSeqAfter = await nixie.host.readHeadSeq();
 
   expect({ posted, headSeqAfter }).toStrictEqual({
-    posted: { kind: 'unreachable', operation: 'conversation.post' },
+    posted: { kind: 'unreachable', operation: 'conversation.create-thread' },
     headSeqAfter: headSeq,
   });
 });
@@ -756,7 +762,7 @@ test("it leaves a reader's reads out of activity", async () => {
 
   ctx.attach(nixie);
 
-  await ctx.buildClient('dashboard-token').act('conversation.read', {});
+  await ctx.buildClient('dashboard-token').act('conversation.list', {});
 
   const activity = await nixie.you.act('kernel.activity', {});
 

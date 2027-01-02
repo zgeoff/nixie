@@ -4,6 +4,8 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 // A whole nixie with one page on the conversation, which keeps each line that nixie sends it.
@@ -63,7 +65,7 @@ async function setupTest() {
     writePersona: (text: string) =>
       you.act('instructions.edit', { prompt: 'persona', version: null, body: text }),
     post: async (text: string) => {
-      const posted = await you.act('conversation.post', { text });
+      const posted = await postTestMessage(you, { message: text });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
@@ -71,11 +73,11 @@ async function setupTest() {
     },
     forgetMessage: (messageID: string) => you.act('conversation.forget', { messageID }),
     readTexts: async () => {
-      const read = await you.act('conversation.read', {});
+      const read = await readTestMessages(you);
 
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-      return read.value.flatMap((message) => (message.state === 'present' ? [message.text] : []));
+      return read.value.flatMap((message) => (message.text === null ? [] : [message.text]));
     },
   };
 }

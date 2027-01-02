@@ -9,6 +9,8 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startStandInServer } from '../src/mcp/test-utils/start-stand-in-server.ts';
+import { postTestMessage } from '../src/test-utils/post-test-message.ts';
+import { readTestMessages } from '../src/test-utils/read-test-messages.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 import { readAnsweredTurn } from '../src/test-utils/recover/read-answered-turn.ts';
 import { startTurnModel } from '../src/test-utils/recover/start-turn-model.ts';
@@ -138,7 +140,7 @@ test.each(['current', 'older'] as const)(
       );
     });
 
-    await you.act('conversation.post', { text: 'How many trees are in row 3?' });
+    await postTestMessage(you, { message: 'How many trees are in row 3?' });
 
     const turn = await readAnsweredTurn(you);
 
@@ -165,7 +167,7 @@ test.each(['current', 'older'] as const)(
       return read;
     });
 
-    const posted = await later.act('conversation.read', {});
+    const posted = await readTestMessages(later);
 
     await later.act('mcp.disconnect', { server: 'orchard' });
 

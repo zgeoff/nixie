@@ -3,7 +3,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { RuleInput } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -11,6 +10,7 @@ import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { AssistantTestHostOptions } from '../loop/test-utils/start-assistant-test-host.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
 import { buildNixieStarterRules } from './build-nixie-starter-rules.ts';
 
@@ -37,7 +37,7 @@ async function setupTest(
   const testHost = await startAssistantTestHost(replies, options);
 
   const nixie = testHost.nixie;
-  const cause = [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }];
+  const cause = [{ type: 'threads.thread', id: 'garden-inbox' }];
 
   return {
     requests: testHost.scripted.requests,
@@ -112,7 +112,7 @@ async function setupTest(
       }),
     ownerWriteSkill: (text: string) =>
       nixie.you.act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] }),
-    post: (text: string) => nixie.you.act('conversation.post', { text }),
+    post: (text: string) => postTestMessage(nixie.you, { message: text }),
     openThread: (message: string) => nixie.you.act('conversation.create-thread', { message }),
     remember: (text: string) =>
       nixie.host

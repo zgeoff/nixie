@@ -14,6 +14,7 @@ import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildPaidSearch } from './build-paid-search.ts';
 import { buildScriptedModels } from './build-scripted-models.ts';
+import { postTestMessage } from './post-test-message.ts';
 import { writeInstalledStore } from './write-installed-store.ts';
 
 async function setupTest(dollars: number | null, replies: readonly ScriptedReply[] = []) {
@@ -83,7 +84,7 @@ test("it lets the assistant's paid tool go on at any price, and counts each use"
     { text: 'Three stalls sell each.' },
   ]);
 
-  await ctx.readNixie().you.act('conversation.post', { text: 'Find plums, then pears.' });
+  await postTestMessage(ctx.readNixie().you, { message: 'Find plums, then pears.' });
 
   await waitFor(() => {
     expect(ctx.scripted.requests).toHaveLength(3);
@@ -139,7 +140,7 @@ test("it counts what each of the conversation's requests cost, and one that repo
     conversation: { provider: 'shed', model: 'orchard-small', effort: 'low' },
   });
 
-  await you.act('conversation.post', { text: 'Hello?' });
+  await postTestMessage(you, { message: 'Hello?' });
 
   await waitFor(async () => {
     const read = await ctx.readSpending();
@@ -147,7 +148,7 @@ test("it counts what each of the conversation's requests cost, and one that repo
     expect(read.models).toMatchObject([{ today: 0.006 }]);
   });
 
-  await you.act('conversation.post', { text: 'Again?' });
+  await postTestMessage(you, { message: 'Again?' });
 
   const models = await waitFor(async () => {
     const read = await ctx.readSpending();

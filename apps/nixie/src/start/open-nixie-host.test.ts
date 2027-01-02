@@ -11,6 +11,7 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 
 interface EventRows {
   readonly events_log: {
@@ -40,7 +41,7 @@ async function setupTest() {
 
     seed: {
       message: async () => {
-        const posted = await you.act('conversation.post', { text: 'Buy marigold seed' });
+        const posted = await postTestMessage(you, { message: 'Buy marigold seed' });
 
         invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 

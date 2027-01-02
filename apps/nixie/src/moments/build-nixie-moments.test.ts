@@ -11,6 +11,8 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
 
 type ReadMoment = OutputOf<'moments.read'>;
 
@@ -37,7 +39,7 @@ async function setupTest() {
     });
 
     await waitFor(async () => {
-      const read = await you.act('conversation.read', {});
+      const read = await readTestMessages(you);
 
       const newest = read.kind === 'done' ? read.value.at(-1) : undefined;
 
@@ -128,7 +130,7 @@ async function setupTest() {
 
       scripted.push({ text: 'Which bed?' });
 
-      const posted = await you.act('conversation.post', { text: 'I moved the beans.' });
+      const posted = await postTestMessage(you, { message: 'I moved the beans.' });
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
 
@@ -157,7 +159,7 @@ async function setupTest() {
 
       scripted.push({ text: reply });
 
-      const posted = await you.act('conversation.post', { text, files: [file] });
+      const posted = await postTestMessage(you, { message: text, files: [file] });
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
 
@@ -170,7 +172,7 @@ async function setupTest() {
 
       scripted.push({ toolUses: Array.isArray(toolUse) ? toolUse : [toolUse] }, { text: reply });
 
-      const posted = await you.act('conversation.post', { text });
+      const posted = await postTestMessage(you, { message: text });
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
 

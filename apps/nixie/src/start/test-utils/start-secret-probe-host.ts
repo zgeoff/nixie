@@ -9,6 +9,7 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NetworkSettings } from '../pick-network-settings.ts';
 import { systemIDs } from '../system-ids.ts';
@@ -103,7 +104,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
       scripted.push({ toolUses: [{ name: 'probe_read', input: { ref } }] }, { text: 'I read it.' });
 
       const endedBefore = await readTurnsEnded();
-      const posted = await you.act('conversation.post', { text: 'Read the shed for me.' });
+      const posted = await postTestMessage(you, { message: 'Read the shed for me.' });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature } from '@heynixie/kernel';
 import type { RuleInput } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -89,7 +88,7 @@ async function setupTest() {
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['what carrier brings', 'places.block', 'places.remove', 'places.mark', 'rules.change'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   const writeRule = async (body: RuleInput) => {

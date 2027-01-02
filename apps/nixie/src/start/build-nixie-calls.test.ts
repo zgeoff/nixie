@@ -966,7 +966,7 @@ test('it opens a call with the memory index, and leaves out a text that its shor
     gist: 'Oven settings for rolls',
     topic: 'Baking',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
   });
 
   invariant(remembered.kind === 'done', `the memory ended ${remembered.kind}`);
@@ -1004,7 +1004,7 @@ test.each([
     gist: 'The blue bowl goes on the lower shelf',
     topic: 'Kitchen',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
     isSystem: true,
   });
 
@@ -1662,7 +1662,7 @@ test('it lets a thread’s agent ring you with no price set, and asks nobody bec
 
   const rung = await ctx.nixie.host
     .capability(getTestAgent(ctx.nixie), ['calls.ring'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
     })
     .act('calls.ring', { reason: 'The frost comes tonight.' });
 
@@ -1697,7 +1697,7 @@ test('it keeps the agent that rang when you choose another default before answer
 
   const rung = await ctx.nixie.host
     .capability(getTestAgent(ctx.nixie), ['calls.ring'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
     })
     .act('calls.ring', { reason: 'The greenhouse door is open.' });
 
@@ -1789,7 +1789,7 @@ test('it lets a thread’s agent ring you, and says when no browser can', async 
 
   const rung = await ctx.nixie.host
     .capability(getTestAgent(ctx.nixie), ['calls.ring'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
     })
     .act('calls.ring', { reason: 'The frost comes tonight.' });
 

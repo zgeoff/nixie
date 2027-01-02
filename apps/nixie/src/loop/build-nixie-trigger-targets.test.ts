@@ -326,7 +326,7 @@ test.each([
   await ctx.setLater({ note: 'Turn the compost.', agentID: ctx.guestID });
 
   const assistant = ctx.host.nixie.host.capability(getTestAgent(ctx.host.nixie), [row.operation], {
-    cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
   });
 
   const input = row.isRemoval

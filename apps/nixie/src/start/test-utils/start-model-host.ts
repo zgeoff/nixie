@@ -15,7 +15,9 @@ import invariant from 'tiny-invariant';
 import { openHostCommands } from '../../host/open-host-commands.ts';
 import { serveWeb } from '../../serve/serve-web.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
 import { readGuestProgram } from '../../test-utils/read-guest-program.ts';
+import { readTestMessages } from '../../test-utils/read-test-messages.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NixieModelPorts } from '../open-nixie-model.ts';
@@ -248,18 +250,18 @@ export async function startModelHost(plan: ModelHostPlan) {
       return previews.find((preview) => preview.kind === 'retry-wait') ?? null;
     },
     post: async (text: string) => {
-      const posted = await you.act('conversation.post', { text });
+      const posted = await postTestMessage(you, { message: text });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
       return posted.value.messageID;
     },
     readTexts: async () => {
-      const read = await you.act('conversation.read', {});
+      const read = await readTestMessages(you);
 
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-      return read.value.map((message) => (message.state === 'present' ? message.text : null));
+      return read.value.map((message) => message.text);
     },
     readTranscript: async () => {
       const read = await you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
