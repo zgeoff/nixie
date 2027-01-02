@@ -313,6 +313,23 @@ test('it keeps a forgotten line of a call gone when nixie cannot be read again',
   });
 });
 
+test('it moves the focus to Close once you hang up on the page of the thread', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findCallButton();
+
+  await ctx.user.click(start);
+
+  const hangUp = await rendered.findByRole('button', { name: 'Hang up' });
+
+  await ctx.user.click(hangUp);
+
+  const close = await rendered.findByRole('button', { name: 'Close' });
+
+  expect(close).toHaveFocus();
+});
+
 test('it calls again when you press Try again after you allow the microphone', async () => {
   const ctx = setupTest();
 

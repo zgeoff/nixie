@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { useKeptFocus } from '../../system/focus/use-kept-focus.ts';
 import { InlineLink } from '../../system/links/inline-link.ts';
 import type { ThreadPanelProps } from '../../system/modules/types.ts';
 import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
@@ -65,6 +66,7 @@ export function ThreadCalls(props: ThreadPanelProps): ReactNode {
   const session = useCallSession();
   const snapshot = useCallSnapshot(session);
   const running = read.data?.call ?? null;
+  const keptFocus = useKeptFocus();
 
   if (ring !== null && running?.parentThreadID === threadID && running.callID !== ring) {
     setReplacedRing(linkedRing);
@@ -73,7 +75,7 @@ export function ThreadCalls(props: ThreadPanelProps): ReactNode {
 
   if (snapshot.phase !== 'idle' && snapshot.parentThreadID === threadID) {
     return (
-      <div className={row}>
+      <div className={row} {...keptFocus}>
         <CurrentCall
           agentName={props.agents.find((agent) => agent.agentID === snapshot.agentID)?.name}
           onDismiss={() => {
