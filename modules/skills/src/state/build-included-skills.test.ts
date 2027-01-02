@@ -33,7 +33,7 @@ async function setupTest(included: readonly SkillToInclude[]) {
   });
 }
 
-test('it starts on and a task that names it can still use it after switching it off', async () => {
+test('it starts on and a thread that names it can still use it after switching it off', async () => {
   const ctx = await setupTest([
     {
       name: 'beds:sowing',
@@ -45,7 +45,7 @@ test('it starts on and a task that names it can still use it after switching it 
     },
   ]);
 
-  ctx.lists.set('task-1', ['beds:sowing']);
+  ctx.lists.set('thread-1', ['beds:sowing']);
 
   const listed = await listSkills(ctx);
   const before = await readSkill(ctx, 'conversation', 'beds:sowing');
@@ -56,12 +56,12 @@ test('it starts on and a task that names it can still use it after switching it 
     isOn: listed.map((skill) => skill.isOn),
     before,
     conversation: await readSkill(ctx, 'conversation', 'beds:sowing'),
-    task: await readSkill(ctx, 'task-1', 'beds:sowing'),
+    helper: await readSkill(ctx, 'thread-1', 'beds:sowing'),
   }).toStrictEqual({
     isOn: [true],
     before: 'Sow thinly.\n',
     conversation: 'not-listed',
-    task: 'Sow thinly.\n',
+    helper: 'Sow thinly.\n',
   });
 });
 

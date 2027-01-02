@@ -474,7 +474,7 @@ test('it reads a picture that you sent to a thread', async () => {
     service.give(wired, {
       schema,
       value: { file },
-      threadID: 'tasks/fence',
+      threadID: 'fence',
       message: { type: 'threads.message', id: 'message-1' },
       from: { kind: 'action', action: { actor: actors.owner, cause: [] } },
     }),

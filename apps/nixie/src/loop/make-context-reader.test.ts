@@ -34,9 +34,9 @@ async function setupTest(
     listAgents: testHost.nixie.listAgents,
     readTexts,
 
-    // What the newest request for the task of this name says.
-    readInputOf: (name: string) => {
-      const request = testHost.scripted.requests.findLast((one) => one.system.includes(name));
+    // What the newest request whose system prompt holds these words says.
+    readInputOf: (words: string) => {
+      const request = testHost.scripted.requests.findLast((one) => one.system.includes(words));
 
       return JSON.stringify(request?.messages);
     },

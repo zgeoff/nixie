@@ -390,8 +390,7 @@ interface ToolUseRow {
   event_id: EventID;
   seq: number;
 
-  // How the use ended. gated: the tool's instructions came in its place. forgotten: its words went
-  // before they were kept, which only events of earlier releases say.
+  // How the use ended. gated: the tool's instructions came in its place.
   kind: string;
 }
 

@@ -131,11 +131,11 @@ test('it tells each thread that may use a changed tool which tools changed', asy
   expect({
     tools: ctx.listTools(),
     home: await ctx.readNews('home'),
-    task: await ctx.readNews('task'),
+    barn: await ctx.readNews('barn'),
   }).toStrictEqual({
     tools: ['orchard.prune', 'orchard.graft'],
     home: [toldThread],
-    task: [toldThread],
+    barn: [toldThread],
   });
 });
 

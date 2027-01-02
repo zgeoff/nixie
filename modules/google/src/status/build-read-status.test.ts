@@ -23,9 +23,10 @@ test('it gives a read only the accounts that it may use', async () => {
   await ctx.act('google.turn-off', { accountID: ctx.robinID });
   await ctx.act('google.turn-off', { accountID: ctx.kitID });
 
-  const read = await ctx.actInRun('run-1', 'google.read-status', [
-    { type: 'google.account', in: [ctx.kitID] },
-  ]);
+  const read = await ctx.actHeldTo(
+    [{ type: 'google.account', in: [ctx.kitID] }],
+    'google.read-status',
+  );
 
   expect(read).toMatchObject({
     kind: 'done',

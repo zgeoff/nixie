@@ -324,7 +324,7 @@ test('it still finds the key just before the tap lifetime has passed', async () 
   expect(view.locked).toBe(0);
 });
 
-test('it drops the key of an action whose task paused and resumed before the sweep read it', async () => {
+test('it drops the key of an action whose job paused and resumed before the sweep read it', async () => {
   const ctx = await setupTest();
 
   ctx.live.add('fern');
@@ -341,11 +341,11 @@ test('it drops the key of an action whose task paused and resumed before the swe
 
   ctx.clock.advance(1000);
 
-  await ctx.holdTask();
+  await ctx.holdJob();
 
   ctx.clock.advance(1000);
 
-  await ctx.releaseTask();
+  await ctx.releaseJob();
 
   await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
 });
@@ -364,7 +364,7 @@ test('it drops the key of an action that a stop cancelled', async () => {
   const actionID = await ctx.askUnlock(ref);
 
   await ctx.holdKey(ctx.client, 'fern', actionID, ref);
-  await ctx.stopTask();
+  await ctx.stopJob();
 
   await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
 });
@@ -828,10 +828,10 @@ test('it refuses a reveal with your tap for work that is itself held, also while
   const acted: { result: unknown } = { result: null };
 
   await ctx.you.act('kernel.pause', {});
-  await ctx.holdTask();
+  await ctx.holdJob();
 
   await ctx.runWithTapKey(tap.given, tap.for, async (noteAction) => {
-    acted.result = await ctx.actForTask('secrets.reveal', act.input, noteAction);
+    acted.result = await ctx.actForJob('secrets.reveal', act.input, noteAction);
 
     return false;
   });

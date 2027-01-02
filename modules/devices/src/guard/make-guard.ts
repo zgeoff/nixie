@@ -74,7 +74,7 @@ export function makeGuard(kit: DeviceKit, parts: GuardParts): (policy: Policy) =
 }
 
 // The session that acts or answers now, or null when none does. Work that a session started, such as
-// a task, names it in its cause and acts as another actor, so it goes on once the session ends. So do
+// a thread, names it in its cause and acts as another actor, so it goes on once the session ends. So do
 // an approved send, and an answer that was held while the session was still signed in.
 function findActingSession(
   input: Pick<PolicyInput, 'actor' | 'cause' | 'check'>,

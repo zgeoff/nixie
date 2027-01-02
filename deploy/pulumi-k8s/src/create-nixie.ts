@@ -32,13 +32,6 @@ export function createNixie(
     throw new Error("settings can't take origin: give origin only as a component argument");
   }
 
-  // Bun and Node check no types, so a program that still asks for a backup job would lose it unseen.
-  if ('backup' in args && args.backup !== undefined) {
-    throw new Error(
-      "createNixie can't take backup: it runs no backup job. Schedule `nixie backup` and copy its backups off the volume yourself, and save the values in the nixie-backup Secret, which the next update deletes. Then leave backup out",
-    );
-  }
-
   const component = new ComponentResource(
     'heynixie:k8s:Nixie',
     name,

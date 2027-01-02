@@ -9,7 +9,6 @@ import { createModels } from '../create-models.ts';
 import { PROVIDERS_PROJECTION } from '../providers/providers-projection.ts';
 import { MODELS_MIGRATIONS } from '../schema/models-migrations.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
-import { SIGN_INS_PROJECTION } from '../sign-in/sign-ins-projection.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 import type { ModelsTables } from '../types.ts';
@@ -51,11 +50,7 @@ async function setupTest(origin = 'https://fern.test') {
         },
       }),
     },
-    projections: [
-      kit.projection(PROVIDERS_PROJECTION),
-      kit.projection(SIGN_INS_PROJECTION),
-      kit.projection(modelsSettings.projection),
-    ],
+    projections: [kit.projection(PROVIDERS_PROJECTION), kit.projection(modelsSettings.projection)],
   });
 
   const create = () => {

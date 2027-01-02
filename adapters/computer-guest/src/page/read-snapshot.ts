@@ -129,7 +129,6 @@ const controlSchema = z.object({
   value: z.string().nullable(),
   address: z.string().nullable(),
   isPlainLink: z.boolean(),
-  takesPassword: z.boolean(),
   postsTo: z.string().nullable(),
   form: z.number(),
   box: boxSchema,

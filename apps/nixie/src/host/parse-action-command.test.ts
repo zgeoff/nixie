@@ -10,7 +10,7 @@ test.each([
 });
 
 test.each([
-  ['pause', ['bean-task']],
+  ['pause', ['beans']],
   ['resume', ['--all']],
 ] as const)('it reads %s %j as a usage mistake', (command, args) => {
   expect(parseActionCommand(command, args)).toBeNull();

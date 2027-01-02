@@ -4,12 +4,12 @@ import type { Actor } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { files } from './files.ts';
-import { listKeptInFolder } from './state/list-kept-in-folder.ts';
 import { buildNoisePNG } from './test-utils/build-noise-png.ts';
 import { buildPNGChunk } from './test-utils/build-png-chunk.ts';
 import { buildPNGHeader } from './test-utils/build-png-header.ts';
 import { encodeTestPicture } from './test-utils/encode-test-picture.ts';
-import { createOutsideStorage, createShed, startFilesHost } from './test-utils/index.ts';
+import { createOutsideStorage, createShed } from './test-utils/index.ts';
+import { startFilesHost } from './test-utils/start-files-host.ts';
 import type { FileStorage } from './types.ts';
 
 async function setupTest() {
@@ -140,45 +140,6 @@ test('it refuses to forget the storage record separately from the file', async (
     sentence: expect.any(String),
     refusal: { code: 'never-forgotten', subject, endedBy: 'files' },
   });
-});
-
-test('it keeps a saved file readable and in the list a backup checks after replaying an erased stage', async () => {
-  const host = await startFilesHost();
-  const file = await host.writeFile('home', {});
-
-  await host.seedErasedStage(file);
-  await host.restartStale();
-  await host.host.runWorker('files.clean-up');
-
-  const folder = await listKeptInFolder(host.host.store);
-
-  expect({
-    read: await host.readBytes(file),
-    folder: folder.map((kept) => kept.name),
-  }).toStrictEqual({
-    read: {
-      kind: 'read',
-      file: { id: file, name: 'beds.csv', mediaType: 'text/csv', bytes: 7, durationMs: null },
-      bytes: new TextEncoder().encode('beans,4'),
-    },
-    folder: [file],
-  });
-});
-
-test('it removes forgotten bytes after a restart even when the stage was erased', async () => {
-  const host = await startFilesHost();
-  const file = await host.writeFile('home', {});
-
-  await host.seedErasedStage(file);
-  await host.forgetFile(file);
-  await host.restartStale();
-  await host.host.runWorker('files.clean-up');
-
-  expect(host.outside.held.has(file)).toBe(false);
-
-  const rows = await host.readRows();
-
-  expect(rows).toStrictEqual([]);
 });
 
 test('it removes the bytes of a forgotten file as soon as the forget commits', async () => {
@@ -331,7 +292,7 @@ test("it gives a saved file's facts inside checks from different threads and rep
   const host = await startFilesHost();
   const file = await host.writeFile('home', {});
   const mine = await host.readInfoInCheck('home', file);
-  const theirs = await host.readInfoInCheck('task', file);
+  const theirs = await host.readInfoInCheck('pond', file);
 
   await host.seedDamagedFile(file);
 

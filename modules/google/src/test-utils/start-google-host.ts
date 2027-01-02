@@ -2,15 +2,7 @@ import { onTestFinished } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { createKernelPorts } from '@heynixie/kernel';
-import type {
-  ActionResult,
-  Actor,
-  Clock,
-  Impact,
-  Policy,
-  SubjectRef,
-  UseLimit,
-} from '@heynixie/kernel';
+import type { Actor, Clock, Impact, Policy, SubjectRef, UseLimit } from '@heynixie/kernel';
 import {
   buildSubjectsService,
   manualClock,
@@ -39,15 +31,6 @@ import type { StandInAccount } from './start-stand-in-google.ts';
 
 export type GoogleHost = Awaited<ReturnType<typeof startGoogleHost>>;
 
-type BenchStep = NonNullable<Parameters<typeof buildBench>[0]['runStep']>;
-
-interface AskedInRun {
-  readonly key: string;
-  readonly operation: string;
-  readonly input: object;
-  readonly answer: PromiseWithResolvers<ActionResult>;
-}
-
 interface ConnectOptions {
   // The account to sign in to again.
   readonly accountID?: string;
@@ -70,8 +53,7 @@ interface JudgedImpact extends Pick<Impact, 'undoable'> {
 const YOU: Actor = { id: 'you', label: 'You' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'The assistant' };
 
-// A stretch of background work, and a browser that you signed in to nixie.
-const RUN_TYPE = 'bench.job';
+// A browser that you signed in to nixie.
 const SESSION_TYPE = 'desk.session';
 const connectedSchema = z.object({ authorizeURL: z.string() });
 const storedNews = z.object({ value: z.unknown() });
@@ -103,23 +85,6 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     ...changed,
   };
 
-  // What the next step of each thread acts with.
-  const runActs = new Map<string, AskedInRun>();
-
-  const runStep: BenchStep = async (step) => {
-    const unread = await step.unread();
-
-    const one = runActs.get(step.thread.id);
-
-    if (one !== undefined) {
-      const result = await step.act(one.key, one.operation, one.input);
-
-      one.answer.resolve(result);
-    }
-
-    await step.commit((tx) => tx.take(unread));
-  };
-
   let kernelPorts: ReturnType<typeof createKernelPorts>;
 
   const createParts = () => {
@@ -145,12 +110,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       capability: kernelPorts.capability,
       worker: ASSISTANT.id,
       isUserMessage: (id) => id === YOU.id,
-      operationsFor: () => [
-        'google.list-accounts',
-        'google.read-status',
-        'google.mail-arrived',
-        'google.calendar-create-event',
-      ],
+      operationsFor: () => ['google.mail-arrived'],
       isKindNamed: () => true,
       wakeLimit: { times: 9 },
     });
@@ -160,7 +120,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       filing,
       threading,
       feature: createGoogle(options),
-      bench: buildBench({ runStep }),
+      bench: buildBench({}),
       chores: buildChores(),
     };
 
@@ -352,46 +312,9 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     readAccountID,
     listAccounts,
 
-    // Acts as a stretch of background work that is held to the things given, in a thread of its own.
-    actInRun: async (
-      runID: string,
-      operation: string,
-      onlyUses: readonly UseLimit[],
-      input: object = {},
-    ) => {
-      const answer = Promise.withResolvers<ActionResult>();
-      const bench = now.parts.bench;
-
-      runActs.set(runID, { key: operation, operation, input, answer });
-
-      await now.host.write(bench.feature, async (tx) => {
-        await bench.work.open(tx.wired, { id: runID, cause: [] });
-      });
-
-      // Holds the thread to those things as the run of an older store did.
-      await now.host.write(now.parts.threading.owner, (tx) =>
-        tx.append({
-          kind: 'threads.run-began',
-          subject: { type: 'threads.thread', id: runID },
-          clear: {
-            run: { type: RUN_TYPE, id: runID },
-            operations: null,
-            onlyUses: onlyUses.map((limit) => ({ type: limit.type, in: [...limit.in] })),
-          },
-        }),
-      );
-
-      await now.host.write(bench.feature, async (tx) => {
-        await bench.messages.deliver(tx.wired, runID, 'text', {
-          key: runID,
-          value: { text: 'Go on.' },
-
-          wake: true,
-        });
-      });
-
-      return answer.promise;
-    },
+    // Acts for work that may use only the things given.
+    actHeldTo: (onlyUses: readonly UseLimit[], operation: string, input: object = {}) =>
+      now.host.capability(undefined, { onlyUses }).actByName(operation, input),
 
     // The host as it runs now, for a test that reads the log or writes as the feature.
     getHost: () => now.host,

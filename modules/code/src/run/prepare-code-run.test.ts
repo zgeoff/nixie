@@ -722,7 +722,7 @@ test('it refuses an input the caller may not open before it reads the bytes of a
 
   expect(result).toStrictEqual({
     kind: 'refused',
-    message: 'No file fle_rye is open to this conversation or task. It may have been forgotten.',
+    message: 'No file fle_rye is open to this thread. It may have been forgotten.',
   });
 
   expect(ctx.bytesRead).toStrictEqual([]);

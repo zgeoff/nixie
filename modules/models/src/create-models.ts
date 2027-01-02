@@ -53,7 +53,6 @@ import { addedModelSchema } from './settings/added-model-schema.ts';
 import { modelsSettings } from './settings/models-settings.ts';
 import { ATTEMPTS_PROJECTION } from './sign-in/attempts-projection.ts';
 import { createSignInRunner } from './sign-in/create-sign-in-runner.ts';
-import { SIGN_INS_PROJECTION } from './sign-in/sign-ins-projection.ts';
 import type {
   AskedFor,
   FirstModel,
@@ -188,7 +187,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       kit.projection(PROVIDERS_PROJECTION),
       kit.projection(ACCOUNTS_PROJECTION),
       kit.projection(ATTEMPTS_PROJECTION),
-      kit.projection(SIGN_INS_PROJECTION),
       kit.projection(COPIES_PROJECTION),
     ],
     workers: [

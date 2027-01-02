@@ -97,8 +97,7 @@ export type DeviceEvent =
     }
   | { readonly kind: 'devices.input-seen'; readonly payload: z.output<typeof storedInputSeen> };
 
-// The one reader of each devices event. It takes every shape a kept store holds and gives today's,
-// and throws UnreadableEventError for one that doesn't fit.
+// The one reader of each devices event. It throws UnreadableEventError for one that doesn't fit.
 export function parseDeviceEvent(kind: string, payload: JsonObject): DeviceEvent {
   return match(kind)
     .returnType<DeviceEvent>()

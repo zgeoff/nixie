@@ -15,7 +15,7 @@ async function setupTest(options: Pick<MemoryHostOptions, 'asksBeforeAssistantCh
   return {
     ...ctx,
     granted,
-    task: ctx.inThread('task-1'),
+    thread: ctx.inThread('thread-1'),
     note: { ...ctx.labels, text: 'Answers too long', subject: 'self' } as const,
     writeFact: (subject: MemorySubject) =>
       readDoneValue(
@@ -38,7 +38,7 @@ type TestContext = Awaited<ReturnType<typeof setupTest>>;
 
 test('it tells a thread without the grant to leave the note out or say it in its reply', async () => {
   const ctx = await setupTest();
-  const written = await ctx.task.act('memory.remember', ctx.note);
+  const written = await ctx.thread.act('memory.remember', ctx.note);
   const recalled = await ctx.owner.act('memory.recall', {});
 
   expect({ written, recalled: readDone(recalled) }).toMatchObject({
@@ -62,7 +62,7 @@ test.each([
       const fact = await ctx.writeFact('self');
 
       return () =>
-        ctx.task.act('memory.edit', { itemID: fact.itemID, version: 1, text: 'Answers briefly' });
+        ctx.thread.act('memory.edit', { itemID: fact.itemID, version: 1, text: 'Answers briefly' });
     },
   },
   {
@@ -71,7 +71,7 @@ test.each([
       const fact = await ctx.writeFact('owner');
 
       return () =>
-        ctx.task.act('memory.edit', { itemID: fact.itemID, version: 1, subject: 'self' });
+        ctx.thread.act('memory.edit', { itemID: fact.itemID, version: 1, subject: 'self' });
     },
   },
   {
@@ -80,7 +80,7 @@ test.each([
       const fact = await ctx.writeFact('self');
 
       return () =>
-        ctx.task.act('memory.edit', { itemID: fact.itemID, version: 1, subject: 'owner' });
+        ctx.thread.act('memory.edit', { itemID: fact.itemID, version: 1, subject: 'owner' });
     },
   },
   {
@@ -88,7 +88,7 @@ test.each([
     prepare: async (ctx: TestContext) => {
       const fact = await ctx.writeFact('self');
 
-      return () => ctx.task.act('memory.retire', { itemID: fact.itemID, version: 1 });
+      return () => ctx.thread.act('memory.retire', { itemID: fact.itemID, version: 1 });
     },
   },
   {
@@ -98,7 +98,7 @@ test.each([
 
       await ctx.owner.act('memory.retire', { itemID: fact.itemID, version: 1 });
 
-      return () => ctx.task.act('memory.restore', { itemID: fact.itemID, version: 1 });
+      return () => ctx.thread.act('memory.restore', { itemID: fact.itemID, version: 1 });
     },
   },
   {
@@ -108,7 +108,7 @@ test.each([
 
       const [notice = ''] = await ctx.readChangeIDs();
 
-      return () => ctx.task.act('memory.undo', { notice });
+      return () => ctx.thread.act('memory.undo', { notice });
     },
   },
   {
@@ -120,7 +120,7 @@ test.each([
 
       const notice = await ctx.readLastChangeID();
 
-      return () => ctx.task.act('memory.undo', { notice });
+      return () => ctx.thread.act('memory.undo', { notice });
     },
   },
   {
@@ -132,7 +132,7 @@ test.each([
 
       const notice = await ctx.readLastChangeID();
 
-      return () => ctx.task.act('memory.undo', { notice });
+      return () => ctx.thread.act('memory.undo', { notice });
     },
   },
   {
@@ -144,7 +144,7 @@ test.each([
 
       const notice = await ctx.readLastChangeID();
 
-      return () => ctx.task.act('memory.undo', { notice });
+      return () => ctx.thread.act('memory.undo', { notice });
     },
   },
   {
@@ -157,7 +157,7 @@ test.each([
 
       const notice = await ctx.readLastChangeID();
 
-      return () => ctx.task.act('memory.undo', { notice });
+      return () => ctx.thread.act('memory.undo', { notice });
     },
   },
   {
@@ -176,7 +176,7 @@ test.each([
 
       const notice = await ctx.readLastChangeID();
 
-      return () => ctx.task.act('memory.undo', { notice });
+      return () => ctx.thread.act('memory.undo', { notice });
     },
   },
 ])('it refuses a thread that $title about the assistant, until it has the grant', async (row) => {
@@ -184,7 +184,7 @@ test.each([
   const act = await row.prepare(ctx);
   const before = await act();
 
-  ctx.granted.add('task-1');
+  ctx.granted.add('thread-1');
 
   const after = await act();
 
@@ -198,8 +198,8 @@ test('it lets a thread without the grant write facts about you and about you bot
   const ctx = await setupTest();
 
   const written = await Promise.all([
-    ctx.task.act('memory.remember', { ...ctx.note, text: 'Cycles to work', subject: 'owner' }),
-    ctx.task.act('memory.remember', { ...ctx.note, text: 'Meets at noon', subject: 'shared' }),
+    ctx.thread.act('memory.remember', { ...ctx.note, text: 'Cycles to work', subject: 'owner' }),
+    ctx.thread.act('memory.remember', { ...ctx.note, text: 'Meets at noon', subject: 'shared' }),
   ]);
 
   expect(written).toMatchObject([{ kind: 'done' }, { kind: 'done' }]);
@@ -208,11 +208,11 @@ test('it lets a thread without the grant write facts about you and about you bot
 test('it judges a script by the thread that started it', async () => {
   const ctx = await setupTest();
 
-  ctx.granted.add('task-1');
+  ctx.granted.add('thread-1');
   ctx.granted.add('script-2');
 
-  const written = await ctx.inThread('script-1', 'task-1').act('memory.remember', ctx.note);
-  const refused = await ctx.inThread('script-2', 'task-2').act('memory.remember', ctx.note);
+  const written = await ctx.inThread('script-1', 'thread-1').act('memory.remember', ctx.note);
+  const refused = await ctx.inThread('script-2', 'thread-2').act('memory.remember', ctx.note);
 
   expect([written, refused]).toMatchObject([
     { kind: 'done' },
@@ -223,10 +223,10 @@ test('it judges a script by the thread that started it', async () => {
 test('it opens a card for a thread with the grant alone', async () => {
   const ctx = await setupTest({ asksBeforeAssistantChanges: true });
 
-  ctx.granted.add('task-2');
+  ctx.granted.add('thread-2');
 
-  const refused = await ctx.task.act('memory.remember', ctx.note);
-  const held = await ctx.inThread('task-2').act('memory.remember', ctx.note);
+  const refused = await ctx.thread.act('memory.remember', ctx.note);
+  const held = await ctx.inThread('thread-2').act('memory.remember', ctx.note);
 
   expect([refused.kind, held.kind]).toStrictEqual(['refused', 'asked']);
 });
@@ -234,14 +234,14 @@ test('it opens a card for a thread with the grant alone', async () => {
 test.each([
   {
     title: 'a new fact',
-    ask: (ctx: TestContext) => ctx.task.act('memory.remember', ctx.note),
+    ask: (ctx: TestContext) => ctx.thread.act('memory.remember', ctx.note),
   },
   {
     title: 'an edit',
     ask: async (ctx: TestContext) => {
       const fact = await ctx.writeFact('self');
 
-      return ctx.task.act('memory.edit', { itemID: fact.itemID, version: 1, text: 'Is brief' });
+      return ctx.thread.act('memory.edit', { itemID: fact.itemID, version: 1, text: 'Is brief' });
     },
   },
   {
@@ -249,18 +249,18 @@ test.each([
     ask: async (ctx: TestContext) => {
       const fact = await ctx.writeFact('self');
 
-      return ctx.task.act('memory.retire', { itemID: fact.itemID, version: 1 });
+      return ctx.thread.act('memory.retire', { itemID: fact.itemID, version: 1 });
     },
   },
 ])('it changes nothing when you approve $title of a thread that lost the grant', async (row) => {
   const ctx = await setupTest({ asksBeforeAssistantChanges: true });
 
-  ctx.granted.add('task-1');
+  ctx.granted.add('thread-1');
 
   const held = await row.ask(ctx);
   const before = await ctx.readChangeIDs();
 
-  ctx.granted.delete('task-1');
+  ctx.granted.delete('thread-1');
 
   await ctx.approve(readAskedID(held));
 
@@ -273,7 +273,7 @@ test('it never refuses you, also from inside a thread', async () => {
   const ctx = await setupTest();
 
   const you = ctx.host.capability({ id: 'owner', label: 'Owner' }, ['memory.remember'], {
-    cause: [{ type: 'threads.thread', id: 'task-1' }],
+    cause: [{ type: 'threads.thread', id: 'thread-1' }],
   });
 
   const written = await you.act('memory.remember', ctx.note);

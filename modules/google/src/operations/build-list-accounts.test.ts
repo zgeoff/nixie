@@ -35,16 +35,17 @@ test('it lists each account with the short ID that the assistant reads for it', 
   expect(listed.accounts[0]?.shortID).toStartWith('gac_');
 });
 
-test('it lists a run only the accounts that it may use', async () => {
+test('it lists only the accounts that the work may use', async () => {
   const ctx = await setupTest();
 
   await ctx.connect(ctx.robin);
 
   const kitID = await ctx.connect(ctx.kit);
 
-  const listed = await ctx.actInRun('run-1', 'google.list-accounts', [
-    { type: 'google.account', in: [kitID] },
-  ]);
+  const listed = await ctx.actHeldTo(
+    [{ type: 'google.account', in: [kitID] }],
+    'google.list-accounts',
+  );
 
   expect(listed).toMatchObject({ kind: 'done', value: { accounts: [{ accountID: kitID }] } });
   expect(listed).not.toHaveProperty('value.accounts.1');

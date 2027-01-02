@@ -47,11 +47,11 @@ const restoredRegionClear = z.object({
   regionID: id,
   shownID: id.nullable(),
   instanceID: id.nullable(),
-  endsAtMs: atMs.nullable().default(null),
+  endsAtMs: atMs.nullable(),
   waitsMs,
 
   // what shows again once that has ended, the next one first
-  covered: z.array(timedClear.extend({ shownID: id })).default([]),
+  covered: z.array(timedClear.extend({ shownID: id })),
 });
 
 export const layoutRestoredClear = z.object({
@@ -84,11 +84,11 @@ export type GridPayload = z.infer<typeof gridPayload>;
 const savedRegionClear = z.object({
   regionID: id,
   instanceID: id.nullable(),
-  endsAtMs: atMs.nullable().default(null),
+  endsAtMs: atMs.nullable(),
   waitsMs,
 
   // what shows again once that has ended, the next one first
-  covered: z.array(timedClear).default([]),
+  covered: z.array(timedClear),
 });
 
 export type SavedRegion = z.infer<typeof savedRegionClear>;

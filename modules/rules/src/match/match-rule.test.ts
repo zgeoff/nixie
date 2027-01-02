@@ -223,7 +223,7 @@ test.each<UnreadRow>([
 
 test.each<[string, RuleMatch, string[]]>([
   ['a place on the list', 'match', ['@known']],
-  ['a place on another list', 'miss', ['@task']],
+  ['a place on another list', 'miss', ['@shed']],
   ['a place on no list', 'miss', []],
 ])('#matchRule reads a rule that names @known for %s as a %s', (_title, result, lists) => {
   const ctx = setupTest();

@@ -238,11 +238,11 @@ test('it asks again after a pause and a resume dropped the key of a sign-in that
 
   ctx.clock.advance(1000);
 
-  await ctx.holdTask();
+  await ctx.holdJob();
 
   ctx.clock.advance(1000);
 
-  await ctx.releaseTask();
+  await ctx.releaseJob();
   await ctx.you.act('kernel.answer', approval);
 
   const again = await waitFor(async () => {

@@ -67,7 +67,6 @@ test('it opens a page and numbers its controls and links', async () => {
       address: `${ctx.shop}/terms`,
       isPlainLink: true,
       frame: `${ctx.shop}/`,
-      takesPassword: false,
       postsTo: null,
       depth: 0,
       form: -1,

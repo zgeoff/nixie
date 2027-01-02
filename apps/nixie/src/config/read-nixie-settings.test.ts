@@ -208,18 +208,6 @@ test('it reads every section, with the default of each setting the deployment le
 test.each([
   ['NIXIE_EGRES_DENY', { hint: 'did you mean NIXIE_EGRESS_DENY?' }],
   ['NIXIE_TEST_STAND_INS', {}],
-  ['NIXIE_MODEL_KEY_PATH', {}],
-  ['NIXIE_NOTEBOOK_MAX_NOTES', {}],
-  ['NIXIE_TRIGGERS_MIN_GAP_MINUTES', {}],
-  ['NIXIE_BACKUP_DIR', {}],
-  ['NIXIE_BACKUP_EVERY', {}],
-  ['NIXIE_BACKUP_DATA_PASSWORD', {}],
-  ['NIXIE_BACKUP_KEY_PASSWORD', {}],
-  [
-    'NIXIE_WAKE_AFTER',
-    { hint: expect.stringMatching(/^each thread now has a heartbeat of its own: set Heartbeat /u) },
-  ],
-  ['NIXIE_GOOGLE_BREAK_NOTICE', { hint: expect.stringMatching(/ so remove this setting$/u) }],
 ])('it lists %s as unknown without its value', (name, hint) => {
   expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({
     kind: 'read',

@@ -52,8 +52,8 @@ and description out of these rules.
 
 - Start a tool's name with its area, spelled the same way in every tool of the area, so the
   assistant finds them all by one prefix. Use the plural for an area that holds many things of one
-  kind, such as `tasks` in `tasks_create` and `tasks_list`. Use the singular for an area that is one
-  thing, such as `memory`, `notebook` or `log`.
+  kind, such as `agents` in `agents_create` and `agents_list`. Use the singular for an area that is
+  one thing, such as `memory`, `notebook` or `log`.
 - Give the same kind of field the same name in every tool. End the name of a field that takes an ID
   in `ID`, after the thing it names, such as `noteID`.
 - Leave `Ms` out of the name the assistant reads for a time, such as `dueAt`, because the assistant
@@ -105,8 +105,8 @@ and description out of these rules.
   the tool tells the session:
 
   ```diff
-  - Types text into a coding task's session and presses Enter, as a line typed by the user.
-  + Tells a coding task's session what to work on next.
+  - Types text into a coding session and presses Enter, as a line typed by the user.
+  + Tells a coding session what to work on next.
   ```
 
 - Keep the amounts in the text of a tool or a field whose job is money, such as the amount of a
@@ -138,7 +138,7 @@ and description out of these rules.
   text.
 - Write the words on the operation. Reword a tool's text in the distribution's
   [`tool-wording.ts`](../../../apps/nixie/src/loop/tool-wording.ts) only when its package can't name
-  what the text needs, such as a task. `execute` shows the same rewording.
+  what the text needs, such as another feature's tool. `execute` shows the same rewording.
 - To load a tool from the start, ask the user first, then add its operation name, such as
   `notebook.read`, to `STARTS_LOADED` in the distribution's
   [`constants.ts`](../../../apps/nixie/src/loop/constants.ts).

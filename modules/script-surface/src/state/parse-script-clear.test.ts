@@ -37,16 +37,6 @@ test.each([
   );
 });
 
-test('it reads older script results without carrying their source lists forward', () => {
-  const clear = { place: 1, operation: 'shed.look', count: 1, kind: 'done', actionID: null };
-  const earlier = { ...clear, sources: [{ type: 'shed.book', id: 'book-1' }] };
-
-  expect(parseScriptClear('scripts.heard', earlier)).toStrictEqual({
-    kind: 'scripts.heard',
-    clear,
-  });
-});
-
 test('it refuses an event whose fields do not fit', () => {
   expect(() => parseScriptClear('scripts.fixed', { zone: 'UTC' })).toThrow(UnreadableEventError);
 });

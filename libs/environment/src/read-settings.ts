@@ -38,9 +38,6 @@ interface SettingsSource<Schema extends z.ZodObject> {
   // one setting, so that dropping a refused one always leaves a readable rest. Each message completes
   // a sentence that starts with the name, and never repeats the value.
   readonly schema: Schema;
-
-  // The hint for a name that something else reads, by that name.
-  readonly elsewhere: Readonly<Record<string, string>>;
 }
 
 const SERVICE_LINKS_FIX = 'set enableServiceLinks: false on the pod';
@@ -93,14 +90,8 @@ export function readSettings<Schema extends z.ZodObject>(
 function buildUnknownKey(
   name: string,
   value: string,
-  source: Pick<SettingsSource<z.ZodObject>, 'prefix' | 'schema' | 'elsewhere'>,
+  source: Pick<SettingsSource<z.ZodObject>, 'prefix' | 'schema'>,
 ): UnknownKey {
-  const reason = source.elsewhere[name];
-
-  if (reason !== undefined) {
-    return { key: name, hint: reason };
-  }
-
   if (isServiceName(name) || isServicePort(name, value)) {
     return { key: name, hint: `Kubernetes adds it: ${SERVICE_LINKS_FIX}` };
   }

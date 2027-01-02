@@ -531,15 +531,15 @@ test('it reads each name of the condition input from the action', () => {
   const ctx = setupTest();
 
   const call = {
-    operation: 'tasks.create',
-    effects: ['tasks.create', 'notebook.read'],
-    cause: ['tasks.run'],
+    operation: 'garden.plant',
+    effects: ['garden.plant', 'notebook.read'],
+    cause: ['garden.round'],
     actor: 'assistant',
     destinations: ['sam@school.example'],
   };
 
   const cel =
-    'operation == "tasks.create" && "notebook.read" in effects && "tasks.run" in cause && ' +
+    'operation == "garden.plant" && "notebook.read" in effects && "garden.round" in cause && ' +
     'destinations[0] == "sam@school.example" && ' +
     'now.getFullYear("UTC") == 2026';
 

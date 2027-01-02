@@ -8,7 +8,7 @@ import { writeSkill } from '../test-utils/write-skill.ts';
 
 async function setupTest() {
   const ctx = await startTestDistribution(() => ({
-    features: [buildSkills({ lists: new Map([['task-1', ['garden']]]) }).feature] as const,
+    features: [buildSkills({ lists: new Map([['thread-1', ['garden']]]) }).feature] as const,
   }));
 
   return Object.assign(ctx, { assistantIn: (threadID: string) => openThread(ctx, threadID) });
@@ -269,8 +269,8 @@ test('it closes the card and hears that the version is old once you change the s
 });
 
 test.each([
-  ['a skill off its list', 'task-1', 'cellar'],
-  ['the same name in another case', 'task-1', 'Garden'],
+  ['a skill off its list', 'thread-1', 'cellar'],
+  ['the same name in another case', 'thread-1', 'Garden'],
   ['a skill that is off', 'conversation', 'garden'],
 ])('it refuses an edit of %s before any card shows', async (_case, threadID, name) => {
   const ctx = await setupTest();

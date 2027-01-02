@@ -428,7 +428,7 @@ test('it says that a fact from your message is not from your own words when no t
   const ctx = await setupTest([]);
   const message = await ctx.postAndOpen('The spare key is with Ola.');
 
-  await ctx.remember('kettle-task', 'Ola has the spare key', 'owner', message);
+  await ctx.remember('kettle', 'Ola has the spare key', 'owner', message);
 
   const [item] = await ctx.readItems();
 
@@ -768,10 +768,10 @@ test('it removes a moment from recall and keeps the earlier answer', async () =>
   }).toStrictEqual({ holdsTitle: [true, true], linkedMoments: [undefined] });
 });
 
-test('it refuses a task a note about the assistant itself, and lets the conversation write one', async () => {
+test('it refuses another thread a note about the assistant itself, and lets the conversation write one', async () => {
   const ctx = await setupTest([]);
   const own = await ctx.remember(CONVERSATION_THREAD_ID, 'Answers too long', 'self', ctx.thread);
-  const other = await ctx.remember('kettle-task', 'Answers too short', 'self', ctx.thread);
+  const other = await ctx.remember('kettle', 'Answers too short', 'self', ctx.thread);
 
   expect([own, other]).toMatchObject([
     { kind: 'done' },

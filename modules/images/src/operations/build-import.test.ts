@@ -35,7 +35,7 @@ test('it refuses a file that does not decode as a picture', async () => {
 test('it imports a saved picture from a different thread', async () => {
   const ctx = await setupTest();
   const photo = await ctx.writePicture('photo');
-  const imported = await ctx.task('images.import', { fileID: photo.fileID });
+  const imported = await ctx.inOtherThread('images.import', { fileID: photo.fileID });
 
   expect(imported).toMatchObject({ kind: 'done', value: { size: '64x48' } });
 });
@@ -51,7 +51,7 @@ test('it lets every thread use an imported picture', async () => {
   const ctx = await setupTest();
   const photo = await ctx.writePicture('photo');
   const imported = await ctx.import(photo.fileID);
-  const read = await ctx.task('images.read', { imageID: imported.imageID });
+  const read = await ctx.inOtherThread('images.read', { imageID: imported.imageID });
 
   expect(read).toMatchObject({ kind: 'done', value: { origin: 'photo', size: '64x48' } });
 });

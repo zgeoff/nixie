@@ -21,7 +21,7 @@ test('it takes a file that a package holds, and names one that the package lacks
   expect(problems).toStrictEqual(['index.html: the widget has no file packages/ink@1.2.3/none.js']);
 });
 
-test('it names what is gone and lacking of a revision whose files nobody read', () => {
+test('it names what is gone and lacking of a revision', () => {
   const problems = listWidgetProblems(
     {
       manifest: { packages: ['ink@1.2.3'] },
@@ -37,7 +37,11 @@ test('it names what is gone and lacking of a revision whose files nobody read', 
       ],
       images: [{ originalID: 'file-2', fileID: 'file-3', bytes: 1 }],
     },
-    { needs: null, goneIDs: new Set(['file-1', 'file-3']), packages: new Map() },
+    {
+      needs: { problems: [], packageFiles: [] },
+      goneIDs: new Set(['file-1', 'file-3']),
+      packages: new Map(),
+    },
   );
 
   expect(problems).toStrictEqual([

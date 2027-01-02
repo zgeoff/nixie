@@ -75,8 +75,7 @@ export function code(options: CodeOptions) {
     projections: [kit.projection(codeProjection)],
   });
 
-  // Whether a code run wrote the file, kept streams and imported files too. It stays true after a
-  // forget.
+  // Whether a code run wrote the file, kept streams too. It stays true after a forget.
   const isCodeFile = kit.readPort(async (tx, fileID: string): Promise<boolean> => {
     const output = await tx.db
       .selectFrom('code_outputs')

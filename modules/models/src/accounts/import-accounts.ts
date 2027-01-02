@@ -4,7 +4,6 @@ import type { SecretsService, Sites } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { pickChoices } from '../choices/pick-choices.ts';
-import { SIGN_IN_KINDS, SIGN_IN_SUBJECT_TYPE } from '../constants.ts';
 import { parseConnectedPayload } from '../providers/parse-connected-payload.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
 import type { ModelsDeps, ModelsScope } from '../types.ts';
@@ -33,7 +32,7 @@ export function importAccounts(
   deps: ModelsDeps<unknown>,
 ) {
   const importText = kit.port(async (tx, check: CheckContact) => {
-    const whole = await tx.readIsWhole(['providers', 'sign-ins', 'connections']);
+    const whole = await tx.readIsWhole(['providers', 'connections']);
 
     invariant(whole, 'Cannot import incomplete model account history.');
 
@@ -43,15 +42,12 @@ export function importAccounts(
       .where('is_connected', '=', 1)
       .execute();
 
-    const pending = await tx.db.selectFrom('models_sign_ins').selectAll().execute();
-
     const ids = new Map<string, string>();
 
     for (const provider of deps.providers) {
       const old = rows.find((item) => item.provider === provider.id);
-      const attempt = pending.find((item) => item.provider === provider.id);
 
-      if ((old === undefined && attempt === undefined) || provider.connect.kind === 'none') {
+      if (old === undefined || provider.connect.kind === 'none') {
         continue;
       }
 
@@ -70,71 +66,52 @@ export function importAccounts(
       invariant(list.kept.length <= 1, 'More than one key belongs to a legacy provider.');
 
       const [kept] = list.kept;
-      const subjectID = old?.subject_id ?? attempt?.subject_id ?? null;
 
-      if (kept === undefined && attempt === undefined) {
-        await writeImport(tx, slot, subjectID, null);
+      if (kept === undefined) {
+        await writeImport(tx, slot, old.subject_id, null);
 
         continue;
       }
 
       const connectionID = await createAccount(tx, provider.id, `${provider.name} · Text`);
 
-      if (old !== undefined && kept !== undefined) {
-        const opened =
-          old.account_event_id === null ? null : await tx.readPayload(old.account_event_id);
+      const opened =
+        old.account_event_id === null ? null : await tx.readPayload(old.account_event_id);
 
-        const account =
-          opened?.kind === 'present' ? parseConnectedPayload(opened.payload).account : undefined;
+      const account =
+        opened?.kind === 'present' ? parseConnectedPayload(opened.payload).account : undefined;
 
-        await tx.append({
-          kind: ACCOUNT_KINDS.activated,
-          subject: { type: 'models.connection', id: connectionID },
-          clear: {
-            ref: kept.ref,
-            revision: 1,
-            actionID: old.action_id,
-            lastDay: old.last_day,
-            fingerprint: old.fingerprint,
-            refusedAtMs: old.refused_at_ms,
-          },
-          payload: account === undefined ? {} : { account },
-        });
+      await tx.append({
+        kind: ACCOUNT_KINDS.activated,
+        subject: { type: 'models.connection', id: connectionID },
+        clear: {
+          ref: kept.ref,
+          revision: 1,
+          actionID: old.action_id,
+          lastDay: old.last_day,
+          fingerprint: old.fingerprint,
+          refusedAtMs: old.refused_at_ms,
+        },
+        payload: account === undefined ? {} : { account },
+      });
 
-        const proven =
-          old.action_id === null ? false : await check(old.action_id, provider.reaches);
+      const proven = old.action_id === null ? false : await check(old.action_id, provider.reaches);
 
-        if (proven && kept.sites !== null) {
-          for (const purpose of importedTextUses) {
-            await writeGrant(tx, {
-              connectionID,
-              purpose,
-              sites: kept.sites,
-              actionID: old.action_id,
-              importedEventID: old.account_event_id,
-            });
-          }
-        }
-
-        ids.set(provider.id, connectionID);
-      }
-
-      if (attempt !== undefined) {
-        await tx.dropWords({ type: SIGN_IN_SUBJECT_TYPE, id: attempt.subject_id });
-
-        await tx.append({
-          kind: SIGN_IN_KINDS.failed,
-          subject: tx.newSubject(SIGN_IN_SUBJECT_TYPE),
-          clear: {
+      if (proven && kept.sites !== null) {
+        for (const purpose of importedTextUses) {
+          await writeGrant(tx, {
             connectionID,
-            actionID: attempt.action_id,
-            revision: kept === undefined ? 0 : 1,
-          },
-          payload: { reason: 'This sign-in ended during the upgrade. Start a new sign-in.' },
-        });
+            purpose,
+            sites: kept.sites,
+            actionID: old.action_id,
+            importedEventID: old.account_event_id,
+          });
+        }
       }
 
-      await writeImport(tx, slot, subjectID, connectionID);
+      ids.set(provider.id, connectionID);
+
+      await writeImport(tx, slot, old.subject_id, connectionID);
     }
 
     if (ids.size > 0) {

@@ -65,7 +65,10 @@ test('it builds the same screen, regions and saved layouts live and after a rebu
 
   await ctx.appendLayout(
     LAYOUT_KINDS.saved,
-    { screenID: 'hall', regions: [{ regionID: 'left', instanceID: 'jetty' }] },
+    {
+      screenID: 'hall',
+      regions: [{ regionID: 'left', instanceID: 'jetty', endsAtMs: null, covered: [] }],
+    },
     6000,
   );
 
