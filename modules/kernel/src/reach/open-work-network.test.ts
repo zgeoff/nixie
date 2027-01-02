@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { defineFeature } from '../feature-kit/define-feature.ts';
 import { PlaceRefusedError } from '../network/place-refused-error.ts';
 import { buildTestFerry } from '../test-utils/build-test-ferry.ts';
 import type { Harbour } from '../test-utils/build-test-ferry.ts';
@@ -10,7 +11,7 @@ import { startTestHost } from '../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { Reach, Ruling, ServiceContext, WorkNetworkOptions } from '../types.ts';
 
-async function setupTest() {
+async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map()) {
   const harbour: Harbour = {
     places: new Map([['north', { contacts: ['https://north.example'] }]]),
     cross: () => Promise.resolve('crossed'),
@@ -29,18 +30,20 @@ async function setupTest() {
   const asked: unknown[] = [];
   const held: { context: ServiceContext | null } = { context: null };
 
-  const radio = buildTestService({
-    key: 'radio',
-    start: (_uses, context) => {
-      held.context = context;
+  const createRadio = () =>
+    buildTestService({
+      key: 'radio',
+      start: (_uses, context) => {
+        held.context = context;
 
-      return { works: ['ferry.listen', 'trips.listen'] };
-    },
-  });
+        return { works: ['ferry.listen', 'trips.listen'] };
+      },
+    });
 
   const testHost = await startTestHost({
     features: [buildTestFerry(harbour)],
-    services: [radio.service],
+    formerOperations,
+    services: [createRadio().service],
     network: net.network,
     authority: {
       questionAccess: (id) => (id === 'owner' ? 'answer' : 'hidden'),
@@ -101,6 +104,11 @@ async function setupTest() {
         signal: over.signal,
         ...changes,
       });
+    },
+    retireWatch: () => {
+      const kit = defineFeature<object>()({ name: 'ferry', subjects: {}, migrations: [] });
+
+      return testHost.restart([kit.feature({ operations: {} })], [createRadio().service]);
     },
     readRefused: async () => {
       const status = await you.act('kernel.status', {});
@@ -831,4 +839,28 @@ test('it keeps a contact approval within the worker, requester and audience it c
   expect([own, broader, other, background].map((opened) => opened.refused.length)).toStrictEqual([
     0, 1, 1, 1,
   ]);
+});
+
+test('it accepts a retired operation only as historical cover for the original feature and place', async () => {
+  const ctx = await setupTest(new Map([['ferry.watch', 'ferry']]));
+  const actionID = await ctx.watch();
+
+  const origin = 'https://north.example';
+  const reach = { origin, coveredBy: actionID };
+
+  ctx.rules.places.set(origin, 'ask');
+
+  const restarted = await ctx.retireWatch();
+  const covered = await ctx.open([reach]);
+  const other = await ctx.open([reach], { feature: 'trips', work: 'trips.listen' });
+
+  ctx.rules.places.set(origin, 'deny');
+
+  const denied = await ctx.open([reach]);
+  const retired = await restarted.capability().actByName('ferry.watch', { route: 'north' });
+
+  expect(covered.refused).toBeEmpty();
+  expect(other.refused).toHaveLength(1);
+  expect(denied.refused).toHaveLength(1);
+  expect(retired.kind).toBe('unreachable');
 });
