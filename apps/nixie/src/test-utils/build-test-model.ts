@@ -20,6 +20,6 @@ export function buildTestModel(options: TestModelOptions): TestModels {
 
   return {
     providers: [provider],
-    first: { choice: { provider: provider.id, model: options.model, effort: options.effort } },
+    choice: { provider: provider.id, model: options.model, effort: options.effort },
   };
 }

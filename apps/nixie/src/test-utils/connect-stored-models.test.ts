@@ -48,7 +48,7 @@ async function setupTest() {
   };
 }
 
-test('it connects each provider once, and runs the conversation on the first choice', async () => {
+test('it connects each provider once, and runs the conversation on the chosen model', async () => {
   const ctx = await setupTest();
 
   await connectStoredModels(ctx.store, buildScriptedModels(), Date.now());

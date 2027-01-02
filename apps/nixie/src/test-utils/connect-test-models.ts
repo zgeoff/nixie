@@ -4,7 +4,7 @@ import type { NixieHost } from '../start/open-nixie-host.ts';
 import type { TestModels } from './types.ts';
 
 // Connects an account at each provider with a made-up key, allows it every use, and has the
-// conversation run on the first choice. A store that has an account keeps what it has, so a test can
+// conversation run on the chosen model. A store that has an account keeps what it has, so a test can
 // call this after each start.
 export async function connectTestModels(
   you: Pick<NixieHost['you'], 'act'>,
@@ -35,9 +35,9 @@ export async function connectTestModels(
       invariant(allowed.kind === 'done', () => `the use ended ${JSON.stringify(allowed)}`);
     }
 
-    if (provider.id === models.first.choice.provider) {
+    if (provider.id === models.choice.provider) {
       const chosen = await you.act('models.choose', {
-        conversation: { ...models.first.choice, connectionID },
+        conversation: { ...models.choice, connectionID },
       });
 
       invariant(chosen.kind === 'done', () => `the choice ended ${JSON.stringify(chosen)}`);

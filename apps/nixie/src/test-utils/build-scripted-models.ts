@@ -34,7 +34,7 @@ export function buildScriptedModels(): TestModels {
 
   return {
     providers: [{ ...home, models: home.models.map((model) => toFullyLoaded(model)) }, shed],
-    first: { choice: { provider: 'home', model: 'orchard-large', effort: 'medium' } },
+    choice: { provider: 'home', model: 'orchard-large', effort: 'medium' },
   };
 }
 

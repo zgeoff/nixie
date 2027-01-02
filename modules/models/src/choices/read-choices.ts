@@ -3,7 +3,6 @@ import type { SettingsIssue } from '@heynixie/settings';
 import type { CopiesKept } from '../copies/types.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
 import type { AddedEntry, Choices, ContextWindows, ModelsDeps, ModelsScope } from '../types.ts';
-import { pickChoices } from './pick-choices.ts';
 
 export interface ReadChoices {
   readonly choices: Choices;
@@ -26,7 +25,7 @@ export async function readChoices<Profile>(
   const values = read.values;
 
   return {
-    choices: pickChoices(values, deps.first),
+    choices: values.choices ?? { conversation: null, small: null, agentModels: {} },
     added: values.added.filter((entry) => !isListed(deps.providers, entry)),
     contextWindows: values.contextWindows,
     keepCopies: values.keepCopies,

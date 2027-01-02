@@ -5,7 +5,7 @@ test('it builds a model at home with no price, and a priced one in the shed', ()
   const built = buildScriptedModels();
 
   expect({
-    first: built.first.choice,
+    choice: built.choice,
     models: built.providers.map((provider) => ({
       id: provider.id,
       connect: provider.connect.kind,
@@ -13,7 +13,7 @@ test('it builds a model at home with no price, and a priced one in the shed', ()
       prices: provider.models[0]?.prices,
     })),
   }).toStrictEqual({
-    first: { provider: 'home', model: 'orchard-large', effort: 'medium' },
+    choice: { provider: 'home', model: 'orchard-large', effort: 'medium' },
     models: [
       { id: 'home', connect: 'paste', model: 'orchard-large', prices: null },
       {

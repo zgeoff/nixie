@@ -142,11 +142,6 @@ export interface Provider<Profile> {
   ) => number | null;
 }
 
-// What the distribution sets nixie up with, until the user chooses.
-export interface FirstModel {
-  readonly choice: ModelChoice;
-}
-
 export interface NamedModel {
   readonly choice: ModelChoice;
 
@@ -199,7 +194,6 @@ export interface ModelsDeps<Profile> {
   readonly providers: readonly Provider<Profile>[];
   readonly credentials: Credentials;
   readonly products: readonly Product[];
-  readonly first: FirstModel | null;
 
   // How many days before a key's last one the assistant hears of it.
   readonly warnDays: number;

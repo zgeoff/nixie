@@ -55,7 +55,6 @@ import { ATTEMPTS_PROJECTION } from './sign-in/attempts-projection.ts';
 import { createSignInRunner } from './sign-in/create-sign-in-runner.ts';
 import type {
   AskedFor,
-  FirstModel,
   ModelAgentTarget,
   ModelsDeps,
   ModelsTables,
@@ -74,9 +73,6 @@ export interface ModelsOptions<Profile> {
   readonly media?: Media;
   readonly readSelections?: NonNullable<ModelsDeps<Profile>['readSelections']>;
   readonly textUses?: readonly Pick<Purpose, 'id' | 'disclosure' | 'requires'>[];
-
-  // What the distribution sets up. Left out, everything waits until the user chooses a model.
-  readonly first?: FirstModel;
 
   // Left out, nixie keeps no copy of any request.
   readonly copies?: RequestCopies;
@@ -119,7 +115,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     products,
     providers,
     credentials,
-    first: options.first ?? null,
     warnDays: options.warnDays ?? DEFAULT_WARN_DAYS,
   };
 
