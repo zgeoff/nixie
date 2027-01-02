@@ -1,11 +1,10 @@
-import { TextField } from '@heynixie/design-system';
+import { FieldGrid, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import { fieldStyles } from './field-styles.ts';
 import type { RatesDraft } from './types.ts';
 
-export interface RateFieldsProps {
-  readonly legend: string;
+interface RateFieldsProps {
+  // what the prices are for, such as: Long prompts
+  readonly name: string;
   readonly rates: RatesDraft;
   readonly onChange: (rates: RatesDraft) => void;
 }
@@ -21,23 +20,21 @@ const FIELDS = [
 // What a model costs, in dollars for a million tokens of each kind.
 export function RateFields(props: RateFieldsProps): ReactNode {
   return (
-    <fieldset className={pageStyles.stack}>
-      <legend>{props.legend}</legend>
-      <div className={fieldStyles.rates}>
+    <div aria-label={`${props.name}, in dollars per million tokens`} role="group">
+      <FieldGrid>
         {FIELDS.map(([name, label]) => (
           <TextField
+            inputMode="decimal"
             key={name}
             label={label}
-            placeholder="0.00"
-            inputMode="decimal"
             onChange={(event) => {
               props.onChange({ ...props.rates, [name]: event.target.value });
             }}
-            type="text"
+            placeholder="0.00"
             value={props.rates[name]}
           />
         ))}
-      </div>
-    </fieldset>
+      </FieldGrid>
+    </div>
   );
 }

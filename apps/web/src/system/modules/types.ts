@@ -142,14 +142,19 @@ export interface ThreadAgentsRead {
   readonly refetch: () => void;
 }
 
+// The switch that lets one account do one thing.
 export interface AccountControlsProps {
-  readonly purposes: readonly string[];
+  readonly purpose: string;
+
+  // An account by its connection ID, or the one that runs the conversation's model.
+  readonly account: { readonly connectionID: string } | 'conversation';
 }
 
 export interface AccountPickerProps {
   readonly purpose: string;
   readonly provider?: string;
   readonly connectionID: string | null;
+  readonly isDisabled?: boolean;
   readonly onPick: (
     connectionID: string | null,
     provider: string | null,

@@ -22,6 +22,12 @@ export function useModelsChange<Name extends OperationName>(
         queryClient.invalidateQueries({ queryKey: buildOperationKey('models.list') }),
       ]);
 
+      // react-query tells the page of a read a task later. A dialog that closed before it would hand
+      // the focus back to a row that is about to go.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
       onDone();
     },
   });
@@ -29,8 +35,12 @@ export function useModelsChange<Name extends OperationName>(
   return {
     press,
     mutate: change.mutate,
+    reset: change.reset,
     isPending: change.isPending,
-    isError: change.isError,
+
+    // Nothing may close the dialog while nixie or the passkey sheet has the press. One that waits for
+    // another press of the user's can still be left.
+    isBusy: change.isPending && press.openSheet === null,
     error: change.error,
   };
 }

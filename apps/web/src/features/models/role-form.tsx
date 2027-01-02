@@ -1,17 +1,15 @@
-import { Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Inline, Notice, Pressable, Section, Stack, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ChoiceFields } from './choice-fields.tsx';
+import { ChoiceSummary } from './choice-summary.tsx';
 import { findShownModel } from './find-shown-model.ts';
 import { parseWindow } from './parse-window.ts';
+import { PressFeedback } from './press-feedback.tsx';
 import type { ModelsRead, ShownChoice } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
-export interface RoleFormProps {
+interface RoleFormProps {
   readonly role: 'conversation' | 'small';
   readonly label: string;
 
@@ -58,94 +56,103 @@ export function RoleForm(props: RoleFormProps): ReactNode {
 
   const limitHint =
     !isWindowTyped && kept !== null && kept > most
-      ? `This model holds ${formatCount(most)} tokens. Your saved limit of ${formatCount(kept)} still applies to larger models.`
-      : `Leave blank for ${formatCount(most)} tokens. Lower limits trigger earlier summaries for all conversation models.`;
+      ? `This model holds ${formatCount(most)}. Your limit of ${formatCount(kept)} still applies to larger models.`
+      : `Leave it blank for ${formatCount(most)}. With a lower limit, nixie summarises long threads sooner, whichever model they use.`;
 
   return (
-    <form
-      aria-labelledby={headingID}
-      className={css({
-        display: 'grid',
-        gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,2fr)' },
-        gap: { base: '3', md: '6' },
-        alignItems: 'start',
-        borderTopWidth: '1px',
-        borderColor: 'border.hairline',
-        paddingBlock: '5',
-        '& fieldset': { minWidth: '0' },
-      })}
-      onSubmit={(event) => {
-        event.preventDefault();
-
-        if (!canSave) {
-          return;
-        }
-
-        saving.mutate({
-          ...(draft === null ? {} : { [role]: picked }),
-          ...(isWindowTyped && tokens !== undefined ? { contextWindows: { [role]: tokens } } : {}),
-        });
-      }}
+    <Section
+      detail={
+        role === 'conversation'
+          ? 'Agents use this unless you choose another model for an agent or a thread.'
+          : 'Writes the line that says what an agent is doing during a long reply.'
+      }
+      id={headingID}
+      level={3}
+      size="group"
+      title={props.label}
     >
-      <div className={css({ display: 'grid', gap: '2', minWidth: '0' })}>
-        <h3 className={css({ textStyle: 'panelTitle' })} id={headingID}>
-          {props.label}
-        </h3>
-        <p className={pageStyles.muted}>
-          {role === 'conversation'
-            ? 'Agents use this unless you choose another model for an agent or a thread.'
-            : 'This model writes the line that tells you what an agent is doing during a long reply. Choose Off to hide it.'}
+      {current === null ? null : (
+        <p>
+          <ChoiceSummary choice={current} models={models} />
         </p>
-        {waiting === null ? null : <p role="alert">{waiting}</p>}
-      </div>
-      <div className={pageStyles.stack}>
-        <fieldset disabled={saving.isPending} className={pageStyles.stack}>
+      )}
+      {waiting === null ? null : (
+        <div role="alert">
+          <Notice tone="pink">{waiting}</Notice>
+        </div>
+      )}
+      <form
+        aria-labelledby={headingID}
+        onSubmit={(event) => {
+          event.preventDefault();
+
+          if (!canSave) {
+            return;
+          }
+
+          saving.mutate({
+            ...(draft === null ? {} : { [role]: picked }),
+            ...(isWindowTyped && tokens !== undefined
+              ? { contextWindows: { [role]: tokens } }
+              : {}),
+          });
+        }}
+      >
+        <Stack>
           <ChoiceFields
-            purpose={role === 'small' ? 'activity' : 'conversation'}
             current={current}
+            isDisabled={saving.isPending}
             none={props.none}
             onPick={(choice) => {
               setDraft({ choice });
             }}
             picked={picked}
             providers={models.providers}
+            purpose={role === 'small' ? 'activity' : 'conversation'}
           >
             {hasWindow ? (
               <TextField
+                disabled={saving.isPending}
+                error={
+                  isWindowTyped && tokens === undefined
+                    ? `Enter a whole number from 1 to ${formatCount(most)}.`
+                    : undefined
+                }
                 hint={limitHint}
-                label="Most tokens in one request"
                 inputMode="numeric"
+                label="Most tokens in one request"
                 onChange={(event) => {
                   setWindowDraft(event.target.value);
                 }}
                 placeholder={String(most)}
-                {...(isWindowTyped && tokens === undefined
-                  ? { error: `Enter a whole number from 1 to ${formatCount(most)}.` }
-                  : {})}
-                type="text"
                 value={windowDraft ?? (kept === null ? '' : String(kept))}
               />
             ) : null}
           </ChoiceFields>
-        </fieldset>
-        <div className={pageStyles.actions}>
-          <Pressable size="small" kind="sky" disabled={!canSave} type="submit" label="Use it" />
-          {isChanged ? (
+          <Inline>
             <Pressable
-              kind="plain"
-              size="small"
-              label="Discard changes"
-              disabled={saving.isPending}
-              onClick={discard}
+              disabled={!canSave}
+              kind="sky"
+              label={saving.isPending ? 'Saving…' : 'Save'}
+              size="medium"
+              type="submit"
             />
-          ) : null}
-        </div>
-        <PressWait press={saving.press} />
-        {saving.isError ? (
-          <p role="alert">{describePressError('The choice was not saved.', saving.error)}</p>
-        ) : null}
-      </div>
-    </form>
+            {isChanged ? (
+              <Pressable
+                disabled={saving.isPending}
+                kind="plain"
+                label="Discard changes"
+                onClick={discard}
+                size="medium"
+              />
+            ) : null}
+          </Inline>
+          <PressFeedback error={saving.error} press={saving.press} waiting="The choice">
+            The choice was not saved.
+          </PressFeedback>
+        </Stack>
+      </form>
+    </Section>
   );
 }
 

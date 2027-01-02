@@ -1,16 +1,13 @@
-import { ConfirmationDialog, Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { FormDialog, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ChoiceFields } from './choice-fields.tsx';
 import { findShownModel } from './find-shown-model.ts';
+import { PressFeedback } from './press-feedback.tsx';
 import type { ModelsRead, ShownNamedModel } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
-export interface NamedModelFormProps {
+interface NamedModelFormProps {
   readonly models: ModelsRead;
 
   // The one to change, or null to add one.
@@ -30,128 +27,84 @@ export function NamedModelForm(props: NamedModelFormProps): ReactNode {
   const [about, setAbout] = useState(saved?.about ?? '');
   const saving = useModelsChange('models.choose', models, props.onClose);
   const isTaken = props.named === null && Object.hasOwn(models.agentModels, name);
-  const isValid = NAME_PATTERN.test(name) && !isTaken && about.trim() !== '' && choice !== null;
-  const heading = props.named === null ? 'Add a model for agents' : `Edit ${name}`;
-  const blocked = saving.isPending && saving.press.state !== 'waiting-for-tap';
+  const isMisspelt = name !== '' && !NAME_PATTERN.test(name);
+  const isValid = name !== '' && !isMisspelt && !isTaken && about.trim() !== '' && choice !== null;
+  const takenIssue = isTaken ? `You already have a model named ${name}.` : undefined;
 
   return (
-    <ConfirmationDialog size="form" heading={heading} onDismiss={blocked ? null : props.onClose}>
-      <form
-        aria-label={heading}
-        className={pageStyles.stack}
-        onSubmit={(event) => {
-          event.preventDefault();
+    <FormDialog
+      canSubmit={isValid && !saving.isPending}
+      heading={props.named === null ? 'Add a model for agents' : `Edit ${name}`}
+      isPending={saving.isBusy}
+      onClose={props.onClose}
+      onSubmit={() => {
+        if (choice !== null) {
+          saving.mutate({ agentModels: { [name]: { choice, about } } });
+        }
+      }}
+      status={
+        <PressFeedback error={saving.error} press={saving.press} waiting="The model">
+          The model was not saved.
+        </PressFeedback>
+      }
+      submitLabel={saving.isPending ? 'Saving…' : 'Save model'}
+    >
+      {props.named === null ? null : (
+        <p>Your changes apply to every agent and thread that uses it.</p>
+      )}
+      <ChoiceFields
+        current={saved?.choice ?? null}
+        isDisabled={saving.isPending}
+        none={null}
+        onPick={(next) => {
+          setChoice(next);
 
-          if (isValid && !saving.isPending && choice !== null) {
-            saving.mutate({ agentModels: { [name]: { choice, about } } });
+          if (
+            props.named === null &&
+            !edited &&
+            next !== null &&
+            (choice?.model !== next.model || choice.provider !== next.provider)
+          ) {
+            setName(suggestName(models, next));
           }
         }}
+        picked={choice}
+        providers={models.providers}
+        purpose="conversation"
       >
-        <fieldset
-          disabled={saving.isPending}
-          className={css({
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0,1fr)',
-            minWidth: '0',
-            gap: '4',
-            '& input, & select': { scrollMarginBottom: '6rem', backgroundColor: 'canvas' },
-          })}
-        >
-          <ChoiceFields
-            purpose="conversation"
-            current={saved?.choice ?? null}
-            none={null}
-            onPick={(next) => {
-              setChoice(next);
-
-              if (
-                props.named === null &&
-                !edited &&
-                next !== null &&
-                (choice?.model !== next.model || choice.provider !== next.provider)
-              ) {
-                setName(suggestName(models, next));
-              }
+        {props.named === null ? (
+          <TextField
+            autoCapitalize="none"
+            disabled={saving.isPending}
+            error={
+              isMisspelt
+                ? 'Use only lowercase letters, numbers and hyphens, and start with a letter or a number.'
+                : takenIssue
+            }
+            label="Name"
+            onChange={(event) => {
+              setName(event.target.value.trim());
+              setEdited(true);
             }}
-            picked={choice}
-            providers={models.providers}
-          >
-            {props.named === null ? (
-              <TextField
-                autoCapitalize="none"
-                {...(name !== '' && !NAME_PATTERN.test(name)
-                  ? {
-                      error:
-                        'Start with a lowercase letter or number. Use only lowercase letters, numbers and hyphens.',
-                    }
-                  : {})}
-                spellCheck={false}
-                required
-                label="Name"
-                placeholder="deep-work"
-                onChange={(event) => {
-                  setName(event.target.value.trim());
-                  setEdited(true);
-                }}
-                type="text"
-                value={name}
-              />
-            ) : (
-              <p className={pageStyles.muted}>
-                Your changes apply to every agent and thread using <strong>{name}</strong>.
-              </p>
-            )}
-            {isTaken ? <p role="alert">You already have a model named {name}.</p> : null}
-            <TextField
-              hint="Agents read this when choosing a model."
-              label="What it is for"
-              required
-              onChange={(event) => {
-                setAbout(event.target.value);
-              }}
-              placeholder="Planning and detailed reviews"
-              type="text"
-              value={about}
-            />
-          </ChoiceFields>
-        </fieldset>
-        <div
-          className={css({
-            position: 'sticky',
-            bottom: '0',
-            zIndex: '1',
-            paddingBlock: '3',
-            borderTopWidth: '1px',
-            borderColor: 'border.hairline',
-            backgroundColor: 'bg.card',
-            display: 'grid',
-            gap: '2',
-          })}
-        >
-          <div className={pageStyles.actions}>
-            <Pressable
-              kind="sky"
-              size="medium"
-              disabled={saving.isPending || !isValid}
-              type="submit"
-              label="Save model"
-            />
-            <Pressable
-              kind="plain"
-              size="medium"
-              disabled={blocked}
-              onClick={props.onClose}
-              type="button"
-              label="Cancel"
-            />
-          </div>
-          <PressWait press={saving.press} />
-          {saving.isError ? (
-            <p role="alert">{describePressError('The model was not saved.', saving.error)}</p>
-          ) : null}
-        </div>
-      </form>
-    </ConfirmationDialog>
+            placeholder="deep-work"
+            required
+            spellCheck={false}
+            value={name}
+          />
+        ) : null}
+        <TextField
+          disabled={saving.isPending}
+          hint="Agents read this when they choose a model."
+          label="What it is for"
+          onChange={(event) => {
+            setAbout(event.target.value);
+          }}
+          placeholder="Planning and detailed reviews"
+          required
+          value={about}
+        />
+      </ChoiceFields>
+    </FormDialog>
   );
 }
 

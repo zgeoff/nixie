@@ -1,37 +1,29 @@
-import { Disclosure } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import type { AccountControlsProps } from '../../system/modules/types.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import { AccountList } from './account-list.tsx';
-import { ProviderRow } from './provider-row.tsx';
+import { AccountUse } from './account-use.tsx';
+import { namePurpose } from './name-purpose.ts';
 import { useAccountReads } from './use-account-reads.ts';
 
+// The switch of one use, on the page of the feature that needs it. It names the account, because
+// that page can show several.
 export function AccountControls(props: AccountControlsProps): ReactNode {
-  const purposes = props.purposes;
-  const read = useAccountReads();
-  const models = read.data;
+  const models = useAccountReads().data;
 
-  const offered =
-    models?.providers.filter((provider) =>
-      provider.purposes.some((use) => purposes.includes(use.id)),
-    ) ?? [];
+  const connectionID =
+    props.account === 'conversation'
+      ? models?.conversation.choice?.connectionID
+      : props.account.connectionID;
 
-  return (
-    <>
-      {read.isError ? <p role="alert">{describeRequestError(read.error)}</p> : null}
-      {models === undefined ? null : (
-        <>
-          <AccountList models={models} purposes={purposes} />
-          <Disclosure label="Connect an account">
-            <ul className={pageStyles.stack}>
-              {offered.map((provider) => (
-                <ProviderRow key={provider.id} provider={provider} accounts={models.connections} />
-              ))}
-            </ul>
-          </Disclosure>
-        </>
-      )}
-    </>
+  const account = models?.connections.find((item) => item.connectionID === connectionID);
+  const provider = models?.providers.find((item) => item.id === account?.provider);
+  const use = provider?.purposes.find((item) => item.id === props.purpose);
+
+  return account === undefined || use === undefined ? null : (
+    <AccountUse
+      account={account}
+      isElsewhere
+      label={`${namePurpose(use.id)} for ${account.label}`}
+      use={use}
+    />
   );
 }

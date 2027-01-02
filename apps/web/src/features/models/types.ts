@@ -15,10 +15,17 @@ export interface SetupDraft {
   readonly profile: string;
 }
 
-export interface AccountSetup extends SetupDraft {
+// An account that nixie just added.
+export interface NewAccount {
   readonly label: string;
   readonly connectionID: string;
+
+  // whether its sign-in is still to finish
   readonly pending: boolean;
+}
+
+export interface AccountSetup extends SetupDraft, NewAccount {
+  readonly provider: string;
 }
 
 export type ShownModel = ShownProvider['models'][number];

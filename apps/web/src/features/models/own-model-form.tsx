@@ -1,19 +1,27 @@
-import { Disclosure, Pressable, TextField, TickBox } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  Disclosure,
+  FieldGrid,
+  FormDialog,
+  ListHeading,
+  Notice,
+  Select,
+  Stack,
+  TextField,
+  TickGroup,
+  TickRow,
+  errorWordsStyles,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildEmptyModelDraft } from './build-empty-model-draft.ts';
 import { EFFORTS } from './constants.ts';
-import { fieldStyles } from './field-styles.ts';
 import { parseOwnModelDraft } from './parse-own-model-draft.ts';
+import { PressFeedback } from './press-feedback.tsx';
 import { RateFields } from './rate-fields.tsx';
 import type { OwnModelDraft, ShownProvider } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
-export interface OwnModelFormProps {
+interface OwnModelFormProps {
   readonly provider: ShownProvider;
   readonly onClose: () => void;
 }
@@ -29,27 +37,21 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
 
   // One that the user typed before may be typed again, which puts it right while it is in use.
   const listed = provider.models.find((model) => model.id === id);
-  const saveLabel = listed?.isYours === true ? 'Replace model' : 'Save it';
+  const isReplacing = listed?.isYours === true;
   const isTaken = listed?.isYours === false;
+  const saveLabel = isReplacing ? 'Replace model' : 'Save model';
 
   const update = (fields: Partial<OwnModelDraft>): void => {
     setDraft({ ...draft, ...fields });
   };
 
   return (
-    <form
-      aria-label={`Add a model to ${provider.name}`}
-      className={css({
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '4',
-        minWidth: '0',
-        paddingBlock: '3',
-        '& legend': { textStyle: 'menuGroup', marginBottom: '2' },
-      })}
-      onSubmit={(event) => {
-        event.preventDefault();
-
+    <FormDialog
+      canSubmit={id !== '' && !isTaken && !saving.isPending}
+      heading={`Add a model to ${provider.name}`}
+      isPending={saving.isBusy}
+      onClose={props.onClose}
+      onSubmit={() => {
         const parsed = parseOwnModelDraft(draft);
 
         if ('issue' in parsed) {
@@ -62,208 +64,165 @@ export function OwnModelForm(props: OwnModelFormProps): ReactNode {
 
         saving.mutate({ provider: provider.id, id, model: parsed.model });
       }}
+      status={
+        <>
+          {issue === null ? null : (
+            <p className={errorWordsStyles} role="alert">
+              {issue}
+            </p>
+          )}
+          <PressFeedback error={saving.error} press={saving.press} waiting="Saving it">
+            The model was not added.
+          </PressFeedback>
+        </>
+      }
+      submitLabel={saving.isPending ? 'Saving…' : saveLabel}
     >
-      <h3 className={pageStyles.subheading}>Add a model to {provider.name}</h3>
-      <div className={fieldStyles.pair}>
+      <FieldGrid>
         <TextField
-          autoFocus
-          label="ID, as the provider writes it"
-          placeholder="example-2"
-          {...(isTaken
-            ? {
-                error: `nixie already lists ${id} for ${provider.name}, so there is nothing to add.`,
-              }
-            : {})}
-          spellCheck={false}
           autoCapitalize="none"
+          data-dialog-focus=""
+          error={isTaken ? `${provider.name} already lists ${id}.` : undefined}
+          label="ID, as the provider writes it"
           onChange={(event) => {
             setTypedID(event.target.value);
           }}
-          type="text"
+          placeholder="example-2"
+          spellCheck={false}
           value={typedID}
         />
-
         <TextField
-          label="Context window, in tokens"
-          placeholder="128000"
           inputMode="numeric"
+          label="Context window"
           onChange={(event) => {
             update({ contextWindow: event.target.value });
           }}
-          type="text"
+          placeholder="128000"
+          suffix="tokens"
           value={draft.contextWindow}
         />
-      </div>
-      {listed?.isYours === true ? (
-        <p role="status">
-          You already added {id}. Saving replaces all its settings, including any prices you leave
-          blank.
-        </p>
+      </FieldGrid>
+      {isReplacing ? (
+        <div role="status">
+          <Notice tone="yellow">
+            You already added {id}. Saving replaces all its settings, also the prices you leave
+            blank.
+          </Notice>
+        </div>
       ) : null}
-      <div
-        className={css({
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'end',
-          gap: '3',
-          justifyContent: 'space-between',
-        })}
-      >
-        <fieldset
-          className={css({
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '4',
-            minWidth: '0',
-            '& label': { minHeight: '44px', cursor: 'pointer' },
-          })}
-        >
-          <legend>Supported effort levels</legend>
-          {EFFORTS.map((effort) => (
-            <label className={pageStyles.check} key={effort}>
-              <TickBox
-                label={effort}
-                isTicked={draft.efforts.includes(effort)}
-                onTick={(isTicked) => {
-                  const efforts = isTicked
-                    ? EFFORTS.filter((each) => each === effort || draft.efforts.includes(each))
-                    : draft.efforts.filter((each) => each !== effort);
+      <TickGroup legend="Supported effort levels">
+        {EFFORTS.map((effort) => (
+          <TickRow
+            isTicked={draft.efforts.includes(effort)}
+            key={effort}
+            label={effort}
+            onTick={(isTicked) => {
+              const efforts = isTicked
+                ? EFFORTS.filter((each) => each === effort || draft.efforts.includes(each))
+                : draft.efforts.filter((each) => each !== effort);
 
-                  update({
-                    efforts,
-                    usual: efforts.includes(draft.usual)
-                      ? draft.usual
-                      : (efforts[0] ?? draft.usual),
-                  });
-                }}
-              />
-              {effort}
-            </label>
-          ))}
-        </fieldset>
-        <label className={pageStyles.field}>
-          Usual effort
-          <select
-            className={pageStyles.select}
-            onChange={(event) => {
               update({
-                usual: EFFORTS.find((effort) => effort === event.target.value) ?? draft.usual,
+                efforts,
+                usual: efforts.includes(draft.usual) ? draft.usual : (efforts[0] ?? draft.usual),
               });
             }}
-            disabled={draft.efforts.length === 0}
-            value={draft.usual}
-          >
-            {draft.efforts.map((effort) => (
-              <option key={effort} value={effort}>
-                {effort}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <RateFields
-        legend="Price, in dollars for a million tokens"
-        onChange={(rates) => {
-          update({ rates });
+          />
+        ))}
+      </TickGroup>
+      <Select
+        disabled={draft.efforts.length === 0}
+        label="Usual effort"
+        onChange={(event) => {
+          update({
+            usual: EFFORTS.find((effort) => effort === event.target.value) ?? draft.usual,
+          });
         }}
-        rates={draft.rates}
-      />
-      <p className={pageStyles.muted}>
-        Leave prices blank if you don’t know them. If you enter prices, nixie uses the input price
-        for any blank cache rates.
-      </p>
+        value={draft.usual}
+      >
+        {draft.efforts.map((effort) => (
+          <option key={effort} value={effort}>
+            {effort}
+          </option>
+        ))}
+      </Select>
+      <Stack gap="tight">
+        <ListHeading
+          detail="Dollars per million tokens. Leave them blank if you don’t know them. A blank cache price counts as the input price."
+          level={3}
+          size="label"
+          title="Prices"
+        />
+        <RateFields
+          name="Prices"
+          onChange={(rates) => {
+            update({ rates });
+          }}
+          rates={draft.rates}
+        />
+      </Stack>
       <Disclosure label="Long prompts, pictures and tools">
-        <div className={pageStyles.stack}>
+        <Stack>
           <TextField
-            label="A prompt is long above this many tokens"
-            placeholder="100000"
             inputMode="numeric"
+            label="A prompt is long above"
             onChange={(event) => {
               update({ overTokens: event.target.value });
             }}
-            type="text"
+            placeholder="100000"
+            suffix="tokens"
             value={draft.overTokens}
           />
           <RateFields
-            legend="Long prompts, in dollars for a million tokens"
+            name="Prices for long prompts"
             onChange={(longRates) => {
               update({ longRates });
             }}
             rates={draft.longRates}
           />
-          <label className={pageStyles.field}>
-            Pictures
-            <select
-              className={pageStyles.select}
-              onChange={(event) => {
-                const value = event.target.value;
+          <Select
+            label="Pictures"
+            onChange={(event) => {
+              const value = event.target.value;
 
-                update({ pictures: value === 'none' || value === 'some' ? value : 'unknown' });
-              }}
-              value={draft.pictures}
-            >
-              <option value="unknown">I don’t know</option>
-              <option value="none">It takes none</option>
-              <option value="some">It takes some</option>
-            </select>
-          </label>
+              update({ pictures: value === 'none' || value === 'some' ? value : 'unknown' });
+            }}
+            value={draft.pictures}
+          >
+            <option value="unknown">I don’t know</option>
+            <option value="none">It takes none</option>
+            <option value="some">It takes some</option>
+          </Select>
           {draft.pictures === 'some' ? (
-            <div className={fieldStyles.pair}>
+            <FieldGrid>
               <TextField
-                label="Most pictures in one request"
-                placeholder="4"
                 inputMode="numeric"
+                label="Most pictures in one request"
                 onChange={(event) => {
                   update({ pictureCount: event.target.value });
                 }}
-                type="text"
+                placeholder="4"
                 value={draft.pictureCount}
               />
               <TextField
-                label="Most MiB of pictures in one request"
-                placeholder="8"
                 inputMode="decimal"
+                label="Most MiB of pictures in one request"
                 onChange={(event) => {
                   update({ pictureMebibytes: event.target.value });
                 }}
-                type="text"
+                placeholder="8"
                 value={draft.pictureMebibytes}
               />
-            </div>
+            </FieldGrid>
           ) : null}
-          <label className={pageStyles.check}>
-            <TickBox
-              isTicked={draft.canLoadTools}
-              onTick={(canLoadTools) => {
-                update({ canLoadTools });
-              }}
-            />
-            It can load a tool in the middle of a conversation
-          </label>
-        </div>
+          <TickRow
+            isTicked={draft.canLoadTools}
+            label="It can load a tool in the middle of a conversation"
+            onTick={(canLoadTools) => {
+              update({ canLoadTools });
+            }}
+          />
+        </Stack>
       </Disclosure>
-      {issue === null ? null : <p role="alert">{issue}</p>}
-      <div className={pageStyles.actions}>
-        <Pressable
-          kind="pink"
-          size="medium"
-          label={saving.isPending ? 'Saving…' : saveLabel}
-          disabled={id === '' || isTaken || saving.isPending}
-          type="submit"
-        />
-        <button
-          className={pageStyles.button}
-          disabled={saving.isPending}
-          onClick={props.onClose}
-          type="button"
-        >
-          Cancel
-        </button>
-      </div>
-      <PressWait press={saving.press} />
-      {saving.isError ? (
-        <p role="alert">{describePressError('The model was not added.', saving.error)}</p>
-      ) : null}
-    </form>
+    </FormDialog>
   );
 }

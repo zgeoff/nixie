@@ -1,88 +1,56 @@
-import { Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { CopyValue, Loading, Stack, TextLink, errorWordsStyles } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ShownConnection, ShownProvider } from './types.ts';
 
 interface CodeSignInProps {
-  readonly provider: ShownProvider;
-  readonly account: ShownConnection;
-}
+  readonly provider: Pick<ShownProvider, 'name'>;
+  readonly connectionID: string;
 
-const shownCode = css({
-  fontFamily: 'mono',
-  fontSize: '2xl',
-  userSelect: 'all',
-  width: 'fit-content',
-  maxWidth: 'full',
-  letterSpacing: '0.08em',
-  paddingInline: '3',
-  paddingBlock: '1',
-  borderRadius: 'panelField',
-  backgroundColor: 'bright.yellow',
-  color: 'text.onBright',
-});
+  // undefined until nixie lists the account
+  readonly account: ShownConnection | undefined;
+}
 
 export function CodeSignIn(props: CodeSignInProps): ReactNode {
   const nixie = useNixieClient();
+  const provider = props.provider;
 
   // Dropped from memory once the code no longer shows.
   const read = useQuery({
-    ...buildOperationQuery(nixie, 'models.read-sign-in', {
-      connectionID: props.account.connectionID,
-    }),
+    ...buildOperationQuery(nixie, 'models.read-sign-in', { connectionID: props.connectionID }),
     gcTime: 0,
   });
 
   const waiting = read.data ?? null;
-  const reason = props.account.signIn?.reason ?? '';
+  const reason = props.account?.signIn?.reason ?? '';
 
   return (
-    <div aria-label={`Sign in to ${props.provider.name}`} className={pageStyles.stack} role="group">
+    <Stack aria-label={`Sign in to ${provider.name}`} gap="tight" role="group">
       {waiting === null && !read.isError ? (
-        <p role="status">Asking {props.provider.name} for a code…</p>
+        <Loading>{`Asking ${provider.name} for a code…`}</Loading>
       ) : null}
       {waiting === null ? null : (
         <>
           <p>
             Open{' '}
-            <a
-              className={pageStyles.link}
-              href={waiting.address}
-              rel="noreferrer noopener"
-              target="_blank"
-            >
+            <TextLink href={waiting.address} rel="noreferrer noopener" target="_blank">
               {waiting.address}
-            </a>{' '}
-            and type this code there.
+            </TextLink>{' '}
+            and type this code. It expires <ShownTime atMs={waiting.endsAtMs} />.
           </p>
-          <code className={shownCode}>{waiting.code}</code>
-          <p className={pageStyles.muted}>
-            This code expires <ShownTime atMs={waiting.endsAtMs} />. Once you sign in, nixie
-            connects automatically.
-          </p>
+          <CopyValue label="Code" value={waiting.code} />
         </>
       )}
-      {reason === '' ? null : <p role="alert">{reason}</p>}
-      {read.isError ? (
-        <div className={pageStyles.actions}>
-          <p role="alert">The code did not load. {describeRequestError(read.error)}</p>
-          <Pressable
-            label="Load the code again"
-            kind="plain"
-            size="small"
-            disabled={read.isFetching}
-            onClick={() => {
-              void read.refetch();
-            }}
-          />
-        </div>
-      ) : null}
-    </div>
+      {reason === '' ? null : (
+        <p className={errorWordsStyles} role="alert">
+          {reason}
+        </p>
+      )}
+      <ReadProblem read={read}>The code did not load.</ReadProblem>
+    </Stack>
   );
 }

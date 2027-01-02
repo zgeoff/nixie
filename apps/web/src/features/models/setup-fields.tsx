@@ -1,8 +1,6 @@
-import { TextField, TickBox } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Select, Stack, TextField, TickRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildPermission } from './build-permission.ts';
 import { namePurpose } from './name-purpose.ts';
 import type { SetupDraft, ShownProvider } from './types.ts';
@@ -13,6 +11,7 @@ interface SetupFieldsProps {
   readonly onDraft: (draft: SetupDraft) => void;
 }
 
+// One box for each use, and the model to choose for it. A model alone turns nothing on.
 export function SetupFields(props: SetupFieldsProps): ReactNode {
   const draft = props.draft;
   const provider = props.provider;
@@ -20,88 +19,69 @@ export function SetupFields(props: SetupFieldsProps): ReactNode {
   const modules = useWebModules();
 
   return (
-    <>
-      <p>Choose what this account may receive. Choosing a model alone gives it no access.</p>
+    <Stack>
       {provider.purposes.map((use) => {
-        const enabled = draft.allowed.includes(use.id);
-        const label = namePurpose(use.id);
-        const consent = `Allow ${label.toLowerCase()}`;
+        const isAllowed = draft.allowed.includes(use.id);
+        const name = namePurpose(use.id);
         const consumer = modules.find((item) => item.accountUse?.purpose === use.id)?.accountUse;
         const isText = use.id === 'conversation' || use.id === 'activity';
         const options = isText ? provider.models : use.models.map((id) => ({ id, name: id }));
         const picked = draft.choices[use.id] ?? '';
 
         return (
-          <div
-            className={css({
-              display: 'grid',
-              gap: '2',
-              borderColor: 'border.hairline',
-              borderTopWidth: '1px',
-              paddingTop: '3',
-            })}
-            key={use.id}
-          >
-            <label className={pageStyles.actions}>
-              <TickBox
-                isTicked={enabled}
-                label={consent}
-                disabled={buildPermission(modules, use, '') === null}
-                onTick={(checked) => {
+          <Stack gap="tight" key={use.id}>
+            <TickRow
+              detail={`${use.disclosure} ${use.origin}`}
+              isDisabled={buildPermission(modules, use, '') === null}
+              isTicked={isAllowed}
+              label={`Allow ${name.toLowerCase()}`}
+              onTick={(isTicked) => {
+                onDraft({
+                  ...draft,
+                  allowed: isTicked
+                    ? [...draft.allowed, use.id]
+                    : draft.allowed.filter((id) => id !== use.id),
+                });
+              }}
+            />
+            {(consumer !== undefined || isText) && options.length > 0 ? (
+              <Select
+                hint={
+                  picked !== '' && !isAllowed
+                    ? `This waits until you allow ${name.toLowerCase()}.`
+                    : null
+                }
+                label={`${name} model`}
+                onChange={(event) => {
                   onDraft({
                     ...draft,
-                    allowed: checked
-                      ? [...draft.allowed, use.id]
-                      : draft.allowed.filter((id) => id !== use.id),
+                    choices: { ...draft.choices, [use.id]: event.target.value },
                   });
                 }}
-              />
-              <strong>{consent}</strong>
-            </label>
-            <p className={pageStyles.muted}>
-              {use.disclosure} {use.origin}
-            </p>
-            {(consumer !== undefined || isText) && options.length > 0 ? (
-              <label className={pageStyles.field}>
-                {label} model
-                <select
-                  className={pageStyles.select}
-                  value={picked}
-                  onChange={(event) => {
-                    onDraft({
-                      ...draft,
-                      choices: { ...draft.choices, [use.id]: event.target.value },
-                    });
-                  }}
-                >
-                  <option value="">Leave unchanged</option>
-                  {options.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                value={picked}
+              >
+                <option value="">Leave as it is</option>
+                {options.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.name}
+                  </option>
+                ))}
+              </Select>
             ) : null}
             {picked !== '' && consumer?.needsName === true ? (
               <TextField
-                required
-                maxLength={64}
                 label="New profile name"
-                value={draft.profile}
+                maxLength={64}
                 onChange={(event) => {
                   onDraft({ ...draft, profile: event.target.value });
                 }}
+                required
+                value={draft.profile}
               />
             ) : null}
-            {picked !== '' && !enabled ? (
-              <p className={pageStyles.muted}>
-                This choice will wait until you allow {label.toLowerCase()}.
-              </p>
-            ) : null}
-          </div>
+          </Stack>
         );
       })}
-    </>
+    </Stack>
   );
 }
