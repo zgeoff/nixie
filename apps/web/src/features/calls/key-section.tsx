@@ -62,7 +62,7 @@ export function KeySection(props: KeySectionProps): ReactNode {
     >
       <TextField
         label="API key"
-        placeholder="Paste the API key"
+        placeholder={`Paste your ${read.company} key`}
         autoComplete="off"
         onChange={(event) => {
           connect.setSecret(event.target.value);

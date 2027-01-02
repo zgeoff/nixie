@@ -143,6 +143,8 @@ test('it connects with the service API key without notices about provider data',
 
   const key = await rendered.findByLabelText('API key');
 
+  expect(key).toHaveAttribute('placeholder', 'Paste your Lark Labs key');
+
   await ctx.user.type(key, 'spk-invented');
 
   const shown = {
