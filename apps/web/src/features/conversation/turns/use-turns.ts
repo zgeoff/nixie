@@ -234,7 +234,6 @@ const CANCEL_WORDS = 'Cancel queued sends in the conversation';
 async function readStops(nixie: NixieClient, read: StopRead): Promise<readonly Stop[]> {
   const sinceMs = read.sinceMs;
   const stops: Stop[] = [];
-  let approvals: Map<string, string[]> | undefined;
   let beforeSeq: number | undefined;
 
   while (true) {
@@ -263,12 +262,7 @@ async function readStops(nixie: NixieClient, read: StopRead): Promise<readonly S
           ? ids.filter((id): id is string => typeof id === 'string')
           : [];
 
-        approvals ??= await readStoppedApprovals(nixie, read.inboxIDs);
-
-        const names = [
-          ...(await readStoppedSends(nixie, read.inboxIDs, sendIDs, record.atMs)),
-          ...(approvals.get(record.id) ?? []),
-        ];
+        const names = await readStoppedSends(nixie, read.inboxIDs, sendIDs, record.atMs);
 
         const cancelledText = names.length === 0 ? null : `Cancelled ${names.join(', ')}.`;
         const stoppedText = cancelledText === null ? 'Stopped.' : `Stopped. ${cancelledText}`;
@@ -286,41 +280,6 @@ async function readStops(nixie: NixieClient, read: StopRead): Promise<readonly S
 
     beforeSeq = page.nextBeforeSeq;
   }
-}
-
-// The question names the action that rejected it, even when approval came after the preview.
-async function readStoppedApprovals(
-  nixie: NixieClient,
-  inboxIDs: readonly InboxID[],
-): Promise<Map<string, string[]>> {
-  const answered = await Promise.all(
-    inboxIDs.map((inboxID) =>
-      runRead(nixie, 'kernel.questions', {
-        cause: { type: 'threads.thread', id: inboxID },
-        state: 'answered',
-      }),
-    ),
-  );
-
-  const names = new Map<string, string[]>();
-
-  for (const question of answered.flat()) {
-    const state = question.state;
-
-    if (
-      state.kind === 'answered' &&
-      state.choice === 'reject' &&
-      state.answeredFrom?.type === 'kernel.action'
-    ) {
-      const id = state.answeredFrom.id;
-      const list = names.get(id) ?? [];
-
-      list.push(question.operation);
-      names.set(id, list);
-    }
-  }
-
-  return names;
 }
 
 // A send can predate the oldest visible turn. Read back until every listed ID has a name.

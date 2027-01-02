@@ -3,6 +3,7 @@ import { seedStaleProjections } from '@heynixie/events/test-utils';
 import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { createModels } from '../create-models.ts';
@@ -18,7 +19,7 @@ async function setupTest(provider: string) {
     return {
       models,
       feature: models.withInspection(EMPTY_MODEL_INSPECTION),
-      service: secrets.create({ alsoKnown: new Set() }),
+      service: secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() }),
     };
   };
 

@@ -8,6 +8,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createHTTPTransport } from '../create-http-transport.ts';
 import { createLiveFeeds } from '../live/create-live-feeds.ts';
+import { buildEmptyFiles } from './build-empty-files.ts';
 import { createCapabilityStandIn } from './create-capability-stand-in.ts';
 import type { StandInOperation } from './create-capability-stand-in.ts';
 import { createSessionStandIn } from './create-session-stand-in.ts';
@@ -59,8 +60,8 @@ export function startTapKeysTransport(options: TapKeysTransportOptions) {
     readCurrentPreviews: () => Promise.resolve([]),
     clock,
     sessionRecheckMs: 60_000,
-    files: null,
-    finishSignIn: null,
+    files: buildEmptyFiles(),
+    finishSignIn: () => Promise.resolve({ kind: 'refused', reason: 'not-found' }),
     connections: [],
     framePages: [],
     origin: null,

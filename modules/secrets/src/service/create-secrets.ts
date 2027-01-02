@@ -37,7 +37,6 @@ import { parseOwnRef } from './parse-own-ref.ts';
 import { pickApprovedSites } from './pick-approved-sites.ts';
 import { pickSites } from './pick-sites.ts';
 import { prepareUpload } from './prepare-upload.ts';
-import { readBrowserSignIn } from './read-browser-sign-in.ts';
 import { readRepeatedType } from './read-repeated-type.ts';
 import { readSealableRefusal } from './read-sealable-refusal.ts';
 import { readSignInAction } from './read-sign-in-action.ts';
@@ -395,7 +394,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   const signIns = createSignIns({
     kit,
     scrub,
-    browsers: options.browsers ?? null,
+    browsers: options.browsers,
     getContext: () => getRunning().context,
     findHooks: (holder) => hooks.get(holder),
     findClientRef: (holder, secret) => {
@@ -468,9 +467,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     // It runs what a feature does when you signed in, inside the write that saves the token.
     access: 'feature-code',
     check: (uses) =>
-      readRepeatedType(uses) ??
-      readSealableRefusal(uses, keyHolder?.feature ?? null) ??
-      (options.browsers === undefined ? readBrowserSignIn(uses) : null),
+      readRepeatedType(uses) ?? readSealableRefusal(uses, keyHolder?.feature ?? null),
     finishSignIn: signIns.finish,
     scrubText: scrub.scrubText,
     scrubPayload: makePayloadScrubber(options.alsoKnown),

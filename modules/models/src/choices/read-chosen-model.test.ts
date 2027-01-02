@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
@@ -16,7 +17,7 @@ async function setupTest() {
     return {
       models,
       feature: models.withInspection(EMPTY_MODEL_INSPECTION),
-      service: secrets.create({ alsoKnown: new Set() }),
+      service: secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() }),
     };
   };
 

@@ -17,7 +17,7 @@ export function countCalls(work: () => void): number {
   for (let index = 0; index < LOOKS; index += 1) {
     least = Math.min(least, countWorkCalls(readLook(work), ownReads));
 
-    // Both distributions check for files and children left open on a repeat build.
+    // A distribution checks for files and children left open on a repeat build.
     if (index > 0 && least === 0) {
       break;
     }

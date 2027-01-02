@@ -1,13 +1,14 @@
 import { defineFeature, done } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { z } from 'zod';
 
 const SIGN_IN = z.object({ password: z.string() });
 
 // Keeps a password for https://shop.test and types it into the shop's page, on the real kernel.
 export async function startTypingHost(alsoKnown: readonly string[]) {
-  const service = secrets.create({ alsoKnown: new Set(alsoKnown) });
+  const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set(alsoKnown) });
 
   // what runs while the value is on the page
   const page: { work: () => void } = { work: () => {} };

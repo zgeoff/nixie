@@ -4,6 +4,7 @@ import type { Policy } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost } from '@heynixie/kernel/test-utils';
 import type { Sites } from '@heynixie/secrets';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { createModels } from '../create-models.ts';
 import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
@@ -68,7 +69,7 @@ async function setupTest(hasExecutor = true, policy: Policy = allowAll) {
 
     return {
       feature: models.withInspection(EMPTY_MODEL_INSPECTION),
-      service: secrets.create({ alsoKnown: new Set() }),
+      service: secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() }),
     };
   };
 

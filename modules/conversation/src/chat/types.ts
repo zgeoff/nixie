@@ -7,7 +7,7 @@ import type { OrdinaryOptions, OrdinaryTables } from '../ordinary/types.ts';
 import type { ScheduleTables } from '../schedule/types.ts';
 
 export interface CreateConversationOptions {
-  readonly ordinary?: OrdinaryOptions;
+  readonly ordinary: OrdinaryOptions;
 
   // The system prompt, read as each step begins.
   readonly readPrompt: ModelThreadsOptions<ChatScope>['readPrompt'];

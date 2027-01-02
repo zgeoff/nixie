@@ -2,7 +2,6 @@ import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
 import type { createConversation } from '@heynixie/conversation';
 import { threads } from '@heynixie/threads';
 import type { ThreadsOptions } from '@heynixie/threads';
-import invariant from 'tiny-invariant';
 import { convertModelGrant } from '../accounts/convert-model-grant.ts';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { readInboxWorker } from '../agents/read-inbox-worker.ts';
@@ -11,7 +10,7 @@ import type { Actors, NixieParts } from '../start/types.ts';
 import type { ReadCallParent } from '../types.ts';
 import type { NixieReach } from './build-nixie-assistant.ts';
 
-type Ordinary = NonNullable<ReturnType<typeof createConversation>['ordinary']>;
+type Ordinary = ReturnType<typeof createConversation>['ordinary'];
 
 interface ThreadWiring extends Required<
   Pick<ThreadsOptions, 'capability' | 'giveFiles' | 'scrubText' | 'wordRecent'>
@@ -21,20 +20,13 @@ interface ThreadWiring extends Required<
   readonly reach: NixieReach;
   readonly readWakeLimit: ThreadsOptions['wakeLimit']['times'];
   readonly readCallParent: ReadCallParent;
-  readonly readOrdinary: () => Ordinary | undefined;
+  readonly readOrdinary: () => Ordinary;
   readonly readRegistry: () => ReturnType<typeof buildNixieAgents>;
   readonly triggerTargets: NonNullable<ThreadsOptions['triggerTargets']>;
 }
 
 export function buildNixieThreads(wiring: ThreadWiring) {
-  const ordinary = () => {
-    const bound = wiring.readOrdinary();
-
-    invariant(bound !== undefined, 'the standard distribution installs ordinary threads');
-
-    return bound;
-  };
-
+  const ordinary = wiring.readOrdinary;
   const readRecord = () => ordinary().recordLookup;
 
   const readParticipation: Ordinary['readParticipation'] = (...args) =>

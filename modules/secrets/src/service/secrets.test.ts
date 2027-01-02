@@ -16,6 +16,7 @@ import invariant from 'tiny-invariant';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { secrets } from '../service/secrets.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
+import { buildTestBrowsers } from '../test-utils/build-test-browsers.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
 
 async function setupTest() {
@@ -50,7 +51,7 @@ async function setupTest() {
   const ports = createKernelPorts();
 
   const create = () => {
-    const service = secrets.create({ alsoKnown });
+    const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown });
 
     const kit = defineFeature<object>()({
       name: 'mail',

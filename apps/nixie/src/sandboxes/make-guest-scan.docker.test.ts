@@ -7,6 +7,7 @@ import { TEST_IMAGE, setupTestRuntime } from '@heynixie/sandbox-docker/test-util
 import { sandboxes } from '@heynixie/sandboxes';
 import { buildVisitFeature } from '@heynixie/sandboxes/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { makeGuestScan } from './make-guest-scan.ts';
@@ -50,6 +51,7 @@ async function setupTest() {
   onTestFinished(() => encrypted.stop(true));
 
   const secretsService = secrets.create({
+    browsers: buildTestBrowsers(),
     alsoKnown: new Set(['marrowfat-kept-7']),
   });
 

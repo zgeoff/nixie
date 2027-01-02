@@ -113,9 +113,7 @@ export function createSessionProcedures(
     finishSignIn: implementer.forSession.session.finishSignIn.handler((options) => {
       const session = options.context.session;
 
-      return ports.finishSignIn === null
-        ? { kind: 'refused', reason: 'not-found' }
-        : ports.finishSignIn({ ...options.input, sessionID: session.sessionID });
+      return ports.finishSignIn({ ...options.input, sessionID: session.sessionID });
     }),
 
     signOut: implementer.signOut.handler(async (options) => {

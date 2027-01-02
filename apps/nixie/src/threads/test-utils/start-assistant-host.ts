@@ -106,6 +106,17 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const chat = createConversation({
       readPrompt: () => Promise.resolve({ system: 'You help your human.' }),
+      ordinary: {
+        isUser: (id) => id === USER.id,
+        initialAgentID: 'shed-agent',
+        readAgentID: () => Promise.resolve('shed-agent'),
+        readAgentName: () => Promise.resolve('Forest'),
+        resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
+        scrubText: (text) => text,
+        giveWithoutRecipients: () => Promise.resolve(null),
+        stopMembershipTriggers: () => Promise.resolve([]),
+        readMembershipTriggers: () => Promise.resolve([]),
+      },
       ownerName: 'your human',
       readZone,
       wordForUser: (wired, message) => {

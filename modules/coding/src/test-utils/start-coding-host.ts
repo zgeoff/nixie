@@ -2,6 +2,7 @@ import { createKernelPorts } from '@heynixie/kernel';
 import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
@@ -127,7 +128,7 @@ export async function startCodingHostWithRows(
     kernelPorts = createKernelPorts();
 
     const bench = buildBench({ runStep: () => Promise.resolve() });
-    const secretsService = secrets.create({ alsoKnown: new Set() });
+    const secretsService = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
 
     const threading = threads.create({
       capability: kernelPorts.capability,

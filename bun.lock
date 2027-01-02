@@ -410,41 +410,6 @@
         "react": "catalog:",
       },
     },
-    "apps/small": {
-      "name": "@heynixie/small",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/agent": "workspace:*",
-        "@heynixie/conversation": "workspace:*",
-        "@heynixie/devices": "workspace:*",
-        "@heynixie/health": "workspace:*",
-        "@heynixie/http-surface": "workspace:*",
-        "@heynixie/kernel": "workspace:*",
-        "@heynixie/logger": "workspace:*",
-        "@heynixie/network": "workspace:*",
-        "@heynixie/sandboxes": "workspace:*",
-        "@heynixie/script-replay": "workspace:*",
-        "@heynixie/script-surface": "workspace:*",
-        "@heynixie/secrets": "workspace:*",
-        "@heynixie/store-sqlite": "workspace:*",
-        "@heynixie/threads": "workspace:*",
-        "@heynixie/time": "workspace:*",
-        "@heynixie/timers": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "ts-pattern": "catalog:",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/contract": "workspace:*",
-        "@heynixie/local-server": "workspace:*",
-        "@heynixie/sandbox": "workspace:*",
-        "@heynixie/script-process": "workspace:*",
-        "@heynixie/tool-surface": "workspace:*",
-        "@orpc/client": "catalog:",
-        "@zgeoff/testing": "catalog:",
-        "tiny-invariant": "catalog:",
-      },
-    },
     "apps/web": {
       "name": "@heynixie/web",
       "version": "0.0.0",
@@ -1844,8 +1809,6 @@
     "@heynixie/settings": ["@heynixie/settings@workspace:modules/settings"],
 
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
-
-    "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
 
     "@heynixie/solver-capsolver": ["@heynixie/solver-capsolver@workspace:adapters/solver-capsolver"],
 

@@ -3,12 +3,13 @@ import { defineFeature } from '@heynixie/kernel';
 import type { FeatureNetwork } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { callGoogle } from './call-google.ts';
 
 async function setupTest() {
-  const service = secrets.create({ alsoKnown: new Set() });
+  const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
 
   const keeper = defineFeature<object>()({
     name: 'orchard',

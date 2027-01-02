@@ -31,9 +31,7 @@ interface TokenToKeep {
 export interface SignInsPlan {
   readonly kit: Pick<FeatureKit<ServiceScope>, 'port' | 'readPort' | 'worker'>;
   readonly scrub: SecretScrub;
-
-  // null in a distribution that no browser signs in to
-  readonly browsers: SignInBrowsers | null;
+  readonly browsers: SignInBrowsers;
   readonly getContext: () => ServiceContext;
   readonly findHooks: (holder: string) => SignInHooks | undefined;
 

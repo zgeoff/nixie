@@ -405,7 +405,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             return now;
           },
           context: started.sources,
-          files: options.files ?? null,
+          files: options.files,
           ...(live === undefined
             ? {}
             : {

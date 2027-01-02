@@ -203,8 +203,8 @@ export async function startTalkHost(
       await you().actByName('agent.interrupt', { threadID: CONVERSATION_THREAD_ID });
     },
 
-    // What the page does on Stop: it holds the conversation, then names each send of it that is still
-    // queued. No feature here sets a timer.
+    // Presses Stop, which holds the conversation and ends its turn, then Cancel on each send of it that
+    // is still queued. No feature here sets a timer.
     pressStop: async () => {
       const records = await readOpen();
 
@@ -218,12 +218,19 @@ export async function startTalkHost(
 
       pickDoneValue(held);
 
-      const ended = await you().act('conversation.stop', {
-        threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
-        sendIDs,
-      });
+      const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
 
-      return pickDoneValue(ended).stopped;
+      const ended = await you().act('conversation.stop', { threadID, sendIDs: [] });
+
+      pickDoneValue(ended);
+
+      if (sendIDs.length === 0) {
+        return [];
+      }
+
+      const cancelled = await you().act('conversation.stop', { threadID, sendIDs });
+
+      return pickDoneValue(cancelled).stopped;
     },
 
     // What the page does on Resume.

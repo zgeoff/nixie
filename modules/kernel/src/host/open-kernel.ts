@@ -24,7 +24,6 @@ import type {
 import type { PassNetwork } from '../network/types.ts';
 import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
-import { rejectHeldApprovals } from '../questions/reject-held-approvals.ts';
 import { createRefusedPlaces } from '../reach/create-refused-places.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
@@ -225,8 +224,6 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
 
       return dropped.erasedEventIDs.length;
     },
-    rejectHeldApprovals: (tx, request) =>
-      rejectHeldApprovals(enterWrite(tx, request.actorID, request.atMs), parts, request),
     stopCause: (tx, request) =>
       writeStopCause(
         { context, parts, env },

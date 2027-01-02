@@ -31,7 +31,7 @@ export async function readRequestFiles(
     collectNamedFiles(record, payloads.get(record.eventID)),
   );
 
-  if (files === null || named.length === 0) {
+  if (named.length === 0) {
     return null;
   }
 

@@ -10,6 +10,7 @@ import { buildKey } from '../test-utils/build-key.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
 import { buildPurse } from '../test-utils/build-purse.ts';
 import { buildReadResponse } from '../test-utils/build-read-response.ts';
+import { buildTestBrowsers } from '../test-utils/build-test-browsers.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
 import { readStoreRows } from '../test-utils/read-store-rows.ts';
@@ -80,7 +81,11 @@ async function setupTest(options: SetupOptions = {}) {
   };
 
   const create = () => {
-    const service = secrets.create({ alsoKnown: options.alsoKnown ?? new Set() });
+    const service = secrets.create({
+      browsers: buildTestBrowsers(),
+      alsoKnown: options.alsoKnown ?? new Set(),
+    });
+
     const purse = buildPurse(browser.takeSecrets(service.unsealing));
 
     latest.service = service;
@@ -1006,7 +1011,7 @@ test('it lists a value with a short part as long enough to scrub', async () => {
 });
 
 test('it refuses two uses of one type in one feature before anything starts', async () => {
-  const service = secrets.create({ alsoKnown: new Set() });
+  const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
 
   const kit = defineFeature<object>()({
     name: 'twice',

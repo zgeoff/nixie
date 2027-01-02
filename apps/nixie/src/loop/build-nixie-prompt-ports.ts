@@ -17,7 +17,7 @@ interface PromptPortsOptions {
   readonly owner: ThreadPromptFacts['owner'];
   readonly openTools: AgentService['openTools'];
   readonly readRegistry: () => ReturnType<typeof buildNixieAgents>;
-  readonly readOrdinary: () => OrdinaryPromptPorts | undefined;
+  readonly readOrdinary: () => OrdinaryPromptPorts;
 }
 
 interface PromptBinding {
@@ -90,10 +90,6 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
     readProfile,
     listSelections: async (wired, caller) => {
       const conversation = ordinary();
-
-      if (conversation === undefined) {
-        return { defaultAgentID: null, agents: [] };
-      }
 
       const profiles = await registry().readActiveProfiles(wired);
 
@@ -169,12 +165,10 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
         return null;
       }
 
-      const member =
+      const thread =
         threadID === null
           ? null
-          : await ordinary()?.resolveParticipant(wired, { threadID, agentID });
-
-      const thread = member ?? null;
+          : await ordinary().resolveParticipant(wired, { threadID, agentID });
 
       const worker = await registry().resolveWorker(wired, agentID);
       const makeCapability = await attached.promise;
@@ -240,10 +234,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
       };
     },
     readTurnFacts: async (wired: WiredRead, inboxID: string, context: PromptContext) => {
-      const member = await ordinary()?.readParticipation(wired, inboxID);
-
-      const thread = member ?? null;
-
+      const thread = await ordinary().readParticipation(wired, inboxID);
       const registered = await registry().readByActor(wired, context.capability.actor.id);
 
       return registered.kind === 'active'

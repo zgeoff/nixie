@@ -3,6 +3,7 @@ import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createHTTPTransport } from '../create-http-transport.ts';
 import { createLiveFeeds } from '../live/create-live-feeds.ts';
+import { buildEmptyFiles } from '../test-utils/build-empty-files.ts';
 import { createCapabilityStandIn } from '../test-utils/create-capability-stand-in.ts';
 import { createSessionStandIn } from '../test-utils/create-session-stand-in.ts';
 import type {
@@ -79,8 +80,8 @@ function setupTest(options: Partial<Pick<HTTPTransportOptions, 'origin'>> = {}) 
     readCurrentPreviews: () => Promise.resolve([]),
     clock,
     sessionRecheckMs: 45_000,
-    files: null,
-    finishSignIn: null,
+    files: buildEmptyFiles(),
+    finishSignIn: () => Promise.resolve({ kind: 'refused', reason: 'not-found' }),
     connections: [
       {
         operation: 'beds.watch',

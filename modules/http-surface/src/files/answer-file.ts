@@ -43,11 +43,6 @@ export function answerFile(
   }
 
   const web = ports.files;
-
-  if (web === null) {
-    return Promise.resolve(new Response('not found', { status: 404 }));
-  }
-
   const session = signIn.session;
 
   const scope: FileScope = {

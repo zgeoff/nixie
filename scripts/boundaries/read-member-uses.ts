@@ -4,8 +4,7 @@ import { $ } from 'bun';
 import { collectMemberUses } from './collect-member-uses.ts';
 import type { MemberUses } from './types.ts';
 
-// What is in the repo beside product code: tests and their helpers, and the second distribution,
-// which only proves that the packages serve more than one.
+// What is in the repo beside product code: tests and their helpers.
 const OTHER_CODE = [
   ':!*.test.ts',
   ':!*.test.tsx',
@@ -13,7 +12,6 @@ const OTHER_CODE = [
   ':!*/test-utils/*',
   ':!*/test-utils.ts',
   ':!apps/nixie/e2e/*',
-  ':!apps/small/*',
 ];
 
 // The members that product code reads and sets.

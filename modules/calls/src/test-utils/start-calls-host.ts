@@ -1,9 +1,10 @@
 import { agent, createModelWords } from '@heynixie/agent';
-import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { buildFakeFiles, buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { allowAll, createKernelPorts } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { findAskingThread, text, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -218,12 +219,16 @@ export async function startCallsHost() {
         startsLoaded: 'all',
         surfaces: [],
         readContext: () => Promise.resolve([]),
-        words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),
+        words: createModelWords({
+          readZone: () => Promise.resolve('UTC'),
+          files: buildFakeFiles(),
+        }),
+        files: buildFakeFiles(),
         ownerName: 'Robin',
         appVersion: '2.0.0',
         outage: null,
       }),
-      secrets.create({ alsoKnown: new Set() }),
+      secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() }),
     ];
 
     return {

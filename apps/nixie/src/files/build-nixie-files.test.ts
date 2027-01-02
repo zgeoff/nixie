@@ -113,7 +113,7 @@ async function setupTest() {
     clock: systemClock,
     sessionRecheckMs: 30_000,
     files: nixie.files,
-    finishSignIn: null,
+    finishSignIn: () => Promise.resolve({ kind: 'refused', reason: 'not-found' }),
     connections: [],
     framePages: [],
     origin: null,

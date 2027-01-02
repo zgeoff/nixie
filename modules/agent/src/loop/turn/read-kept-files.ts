@@ -49,10 +49,6 @@ async function readKeptFile(run: StepRun, ref: FileRef, isShown: boolean): Promi
     ...(ref.region === undefined ? {} : { region: ref.region }),
   };
 
-  if (files === null) {
-    return named;
-  }
-
   const info = await readFileInfo(run, files, ref.fileID);
 
   if ('kind' in info) {

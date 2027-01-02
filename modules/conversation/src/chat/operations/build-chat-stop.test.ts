@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -8,47 +8,8 @@ import { LETTER_WAIT_MS } from '../../test-utils/build-yard.ts';
 import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { startTalkHost } from '../../test-utils/start-talk-host.ts';
 
-async function setupTest(options?: Parameters<typeof startTalkHost>[0]) {
-  const host = await startTalkHost(options);
-
-  const controller = new AbortController();
-
-  onTestFinished(() => {
-    controller.abort();
-  });
-
-  return {
-    ...host,
-
-    // Follows the live feed up to the stop. At each answer, and at the stop, it reads which action gave
-    // each answer, as a page does.
-    followStop: async () => {
-      const events: { kind: string; answeredFrom: unknown[] }[] = [];
-
-      for await (const event of host.you().follow(0, controller.signal)) {
-        if (!['kernel.question-answered', 'conversation.stopped'].includes(event.kind)) {
-          continue;
-        }
-
-        const read = await host.you().act('kernel.questions', { state: 'answered' });
-
-        invariant(read.kind === 'done', 'the answered questions are read');
-
-        events.push({
-          kind: event.kind,
-          answeredFrom: read.value.map(
-            (question) => question.state.kind === 'answered' && question.state.answeredFrom,
-          ),
-        });
-
-        if (event.kind === 'conversation.stopped') {
-          break;
-        }
-      }
-
-      return events;
-    },
-  };
+function setupTest(options?: Parameters<typeof startTalkHost>[0]) {
+  return startTalkHost(options);
 }
 
 test('it stops an ordinary turn independently of a queued send and a waiting approval', async () => {
@@ -602,143 +563,6 @@ test('it keeps the approval of a thread that the conversation started', async ()
   await ctx.settle();
 
   expect(ctx.jobs.posted).toStrictEqual(['Sam']);
-});
-
-test('it cancels an approval given between the last read and Stop, even across a restart', async () => {
-  const ctx = await setupTest();
-
-  ctx.asking.add('yard.mail');
-  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] });
-
-  const cut = ctx.scriptHeld({ text: 'I asked you.' });
-
-  await ctx.post('Mail the seed list to Ana.');
-
-  await cut.entered;
-
-  const only = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
-
-  await ctx.you().act('kernel.pause', { only });
-
-  const [card] = await ctx.readQuestions();
-
-  invariant(card?.description.kind === 'drawn', 'the card is still unanswered');
-
-  const approved = await ctx.you().act('kernel.answer', {
-    questionID: card.id,
-    choice: 'approve',
-    seenDescriptionVersion: card.description.version,
-  });
-
-  invariant(approved.kind === 'done' && approved.value.kind === 'held', 'the approval waits');
-
-  const stopped = await ctx.you().act('conversation.stop', {
-    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
-    sendIDs: [],
-  });
-
-  await ctx.settle();
-  await ctx.restart();
-
-  ctx.jobs.get('Ana').finish.resolve();
-  ctx.script({ text: 'No mail sent.' });
-
-  await ctx.pressResume();
-  await ctx.settle();
-
-  const result = await ctx.you().act('kernel.result', { actionID: card.actionID });
-  const answered = await ctx.you().act('kernel.questions', { state: 'answered' });
-
-  invariant(stopped.kind === 'done' && answered.kind === 'done', 'the stop and the read are done');
-
-  expect({
-    result: result.kind === 'done' && result.value.result?.kind,
-    answeredFrom: answered.value.map(
-      (question) => question.state.kind === 'answered' && question.state.answeredFrom,
-    ),
-    posted: ctx.jobs.posted,
-    open: await ctx.readQuestions(),
-  }).toStrictEqual({
-    result: 'rejected',
-    answeredFrom: [{ type: 'kernel.action', id: stopped.actionID }],
-    posted: [],
-    open: [],
-  });
-});
-
-test('it shows every approval it cancelled from its first live event, and a late answer adds none', async () => {
-  const ctx = await setupTest();
-
-  ctx.asking.add('yard.mail');
-
-  ctx.script({
-    toolUses: [
-      { name: 'yard_mail', input: { to: 'Sam' } },
-      { name: 'yard_mail', input: { to: 'Ana' } },
-    ],
-  });
-
-  const cut = ctx.scriptHeld({ text: 'I asked you.' });
-
-  await ctx.post('Mail the seed list to Sam and Ana.');
-
-  await cut.entered;
-
-  await ctx
-    .you()
-    .act('kernel.pause', { only: { type: 'threads.thread', id: CONVERSATION_THREAD_ID } });
-
-  const cards = await ctx.readQuestions();
-
-  const approve = () =>
-    Promise.all(
-      cards.map((card) =>
-        ctx.you().act('kernel.answer', {
-          questionID: card.id,
-          choice: 'approve',
-          seenDescriptionVersion:
-            card.description.kind === 'drawn' ? card.description.version : null,
-        }),
-      ),
-    );
-
-  await approve();
-
-  const feed = ctx.followStop();
-
-  // The feed has caught up, and waits for the next event.
-  await ctx.settle();
-
-  const stopped = await ctx.you().act('conversation.stop', {
-    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
-    sendIDs: [],
-  });
-
-  ctx.advanceClock(1000);
-
-  const events = await feed;
-  const late = await approve();
-  const log = await ctx.readOpenedLog();
-
-  invariant(stopped.kind === 'done', 'the stop is done');
-
-  const from = { type: 'kernel.action', id: stopped.actionID };
-
-  expect({
-    events,
-    late: late.map((answer) => answer.kind === 'done' && answer.value.kind),
-    logged: log
-      .map((event) => event.envelope.kind)
-      .filter((kind) => ['kernel.question-answered', 'conversation.stopped'].includes(kind)),
-  }).toStrictEqual({
-    events: [
-      { kind: 'kernel.question-answered', answeredFrom: [from, from] },
-      { kind: 'kernel.question-answered', answeredFrom: [from, from] },
-      { kind: 'conversation.stopped', answeredFrom: [from, from] },
-    ],
-    late: ['closed', 'closed'],
-    logged: ['kernel.question-answered', 'kernel.question-answered', 'conversation.stopped'],
-  });
 });
 
 test('it leaves a card that waits for you open, and starts what you approve after Resume', async () => {

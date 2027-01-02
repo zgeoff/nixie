@@ -1,12 +1,17 @@
 import { expect, test } from 'bun:test';
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
+import { buildFakeFiles } from '../loop/test-utils/build-fake-files.ts';
 import { bindShortIDs } from './bind-short-ids.ts';
 import { createModelWords } from './create-model-words.ts';
 
 function setupTest() {
   const zone = 'Australia/Sydney';
-  const words = createModelWords({ readZone: () => Promise.resolve(zone), files: null });
+
+  const words = createModelWords({
+    readZone: () => Promise.resolve(zone),
+    files: buildFakeFiles(),
+  });
 
   words[bindShortIDs]({
     readShortID: () => Promise.resolve(null),

@@ -57,13 +57,6 @@ export function buildFeatureWriteTx(
       tx.queueCommitHook(hook);
     },
     wired: scope.wire(tx),
-    rejectHeldApprovals: (cause, note) => {
-      const subject = { type: cause.type, id: cause.id };
-
-      refuseForeign(scope.feature, 'subject type', subject.type);
-
-      return scope.rejectHeldApprovals(tx, subject, note);
-    },
     stopCause: (cause) => {
       refuseForeign(scope.feature, 'subject type', cause.type);
 

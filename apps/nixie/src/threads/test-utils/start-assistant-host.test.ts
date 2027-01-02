@@ -32,7 +32,18 @@ async function setupTest(options: AssistantHostOptions = {}) {
     return records.flatMap((record) => (record.kind === 'opened' ? [record.detail.reason] : []));
   };
 
-  return { ...host, readTexts, readOpenings };
+  // What the thread's page shows of each message, failed turns included.
+  const readShown = async () => {
+    const read = await host.act('conversation.read-thread', { threadID: CONVERSATION_THREAD_ID });
+
+    const author = z.object({ kind: z.string() });
+    const message = z.object({ author, text: z.string().nullish() });
+    const shown = z.object({ messages: z.array(message) });
+
+    return shown.parse(read).messages;
+  };
+
+  return { ...host, readTexts, readOpenings, readShown };
 }
 
 test('it keeps what the user wrote and what the assistant said', async () => {
@@ -226,7 +237,7 @@ test('it tells the user why a turn failed, and never as words of the assistant',
 
   await ctx.post({ text: 'Are you there?' });
 
-  const page = await ctx.read();
+  const page = await ctx.readShown();
 
   await ctx.post({ text: 'And now?' });
 
@@ -235,12 +246,9 @@ test('it tells the user why a turn failed, and never as words of the assistant',
     isTold: JSON.stringify(ctx.requests.at(-1)?.messages).includes('could not answer'),
   }).toStrictEqual({
     page: [
-      expect.objectContaining({ text: 'Are you there?' }),
+      { author: { kind: 'user' }, text: 'Are you there?' },
       {
-        messageID: expect.any(String),
-        atMs: ctx.startMs,
-        author: { kind: 'sender', sender: 'conversation' },
-        state: 'present',
+        author: { kind: 'agent' },
         text: 'nixie could not answer: the model provider refused the request for the account (billing, quota or account limits). Check the provider account, then write again.',
       },
     ],
@@ -263,7 +271,9 @@ test('it tries again after a failed turn once the user presses Retry, and adds n
     .at(-1)
     ?.messages.flatMap((message) => (message.role === 'user' ? [message.text] : []));
 
-  expect({ asked: asked?.join('\n'), texts: await ctx.readTexts() }).toStrictEqual({
+  const shown = await ctx.readShown();
+
+  expect({ asked: asked?.join('\n'), texts: shown.map((message) => message.text) }).toStrictEqual({
     asked: expect.stringMatching(
       /Are you there\?[\s\S]*<system-message type="retry"[^>]*>\nYour human asked you to try again\n<\/system-message/u,
     ),
@@ -937,6 +947,10 @@ test('it takes the result of a tool out of the transcript a year on', async () =
   expect({ before, after, openings }).toStrictEqual({
     before: expect.objectContaining({ text: expect.stringContaining('2027-03-02') }),
     after: [
+      {
+        role: 'user',
+        text: expect.stringContaining('No other agents are in this thread.'),
+      },
       {
         role: 'user',
         text: expect.stringMatching(

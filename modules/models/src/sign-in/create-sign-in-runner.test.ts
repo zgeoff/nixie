@@ -10,6 +10,7 @@ import {
   waitForQuiet,
 } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createModels } from '../create-models.ts';
@@ -51,7 +52,7 @@ async function setupTest(policy: Policy = allowAll) {
   const providers = [buildCodeProvider('orchard')];
 
   const createParts = () => {
-    const secretsService = secrets.create({ alsoKnown: new Set() });
+    const secretsService = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
     const models = createModels({ providers });
 
     return { secretsService, models, feature: models.withInspection(EMPTY_MODEL_INSPECTION) };

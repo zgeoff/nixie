@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { KeyHolder } from '../key-holder/types.ts';
+import { buildTestBrowsers } from '../test-utils/build-test-browsers.ts';
 import { secrets } from './secrets.ts';
 import type { SecretsOptions } from './types.ts';
 
@@ -25,7 +26,9 @@ function setupTest() {
     start: (plan: Partial<Pick<SecretsOptions, 'keyHolder'>>) =>
       startTestHost({
         features: [kit.feature({ operations: {} })],
-        services: [secrets.create({ alsoKnown: new Set(), ...plan })],
+        services: [
+          secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set(), ...plan }),
+        ],
       }),
     keys,
   };

@@ -141,7 +141,7 @@ function setupTest() {
     clock,
     sessionRecheckMs: 60_000,
     files: web,
-    finishSignIn: null,
+    finishSignIn: () => Promise.resolve({ kind: 'refused', reason: 'not-found' }),
     connections: [],
     framePages: [],
     origin: null,

@@ -1,6 +1,7 @@
 import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import { manualClock, startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createVault } from '../create-vault.ts';
@@ -41,7 +42,11 @@ export async function startGateHost() {
     },
   });
 
-  const service = secrets.create({ alsoKnown: new Set(), keyHolder: vault.keyHolder });
+  const service = secrets.create({
+    browsers: buildTestBrowsers(),
+    alsoKnown: new Set(),
+    keyHolder: vault.keyHolder,
+  });
 
   const kit = defineFeature<object>()({
     name: 'shed',

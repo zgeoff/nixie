@@ -13,7 +13,7 @@ then run `bun run package-map`, which writes the tables.
 | `modules/`  | core packages and features, one domain area each, with no I/O                             |
 | `libs/`     | code that belongs to no domain, such as the API contract                                  |
 | `adapters/` | one outside system each, such as SQLite or a model API                                    |
-| `apps/`     | what a person runs: the standard distribution, a smaller one, and the web client          |
+| `apps/`     | what a person runs: the standard distribution and the web client                          |
 | `guests/`   | what runs inside a sandbox, such as the image for the model's code, outside the workspace |
 | `testing/`  | private packages that only tests import                                                   |
 | `verify/`   | the verify CLI, which starts nixie and checks a change in it as the user would            |
@@ -113,7 +113,6 @@ inside a sandbox.
 | `adapters/texts-twilio`      | adapter      | the texts of a phone number at Twilio, over its Messages API                                                                                                           | `./test-utils`                                 |
 | `apps/web`                   | client       | the web client, which speaks to nixie only through the contract                                                                                                        | `./modules`                                    |
 | `apps/nixie`                 | distribution | the standard distribution, which wires every feature, and the `nixie` bin                                                                                              |                                                |
-| `apps/small`                 | distribution | a second, smaller distribution with a policy of its own, which proves that the packages serve more than one distribution                                               |                                                |
 | `deploy/pulumi-k8s`          | deployment   | the Pulumi component that runs nixie on Kubernetes                                                                                                                     |                                                |
 | `testing/distribution`       | testing      | starts features in a test beside every core service they can use, for real, with fakes for what is outside nixie                                                       |                                                |
 | `verify`                     | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                                             |                                                |
@@ -143,7 +142,7 @@ tests included.
 | `agent`         | `modules/agent`                                                                          | kernel, events, storage, threads, lib        |
 | `tool-surface`  | `modules/tool-surface`                                                                   | kernel, threads, agent, lib                  |
 | `adapter`       | `adapters/`                                                                              | core, lib                                    |
-| `distribution`  | `apps/{nixie,small}`                                                                     | module, lib, adapter                         |
+| `distribution`  | `apps/nixie`                                                                             | module, lib, adapter                         |
 | `web-entry`     | `apps/nixie/web/`                                                                        | client, lib                                  |
 | `verify`        | `verify`                                                                                 | core, lib, adapter, verify, stand-in-google  |
 | `deployment`    | `deploy/`                                                                                | deployment                                   |
@@ -157,11 +156,10 @@ only `adapters/script-process` imports `script-check`.
 A file must pass every edge that covers it, so a core package passes `module` and its own tighter
 edge. Each edge in the table lets a package import its own files. Each name under "May import" is a
 zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
-package under `modules/`, `distribution` holds `apps/nixie` and `apps/small`, and each other zone
-holds the package or folder it is named for. The `threads` edge leaves out tests and test helpers,
-which `threads-tests` covers. The `distribution` edge excludes only `apps/nixie/web/`, which
-`web-entry` covers. The `distribution` edge applies to `apps/small/web/`. The entry in
-`apps/nixie/web/` starts the web client with nixie's pages.
+package under `modules/`, `distribution` holds `apps/nixie`, and each other zone holds the package
+or folder it is named for. The `threads` edge leaves out tests and test helpers, which
+`threads-tests` covers. The `distribution` edge excludes only `apps/nixie/web/`, which `web-entry`
+covers. The entry in `apps/nixie/web/` starts the web client with nixie's pages.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package with

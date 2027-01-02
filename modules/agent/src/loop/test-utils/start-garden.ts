@@ -197,7 +197,10 @@ export async function startGarden(options: GardenOptions = {}) {
       pickLiveToolResults: () => extra?.liveToolResults,
       readContext: () => Promise.resolve(options.readContext?.() ?? []),
       listContextOperations: (): readonly string[] => contextOperations,
-      words: createModelWords({ readZone: () => Promise.resolve(zone.name), files: null }),
+      words: createModelWords({
+        readZone: () => Promise.resolve(zone.name),
+        files: buildFakeFiles(hooks.files),
+      }),
       ownerName: 'Robin',
       onUpdate: (update) => {
         updates.push(update);

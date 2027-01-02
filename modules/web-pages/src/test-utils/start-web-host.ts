@@ -12,6 +12,7 @@ import {
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { createWebPages } from '../create-web-pages.ts';
 import type { LinkedSource, SearchReply, WebOptions } from '../types.ts';
@@ -49,7 +50,7 @@ const SEARCH_ADDRESS = 'https://index.test/search';
 export async function startWebHost(changed: Partial<WebOptions> = {}) {
   const runtime = createFakeRuntime();
   const outside = createOutsideStorage();
-  const secretsService = secrets.create({ alsoKnown: new Set() });
+  const secretsService = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
 
   const sites = new Map<string, SiteAnswer>();
 

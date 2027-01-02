@@ -123,6 +123,30 @@ function setupTest() {
     startInstalled,
     startWithModel,
 
+    // Starts on a store installed with this root key, and keeps each line that nixie's own log writes.
+    startLogging: async (rootKey: Uint8Array) => {
+      await writeInstalledStore(folder, undefined, rootKey);
+
+      const lines: Record<string, unknown>[] = [];
+
+      const started = await startInlineNixie(config, {
+        ...deps,
+        log: (event, fields) => {
+          lines.push({ event, ...fields });
+
+          throwHookFailure(event, fields);
+        },
+      });
+
+      invariant(started.kind === 'started', 'the installed store did not start');
+
+      stack.defer(async () => {
+        await started.nixie.stop({ graceMs: 0 });
+      });
+
+      return { log: started.nixie.log, lines };
+    },
+
     // Starts on an installed store with one feature left out of the distribution.
     startLeavingOut: async (name: string) => {
       await writeInstalledStore(folder);
@@ -255,6 +279,54 @@ test('it refuses a root key the store was not installed with', async () => {
   expect(result).toMatchObject({
     kind: 'refused',
     reason: 'key',
+  });
+});
+
+test('it scrubs its root key from its own log in each form that a text writes it, and leaves ordinary words alone', async () => {
+  const ctx = setupTest();
+
+  // It has a plus and a slash in base64, which base64url writes another way.
+  const key = String.raw`>>>???thistle "Barrow"\7731 fenn`;
+  const bytes = Buffer.from(key);
+
+  const logged = await ctx.startLogging(bytes);
+
+  logged.log('shed.said', {
+    hex: bytes.toString('hex'),
+    base64: bytes.toString('base64'),
+    unpadded: bytes.toString('base64').replace(/=$/u, ''),
+    base64url: bytes.toString('base64url'),
+    text: `the key is ${key}`,
+    json: JSON.stringify({ key }),
+    url: `https://shed.test/?key=${encodeURIComponent(key)}`,
+    words: 'thistle, Barrow and fennel by the Gate',
+  });
+
+  expect(logged.lines.at(-1)).toStrictEqual({
+    event: 'shed.said',
+    hex: '[secret removed]',
+    base64: '[secret removed]',
+    unpadded: '[secret removed]',
+    base64url: '[secret removed]',
+    text: 'the key is [secret removed]',
+    json: '{"key":"[secret removed]"}',
+    url: 'https://shed.test/?key=[secret removed]',
+    words: 'thistle, Barrow and fennel by the Gate',
+  });
+});
+
+test('it starts with a root key of words and spaces that the mark for a secret holds', async () => {
+  const ctx = setupTest();
+
+  const key = new TextEncoder().encode('secret removed'.padEnd(32));
+
+  const logged = await ctx.startLogging(key);
+
+  logged.log('shed.said', { note: 'the secret removed the weeds' });
+
+  expect(logged.lines.at(-1)).toStrictEqual({
+    event: 'shed.said',
+    note: 'the secret removed the weeds',
   });
 });
 

@@ -89,8 +89,8 @@ async function readPublishedWords(
 ): Promise<string | null> {
   const ordinary = needs.readOrdinary();
 
-  const message = await ordinary?.readInspectionMessage(wired, messageID);
-  const reader = await ordinary?.readParticipation(wired, asks.threadID);
+  const message = await ordinary.readInspectionMessage(wired, messageID);
+  const reader = await ordinary.readParticipation(wired, asks.threadID);
 
   if (!message) {
     return null;
@@ -107,7 +107,7 @@ async function readPublishedWords(
   const received =
     asks.isForUser || isReaders
       ? message
-      : await ordinary?.readMessage(wired, { inboxID: asks.threadID, messageID });
+      : await ordinary.readMessage(wired, { inboxID: asks.threadID, messageID });
 
   if (!received) {
     return null;

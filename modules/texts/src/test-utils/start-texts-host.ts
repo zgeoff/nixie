@@ -2,6 +2,7 @@ import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, Impact, Policy } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { buildTestBrowsers } from '@heynixie/secrets/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildChores } from '@heynixie/threads/test-utils';
 import { pick } from '@zgeoff/std';
@@ -55,7 +56,7 @@ export async function startTextsHost() {
     const chores = buildChores();
 
     const services = [
-      secrets.create({ alsoKnown: new Set() }),
+      secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() }),
       threads.create({
         capability: kernelPorts.capability,
         worker: ASSISTANT.id,

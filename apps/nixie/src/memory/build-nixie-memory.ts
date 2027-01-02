@@ -99,7 +99,7 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
           }
 
           // An agent that joined later got an earlier message only once it is shared.
-          const message = await needs.ordinary?.readMessage(wired, {
+          const message = await needs.ordinary.readMessage(wired, {
             inboxID,
             messageID: source.id,
           });

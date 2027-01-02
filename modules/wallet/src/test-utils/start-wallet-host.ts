@@ -4,7 +4,7 @@ import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy } from '@heynixie/kernel';
 import { listAllReach, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
-import { createStandInBrowser } from '@heynixie/secrets/test-utils';
+import { buildTestBrowsers, createStandInBrowser } from '@heynixie/secrets/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
@@ -101,7 +101,7 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
       void cut('before-note');
     });
 
-    const service = secrets.create({ alsoKnown: new Set() });
+    const service = secrets.create({ browsers: buildTestBrowsers(), alsoKnown: new Set() });
     const type = browser.openBrowser(service.unsealing.pageChecks);
 
     scrubbing.text = service.scrubText;
