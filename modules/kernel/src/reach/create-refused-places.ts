@@ -20,7 +20,7 @@ interface NamedPlaces {
 }
 
 interface RefusalScope {
-  readonly uses: readonly SubjectRef[];
+  readonly subjects: readonly SubjectRef[];
   readonly stopped: AbortSignal;
 }
 
@@ -78,7 +78,7 @@ export function createRefusedPlaces(options: RefusedPlacesOptions): RefusedPlace
       const named = new Set(places.map((place) => buildKey(place)));
 
       const group = buildGroup(by);
-      const slot = JSON.stringify(scope?.uses);
+      const slot = JSON.stringify(scope?.subjects);
 
       const opening: Opening = {
         group,

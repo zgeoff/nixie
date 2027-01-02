@@ -95,7 +95,7 @@ export async function openWorkNetwork(
   const subjects = [...lifetime, ...uses];
 
   const scope =
-    subjects.length === 0 ? undefined : { uses, stopped: context.grants.signalFor(subjects) };
+    subjects.length === 0 ? undefined : { subjects, stopped: context.grants.signalFor(subjects) };
 
   const refusals = context.refusedPlaces.open(
     by,

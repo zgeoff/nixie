@@ -296,17 +296,11 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           const opened = await openChosenProvider(chosen, {
             harness,
             openGuest: guests.open,
-            openNetwork: () =>
-              context.openNetwork({
-                feature: chosen.owner ?? feature,
-                work: MODEL_WORK,
-                reaches: chosen.reaches,
-                ...(chosen.reaches.some((reach) => reach.scope !== undefined) ||
-                step.origin.work !== undefined
-                  ? { origin: step.origin }
-                  : {}),
-                signal,
-              }),
+            openNetwork: context.openNetwork,
+            feature,
+            work: MODEL_WORK,
+            origin: step.origin,
+            signal,
             tellSent:
               tellSent === null
                 ? null

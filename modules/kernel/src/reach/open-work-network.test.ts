@@ -1004,3 +1004,32 @@ test('it clears a retired caller’s refusal and preserves the other caller’s 
   expect(late.refused).toHaveLength(1);
   expect(retried).toStrictEqual(after);
 });
+
+test('it keeps the first refusal when the same caller stops a second trip on the same ticket', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const actor = { id: 'assistant', label: 'Assistant' };
+
+  ctx.rules.places.set(place, 'deny');
+
+  for (const id of ['owner', member.id]) {
+    const origin = {
+      ...ctx.host.capability(actor, []).origin,
+      cause: [{ type: 'kernel.actor', id }],
+    };
+
+    const opened = await ctx.open([{ origin: place, scope }], { origin });
+
+    opened.close();
+    ctx.clock.advance(1000);
+  }
+
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+
+  const after = await ctx.readRefused();
+
+  expect(after).toMatchObject([{ origin: place, sinceMs: 0 }]);
+});
