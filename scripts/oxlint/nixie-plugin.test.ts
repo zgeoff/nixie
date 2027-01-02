@@ -593,3 +593,66 @@ test.each([
 
   expect(reports).toStrictEqual([]);
 });
+
+test.each([
+  { drawn: '<button type="button">Save</button>', data: { element: 'button', part: 'Pressable' } },
+  { drawn: '<select />', data: { element: 'select', part: 'Select' } },
+  { drawn: '<textarea />', data: { element: 'textarea', part: 'TextArea' } },
+  { drawn: '<dialog />', data: { element: 'dialog', part: 'Dialog' } },
+  { drawn: '<input />', data: { element: 'input', part: 'TextField or TickRow' } },
+  { drawn: '<input type="checkbox" />', data: { element: 'input', part: 'TextField or TickRow' } },
+  { drawn: '<input type={kind} />', data: { element: 'input', part: 'TextField or TickRow' } },
+])('it refuses a feature that draws its own $drawn', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('use-shared-parts', {
+    file: 'apps/web/src/features/alpha/alpha-page.tsx',
+    source: `export const page = ${row.drawn};\n`,
+  });
+
+  expect(reports).toStrictEqual([{ messageId: 'drawn', data: row.data }]);
+});
+
+test.each([
+  { style: "borderInlineStartWidth: '3px'" },
+  { style: "borderLeftWidth: { base: '0', lg: '4px' }" },
+  { style: "borderLeft: '2px solid red'" },
+])('it refuses the stripe $style', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('use-shared-parts', {
+    file: 'apps/web/src/system/alpha/alpha-card.tsx',
+    source: `export const card = css({ ${row.style} });\n`,
+  });
+
+  expect(reports).toStrictEqual([{ messageId: 'stripe' }]);
+});
+
+test.each([
+  {
+    what: 'a file picker in a feature',
+    file: 'apps/web/src/features/alpha/alpha-page.tsx',
+    source: 'export const page = <input hidden type="file" />;\n',
+  },
+  {
+    what: 'a button in a shared part',
+    file: 'libs/design-system/src/alpha/alpha.tsx',
+    source: 'export const part = <button type="button" />;\n',
+  },
+  {
+    what: 'a button in a test',
+    file: 'apps/web/src/features/alpha/alpha-page.test.tsx',
+    source: 'export const page = <button type="button" />;\n',
+  },
+  {
+    what: 'a hairline between two columns',
+    file: 'apps/web/src/features/alpha/alpha-page.tsx',
+    source: "export const page = css({ borderInlineStartWidth: { base: '0', lg: '1px' } });\n",
+  },
+])('it accepts $what', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('use-shared-parts', { file: row.file, source: row.source });
+
+  expect(reports).toStrictEqual([]);
+});
