@@ -18,13 +18,12 @@ import type { Touched } from './collect-sources.ts';
 import { describeError } from './describe-error.ts';
 import { drawDescription } from './draw-description.ts';
 import { hasForgottenItem } from './has-forgotten-item.ts';
-import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { readUseIssue } from './read-use-issue.ts';
 import { resolveChanged } from './resolve-changed.ts';
-import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
+import type { ActDeps, ActionAsker, CardContacts } from './types.ts';
 import { writeDescribed } from './write-described.ts';
 import { writeFailed } from './write-failed.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
@@ -52,7 +51,6 @@ export interface ApplyRequest {
 
   // What prepare read, which counts among the action's reads.
   readonly reads: readonly SubjectRef[];
-  readonly marks: WaitMarks;
 }
 
 interface Done {
@@ -95,19 +93,6 @@ export async function applyAction(
 
   const sends = deps.parts().sends;
 
-  if (request.marks.waited.has('apply')) {
-    return writeSettled(
-      ktx,
-      request.actionID,
-      {
-        kind: 'failed',
-        actionID: request.actionID,
-        reason: `the work of ${request.installed.name} waited on something outside the database, such as a timer or a fetch`,
-      },
-      request.reads,
-    );
-  }
-
   // Drawn before apply changes what the words name. A read inside nixie keeps no words, so a turn's
   // own reads add nothing to the log.
   let drawn =
@@ -134,8 +119,6 @@ export async function applyAction(
   const forgotten: SubjectRef[] = [];
   const intents: unknown[] = [];
   let applied: Done | Waiting;
-
-  markWaitStage(request.marks, 'apply');
 
   try {
     applied = await ktx.tx.withSavepoint(
@@ -196,7 +179,7 @@ export async function applyAction(
     await keepWords();
 
     if (error instanceof UnkeptApplyError) {
-      return await writeSettled(
+      return writeSettled(
         ktx,
         request.actionID,
         {
@@ -211,9 +194,7 @@ export async function applyAction(
 
     const reason = describeError(error);
 
-    return await writeFailed(ktx, { actionID: request.actionID, reason, reads });
-  } finally {
-    markWaitStage(request.marks, null);
+    return writeFailed(ktx, { actionID: request.actionID, reason, reads });
   }
 
   await keepWords();
@@ -248,10 +229,6 @@ async function runApply(
 ): Promise<Outcome> {
   const installed = request.installed;
   const operation = installed.operation;
-
-  if (installed.outside !== null) {
-    throw new Error(`${installed.name} runs only on its own, outside an action's transaction`);
-  }
 
   const returned = await operation.apply(tx, request.value, request.prepared);
 

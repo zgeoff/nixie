@@ -1,16 +1,15 @@
-import { OutsideWaitError } from '@heynixie/storage';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx, OutsideApply } from '../kernel-parts.ts';
 import type { ActionID, ActionResult, Presence } from '../types.ts';
 import { checkApplied } from './apply-action.ts';
 import { FORGOTTEN_REASON } from './constants.ts';
 import { describeError } from './describe-error.ts';
-import { POLICY_WAITED, judgeAction } from './judge-action.ts';
+import { judgeAction } from './judge-action.ts';
 import { OutsideDeniedError } from './outside-denied-error.ts';
 import { OutsideFailedError } from './outside-failed-error.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
-import type { ActDeps, ActionAsker, WaitMarks } from './types.ts';
+import type { ActDeps, ActionAsker } from './types.ts';
 import { writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
 
@@ -68,7 +67,6 @@ interface RanOutside {
 
 async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promise<RanOutside> {
   const actionID = request.actionID;
-  const judging: { marks: WaitMarks | null } = { marks: null };
 
   try {
     const returned = await request.outside(request.value, {
@@ -78,13 +76,7 @@ async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promis
       cause: request.asker.cause,
       presence: request.presence,
       signal: request.signal,
-      checkAgain: (ktx) => {
-        const marks: WaitMarks = { current: null, waited: new Set(), signal: ktx.tx.signal };
-
-        judging.marks = marks;
-
-        return checkAgain(deps, ktx, request, marks);
-      },
+      checkAgain: (ktx) => checkAgain(deps, ktx, request),
     });
 
     const applied = checkApplied(request.installed, returned.applied);
@@ -125,13 +117,6 @@ async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promis
       };
     }
 
-    // The store dropped the write because the policy waited outside the database.
-    if (error instanceof OutsideWaitError && judging.marks?.current === 'policy') {
-      const reason = { text: POLICY_WAITED, credits: [] };
-
-      return { result: { kind: 'denied', actionID, reason }, canRetry: false };
-    }
-
     return {
       result: { kind: 'failed', actionID, reason: describeError(error) },
       ...(error instanceof OutsideFailedError ? { reads: error.reads } : {}),
@@ -144,7 +129,6 @@ async function checkAgain(
   deps: ActDeps,
   ktx: KernelWriteTx,
   request: OutsideRequest,
-  marks: WaitMarks,
 ): Promise<void> {
   const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: request.installed,
@@ -154,7 +138,6 @@ async function checkAgain(
     inputDigest: request.inputDigest,
     check: { kind: 'new' },
     signal: request.signal,
-    marks,
   });
 
   if (judged.kind === 'stopped') {

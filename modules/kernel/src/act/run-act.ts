@@ -233,7 +233,6 @@ async function runNew(
       inputDigest: keyed.inputDigest,
       check: { kind: 'new' },
       signal,
-      marks: null,
     }),
   );
 

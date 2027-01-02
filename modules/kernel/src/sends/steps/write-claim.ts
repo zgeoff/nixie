@@ -2,7 +2,6 @@ import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { buildActionOrigin } from '../../act/build-action-origin.ts';
-import type { WaitMarks } from '../../act/types.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { InstalledOperation, KernelWriteTx } from '../../kernel-parts.ts';
@@ -67,7 +66,6 @@ export interface ClaimedAttempt {
 export async function writeClaim(
   ktx: KernelWriteTx,
   deps: SendsDeps,
-  marks: WaitMarks,
   sendID: string,
 ): Promise<ClaimedAttempt | 'unchecked' | null> {
   const row = await readSendRow(ktx, sendID);
@@ -173,7 +171,6 @@ export async function writeClaim(
   const runCheck = (answeredSeq: number | null) =>
     deps.parts().actions.checkPolicy(ktx, {
       actionID,
-      marks,
       intent: intent.value,
       check: { kind: 'attempt', sendID: toTagged<SendID>(sendID), attempt, answeredSeq },
     });

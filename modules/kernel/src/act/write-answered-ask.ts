@@ -9,11 +9,10 @@ import type { ActionID, AnsweredAsk, PolicyFacts, RulingReason } from '../types.
 import { buildInputDigest } from './build-input-digest.ts';
 import { buildPolicyFacts } from './build-policy-facts.ts';
 import { describeError } from './describe-error.ts';
-import { markWaitStage } from './mark-wait-stage.ts';
 import { parseActInput } from './parse-act-input.ts';
 import { readActionView } from './read-action-view.ts';
 import { readImpact } from './read-impact.ts';
-import type { ActDeps, WaitMarks } from './types.ts';
+import type { ActDeps } from './types.ts';
 
 export interface AnsweredQuestion {
   readonly row: QuestionRow;
@@ -36,16 +35,12 @@ export interface AnsweredQuestion {
 // The name a health list gives the work of telling the distribution of an answer.
 const ANSWERED_HOOK = 'kernel.on-answered';
 
-const HOOK_WAITED =
-  'it waited on something outside the database, such as a timer or a fetch, so it was skipped';
-
 // Tells the distribution of an answer in the commit that takes it. The answer stands whatever the
-// hook does: a throw rolls back the hook's own writes, a hook that waited is skipped as the write
-// runs again, and either shows in nixie's health, because nothing tells it of that answer again.
+// hook does: a throw rolls back the hook's own writes and shows in nixie's health, because nothing
+// tells it of that answer again.
 export async function writeAnsweredAsk(
   deps: ActDeps,
   ktx: KernelWriteTx,
-  marks: WaitMarks,
   answered: AnsweredQuestion,
 ): Promise<void> {
   const hook = deps.context.onAnswered;
@@ -66,14 +61,6 @@ export async function writeAnsweredAsk(
     });
   };
 
-  if (marks.waited.has('answered')) {
-    recordFault(new Error(HOOK_WAITED));
-
-    return;
-  }
-
-  markWaitStage(marks, 'answered');
-
   try {
     const ask = await readAnsweredAsk(deps, ktx, answered);
 
@@ -88,8 +75,6 @@ export async function writeAnsweredAsk(
     }
 
     recordFault(error);
-  } finally {
-    markWaitStage(marks, null);
   }
 }
 

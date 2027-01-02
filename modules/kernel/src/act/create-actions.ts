@@ -237,8 +237,8 @@ export function createActions(deps: ActDeps): KernelActions {
     checkPolicy: (ktx, request) => checkPolicy(deps, ktx, request),
     readAction: (ktx, actionID) => readActionView(deps, ktx, actionID),
     readActionFacts: (ktx, actionID) => readActionFacts(ktx, actionID),
-    tellRejected: (ktx, marks, rejected) =>
-      writeAnsweredAsk(deps, ktx, marks, { ...rejected, given: { choice: 'reject' } }),
+    tellRejected: (ktx, rejected) =>
+      writeAnsweredAsk(deps, ktx, { ...rejected, given: { choice: 'reject' } }),
     featureWriteTx: (ktx, feature, recording) =>
       buildFeatureWriteTx(
         ktx.tx,
@@ -415,7 +415,6 @@ async function readJudgement(
     check: request.check,
     intent: request.intent,
     signal: deps.context.signal,
-    marks: request.marks,
     ...(request.found === undefined ? {} : { found: request.found }),
   });
 

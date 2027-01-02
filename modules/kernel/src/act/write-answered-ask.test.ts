@@ -102,24 +102,6 @@ test('it keeps an approval whose hook throws, rolls back what the hook wrote and
   });
 });
 
-test('it keeps an approval whose hook waits outside the database, and calls it once', async () => {
-  const ctx = await startTestBoard();
-  const actionID = await ctx.pin('beans');
-
-  ctx.outside.hear = () => new Promise(() => {});
-
-  await ctx.approve();
-
-  const result = await ctx.readResult(actionID);
-  const failing = await ctx.readFailing();
-
-  expect({ result: result?.kind, heard: ctx.outside.heard.length, failing }).toMatchObject({
-    result: 'done',
-    heard: 1,
-    failing: [{ worker: 'kernel.on-answered', reason: expect.stringContaining('waited') }],
-  });
-});
-
 test('it keeps a rejection whose hook throws', async () => {
   const ctx = await startTestBoard();
   const actionID = await ctx.pin('beans');

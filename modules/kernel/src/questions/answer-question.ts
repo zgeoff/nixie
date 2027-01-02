@@ -1,8 +1,7 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { StoredInput, WaitMarks } from '../act/types.ts';
-import { withWriteSkippingWait } from '../act/with-write-skipping-wait.ts';
+import type { StoredInput } from '../act/types.ts';
 import { writeHeldAnswer } from '../holds/write-held-answer.ts';
 import type { Answerer, KernelContext, KernelParts, KernelWriteTx } from '../kernel-parts.ts';
 import type { Answer, AnswerResult, Hold, Issue, UserEdit } from '../types.ts';
@@ -78,7 +77,7 @@ export async function answerQuestion(
   }
 
   if (step.kind !== 'approve-action') {
-    return withWriteSkippingWait(area, async (ktx, marks) => {
+    return area.context.write(async (ktx) => {
       if (when.kind === 'now') {
         await when.checkAgain(ktx);
       }
@@ -95,7 +94,6 @@ export async function answerQuestion(
       });
 
       return runClaim(ktx, area.parts, claimed, {
-        marks,
         answerer,
         note: answer.note,
         heldAtMs,
@@ -185,7 +183,6 @@ function writeHeld(
 }
 
 interface GivenAnswer {
-  readonly marks: WaitMarks;
   readonly answerer: Answerer;
   readonly note: string | undefined;
   readonly heldAtMs: number | null;
@@ -222,7 +219,7 @@ async function runClaim(
 
   await match(step)
     .with({ kind: 'reject-action' }, async () => {
-      await parts().actions.tellRejected(ktx, answered.marks, {
+      await parts().actions.tellRejected(ktx, {
         row: claimed.row,
         answerer: answered.answerer,
         heldAtMs: answered.heldAtMs,

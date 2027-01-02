@@ -25,9 +25,8 @@ import { readKeptEdits } from './read-kept-edits.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { Prepared } from './run-prepare.ts';
-import type { ActDeps, CardContacts, FirstRuling, WaitMarks } from './types.ts';
+import type { ActDeps, CardContacts, FirstRuling } from './types.ts';
 import { UnresolvedCommitError } from './unresolved-commit-error.ts';
-import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeAnsweredAsk } from './write-answered-ask.ts';
 import { writeEditedInput } from './write-edited-input.ts';
 import { writeFailed } from './write-failed.ts';
@@ -114,7 +113,6 @@ async function runApproval(
       inputDigest,
       check: request.check,
       signal: deps.context.signal,
-      marks: null,
     }),
   );
 
@@ -199,8 +197,8 @@ async function runApproval(
   }
 
   const write = (): Promise<ResumeResult> =>
-    writeResume(deps, request, { isClaimed, approved }, (ktx, marks) =>
-      writeApproved(deps, ktx, marks, {
+    writeResume(deps, request, { isClaimed, approved }, (ktx) =>
+      writeApproved(deps, ktx, {
         request,
         installed,
         view,
@@ -333,12 +331,12 @@ interface ApprovalClaim {
 
 // A stop before the claim leaves the question open, since nothing of the action began.
 function writeEarlyClaim(deps: ActDeps, claim: ApprovalClaim): Promise<ResumeResult | null> {
-  return withWriteSkippingWait(deps, async (ktx, marks): Promise<ResumeResult | null> => {
+  return deps.context.write(async (ktx): Promise<ResumeResult | null> => {
     if (deps.context.signal.aborted) {
       return { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } };
     }
 
-    const claimed = await writeClaim(deps, ktx, marks, claim);
+    const claimed = await writeClaim(deps, ktx, claim);
 
     return claimed.kind === 'claimed' ? null : readUnclaimed(deps, ktx, claim.request, claimed);
   });
@@ -347,12 +345,7 @@ function writeEarlyClaim(deps: ActDeps, claim: ApprovalClaim): Promise<ResumeRes
 // An approval of held work claims nothing, so its question stays open and nothing of it begins. What
 // the user changed and the ruling on the approval commit with the claim, so an action that then fails
 // still shows both.
-async function writeClaim(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  marks: WaitMarks,
-  claim: ApprovalClaim,
-): Promise<Claim> {
+async function writeClaim(deps: ActDeps, ktx: KernelWriteTx, claim: ApprovalClaim): Promise<Claim> {
   const request = claim.request;
   const approved = claim.approved;
 
@@ -393,7 +386,7 @@ async function writeClaim(
     edits: request.edits,
   });
 
-  await writeAnsweredAsk(deps, ktx, marks, {
+  await writeAnsweredAsk(deps, ktx, {
     row: claimed.row,
     answerer: request.answerer,
     heldAtMs: request.heldAtMs,
@@ -427,23 +420,23 @@ async function writeResume(
   deps: ActDeps,
   request: ResumeRequest,
   plan: ClaimPlan,
-  work: (ktx: KernelWriteTx, marks: WaitMarks) => Promise<ResumeResult>,
+  work: (ktx: KernelWriteTx) => Promise<ResumeResult>,
 ): Promise<ResumeResult> {
   try {
-    return await withWriteSkippingWait(deps, async (ktx, marks) => {
+    return await deps.context.write(async (ktx) => {
       if (plan.approved.run.signal.aborted) {
         return { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON };
       }
 
       const claim = plan.isClaimed
         ? null
-        : await writeClaim(deps, ktx, marks, { request, approved: plan.approved });
+        : await writeClaim(deps, ktx, { request, approved: plan.approved });
 
       if (claim !== null && claim.kind !== 'claimed') {
         return readUnclaimed(deps, ktx, request, claim);
       }
 
-      const result = await work(ktx, marks);
+      const result = await work(ktx);
 
       // An approved send tells the thread once, when its answer comes.
       if (result.kind !== 'sending') {
@@ -500,7 +493,6 @@ interface Approved {
 async function writeApproved(
   deps: ActDeps,
   ktx: KernelWriteTx,
-  marks: WaitMarks,
   approved: Approved,
 ): Promise<ResumeResult> {
   const request = approved.request;
@@ -534,7 +526,6 @@ async function writeApproved(
     inputDigest: approved.inputDigest,
     check: request.check,
     signal: deps.context.signal,
-    marks,
   });
 
   if (judged.kind === 'stopped') {
@@ -586,6 +577,5 @@ async function writeApproved(
     namesNoPlace: judged.namesNoPlace,
     prepared: approved.prepared.value,
     reads: approved.prepared.reads,
-    marks,
   });
 }

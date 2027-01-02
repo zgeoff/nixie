@@ -173,17 +173,6 @@ interface StopRequest {
   readonly atMs: number;
 }
 
-// A step of a commit that runs code outside the kernel. A write that waited outside the database
-// runs again, skipping each step that waited.
-export type WaitStage = 'impact' | 'policy' | 'apply' | 'answered';
-
-export interface WaitMarks {
-  // The step running now. It stops changing once the transaction is abandoned.
-  current: WaitStage | null;
-  readonly waited: ReadonlySet<WaitStage>;
-  readonly signal: AbortSignal;
-}
-
 // The policy broke, so nobody ruled. It refuses a new action and an answer as a deny does, and makes
 // a send wait.
 export interface PolicyFault {

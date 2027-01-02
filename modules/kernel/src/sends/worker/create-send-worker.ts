@@ -3,7 +3,6 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { describeError } from '../../act/describe-error.ts';
 import { PolicyFaultError } from '../../act/policy-fault-error.ts';
-import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
@@ -154,12 +153,12 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const runAttempt = async (row: SendRow): Promise<void> => {
     const sendID = row.send_id;
 
-    const claim = await withWriteSkippingWait(deps, async (ktx, marks) => {
+    const claim = await deps.context.write(async (ktx) => {
       if (closing.signal.aborted) {
         return 'unchecked';
       }
 
-      const claimed = await writeClaim(ktx, deps, marks, sendID);
+      const claimed = await writeClaim(ktx, deps, sendID);
 
       // The rules can take seconds, and the throw leaves the send queued as it was.
       if (closing.signal.aborted && claimed !== null && claimed !== 'unchecked') {
