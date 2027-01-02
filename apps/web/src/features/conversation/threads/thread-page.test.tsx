@@ -2750,6 +2750,78 @@ test('it retries the failed agent of a group by its ID', async () => {
   });
 });
 
+test.each(['retired', 'held'])(
+  'it offers no retry for the failed turn of a %s agent of a group',
+  async (state) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateValue('agents.list', {
+      defaultAgentID: 'agent-larch',
+      agents: [
+        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
+        { agentID: 'agent-birch', name: 'Birch', state, isOriginal: false },
+      ],
+    });
+
+    ctx.stub.updateValue(
+      'conversation.read-thread',
+      buildMockThreadRead({
+        thread: {
+          threadID: 'orchard',
+          subject: 'Orchard layout',
+          heartbeatMinutes: null,
+          membershipVersion: 4,
+          participants: ['larch', 'birch'].map((name) => ({
+            threadID: 'orchard',
+            inboxID: `${name}-inbox`,
+            agentID: `agent-${name}`,
+            membershipID: `${name}-member`,
+            model: null,
+          })),
+        },
+        messages: [],
+      }),
+    );
+
+    ctx.stub.updateValue('agent.transcript', [
+      buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } }),
+    ]);
+
+    await ctx.rendered.findByRole('button', { name: 'Retry' });
+
+    await waitFor(() => {
+      expect(ctx.rendered.getAllByRole('alert').map((alert) => alert.textContent)).toStrictEqual([
+        'Larch Failed to answer. It waits until you retry or send a message.',
+      ]);
+    });
+  },
+);
+
+test('it offers no retry in a thread whose only agent is retired', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    defaultAgentID: 'agent-aspen',
+    agents: [
+      { agentID: 'agent-larch', name: 'Larch', state: 'retired', isOriginal: false },
+      { agentID: 'agent-aspen', name: 'Aspen', state: 'active', isOriginal: true },
+    ],
+  });
+
+  // The failed summary's line shows once the records load, with or without a retry.
+  ctx.stub.updateValue('agent.transcript', [
+    buildMockTranscriptRecord({
+      kind: 'request-ended',
+      detail: { purpose: 'compaction', outcome: 'failed', error: 'overloaded' },
+    }),
+    buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } }),
+  ]);
+
+  await ctx.rendered.findByText(/failed to summarize the conversation/u);
+
+  expect(ctx.rendered.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
+
 test('it says a pause of a group is requested while the turn of any of its agents runs', async () => {
   const ctx = setupTest();
 

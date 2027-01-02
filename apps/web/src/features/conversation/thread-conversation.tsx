@@ -133,6 +133,9 @@ export interface ThreadConversationProps {
   readonly shownWait: RetryWait | null;
   readonly members?: readonly Participant[] | undefined;
   readonly departedMembers?: readonly Participant[] | undefined;
+
+  // the agents that no module can work with, once the list of agents tells
+  readonly inactiveAgentIDs: ReadonlySet<string>;
   readonly names?: ReadonlyMap<string, string>;
   readonly previews?: ReadonlyMap<InboxID, InboxPreview>;
   readonly erasedMessageIDs?: readonly string[];
@@ -472,6 +475,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
               key={activity.member.membershipID}
               agentID={activity.member.agentID}
               agentLabel={activity.label}
+              isAgentInactive={props.inactiveAgentIDs.has(activity.member.agentID)}
               retryWait={activity.wait}
               threadID={threadID}
               trouble={trouble}
@@ -479,7 +483,12 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           );
         })
       ) : (
-        <TurnTroubleNotice retryWait={retryWait} threadID={threadID} trouble={records.trouble} />
+        <TurnTroubleNotice
+          isAgentInactive={members?.some((member) => props.inactiveAgentIDs.has(member.agentID))}
+          retryWait={retryWait}
+          threadID={threadID}
+          trouble={records.trouble}
+        />
       )}
       <HeldCallsNotice />
       <PressWait press={interrupt.press} />

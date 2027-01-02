@@ -15,6 +15,9 @@ export interface TurnTroubleNoticeProps {
 
   // the agent of a group whose turns these are, which a retry names
   readonly agentID?: string | undefined;
+
+  // a retired or held agent, whose turn nobody can try again
+  readonly isAgentInactive?: boolean | undefined;
   readonly trouble: TurnTrouble;
   readonly retryWait: RetryWait | null;
   readonly agentLabel?: string | undefined;
@@ -33,7 +36,7 @@ const notice = css({
 // What went wrong with the conversation's last turns, above the composer, with a way to try again.
 export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
   const failedSummaries = props.trouble.failedSummaries;
-  const failure = pickFailureText(props);
+  const failure = props.isAgentInactive === true ? null : pickFailureText(props);
 
   return (
     <>

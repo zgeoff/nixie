@@ -52,7 +52,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   open page loses "Interrupt" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, read why in the message after "nixie · conversation".
   In any thread, press "Retry" in the alert above the composer. When several agents take part, each
-  agent that failed has an alert with its name and its own "Retry".
+  agent that failed has an alert with its name and its own "Retry". A retired agent has neither.
 - forget: each message and reply has a "Forget" button. When you press it, nixie says what text
   stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
   as "— forgotten". Open a tool to find its own "Forget" button, which erases the action's input and
