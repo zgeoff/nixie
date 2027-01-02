@@ -2,6 +2,7 @@ import type { NixieClient } from '@heynixie/contract';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { readTestMessages } from '../read-test-messages.ts';
+import { readTestTranscript } from '../read-test-transcript.ts';
 
 const ANSWER_WAIT_MS = 10_000;
 
@@ -26,7 +27,7 @@ export async function readAnsweredTurn(you: NixieClient): Promise<AnsweredTurn> 
     { timeoutMs: ANSWER_WAIT_MS, label: 'an answer', intervalMs: 250 },
   );
 
-  const transcript = await you.act('agent.transcript', { threadID: 'conversation' });
+  const transcript = await readTestTranscript(you);
 
   invariant(transcript.kind === 'done', 'nixie read no transcript');
 

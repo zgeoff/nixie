@@ -29,6 +29,7 @@ import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { postTestMessage } from '../test-utils/post-test-message.ts';
 import type { TestMessage } from '../test-utils/post-test-message.ts';
 import { readTestMessages } from '../test-utils/read-test-messages.ts';
+import { readTestTranscript } from '../test-utils/read-test-transcript.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
@@ -491,7 +492,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return last.text;
     },
     readTranscript: async () => {
-      const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const read = await readTestTranscript(readYou());
 
       return JSON.stringify(read);
     },
@@ -610,7 +611,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
     withNoModelChosen: (): NixieModelDeps => ({ harness: testHost.model.harness }),
     readContextTexts: async () => {
-      const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const read = await readTestTranscript(readYou());
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 

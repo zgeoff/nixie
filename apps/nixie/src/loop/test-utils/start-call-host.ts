@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelProvider } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, done } from '@heynixie/kernel';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
@@ -12,6 +11,7 @@ import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { postTestMessage } from '../../test-utils/post-test-message.ts';
 import { readTestMessages } from '../../test-utils/read-test-messages.ts';
+import { readTestTranscript } from '../../test-utils/read-test-transcript.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
 export interface CallHostPlan {
@@ -73,7 +73,7 @@ export async function startCallHost(plan: CallHostPlan) {
     post: (text: string) => postTestMessage(owner, { message: text }),
     readState: async (): Promise<CallState> => {
       // The transcript first, so a turn it shows as ended has its reply in the conversation read.
-      const transcript = await owner.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const transcript = await readTestTranscript(owner);
       const read = await readTestMessages(owner);
 
       invariant(read.kind === 'done', `the conversation read ended ${read.kind}`);

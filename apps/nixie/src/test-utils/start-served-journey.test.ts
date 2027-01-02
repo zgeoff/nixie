@@ -30,6 +30,7 @@ import { createTestStack } from './create-test-stack.ts';
 import { postTestMessage } from './post-test-message.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readTestMessages } from './read-test-messages.ts';
+import { readTestTranscript } from './read-test-transcript.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
 import { startServedJourney } from './start-served-journey.ts';
@@ -203,7 +204,7 @@ async function setupTest() {
     },
 
     readTurnRequests: async (you: ReturnType<ServedJourney['client']>) => {
-      const read = await you.act('agent.transcript', { threadID: 'conversation' });
+      const read = await readTestTranscript(you);
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
@@ -1148,7 +1149,7 @@ test.each([
     await postTestMessage(you, { message: 'Hi.' });
 
     const readRecords = async () => {
-      const read = await you.act('agent.transcript', { threadID: 'conversation' });
+      const read = await readTestTranscript(you);
 
       return read.kind === 'done' ? read.value : [];
     };
