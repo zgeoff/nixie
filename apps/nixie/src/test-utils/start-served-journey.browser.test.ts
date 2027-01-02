@@ -128,6 +128,35 @@ async function setupTest() {
     },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
 
+    // Connects a Gemini account on the open Recordings page, allows recordings and listens with it.
+    connectListener: async (page: Awaited<ReturnType<typeof openBrowserPage>>): Promise<void> => {
+      const form = 'form[aria-label="Connect Google Gemini"]';
+      const account = 'form[aria-label="Model and prices"] select';
+
+      await page.openSummary('Connect an account');
+      await page.view.click('li[aria-label="Google Gemini"] button');
+      await page.waitForSelector(`${form} input[type=password]`);
+      await page.writeField(`${form} input`, 'Grove');
+      await page.writeField(`${form} input[type=password]`, 'pear-pear-pear-pear');
+
+      const allow = `${form} label:has(input[aria-label="Allow recordings"])`;
+
+      await page.view.scrollTo(allow);
+      await page.view.click(allow);
+      await page.clickButton('Save the key');
+      await page.waitForText('Stop recordings');
+
+      const connectionID: unknown = await page.view.evaluate(
+        `[...document.querySelector('${account}').options].find((option) => option.text.startsWith('Grove')).value`,
+      );
+
+      invariant(typeof connectionID === 'string', 'the account picker lists Grove');
+
+      await page.updateOption(account, connectionID);
+      await page.clickButton('Save');
+      await page.waitForText('nixie can listen to a recording');
+    },
+
     // The ID of the action that posted the one message of the conversation.
     readPostID: async (client: ReturnType<ServedJourney['client']>): Promise<string> => {
       const activity = await client.act('kernel.activity', { newestFirst: true, limit: 50 });
@@ -2321,10 +2350,8 @@ test('it sends a recording picked again after removal and keeps it after disconn
     page.waitForText('No messages yet.'),
   ]);
 
-  await settings.view.click('main form input[type=password]');
-  await settings.view.type('pear-pear-pear-pear');
-  await settings.clickButton('Save');
-  await Promise.all([settings.waitForText('nixie has the key.'), page.waitForSelector(picker)]);
+  await ctx.connectListener(settings);
+  await page.waitForSelector(picker);
   await page.updateFileField(picker, robin);
   await page.waitForSelector('[aria-label="Take off robin.wav"]');
 
@@ -2347,7 +2374,7 @@ test('it sends a recording picked again after removal and keeps it after disconn
   await page.waitForText('Saved for later.');
   await settings.clickButton('Disconnect');
   await settings.clickButton('Disconnect it');
-  await settings.waitForText('nixie no longer has the key.');
+  await settings.waitForText('Grove disconnected.');
   await page.waitForSelector(picker);
   await page.view.reload();
   await page.waitForSelector('button[aria-label="Download robin.wav · 844 B"]');
@@ -2393,10 +2420,7 @@ test.each([['robin.m4a'], ['robin.mp4']])(
     await page.signInWithPasskey();
     await page.view.navigate(`${served.url}/recordings`);
     await page.waitForText('nixie can’t listen to recordings yet.');
-    await page.view.click('main form input[type=password]');
-    await page.view.type('pear-pear-pear-pear');
-    await page.clickButton('Save');
-    await page.waitForText('nixie has the key.');
+    await ctx.connectListener(page);
     await page.view.navigate(served.url);
     await page.waitForSelector(picker);
     await page.updateFileField(picker, robin);
