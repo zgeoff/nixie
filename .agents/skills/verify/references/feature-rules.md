@@ -72,8 +72,8 @@ bun verify action script-reply --rule-write '{"name":"no mail","ruling":"deny","
 
 To read why, open the line "rules change" in the conversation, then "rules.change → refused".
 
-A mandate that a thread proposes tells that thread when it starts and when it ends. One that you
-start from the "Rules" page tells no thread.
+When a thread proposes a mandate, nixie tells that thread when the mandate starts and ends. When you
+start one from the "Rules" page, nixie tells no thread.
 
 Start a mandate. It ends at the next midnight, or when you press "End now":
 

@@ -55,9 +55,9 @@ carries information from the display and supplies no proof that the user approve
 
 A tap goes to the
 [thread that placed the page](../assistant/threads.md#news-goes-back-to-its-thread). When the user
-placed it, such as by restoring a layout, it goes to the thread that published the widget, so the
-page's buttons keep working. A placing thread that has ended still counts, and nobody hears the tap,
-because the publisher did not ask for that page to be there.
+placed the page, such as by restoring a layout, the tap goes to the thread that published the
+widget, so the page's buttons keep working. When the thread that placed the page has ended, nobody
+hears the tap.
 
 A widget is a small page the assistant makes for the screen, such as a bus timetable. The assistant
 keeps its files together as a project. Edits build on the newest

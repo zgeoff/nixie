@@ -43,7 +43,7 @@ later restart. Use only `tide-shop.example` and `tide-signin.example` because th
 send requests to other hosts on the public web. Use invented accounts and files.
 
 To check which thread hears, have a second thread use the computer last, then take over and hand
-back, and read both threads. The [chat map](feature-chat.md) shows how to open a second thread.
+back, and read both threads. To open a second thread, follow the [chat map](feature-chat.md).
 
 Queue a reply for each turn. They start in order when you send a message, answer the card, open the
 live view, hand back the desktop and close the live view. For each `--computer` step, name the tool
