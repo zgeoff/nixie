@@ -1,8 +1,9 @@
+import { Empty, Section } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildTotalDollars } from './build-total-dollars.ts';
 import { CostFigure } from './cost-figure.tsx';
+import { noteStyles } from './note-styles.ts';
 import { PeriodCosts } from './period-costs.tsx';
 import type { Shown, ShownModelCost } from './types.ts';
 
@@ -36,14 +37,11 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
   const byProvider = Map.groupBy(props.models, (model) => model.provider);
 
   return (
-    <section aria-labelledby="spending-models" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading} id="spending-models">
-        Models
-      </h2>
-      <p className={pageStyles.muted}>
+    <Section title="Models">
+      <p className={noteStyles}>
         Estimates use list prices. If your plan covers a request, you pay for the plan instead.
       </p>
-      {byProvider.size === 0 ? <p>No model has run this month.</p> : null}
+      {byProvider.size === 0 ? <Empty>No model has run this month.</Empty> : null}
       {props.models.length > 1 ? (
         <PeriodCosts
           label="All models at list prices"
@@ -103,6 +101,6 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
           </tbody>
         </table>
       ))}
-    </section>
+    </Section>
   );
 }

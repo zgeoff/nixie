@@ -42,14 +42,6 @@ const periods = css({
     backgroundColor: 'bg.slip',
     borderTopRadius: 'block',
   },
-  '&[data-total=true] dt': {
-    display: 'inline-block',
-    textStyle: 'chip',
-    borderRadius: 'round',
-    backgroundColor: 'bright.sky',
-    color: 'text.onBright',
-    padding: '2px 10px',
-  },
   _phone: {
     gridAutoFlow: 'row',
     gap: '2px',

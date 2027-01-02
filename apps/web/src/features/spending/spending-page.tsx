@@ -1,22 +1,30 @@
-import { Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  Empty,
+  List,
+  Loading,
+  Notice,
+  Page,
+  PageHeader,
+  Row,
+  Section,
+} from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { BackLink } from '../../system/links/back-link.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PERIOD_LABELS } from './constants.ts';
 import { formatDate } from './format-date.ts';
 import { ModelCosts } from './model-costs.tsx';
-import { PaidTool } from './paid-tool.tsx';
+import { noteStyles } from './note-styles.ts';
 import { pickDayReadInterval } from './pick-day-read-interval.ts';
 import { ToolCharges } from './tool-charges.tsx';
 import { ToolCosts } from './tool-costs.tsx';
-import type { ChargeSearch } from './types.ts';
+import type { ChargeSearch, SpendingRead } from './types.ts';
 
 // What nixie spent: each paid tool, then each model.
 export function SpendingPage(): ReactNode {
@@ -37,6 +45,7 @@ export function SpendingPage(): ReactNode {
 
   const selected = spending?.tools.find((item) => item.tool === detail?.tool);
   const main = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
 
   // Changing period should still return the reader to the original amount.
   const origin = useRef<ChargeSearch | null>(null);
@@ -45,7 +54,7 @@ export function SpendingPage(): ReactNode {
     if (typeof toolName === 'string' && period !== undefined) {
       if (origin.current === null) {
         origin.current = { tool: toolName, period };
-        main.current?.focus();
+        title.current?.focus();
         main.current?.scrollIntoView({ block: 'start' });
       }
 
@@ -66,76 +75,60 @@ export function SpendingPage(): ReactNode {
       (link) => link.dataset['tool'] === from.tool && link.dataset['period'] === from.period,
     );
 
-    const target = opener ?? main.current;
+    const target = opener ?? title.current;
 
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'nearest' });
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
   }, [toolName, period]);
 
   const rate = spending?.shown?.rate ?? null;
 
   return (
-    <main className={pageStyles.page} ref={main} tabIndex={-1}>
-      <header className={pageStyles.rowHeader}>
-        {detail === null ? (
-          <h1 className={pageStyles.heading}>Spending</h1>
-        ) : (
-          <BackLink label="Spending" to="/spending" search={{}} />
-        )}
-        {spending ? (
-          <time
-            className={css({ textStyle: 'panelTitle', color: 'text.muted' })}
-            dateTime={spending.day}
-          >
-            {formatDate(spending.day, spending.day)}
-          </time>
-        ) : null}
-      </header>
-      {read.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading what nixie spent…
-        </p>
-      ) : null}
-      {read.isError ? (
-        <div className={pageStyles.actions}>
-          <p role="alert">
-            {spending === undefined
-              ? 'The spending did not load.'
-              : 'Showing the previous spending report.'}{' '}
-            {describeRequestError(read.error)}
-          </p>
-          <Pressable
-            label="Retry"
-            size="small"
-            kind="plain"
-            disabled={read.isFetching}
-            onClick={() => {
-              void read.refetch();
-            }}
-          />
-        </div>
-      ) : null}
+    <Page ref={main}>
+      <PageHeader
+        actions={
+          selected === undefined ? null : (
+            <PressLink arrow kind="plain" label="Activity" size="small" to="/activity" />
+          )
+        }
+        back={detail === null ? null : <BackLink label="Spending" search={{}} to="/spending" />}
+        facts={
+          spending === undefined ? null : (
+            <>
+              <time dateTime={spending.day}>{formatDate(spending.day, spending.day)}</time>
+              {' · '}Prices are in US dollars.{' '}
+              {rate ? (
+                <>
+                  On {formatDate(rate.date, spending.day)}, 1 {spending.shown?.currency} was worth{' '}
+                  {`$${rate.dollars}`}.
+                </>
+              ) : null}
+              {spending.shown?.rate === null ? (
+                <>nixie has no exchange rate for {spending.shown.currency} yet.</>
+              ) : null}
+            </>
+          )
+        }
+        titleRef={title}
+        title={selected === undefined ? 'Spending' : `Charges for ${selected.label}`}
+      />
+      {read.isPending ? <Loading>Loading what nixie spent…</Loading> : null}
+      <ReadProblem read={read}>
+        {spending === undefined
+          ? 'The spending did not load.'
+          : 'The spending did not reload. This is the previous report.'}
+      </ReadProblem>
       {spending === undefined ? null : (
         <>
           {spending.issues.map((issue) => (
-            <p key={issue} role="alert">
-              {issue}
-            </p>
+            <div key={issue} role="alert">
+              <Notice tone="yellow">{issue}</Notice>
+            </div>
           ))}
-          <p className={pageStyles.muted}>
-            Prices are in US dollars.{' '}
-            {rate ? (
-              <>
-                On {formatDate(rate.date, spending.day)}, 1 {spending.shown?.currency} was worth{' '}
-                {`$${rate.dollars}`}.
-              </>
-            ) : null}
-            {spending.shown?.rate === null ? (
-              <>nixie has no exchange rate for {spending.shown.currency} yet.</>
-            ) : null}
-          </p>
           {detail !== null && selected === undefined ? (
-            <p role="alert">This tool isn’t in the spending report.</p>
+            <div role="alert">
+              <Empty>This tool isn’t in the spending report.</Empty>
+            </div>
           ) : null}
           {detail !== null && selected !== undefined ? (
             <ToolCharges
@@ -147,44 +140,41 @@ export function SpendingPage(): ReactNode {
           ) : null}
           {detail === null ? (
             <>
-              <section aria-labelledby="spending-tools" className={pageStyles.stack}>
-                <h2 className={pageStyles.subheading} id="spending-tools">
-                  Paid tools
-                </h2>
-                {spending.tools.length === 0 ? (
-                  <p>You have no paid tools.</p>
-                ) : (
-                  <>
-                    <p className={pageStyles.muted}>
-                      Weeks start on Monday. Totals exclude credited charges. Set spending caps with
-                      your provider.
-                    </p>
-                    {spending.tools.length > 1 ? (
-                      <ToolCosts
-                        tools={spending.tools}
-                        label="All paid tools"
-                        shown={spending.shown}
-                        total
-                      />
-                    ) : null}
-                    <ul className={pageStyles.list}>
-                      {spending.tools.map((tool) => (
-                        <PaidTool
-                          onlyTool={spending.tools.length === 1}
-                          key={tool.tool}
-                          shown={spending.shown}
-                          tool={tool}
-                        />
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </section>
+              <PaidTools shown={spending.shown} tools={spending.tools} />
               <ModelCosts models={spending.models} shown={spending.shown} />
             </>
           ) : null}
         </>
       )}
-    </main>
+    </Page>
+  );
+}
+
+function PaidTools(props: Pick<SpendingRead, 'shown' | 'tools'>): ReactNode {
+  const tools = props.tools;
+  const shown = props.shown;
+  const hasTotal = tools.length > 1;
+
+  return (
+    <Section title="Paid tools">
+      {tools.length === 0 ? (
+        <Empty>You have no paid tools.</Empty>
+      ) : (
+        <>
+          <p className={noteStyles}>
+            Weeks start on Monday. Totals exclude credited charges. Set spending caps with your
+            provider.
+          </p>
+          {hasTotal ? <ToolCosts tools={tools} label="All paid tools" shown={shown} total /> : null}
+          <List>
+            {tools.map((tool) => (
+              <Row aria-label={tool.label} key={tool.tool} title={tool.label} titleLevel={3}>
+                <ToolCosts tools={[tool]} label={tool.label} shown={shown} total={!hasTotal} />
+              </Row>
+            ))}
+          </List>
+        </>
+      )}
+    </Section>
   );
 }
