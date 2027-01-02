@@ -273,6 +273,44 @@ test('it draws and listens with a new provider through the two existing contract
   ]);
 });
 
+test('it refuses a choice on an account that cannot serve that purpose before saving it', async () => {
+  const ctx = await setupTest();
+
+  const account = await ctx.you.act('models.connect', {
+    provider: 'openai-key',
+    label: 'Engraving',
+    key: 'poppy-bloom-wheat',
+  });
+
+  invariant(account.kind === 'done');
+
+  const connectionID = account.value.connectionID;
+
+  const listen = await ctx.you.act('recordings.change', { connectionID });
+  const speech = await ctx.you.act('calls.change', { connectionID });
+
+  const pictures = await ctx.you.act('images.change-settings', {
+    defaultProfile: 'fern',
+    profiles: { fern: { provider: 'gemini', connectionID, model: 'paper' } },
+  });
+
+  const chat = await ctx.you.act('models.choose', {
+    conversation: { provider: 'anthropic-key', connectionID, model: 'claude-sonnet-5-5' },
+  });
+
+  const unchanged = await ctx.you.act('models.read', {});
+
+  invariant(unchanged.kind === 'done');
+
+  expect(
+    [listen, speech, pictures, chat].map((answer) =>
+      answer.kind === 'refused' ? answer.refusal.kind : answer.kind,
+    ),
+  ).toStrictEqual(['unsupported', 'unsupported', 'unsupported', 'unsupported']);
+
+  expect(unchanged.value.connections[0]?.choices).toStrictEqual([]);
+});
+
 test('it offers only pictures and refuses permission to upload audio when recordings are omitted', async () => {
   const ctx = await setupTest(false);
 

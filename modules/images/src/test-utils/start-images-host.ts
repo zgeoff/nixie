@@ -138,6 +138,14 @@ export async function startImagesHost(
     const images = createImages({
       drawing: {
         providers,
+        describe: (_wired, id) =>
+          Promise.resolve({
+            providerID: id,
+            label: id,
+            origin: `https://${id}.test`,
+            basis: id,
+            uses: [],
+          }),
         list: async (wired) => {
           const available = [];
 

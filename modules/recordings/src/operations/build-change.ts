@@ -1,10 +1,11 @@
-import { done } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { LISTENER_VALUES } from '../settings/build-recordings-settings.ts';
 import type { Listener, RecordingsScope, RecordingsSettings } from '../types.ts';
 
 const changeInput = LISTENER_VALUES.partial().strict();
+const refusal = z.object({ kind: z.literal('unsupported') });
 
 type ChangeInput = z.output<typeof changeInput>;
 
@@ -19,12 +20,23 @@ const LABELS = {
 export function buildChange(
   settings: RecordingsSettings,
   listener: Listener,
-): Operation<RecordingsScope, ChangeInput, null> {
+): Operation<RecordingsScope, ChangeInput, null, z.infer<typeof refusal>> {
   return {
     description:
       'Chooses the account and model that listen to recordings and sets their prices. Use it when you want a different listener or price. Changing accounts or models clears any price overrides. Give the account permission separately.',
     input: changeInput,
     output: z.null(),
+    refusal,
+    describeRefusal: () => 'Choose an account that supports recordings.',
+    check: async (input, tx) => {
+      if (input.connectionID === undefined || input.connectionID === null) {
+        return;
+      }
+
+      const target = await listener.describe(tx.wired, input.connectionID);
+
+      return target.origin === null ? refuse({ kind: 'unsupported' } as const) : undefined;
+    },
     impact: async (input, tx) => {
       const target = input.connectionID
         ? await listener.describe(tx.wired, input.connectionID)

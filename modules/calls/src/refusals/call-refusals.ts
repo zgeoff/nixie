@@ -14,6 +14,7 @@ export const CALL_REFUSALS = {
   otherTab: buildBareRefusal('other-tab'),
   ended: buildBareRefusal('ended'),
   noVoice: buildBareRefusal('no-voice'),
+  unsupported: buildBareRefusal('unsupported'),
   unknownThread: buildBareRefusal('unknown-thread'),
   noAgent: buildBareRefusal('no-agent'),
   chooseAgent: buildAgentsRefusal('choose-agent'),
@@ -48,6 +49,7 @@ export function describeCallRefusal(refusal: CallRefusal): string {
     .with({ kind: 'locked' }, () => 'Unlock this browser first. It carries no live call.')
     .with({ kind: 'other-tab' }, () => 'Another tab or browser carries this call.')
     .with({ kind: 'ended' }, () => 'This call has ended.')
+    .with({ kind: 'unsupported' }, () => 'Choose an account that supports live speech.')
     .with({ kind: 'no-voice' }, () => 'The speech service has no such voice.')
     .with({ kind: 'unknown-thread' }, () => 'There is no such thread. Pick another thread to call.')
     .with({ kind: 'no-agent' }, () => 'No agent is in that thread. Add one to it, then call.')

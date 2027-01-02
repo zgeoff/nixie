@@ -1,6 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_IMAGES } from '../constants.ts';
 import type { ProfileDeps } from '../draw/read-profiles.ts';
@@ -14,11 +15,12 @@ const changeSettingsInput = z.strictObject({
   profiles: unpricedProfilesField
     .optional()
     .describe(
-      'Every profile by its name, in place of those before. A saved price stays while the name, provider and model of its profile stay the same.',
+      'Every profile by its name, in place of those before. A saved price stays while its profile name, account, provider and model stay the same.',
     ),
 });
 
 const changeSettingsRefusal = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('unsupported'), profile: z.string() }),
   z.object({ kind: z.literal('no-provider'), provider: z.string() }),
   z.object({ kind: z.literal('no-profile'), profile: z.string() }),
 ]);
@@ -32,17 +34,93 @@ export function buildChangeSettings(
   null,
   z.infer<typeof changeSettingsRefusal>
 > {
+  const readTargets = async (
+    tx: ReadTx<ImagesScope>,
+    input: z.infer<typeof changeSettingsInput>,
+  ) => {
+    const current = await deps.settings.read(tx);
+
+    const profiles = input.profiles ?? current.values.profiles;
+    const targets = [];
+
+    for (const [name, profile] of Object.entries(profiles)) {
+      const id = profile.connectionID;
+      const account = id === undefined ? null : await deps.drawing.describe(tx.wired, id);
+      const old = current.values.profiles[name];
+
+      const unchanged =
+        old?.connectionID === id &&
+        old?.provider === profile.provider &&
+        old?.model === profile.model;
+
+      const selected = input.defaultProfile === name;
+
+      const supported =
+        account === null || (account.providerID === profile.provider && account.origin !== null);
+
+      targets.push({ account, profile, name, unsupported: !supported && (!unchanged || selected) });
+    }
+
+    return { current: current.values, targets };
+  };
+
   return {
-    description: 'Changes the models the assistant can draw with and selects the default profile.',
+    description:
+      'Chooses the account and model for each picture profile and sets the default profile. Use it to add or change profiles after reading them with images_read_settings. Give the account permission to draw separately.',
     input: changeSettingsInput,
     output: z.null(),
     refusal: changeSettingsRefusal,
     describeRefusal: (refusal) =>
-      refusal.kind === 'no-provider'
-        ? `This nixie has no image provider ${refusal.provider}.`
-        : `No profile is called ${refusal.profile}, so it can't be the default.`,
-    impact: () => CHANGES_IMAGES,
-    describe: () => ({ sentence: 'Change the profiles that draw pictures', fields: [] }),
+      match(refusal)
+        .with({ kind: 'no-provider' }, (one) => `This nixie has no image provider ${one.provider}.`)
+        .with(
+          { kind: 'no-profile' },
+          (one) => `No profile is called ${one.profile}, so it can't be the default.`,
+        )
+        .with(
+          { kind: 'unsupported' },
+          (one) => `Choose a picture account at the provider of ${one.profile}.`,
+        )
+        .exhaustive(),
+    check: async (input, tx) => {
+      const read = await readTargets(tx, input);
+
+      const invalid = read.targets.find((entry) => entry.unsupported);
+
+      return invalid === undefined
+        ? undefined
+        : refuse({ kind: 'unsupported', profile: invalid.name } as const);
+    },
+    impact: async (input, tx) => {
+      const read = await readTargets(tx, input);
+
+      return {
+        ...CHANGES_IMAGES,
+        uses: read.targets.flatMap((entry) => entry.account?.uses ?? []),
+      };
+    },
+    describe: async (input, tx) => {
+      const read = await readTargets(tx, input);
+
+      return {
+        sentence: 'Change the profiles that draw pictures',
+        fields: [
+          { label: 'Default profile', value: input.defaultProfile ?? read.current.defaultProfile },
+          ...read.targets.map((item) => ({
+            label: item.name,
+            value: [
+              item.profile.provider,
+              item.account?.label ?? 'No account',
+              item.profile.model,
+              item.account?.origin,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          })),
+        ],
+        basis: JSON.stringify([read.current, read.targets.map((item) => item.account?.basis)]),
+      };
+    },
     apply: async (tx, input) => {
       const current = await deps.settings.read(tx);
 

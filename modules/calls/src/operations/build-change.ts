@@ -1,13 +1,13 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { CALL_REFUSALS, describeCallRefusal } from '../refusals/call-refusals.ts';
 import { CALLS_VALUES } from '../settings/build-calls-settings.ts';
 import type { CallParts, CallsScope } from '../types.ts';
 import { CALL_IMPACTS } from './call-impacts.ts';
 
 const input = CALLS_VALUES.partial().strict();
-const refusal = CALL_REFUSALS.noVoice;
+const refusal = z.discriminatedUnion('kind', [CALL_REFUSALS.noVoice, CALL_REFUSALS.unsupported]);
 
 const LABELS = {
   connectionID: 'Account',
@@ -45,20 +45,51 @@ export function buildChange(
       const access =
         connectionID === undefined ? null : await speech.describe(tx.wired, connectionID);
 
+      if (given.connectionID !== undefined && access?.origin === null) {
+        return refuse({ kind: 'unsupported' } as const);
+      }
+
       const service = access?.speaker ?? speech.suggestion;
 
       return given.voice === undefined || service.voices.includes(given.voice)
         ? undefined
         : refuse({ kind: 'no-voice' as const });
     },
-    impact: () => CALL_IMPACTS.settles,
-    describe: (given) => ({
-      sentence: 'Change how calls work',
-      fields: Object.entries(given).map(([key, value]) => ({
-        label: isLabelled(key) ? LABELS[key] : key,
-        value: String(value),
-      })),
-    }),
+    impact: async (given, tx) => {
+      const target =
+        given.connectionID === undefined
+          ? null
+          : await speech.describe(tx.wired, given.connectionID);
+
+      return { ...CALL_IMPACTS.settles, uses: target?.uses ?? [] };
+    },
+    describe: async (given, tx) => {
+      const before = await parts.settings.read(tx);
+
+      const id = given.connectionID ?? before.values.connectionID;
+      const target = id === undefined ? null : await speech.describe(tx.wired, id);
+
+      const fields = Object.entries(given)
+        .filter(([key]) => key !== 'connectionID')
+        .map(([key, value]) => ({
+          label: isLabelled(key) ? LABELS[key] : key,
+          value: String(value),
+        }));
+
+      return {
+        sentence: 'Change how calls work',
+        fields: [
+          ...(target === null
+            ? []
+            : [
+                { label: 'Live speech', value: `${target.label} (${target.provider})` },
+                { label: 'Destination', value: target.origin ?? 'Unavailable' },
+              ]),
+          ...fields,
+        ],
+        basis: JSON.stringify([before.values, target?.basis]),
+      };
+    },
     apply: async (tx, given) => {
       const before = await parts.settings.read(tx);
 

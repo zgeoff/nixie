@@ -56,6 +56,7 @@ export function buildNixieImages(
         models: adapter.models,
         takes: adapter.takes,
       })),
+      describe: accounts.describe,
       list: accounts.list,
       quote: models.quoteDrawing,
       resolve: async (wired, profile) => {

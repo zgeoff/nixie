@@ -173,7 +173,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     'models.revoke': kit.operation(buildPermission(accounts, false)),
     'models.replace': kit.operation(buildReplace(deps)),
     'models.disconnect': kit.operation(buildDisconnect(deps, accounts)),
-    'models.choose': kit.operation(buildChoose(deps)),
+    'models.choose': kit.operation(buildChoose(deps, accounts)),
     'models.set-model': kit.operation(buildSetModel(deps)),
     'models.list': kit.operation(buildList(deps, options.readAgentModelAccess)),
     'models.context': kit.operation(buildReadWarning(deps)),

@@ -1,11 +1,4 @@
-import type {
-  ActionID,
-  Actor,
-  FeatureNetwork,
-  SealedSecret,
-  WiredPort,
-  WiredReadPort,
-} from '@heynixie/kernel';
+import type { ActionID, Actor, FeatureNetwork, SealedSecret, WiredPort } from '@heynixie/kernel';
 import type { ScopedHandle, Sites } from '@heynixie/secrets';
 import type { Provider } from '../types.ts';
 
@@ -126,11 +119,6 @@ export type Resolution =
         | 'unsupported';
       readonly message: string;
     };
-
-export type ResolveGrant = WiredReadPort<
-  [selection: { connectionID: string; model: string; grantID?: string }],
-  Resolution
->;
 
 export interface CatalogueContext {
   readonly network: FeatureNetwork;

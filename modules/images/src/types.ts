@@ -113,6 +113,16 @@ interface DrawingPrice {
 
 export interface DrawingService {
   readonly providers: readonly ImageProvider[];
+  readonly describe: WiredReadPort<
+    [connectionID: string],
+    {
+      readonly providerID: string | null;
+      readonly label: string;
+      readonly origin: string | null;
+      readonly basis: string;
+      readonly uses: readonly SubjectRef[];
+    }
+  >;
   readonly list: WiredReadPort<[], readonly DrawingAccount[]>;
   readonly resolve: WiredReadPort<[profile: ImageProfile], Drawing | null>;
   readonly resolveQueued: WiredReadPort<

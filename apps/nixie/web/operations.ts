@@ -529,9 +529,13 @@ declare module '@heynixie/contract' {
         readonly ringSeconds: number;
         readonly reconnectLine: string;
       };
-      readonly refusal: {
-        readonly kind: 'no-voice';
-      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-voice';
+          }
+        | {
+            readonly kind: 'unsupported';
+          };
     };
 
     // Declines a ringing call on every browser and says who ended it. Use calls_list to find the call. To end a call once it is answered, use calls_hang_up.
@@ -2630,7 +2634,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Changes the models the assistant can draw with and selects the default profile.
+    // Chooses the account and model for each picture profile and sets the default profile. Use it to add or change profiles after reading them with images_read_settings. Give the account permission to draw separately.
     // effects: images.change-settings
     readonly 'images.change-settings': {
       readonly input: {
@@ -2649,6 +2653,10 @@ declare module '@heynixie/contract' {
       };
       readonly output: null;
       readonly refusal:
+        | {
+            readonly kind: 'unsupported';
+            readonly profile: string;
+          }
         | {
             readonly kind: 'no-provider';
             readonly provider: string;
@@ -6021,6 +6029,9 @@ declare module '@heynixie/contract' {
       readonly output: null;
       readonly refusal:
         | {
+            readonly kind: 'unsupported';
+          }
+        | {
             readonly kind: 'no-provider';
             readonly provider: string;
           }
@@ -7537,7 +7548,9 @@ declare module '@heynixie/contract' {
         readonly dollarsPerQuestion?: number;
       };
       readonly output: null;
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'unsupported';
+      };
     };
 
     // Tells whether nixie can listen to recordings, with which model, and at what price.
