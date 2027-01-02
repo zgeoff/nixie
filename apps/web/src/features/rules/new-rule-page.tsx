@@ -1,9 +1,9 @@
+import { Loading, Page, PageHeader } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { BackLink } from '../../system/links/back-link.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { useNixieZone } from '../../system/utils/use-nixie-zone.ts';
 import { collectRuleNames } from './collect-rule-names.ts';
@@ -16,14 +16,10 @@ export function NewRulePage(): ReactNode {
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state: 'any' }));
 
   return (
-    <main className={pageStyles.page}>
-      <BackLink to="/rules" label="Rules" />
-      <h1 className={pageStyles.heading}>New rule</h1>
-      <p className={pageStyles.muted}>
-        Choose what nixie should do, then try a sample action before you save.
-      </p>
+    <Page>
+      <PageHeader back={<BackLink to="/rules" label="Rules" />} title="New rule" />
       {zone === null ? (
-        <p role="status">Waiting for the time zone…</p>
+        <Loading>Waiting for the time zone…</Loading>
       ) : (
         <RuleEditor
           blockedBy={null}
@@ -35,6 +31,6 @@ export function NewRulePage(): ReactNode {
           zone={zone}
         />
       )}
-    </main>
+    </Page>
   );
 }

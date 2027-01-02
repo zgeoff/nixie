@@ -1,13 +1,20 @@
-import { Disclosure, SlippedCard } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  CodeBlock,
+  CopyValue,
+  Disclosure,
+  Inline,
+  Loading,
+  Page,
+  PageHeader,
+  Stack,
+} from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { BackLink } from '../../system/links/back-link.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { useNixieZone } from '../../system/utils/use-nixie-zone.ts';
@@ -61,48 +68,52 @@ export function RulePage(props: RulePageProps): ReactNode {
     setOpened({ rule: rule.rule, version: rule.version, body: rule.body, zone });
   }
 
+  const back = <BackLink to="/rules" label="Rules" />;
+
   if (forgotten !== null) {
     return (
-      <main className={pageStyles.page}>
-        <BackLink to="/rules" label="Rules" />
+      <Page>
+        <PageHeader back={back} title="Rule" />
         <p role="status">The rule is forgotten.</p>
         <AfterForgetLines />
-      </main>
+      </Page>
     );
   }
 
   return (
-    <main className={pageStyles.page}>
-      <BackLink to="/rules" label="Rules" />
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the rule…</p> : null}
-      {listed.isError ? (
-        <div role="alert" className={pageStyles.actions}>
-          <p>The rule did not load. {describeRequestError(listed.error)}</p>
-          <button
-            className={pageStyles.button}
-            type="button"
-            onClick={() => {
-              void listed.refetch();
-            }}
-          >
-            Retry rule
-          </button>
-        </div>
-      ) : null}
+    <Page>
+      {rule === undefined ? (
+        <PageHeader back={back} title="Rule" />
+      ) : (
+        <PageHeader
+          actions={
+            <RuleStateControls
+              onForgotten={() => {
+                setForgotten(true);
+              }}
+              rule={rule}
+            />
+          }
+          back={back}
+          facts={
+            <Inline>
+              <RuleDecision rule={rule} />
+              <span>
+                Version {rule.version} · changed <ShownTime atMs={rule.atMs} />
+              </span>
+            </Inline>
+          }
+          title={rule.body?.name ?? `Rule ${rule.rule}`}
+        />
+      )}
+      {listed.isPending ? <Loading>Loading the rule…</Loading> : null}
+      <ReadProblem read={listed}>The rule did not load.</ReadProblem>
       {isGone && opened === null ? (
         <p role="alert">No rule has this ID. It may be forgotten.</p>
       ) : null}
-      {rule === undefined ? null : (
-        <RuleView
-          nowMs={nixie.now()}
-          onForgotten={() => {
-            setForgotten(true);
-          }}
-          rule={rule}
-        />
-      )}
+      {rule === undefined ? null : <RuleView nowMs={nixie.now()} rule={rule} />}
       {opened === null && rule?.state === 'active' && rule.body !== null ? (
-        <p role="status">{zone === null ? 'Waiting for the time zone…' : 'Loading agents…'}</p>
+        <Loading>{zone === null ? 'Waiting for the time zone…' : 'Loading agents…'}</Loading>
       ) : null}
       {opened === null ? null : (
         <RuleEditor
@@ -114,63 +125,35 @@ export function RulePage(props: RulePageProps): ReactNode {
         />
       )}
       {rule === undefined ? null : <RuleHistory rule={rule.rule} />}
-    </main>
+    </Page>
   );
 }
 
 interface RuleViewProps {
   readonly rule: ListedRule;
   readonly nowMs: number;
-  readonly onForgotten: () => void;
 }
-
-const code = css({
-  fontFamily: 'mono',
-  fontSize: 'sm',
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
-  padding: '14px',
-  backgroundColor: 'bg.slip',
-  borderRadius: 'panelField',
-});
 
 function RuleView(props: RuleViewProps): ReactNode {
   const rule = props.rule;
-  const name = rule.body?.name;
 
   return (
-    <article aria-label={name ?? rule.rule} className={pageStyles.stack}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>{name ?? `Rule ${rule.rule}`}</h1>
-        <RuleDecision rule={rule} nowMs={props.nowMs} />
-      </div>
-      <SlippedCard variant="panel">
-        <div
-          className={css({
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr)',
-            gap: '12px',
-            padding: { base: '14px', md: '20px' },
-          })}
-        >
-          <p className={pageStyles.muted}>
-            {rule.rule} · version {rule.version} · changed <ShownTime atMs={rule.atMs} />
-          </p>
-          {rule.words === null ? (
-            <p className={pageStyles.muted}>This rule would not open, so it can't be shown.</p>
-          ) : (
-            <RuleWordsText words={rule.words} effects={rule.body?.effects} />
-          )}
-          <RuleFacts nowMs={props.nowMs} rule={rule} />
+    <>
+      {rule.words === null ? (
+        <p>This rule would not open, so it can't be shown.</p>
+      ) : (
+        <RuleWordsText words={rule.words} effects={rule.body?.effects} />
+      )}
+      <RuleFacts nowMs={props.nowMs} rule={rule} />
+      <Disclosure label="Details">
+        <Stack>
+          <CopyValue label="Rule ID" value={rule.rule} />
           {rule.body === null ? null : (
-            <Disclosure label="Show it as JSON">
-              <pre className={code}>{JSON.stringify(rule.body, null, 2)}</pre>
-            </Disclosure>
+            <CodeBlock label="Rule as JSON">{JSON.stringify(rule.body, null, 2)}</CodeBlock>
           )}
-          <RuleStateControls onForgotten={props.onForgotten} rule={rule} />
-        </div>
-      </SlippedCard>
-    </article>
+        </Stack>
+      </Disclosure>
+    </>
   );
 }
 

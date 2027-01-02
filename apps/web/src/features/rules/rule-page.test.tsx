@@ -139,7 +139,7 @@ test('it takes the form away with a rule forgotten elsewhere when you changed no
   await rendered.findByText('No rule has this ID. It may be forgotten.');
 
   expect(rendered.getByRole('main').textContent).toBe(
-    'RulesNo rule has this ID. It may be forgotten.',
+    'RulesRuleNo rule has this ID. It may be forgotten.',
   );
 });
 
@@ -306,7 +306,11 @@ test('it says that the rule changed when a retire comes too late, and retires th
 
   const alert = await rendered.findByRole('alert');
 
-  await rendered.findByText(/version 4 · changed/u);
+  await rendered.findByText(/Version 4 · changed/u);
+
+  expect(rendered.getByRole('button', { name: 'Retire rule' })).toBeDisabled();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Keep' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Retire' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Retire rule' }));
 
@@ -352,8 +356,8 @@ test('it lists every version of the rule, the newest first, with who made it', a
       .getAllByRole('listitem')
       .map((item) => item.textContent),
   ).toStrictEqual([
-    expect.stringMatching(/^Version 2 by the assistant · .*Retired, or would not open\.$/u),
-    expect.stringMatching(/^Version 1 by the assistant · .*seed orders · ask/u),
+    expect.stringMatching(/^Version 2 by the assistant.*Retired, or would not open\.$/u),
+    expect.stringMatching(/^Version 1 by the assistant.*seed orders · ask/u),
   ]);
 });
 
@@ -406,7 +410,7 @@ test('it tests an edit in the place of the rule, and hides the result once you e
     tested: ctx.calls.filter((call) => call.operation === 'rules.test').map((call) => call.input),
     changes: ctx.readChanges(),
   }).toStrictEqual({
-    text: 'With the rules in forceAsks you first. Decided by seed orders (version 3).With your draftRefused. Decided by your draft (version 4).ProblemsNo operation has the effect wallet.pay.',
+    text: 'With the rules in forceAsks you first. Decided by seed orders (version 3).With your draftRefused. Decided by your draft (version 4).!ProblemsNo operation has the effect wallet.pay.',
     role: 'status',
     result: null,
     tested: [

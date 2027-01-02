@@ -1,15 +1,11 @@
-import { ActionMenu, ConfirmButtons, ConfirmationDialog, Pressable } from '@heynixie/design-system';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ActionMenu, Pressable } from '@heynixie/design-system';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { runForValue } from '../../system/act/run-for-value.ts';
-import { usePress } from '../../system/act/use-press.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import { describeChangeError } from './describe-change-error.ts';
+import { RuleStateDialog } from './rule-state-dialog.tsx';
 import type { ListedRule } from './types.ts';
 
 export interface RuleStateControlsProps {
@@ -21,18 +17,12 @@ export interface RuleStateControlsProps {
 export function RuleStateControls(props: RuleStateControlsProps): ReactNode {
   const rule = props.rule;
   const queryClient = useQueryClient();
-  const press = usePress('rules.change', rule.version);
   const isCatchingUp = useCatchingUp('rules.list');
-  const [isForgetting, setForgetting] = useState(false);
-  const isRetired = rule.state === 'retired';
-  const [review, setReview] = useState<number | null>(null);
+  const [opened, setOpened] = useState<'forget' | 'state' | null>(null);
 
   const close = () => {
-    setReview(null);
+    setOpened(null);
   };
-
-  const label = isRetired ? 'Restore' : 'Retire';
-  const next = isRetired ? 'restore' : 'retire';
 
   const readAgain = (): Promise<unknown> =>
     Promise.all([
@@ -40,51 +30,34 @@ export function RuleStateControls(props: RuleStateControlsProps): ReactNode {
       queryClient.invalidateQueries({ queryKey: buildOperationKey('rules.history') }),
     ]);
 
-  const change = useMutation({
-    mutationFn: (kind: 'retire' | 'restore') =>
-      runForValue(press, { kind, rule: rule.rule, base: rule.version }),
-    onSettled: async () => {
-      close();
-
-      await readAgain();
-    },
-  });
-
-  const lead = isRetired ? 'The rule was not restored.' : 'The rule was not retired.';
-
   return (
     <>
-      <div className={pageStyles.actions}>
-        <Pressable
-          label={label}
-          kind="plain"
-          size="medium"
-          disabled={change.isPending || isCatchingUp}
-          onClick={() => {
-            change.reset();
-
-            setReview(rule.version);
-          }}
-        />
-        <ActionMenu
-          label="Rule actions"
-          items={[
-            {
-              label: 'Forget',
-              disabled: change.isPending || isCatchingUp,
-              onSelect: () => {
-                setForgetting(true);
-              },
+      <Pressable
+        aria-haspopup="dialog"
+        disabled={isCatchingUp}
+        kind="plain"
+        label={rule.state === 'retired' ? 'Restore' : 'Retire'}
+        onClick={() => {
+          setOpened('state');
+        }}
+        size="medium"
+      />
+      <ActionMenu
+        label="Rule actions"
+        items={[
+          {
+            label: 'Forget',
+            disabled: isCatchingUp,
+            onSelect: () => {
+              setOpened('forget');
             },
-          ]}
-        />
-      </div>
-      {isForgetting ? (
+          },
+        ]}
+      />
+      {opened === 'forget' ? (
         <ForgetConfirmation
           label="Forget this rule"
-          onClosed={() => {
-            setForgetting(false);
-          }}
+          onClosed={close}
           onForgotten={() => {
             props.onForgotten();
             void readAgain();
@@ -94,35 +67,9 @@ export function RuleStateControls(props: RuleStateControlsProps): ReactNode {
           subject={{ type: 'rules.rule', id: rule.item }}
         />
       ) : null}
-      {review === null ? null : (
-        <ConfirmationDialog
-          heading={`${label} this rule?`}
-          onDismiss={change.isPending ? null : close}
-        >
-          <p>{rule.body?.name ?? rule.rule}</p>
-          {review === rule.version ? (
-            <p>
-              {isRetired
-                ? 'This restores the saved version with its existing limits and end date.'
-                : 'This stops the rule from applying. You can restore it later.'}
-            </p>
-          ) : (
-            <p role="alert">The rule changed. Read the latest version first.</p>
-          )}
-          <ConfirmButtons
-            confirmLabel={`${label} rule`}
-            cancelLabel="Keep"
-            disabled={review !== rule.version || change.isPending || isCatchingUp}
-            pending={change.isPending}
-            onCancel={close}
-            onConfirm={() => {
-              change.mutate(next);
-            }}
-          />
-          <PressWait press={press} />
-        </ConfirmationDialog>
-      )}
-      {change.isError ? <p role="alert">{describeChangeError(lead, change.error)}</p> : null}
+      {opened === 'state' ? (
+        <RuleStateDialog onClose={close} readAgain={readAgain} rule={rule} />
+      ) : null}
     </>
   );
 }
