@@ -26,7 +26,9 @@
         "postcss.config.js",
         "vite.drawing.config.ts",
         "src/drawing.tsx!",
-        "public/service-worker.js"
+        "public/service-worker.js",
+        // declares an operation for tests by augmenting a module, so no file imports it
+        "src/system/test-utils/sample-operations.ts"
       ]
     },
     // the kill tests of the restore and of an upgrade start each child by its path
