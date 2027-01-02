@@ -1,13 +1,16 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { SubjectRef } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
+import type { TestThread } from '../test-utils/read-test-thread.ts';
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
   const outside = createStandInService();
@@ -28,11 +31,14 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   invariant(connected.kind === 'done', JSON.stringify(connected));
 
-  const assistant = testHost.nixie.host.capability(
-    getTestAgent(testHost.nixie),
-    ['coding.start', 'coding.steer', 'coding.stop', 'coding.find-sessions'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
-  );
+  const assistantWith = (cause: readonly SubjectRef[]) =>
+    testHost.nixie.host.capability(
+      getTestAgent(testHost.nixie),
+      ['coding.start', 'coding.steer', 'coding.stop', 'coding.find-sessions'],
+      { cause },
+    );
+
+  const assistant = assistantWith([{ type: 'threads.thread', id: 'garden-inbox' }]);
 
   const readQuestions = async () => {
     const listed = await you.act('kernel.questions', { state: 'open' });
@@ -56,6 +62,8 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   return {
     outside,
+    openThread: testHost.openThread,
+    assistantIn: (thread: Pick<TestThread, 'cause'>) => assistantWith(thread.cause),
     requests: testHost.scripted.requests,
     you,
     host: testHost.nixie.host,
@@ -71,7 +79,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       waitFor(async () => {
         testHost.advanceClock(1000);
 
-        const read = await you.act('conversation.read', {});
+        const read = await readTestMessages(you);
 
         expect(JSON.stringify(read)).toContain(words);
       }),
@@ -168,11 +176,21 @@ test('it holds a steer while nixie is paused, and still stops a session', async 
 });
 
 test('it uses the conversation wake limit for coding notes and keeps them for the next user turn', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'I am here.' }]);
+  const ctx = await setupTest([{ text: 'Morning.' }, { text: 'Noted.' }, { text: 'I am here.' }]);
 
   await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
 
-  const started = await ctx.start('https://code.example/garden/gate.git');
+  const desk = await ctx.openThread();
+
+  const assistant = ctx.assistantIn(desk);
+
+  await ctx.waitForMessage('Morning.');
+
+  const started = await assistant.act('coding.start', {
+    name: 'Gate',
+    brief: 'Hang it.',
+    repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+  });
 
   invariant(started.kind === 'done', JSON.stringify(started));
 
@@ -182,23 +200,25 @@ test('it uses the conversation wake limit for coding notes and keeps them for th
 
   invariant(limit.kind === 'done', JSON.stringify(limit));
 
-  await ctx.assistant.act('coding.steer', { codingID, text: 'Use oak.' });
+  await assistant.act('coding.steer', { codingID, text: 'Use oak.' });
 
   ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The oak is wet.' });
 
   await ctx.waitForMessage('Noted.');
-  await ctx.assistant.act('coding.steer', { codingID, text: 'Use pine.' });
+  await assistant.act('coding.steer', { codingID, text: 'Use pine.' });
 
   ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The pine is wet.' });
 
   await ctx.waitForMessage('The pine is wet.');
-  await ctx.you.act('conversation.post', { text: 'How is the gate?' });
+
+  await postTestMessage(ctx.you, { message: 'How is the gate?' });
+
   await ctx.waitForMessage('I am here.');
 
-  const last = JSON.stringify(ctx.requests[1]?.messages);
+  const last = JSON.stringify(ctx.requests[2]?.messages);
 
   expect({ requests: ctx.requests.length, last }).toStrictEqual({
-    requests: 2,
+    requests: 3,
     last: expect.toIncludeMultiple(['The pine is wet.', 'How is the gate?']),
   });
 });
@@ -206,7 +226,7 @@ test('it uses the conversation wake limit for coding notes and keeps them for th
 test('it offers every coding tool once a service is connected, in words that name only tools it offers', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
-  await ctx.you.act('conversation.post', { text: 'The gate is broken.' });
+  await postTestMessage(ctx.you, { message: 'The gate is broken.' });
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -241,6 +261,7 @@ test('it offers every coding tool once a service is connected, in words that nam
 
 test('it brings the memories that bear on a start before the next request', async () => {
   const ctx = await setupTest([
+    { text: 'Morning.' },
     {
       toolUses: [
         {
@@ -259,6 +280,12 @@ test('it brings the memories that bear on a start before the next request', asyn
 
   await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
 
+  const desk = await ctx.openThread();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
   // A memory comes only when its words are rare enough among the rest.
   const facts = [
     'The orchard gate hangs on brass hinges',
@@ -272,26 +299,26 @@ test('it brings the memories that bear on a start before the next request', asyn
   ];
 
   for (const text of facts) {
-    const kept = await buildAssistantMemory(ctx).act('memory.remember', {
+    const kept = await buildAssistantMemory(ctx, desk).act('memory.remember', {
       text,
       gist: 'a fact',
       topic: 'Home',
       subject: 'owner',
-      sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      sourceIDs: [{ type: 'threads.thread', id: desk.inboxID }],
     });
 
     invariant(kept.kind === 'done', JSON.stringify(kept));
   }
 
-  await ctx.you.act('conversation.post', { text: 'Go on, please.' });
+  await ctx.openThread('Go on, please.');
 
   await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
+    expect(ctx.requests).toHaveLength(3);
   });
 
   const holding = ctx.requests.map((request) =>
     JSON.stringify(request.messages).includes('The orchard gate hangs on brass hinges'),
   );
 
-  expect(holding).toStrictEqual([false, true]);
+  expect(holding).toStrictEqual([false, false, true]);
 });

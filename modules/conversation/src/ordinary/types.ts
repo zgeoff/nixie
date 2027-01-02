@@ -95,7 +95,6 @@ interface AgentChoice {
 
 export interface OrdinaryOptions {
   readonly isUser: (actorID: string) => boolean;
-  readonly initialAgentID: string | ((wired: WiredRead) => Promise<string | null>);
   readonly agentSubjectType?: `${string}.${string}`;
 
   // Used for actions outside an ordinary inbox, and for the current authority of a bound inbox.

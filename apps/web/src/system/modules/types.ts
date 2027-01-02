@@ -462,8 +462,7 @@ export interface WebModule<Feature extends string> {
   ) => ReturnType<ReadInspectedInput>;
   readonly shouldRefreshInspection?: (event: WireEvent) => boolean;
 
-  // What this module adds to the timeline of the thread on show. A module whose notes belong to the
-  // main conversation gives none for any other.
+  // What this module adds to the timeline of the thread on show.
   readonly useTimelineNotes?: (thread: ShownThread) => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
 }

@@ -6,7 +6,6 @@ import { buildLiveStreams } from '../../../system/test-utils/build-live-streams.
 import type { LiveStreams } from '../../../system/test-utils/build-live-streams.ts';
 import type { StubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { LiveEvent, NixieClient, WireEvent } from '../../../system/types.ts';
 import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
 import { conversationModule } from '../conversation-module.tsx';
@@ -35,7 +34,7 @@ export function renderConversation(stub: StubNixie, options: RenderConversationO
           <PageSwitch>
             <ThreadPage
               linkedMessageID={options.linkedMessageID}
-              threadID={options.threadID ?? CONVERSATION_THREAD_ID}
+              threadID={options.threadID ?? 'conversation'}
             />
           </PageSwitch>
         </ConversationProvider>

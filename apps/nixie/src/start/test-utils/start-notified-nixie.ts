@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { checkNetworkPass } from '@heynixie/kernel';
 import type { Network } from '@heynixie/network';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
@@ -83,7 +82,7 @@ export async function startNotifiedNixie(startMs = Date.UTC(2031, 2, 3, 12)) {
       'computer.hand-over',
       'computer.cancel-hand-over',
     ],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   return {

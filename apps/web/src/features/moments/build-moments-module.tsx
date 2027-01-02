@@ -14,6 +14,9 @@ import { useMomentNotices } from './use-moment-notices.tsx';
 export interface MomentsModuleOptions {
   // null in an app without memory
   readonly memory: LinkedMemory | null;
+
+  // the types that hold the words of a thread's message, in an app that keeps them outside an inbox
+  readonly wordTypes: readonly string[];
 }
 
 export function buildMomentsModule(options: MomentsModuleOptions): WebModule<'moments'> {
@@ -34,7 +37,7 @@ export function buildMomentsModule(options: MomentsModuleOptions): WebModule<'mo
       // Messages are read by reference. The moment keeps its own copy of each tool result.
       {
         eventKindPrefix: 'events.erased',
-        subjectPrefixes: [MESSAGE_SUBJECT_TYPE, 'moments.tool-use'],
+        subjectPrefixes: [MESSAGE_SUBJECT_TYPE, ...options.wordTypes, 'moments.tool-use'],
         operations: ['moments.read'],
       },
       ...(options.memory === null

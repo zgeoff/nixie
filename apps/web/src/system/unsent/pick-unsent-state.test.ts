@@ -50,7 +50,7 @@ test.each([
   const message = parseUnsentMessage(
     JSON.stringify({
       clientActionID: 'press-1',
-      operation: 'conversation.post',
+      operation: 'garden.post',
       text: 'Water the ferns.',
       sessionID: 'session-1',
       writtenAtMs: 1_000_000,

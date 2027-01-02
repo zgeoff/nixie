@@ -2,7 +2,6 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import type { TapPurpose } from '@heynixie/devices';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
@@ -185,7 +184,7 @@ test('it asks before publishing a widget that reads a home-network address over 
   const conversation = nixie.host.capability(
     getTestAgent(nixie),
     ['screens.write-widget', 'screens.publish-widget'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   const written = await conversation.act('screens.write-widget', {
@@ -443,7 +442,7 @@ test('it pays with a locked card once one tap approves the payment, and not befo
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['computer.browser-open', 'wallet.pay'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   const opened = await assistant.act('computer.browser-open', { url: site.address });
@@ -559,7 +558,7 @@ test('it asks before a payment with no exchange rate, with the starter rules as 
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['computer.browser-open', 'wallet.pay'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   const opened = await assistant.act('computer.browser-open', { url: site.address });
@@ -642,7 +641,7 @@ test('it links a notice to the thread whose agent sent it', async () => {
 
   await notified.passUntil(() => phone.listReceived().length > 0);
 
-  await sendFrom(CONVERSATION_THREAD_ID, 'The fern has water.');
+  await sendFrom('garden-inbox', 'The fern has water.');
 
   await notified.passUntil(() => phone.listReceived().length > 1);
 

@@ -109,6 +109,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
               small.timing,
               small.threading,
               small.running,
+              small.searching,
             ] as const,
             scrubText: secretsService.scrubText,
             scrubPayload: secretsService.scrubPayload,

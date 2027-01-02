@@ -1,7 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
 import type { HostActionAnswer } from '@heynixie/contract/host';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionID } from '@heynixie/kernel';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import type { RuleInput } from '@heynixie/rules';
@@ -52,7 +51,7 @@ function setupTest() {
       const conversation = nixie.host.capability(
         getTestAgent(nixie),
         ['rules.change', 'rules.propose-mandate', 'kernel.result'],
-        { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+        { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
       );
 
       const requestAction: RulesCommand['requestAction'] = async (action) => {

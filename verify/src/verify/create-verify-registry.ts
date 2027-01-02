@@ -425,17 +425,17 @@ export function createVerifyRegistry(env: Env): Wringer {
       },
     })
     .command({
-      path: ['prod', 'conversation'],
-      summary: "Read prod's newest messages with the read-only token, and count them",
+      path: ['prod', 'threads'],
+      summary: "Read prod's latest threads with the read-only token, and count them",
       effect: 'read',
       args: z.strictObject({}),
-      data: z.strictObject({ messageCount: z.int().nonnegative() }),
+      data: z.strictObject({ threadCount: z.int().nonnegative() }),
       run: async (_args, ctx) => {
-        refuseOffProd(ctx.target, 'prod conversation');
+        refuseOffProd(ctx.target, 'prod threads');
 
         return {
-          messageCount: await readProdCount(env, ctx.endpoints, (client) =>
-            client.readMessageCount(),
+          threadCount: await readProdCount(env, ctx.endpoints, (client) =>
+            client.readThreadCount(),
           ),
         };
       },

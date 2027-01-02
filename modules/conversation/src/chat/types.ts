@@ -7,7 +7,7 @@ import type { OrdinaryOptions, OrdinaryTables } from '../ordinary/types.ts';
 import type { ScheduleTables } from '../schedule/types.ts';
 
 export interface CreateConversationOptions {
-  readonly ordinary?: OrdinaryOptions;
+  readonly ordinary: OrdinaryOptions;
 
   // The system prompt, read as each step begins.
   readonly readPrompt: ModelThreadsOptions<ChatScope>['readPrompt'];
@@ -30,7 +30,7 @@ export interface CreateConversationOptions {
   readonly wordForUser: (
     wired: WiredRead,
     message: Message,
-    inboxID?: string,
+    inboxID: string,
   ) => Promise<string | null>;
 
   // The name of the device the user acts from, by the cause of their action, or null for none. Left

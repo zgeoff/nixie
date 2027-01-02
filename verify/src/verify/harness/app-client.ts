@@ -10,8 +10,6 @@ import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import type { FollowedEvent } from './types.ts';
 
-const THREAD_ID = 'conversation';
-
 interface HeldAction {
   readonly shortID: string;
   readonly operation: string;
@@ -26,12 +24,17 @@ export interface AppClient {
   // each event after seq, in the order nixie wrote them, until the signal aborts
   readonly followEvents: (seq: number, signal: AbortSignal) => AsyncGenerator<FollowedEvent>;
 
-  // sends the file to the conversation with a message, and answers the file's ID
+  // The thread that the harness sends to, or null before it opened one. The read waits for a thread
+  // that the harness is opening, because nixie sends that thread's events before it answers.
+  readonly readThreadID: () => Promise<string | null>;
+
+  // sends the file to the harness's thread with a message, and answers the file's ID
   readonly sendUpload: (file: File, text: string) => Promise<string>;
 
   readonly readMessageText: (messageID: string) => Promise<string | null>;
 
-  // sends the user's message to the conversation, and returns its ID
+  // sends the user's message to the harness's thread, which it opens with the first one, and
+  // returns the message's ID
   readonly writeMessage: (text: string) => Promise<string>;
 
   // writes the first persona, and leaves alone one that the user has edited or cleared
@@ -93,24 +96,56 @@ export async function createAppClient(
     }
   };
 
-  const readThread = async (beforeMessageID?: string) => {
+  // the thread that this harness opened, which the user reads as any other
+  let ownThreadID: string | null = null;
+
+  // Resolves once no thread is being opened.
+  let opening = Promise.resolve();
+
+  const readThread = (threadID: string, beforeMessageID?: string) => {
     const input = {
-      threadID: THREAD_ID,
+      threadID,
       ...(beforeMessageID === undefined ? {} : { beforeMessageID }),
     };
 
-    const read = await withSession((client) => client.act('conversation.read-thread', input));
+    return withSession((client) => client.act('conversation.read-thread', input));
+  };
 
-    return requireDone(read);
+  const createThread = async (message: string, files?: string[]) => {
+    const clientActionID = crypto.randomUUID();
+    const input = { message, ...(files === undefined ? {} : { files }) };
+    const answered = Promise.withResolvers<void>();
+
+    opening = answered.promise;
+
+    try {
+      const created = await withSession((client) =>
+        client.act('conversation.create-thread', input, { clientActionID }),
+      );
+
+      const receipt = requireDone(created);
+
+      ownThreadID = receipt.threadID;
+
+      return receipt.messageID;
+    } finally {
+      answered.resolve();
+    }
   };
 
   const sendMessage = async (message: string, files?: string[]) => {
-    const read = await readThread();
+    const threadID = ownThreadID;
+    const read = threadID === null ? null : await readThread(threadID);
+
+    // A reset of the data takes the thread with it, so the next message opens another.
+    if (threadID === null || read === null || read.kind !== 'done') {
+      return createThread(message, files);
+    }
 
     const input = {
-      threadID: THREAD_ID,
+      threadID,
       message,
-      membershipVersion: read.thread.membershipVersion,
+      membershipVersion: read.value.thread.membershipVersion,
       ...(files === undefined ? {} : { files }),
     };
 
@@ -145,6 +180,11 @@ export async function createAppClient(
         }
       }
     },
+    readThreadID: async () => {
+      await opening;
+
+      return ownThreadID;
+    },
     sendUpload: async (file, text) => {
       const uploaded = await withSession((client) => client.uploadFile(file));
 
@@ -157,7 +197,15 @@ export async function createAppClient(
       return uploaded.fileID;
     },
     readMessageText: async (messageID) => {
-      let page = await readThread();
+      if (ownThreadID === null) {
+        return null;
+      }
+
+      const threadID = ownThreadID;
+
+      const latest = await readThread(threadID);
+
+      let page = requireDone(latest);
 
       for (;;) {
         const message = page.messages.find((candidate) => candidate.messageID === messageID);
@@ -166,7 +214,9 @@ export async function createAppClient(
           return message?.text ?? null;
         }
 
-        page = await readThread(page.next);
+        const earlier = await readThread(threadID, page.next);
+
+        page = requireDone(earlier);
       }
     },
     writeMessage: (text) => sendMessage(text),
@@ -195,10 +245,10 @@ export async function createAppClient(
 }
 
 export interface ReaderClient {
-  readonly readMessageCount: () => Promise<number>;
+  readonly readThreadCount: () => Promise<number>;
 }
 
-// Read the newest messages with a token whose sessions can only read.
+// Reads the latest threads with a token whose sessions can only read.
 export function createReaderClient(url: string, token: string): ReaderClient {
   const client = buildNixieClient({
     baseURL: url,
@@ -207,10 +257,10 @@ export function createReaderClient(url: string, token: string): ReaderClient {
   });
 
   return {
-    readMessageCount: async () => {
-      const read = await client.act('conversation.read', { newest: true, limit: 5 });
+    readThreadCount: async () => {
+      const read = await client.act('conversation.list', {});
 
-      return requireDone(read).length;
+      return requireDone(read).items.length;
     },
   };
 }

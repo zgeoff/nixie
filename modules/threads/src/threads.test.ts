@@ -758,9 +758,7 @@ test('it keeps a held approval on an ordinary interrupt and a stop by another fe
 
   await ctx.interruptDesk('plot');
 
-  const stopped = await ctx.inBench((tx) =>
-    ctx.parts().bench.work.interrupt(tx.wired, 'plot', { rejectHeldApprovals: 'The work ended.' }),
-  );
+  const stopped = await ctx.inBench((tx) => ctx.parts().bench.work.interrupt(tx.wired, 'plot'));
 
   await ctx.releaseThread('plot');
   await ctx.runDue();

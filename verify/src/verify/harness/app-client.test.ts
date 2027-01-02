@@ -41,6 +41,14 @@ async function setupTest() {
       return Response.json({ json: { kind: 'done', value: { thread, messages, next: null } } });
     }
 
+    if (asked.includes('conversation.create-thread')) {
+      sent.push(JSON.parse(asked));
+
+      return Response.json({
+        json: { kind: 'done', value: { threadID: 'orchard', messageID: 'post-1' } },
+      });
+    }
+
     if (asked.includes('conversation.send')) {
       sent.push(JSON.parse(asked));
 
@@ -79,26 +87,43 @@ test('it shares one new enrolment across a refused follow and sign-in check', as
   });
 });
 
-test('it sends to the conversation after its first agent was replaced, and reads what was said', async () => {
+test('it opens a thread with its first message, and sends the next one to that thread', async () => {
   const ctx = await setupTest();
-  const messageID = await ctx.app.writeMessage('Oil the orchard gate.');
+
+  await ctx.app.writeMessage('Oil the orchard gate.');
+
+  const messageID = await ctx.app.writeMessage('Then shut it.');
   const text = await ctx.app.readMessageText('post-1');
 
-  expect({ messageID, text, sent: ctx.sent }).toStrictEqual({
-    messageID: 'post-2',
-    text: 'The gate is oiled.',
-    sent: [
-      expect.objectContaining({
-        json: expect.objectContaining({
-          input: {
-            threadID: 'conversation',
-            message: 'Oil the orchard gate.',
-            membershipVersion: 3,
-          },
+  expect({ messageID, text, threadID: await ctx.app.readThreadID(), sent: ctx.sent }).toStrictEqual(
+    {
+      messageID: 'post-2',
+      text: 'The gate is oiled.',
+      threadID: 'orchard',
+      sent: [
+        expect.objectContaining({
+          json: expect.objectContaining({ input: { message: 'Oil the orchard gate.' } }),
         }),
-      }),
-    ],
-  });
+        expect.objectContaining({
+          json: expect.objectContaining({
+            input: { threadID: 'orchard', message: 'Then shut it.', membershipVersion: 3 },
+          }),
+        }),
+      ],
+    },
+  );
+});
+
+test('it names the thread that it is still opening once nixie answers for it', async () => {
+  const ctx = await setupTest();
+
+  const written = ctx.app.writeMessage('Oil the orchard gate.');
+
+  const threadID = await ctx.app.readThreadID();
+
+  await written;
+
+  expect(threadID).toBe('orchard');
 });
 
 test('it keeps the session on a service failure', async () => {

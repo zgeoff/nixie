@@ -85,7 +85,7 @@ test('it closes the menu and asks about unsent messages when you sign out from i
     'nixie.unsent.message.press-1',
     JSON.stringify({
       clientActionID: 'press-1',
-      operation: 'conversation.post',
+      operation: 'garden.post',
       text: 'Water the ferns.',
       sessionID: 'session-2',
       writtenAtMs: 1_800_000_000_000,

@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { makeShownInboxRead } from './make-shown-inbox-read.ts';
@@ -61,8 +60,8 @@ test.each([
     cause: [{ type: 'threads.thread', id: 'calls/evening' }],
     shown: 'inbox-greenhouse',
   },
-  { from: 'the user', cause: [], shown: CONVERSATION_THREAD_ID },
-])('it shows what $from sends in $shown', async (row) => {
+  { from: 'the user', cause: [], shown: null },
+])('it names $shown as the inbox that shows what $from sends', async (row) => {
   const ctx = await setupTest();
   const shown = await ctx.readShownInbox(row.cause);
 

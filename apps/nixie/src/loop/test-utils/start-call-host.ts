@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelProvider } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, done } from '@heynixie/kernel';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
@@ -10,6 +9,9 @@ import { z } from 'zod';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
+import { readTestMessages } from '../../test-utils/read-test-messages.ts';
+import { readTestTranscript } from '../../test-utils/read-test-transcript.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
 export interface CallHostPlan {
@@ -68,17 +70,17 @@ export async function startCallHost(plan: CallHostPlan) {
 
   return {
     host: nixie.host,
-    post: (text: string) => owner.act('conversation.post', { text }),
+    post: (text: string) => postTestMessage(owner, { message: text }),
     readState: async (): Promise<CallState> => {
       // The transcript first, so a turn it shows as ended has its reply in the conversation read.
-      const transcript = await owner.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
-      const read = await owner.act('conversation.read', {});
+      const transcript = await readTestTranscript(owner);
+      const read = await readTestMessages(owner);
 
       invariant(read.kind === 'done', `the conversation read ended ${read.kind}`);
       invariant(transcript.kind === 'done', `the transcript read ended ${transcript.kind}`);
 
       return {
-        texts: read.value.map((message) => (message.state === 'present' ? message.text : null)),
+        texts: read.value.map((message) => message.text),
         entries: transcript.value.map((entry) => ({ kind: entry.kind, detail: entry.detail })),
       };
     },

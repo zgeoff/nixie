@@ -41,10 +41,10 @@ function setupTest() {
     updateHolds,
     updateActivity,
     user: userEvent.setup(),
-    conversation: { type: 'threads.thread', id: 'conversation' },
+    inbox: { type: 'threads.thread', id: 'conversation' },
 
     // what every agent of the conversation works for
-    wholeThread: { type: 'conversation.thread', id: 'conversation' },
+    thread: { type: 'conversation.thread', id: 'conversation' },
     render: (
       hasTurn = false,
       inboxIDs: readonly string[] = ['conversation'],
@@ -70,13 +70,13 @@ test('it stops the turn and lets you cancel a queued send and a timer separately
     buildMockActionRecord({
       id: 'queued-action',
       operation: 'mail.send',
-      cause: [ctx.conversation],
+      cause: [ctx.inbox],
       sends: [{ sendID: 'queued-post', outcome: 'pending', state: 'queued' }],
     }),
     buildMockActionRecord({
       id: 'waiting-action',
       operation: 'calendar.create',
-      cause: [ctx.conversation],
+      cause: [ctx.inbox],
       result: 'asked',
     }),
   ]);
@@ -114,8 +114,7 @@ test('it stops the turn and lets you cancel a queued send and a timer separately
 
   await waitFor(() => {
     expect(ctx.readPresses()).toStrictEqual([
-      { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
-      { operation: 'kernel.pause', input: { only: ctx.conversation } },
+      { operation: 'kernel.pause', input: { only: ctx.thread } },
       { operation: 'conversation.stop', input: { threadID: 'conversation', sendIDs: [] } },
     ]);
   });
@@ -130,8 +129,7 @@ test('it stops the turn and lets you cancel a queued send and a timer separately
   await rendered.findByText('Timer cancelled.');
 
   expect(ctx.readPresses()).toStrictEqual([
-    { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
-    { operation: 'kernel.pause', input: { only: ctx.conversation } },
+    { operation: 'kernel.pause', input: { only: ctx.thread } },
     { operation: 'conversation.stop', input: { threadID: 'conversation', sendIDs: [] } },
     {
       operation: 'conversation.stop',
@@ -148,7 +146,7 @@ test('it lists the queued send of each agent once, and cancels the one you pick'
     buildMockActionRecord({
       id: 'first-action',
       operation: 'mail.send',
-      cause: [ctx.conversation],
+      cause: [ctx.inbox],
       sends: [{ sendID: 'first-letter', outcome: 'pending', state: 'queued' }],
     }),
     buildMockActionRecord({
@@ -191,7 +189,7 @@ test('it pauses and resumes every agent of the conversation', async () => {
 
   const pause = await rendered.findByRole('button', { name: 'Pause' });
 
-  ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
+  ctx.updateHolds([{ subject: ctx.thread, reason: 'kernel.paused', sinceMs: 1000 }]);
 
   await ctx.user.click(pause);
 
@@ -203,10 +201,8 @@ test('it pauses and resumes every agent of the conversation', async () => {
   await rendered.findByRole('button', { name: 'Pause' });
 
   expect(ctx.readPresses()).toStrictEqual([
-    { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
-    { operation: 'kernel.pause', input: { only: ctx.conversation } },
-    { operation: 'kernel.resume', input: { only: ctx.wholeThread } },
-    { operation: 'kernel.resume', input: { only: ctx.conversation } },
+    { operation: 'kernel.pause', input: { only: ctx.thread } },
+    { operation: 'kernel.resume', input: { only: ctx.thread } },
   ]);
 });
 
@@ -222,13 +218,33 @@ test('it offers Pause and Stop while nothing holds the conversation', async () =
   ]);
 });
 
+test('it shows an agent that was paused alone, and its Resume lets the agent go on', async () => {
+  const ctx = setupTest();
+
+  ctx.updateHolds([{ subject: ctx.inbox, reason: 'kernel.paused', sinceMs: 1000 }]);
+
+  const rendered = ctx.render();
+
+  const resume = await rendered.findByRole('button', { name: 'Resume' });
+
+  ctx.updateHolds([]);
+
+  await ctx.user.click(resume);
+  await rendered.findByRole('button', { name: 'Pause' });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.resume', input: { only: ctx.thread } },
+    { operation: 'kernel.resume', input: { only: ctx.inbox } },
+  ]);
+});
+
 test('it says Paused and offers Resume once a stop holds the conversation', async () => {
   const ctx = setupTest();
   const rendered = ctx.render();
 
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
-  ctx.updateHolds([{ subject: ctx.wholeThread, reason: 'kernel.paused', sinceMs: 1000 }]);
+  ctx.updateHolds([{ subject: ctx.thread, reason: 'kernel.paused', sinceMs: 1000 }]);
 
   await ctx.user.click(stop);
   await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
@@ -249,7 +265,7 @@ test.each([
 ] as const)('it says %s under a pause of the conversation', async (words, hasTurn) => {
   const ctx = setupTest();
 
-  ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
+  ctx.updateHolds([{ subject: ctx.thread, reason: 'kernel.paused', sinceMs: 1000 }]);
 
   const rendered = ctx.render(hasTurn);
 
@@ -296,7 +312,7 @@ test('it lets the conversation through a pause of all of nixie with its own Resu
   ctx.updateActivity([
     buildMockActionRecord({
       operation: 'kernel.resume',
-      summary: { sentence: 'Resume threads.thread conversation.', fields: [] },
+      summary: { sentence: 'Resume conversation.thread conversation.', fields: [] },
     }),
   ]);
 
@@ -310,8 +326,7 @@ test('it lets the conversation through a pause of all of nixie with its own Resu
   });
 
   expect(ctx.readPresses()).toStrictEqual([
-    { operation: 'kernel.resume', input: { only: ctx.wholeThread } },
-    { operation: 'kernel.resume', input: { only: ctx.conversation } },
+    { operation: 'kernel.resume', input: { only: ctx.thread } },
   ]);
 });
 

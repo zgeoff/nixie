@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import { ruleInputSchema } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
@@ -242,6 +241,7 @@ test('it reads an event on a call with its words fenced, because somebody else m
 
 test('it gives identical calendar reads separate approval cards whether agents work alone or together', async () => {
   const ctx = await startGoogleTestNixie();
+  const main = await ctx.openThread();
   const connected = await ctx.connect();
 
   ctx.google.calendar.seed('wren@example.org', {
@@ -259,7 +259,7 @@ test('it gives identical calendar reads separate approval cards whether agents w
     return read.value;
   };
 
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const threadID = main.threadID;
 
   const solo = await ctx.readOrdinaryThread(threadID);
 
@@ -459,6 +459,7 @@ test('it gives identical calendar reads separate approval cards whether agents w
 
 test('it keeps the approval card of a calendar read through a later turn and a restart, and reads once you approve', async () => {
   const ctx = await startGoogleTestNixie();
+  const main = await ctx.openThread();
   const connected = await ctx.connect();
 
   ctx.google.calendar.seed('wren@example.org', {
@@ -476,7 +477,7 @@ test('it keeps the approval card of a calendar read through a later turn and a r
     return read.value;
   };
 
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const threadID = main.threadID;
 
   const solo = await ctx.readOrdinaryThread(threadID);
 
@@ -586,6 +587,7 @@ test('it keeps the approval card of a calendar read through a later turn and a r
 
 test('it delivers one ordinary cross-thread message to both inboxes and keeps both silent turns out of history', async () => {
   const ctx = await startGoogleTestNixie(true);
+  const main = await ctx.openThread();
 
   const allowed = await ctx.actWithTap('rules.change', {
     kind: 'write',
@@ -598,7 +600,7 @@ test('it delivers one ordinary cross-thread message to both inboxes and keeps bo
 
   invariant(allowed.kind === 'done', () => JSON.stringify(allowed));
 
-  const sourceID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const sourceID = main.threadID;
 
   const source = await ctx.readOrdinaryThread(sourceID);
 
@@ -693,7 +695,11 @@ test('it delivers one ordinary cross-thread message to both inboxes and keeps bo
   const sourceHistory = await ctx.readOrdinaryThread(sourceID);
   const boardHistory = await ctx.readOrdinaryThread(boardID);
 
-  expect(sourceHistory.messages.map((message) => message.text)).toStrictEqual([sendRequest]);
+  expect(sourceHistory.messages.map((message) => message.text)).toStrictEqual([
+    'Good morning.',
+    'Morning.',
+    sendRequest,
+  ]);
 
   expect(boardHistory.messages.map((message) => message.text)).toStrictEqual([
     boardOpening,
@@ -744,6 +750,7 @@ test('it delivers one ordinary cross-thread message to both inboxes and keeps bo
 
 test('it previews a limited agent and gives its model protected previews and inspections', async () => {
   const ctx = await startGoogleTestNixie(true);
+  const main = await ctx.openThread();
 
   const you = ctx.nixie.you;
 
@@ -888,9 +895,7 @@ test('it previews a limited agent and gives its model protected previews and ins
 
   expect(copies.value).toHaveLength(2);
 
-  const home = await ctx.readOrdinaryThread(
-    field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
-  );
+  const home = await ctx.readOrdinaryThread(main.threadID);
 
   const [original] = home.thread.participants;
 
@@ -1272,9 +1277,10 @@ test('it refuses to send an oversized protected result to speech and keeps the f
 
 test('it opens the originating request behind a cross-thread post after restarting', async () => {
   const ctx = await startGoogleTestNixie(true);
+  const main = await ctx.openThread();
 
   const you = ctx.nixie.you;
-  const destinationID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const destinationID = main.threadID;
 
   const rule = await ctx.actWithTap('rules.change', {
     kind: 'write',
@@ -1780,6 +1786,7 @@ test.each([
 
 test('it wakes no agent without the mail account when a thread trigger fires', async () => {
   const ctx = await startGoogleTestNixie();
+  const main = await ctx.openThread();
   const connected = await ctx.connect();
 
   const agent = await ctx.actWithTap('agents.create', {
@@ -1790,7 +1797,7 @@ test('it wakes no agent without the mail account when a thread trigger fires', a
 
   invariant(agent.kind === 'done', () => JSON.stringify(agent));
 
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const threadID = main.threadID;
 
   const added = await ctx.actWithTap('conversation.add-agent', {
     threadID,
@@ -1817,13 +1824,13 @@ test('it wakes no agent without the mail account when a thread trigger fires', a
 
   await waitFor(async () => {
     const turns = await ctx.nixie.you.act('agent.turns', {
-      threadID: CONVERSATION_THREAD_ID,
+      threadID: main.inboxID,
       sinceMs: 0,
     });
 
     invariant(turns.kind === 'done', () => JSON.stringify(turns));
 
-    expect(turns.value.map((turn) => turn.outcome)).toStrictEqual(['finished']);
+    expect(turns.value.slice(1).map((turn) => turn.outcome)).toStrictEqual(['finished']);
   });
 
   expect({

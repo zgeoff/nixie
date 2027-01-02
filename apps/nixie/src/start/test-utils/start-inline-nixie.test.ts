@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { recordWorkers, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
+import { readTestMessages } from '../../test-utils/read-test-messages.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { startInlineNixie } from './start-inline-nixie.ts';
@@ -47,14 +49,15 @@ test('it keeps what you wrote for the next start on the same store, and starts n
 
   const first = await ctx.start();
 
-  await first.you.act('conversation.post', { text: 'Sow the peas.' });
+  await postTestMessage(first.you, { message: 'Sow the peas.' });
+
   await first.stop({ graceMs: 0 });
 
   const second = await ctx.start();
-  const read = await second.you.act('conversation.read', {});
+  const read = await readTestMessages(second.you);
 
   expect({ read, workers }).toMatchObject({
-    read: { kind: 'done', value: [{ state: 'present', text: 'Sow the peas.' }] },
+    read: { kind: 'done', value: [{ text: 'Sow the peas.' }] },
     workers: [],
   });
 });

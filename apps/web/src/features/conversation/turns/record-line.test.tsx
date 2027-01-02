@@ -15,8 +15,8 @@ function setupTest() {
   };
 
   return {
-    open: (record: TranscriptRecord) =>
-      render(<RecordLine record={record} />, {
+    open: (record: TranscriptRecord, threadID?: string) =>
+      render(<RecordLine record={record} threadID={threadID} />, {
         nixie: buildStubNixie({}).nixie,
         modules: [shedModule],
       }),
@@ -32,10 +32,11 @@ test('it offers what a module kept of a request beside its record', () => {
       atMs: 100,
       detail: { requestID: 'request-1' },
     }),
+    'orchard-inbox',
   );
 
   expect(rendered.getByText('Model record: request started')).toBeVisible();
-  expect(rendered.getByText('Kept request-1 of conversation at 100')).toBeVisible();
+  expect(rendered.getByText('Kept request-1 of orchard-inbox at 100')).toBeVisible();
 });
 
 test('it offers nothing beside the answer to a request', () => {

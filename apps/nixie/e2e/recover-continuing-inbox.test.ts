@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -491,7 +490,7 @@ test('it keeps an ordinary inbox through a thread trigger, approval restart, and
   expect(listed.value.next).toBeNull();
 
   expect(listed.value.items.map((thread) => thread.threadID).toSorted()).toStrictEqual(
-    [CONVERSATION_THREAD_ID, threadID, boardID].toSorted(),
+    [threadID, boardID].toSorted(),
   );
 
   expect(restoredSource.thread.participants).toStrictEqual([source]);

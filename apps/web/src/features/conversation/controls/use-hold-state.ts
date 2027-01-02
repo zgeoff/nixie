@@ -4,15 +4,17 @@ import {
   buildOperationQuery,
 } from '../../../system/act/build-operation-query.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
+import type { HeldThread } from './collect-thread-holds.ts';
 import { pickStandingHold } from './pick-standing-hold.ts';
 import { readHoldState } from './read-hold-state.ts';
 import type { HoldState } from './types.ts';
 
 // How the thread is held, or null until nixie has said.
-export function useHoldState(threadID: string): HoldState | null {
+export function useHoldState(thread: HeldThread): HoldState | null {
+  const threadID = thread.threadID;
   const nixie = useNixieClient();
   const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
-  const hold = status.data === undefined ? null : pickStandingHold(status.data.holds, threadID);
+  const hold = status.data === undefined ? null : pickStandingHold(status.data.holds, thread);
 
   const state = useQuery({
     queryKey: [...buildOperationKey('kernel.activity'), 'hold', threadID, hold],

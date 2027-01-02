@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { resolveHostAddresses } from '@heynixie/network';
 import { openTestNetwork } from '@heynixie/network/test-utils';
 import { ruleInputSchema } from '@heynixie/rules';
@@ -17,6 +16,8 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../../start/test-utils/stop-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
+import { readTestTranscript } from '../../test-utils/read-test-transcript.ts';
 import { connectToolServer } from '../../test-utils/recover/connect-tool-server.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { SignInDoor } from './start-sign-in-door.ts';
@@ -101,9 +102,7 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
   });
 
   const readTurnsEnded = async () => {
-    const transcript = await nixie.you.act('agent.transcript', {
-      threadID: CONVERSATION_THREAD_ID,
-    });
+    const transcript = await readTestTranscript(nixie.you);
 
     invariant(transcript.kind === 'done', `the transcript read ended ${transcript.kind}`);
 
@@ -168,7 +167,7 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
 
       scripted.push(...toolUses.map((use) => ({ toolUses: [use] })), { text: 'That is done.' });
 
-      const posted = await nixie.you.act('conversation.post', { text: 'See to the orchard.' });
+      const posted = await postTestMessage(nixie.you, { message: 'See to the orchard.' });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 

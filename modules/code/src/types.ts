@@ -102,7 +102,7 @@ export interface CodeOptions extends CodeInputPorts {
   readonly clock: Clock;
 
   // the inbox whose thread shows the user a file that the action sends
-  readonly readShownInboxID: WiredReadPort<[cause: readonly SubjectRef[]], string>;
+  readonly readShownInboxID: WiredReadPort<[cause: readonly SubjectRef[]], string | null>;
 
   // Gets each code run that broke partway, for the operator. A sandbox that could not start is the
   // sandboxes service's to report.

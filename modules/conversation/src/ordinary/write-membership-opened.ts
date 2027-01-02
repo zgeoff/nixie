@@ -8,7 +8,6 @@ interface NewMembership {
   readonly threadID: string;
   readonly agentID: string;
   readonly model: string | null;
-  readonly inboxID?: string;
 }
 
 export async function writeMembershipOpened(
@@ -20,7 +19,7 @@ export async function writeMembershipOpened(
 
   const participant = {
     threadID: input.threadID,
-    inboxID: input.inboxID ?? tx.newID(),
+    inboxID: tx.newID(),
     agentID: input.agentID,
     model: input.model,
   };

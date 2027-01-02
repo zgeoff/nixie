@@ -1,6 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { schemas } from '../../ordinary/schemas.ts';
 import {
   describeThreadControlRefusal,
@@ -41,16 +40,10 @@ export function buildChatStartFresh(kit: ChatKit, chat: ChatThread) {
       const inboxIDs = await chat.readTurnInboxIDs(tx.wired, threadID);
 
       // The history of a thread shows the line from the inbox of any of its agents, so one takes it.
-      // The inbox a thread began with comes first, because its own record is all that some readers
-      // read.
-      const lineInboxID = inboxIDs.includes(threadID) ? threadID : inboxIDs[0];
+      const [lineInboxID] = inboxIDs;
 
       if (lineInboxID === undefined) {
         return refuse({ kind: 'agent-left' } as const);
-      }
-
-      if (threadID === CONVERSATION_THREAD_ID) {
-        await chat.open(tx.wired);
       }
 
       for (const inboxID of inboxIDs) {

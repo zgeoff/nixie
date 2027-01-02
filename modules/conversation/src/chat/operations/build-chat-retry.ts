@@ -2,7 +2,6 @@ import { toSentenceStart } from '@heynixie/agent';
 import { done, field, refuse } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { schemas } from '../../ordinary/schemas.ts';
 import type { Participant } from '../../ordinary/types.ts';
 import { AGENT_LEFT_TEXT, agentLeftRefusal } from '../schema/agent-left-refusal.ts';
@@ -25,7 +24,7 @@ export function buildChatRetry(
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'ownerName' | 'ordinary'>,
 ) {
-  const agentType = options.ordinary?.agentSubjectType;
+  const agentType = options.ordinary.agentSubjectType;
   const agentID = agentType === undefined ? z.string().min(1) : field.id(agentType);
 
   return kit.operation({
@@ -73,10 +72,6 @@ export function buildChatRetry(
 
       if (picked.kind !== 'inbox') {
         return refuse(picked);
-      }
-
-      if (threadID === CONVERSATION_THREAD_ID) {
-        await chat.open(tx.wired);
       }
 
       await chat.deliver(tx.wired, picked.inboxID, 'retried', {

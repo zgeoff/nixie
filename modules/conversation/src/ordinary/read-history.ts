@@ -4,7 +4,6 @@ import type { RecordQuery, RecordedMessage } from '@heynixie/threads';
 import { sql } from 'kysely';
 import { CHAT_MESSAGE_TYPES } from '../chat/chat-message-types.ts';
 import { parsePostedFiles } from '../chat/operations/parse-posted-files.ts';
-import { pickMessageAuthor } from '../chat/operations/pick-message-author.ts';
 import { pickMessageText } from '../chat/operations/pick-message-text.ts';
 import type { ChatScope, CreateConversationOptions } from '../chat/types.ts';
 import { dropRepeatedNotices } from './drop-repeated-notices.ts';
@@ -310,7 +309,13 @@ function toInboxMessage(
       : { kind: 'agent', agentID: origin.agentID };
 
   const value = entry.value;
-  const inboxAuthor = query.includesUserOnly === true ? pickMessageAuthor(entry) : null;
+
+  const senderThreadID =
+    query.includesUserOnly === true &&
+    entry.from.kind === 'thread' &&
+    entry.from.threadID !== entry.threadID
+      ? entry.from.threadID
+      : null;
 
   const turnID =
     entry.type === 'conversation.failed' &&
@@ -336,8 +341,7 @@ function toInboxMessage(
     atMs: entry.atMs,
     seq: entry.seq,
     author,
-    originThreadID:
-      origin?.threadID ?? (inboxAuthor?.kind === 'sender' ? (inboxAuthor.threadID ?? null) : null),
+    originThreadID: origin?.threadID ?? senderThreadID,
     scheduleID: null,
     replyTo: null,
     recipientMembershipIDs: [],

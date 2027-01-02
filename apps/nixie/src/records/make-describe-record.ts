@@ -1,12 +1,13 @@
 import type { ThreadToolUses, ToolUseQuery } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { createConversation } from '@heynixie/conversation';
-import type { Actor, WiredRead } from '@heynixie/kernel';
+import type { ActionID, Actor, WiredRead, createKernelPorts } from '@heynixie/kernel';
 import { MEMORY_ITEM_TYPE } from '@heynixie/memory';
 import type { DescribeRecord } from '@heynixie/notebook';
 import { findAskingThread } from '@heynixie/threads';
 import type { ThreadsService } from '@heynixie/threads';
+import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
+import type { ReadCallParent } from '../types.ts';
 import { formatMessageWords } from './format-message-words.ts';
 import type { MessageSender } from './format-message-words.ts';
 
@@ -14,6 +15,9 @@ export interface RecordNeeds {
   readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
   readonly ownerName: string;
   readonly readRecord: ThreadsService['readRecord'];
+  readonly readRecordedMessage: ThreadsService['readRecordedMessage'];
+  readonly readActionWork: ReturnType<typeof createKernelPorts>['readActionWork'];
+  readonly readCallParent: ReadCallParent;
   readonly readOrdinary: () => ReturnType<typeof createConversation>['ordinary'];
 
   // The gist of a memory, or null when it is forgotten or the action may not recall it.
@@ -22,20 +26,35 @@ export interface RecordNeeds {
   readonly readZone: (wired: WiredRead) => Promise<string>;
 }
 
-// The words that one feature shows for another's record. A caller that may recall memory sees any
-// gist. For an inbox's messages and for tools, look in the acting thread or in the conversation for
-// the user. The user sees a message that any thread published, and an agent one that it wrote or got.
+// The words that one feature shows for another's record, by a caller that may recall memory. The
+// user gets them from the record's own thread, and an agent from the thread it acts in: a message it
+// wrote or got, and the title of a thread it takes part in now.
 export function makeDescribeRecord(needs: RecordNeeds): DescribeRecord {
-  return (wired, action, subject) => {
+  return async (wired, action, subject) => {
     if (subject.type === MEMORY_ITEM_TYPE) {
       return needs.readMemoryGist(wired, action, subject);
     }
 
     const isForUser = action === null || needs.isOwner(action.actor);
-    const threadID = isForUser ? CONVERSATION_THREAD_ID : findAskingThread(action.cause);
+    const askingID = action === null ? null : findAskingThread(action.cause);
+
+    if (!isForUser && askingID === null) {
+      return null;
+    }
+
+    const threadID = isForUser
+      ? await readRecordThread(needs, wired, subject.type, subject.id)
+      : askingID;
+
+    if (subject.type === 'threads.thread') {
+      return readTitle(needs, wired, {
+        subjectID: subject.id,
+        askingID: isForUser ? null : askingID,
+      });
+    }
 
     if (threadID === null) {
-      return Promise.resolve(null);
+      return null;
     }
 
     const asks = { isForUser, threadID };
@@ -43,14 +62,86 @@ export function makeDescribeRecord(needs: RecordNeeds): DescribeRecord {
     return match(subject.type)
       .with('threads.message', () => readMessageWords(needs, wired, asks, subject.id))
       .with('conversation.message', () => readPublishedWords(needs, wired, asks, subject.id))
-      .with('threads.thread', () => {
-        const name = subject.id === CONVERSATION_THREAD_ID ? 'the conversation' : null;
-
-        return Promise.resolve(name);
-      })
       .with('kernel.action', () => readActionWords(needs, wired, asks, subject.id))
       .otherwise(() => Promise.resolve(null));
   };
+}
+
+// The inbox or thread that holds a record, or null for a record that none does.
+function readRecordThread(
+  needs: RecordNeeds,
+  wired: WiredRead,
+  type: string,
+  id: string,
+): Promise<string | null> {
+  return match(type)
+    .with('threads.message', async () => {
+      const message = await needs.readRecordedMessage(wired, id);
+
+      return message?.threadID ?? null;
+    })
+    .with('conversation.message', async () => {
+      const message = await needs.readOrdinary().readInspectionMessage(wired, id);
+
+      return message?.threadID ?? null;
+    })
+    .with('kernel.action', async () => {
+      const work = await needs.readActionWork(wired, toTagged<ActionID>(id));
+
+      return work === null ? null : findAskingThread(work.cause);
+    })
+    .otherwise(() => Promise.resolve(null));
+}
+
+interface TitleAsk {
+  // of the inbox or call that the record names
+  readonly subjectID: string;
+
+  // the thread that an agent asks from, or null for the user
+  readonly askingID: string | null;
+}
+
+// The title of the thread that the record names. A call shows that of the thread it came from.
+async function readTitle(
+  needs: RecordNeeds,
+  wired: WiredRead,
+  ask: TitleAsk,
+): Promise<string | null> {
+  const ordinary = needs.readOrdinary();
+
+  const threadID = await readInboxThread(needs, wired, ask.subjectID);
+
+  if (threadID === null) {
+    return null;
+  }
+
+  if (ask.askingID !== null) {
+    const call = await needs.readCallParent(wired, ask.askingID);
+    const reader = await ordinary.readParticipation(wired, call?.agentInboxID ?? ask.askingID);
+    const participants = await ordinary.readParticipants(wired, threadID);
+
+    if (!participants.some((one) => one.agentID === reader?.agentID)) {
+      return null;
+    }
+  }
+
+  return ordinary.readThreadTitle(wired, threadID);
+}
+
+async function readInboxThread(
+  needs: RecordNeeds,
+  wired: WiredRead,
+  inboxID: string,
+): Promise<string | null> {
+  const call = await needs.readCallParent(wired, inboxID);
+
+  if (call !== null) {
+    return call.threadID;
+  }
+
+  const participant = await needs.readOrdinary().readParticipation(wired, inboxID, 'historical');
+
+  return participant?.threadID ?? null;
 }
 
 interface Asks {
@@ -89,8 +180,9 @@ async function readPublishedWords(
 ): Promise<string | null> {
   const ordinary = needs.readOrdinary();
 
-  const message = await ordinary?.readInspectionMessage(wired, messageID);
-  const reader = await ordinary?.readParticipation(wired, asks.threadID);
+  const message = await ordinary.readInspectionMessage(wired, messageID);
+
+  const reader = asks.isForUser ? null : await ordinary.readParticipation(wired, asks.threadID);
 
   if (!message) {
     return null;
@@ -101,13 +193,13 @@ async function readPublishedWords(
   const isReaders =
     author.kind === 'agent' &&
     author.agentID === reader?.agentID &&
-    message.threadID === reader.threadID;
+    message.threadID === reader?.threadID;
 
   // An agent that joined later reads an earlier message only once it is shared.
   const received =
     asks.isForUser || isReaders
       ? message
-      : await ordinary?.readMessage(wired, { inboxID: asks.threadID, messageID });
+      : await ordinary.readMessage(wired, { inboxID: asks.threadID, messageID });
 
   if (!received) {
     return null;

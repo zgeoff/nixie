@@ -23,6 +23,11 @@ test.each([
     page: 'signed-in',
     snapshot: '- textbox "Message" [ref=e9]: Heron count\n- button "Send" [ref=e10]',
   },
+  {
+    name: 'the page that starts a thread',
+    page: 'signed-in',
+    snapshot: '- textbox "Message" [ref=e9]\n- button "Start thread" [disabled] [ref=e10]',
+  },
   { name: 'a loading page', page: null, snapshot: '- main [ref=e1]' },
   {
     name: 'prose that names the textbox',

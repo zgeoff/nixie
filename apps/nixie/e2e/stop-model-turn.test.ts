@@ -26,7 +26,9 @@ test('it takes no request once SIGTERM arrives, keeps the answer the model is gi
 
   const token = await ctx.nixie.enrol(first);
 
-  await ctx.nixie.connect(first, token).act('conversation.post', { text: 'Note the ferns.' });
+  await ctx.nixie
+    .connect(first, token)
+    .act('conversation.create-thread', { message: 'Note the ferns.' });
 
   await held.arrived;
 

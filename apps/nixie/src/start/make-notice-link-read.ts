@@ -19,8 +19,8 @@ export function makeNoticeLinkRead(
     }
 
     const threadID =
-      inboxID === null ? null : await ordinary?.recordLookup.readThread(wired, inboxID);
+      inboxID === null ? null : await ordinary.recordLookup.readThread(wired, inboxID);
 
-    return typeof threadID === 'string' ? buildThreadLink(threadID) : '/';
+    return threadID === null ? '/' : buildThreadLink(threadID);
   };
 }

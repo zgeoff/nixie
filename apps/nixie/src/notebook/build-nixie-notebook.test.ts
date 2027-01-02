@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionID, SubjectID, SubjectRef } from '@heynixie/kernel';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { openTestProcess } from '@heynixie/script-replay/test-utils';
@@ -15,6 +14,10 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import type { AssistantTestHostOptions } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { openAnsweredThread } from '../test-utils/open-answered-thread.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
+import { readTestThread } from '../test-utils/read-test-thread.ts';
 
 interface NoteInput {
   readonly title: string;
@@ -37,24 +40,27 @@ async function setupTest(
 
   const waitForAnswer = (answer: string) =>
     waitFor(async () => {
-      const read = await nixie.you.act('conversation.read', {});
+      const read = await readTestMessages(nixie.you);
 
       expect(JSON.stringify(read)).toInclude(answer);
     });
 
-  const assistant = nixie.host.capability(
-    getTestAgent(nixie),
-    [
-      'notebook.write',
-      'notebook.edit',
-      'notebook.link',
-      'notebook.walk',
-      'notebook.list-broken-links',
-      'memory.recall',
-      'kernel.result',
-    ],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
-  );
+  const assistantWith = (cause: readonly SubjectRef[]) =>
+    nixie.host.capability(
+      getTestAgent(nixie),
+      [
+        'notebook.write',
+        'notebook.edit',
+        'notebook.link',
+        'notebook.walk',
+        'notebook.list-broken-links',
+        'memory.recall',
+        'kernel.result',
+      ],
+      { cause },
+    );
+
+  const assistant = assistantWith([{ type: 'threads.thread', id: 'garden-inbox' }]);
 
   return {
     requests: testHost.scripted.requests,
@@ -104,16 +110,31 @@ async function setupTest(
       return subjects;
     },
     post: async (text: string) => {
-      const posted = await nixie.you.act('conversation.post', { text });
+      const posted = await postTestMessage(nixie.you, { message: text });
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
     },
     waitForAnswer,
 
+    // A thread opened and answered before the test queues a reply, and the assistant in it.
+    openDesk: async () => {
+      const thread = await openAnsweredThread(nixie.you, testHost.scripted);
+
+      return { ...thread, assistant: assistantWith(thread.cause) };
+    },
+
+    // The thread that the last message is in, and the assistant as it asks from there.
+    readThread: async () => {
+      const thread = await readTestThread(nixie.you);
+
+      invariant(thread !== null, 'a thread is open');
+
+      return { ...thread, assistant: assistantWith(thread.cause) };
+    },
+
     // Posts a message, and waits until the conversation shows the assistant's answer to it.
     postAndWait: async (text: string, answer: string) => {
-      await nixie.you.act('conversation.post', { text });
-
+      await postTestMessage(nixie.you, { message: text });
       await waitForAnswer(answer);
     },
     askBefore: (operation: string) =>
@@ -141,13 +162,17 @@ async function setupTest(
     },
 
     // Asks to add a line to the first version of a note, under a rule that holds each edit.
-    askToAppend: async (noteID: SubjectID<'notebook.note'>, append: string) => {
+    askToAppend: async (
+      noteID: SubjectID<'notebook.note'>,
+      append: string,
+      from: ReturnType<typeof assistantWith> = assistant,
+    ) => {
       await nixie.you.act('rules.change', {
         kind: 'write',
         body: { name: 'ask edits', ruling: 'ask', effects: ['notebook.edit'] },
       });
 
-      const asked = await assistant.act('notebook.edit', { noteID, version: 1, append });
+      const asked = await from.act('notebook.edit', { noteID, version: 1, append });
 
       invariant(asked.kind === 'asked', `the edit ended ${asked.kind}`);
 
@@ -208,7 +233,11 @@ async function setupTest(
       return counts;
     },
     readTranscriptText: async () => {
-      const read = await nixie.you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const thread = await readTestThread(nixie.you);
+
+      invariant(thread !== null, 'a thread is open');
+
+      const read = await nixie.you.act('agent.transcript', { threadID: thread.inboxID });
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
@@ -572,15 +601,16 @@ test('it keeps the result of an earlier walk after the message is forgotten', as
 
   invariant(cited !== undefined, 'the message was delivered');
 
+  const desk = await ctx.readThread();
   const written = await ctx.writeAsAssistant({ title: 'Kiln log', body: 'Firing notes.' });
 
-  await ctx.assistant.actByName('notebook.link', {
+  await desk.assistant.actByName('notebook.link', {
     fromNoteID: written.noteID,
     to: cited,
     type: 'cites',
   });
 
-  const walked = await ctx.assistant.act('notebook.walk', { noteID: written.noteID });
+  const walked = await desk.assistant.act('notebook.walk', { noteID: written.noteID });
 
   invariant(
     walked.kind === 'done' && JSON.stringify(walked.value).includes('quokka'),
@@ -595,11 +625,15 @@ test('it keeps the result of an earlier walk after the message is forgotten', as
 });
 
 test('it refuses a link to a trigger, and to a message that never existed', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest([{ text: 'Noted.' }]);
   const written = await ctx.writeAsAssistant({ title: 'Kiln log', body: 'Firing notes.' });
 
+  await ctx.post('Fire the kiln.');
+
+  const desk = await ctx.readThread();
+
   await ctx.you.act('threads.wait', {
-    threadID: 'conversation',
+    threadID: desk.threadID,
     note: 'Glaze the bowls.',
     when: { on: 'time.at', match: { at: ctx.readNowMs() + 3_600_000 } },
   });
@@ -631,8 +665,10 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
     expect(ctx.requests).toHaveLength(1);
   });
 
+  const desk = await ctx.readThread();
+
   await ctx.you.act('threads.wait', {
-    threadID: 'conversation',
+    threadID: desk.threadID,
     note: 'Glaze the bowls.',
     when: { on: 'time.at', match: { at: ctx.readNowMs() + 3_600_000 } },
   });
@@ -644,7 +680,7 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
 
   const links = await Promise.all(
     cited.map((cite) =>
-      ctx.assistant.actByName('notebook.link', {
+      desk.assistant.actByName('notebook.link', {
         fromNoteID: written.noteID,
         to: cite,
         type: 'cites',
@@ -668,9 +704,7 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
 
   invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
 
-  const messages = await ctx.you.act('conversation.read', {});
-
-  invariant(messages.kind === 'done', `the conversation read ended ${messages.kind}`);
+  const messages = await readTestMessages(ctx.you);
 
   const left = {
     reasons: activity.value.records
@@ -680,12 +714,12 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
         new Set(record.rulings.map((ruling) => ruling.ruling.reason.text)),
       ]),
     note: await ctx.you.act('notebook.read', { noteID: written.noteID }),
-    texts: messages.value.map((message) => (message.state === 'present' ? message.text : null)),
+    texts: messages.value.map((message) => message.text),
   };
 
   expect(left).toStrictEqual({
     reasons: [
-      ['conversation.post', new Set(['you acted'])],
+      ['conversation.create-thread', new Set(['you acted'])],
       ['threads.wait', new Set(['you acted'])],
       ['notebook.write', new Set([expect.stringContaining('allows notebook.write')])],
       ['notebook.link', new Set([expect.stringContaining('allows notebook.link')])],
@@ -706,7 +740,10 @@ test.each([
 ])(
   'it says why nixie refused an edit you approved once $name had changed, to you and to the assistant',
   async (row) => {
-    const ctx = await setupTest([{ text: 'Added.' }, { text: 'I read it again.' }]);
+    const ctx = await setupTest();
+    const desk = await ctx.openDesk();
+
+    ctx.reply({ text: 'Added.' }, { text: 'I read it again.' });
 
     const note = await ctx.writeAsAssistant({
       title: 'Beds',
@@ -714,8 +751,8 @@ test.each([
       isPrivate: row.isPrivate,
     });
 
-    const first = await ctx.askToAppend(note.noteID, ' Weed.');
-    const second = await ctx.askToAppend(note.noteID, ' Water.');
+    const first = await ctx.askToAppend(note.noteID, ' Weed.', desk.assistant);
+    const second = await ctx.askToAppend(note.noteID, ' Water.', desk.assistant);
 
     await ctx.approveAction(first);
 

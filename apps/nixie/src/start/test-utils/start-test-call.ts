@@ -1,6 +1,9 @@
 import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { openTestThread } from '../../test-utils/open-test-thread.ts';
+import { readTestThread } from '../../test-utils/read-test-thread.ts';
+import type { TestClient } from '../../test-utils/types.ts';
 import type { NixieHost } from '../open-nixie-host.ts';
 
 // Starts a call from a signed-in browser as its page does. The browser plays each reply at once.
@@ -16,7 +19,7 @@ export async function startTestCall(
 ) {
   const desk = nixie.youOn(sessionID);
   const tabID = 'tab-one-1';
-  const to = target ?? { threadID: 'conversation' };
+  const to = target ?? { threadID: await readCallThreadID(desk) };
 
   const call =
     'ringCallID' in to
@@ -67,4 +70,17 @@ export async function startTestCall(
       browser.closed();
     },
   };
+}
+
+// The thread that last had a message, or a new one while there is none.
+async function readCallThreadID(desk: TestClient): Promise<string> {
+  const latest = await readTestThread(desk);
+
+  if (latest !== null) {
+    return latest.threadID;
+  }
+
+  const opened = await openTestThread(desk);
+
+  return opened.threadID;
 }

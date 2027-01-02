@@ -6,49 +6,24 @@ import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { startTalkHost } from '../../test-utils/start-talk-host.ts';
 
 async function setupTest() {
-  const host = await startTalkHost({
-    ordinary: {
-      isUser: (id) => id === 'owner',
-      initialAgentID: 'shed-agent',
-      readAgentID: () => Promise.resolve('shed-agent'),
-      readAgentName: () => Promise.resolve('Forest'),
-      resolveAgent: (_wired, choice) =>
-        Promise.resolve({ agentID: choice.agentID ?? 'shed-agent' }),
-      scrubText: (text) => text,
-      giveWithoutRecipients: () => Promise.resolve(null),
-      stopMembershipTriggers: () => Promise.resolve([]),
-      readMembershipTriggers: () => Promise.resolve([]),
-      slots: 4,
-    },
-  });
+  const host = await startTalkHost({ ordinary: { slots: 4 } });
 
   return {
     ...host,
 
-    // Opens a second thread with one agent, whose turn on the first message the model answers.
+    // Opens a thread with one agent, whose turn on the first message the model answers.
     openThread: async () => {
       host.script({ text: 'Noted.' });
 
-      const opened = await host.you().act('conversation.create-thread', {
-        message: 'The gutter drips.',
-        agentID: 'shed-agent',
-      });
-
-      const threadID = schemas.threadIDInput.parse(pickDoneValue(opened).threadID);
-
-      const read = await host.you().act('conversation.read-thread', { threadID });
-
-      const [participant] = pickDoneValue(read).thread.participants;
-
-      invariant(participant !== undefined, 'the thread has its agent');
+      const thread = await host.openThread('The gutter drips.');
 
       await waitFor(async () => {
-        const turns = await host.readTurns(participant.inboxID);
+        const turns = await host.readTurns(thread.inboxID);
 
         expect(turns).toMatchObject([{ outcome: 'finished' }]);
       });
 
-      return threadID;
+      return thread.threadID;
     },
     addAgent: async (threadID: ReturnType<typeof schemas.threadIDInput.parse>) => {
       await host.you().act('conversation.add-agent', { threadID, agentID: 'orchard-agent' });

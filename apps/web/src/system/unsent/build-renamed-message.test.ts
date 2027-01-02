@@ -5,7 +5,7 @@ import type { UnsentMessage } from './types.ts';
 test('it gives a message a new ID and session, and forgets its tries and its uploads', () => {
   const message: UnsentMessage = {
     clientActionID: 'press-1',
-    operation: 'conversation.post',
+    operation: 'garden.post',
     about: null,
     sessionID: 'session-1',
     text: 'What is this?',

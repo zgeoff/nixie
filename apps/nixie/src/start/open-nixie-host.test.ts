@@ -11,6 +11,7 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 
 interface EventRows {
   readonly events_log: {
@@ -40,7 +41,7 @@ async function setupTest() {
 
     seed: {
       message: async () => {
-        const posted = await you.act('conversation.post', { text: 'Buy marigold seed' });
+        const posted = await postTestMessage(you, { message: 'Buy marigold seed' });
 
         invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
@@ -179,6 +180,38 @@ test.each([
     });
   },
 );
+
+test('it tells a client that connects of the turn that a heartbeat opens, while its first request still runs', async () => {
+  const ctx = await setupTest();
+
+  const answer = Promise.withResolvers<void>();
+
+  const thread = await ctx.openThread('Mind the seedlings.');
+
+  await waitFor(async () => {
+    const turns = await ctx.you.act('agent.turns', { threadID: thread.inboxID, sinceMs: 0 });
+
+    expect(turns).toMatchObject({ value: [{ outcome: 'finished' }] });
+  });
+
+  ctx.scripted.push({ text: 'They are fine.', gate: answer.promise });
+
+  await ctx.you.act('conversation.set-heartbeat', { threadID: thread.threadID, minutes: 15 });
+
+  ctx.advanceClock(15 * 60_000);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(2);
+  });
+
+  const previews = await ctx.nixie.readCurrentPreviews();
+
+  answer.resolve();
+
+  expect(previews).toStrictEqual([
+    { kind: 'turn-started', threadID: thread.inboxID, turnID: expect.any(String) },
+  ]);
+});
 
 test('it leaves no expired result in the write-ahead log', async () => {
   const ctx = await setupTest();

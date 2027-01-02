@@ -6,7 +6,6 @@ import { Pressable } from '../../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
 import { buildThreadPath } from './build-thread-path.ts';
 import { NewThreadLink } from './new-thread-link.tsx';
@@ -62,16 +61,6 @@ export function ThreadsPage(): ReactNode {
     agents.flatMap((agent) => (agent.name === null ? [] : [[agent.agentID, agent.name] as const])),
   );
 
-  // The first row waits for the list, because a row that moves as the list loads loses your click.
-  const showsOriginal = query === '' && !threads.isPending && !rows.has(CONVERSATION_THREAD_ID);
-
-  const visible = showsOriginal
-    ? [
-        { threadID: CONVERSATION_THREAD_ID, subject: 'Conversation', participants: [] },
-        ...rows.values(),
-      ]
-    : [...rows.values()];
-
   return (
     <main className={pageStyles.page}>
       <div className={header}>
@@ -112,7 +101,7 @@ export function ThreadsPage(): ReactNode {
       {query !== '' && threads.isSuccess && rows.size === 0 ? <p>No threads found.</p> : null}
       {pins.error === null ? null : <p role="alert">{pins.error}</p>}
       <ul aria-label="Threads" className={pageStyles.list}>
-        {visible.map((thread) => (
+        {[...rows.values()].map((thread) => (
           <li className={row} key={thread.threadID}>
             <div className={information}>
               <Link className={subject} to={buildThreadPath(thread.threadID)}>
@@ -120,14 +109,12 @@ export function ThreadsPage(): ReactNode {
               </Link>
               <ThreadParticipants names={names} participants={thread.participants} />
             </div>
-            {thread.threadID === CONVERSATION_THREAD_ID ? null : (
-              <ThreadPin
-                threadID={thread.threadID}
-                subject={thread.subject}
-                isPinned={pins.ids.includes(thread.threadID)}
-                onChange={pins.updatePin}
-              />
-            )}
+            <ThreadPin
+              threadID={thread.threadID}
+              subject={thread.subject}
+              isPinned={pins.ids.includes(thread.threadID)}
+              onChange={pins.updatePin}
+            />
           </li>
         ))}
       </ul>

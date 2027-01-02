@@ -4,6 +4,9 @@ import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
+import { readTestThread } from '../test-utils/read-test-thread.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 async function setupTest(
@@ -20,15 +23,28 @@ async function setupTest(
   const you = testHost.nixie.you;
 
   const readTexts = async () => {
-    const read = await you.act('conversation.read', {});
+    const read = await readTestMessages(you);
 
     invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-    return read.value.map((message) => (message.state === 'present' ? message.text : null));
+    return read.value.map((message) => message.text);
   };
 
   return {
     you,
+
+    // Opens a thread and waits for its answer, so its turn reorders no later thread.
+    openDesk: async () => {
+      const thread = await testHost.openThread('Open the desk.');
+
+      await waitFor(async () => {
+        const texts = await readTexts();
+
+        expect(texts).toHaveLength(2);
+      });
+
+      return thread;
+    },
     host: testHost.nixie.host,
     actors: testHost.nixie.actors,
     listAgents: testHost.nixie.listAgents,
@@ -55,7 +71,7 @@ async function setupTest(
     // Posts from a device in a zone, and returns once the model has answered.
     post: async (text: string, zone: string) => {
       const before = await readTexts();
-      const posted = await you.act('conversation.post', { text, zone });
+      const posted = await postTestMessage(you, { message: text, zone });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
@@ -73,29 +89,31 @@ test('it tells an agent that has memory and no recall tool nothing about recall'
 
   await ctx.post('My name is Robin.', 'Australia/Sydney');
 
-  const messages = await ctx.you.act('conversation.read', {});
+  const thread = await readTestThread(ctx.you);
+  const messages = await readTestMessages(ctx.you);
 
+  invariant(thread !== null, 'the post opened a thread');
   invariant(messages.kind === 'done', 'the conversation loaded');
 
-  const remembered = await buildAssistantMemory(ctx).act('memory.remember', {
+  const remembered = await buildAssistantMemory(ctx, thread).act('memory.remember', {
     text: 'Name is Robin',
     gist: 'their name',
     topic: 'people',
     subject: 'owner',
     sourceIDs: messages.value
       .slice(0, 1)
-      .map((message) => ({ type: 'threads.message', id: message.messageID })),
+      .map((message) => ({ type: 'conversation.message', id: message.messageID })),
 
     // the other agent reads only what is system
     isSystem: true,
   });
 
-  const kept = await buildAssistantMemory(ctx).act('memory.remember', {
+  const kept = await buildAssistantMemory(ctx, thread).act('memory.remember', {
     text: 'Likes green tea',
     gist: 'their tea',
     topic: 'people',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+    sourceIDs: [{ type: 'threads.thread', id: thread.inboxID }],
   });
 
   invariant(kept.kind === 'done', () => JSON.stringify(kept));
@@ -130,13 +148,14 @@ test('it tells an agent that has memory and no recall tool nothing about recall'
 
 test('it tells the agent of a newer thread what you changed in memory meanwhile', async () => {
   const ctx = await setupTest('2027-05-08T00:00:00Z');
+  const desk = await ctx.openDesk();
 
-  const remembered = await buildAssistantMemory(ctx).act('memory.remember', {
+  const remembered = await buildAssistantMemory(ctx, desk).act('memory.remember', {
     text: 'The gate code is 4417',
     gist: 'gate code',
     topic: 'garden',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+    sourceIDs: [{ type: 'threads.thread', id: desk.inboxID }],
   });
 
   const opened = await ctx.you.act('conversation.create-thread', { message: 'Plan the orchard.' });
@@ -175,6 +194,7 @@ test('it tells the agent of a newer thread what you changed in memory meanwhile'
 
 test('it gives each agent of one thread its own memories and the system ones, and no others', async () => {
   const ctx = await setupTest('2027-05-08T00:00:00Z');
+  const desk = await ctx.openDesk();
   const created = await ctx.you.act('agents.create', { name: 'Juniper', memory: true });
   const actors = await ctx.you.act('kernel.actors', {});
 
@@ -187,10 +207,10 @@ test('it gives each agent of one thread its own memories and the system ones, an
   const remember = {
     topic: 'people',
     subject: 'owner' as const,
-    sourceIDs: [{ type: 'threads.thread' as const, id: 'conversation' }],
+    sourceIDs: [{ type: 'threads.thread' as const, id: desk.inboxID }],
   };
 
-  const assistant = buildAssistantMemory(ctx);
+  const assistant = buildAssistantMemory(ctx, desk);
 
   await assistant.act('memory.remember', { ...remember, text: 'Likes tea', gist: 'their tea' });
 
@@ -203,16 +223,18 @@ test('it gives each agent of one thread its own memories and the system ones, an
 
   await ctx.host
     .capability(juniper, ['memory.remember'], {
-      cause: [{ type: 'threads.thread', id: 'conversation' }],
+      cause: desk.cause,
     })
     .act('memory.remember', { ...remember, text: 'Grows kale', gist: 'their kale' });
 
+  const plot = await ctx.openDesk();
+
   await ctx.you.act('conversation.add-agent', {
-    threadID: field.id('conversation.thread').parse('conversation'),
+    threadID: plot.threadID,
     agentID: created.value.agentID,
   });
 
-  await ctx.you.act('conversation.post', { text: 'Good morning.' });
+  await postTestMessage(ctx.you, { message: 'Good morning.' });
 
   const read = (name: string) => {
     const input = ctx.readInputOf(name);
@@ -242,6 +264,7 @@ test('it gives each agent of one thread its own memories and the system ones, an
 
 test('it puts no memory index or news in front of an agent with memory off', async () => {
   const ctx = await setupTest('2027-05-08T00:00:00Z');
+  const desk = await ctx.openDesk();
   const listed = await ctx.you.act('agents.list', {});
 
   invariant(listed.kind === 'done', 'the agents were listed');
@@ -257,11 +280,11 @@ test('it puts no memory index or news in front of an agent with memory off', asy
   const remember = {
     topic: 'people',
     subject: 'owner' as const,
-    sourceIDs: [{ type: 'threads.thread' as const, id: 'conversation' }],
+    sourceIDs: [{ type: 'threads.thread' as const, id: desk.inboxID }],
     isSystem: true,
   };
 
-  const assistant = buildAssistantMemory(ctx);
+  const assistant = buildAssistantMemory(ctx, desk);
 
   await assistant.act('memory.remember', { ...remember, text: 'Likes tea', gist: 'their tea' });
   await ctx.post('Good morning.', 'Australia/Sydney');
@@ -300,35 +323,36 @@ test('it tells an agent that was added to the conversation what changed in memor
   const answer = { text: 'Noted.' };
   const silent = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
 
-  const ctx = await setupTest('2027-05-08T00:00:00Z', [answer, silent, answer, silent]);
+  const ctx = await setupTest('2027-05-08T00:00:00Z', [answer, answer, silent, answer, silent]);
+  const desk = await ctx.openDesk();
   const created = await ctx.you.act('agents.create', { name: 'Juniper', memory: true });
 
   invariant(created.kind === 'done', () => JSON.stringify(created));
 
   await ctx.you.act('conversation.add-agent', {
-    threadID: field.id('conversation.thread').parse('conversation'),
+    threadID: desk.threadID,
     agentID: created.value.agentID,
   });
 
-  await ctx.you.act('conversation.post', { text: 'Good morning.' });
+  await postTestMessage(ctx.you, { message: 'Good morning.' });
 
   await waitFor(() => {
     expect([
       ctx.countRequestsFor('You are Juniper'),
       ctx.countRequestsFor('You are the assistant'),
-    ]).toStrictEqual([1, 1]);
+    ]).toStrictEqual([1, 2]);
   });
 
-  await buildAssistantMemory(ctx).act('memory.remember', {
+  await buildAssistantMemory(ctx, desk).act('memory.remember', {
     text: 'Grows kale',
     gist: 'their kale',
     topic: 'people',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+    sourceIDs: [{ type: 'threads.thread', id: desk.inboxID }],
     isSystem: true,
   });
 
-  await ctx.you.act('conversation.post', { text: 'Good evening.' });
+  await postTestMessage(ctx.you, { message: 'Good evening.' });
 
   await waitFor(() => {
     expect(ctx.readInputOf('You are Juniper')).toContain('Memory changed outside');

@@ -6,7 +6,7 @@ test.each([
   { kind: 'no-file', expected: true },
   { kind: 'too-long', expected: false },
 ])('it answers $expected for a post refused with $kind', (row) => {
-  const error = new ActionFailureError('conversation.post', {
+  const error = new ActionFailureError('garden.post', {
     kind: 'refused',
     actionID: 'action-1',
     refusal: { kind: row.kind },

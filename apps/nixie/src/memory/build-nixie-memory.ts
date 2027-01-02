@@ -1,4 +1,3 @@
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { createConversation } from '@heynixie/conversation';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
@@ -87,7 +86,7 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     probeOwnMessage: (wired, action, source) =>
       match(source.type)
         .with('threads.message', async () => {
-          const message = await readNearMessage(needs, wired, source.id, action);
+          const message = await readAskedMessage(needs, wired, source.id, action);
 
           return message !== null && isFromUser(message);
         })
@@ -99,7 +98,7 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
           }
 
           // An agent that joined later got an earlier message only once it is shared.
-          const message = await needs.ordinary?.readMessage(wired, {
+          const message = await needs.ordinary.readMessage(wired, {
             inboxID,
             messageID: source.id,
           });
@@ -111,9 +110,8 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
   });
 }
 
-// A message has no thread in its ID. Looks in the conversation, then in the thread that asks when it
-// is another one.
-async function readNearMessage(
+// A message has no thread in its ID, so it counts only where the thread that asks holds it.
+async function readAskedMessage(
   needs: Pick<NixieMemoryNeeds, 'readRecord'>,
   wired: WiredRead,
   messageID: string,
@@ -121,15 +119,11 @@ async function readNearMessage(
 ): Promise<RecordedMessage | null> {
   const asking = findAskingThread(action.cause);
 
-  const near = new Set([CONVERSATION_THREAD_ID, ...(asking === null ? [] : [asking])]);
-
-  for (const threadID of near) {
-    const [message] = await needs.readRecord(wired, threadID, { messageID, limit: 1 });
-
-    if (message !== undefined) {
-      return message;
-    }
+  if (asking === null) {
+    return null;
   }
 
-  return null;
+  const [message] = await needs.readRecord(wired, asking, { messageID, limit: 1 });
+
+  return message ?? null;
 }

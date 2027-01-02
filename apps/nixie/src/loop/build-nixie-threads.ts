@@ -2,16 +2,16 @@ import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
 import type { createConversation } from '@heynixie/conversation';
 import { threads } from '@heynixie/threads';
 import type { ThreadsOptions } from '@heynixie/threads';
-import invariant from 'tiny-invariant';
 import { convertModelGrant } from '../accounts/convert-model-grant.ts';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { readInboxWorker } from '../agents/read-inbox-worker.ts';
 import { CONTEXT_CALLER, WAKE_SETTINGS } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
+import { convertInboxCause } from '../threads/convert-inbox-cause.ts';
 import type { ReadCallParent } from '../types.ts';
 import type { NixieReach } from './build-nixie-assistant.ts';
 
-type Ordinary = NonNullable<ReturnType<typeof createConversation>['ordinary']>;
+type Ordinary = ReturnType<typeof createConversation>['ordinary'];
 
 interface ThreadWiring extends Required<
   Pick<ThreadsOptions, 'capability' | 'giveFiles' | 'scrubText' | 'wordRecent'>
@@ -21,27 +21,20 @@ interface ThreadWiring extends Required<
   readonly reach: NixieReach;
   readonly readWakeLimit: ThreadsOptions['wakeLimit']['times'];
   readonly readCallParent: ReadCallParent;
-  readonly readOrdinary: () => Ordinary | undefined;
+  readonly readOrdinary: () => Ordinary;
   readonly readRegistry: () => ReturnType<typeof buildNixieAgents>;
   readonly triggerTargets: NonNullable<ThreadsOptions['triggerTargets']>;
 }
 
 export function buildNixieThreads(wiring: ThreadWiring) {
-  const ordinary = () => {
-    const bound = wiring.readOrdinary();
-
-    invariant(bound !== undefined, 'the standard distribution installs ordinary threads');
-
-    return bound;
-  };
-
-  const readRecord = () => ordinary().recordLookup;
+  const readRecord = () => wiring.readOrdinary().recordLookup;
 
   const readParticipation: Ordinary['readParticipation'] = (...args) =>
-    ordinary().readParticipation(...args);
+    wiring.readOrdinary().readParticipation(...args);
 
   const threading = threads.create({
     grantMigrations: [{ name: 'use-account-operations', convert: convertModelGrant }],
+    causeMigrations: [{ name: 'name-thread-in-cause', convert: convertInboxCause }],
     capability: wiring.capability,
     isUserMessage: (id) => id === wiring.actors.owner.id,
     triggerTargets: wiring.triggerTargets,

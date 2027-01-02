@@ -30,7 +30,7 @@ test('it reads back a message with its files, its age and why nixie refused it',
 test('it reads a copy with only the fields every message needs', () => {
   const text = JSON.stringify({
     clientActionID: 'press-1',
-    operation: 'conversation.post',
+    operation: 'garden.post',
     text: 'Water the ferns.',
     sessionID: 'session-1',
     writtenAtMs: 1_800_000_000_000,
@@ -40,7 +40,7 @@ test('it reads a copy with only the fields every message needs', () => {
 
   expect(parseUnsentMessage(text)).toStrictEqual({
     clientActionID: 'press-1',
-    operation: 'conversation.post',
+    operation: 'garden.post',
     about: null,
     sessionID: 'session-1',
     text: 'Water the ferns.',
@@ -72,7 +72,7 @@ test.each([
 ])('it counts all of the text as typed when a copy holds %s', (_case, pasted) => {
   const text = JSON.stringify({
     clientActionID: 'press-1',
-    operation: 'conversation.post',
+    operation: 'garden.post',
     text: 'Water the ferns.',
     pasted,
     sessionID: 'session-1',
@@ -91,7 +91,7 @@ test.each(['clientActionID', 'operation', 'text', 'sessionID', 'writtenAtMs'])(
   (field) => {
     const message = {
       clientActionID: 'press-1',
-      operation: 'conversation.post',
+      operation: 'garden.post',
       text: 'Water the ferns.',
       sessionID: 'session-1',
       writtenAtMs: 1_800_000_000_000,

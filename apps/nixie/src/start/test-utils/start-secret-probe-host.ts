@@ -1,5 +1,4 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, done } from '@heynixie/kernel';
 import type { Network } from '@heynixie/network';
 import { secrets } from '@heynixie/secrets';
@@ -9,6 +8,8 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
+import { readTestTranscript } from '../../test-utils/read-test-transcript.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NetworkSettings } from '../pick-network-settings.ts';
 import { systemIDs } from '../system-ids.ts';
@@ -68,7 +69,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
   const you = started.nixie.you;
 
   const readTurnsEnded = async () => {
-    const transcript = await you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+    const transcript = await readTestTranscript(you);
 
     invariant(transcript.kind === 'done', `the transcript read ended ${transcript.kind}`);
 
@@ -103,7 +104,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
       scripted.push({ toolUses: [{ name: 'probe_read', input: { ref } }] }, { text: 'I read it.' });
 
       const endedBefore = await readTurnsEnded();
-      const posted = await you.act('conversation.post', { text: 'Read the shed for me.' });
+      const posted = await postTestMessage(you, { message: 'Read the shed for me.' });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 

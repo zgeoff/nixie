@@ -112,16 +112,16 @@ test('it drops a turn from the glance when live work ends', async () => {
 
   ctx.streams.opened[0]?.push({
     kind: 'preview',
-    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+    preview: { kind: 'turn-started', threadID: 'shed-inbox', turnID: 'turn-1' },
   });
 
-  await rendered.findByRole('link', { name: /Conversation/u });
+  await rendered.findByRole('link', { name: /Working…/u });
 
   ctx.streams.opened[0]?.push({
     kind: 'preview',
     preview: {
       kind: 'turn-ended',
-      threadID: 'conversation',
+      threadID: 'shed-inbox',
       turnID: 'turn-1',
       outcome: 'finished',
     },

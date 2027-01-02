@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -18,10 +17,20 @@ async function setupTest() {
   const startAtMs = Date.parse('2027-03-02T09:00:00Z');
   const silent = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
 
-  const host = await startAssistantTestHost([], { isClockStill: true, startAtMs });
+  const host = await startAssistantTestHost([{ text: 'Morning.' }], {
+    isClockStill: true,
+    startAtMs,
+  });
 
   const you = host.nixie.you;
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const desk = await host.openThread();
+
+  await waitFor(() => {
+    expect(host.scripted.requests).toHaveLength(1);
+  });
+
+  const threadID = field.id('conversation.thread').parse(desk.threadID);
 
   const created = await you.act('agents.create', { name: 'Kestrel', tools: ['triggers_set'] });
 
@@ -58,7 +67,7 @@ async function setupTest() {
   // A trigger that comes one hour after the test starts.
   const setLater = async (more: Asked) => {
     const set = await you.act('threads.wait', {
-      threadID: CONVERSATION_THREAD_ID,
+      threadID,
       when: { on: 'time.at', match: { at: startAtMs + 3_600_000 } },
       ...(more.note === undefined ? {} : { note: more.note }),
       ...(more.agentID === undefined
@@ -69,15 +78,17 @@ async function setupTest() {
     return set;
   };
 
-  // The words of each request that one agent's model got.
+  // The words of each request that one agent's model got, after the one that opened the thread.
   const readWords = (fromGuest: boolean) =>
     host.scripted.requests
+      .slice(1)
       .filter((request) => request.system.includes('You are Kestrel.') === fromGuest)
       .map((request) =>
         request.messages.flatMap((message) => ('text' in message ? [message.text] : [])).join('\n'),
       );
 
   return {
+    threadID,
     host,
     you,
     guestID,
@@ -144,7 +155,7 @@ test('it wakes an agent that joined after the trigger was set, and each agent re
   ctx.host.advanceClock(3_600_000);
 
   await waitFor(() => {
-    expect(ctx.host.scripted.requests).toHaveLength(2);
+    expect(ctx.host.scripted.requests).toHaveLength(3);
   });
 
   const page = await ctx.readThread();
@@ -152,7 +163,7 @@ test('it wakes an agent that joined after the trigger was set, and each agent re
   expect({
     original: ctx.readWords(false).map((words) => words.split('Turn the compost.').length - 1),
     guest: ctx.readWords(true).map((words) => words.split('Turn the compost.').length - 1),
-    lines: page.messages.map((message) => message.text),
+    lines: page.messages.slice(2).map((message) => message.text),
   }).toStrictEqual({
     original: [1],
     guest: [1],
@@ -212,11 +223,13 @@ test('it adds its line and wakes nobody once every agent of the thread is retire
     const page = await ctx.readThread();
 
     expect(page.messages.map((message) => message.text)).toStrictEqual([
+      'Good morning.',
+      'Morning.',
       expect.stringContaining('Turn the compost.'),
     ]);
   });
 
-  expect(ctx.host.scripted.requests).toStrictEqual([]);
+  expect(ctx.host.scripted.requests).toHaveLength(1);
 });
 
 test('it adds its line to a thread of its own whose only agent is retired', async () => {
@@ -263,7 +276,7 @@ test('it adds its line to a thread of its own whose only agent is retired', asyn
     expect(lines.at(-1)).toContain('Turn the compost.');
   });
 
-  expect(ctx.host.scripted.requests).toHaveLength(1);
+  expect(ctx.host.scripted.requests).toHaveLength(2);
 });
 
 test.each([
@@ -278,7 +291,7 @@ test.each([
   const ended = row.isRetired
     ? await ctx.you.act('agents.retire', { agentID: ctx.guestID })
     : await ctx.you.act('conversation.remove-agent', {
-        threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+        threadID: ctx.threadID,
         membershipID,
       });
 
@@ -290,7 +303,7 @@ test.each([
     stopped: [
       {
         triggerID: expect.any(String),
-        threadID: CONVERSATION_THREAD_ID,
+        threadID: ctx.threadID,
         note: 'Turn the compost.',
       },
     ],
@@ -305,7 +318,7 @@ test('it lists the triggers that removing an agent would stop before it stops th
   await ctx.setLater({ note: 'Turn the compost.', agentID: ctx.guestID });
 
   const preview = await ctx.you.act('conversation.read-removal-preview', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: ctx.threadID,
     membershipID,
   });
 
@@ -326,12 +339,10 @@ test.each([
   await ctx.setLater({ note: 'Turn the compost.', agentID: ctx.guestID });
 
   const assistant = ctx.host.nixie.host.capability(getTestAgent(ctx.host.nixie), [row.operation], {
-    cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
   });
 
-  const input = row.isRemoval
-    ? { threadID: CONVERSATION_THREAD_ID, membershipID }
-    : { agentID: ctx.guestID };
+  const input = row.isRemoval ? { threadID: ctx.threadID, membershipID } : { agentID: ctx.guestID };
 
   const asked = await assistant.actByName(row.operation, input);
   const questions = await ctx.you.act('kernel.questions', { state: 'open' });
@@ -359,7 +370,7 @@ test('it shows no next time for a repeat that ends before it comes again, and th
   const ctx = await setupTest();
 
   await ctx.you.act('threads.wait', {
-    threadID: CONVERSATION_THREAD_ID,
+    threadID: ctx.threadID,
     when: {
       on: 'time.repeats',
       match: { schedule: { repeat: { frequency: 'hourly' }, zone: 'UTC' } },

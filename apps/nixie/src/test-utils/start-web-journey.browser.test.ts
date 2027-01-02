@@ -5,22 +5,51 @@ import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { openTestThread } from './open-test-thread.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
+import { readTestMessages } from './read-test-messages.ts';
 import { startWebJourney } from './start-web-journey.ts';
 import type { WebJourneyPlan } from './start-web-journey.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 
-function setupTest(plan: WebJourneyPlan) {
-  return startWebJourney(plan);
+async function setupTest(plan: WebJourneyPlan) {
+  const journey = await startWebJourney(plan);
+
+  return {
+    ...journey,
+
+    // Opens a thread called "Good morning." from another device, and waits for the model's first answer.
+    openAnsweredThread: async () => {
+      const laptop = await journey.openDevice();
+      const thread = await openTestThread(laptop);
+
+      await waitFor(async () => {
+        const read = await readTestMessages(laptop);
+
+        expect(read.value).toHaveLength(2);
+      });
+
+      return { laptop, thread };
+    },
+  };
 }
 
 test('it keeps keyboard navigation in the main sections without opening another menu', async () => {
-  const ctx = await setupTest({ conversation: [] });
+  const ctx = await setupTest({
+    conversation: [
+      () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  const opened = await ctx.openAnsweredThread();
 
   await ctx.openPage('Approvals');
   await ctx.waitForSelector('aside nav a[href="/approvals"][aria-current="page"]');
   await ctx.openPage('Threads');
-  await ctx.waitForSelector('main ul[aria-label="Threads"] a[href="/"]');
+
+  await ctx.waitForSelector(
+    `main ul[aria-label="Threads"] a[href="/threads/${opened.thread.threadID}"]`,
+  );
 
   const navigation: unknown = await ctx.view.evaluate(`(() => ({
     active: document.querySelector('nav[aria-label="Main"] [data-selected]')?.textContent,
@@ -59,9 +88,9 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   // the page of the rule that the save made
   await ctx.waitForSelector('section[aria-label="Edit the rule"]');
   await ctx.openPage('Threads');
-  await ctx.openPageLink('Conversation');
+  await ctx.openPageLink('New thread');
 
-  // the rule's form has text areas too, and stays on screen until the conversation replaces it
+  // the rule's form has text areas too, and stays on screen until the new thread's page replaces it
   await ctx.waitForSelector('textarea[aria-label=Message]');
   await ctx.send('Note that the sweet peas grow by the fence.');
   await ctx.waitForText('It waits for you.');
@@ -80,7 +109,7 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   expect(activity).toInclude('Add this rule: Ask before notebook.write.');
 });
 
-test('it sets the trigger that you ask for, and brings its note to the conversation when it fires', async () => {
+test('it sets the trigger that you ask for, and brings its note to the thread when it fires', async () => {
   const ctx = await setupTest({
     conversation: [
       buildSearchTurn(['triggers_set']),
@@ -116,7 +145,7 @@ test('it sets the trigger that you ask for, and brings its note to the conversat
 
   await ctx.waitForText('No trigger is set.');
   await ctx.openPage('Threads');
-  await ctx.openPageLink('Conversation');
+  await ctx.openPageLink('Tell me at two to water the beans.');
 
   const chat = await ctx.waitForText('The beans are dry.');
 
@@ -507,7 +536,7 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
   });
 });
 
-test('it shows the fresh-start marker after returning to the original conversation', async () => {
+test('it shows the fresh-start marker after returning to the thread', async () => {
   const ctx = await setupTest({
     conversation: [
       () => ({
@@ -524,8 +553,8 @@ test('it shows the fresh-start marker after returning to the original conversati
   await ctx.clickButton('Start fresh');
   await ctx.waitForText('Started fresh at');
   await ctx.openPage('Threads');
-  await ctx.waitForSelector('main ul[aria-label="Threads"] li:has(a[href="/"]) span');
-  await ctx.openPageLink('Conversation');
+  await ctx.waitForSelector('main ul[aria-label="Threads"] li:has(a[href^="/threads/"]) span');
+  await ctx.openPageLink('Count the seedlings.');
 
   const shown = await ctx.waitForText('Started fresh at');
 
@@ -601,7 +630,7 @@ test('it remembers what you tell it, and shows on the Memory page which words of
     conversation: [
       (body) => {
         // the ID that the request gives your message, inside the JSON
-        const messageID = /id=\\"(?<id>msg_[a-z0-9]{4})\\"/u.exec(body)?.groups?.['id'];
+        const messageID = /id=\\"(?<id>cvm_[a-z0-9]{4})\\"/u.exec(body)?.groups?.['id'];
 
         invariant(messageID !== undefined, 'the request names no message');
 
@@ -641,11 +670,19 @@ test('it remembers what you tell it, and shows on the Memory page which words of
 test('it shows the picture that you sent from another device, and opens it in full size', async () => {
   const ctx = await setupTest({
     conversation: [
+      () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
       () => ({ blocks: [{ type: 'text', text: 'A fine marrow.' }], stopReason: 'end_turn' }),
     ],
   });
 
-  const laptop = await ctx.openDevice();
+  const opened = await ctx.openAnsweredThread();
+
+  const laptop = opened.laptop;
+
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('Good morning.');
+  await ctx.waitForText('Morning.');
+
   const encoded = await encodeTestPicture({ width: 640, height: 480 }, 'png');
 
   const picture = new Uint8Array(encoded);
@@ -656,15 +693,9 @@ test('it shows the picture that you sent from another device, and opens it in fu
 
   invariant(uploaded.kind === 'uploaded', `the upload ended ${uploaded.kind}`);
 
-  const threadID = 'conversation';
-
-  const history = await laptop.act('conversation.read-thread', { threadID });
-
-  invariant(history.kind === 'done', 'the browser can read the original conversation');
-
   const sent = await laptop.act('conversation.send', {
-    threadID,
-    membershipVersion: history.value.thread.membershipVersion,
+    threadID: opened.thread.threadID,
+    membershipVersion: opened.thread.membershipVersion,
     message: 'Look at this.',
     files: [uploaded.fileID],
   });
@@ -863,10 +894,13 @@ test('it takes your call once you save the key, writes the note that you ask for
   );
 
   const ctx = await setupTest({
-    conversation: [],
+    conversation: [
+      () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
+    ],
     standIns: { 'https://api.grok.com': speech.url },
   });
 
+  await ctx.openAnsweredThread();
   await ctx.addMicrophone();
   await ctx.openPage('Call settings');
   await ctx.openSummary('Connect an account');
@@ -885,7 +919,7 @@ test('it takes your call once you save the key, writes the note that you ask for
   await ctx.waitForText('Setup complete.');
   await ctx.waitForText('Next call');
   await ctx.openPage('Threads');
-  await ctx.openPageLink('Conversation');
+  await ctx.openPageLink('Good morning.');
   await ctx.clickButton('Call');
   await ctx.waitForText('Connected');
 
@@ -925,9 +959,16 @@ test.each([
   { takenTo: 'nothing', takeFocus: 'link.blur()' },
   { takenTo: 'a button that does nothing', takeFocus: 'button.focus()' },
 ])('it follows a link whose focus the page moves to $takenTo before the press', async (row) => {
-  const ctx = await setupTest({ conversation: [] });
+  const ctx = await setupTest({
+    conversation: [
+      () => ({ blocks: [{ type: 'text', text: 'Morning.' }], stopReason: 'end_turn' }),
+    ],
+  });
+
+  const opened = await ctx.openAnsweredThread();
 
   await ctx.openPage('Threads');
+  await ctx.waitForSelector('main ul[aria-label="Threads"] a');
 
   // The page takes the focus off the first link in the list that gets it, once, as a page that draws
   // the list again does, after the step has seen the link focused and before its press.
@@ -943,12 +984,12 @@ test.each([
     }, true);
   })()`);
 
-  await ctx.openPageLink('Conversation');
+  await ctx.openPageLink('Good morning.');
   await ctx.waitForSelector('textarea[aria-label=Message]');
 
   const shown: unknown = await ctx.view.evaluate(
     '[globalThis.isFocusTakenByTest, location.pathname]',
   );
 
-  expect(shown).toStrictEqual([true, '/']);
+  expect(shown).toStrictEqual([true, `/threads/${opened.thread.threadID}`]);
 });

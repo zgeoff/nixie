@@ -4,15 +4,15 @@ import { startChatHost } from './start-chat-host.ts';
 
 test('it holds what the user posts and what the feature beside it sends, and answers neither', async () => {
   const chatHost = await startChatHost();
+  const thread = await chatHost.openThread('Morning');
 
-  await chatHost.owner.act('conversation.post', { text: 'Morning' });
-  await chatHost.sendReading('n-1', 'Soil is dry in bed 3');
+  await chatHost.sendReading(thread.inboxID, 'n-1', 'Soil is dry in bed 3');
 
   const owner = await chatHost.restart();
-  const read = await owner.act('conversation.read', {});
+  const read = await owner.act('conversation.read-thread', { threadID: thread.threadID });
 
-  expect(pickDoneValue(read)).toStrictEqual([
-    expect.objectContaining({ text: 'Morning' }),
-    expect.objectContaining({ text: 'Soil is dry in bed 3' }),
+  expect(pickDoneValue(read).messages.map((message) => message.text)).toStrictEqual([
+    'Morning',
+    'Soil is dry in bed 3',
   ]);
 });

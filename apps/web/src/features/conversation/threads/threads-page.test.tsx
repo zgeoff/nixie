@@ -116,10 +116,22 @@ test('it opens scheduled threads from the thread list', async () => {
   });
 });
 
-test('it shows the conversation once the threads load, so its link never moves under your click', async () => {
+test('it lists a thread only once the threads load', async () => {
   const stub = buildStubNixie({
     'agents.list': { agents: [], defaultAgentID: null },
-    'conversation.list': { items: [], next: null },
+    'conversation.list': {
+      items: [
+        {
+          threadID: 'orchard',
+          subject: 'Orchard plans',
+          heartbeatMinutes: null,
+          participants: [],
+          membershipVersion: 1,
+          messageID: null,
+        },
+      ],
+      next: null,
+    },
   });
 
   const gate = stub.hold('conversation.list');
@@ -127,16 +139,16 @@ test('it shows the conversation once the threads load, so its link never moves u
 
   await rendered.findByText('Loading threads…');
 
-  const early = rendered.queryByRole('link', { name: 'Conversation' });
+  const early = rendered.queryByRole('link', { name: 'Orchard plans' });
 
   gate.resolve();
 
-  const link = await rendered.findByRole('link', { name: 'Conversation' });
+  const link = await rendered.findByRole('link', { name: 'Orchard plans' });
 
-  expect({ early, loading: rendered.queryByText('Loading threads…') }).toStrictEqual({
+  expect({ early, href: link.getAttribute('href') }).toStrictEqual({
     early: null,
-    loading: null,
+    href: '/threads/orchard',
   });
 
-  expect(link).toHaveAttribute('href', '/');
+  expect(rendered.getByRole('button', { name: /^Pin/u })).toBeVisible();
 });

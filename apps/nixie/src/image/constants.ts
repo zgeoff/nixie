@@ -6,5 +6,4 @@ export const SERVED_OPERATIONS = [
   'conversation.create-thread',
   'conversation.read-thread',
   'conversation.send',
-  'conversation.read',
 ] as const;

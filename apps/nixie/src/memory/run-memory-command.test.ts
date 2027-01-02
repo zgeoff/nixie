@@ -5,6 +5,7 @@ import type { HostActionCommand } from '../host/act-through-host.ts';
 import { openHostCommands } from '../host/open-host-commands.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { parseMemoryArgs } from './parse-memory-args.ts';
 import type { MemoryCommandName } from './parse-memory-args.ts';
 import { runMemoryCommand } from './run-memory-command.ts';
@@ -41,9 +42,13 @@ function setupTest() {
     // Runs a command line against a stand-in for the running nixie.
     runLine,
     startNixie: async () => {
-      const testHost = await startAssistantTestHost([], { isStoreInMemory: true });
+      const testHost = await startAssistantTestHost([{ text: 'Noted.' }], {
+        isStoreInMemory: true,
+      });
 
       const nixie = testHost.nixie;
+
+      const thread = await testHost.openThread();
 
       const commands = openHostCommands(nixie, () =>
         Promise.reject(new Error('no test here makes a backup')),
@@ -64,12 +69,12 @@ function setupTest() {
             return { kind: 'answered', answer };
           }),
         remember: async (text: string) => {
-          const written = await buildAssistantMemory(nixie).act('memory.remember', {
+          const written = await buildAssistantMemory(nixie, thread).act('memory.remember', {
             text,
             gist: 'a taste',
             topic: 'Music',
             subject: 'owner',
-            sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+            sourceIDs: [{ type: 'threads.thread', id: thread.inboxID }],
           });
 
           invariant(written.kind === 'done', `the remember ended ${written.kind}`);
@@ -192,7 +197,7 @@ test('it takes a chat message and another forget between the facts of a reset', 
 
   invariant(first.kind === 'done' && first.value.left, 'the first forget counted what remains');
 
-  const posted = await ctx.nixie.you.act('conversation.post', { text: 'Hello' });
+  const posted = await postTestMessage(ctx.nixie.you, { message: 'Hello' });
   const other = await ctx.run('reset', '--only', 'memories', '--yes');
 
   const last = await ctx.nixie.you.act('memory.forget', {

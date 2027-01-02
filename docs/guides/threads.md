@@ -4,7 +4,8 @@
 2. Pick an agent or leave **Default agent** selected.
 3. Write your first message and press **Start thread**. nixie opens the thread.
 
-Reopen a thread from **Threads**, or use **Find threads** to search by subject.
+When you come back, nixie opens the thread you last had open on that device. Reopen any other thread
+from **Threads**, or use **Find threads** to search by subject.
 
 You can keep writing in the thread while an approval card waits. Answer the request on the card.
 While the agent is writing a reply, press **Interrupt** to stop its turn. If the thread has several

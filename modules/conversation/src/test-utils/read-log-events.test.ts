@@ -5,8 +5,8 @@ import { startChatHost } from './start-chat-host.ts';
 test('it reads the envelope of each event in the log, oldest first', async () => {
   const chatHost = await startChatHost();
 
-  await chatHost.owner.act('conversation.post', { text: 'Morning' });
-  await chatHost.owner.act('conversation.post', { text: 'Lunch at one' });
+  await chatHost.openThread('Morning');
+  await chatHost.openThread('Lunch at one');
 
   const events = await readLogEvents(chatHost.store);
 
@@ -16,6 +16,8 @@ test('it reads the envelope of each event in the log, oldest first', async () =>
     'threads.opened',
     'threads.assigned',
     'threads.delivered',
+    'threads.opened',
+    'threads.assigned',
     'threads.delivered',
   ]);
 });

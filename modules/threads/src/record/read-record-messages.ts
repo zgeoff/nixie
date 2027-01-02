@@ -111,7 +111,7 @@ export async function readRecordMessages(
         threadID: row.thread_id,
         seq: row.seq,
         sender: row.sender,
-        ...(query.includesReference === true && reference !== undefined ? { reference } : {}),
+        ...(reference === undefined ? {} : { reference }),
         state: isErased ? 'forgotten' : state,
       });
     }),

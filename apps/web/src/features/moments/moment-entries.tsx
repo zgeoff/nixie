@@ -12,7 +12,6 @@ import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
-import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
 import type { MomentEntry, MomentMessage, MomentToolUse } from './types.ts';
@@ -89,7 +88,7 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
               <FileView file={file} key={file} />
             ),
           )}
-          <EntryForget messageID={entry.messageID} threadID={props.threadID} />
+          <EntryForget entry={entry} />
         </>
       )}
     </li>
@@ -97,8 +96,7 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
 }
 
 interface EntryForgetProps {
-  readonly messageID: string;
-  readonly threadID: string;
+  readonly entry: MomentMessage;
 }
 
 function EntryForget(props: EntryForgetProps): ReactNode {
@@ -127,13 +125,14 @@ function EntryForget(props: EntryForgetProps): ReactNode {
     );
   }
 
-  const subject = { type: MESSAGE_SUBJECT_TYPE, id: props.messageID };
+  const kept = { type: MESSAGE_SUBJECT_TYPE, id: props.entry.messageID };
+  const reference = props.entry.reference;
 
   return (
     <ForgetConfirmation
-      {...(props.threadID === CONVERSATION_THREAD_ID
-        ? {}
-        : { call: { operation: 'kernel.forget' as const, input: { subject } } })}
+      {...(reference === undefined
+        ? { call: { operation: 'kernel.forget' as const, input: { subject: kept } } }
+        : {})}
       label="Forget this message"
       onClosed={() => {
         setOpen(false);
@@ -143,7 +142,7 @@ function EntryForget(props: EntryForgetProps): ReactNode {
       }}
       question="Forget this message for good? nixie erases its text."
       shownBy="moments.read"
-      subject={subject}
+      subject={reference ?? kept}
     />
   );
 }

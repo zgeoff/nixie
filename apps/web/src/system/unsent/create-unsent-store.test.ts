@@ -16,7 +16,7 @@ function setupTest() {
       const message = parseUnsentMessage(
         JSON.stringify({
           clientActionID,
-          operation: 'conversation.post',
+          operation: 'garden.post',
           text: 'Ferns.',
           sessionID: 'session-1',
           writtenAtMs: 1_800_000_000_000,

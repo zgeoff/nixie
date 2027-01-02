@@ -15,6 +15,7 @@ import { seedRestoreStage, throwHookFailure } from '@heynixie/store-sqlite/test-
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { listNixieFeatures } from '../schema/list-nixie-features.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { NIXIE_ROLES } from './constants.ts';
 import { openStoreHost } from './open-store-host.ts';
@@ -302,8 +303,8 @@ test('it opens a fresh attachment after reopening the files folder and reports a
 
   const stored = await first.files.writeUpload(fileID, { name: 'compass.png', bytes });
 
-  const posted = await first.you.act('conversation.post', {
-    text: 'Use this compass.',
+  const posted = await postTestMessage(first.you, {
+    message: 'Use this compass.',
     files: [fileID],
   });
 

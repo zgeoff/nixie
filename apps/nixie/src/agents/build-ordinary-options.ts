@@ -21,7 +21,6 @@ export function buildOrdinaryOptions(wiring: OrdinaryWiring): OrdinaryOptions {
   return {
     isUser: (actorID) => actorID === wiring.actors.owner.id,
     agentSubjectType: AGENT_SUBJECT_TYPE,
-    initialAgentID: (wired) => wiring.readRegistry().readDefault(wired),
     readAgentID: async (wired, actorID) => {
       const profile = await wiring.readRegistry().readByActor(wired, actorID);
 

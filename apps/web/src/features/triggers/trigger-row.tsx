@@ -14,7 +14,6 @@ import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 
 type Trigger = OutputOf<'threads.list-waits'>[number];
 
@@ -122,14 +121,6 @@ interface TriggerThreadProps {
 
 function TriggerThread(props: TriggerThreadProps): ReactNode {
   const linkThread = useWebModules().find((module) => module.linkThread !== undefined)?.linkThread;
-
-  if (props.threadID === CONVERSATION_THREAD_ID) {
-    return (
-      <Link className={pageStyles.link} to="/">
-        Main conversation
-      </Link>
-    );
-  }
 
   if (linkThread === undefined) {
     return <span className={pageStyles.muted}>Thread {props.threadID}</span>;

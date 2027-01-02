@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -25,7 +23,7 @@ test.each([
   const ctx = await setupTest([{ toolUses: [toolUse] }, { text: 'Sow them in May.' }]);
 
   await ctx.writeNote({ title: 'Marrows', body: 'Sow each marrow in May.' });
-  await ctx.act('conversation.post', { text: 'When do I sow marrows?' });
+  await ctx.post('When do I sow marrows?');
 
   const read = await ctx.waitForRequest(2);
 
@@ -58,7 +56,7 @@ test('it tells the model how to see pictures in execute and in script help', asy
     profiles: { openai: { connectionID, provider: 'openai-key', model: 'gpt-image-2.6-flare' } },
   });
 
-  await ctx.act('conversation.post', { text: 'How can you see pictures?' });
+  await ctx.post('How can you see pictures?');
 
   const help = await ctx.waitForRequest(2);
 
@@ -81,7 +79,7 @@ test('it runs the example that the description of execute shows', async () => {
   ]);
 
   await ctx.writeNote({ title: 'Marrow beds', body: 'Behind the garden shed.' });
-  await ctx.act('conversation.post', { text: 'What did I plan outside?' });
+  await ctx.post('What did I plan outside?');
 
   const read = await ctx.waitForRequest(2);
 
@@ -112,7 +110,7 @@ test.each([
     ]);
 
     await ctx.writeRule('ask', 'notebook.write');
-    await ctx.act('conversation.post', { text: 'Note when I sow peas.' });
+    await ctx.post('Note when I sow peas.');
     await ctx.waitForReply('I asked you.');
     await ctx.restart();
     await ctx.answer('approve');
@@ -138,7 +136,7 @@ test.each([
   ]);
 
   await ctx.writeRule('allow', 'post.send');
-  await ctx.act('conversation.post', { text: 'Post the seeds to the allotment.' });
+  await ctx.post('Post the seeds to the allotment.');
 
   await waitFor(() => {
     expect(ctx.office.sent).toHaveLength(1);
@@ -187,7 +185,7 @@ test.each([
   ]);
 
   await ctx.writeRule('ask', 'notebook.write');
-  await ctx.act('conversation.post', { text: 'Note when I sow peas.' });
+  await ctx.post('Note when I sow peas.');
   await ctx.waitForRequest(2);
 
   const before = await ctx.listQuestions();
@@ -221,13 +219,15 @@ test('it stops the script when you interrupt the turn that waits for it', async 
   ]);
 
   await ctx.writeRule('allow', 'post.send');
-  await ctx.act('conversation.post', { text: 'Post the seeds, then note it.' });
+  await ctx.post('Post the seeds, then note it.');
 
   await waitFor(() => {
     expect(ctx.office.sent).toHaveLength(1);
   });
 
-  await ctx.act('agent.interrupt', { threadID: 'conversation' });
+  const thread = await ctx.readThread();
+
+  await ctx.act('agent.interrupt', { threadID: thread.inboxID });
 
   // how soon nixie stops the script of an interrupted turn
   ctx.clock.advance(1000);
@@ -266,7 +266,7 @@ test('it calls off a parcel that a script queued when you stop the turn, through
 
   await ctx.writeRule('allow', 'post.send');
   await ctx.writeRule('ask', 'notebook.write');
-  await ctx.act('conversation.post', { text: 'Post the seeds, and note it.' });
+  await ctx.post('Post the seeds, and note it.');
 
   // the script posts both at once, so either can go first
   const queued = await waitFor(async () => {
@@ -280,8 +280,10 @@ test('it calls off a parcel that a script queued when you stop the turn, through
     return sends;
   });
 
+  const thread = await ctx.readThread();
+
   await ctx.act('conversation.stop', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: thread.threadID,
     sendIDs: queued,
   });
 
@@ -326,7 +328,7 @@ test('it stops the script when nixie restarts right after you interrupt the turn
   ]);
 
   await ctx.writeRule('allow', 'post.send');
-  await ctx.act('conversation.post', { text: 'Post the seeds, then note it.' });
+  await ctx.post('Post the seeds, then note it.');
 
   await waitFor(() => {
     expect(ctx.office.sent).toHaveLength(1);
@@ -341,7 +343,9 @@ test('it stops the script when nixie restarts right after you interrupt the turn
     expect(read).toMatchObject({ state: 'waits' });
   });
 
-  await ctx.act('agent.interrupt', { threadID: 'conversation' });
+  const thread = await ctx.readThread();
+
+  await ctx.act('agent.interrupt', { threadID: thread.inboxID });
   await ctx.restart();
 
   const outcome = await waitFor(async () => {
@@ -384,7 +388,7 @@ test('it goes on with the script when nixie restarts while a turn waits for it',
 
   await ctx.writeNote({ title: 'Peas', body: 'Sow peas in March.' });
   await ctx.writeRule('allow', 'post.send');
-  await ctx.act('conversation.post', { text: 'Post the seeds to the allotment.' });
+  await ctx.post('Post the seeds to the allotment.');
 
   await waitFor(() => {
     expect(ctx.office.sent).toHaveLength(1);
@@ -425,7 +429,7 @@ test('it calls a connected tool, and hears that it went while a card waited', as
 
   await ctx.writeRule('ask', 'notebook.write');
   await ctx.act('market.open', { name: 'florist', words: ['greet'] });
-  await ctx.act('conversation.post', { text: 'Note what the florist says.' });
+  await ctx.post('Note what the florist says.');
   await ctx.waitForRequest(2);
   await ctx.act('market.close', { name: 'florist', words: ['greet'] });
   await ctx.answer('approve');
@@ -454,7 +458,7 @@ test('it reads a time in the zone that the script started in, after nixie moves 
   ]);
 
   await ctx.writeRule('ask', 'notebook.write');
-  await ctx.act('conversation.post', { text: 'Come back to sow and to water.' });
+  await ctx.post('Come back to sow and to water.');
   await ctx.waitForReply('I asked you.');
   await ctx.restart('Europe/Lisbon');
   await ctx.answer('approve');
@@ -486,7 +490,7 @@ test('it shows the model a picture that a script asks to show, with its result',
     { text: 'Still beans.' },
   );
 
-  await ctx.act('conversation.post', { text: 'Look again.' });
+  await ctx.post('Look again.');
   await ctx.waitForRequest(3);
 
   expect(ctx.readLastPictures()).toStrictEqual([
@@ -510,7 +514,7 @@ test('it shows the model the picture of a script that ended after the turn went 
   );
 
   await ctx.writeRule('ask', 'notebook.write');
-  await ctx.act('conversation.post', { text: 'Note that they grow.' });
+  await ctx.post('Note that they grow.');
   await ctx.waitForReply('I asked you.');
   await ctx.answer('approve');
   await ctx.waitForReply('Noted.');
@@ -540,7 +544,7 @@ test('it tells the model how a script ended whose picture you forgot by then', a
   );
 
   await ctx.writeRule('ask', 'notebook.write');
-  await ctx.act('conversation.post', { text: 'Note that they grow.' });
+  await ctx.post('Note that they grow.');
   await ctx.waitForReply('I asked you.');
   await ctx.act('kernel.forget', { subject: { type: 'files.file', id: picture.fileID } });
   await ctx.answer('approve');
@@ -555,7 +559,7 @@ test('it refuses a script that reads back tool results, which a script has none 
     { text: 'I will use the tool.' },
   ]);
 
-  await ctx.act('conversation.post', { text: 'What did the tools say?' });
+  await ctx.post('What did the tools say?');
 
   const read = await ctx.waitForRequest(2);
 
@@ -574,7 +578,7 @@ test('it tells the model the whole value that a script returned after the turn w
   ]);
 
   await ctx.writeRule('ask', 'notebook.write');
-  await ctx.act('conversation.post', { text: 'Note the beds.' });
+  await ctx.post('Note the beds.');
   await ctx.waitForReply('I asked you.');
   await ctx.answer('approve');
   await ctx.waitForReply('Noted.');
@@ -599,7 +603,7 @@ test('it keeps the earlier result of a note that a script read once you forget t
 
   const [note] = await ctx.readNotes('marrow');
 
-  await ctx.act('conversation.post', { text: 'What do my notes say?' });
+  await ctx.post('What do my notes say?');
   await ctx.waitForReply('I read it.');
 
   const before = await ctx.waitForRequest(2);
@@ -607,7 +611,7 @@ test('it keeps the earlier result of a note that a script read once you forget t
   invariant(note !== undefined, 'the notebook holds the note');
 
   await ctx.act('notebook.forget', { noteID: note.noteID });
-  await ctx.act('conversation.post', { text: 'And now?' });
+  await ctx.post('And now?');
 
   const after = await ctx.waitForRequest(3);
 
@@ -617,13 +621,13 @@ test('it keeps the earlier result of a note that a script read once you forget t
   });
 });
 
-test('it reads the conversation when a script that the conversation started leaves out the thread', async () => {
+test('it reads its own thread when a script that a thread started leaves out the thread', async () => {
   const ctx = await setupTest([
     { toolUses: [{ name: 'execute', input: { code: 'return nixie.log.read({})' } }] },
     { text: 'You asked about marrows.' },
   ]);
 
-  await ctx.act('conversation.post', { text: 'When do I sow marrows?' });
+  await ctx.post('When do I sow marrows?');
 
   const read = await ctx.waitForResult(2);
 
@@ -687,7 +691,7 @@ test.each([
     { text: 'Finished.' },
   );
 
-  await ctx.act('conversation.post', { text: 'Record the next firing.' });
+  await ctx.post('Record the next firing.');
   await ctx.waitForReply('Finished.');
 
   const notes = await ctx.readNotes('Kiln log');
@@ -728,7 +732,7 @@ test('it runs no script until the model has read the skill that covers a tool th
     ],
   });
 
-  await ctx.act('conversation.post', { text: 'Note the peas.' });
+  await ctx.post('Note the peas.');
 
   const stopped = await ctx.waitForResult(2);
 
@@ -753,7 +757,7 @@ test('it starts a script with no card under the starter rules, and asks once for
     { text: 'I asked you.' },
   ]);
 
-  await ctx.act('conversation.post', { text: 'Post the seeds to the allotment.' });
+  await ctx.post('Post the seeds to the allotment.');
   await ctx.waitForReply('I asked you.');
 
   const cards = await ctx.listQuestions();
@@ -795,7 +799,7 @@ test.each([
   ]);
 
   await ctx.writeRule(row.ruling, row.operation);
-  await ctx.act('conversation.post', { text: 'Note when I sow peas.' });
+  await ctx.post('Note when I sow peas.');
   await ctx.waitForReply('I tried.');
 
   const cards = await ctx.listQuestions();

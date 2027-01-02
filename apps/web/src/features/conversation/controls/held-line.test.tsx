@@ -6,12 +6,12 @@ import { HeldLine } from './held-line.tsx';
 
 test.each([
   [
-    'Pause threads.thread conversation.',
+    'Pause conversation.thread conversation.',
     false,
     'This conversation is paused. Open Options to resume it.',
   ],
   [
-    'Pause threads.thread conversation.',
+    'Pause conversation.thread conversation.',
     true,
     'Pause requested. Open Options to resume the conversation.',
   ],
@@ -22,7 +22,7 @@ test.each([
       'kernel.status': {
         holds: [
           {
-            subject: { type: 'threads.thread', id: 'conversation' },
+            subject: { type: 'conversation.thread', id: 'conversation' },
             reason: 'kernel.paused',
             sinceMs: 1000,
           },
@@ -40,7 +40,7 @@ test.each([
       },
     });
 
-    const rendered = render(<HeldLine hasTurn={hasTurn} threadID="conversation" />, {
+    const rendered = render(<HeldLine hasTurn={hasTurn} inboxIDs={[]} threadID="conversation" />, {
       nixie: stub.nixie,
     });
 
@@ -49,26 +49,3 @@ test.each([
     expect(line).toBeVisible();
   },
 );
-
-test('it says that an ordinary thread is paused', async () => {
-  const stub = buildStubNixie({
-    'kernel.status': {
-      holds: [
-        {
-          subject: { type: 'conversation.thread', id: 'orchard' },
-          reason: 'kernel.paused',
-          sinceMs: 1000,
-        },
-      ],
-      failing: [],
-      leftOut: [],
-      refusedPlaces: [],
-    },
-  });
-
-  const rendered = render(<HeldLine hasTurn={false} threadID="orchard" />, { nixie: stub.nixie });
-
-  const line = await rendered.findByText('This conversation is paused. Open Options to resume it.');
-
-  expect(line).toBeVisible();
-});

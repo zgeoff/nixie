@@ -1,6 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope } from '../chat/types.ts';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readParticipants } from './read-participants.ts';
 import type { OrdinaryOptions } from './types.ts';
@@ -34,10 +33,9 @@ export async function readThreadSummary(
   ]);
 
   const firstLine = messages[0]?.words?.text?.split('\n').find((line) => line.trim() !== '');
-  const fallback = row.thread_id === CONVERSATION_THREAD_ID ? 'Conversation' : 'Thread';
 
   const subject =
-    firstLine === undefined ? fallback : options.scrubText(firstLine.trim()).slice(0, 120);
+    firstLine === undefined ? 'Thread' : options.scrubText(firstLine.trim()).slice(0, 120);
 
   return {
     threadID: row.thread_id,

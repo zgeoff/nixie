@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { buildWAVBytes, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
 import { startStandInGemini } from '@heynixie/inference-gemini/test-utils';
 import { checkNetworkPass } from '@heynixie/kernel';
@@ -17,6 +16,8 @@ import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import { readTestThread } from '../test-utils/read-test-thread.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
@@ -126,7 +127,7 @@ async function setupTest(hasRecordings = true, media?: MediaAdapters) {
     draw: () =>
       nixie.host
         .capability(getTestAgent(nixie), ['images.draw'], {
-          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+          cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
         })
         .act('images.draw', { prompt: 'leaves', profile: 'paper' }),
     you,
@@ -148,16 +149,23 @@ async function setupTest(hasRecordings = true, media?: MediaAdapters) {
       return connectionID;
     },
 
-    // Sends the recording to the conversation, and gives its ID.
+    // Sends the recording to a thread, and gives its ID.
     sendRecording: async (text: string, seconds = 20) => {
       const file = await upload('greenhouse.wav', seconds);
 
-      await you.act('conversation.post', { text, files: [file] });
+      await postTestMessage(you, { message: text, files: [file] });
 
       return file;
     },
-    askIn: (threadID: string, fileID: string) =>
-      actIn(threadID).act('recordings.ask', { fileID, question: 'What drips?' }),
+
+    // Asks about the recording from the thread that it was sent to.
+    askInThread: async (fileID: string) => {
+      const thread = await readTestThread(you);
+
+      invariant(thread !== null, 'a thread holds the recording');
+
+      return actIn(thread.inboxID).act('recordings.ask', { fileID, question: 'What drips?' });
+    },
     script: (...replies: readonly ScriptedReply[]) => {
       scripted.push(...replies);
     },
@@ -267,7 +275,7 @@ test('it draws and listens with a new provider through the two existing contract
   });
 
   const file = await ctx.sendRecording('A morning in the garden.');
-  const listening = await ctx.askIn(CONVERSATION_THREAD_ID, file);
+  const listening = await ctx.askInThread(file);
   const draw = await ctx.draw();
   const used = await ctx.readRecordingsUsed();
 
@@ -503,7 +511,7 @@ test('it lets the assistant answer from a part of a recording that you sent', as
     { text: 'It is the tap.' },
   );
 
-  await ctx.you.act('conversation.post', { text: 'What is that noise?' });
+  await postTestMessage(ctx.you, { message: 'What is that noise?' });
 
   await waitFor(() => {
     expect(ctx.scripted.requests).toHaveLength(3);
@@ -536,7 +544,7 @@ test('it raises no card for an answer that was lost, and keeps its charge', asyn
 
   ctx.gemini.replyTo('POST /v1beta/interactions', () => new Response('no answer in here'));
 
-  const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const asked = await ctx.askInThread(sent);
   const questions = await ctx.you.act('kernel.questions', {});
   const used = await ctx.readRecordingsUsed();
 
@@ -561,7 +569,7 @@ test('it deletes only the outstanding upload when permission ends before the aud
   ctx.gemini.holdUploads(Number.POSITIVE_INFINITY);
   ctx.gemini.replyTo('GET /v1beta/files/fern-1', () => new Promise<Response>(() => {}));
 
-  const asking = ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const asking = ctx.askInThread(sent);
 
   await waitFor(() => {
     // Only the receipt tells nixie which temporary file it may delete.
@@ -599,7 +607,7 @@ test('it keeps the charge of a question that Gemini has when you disconnect', as
 
   ctx.gemini.replyTo('POST /v1beta/interactions', () => new Promise<Response>(() => {}));
 
-  const asking = ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const asking = ctx.askInThread(sent);
 
   await waitFor(() => {
     expect(ctx.gemini.requests).toHaveLength(1);
@@ -642,7 +650,7 @@ test('it records a refused key on only the listener account that made the reques
 
   const file = await ctx.sendRecording('Keep this clip.');
 
-  await ctx.askIn(CONVERSATION_THREAD_ID, file);
+  await ctx.askInThread(file);
 
   const read = await ctx.you.act('models.read', {});
 
@@ -660,7 +668,7 @@ test('it tells the assistant at once what Gemini said of a wrong key, and gives 
   await ctx.connect('pear-pear-wrong');
 
   const sent = await ctx.sendRecording('Keep this.');
-  const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const asked = await ctx.askInThread(sent);
   const used = await ctx.readRecordingsUsed();
 
   expect([asked, used]).toMatchObject([
@@ -689,7 +697,7 @@ test('it keeps the key out of the answer when Gemini repeats it in an error', as
     ),
   );
 
-  const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const asked = await ctx.askInThread(sent);
 
   expect(ctx.gemini.requests.map((request) => request.headers.get('x-goog-api-key'))).toStrictEqual(
     ['pear-pear-pear-pear'],
@@ -711,9 +719,9 @@ test('it asks again however much the questions of the day cost, and shows the wh
 
   const sent = await ctx.sendRecording('Keep this.');
 
-  await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  await ctx.askInThread(sent);
 
-  const again = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const again = await ctx.askInThread(sent);
   const used = await ctx.readRecordingsUsed();
 
   expect({ again: again.kind, heard: ctx.gemini.questions.length, used }).toStrictEqual({

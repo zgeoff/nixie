@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startFirstHour } from './start-first-hour.ts';
@@ -8,12 +9,39 @@ async function setupTest() {
 
   onTestFinished(() => small.dispose());
 
+  const current: { threadID: string | null } = { threadID: null };
+
   const readMessages = async () => {
-    const read = await small.openClient().act('conversation.read', {});
+    const threadID = field.id('conversation.thread').parse(current.threadID);
 
-    invariant(read.kind === 'done', `the conversation read ended ${read.kind}`);
+    const read = await small.openClient().act('conversation.read-thread', { threadID });
 
-    return read.value;
+    invariant(read.kind === 'done', `the thread read ended ${read.kind}`);
+
+    return read.value.messages;
+  };
+
+  // Writes in the thread that the first message opens.
+  const post = async (text: string) => {
+    const client = small.openClient();
+
+    const posted = await (current.threadID === null
+      ? client.act('conversation.create-thread', { message: text }, { clientActionID: text })
+      : client.act(
+          'conversation.send',
+          {
+            threadID: field.id('conversation.thread').parse(current.threadID),
+            membershipVersion: 1,
+            message: text,
+          },
+          { clientActionID: text },
+        ));
+
+    invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
+
+    current.threadID = posted.value.threadID;
+
+    return posted.value.messageID;
   };
 
   const listQuestions = async () => {
@@ -33,9 +61,7 @@ async function setupTest() {
     return waitFor(async () => {
       const messages = await readMessages();
 
-      const found = messages.find(
-        (message) => message.state === 'present' && message.text.includes(text),
-      );
+      const found = messages.find((message) => message.text?.includes(text) === true);
 
       invariant(found !== undefined, `the conversation does not show: ${text}`);
 
@@ -48,6 +74,7 @@ async function setupTest() {
     readMessages,
     listQuestions,
     waitForText,
+    post,
 
     // Whether the model or a line of the log got the carrier's key.
     isKeyHeard: () =>
@@ -57,8 +84,7 @@ async function setupTest() {
     ask: async (text: string, code: string, reply: string): Promise<void> => {
       small.model.push({ toolUses: [{ name: 'execute', input: { code } }] }, { text: reply });
 
-      await small.openClient().act('conversation.post', { text }, { clientActionID: text });
-
+      await post(text);
       await waitForText(reply);
     },
 
@@ -103,6 +129,66 @@ test('it signs in to the small distribution with a host code, and asks nobody', 
   });
 });
 
+test('it starts with no thread, and lists each one that you open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.signIn('the kitchen tablet');
+
+  const client = ctx.openClient();
+
+  const before = await client.act('conversation.list', {});
+
+  ctx.model.push({ text: 'Noted.' }, { text: 'Noted.' });
+
+  await client.act(
+    'conversation.create-thread',
+    { message: 'Prune the quince.' },
+    { clientActionID: 'quince' },
+  );
+
+  await client.act(
+    'conversation.create-thread',
+    { message: 'Oil the gate.' },
+    { clientActionID: 'gate' },
+  );
+
+  await waitFor(() => {
+    expect(ctx.model.countLeft()).toBe(0);
+  });
+
+  await waitFor(async () => {
+    const after = await client.act('conversation.list', {});
+
+    invariant(after.kind === 'done', `the list ended ${after.kind}`);
+
+    expect(after.value.items.map((thread) => thread.subject).toSorted()).toStrictEqual([
+      'Oil the gate.',
+      'Prune the quince.',
+    ]);
+  });
+
+  expect(before).toMatchObject({ kind: 'done', value: { items: [] } });
+});
+
+test.each([
+  ['another agent', { agentID: 'gardener' }],
+  ['a model of your choice', { model: 'orchard' }],
+])('it refuses to open a thread with %s', async (_case, choice) => {
+  const ctx = await setupTest();
+
+  await ctx.signIn('the kitchen tablet');
+
+  const opened = await ctx
+    .openClient()
+    .act(
+      'conversation.create-thread',
+      { message: 'Prune the quince.', ...choice },
+      { clientActionID: 'quince' },
+    );
+
+  expect(opened.kind).toBe('refused');
+});
+
 test("it comes back at the time of a trigger that you approved, and a restore keeps the trigger's note", async () => {
   const ctx = await setupTest();
 
@@ -137,10 +223,8 @@ test("it comes back at the time of a trigger that you approved, and a restore ke
 
   const messages = await ctx.readMessages();
 
-  expect(
-    messages.map((message) => (message.state === 'present' ? message.text : message.state)),
-  ).toStrictEqual([
-    'forgotten',
+  expect(messages.map((message) => message.text)).toStrictEqual([
+    null,
     'I asked you about the trigger.',
     'The trigger is set.',
     expect.stringContaining('Water the ferns'),
@@ -169,10 +253,7 @@ test('it redirects a parcel once you approve, and books it only once though a ba
 
   ctx.model.push({ text: 'You are welcome.' });
 
-  await ctx
-    .openClient()
-    .act('conversation.post', { text: 'Thank you.' }, { clientActionID: 'thanks' });
-
+  await ctx.post('Thank you.');
   await ctx.waitForText('You are welcome.');
   await ctx.restoreBackup();
   await ctx.signIn('the kitchen tablet, again');
@@ -180,16 +261,13 @@ test('it redirects a parcel once you approve, and books it only once though a ba
 
   ctx.model.push({ text: 'I am back.' });
 
-  await ctx
-    .openClient()
-    .act('conversation.post', { text: 'Are you there?' }, { clientActionID: 'hello' });
-
+  await ctx.post('Are you there?');
   await ctx.waitForText('I am back.');
 
   const messages = await ctx.readMessages();
 
   expect({
-    said: messages.map((message) => (message.state === 'present' ? message.text : message.state)),
+    said: messages.map((message) => message.text),
     booked: ctx.carrier.bookings,
     redirects: ctx.carrier.asked,
     isKeyHeard: ctx.isKeyHeard(),
@@ -219,26 +297,10 @@ test("it comes back from a backup held, with a forgotten message still forgotten
 
   ctx.model.push({ text: 'I will watch for the parcel.' });
 
-  const posted = await ctx
-    .openClient()
-    .act(
-      'conversation.post',
-      { text: 'Parcel GD48213 comes today.' },
-      { clientActionID: 'parcel' },
-    );
-
-  invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+  const messageID = await ctx.post('Parcel GD48213 comes today.');
 
   await ctx.waitForText('I will watch for the parcel.');
-
-  await ctx
-    .openClient()
-    .act(
-      'conversation.forget',
-      { messageID: posted.value.messageID },
-      { clientActionID: 'forget' },
-    );
-
+  await ctx.openClient().act('conversation.forget', { messageID }, { clientActionID: 'forget' });
   await ctx.restoreBackup();
   await ctx.signIn('the kitchen tablet, again');
 
@@ -250,14 +312,14 @@ test("it comes back from a backup held, with a forgotten message still forgotten
 
   expect({
     held: held.value.holds,
-    said: messages.map((message) => (message.state === 'present' ? message.text : message.state)),
+    said: messages.map((message) => message.text),
     isKeyHeard: ctx.isKeyHeard(),
     isKeyOnDisk: ctx.readIsKeyOnDisk(),
   }).toStrictEqual({
     held: [
       expect.objectContaining({ subject: expect.objectContaining({ type: 'kernel.everything' }) }),
     ],
-    said: ['forgotten', 'I will watch for the parcel.'],
+    said: [null, 'I will watch for the parcel.'],
     isKeyHeard: false,
     isKeyOnDisk: false,
   });

@@ -10,7 +10,6 @@ test('it reports shared omissions once and distinguishes browser and device omis
       'conversation.list',
       'conversation.create-thread',
       'conversation.read-thread',
-      'conversation.send',
     ],
     operations: [
       'rules.list',
@@ -18,25 +17,18 @@ test('it reports shared omissions once and distinguishes browser and device omis
       'conversation.list',
       'conversation.create-thread',
       'conversation.read-thread',
-      'conversation.send',
     ],
   });
 
   expect(failures).toStrictEqual([
     'the signed-in browser did not list rules.list',
     'a signed-in device did not list devices.list',
-    'neither the signed-in browser nor the device listed conversation.read',
+    'neither the signed-in browser nor the device listed conversation.send',
   ]);
 });
 
 test('it names each operation that a thread needs when no client lists it', () => {
-  const operations = [
-    'devices.list',
-    'rules.list',
-    'kernel.activity',
-    'conversation.list',
-    'conversation.read',
-  ];
+  const operations = ['devices.list', 'rules.list', 'kernel.activity', 'conversation.list'];
 
   const failures = collectClientFailures({
     pageFailures: [],

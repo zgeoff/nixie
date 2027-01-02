@@ -1,5 +1,5 @@
 import { createInstallation } from '@heynixie/kernel';
-import { openNewStore } from '@heynixie/store-sqlite';
+import { openKeywordIndex, openNewStore } from '@heynixie/store-sqlite';
 import { buildSmall } from './build-small.ts';
 import { ROLES } from './constants.ts';
 import type { SmallParts } from './start-small.ts';
@@ -28,6 +28,7 @@ export async function installSmall(
           ...parts,
           mountedSecrets: new Set(opened.rootKeyTexts),
           checks: [],
+          openKeywordIndex,
         },
         listSmallSurfaces,
       ).plan,

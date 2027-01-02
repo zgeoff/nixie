@@ -2607,6 +2607,16 @@ test('it shows a heartbeat that an agent set while the thread is open', async ()
   await ctx.rendered.findByDisplayValue('45');
 });
 
+test('it records the thread it shows as the one last open on this device', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  await waitFor(() => {
+    expect(ctx.stub.nixie.storage.read('nixie:last-thread:actor-you')).toBe('orchard');
+  });
+});
+
 test('it pauses an ordinary thread from its options by the ID of that thread', async () => {
   const ctx = setupTest();
 

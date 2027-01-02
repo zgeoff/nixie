@@ -45,11 +45,11 @@ test('it posts the operation with its own input under the ID, and answers the va
 });
 
 test('it reads what a post became, and null for one that nixie never began', async () => {
-  const stub = buildStubNixie({ 'conversation.post': { messageID: 'message-1' } });
-  const send = buildMessageSend('conversation.post', (message) => ({ text: message.text }));
+  const stub = buildStubNixie({ 'garden.post': { messageID: 'message-1' } });
+  const send = buildMessageSend('garden.post', (message) => ({ text: message.text }));
 
   await stub.nixie.client.act(
-    'conversation.post',
+    'garden.post',
     { text: 'Water the ferns.' },
     { clientActionID: 'press-1' },
   );
@@ -66,13 +66,13 @@ test('it reads what a post became, and null for one that nixie never began', asy
 test('it throws how a post ended that posted nothing', async () => {
   const stub = buildStubNixie(
     {},
-    { 'conversation.post': { kind: 'failed', actionID: 'action-1', reason: 'the disk is full' } },
+    { 'garden.post': { kind: 'failed', actionID: 'action-1', reason: 'the disk is full' } },
   );
 
-  const send = buildMessageSend('conversation.post', (message) => ({ text: message.text }));
+  const send = buildMessageSend('garden.post', (message) => ({ text: message.text }));
 
   await stub.nixie.client.act(
-    'conversation.post',
+    'garden.post',
     { text: 'Water the ferns.' },
     { clientActionID: 'press-1' },
   );

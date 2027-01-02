@@ -5,14 +5,12 @@ import { css } from '../../../styled-system/css';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
 import type { ThreadID } from '../types.ts';
 import { buildThreadPath } from './build-thread-path.ts';
 import { NewThreadLink } from './new-thread-link.tsx';
 import { ThreadPin } from './thread-pin.tsx';
 import { ThreadSearch } from './thread-search.tsx';
-import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadList } from './use-thread-list.ts';
 import { useThreadPins } from './use-thread-pins.ts';
 import { useThreadSummary } from './use-thread-summary.ts';
@@ -55,31 +53,17 @@ const link = css({
 
 const scroll = css({ flex: '1', overflowY: 'auto', minHeight: '12', scrollbarWidth: 'thin' });
 const footer = css({ borderTopWidth: '1px', borderColor: 'border', paddingTop: '2' });
-const subject = css({ truncate: true });
 
 export function ThreadSidebar(): ReactNode {
   const modules = useWebModules();
-  const hasConversation = modules.some((module) => module.name === 'conversation');
   const hasSchedules = modules.some((module) => module.name === SCHEDULED_THREADS_MODULE);
-  const agents = useThreadAgents().agents;
   const [query, setQuery] = useState('');
   const list = useThreadList(query, 'recent');
   const threads = list.threads;
   const rows = list.rows;
-
-  const home = rows
-    .get(CONVERSATION_THREAD_ID)
-    ?.participants.find((member) => member.inboxID === CONVERSATION_THREAD_ID);
-
-  const participant = agents?.find((agent) => agent.agentID === home?.agentID);
   const pins = useThreadPins();
   const searching = query !== '';
-
-  const visible = [...rows.values()].filter((row) =>
-    row.threadID === CONVERSATION_THREAD_ID
-      ? searching && hasConversation
-      : searching || !pins.ids.includes(row.threadID),
-  );
+  const visible = [...rows.values()].filter((row) => searching || !pins.ids.includes(row.threadID));
 
   return (
     <div className={sidebar}>
@@ -94,23 +78,6 @@ export function ThreadSidebar(): ReactNode {
       </div>
       {pins.error === null ? null : <p role="alert">{pins.error}</p>}
       <div className={scroll}>
-        {hasConversation && !searching ? (
-          <Link className={link} to="/" activeOptions={{ exact: true }}>
-            <svg
-              aria-hidden="true"
-              width="19"
-              height="19"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              fill="none"
-              strokeLinejoin="round"
-            >
-              <path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z" />
-            </svg>
-            <span className={subject}>{participant?.name ?? 'Main conversation'}</span>
-          </Link>
-        ) : null}
         {!searching && pins.ids.length > 0 && !threads.isPending ? (
           <>
             <h2 className={title}>Pinned</h2>
@@ -215,6 +182,8 @@ const item = css({
   },
 });
 
+const subject = css({ truncate: true });
+
 function SidebarThread(props: SidebarThreadProps): ReactNode {
   const threadID = props.threadID;
   const name = props.label;
@@ -224,14 +193,12 @@ function SidebarThread(props: SidebarThreadProps): ReactNode {
       <Link className={link} to={buildThreadPath(threadID)} title={name}>
         <span className={subject}>{name}</span>
       </Link>
-      {threadID === CONVERSATION_THREAD_ID ? null : (
-        <ThreadPin
-          threadID={threadID}
-          subject={name}
-          isPinned={props.isPinned}
-          onChange={props.onChange}
-        />
-      )}
+      <ThreadPin
+        threadID={threadID}
+        subject={name}
+        isPinned={props.isPinned}
+        onChange={props.onChange}
+      />
     </li>
   );
 }

@@ -26,7 +26,7 @@ async function readMessageGone(
   tx: ReadTx<ChatScope>,
   messageID: string,
 ): Promise<ForgetRefusal | null> {
-  const message = await readKeptMessage(tx, messageID, chat.readRecord);
+  const message = await readKeptMessage(tx, messageID, chat);
 
   if (message === null || CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
     return { kind: 'not-found' };

@@ -3,10 +3,8 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createKernelPorts } from '@heynixie/kernel';
 import type { KernelPorts, Policy } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
-import { search } from '@heynixie/search';
-import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { schemas } from '../ordinary/schemas.ts';
 import { buildPlainSurface } from './build-plain-surface.ts';
 import { buildYard, createYardJobs } from './build-yard.ts';
@@ -22,10 +20,19 @@ const toolSchema = z.object({
 
 const turnSchema = z.object({ outcome: z.string().nullable(), tools: z.array(toolSchema) });
 const turnsSchema = z.array(turnSchema);
-const THREAD = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
+
+type ThreadID = ReturnType<typeof schemas.threadIDInput.parse>;
+
+// An agent's place in a thread, whose inbox its turns run on.
+interface TalkPlace {
+  readonly threadID: string;
+  readonly membershipID: string;
+  readonly inboxID: string;
+}
 
 // The conversation on a host whose workers run, with a scripted model that can dig, post letters and
-// ask to forget. A test restarts it or crashes it, and goes on with the same model and the same jobs.
+// ask to forget. The user's first post opens a thread with one agent, and each later one goes to it. A
+// test restarts it or crashes it, and goes on with the same model and the same jobs.
 export async function startTalkHost(
   options: Pick<TestConversationOptions, 'renderCompaction' | 'ordinary'> = {},
 ) {
@@ -66,20 +73,9 @@ export async function startTalkHost(
     return {
       ports,
       features: [...built.features, buildYard(jobs)] as const,
-      services: [
-        ...built.services,
-        search.create({
-          openKeywordIndex: buildFakeKeywordIndex,
-          encoder: {
-            id: 'test',
-            open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })),
-          },
-          report: () => {},
-        }),
-      ] as const,
+      services: built.services,
       policy: built.guardPolicy(decide),
       outbox: built.outbox,
-      open: built.open,
     };
   };
 
@@ -100,11 +96,39 @@ export async function startTalkHost(
     workers: 'running',
   });
 
-  await testHost.write(parts.features[0], (tx) => parts.open(tx.wired));
-
   const you = () => testHost.capability();
 
-  const readTurnViews = async (inboxID: string = CONVERSATION_THREAD_ID) => {
+  const readThread = async (threadID: ThreadID) => {
+    const read = await you().act('conversation.read-thread', { threadID });
+
+    return pickDoneValue(read);
+  };
+
+  // Opens a thread with the message, which wakes its one agent.
+  const openThread = async (message: string) => {
+    const opened = await you().act('conversation.create-thread', { message });
+
+    const receipt = pickDoneValue(opened);
+    const threadID = schemas.threadIDInput.parse(receipt.threadID);
+
+    const page = await readThread(threadID);
+
+    const [participant] = page.thread.participants;
+
+    invariant(participant !== undefined, 'the thread has its agent');
+
+    return { ...participant, threadID, messageID: receipt.messageID };
+  };
+
+  const current: { thread: Awaited<ReturnType<typeof openThread>> | null } = { thread: null };
+
+  const getThread = () => {
+    invariant(current.thread !== null, 'a post opens the thread first');
+
+    return current.thread;
+  };
+
+  const readTurnViews = async (inboxID: string = getThread().inboxID) => {
     const read = await you().actByName('agent.turns', {
       threadID: inboxID,
       sinceMs: 0,
@@ -114,23 +138,32 @@ export async function startTalkHost(
   };
 
   const readOpen = async () => {
-    const read = await you().act('kernel.activity', { about: THREAD, state: 'open', limit: 200 });
+    const read = await you().act('kernel.activity', {
+      about: { type: 'threads.thread', id: getThread().inboxID },
+      state: 'open',
+      limit: 200,
+    });
 
     return pickDoneValue(read).records;
   };
 
   return {
     you,
-    askInConversation: (to: string, inboxID = CONVERSATION_THREAD_ID) =>
-      testHost.host
-        .capability(assistant, ['yard.mail'], { cause: [{ ...THREAD, id: inboxID }] })
-        .actByName('yard.mail', { to }),
-    askFromStartedThread: () =>
+    getThread,
+    openThread,
+    readThread,
+
+    // A letter that an agent of the thread posts outside any turn.
+    askInThread: (to: string, place: TalkPlace = getThread()) =>
       testHost.host
         .capability(assistant, ['yard.mail'], {
-          cause: [THREAD, { type: 'threads.thread', id: 'errand-1' }],
+          cause: [
+            { type: 'conversation.membership', id: place.membershipID },
+            { type: 'conversation.thread', id: place.threadID },
+            { type: 'threads.thread', id: place.inboxID },
+          ],
         })
-        .actByName('yard.mail', { to: 'Sam' }),
+        .actByName('yard.mail', { to }),
     asking,
     jobs,
     updates,
@@ -159,18 +192,30 @@ export async function startTalkHost(
       return { entered: entered.promise, release: gate.resolve };
     },
     post: async (text: string) => {
-      const posted = await you().act('conversation.post', { text });
+      if (current.thread === null) {
+        current.thread = await openThread(text);
 
-      return pickDoneValue(posted).messageID;
+        return current.thread.messageID;
+      }
+
+      const threadID = current.thread.threadID;
+
+      const page = await readThread(threadID);
+
+      const sent = await you().act('conversation.send', {
+        threadID,
+        membershipVersion: page.thread.membershipVersion,
+        message: text,
+      });
+
+      return pickDoneValue(sent).messageID;
     },
 
-    // What each message of the conversation says, oldest first.
+    // What each message of the thread says, oldest first, null for one that is forgotten.
     readTexts: async () => {
-      const read = await you().act('conversation.read', {});
+      const page = await readThread(getThread().threadID);
 
-      return pickDoneValue(read).map((message) =>
-        'text' in message ? message.text : message.state,
-      );
+      return page.messages.map((message) => message.text);
     },
     readTurns: async (inboxID?: string) => {
       const turns = await readTurnViews(inboxID);
@@ -196,16 +241,35 @@ export async function startTalkHost(
       return pickDoneValue(read);
     },
 
-    // Every action of the conversation that waits or has a send to end, as the page reads them.
+    // Every action of the thread that waits or has a send to end, as the page reads them.
     readOpen,
 
     pressInterrupt: async () => {
-      await you().actByName('agent.interrupt', { threadID: CONVERSATION_THREAD_ID });
+      await you().actByName('agent.interrupt', { threadID: getThread().inboxID });
     },
 
-    // What the page does on Stop: it holds the conversation, then names each send of it that is still
-    // queued. No feature here sets a timer.
+    // What the page does on Pause.
+    pressPause: async () => {
+      const held = await you().act('kernel.pause', { only: buildHold(getThread().threadID) });
+
+      pickDoneValue(held);
+    },
+
+    // What the page does on Stop: it holds the thread, then ends each running turn of it.
     pressStop: async () => {
+      const threadID = getThread().threadID;
+
+      const held = await you().act('kernel.pause', { only: buildHold(threadID) });
+
+      pickDoneValue(held);
+
+      const ended = await you().act('conversation.stop', { threadID, sendIDs: [] });
+
+      pickDoneValue(ended);
+    },
+
+    // What the page does to cancel each send of the thread that is still queued. It gives their IDs.
+    cancelQueued: async () => {
       const records = await readOpen();
 
       const sendIDs = records.flatMap((record) =>
@@ -214,12 +278,8 @@ export async function startTalkHost(
           .map((send) => send.sendID),
       );
 
-      const held = await you().act('kernel.pause', { only: THREAD });
-
-      pickDoneValue(held);
-
       const ended = await you().act('conversation.stop', {
-        threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+        threadID: getThread().threadID,
         sendIDs,
       });
 
@@ -228,7 +288,7 @@ export async function startTalkHost(
 
     // What the page does on Resume.
     pressResume: async () => {
-      const ended = await you().act('kernel.resume', { only: THREAD });
+      const ended = await you().act('kernel.resume', { only: buildHold(getThread().threadID) });
 
       pickDoneValue(ended);
     },
@@ -248,4 +308,9 @@ export async function startTalkHost(
     },
     readOpenedLog: () => testHost.readOpenedLog(),
   };
+}
+
+// One hold on the thread pauses each agent there.
+function buildHold(threadID: string) {
+  return { type: 'conversation.thread', id: threadID };
 }

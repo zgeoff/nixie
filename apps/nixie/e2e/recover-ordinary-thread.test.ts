@@ -115,12 +115,14 @@ test.each([
     return history;
   });
 
-  const original = await you.act('conversation.read', {});
+  const listed = await you.act('conversation.list', {});
+
+  invariant(listed.kind === 'done', JSON.stringify(listed));
 
   expect({
     threads: threads.map((entry) => entry.subject),
     messages: messages.map((entry) => [entry.text, entry.author.kind]),
-    original,
+    listed: listed.value.items.map((entry) => entry.threadID),
     programRuns: ctx.countProgramRuns(),
   }).toStrictEqual({
     threads: ['Watering'],
@@ -128,7 +130,7 @@ test.each([
       [message, 'user'],
       [answer, 'agent'],
     ],
-    original: expect.objectContaining({ kind: 'done', value: [] }),
+    listed: [thread.threadID],
     programRuns: 1,
   });
 });

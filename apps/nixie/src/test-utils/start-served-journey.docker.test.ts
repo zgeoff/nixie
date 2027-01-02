@@ -8,7 +8,9 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { postTestMessage } from './post-test-message.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
+import { readTestMessages } from './read-test-messages.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
@@ -148,28 +150,23 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
 
   const you = served.client(laptop.token);
 
-  await you.act('conversation.post', { text: 'Make me a sowing plan file.' });
+  await postTestMessage(you, { message: 'Make me a sowing plan file.' });
 
   const shown = await waitFor(async () => {
-    const read = await you.act('conversation.read', {});
+    const read = await readTestMessages(you);
 
     const messages = read.kind === 'done' ? read.value : [];
 
-    expect(
-      messages.map((message) => (message.state === 'present' ? message.text : null)),
-    ).toContain('I sent you the plan.');
+    expect(messages.map((message) => message.text)).toContain('I sent you the plan.');
 
     return messages;
   });
 
-  const sent = shown.find((message) => message.state === 'present' && message.files !== undefined);
+  const sent = shown.find((message) => message.text !== null && message.fileIDs !== undefined);
 
-  invariant(
-    sent?.state === 'present' && sent.files !== undefined,
-    'the conversation shows no file',
-  );
+  invariant(sent?.fileIDs !== undefined, 'the conversation shows no file');
 
-  const fetched = await you.openFile(sent.files[0] ?? '');
+  const fetched = await you.openFile(sent.fileIDs[0] ?? '');
 
   const opened = fetched.kind === 'opened' ? fetched.file : null;
 
@@ -179,7 +176,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
     requests: model.requests.length,
     hasCodeRun: (model.requests[1] ?? '').includes('"name":"code_run"'),
     ran: ctx.readTexts(model.requests[2] ?? '{"messages":[]}').at(-1),
-    sent: { author: sent.author, text: sent.text, files: sent.files.length },
+    sent: { author: sent.author, text: sent.text, files: sent.fileIDs.length },
     opened: opened === null ? fetched.kind : { name: opened.name, text: await opened.text() },
     open: open.kind === 'done' ? open.value : open.kind,
   }).toStrictEqual({
@@ -187,7 +184,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
     hasCodeRun: true,
     ran: expect.stringMatching(/^\{"kind":"ran","run":"\w+","exitCode":0,/u),
     sent: {
-      author: { kind: 'actor', actorID: expect.any(String) },
+      author: { kind: 'feature', feature: 'code' },
       text: 'The sowing plan',
       files: 1,
     },
@@ -218,7 +215,7 @@ test('it runs code the model started once, ends it and removes its sandbox when 
   const first = await ctx.start(0, model);
   const laptop = await first.enrol('Laptop');
 
-  await first.client(laptop.token).act('conversation.post', { text: 'Run the watering job.' });
+  await postTestMessage(first.client(laptop.token), { message: 'Run the watering job.' });
 
   await waitFor(() => {
     const [running] = ctx.readCodeSandboxes('running');
@@ -235,12 +232,9 @@ test('it runs code the model started once, ends it and removes its sandbox when 
   const second = await ctx.start(first.port, model);
 
   const texts = await waitFor(async () => {
-    const read = await second.client(laptop.token).act('conversation.read', {});
+    const read = await readTestMessages(second.client(laptop.token));
 
-    const shown =
-      read.kind === 'done'
-        ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-        : [];
+    const shown = read.kind === 'done' ? read.value.map((message) => message.text) : [];
 
     expect(shown.at(-1)).toBe('The run was cut off.');
 

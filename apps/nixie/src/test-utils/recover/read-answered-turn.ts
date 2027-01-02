@@ -1,6 +1,8 @@
 import type { NixieClient } from '@heynixie/contract';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { readTestMessages } from '../read-test-messages.ts';
+import { readTestTranscript } from '../read-test-transcript.ts';
 
 const ANSWER_WAIT_MS = 10_000;
 
@@ -16,16 +18,16 @@ export interface AnsweredTurn {
 export async function readAnsweredTurn(you: NixieClient): Promise<AnsweredTurn> {
   const texts = await waitFor(
     async () => {
-      const read = await you.act('conversation.read', {});
+      const read = await readTestMessages(you);
 
       invariant(read.kind === 'done' && read.value.length > 1, JSON.stringify(read));
 
-      return read.value.map((message) => (message.state === 'present' ? message.text : null));
+      return read.value.map((message) => message.text);
     },
     { timeoutMs: ANSWER_WAIT_MS, label: 'an answer', intervalMs: 250 },
   );
 
-  const transcript = await you.act('agent.transcript', { threadID: 'conversation' });
+  const transcript = await readTestTranscript(you);
 
   invariant(transcript.kind === 'done', 'nixie read no transcript');
 

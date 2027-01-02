@@ -12,7 +12,6 @@ import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
 import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
-import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import type { InboxID } from '../../system/types.ts';
 import { collectTurnReply } from './collect-turn-reply.ts';
@@ -196,11 +195,9 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
 
   const [sends, setSends] = useState(0);
   const [inspectionRevision, setInspectionRevision] = useState(0);
-  const sharedInboxID = threadID === CONVERSATION_THREAD_ID ? CONVERSATION_THREAD_ID : null;
   const shownInboxID = props.isSendDisabled === true ? null : inboxID;
 
   useShownThread(shownInboxID);
-  usePopupThread(sharedInboxID);
 
   // Without live updates, only the transcript tells that the turn on the page ended.
   const turnID = conversation.turn?.turnID;
@@ -324,11 +321,9 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
 
   const content = (
     <main className={layout}>
-      {inboxIDs
-        .filter((id) => id !== CONVERSATION_THREAD_ID)
-        .map((id) => (
-          <InboxApprovals key={id} inboxID={id} />
-        ))}
+      {inboxIDs.map((id) => (
+        <InboxApprovals key={id} inboxID={id} />
+      ))}
       <ThreadTopBar header={props.header} panels={props.panels}>
         {props.participants === undefined ? null : (
           <div className={participants}>{props.participants}</div>
@@ -351,7 +346,9 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           />
         )}
       </ThreadTopBar>
-      {members === undefined ? null : <HeldLine hasTurn={hasThreadTurn} threadID={threadID} />}
+      {members === undefined ? null : (
+        <HeldLine hasTurn={hasThreadTurn} inboxIDs={historicalInboxes} threadID={threadID} />
+      )}
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…

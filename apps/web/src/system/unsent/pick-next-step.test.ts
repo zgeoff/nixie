@@ -10,7 +10,7 @@ test.each([
   const message = parseUnsentMessage(
     JSON.stringify({
       clientActionID: row.id,
-      operation: 'conversation.post',
+      operation: 'garden.post',
       text: 'Water the ferns.',
       sessionID: 'session-1',
       writtenAtMs: 1_000_000,
@@ -33,7 +33,7 @@ test('it uploads a file that nixie has not got before it posts the message', () 
   const message = parseUnsentMessage(
     JSON.stringify({
       clientActionID: 'press-1',
-      operation: 'conversation.post',
+      operation: 'garden.post',
       text: 'What is this?',
       sessionID: 'session-1',
       writtenAtMs: 1_000_000,
@@ -58,7 +58,7 @@ test('it waits for the first message that tries again later, so none overtakes i
     parseUnsentMessage(
       JSON.stringify({
         clientActionID,
-        operation: 'conversation.post',
+        operation: 'garden.post',
         text: 'Water the ferns.',
         sessionID: 'session-1',
         writtenAtMs: 1_000_000,
@@ -79,7 +79,7 @@ test('it passes over a message that waits for you, and has nothing to do with no
   const held = parseUnsentMessage(
     JSON.stringify({
       clientActionID: 'press-1',
-      operation: 'conversation.post',
+      operation: 'garden.post',
       text: 'Ferns.',
       sessionID: 'session-2',
       writtenAtMs: 1_000_000,
@@ -89,7 +89,7 @@ test('it passes over a message that waits for you, and has nothing to do with no
   const next = parseUnsentMessage(
     JSON.stringify({
       clientActionID: 'press-2',
-      operation: 'conversation.post',
+      operation: 'garden.post',
       text: 'Moss.',
       sessionID: 'session-1',
       writtenAtMs: 1_000_000,
@@ -113,7 +113,7 @@ test('it asks nixie about a message that waits for you before the wait for anoth
     .map((message) =>
       parseUnsentMessage(
         JSON.stringify({
-          operation: 'conversation.post',
+          operation: 'garden.post',
           text: 'Water the ferns.',
           sessionID: 'session-1',
           writtenAtMs: 1_000_000,
@@ -140,7 +140,7 @@ test('it asks nixie only once about a message that waits for you', () => {
     .map((message) =>
       parseUnsentMessage(
         JSON.stringify({
-          operation: 'conversation.post',
+          operation: 'garden.post',
           text: 'Water the ferns.',
           sessionID: 'session-1',
           writtenAtMs: 1_000_000,

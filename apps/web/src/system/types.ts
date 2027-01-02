@@ -11,8 +11,7 @@ import type { StartTimer } from './utils/start-platform-timer.ts';
 
 export type { OperationName, WireEvent } from '@heynixie/contract';
 
-// The ID of one agent's inbox in a conversation, which nixie also calls a thread. The first inbox of the
-// main conversation shares the conversation's ID, so a mix-up there goes unseen.
+// The ID of one agent's inbox in a conversation, which nixie also calls a thread.
 export type InboxID = string & { readonly subjectType?: 'threads.thread' };
 
 // Whether the page is on screen. It is not while its tab is in the background or its window is

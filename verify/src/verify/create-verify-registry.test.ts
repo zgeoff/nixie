@@ -40,7 +40,7 @@ async function setupTest() {
       json: {
         kind: 'done',
         actionID: 'act',
-        value: [{ messageID: 'msg_turn', text: 'The steps are wet.' }],
+        value: { items: [{ threadID: 'orchard', subject: 'The steps are wet.' }], next: null },
       },
     });
   };
@@ -255,17 +255,17 @@ test('it refuses to judge the mailbox within a minute of the check mail', async 
   });
 });
 
-test('it counts recent messages with one read and keeps the message text private', async () => {
+test('it counts the latest threads with one read and keeps their titles private', async () => {
   const ctx = await setupTest();
 
   ctx.writeKubectl('ready', '{"event":"nixie.running"}');
 
   await ctx.run(['attach']);
 
-  const read = await ctx.run(['prod', 'conversation']);
+  const read = await ctx.run(['prod', 'threads']);
 
   expect({ data: read.data, requests: ctx.requests }).toStrictEqual({
-    data: { messageCount: 1 },
+    data: { threadCount: 1 },
     requests: ['POST /rpc/operations/act'],
   });
 });

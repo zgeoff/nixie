@@ -26,10 +26,10 @@ export interface UnsentRefusal {
 export interface UnsentMessage {
   readonly clientActionID: string;
 
-  // the operation that posts it, such as conversation.post
+  // the operation that posts it, such as conversation.send
   readonly operation: string;
 
-  // whose page you wrote it on, such as a thread. null for the conversation
+  // whose page you wrote it on, such as a thread, or null for a page that names nothing
   readonly about: SubjectRef | null;
   readonly fields?: MessageFields;
 

@@ -123,21 +123,21 @@ test('it answers an operation at once again after the test releases it', async (
 });
 
 test('it acts once under one client action ID, and finds what the press became', async () => {
-  const stub = buildStubNixie({ 'conversation.post': { messageID: 'message-1' } });
+  const stub = buildStubNixie({ 'garden.post': { messageID: 'message-1' } });
 
-  stub.loseAnswer('conversation.post');
+  stub.loseAnswer('garden.post');
 
   const post = () =>
     stub.nixie.client.act(
-      'conversation.post',
+      'garden.post',
       { text: 'Water the ferns.' },
       { clientActionID: 'press-1' },
     );
 
   await expect(post()).rejects.toThrow('Failed to fetch');
 
-  const found = await stub.nixie.client.find('conversation.post', 'press-1');
-  const unknown = await stub.nixie.client.find('conversation.post', 'press-2');
+  const found = await stub.nixie.client.find('garden.post', 'press-1');
+  const unknown = await stub.nixie.client.find('garden.post', 'press-2');
   const again = await post();
 
   expect({ isSame: Bun.deepEquals(found, again), unknown, finds: stub.finds }).toStrictEqual({

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, field } from '@heynixie/kernel';
 import type { Scope } from '@heynixie/kernel';
 import { askProxy } from '@heynixie/network/test-utils';
@@ -14,6 +13,7 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { openTestThread } from '../test-utils/open-test-thread.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { systemIDs } from './system-ids.ts';
@@ -154,9 +154,11 @@ function setupTest() {
         await started.nixie.stop({ graceMs: 0 });
       });
 
+      const desk = await openTestThread(started.nixie.you);
+
       const set = await started.nixie.you.actByName('threads.wait', {
         when: { on: 'gate.rang', match: {} },
-        threadID: CONVERSATION_THREAD_ID,
+        threadID: desk.threadID,
       });
 
       return set.kind === 'done' ? z.object({ recent: z.unknown() }).parse(set.value).recent : set;

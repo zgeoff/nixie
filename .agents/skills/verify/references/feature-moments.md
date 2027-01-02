@@ -33,9 +33,9 @@ note to it, and a model can add a reflection.
 
 ## How to drive it
 
-In the original Conversation, [save a memory](feature-memory.md#how-to-drive-it). Queue the reply
-below, then [send another message](feature-chat.md#how-to-drive-it). Count log entries for
-`messages`. A delivery can have its own entry.
+In a thread, [save a memory](feature-memory.md#how-to-drive-it). Queue the reply below, then
+[send another message](feature-chat.md#how-to-drive-it). Count log entries for `messages`. A
+delivery can have its own entry.
 
 ```wringer
 bun verify action script-reply --keep-moment '{"title":"How the garden gets watered","messages":4}' --text 'Kept it.'

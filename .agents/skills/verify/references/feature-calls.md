@@ -73,9 +73,8 @@ bun verify browser type --label 'Dollars a minute' --value 0.08
 bun verify browser click --role button --name Save
 ```
 
-Start a call from the conversation on `/`, open another page from the main navigation, and speak. To
-raise a card, first save a rule that asks before the tool's effect, as the
-[rules map](feature-rules.md) says:
+Start a call from a thread, open another page from the main navigation, and speak. To raise a card,
+first save a rule that asks before the tool's effect, as the [rules map](feature-rules.md) says:
 
 ```wringer
 bun verify browser goto /
@@ -156,9 +155,9 @@ bun verify db query "select state, ended_by, minutes, summary_reason from calls_
 ```
 
 To be rung, turn notices on as the [notifications map](feature-notifications.md) says. Queue the
-ring, and send a message in the conversation. Read the ID of the newest call, and open
-`/?ring=<call_id>`, or `/threads/<thread_id>?ring=<call_id>` for a ring from another thread. Before
-you press "Answer", queue a reply, because the answer wakes the agent that rang:
+ring, and send a message in the thread. Read the ID of the newest call, and open
+`/threads/<thread_id>?ring=<call_id>`. Before you press "Answer", queue a reply, because the answer
+wakes the agent that rang:
 
 ```wringer
 bun verify action script-reply --call-ring 'The frost comes tonight.' --text 'I rang you.'

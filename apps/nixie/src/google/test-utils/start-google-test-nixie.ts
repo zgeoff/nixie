@@ -3,16 +3,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import { startStandInGoogle } from '@heynixie/google/test-utils';
-import { checkNetworkPass } from '@heynixie/kernel';
+import { checkNetworkPass, field } from '@heynixie/kernel';
 import type { InputOf } from '@heynixie/kernel/test-utils';
 import type { Network } from '@heynixie/network';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { openNodeFolder } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import type { NixieOperations } from '../../start/build-nixie-features.ts';
 import { systemIDs } from '../../start/system-ids.ts';
@@ -22,6 +22,8 @@ import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { openTestThread } from '../../test-utils/open-test-thread.ts';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
 import { readAgentID } from '../../test-utils/read-agent-id.ts';
 import { buildStandInNetwork } from '../../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
@@ -220,12 +222,17 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
     invariant(sent.kind === 'done', () => JSON.stringify(sent));
   };
 
+  // How many turns each inbox had when openThread returned, which a test reads past.
+  const openingTurns = new Map<string, number>();
+
   const readOrdinaryTurns = async (inboxID: string) => {
     const read = await nixie.you.act('agent.turns', { threadID: inboxID, sinceMs: 0 });
 
     invariant(read.kind === 'done', () => JSON.stringify(read));
 
-    return read.value.map((turn) => ({ outcome: turn.outcome, hasReply: turn.replyID !== null }));
+    const after = read.value.slice(openingTurns.get(inboxID) ?? 0);
+
+    return after.map((turn) => ({ outcome: turn.outcome, hasReply: turn.replyID !== null }));
   };
 
   const readSavedRequests = async (inboxID: string) => {
@@ -245,10 +252,12 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
         return requestID;
       });
 
+    const opening = openingTurns.get(inboxID) ?? 0;
+
     expect(copies.value.map((copy) => copy.requestID).toSorted()).toStrictEqual(ids.toSorted());
 
     return Promise.all(
-      ids.map(async (requestID) => {
+      ids.slice(opening).map(async (requestID) => {
         const opened = await nixie.you.act('models.read-copy', { requestID });
 
         invariant(opened.kind === 'done', () => JSON.stringify(opened));
@@ -263,6 +272,26 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
   };
 
   return {
+    // Opens a thread and waits for its answer, then forgets the request it made of the model. Call it
+    // before the test queues a reply.
+    openThread: async () => {
+      scripted.push({ text: 'Morning.' });
+
+      const thread = await openTestThread(nixie.you);
+
+      const threadID = field.id('conversation.thread').parse(thread.threadID);
+
+      await waitFor(async () => {
+        const read = await readOrdinaryThread(threadID);
+
+        invariant(read.messages.length === 2, 'the thread is answered');
+      });
+
+      scripted.requests.splice(0);
+      openingTurns.set(thread.inboxID, 1);
+
+      return { ...thread, threadID };
+    },
     readOrdinaryThread,
     postToThread,
     readOrdinaryTurns,
@@ -343,7 +372,7 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
     },
 
     // Gives nixie the key of the speech service, and starts a call from your browser.
-    startCall: async (threadID: string = CONVERSATION_THREAD_ID) => {
+    startCall: async (threadID?: string) => {
       const account = await actWithTap('models.connect', {
         provider: 'xai',
         label: 'Studio',
@@ -358,7 +387,9 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
 
       await browser.act('calls.change', { connectionID });
 
-      return startTestCall(nixie, sessionID, { threadID });
+      const target = threadID === undefined ? undefined : { threadID };
+
+      return startTestCall(nixie, sessionID, target);
     },
     markKnown: (place: string) => nixie.you.act('places.mark', { places: [{ place }] }),
 
@@ -370,7 +401,7 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
           operation: 'google.mail-send',
           askedBy: await readAgentID(nixie),
           input: {},
-          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+          cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
           impact: {
             changesData: true,
             undoable: false,
@@ -392,6 +423,6 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
 
       return read.value.parts.map((part) => part.part);
     },
-    post: (text: string) => nixie.you.act('conversation.post', { text }),
+    post: (text: string) => postTestMessage(nixie.you, { message: text }),
   };
 }

@@ -6,7 +6,6 @@ import { css } from '../../../styled-system/css';
 import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { LiveTurnsContext } from '../live-turns-context.ts';
 import { buildThreadPath } from './build-thread-path.ts';
@@ -62,7 +61,6 @@ interface WorkingLineProps {
 }
 
 function WorkingLine(props: WorkingLineProps): ReactNode {
-  const home = props.id === CONVERSATION_THREAD_ID;
   const older = useThreadSummary(props.id, !props.isLoading && props.subject === undefined);
   const thread = props.subject ?? older.data;
   const member = thread?.participants.find((item) => item.inboxID === props.id);
@@ -72,9 +70,9 @@ function WorkingLine(props: WorkingLineProps): ReactNode {
   return (
     <Link
       className={css({ display: 'block', paddingBlock: '2', _hover: { color: 'link' } })}
-      to={home ? '/' : path}
+      to={path}
     >
-      <span>{home ? 'Conversation' : (thread?.subject ?? 'Other thread')}</span>
+      <span>{thread?.subject ?? 'Other thread'}</span>
       <div className={pageStyles.muted}>
         {agent?.name === undefined || agent.name === null || agent.name === ''
           ? null

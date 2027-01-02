@@ -1,12 +1,14 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import { postTestMessage } from '../../test-utils/post-test-message.ts';
 import { startInstalledNixie } from './start-installed-nixie.ts';
 
 test('it gives the very first turn every tool, when a message waited for nixie to start', async () => {
   const ctx = await startInstalledNixie();
   const idle = await ctx.start(null);
 
-  await idle.nixie.you.act('conversation.post', { text: 'Hello?' });
+  await postTestMessage(idle.nixie.you, { message: 'Hello?' });
+
   await idle.nixie.stop({ graceMs: 0 });
 
   const running = await ctx.start([{ text: 'Hello.' }, { text: 'Still here.' }]);
@@ -15,7 +17,7 @@ test('it gives the very first turn every tool, when a message waited for nixie t
     expect(running.requests).toHaveLength(1);
   });
 
-  await running.nixie.you.act('conversation.post', { text: 'And now?' });
+  await postTestMessage(running.nixie.you, { message: 'And now?' });
 
   await waitFor(() => {
     expect(running.requests).toHaveLength(2);

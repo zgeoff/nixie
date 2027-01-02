@@ -3,8 +3,6 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { field } from '@heynixie/kernel';
 import { readSocketPath } from '@heynixie/local-server';
 import { parseLogLines } from '@heynixie/logger';
 import { readRecalled } from '@heynixie/memory/test-utils';
@@ -27,7 +25,11 @@ import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
+import { openTestThread } from './open-test-thread.ts';
+import { postTestMessage } from './post-test-message.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
+import { readTestMessages } from './read-test-messages.ts';
+import { readTestTranscript } from './read-test-transcript.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
 import { startServedJourney } from './start-served-journey.ts';
@@ -55,20 +57,18 @@ async function setupTest() {
 
     // the last message as you read it, or null for none or one that is gone
     readLast: async (journey: MemoryJourney) => {
-      const read = await journey.you.act('conversation.read', {});
+      const read = await readTestMessages(journey.you);
 
       const last = read.kind === 'done' ? read.value.at(-1) : undefined;
 
-      return last?.state === 'present' ? last.text : null;
+      return last?.text ?? null;
     },
 
-    // the whole conversation as you read it, with null for a message that is gone
+    // the whole thread as you read it, with null for a message that is gone
     readConversation: async (journey: MemoryJourney) => {
-      const read = await journey.you.act('conversation.read', {});
+      const read = await readTestMessages(journey.you);
 
-      return read.kind === 'done'
-        ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-        : [];
+      return read.kind === 'done' ? read.value.map((message) => message.text) : [];
     },
     startInMemory: (model: ReturnType<typeof createJourneyResponder>) =>
       startMemoryJourney(store, { model: model.buildDirect(), clock }),
@@ -203,7 +203,7 @@ async function setupTest() {
     },
 
     readTurnRequests: async (you: ReturnType<ServedJourney['client']>) => {
-      const read = await you.act('agent.transcript', { threadID: 'conversation' });
+      const read = await readTestTranscript(you);
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
@@ -262,10 +262,10 @@ async function setupTest() {
       return { you: started.nixie.youOn(device.sessionID), stop };
     },
 
-    // Waits until the conversation holds as many messages.
+    // Waits until the thread holds as many messages.
     waitForMessages: (you: NixieHost['you'], count: number) =>
       waitFor(async () => {
-        const read = await you.act('conversation.read', {});
+        const read = await readTestMessages(you);
 
         const messages = read.kind === 'done' ? read.value : [];
 
@@ -410,9 +410,7 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
 
   await ctx.askBefore(first.you, 'notebook.retire');
 
-  await first.you.act('conversation.post', {
-    text: 'Note the onion sets, then retire it.',
-  });
+  await postTestMessage(first.you, { message: 'Note the onion sets, then retire it.' });
 
   await waitFor(async () => {
     const texts = await ctx.readConversation(first);
@@ -449,7 +447,7 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
     expect(texts.at(-1)).toBe('The onion note is retired.');
   });
 
-  await second.you.act('conversation.post', { text: 'Thanks.' });
+  await postTestMessage(second.you, { message: 'Thanks.' });
 
   const conversation = await waitFor(async () => {
     const texts = await ctx.readConversation(second);
@@ -566,7 +564,7 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
     body: { name: 'ask before a write', ruling: 'ask', effects: ['notebook.write'] },
   });
 
-  await before.act('conversation.post', { text: 'Write a note to water the leeks.' });
+  await postTestMessage(before, { message: 'Write a note to water the leeks.' });
 
   await waitFor(() => {
     expect(model.requests).toHaveLength(2);
@@ -597,7 +595,7 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
   });
 
   await waitFor(async () => {
-    const read = await after.act('conversation.read', {});
+    const read = await readTestMessages(after);
 
     const last = read.kind === 'done' ? read.value.at(-1) : undefined;
 
@@ -637,6 +635,26 @@ test('it brings a memory into the index of the model request after a restart, an
   const ctx = await setupTest();
 
   const model = createJourneyResponder([
+    (body) => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_remember',
+          name: 'memory_remember',
+          input: {
+            text: 'You keep bees at HIVE-MARK-91.',
+            subject: 'owner',
+            gist: 'bees at HIVE-MARK-91',
+            topic: 'Garden/Bees',
+            sourceIDs: [
+              /<owner-message id="(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
+            ],
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'I will remember.' }], stopReason: 'end_turn' }),
     () => ({
       blocks: [{ type: 'text', text: 'Your bees are at the mark.' }],
       stopReason: 'end_turn',
@@ -645,21 +663,29 @@ test('it brings a memory into the index of the model request after a restart, an
 
   const first = await ctx.startInMemory(model);
 
-  const remembered = await first.assistant.act('memory.remember', {
-    text: 'You keep bees at HIVE-MARK-91.',
-    subject: 'owner',
-    gist: 'bees at HIVE-MARK-91',
-    topic: 'Garden/Bees',
-    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  await openTestThread(first.you, 'I keep bees at HIVE-MARK-91.');
+
+  await waitFor(async () => {
+    const last = await ctx.readLast(first);
+
+    expect(last).toBe('I will remember.');
   });
 
-  invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
+  const listed = await first.you.act('memory.list', { state: 'active' });
+
+  const [remembered] =
+    listed.kind === 'done'
+      ? listed.value.items.flatMap((entry) => (entry.kind === 'item' ? [entry.item] : []))
+      : [];
+
+  invariant(remembered !== undefined, 'the assistant remembered the bees');
 
   const second = await first.restart();
 
   const you = second.you;
 
-  await you.act('conversation.post', { text: 'Where are my bees?' });
+  // A thread of its own, which holds none of the words that the memory came from.
+  await openTestThread(you, 'Where are my bees?');
 
   await waitFor(async () => {
     const last = await ctx.readLast(second);
@@ -668,18 +694,18 @@ test('it brings a memory into the index of the model request after a restart, an
   });
 
   await you.act('memory.forget', {
-    items: [{ itemID: remembered.value.itemID, version: 1, state: 'active' }],
+    items: [{ itemID: remembered.itemID, version: 1, state: 'active' }],
   });
 
   const after = await you.act('memory.recall', {});
 
   expect({
-    indexAfterRestart: (model.requests[0] ?? '').includes(
-      `[${remembered.value.shortID}] bees at HIVE-MARK-91`,
+    indexAfterRestart: (model.requests[2] ?? '').includes(
+      `[${remembered.shortID}] bees at HIVE-MARK-91`,
     ),
     recalled: readRecalled(after).items,
     requests: model.requests.length,
-  }).toStrictEqual({ indexAfterRestart: true, recalled: [], requests: 1 });
+  }).toStrictEqual({ indexAfterRestart: true, recalled: [], requests: 3 });
 });
 
 test("it streams the model's reply word by word to a client following the served live stream", async () => {
@@ -732,44 +758,45 @@ test("it streams the model's reply word by word to a client following the served
     expect(kinds).toContain('opened');
   });
 
-  await you.act('conversation.post', { text: 'When to water?' });
+  const thread = await openTestThread(you, 'When to water?');
 
   await waitFor(() => {
     expect(previews.at(-1)).toMatchObject({ kind: 'turn-ended' });
   });
 
-  const saved = await you.act('conversation.read', {});
+  const saved = await readTestMessages(you);
 
-  const messageID = saved.kind === 'done' ? saved.value.at(-1)?.messageID : undefined;
+  // The stream names the reply by its ID in the agent's inbox, which the thread's message keeps.
+  const messageID = saved.value.at(-1)?.sourceMessageID;
 
   expect(messageID).toBeString();
 
   expect(previews).toStrictEqual([
-    { kind: 'turn-started', threadID: 'conversation', turnID: expect.any(String) },
+    { kind: 'turn-started', threadID: thread.inboxID, turnID: expect.any(String) },
     {
       kind: 'text-delta',
       messageID,
-      threadID: 'conversation',
+      threadID: thread.inboxID,
       turnID: expect.any(String),
       text: 'Dusk ',
     },
     {
       kind: 'text-delta',
       messageID,
-      threadID: 'conversation',
+      threadID: thread.inboxID,
       turnID: expect.any(String),
       text: 'suits ',
     },
     {
       kind: 'text-delta',
       messageID,
-      threadID: 'conversation',
+      threadID: thread.inboxID,
       turnID: expect.any(String),
       text: 'tomatoes.',
     },
     {
       kind: 'turn-ended',
-      threadID: 'conversation',
+      threadID: thread.inboxID,
       turnID: expect.any(String),
       outcome: 'finished',
     },
@@ -780,17 +807,30 @@ test('it tells the model how long nixie was off while a trigger came due', async
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Hello.' }], stopReason: 'end_turn' }),
     () => ({ blocks: [{ type: 'text', text: 'Water the beans.' }], stopReason: 'end_turn' }),
   ]);
 
   const first = await ctx.start(0, { model });
   const laptop = await first.enrol('Laptop');
 
-  await first.client(laptop.token).act('threads.wait', {
-    threadID: 'conversation',
+  const you = first.client(laptop.token);
+
+  const thread = await openTestThread(you, 'Hi.');
+
+  await waitFor(async () => {
+    const read = await readTestMessages(you);
+
+    expect(read.value).toHaveLength(2);
+  });
+
+  const set = await you.act('threads.wait', {
+    threadID: thread.threadID,
     note: 'water the beans',
     when: { on: 'time.at', match: { at: ctx.clock.now() + 3_600_000 } },
   });
+
+  invariant(set.kind === 'done', `the trigger ended ${set.kind}`);
 
   await first.stop();
 
@@ -799,13 +839,13 @@ test('it tells the model how long nixie was off while a trigger came due', async
   await ctx.start(0, { model });
 
   await waitFor(() => {
-    expect(model.requests).toHaveLength(1);
+    expect(model.requests).toHaveLength(2);
   });
 
-  expect(model.requests[0]).toContain('You were held from 12:00 to 14:00 (2 h).');
+  expect(model.requests[1]).toContain('You were held from 12:00 to 14:00 (2 h).');
 });
 
-test("it shows the model the owner name and wakes the idle conversation with the owner's time, once the heartbeat you set has passed", async () => {
+test("it shows the model the owner name and wakes the idle thread with the owner's time, once the heartbeat you set has passed", async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -828,10 +868,10 @@ test("it shows the model the owner name and wakes the idle conversation with the
 
   const you = served.client(laptop.token);
 
-  await you.act('conversation.post', { text: 'Hi.' });
+  const thread = await openTestThread(you, 'Hi.');
 
   await waitFor(async () => {
-    const read = await you.act('conversation.read', {});
+    const read = await readTestMessages(you);
 
     const messages = read.kind === 'done' ? read.value : [];
 
@@ -839,7 +879,7 @@ test("it shows the model the owner name and wakes the idle conversation with the
   });
 
   const set = await you.act('conversation.set-heartbeat', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: thread.threadID,
     minutes: 15,
   });
 
@@ -889,11 +929,9 @@ test('it starts while the sandbox host is down, shows what keeps failing without
   const you = served.client(laptop.token);
 
   const readTexts = async () => {
-    const read = await you.act('conversation.read', {});
+    const read = await readTestMessages(you);
 
-    return read.kind === 'done'
-      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-      : [];
+    return read.kind === 'done' ? read.value.map((message) => message.text) : [];
   };
 
   const readStatus = async () => {
@@ -902,7 +940,8 @@ test('it starts while the sandbox host is down, shows what keeps failing without
     return JSON.stringify(status);
   };
 
-  await you.act('conversation.post', { text: 'Which bed did I plant?' });
+  await postTestMessage(you, { message: 'Which bed did I plant?' });
+
   await ctx.waitForModelWait(you);
   await down.waitThroughOutage();
 
@@ -1008,14 +1047,12 @@ test('it notices that the sandbox host went away with nobody using it, and answe
   const you = served.client(laptop.token);
 
   const readTexts = async () => {
-    const read = await you.act('conversation.read', {});
+    const read = await readTestMessages(you);
 
-    return read.kind === 'done'
-      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-      : [];
+    return read.kind === 'done' ? read.value.map((message) => message.text) : [];
   };
 
-  await you.act('conversation.post', { text: 'Which bed did I plant?' });
+  await postTestMessage(you, { message: 'Which bed did I plant?' });
 
   await waitFor(async () => {
     const texts = await readTexts();
@@ -1029,7 +1066,9 @@ test('it notices that the sandbox host went away with nobody using it, and answe
   ctx.clock.advance(60_000);
 
   await ctx.waitForHostFailing(you);
-  await you.act('conversation.post', { text: 'And after that?' });
+
+  await postTestMessage(you, { message: 'And after that?' });
+
   await ctx.waitForModelWait(you);
 
   const whileSilent = await readTexts();
@@ -1148,10 +1187,10 @@ test.each([
 
     const you = served.client(laptop.token);
 
-    await you.act('conversation.post', { text: 'Hi.' });
+    await postTestMessage(you, { message: 'Hi.' });
 
     const readRecords = async () => {
-      const read = await you.act('agent.transcript', { threadID: 'conversation' });
+      const read = await readTestTranscript(you);
 
       return read.kind === 'done' ? read.value : [];
     };
@@ -1166,7 +1205,7 @@ test.each([
     ctx.clock.advance(60 * 60_000);
 
     // The message that a later turn would answer first, so its end shows that no retry came before it.
-    await you.act('conversation.post', { text: 'And now?' });
+    await postTestMessage(you, { message: 'And now?' });
 
     const records = await waitFor(async () => {
       const found = await readRecords();
@@ -1202,7 +1241,7 @@ test('it begins no model request while one of your rules denies models.step, and
     body: { name: 'no model', ruling: 'deny', effects: ['models.step'] },
   });
 
-  await you.act('conversation.post', { text: 'Hi.' });
+  await postTestMessage(you, { message: 'Hi.' });
 
   const refused = await waitFor(async () => {
     const read = await you.act('kernel.status', {});
@@ -1224,7 +1263,7 @@ test('it begins no model request while one of your rules denies models.step, and
   });
 });
 
-test('it answers you in the conversation once you resume a restored store, and asks the model nothing before', async () => {
+test('it answers you in a thread once you resume a restored store, and asks the model nothing before', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -1238,7 +1277,7 @@ test('it answers you in the conversation once you resume a restored store, and a
 
   const you = restored.client(laptop.token);
 
-  await you.act('conversation.post', { text: 'When do I sow the peas?' });
+  await postTestMessage(you, { message: 'When do I sow the peas?' });
 
   const status = await you.act('kernel.status', {});
 
@@ -1250,13 +1289,13 @@ test('it answers you in the conversation once you resume a restored store, and a
   await you.act('kernel.resume', {});
 
   const texts = await waitFor(async () => {
-    const read = await you.act('conversation.read', {});
+    const read = await readTestMessages(you);
 
     const messages = read.kind === 'done' ? read.value : [];
 
     expect(messages).toHaveLength(2);
 
-    return messages.map((message) => (message.state === 'present' ? message.text : null));
+    return messages.map((message) => message.text);
   });
 
   expect({ texts, holds, held }).toStrictEqual({
@@ -1286,7 +1325,8 @@ test('it tells the assistant once that nixie was restored, at your next message,
 
   const before = first.you;
 
-  await before.act('conversation.post', { text: 'When do I sow the peas?' });
+  await postTestMessage(before, { message: 'When do I sow the peas?' });
+
   await ctx.waitForMessages(before, 2);
   await first.stop();
   await ctx.restoreStore();
@@ -1299,10 +1339,11 @@ test('it tells the assistant once that nixie was restored, at your next message,
 
   const asked = model.requests.length;
 
-  await you.act('conversation.post', { text: 'Where were we?' });
-  await ctx.waitForMessages(you, 4);
-  await you.act('conversation.post', { text: 'Thanks.' });
+  await postTestMessage(you, { message: 'Where were we?' });
 
+  await ctx.waitForMessages(you, 4);
+
+  await postTestMessage(you, { message: 'Thanks.' });
   await waitForRequests(3);
 
   await ctx.waitForMessages(you, 6);

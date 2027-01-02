@@ -70,9 +70,11 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - switch: the checkbox "Show transcript records" in "Options" shows each record of the model's
   transcript in its place, and stays on after a reload. Under the record of a request that nixie
   kept a copy of, the button "Download the copy of this request" saves the copy.
-- link: open `/?message=` with a message's long ID, and the conversation opens at that message,
-  however many earlier pages it has to load. When you open a dead link, the page says that the
-  message isn't in the conversation.
+- home: `/` opens the thread last open in this browser. When that thread is gone, or the browser
+  opened none, `/` opens the newest thread. With no threads, it opens `/threads/new`.
+- link: open `/threads/<thread_id>?message=` with a message's long ID, and the thread opens at that
+  message, however many earlier pages it has to load. When you open a dead link, the page says that
+  the message isn't in the conversation.
 - hidden-tab: a hidden tab keeps its live stream open on HTTP/2 and HTTP/3. On HTTP/1 or when the
   browser reports no protocol, it closes the stream to free a connection. When the browser suspends
   the page, the stream closes on every protocol. When the user returns to the tab or uses Back, the
@@ -85,8 +87,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Press "Yap" for the original conversation. On a phone, press "Browse threads" to see the list.
-  Choose a recent thread or press "All threads". Type into "Message" and press "Send".
+- Press the nixie logo for the thread last open in the browser, or "Yap" for the list of threads. On
+  a phone, press "Browse threads" to see the list. Choose a recent thread or press "All threads".
+  Type into "Message" and press "Send".
 - Pin a thread and reload in the same browser. Reopen it under "Pinned", then unpin it and find it
   by subject.
 
@@ -104,9 +107,9 @@ bun verify browser snapshot --until-text 'The heron left the pond at dawn.'
 bun verify conversation turn
 ```
 
-To see a tool call, open a thread from the original Conversation. Use `--say-first` for the words
-before the call. Queue a reply to the opening message too. Give both replies the same text because
-either thread can take either reply.
+To see a tool call, have the agent open a second thread. Use `--say-first` for the words before the
+call. Queue a reply to the opening message too. Give both replies the same text because either
+thread can take either reply.
 
 ```wringer
 bun verify action script-reply --say-first 'I will open a thread.' --tool-calls '{"calls":[{"name":"threads_create","input":{"message":"Find the trail markers."}}]}' --text 'I am on it.'
@@ -115,7 +118,7 @@ bun verify action post-message --text 'Open a thread for the trail markers.'
 ```
 
 If you see an approval card, close any open reply details. Queue the same reply once more before
-pressing "Post" because the approval starts another turn in the original thread.
+pressing "Post" because the approval starts another turn in the first thread.
 
 Open the new thread under "All threads". Take its ID from the address and follow the link on its
 first message back to the sender.
@@ -187,9 +190,9 @@ bun verify action advance-clock --minutes 16
 bun verify browser snapshot --until-text 'Nothing new on the trail.'
 ```
 
-Check that the original conversation has no new turn. An agent that has already been idle for the
-wait gets its heartbeat as soon as you save. To check that it is off, clear the field, save, move
-the clock on with no reply queued, and check that the thread gets no new turn.
+Check that the first thread has no new turn. An agent that has already been idle for the wait gets
+its heartbeat as soon as you save. To check that it is off, clear the field, save, move the clock on
+with no reply queued, and check that the thread gets no new turn.
 
 To stop the conversation, open "Options", press "Stop", then "Stop the conversation", and read the
 event that nixie stored:
@@ -213,7 +216,7 @@ bun verify action script-reply --tool-calls '{"calls":[{"name":"triggers_set","i
 bun verify browser type --role textbox --name Message --value 'Look at the pond every hour.'
 bun verify browser click --role button --name Send
 bun verify browser snapshot --until-text 'I will look every hour.'
-bun verify db query "select trigger_name from threads_waits where target_id = 'conversation'"
+bun verify db query "select target_id, trigger_name from threads_waits"
 ```
 
 ```wringer
@@ -221,7 +224,7 @@ bun verify browser click --text Options
 bun verify browser click --text 'Queued sends and timers'
 bun verify browser click --role button --name 'Cancel timer'
 bun verify browser snapshot --until-text 'Timer cancelled.'
-bun verify db query "select trigger_name from threads_waits where target_id = 'conversation'"
+bun verify db query "select target_id, trigger_name from threads_waits"
 ```
 
 To cancel a queued send, use `local`, where a stand-in takes the mail. nixie sends 4 mails at once,
@@ -249,10 +252,10 @@ Read in `conversation turn` how the call that was running ended, and that your m
 once.
 
 To start fresh, send a message and wait for its reply. Read the conversation's newest message with
-`db query "select seq, type from threads_messages where thread_id = 'conversation' order by seq desc limit 1"`.
-Open "Options" and press "Start fresh", then run the query again until it gives a later `seq`, of
-the type `conversation.startedFresh`. That message is your "Started fresh at" line, which the page
-shows last in the list:
+`db query "select seq, type from threads_messages order by seq desc limit 1"`. Open "Options" and
+press "Start fresh", then run the query again until it gives a later `seq`, of the type
+`conversation.startedFresh`. That message is your "Started fresh at" line, which the page shows last
+in the list:
 
 ```wringer
 bun verify browser click --text Options

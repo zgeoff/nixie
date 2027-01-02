@@ -1,6 +1,6 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import type { AgentSurface, ChosenModel, Harness, ModelWait, ReadTriggers } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
+import { createConversation } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import type { HealthOptions } from '@heynixie/health';
@@ -12,15 +12,20 @@ import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxesOptions } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import { createExecuteSurface } from '@heynixie/script-surface';
+import { search } from '@heynixie/search';
+import type { KeywordIndex } from '@heynixie/search';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
+import { pick } from '@zgeoff/std';
 import {
+  AGENT_ID,
   APP_VERSION,
   CALLERS,
   LIMITS,
   OWNER_NAME,
+  ROLES,
   SYSTEM_PROMPT,
   WAKE_LIMIT,
   WEB_TRANSPORT,
@@ -54,6 +59,9 @@ export interface SmallOptions extends HealthOptions {
 
   // The one way out. null reaches nothing.
   readonly network: Network | null;
+
+  // The store's index of words, which the threads' search opens as the host starts.
+  readonly openKeywordIndex: () => KeywordIndex;
 
   // Each secret of the host itself, such as the root key, for the secrets service to scrub.
   readonly mountedSecrets: ReadonlySet<string>;
@@ -118,12 +126,40 @@ export function buildSmall(
   // It keeps no files, so a file in a message shows by its ID alone.
   const words = createModelWords({ readZone, files: null });
 
+  // One agent works in every thread, and no request can name another or another model.
   const chatting = createConversation({
+    ordinary: {
+      isUser: (id) => id === actors.owner.id,
+      readAgentID: (_wired, actorID) => {
+        const agentID = actorID === actors.assistant.id ? AGENT_ID : null;
+
+        return Promise.resolve(agentID);
+      },
+      readAgentName: (_wired, agentID) => {
+        const name = agentID === AGENT_ID ? ROLES.assistant : null;
+
+        return Promise.resolve(name);
+      },
+      resolveAgent: (_wired, choice) => {
+        const isKnown = (choice.agentID ?? AGENT_ID) === AGENT_ID && choice.model === undefined;
+        const chosen = isKnown ? { agentID: AGENT_ID } : null;
+
+        return Promise.resolve(chosen);
+      },
+      scrubText: secretsService.scrubText,
+
+      // Only an agent's post can reach nobody, and no agent posts to a thread here.
+      giveWithoutRecipients: () => Promise.resolve(null),
+      stopMembershipTriggers: (wired, participant) =>
+        threading.stopTriggersForInbox(wired, participant.inboxID),
+      readMembershipTriggers: (wired, participant) =>
+        threading.readInboxTriggers(wired, participant.inboxID),
+    },
     readPrompt: () => Promise.resolve({ system: SYSTEM_PROMPT }),
     ownerName: OWNER_NAME,
     readZone,
-    wordForUser: (wired, message): Promise<string | null> =>
-      running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
+    wordForUser: (wired, message, inboxID): Promise<string | null> =>
+      running.wordForUser(wired, message, inboxID),
     readToolUses: (wired, query) => running.readToolUses(wired, query),
   });
 
@@ -171,15 +207,47 @@ export function buildSmall(
     clock: options.clock,
   });
 
+  // The threads' search, on keywords alone.
+  const searching = search.create({
+    openKeywordIndex: options.openKeywordIndex,
+    encoder: null,
+    report: (failure) => {
+      log('small.search_failed', { ...failure }, 'warn');
+    },
+  });
+
+  // What one agent needs. It leaves out the schedules, and what joins or picks agents.
+  const conversation = {
+    ...chatting.feature,
+    operations: pick(chatting.feature.operations, [
+      'conversation.create-thread',
+      'conversation.send',
+      'conversation.read-thread',
+      'conversation.list',
+      'conversation.forget',
+      'conversation.retry',
+      'conversation.start-fresh',
+      'conversation.stop',
+    ]),
+  };
+
   const features = [
-    chatting.singleThreadFeature,
+    conversation,
     telling.feature,
     execute.feature,
     health.feature,
     buildParcels(),
   ] as const;
 
-  const services = [devices, secretsService, timing, threading, running, ...boxes] as const;
+  const services = [
+    devices,
+    secretsService,
+    timing,
+    threading,
+    running,
+    searching,
+    ...boxes,
+  ] as const;
 
   // A missing or unknown row is a type error. A trigger has a row too.
   const capabilities = defineCapabilities<
@@ -217,8 +285,8 @@ export function buildSmall(
     timing,
     threading,
     running,
+    searching,
     health,
     log,
-    openConversation: chatting.open,
   };
 }

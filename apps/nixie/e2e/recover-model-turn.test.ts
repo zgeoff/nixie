@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { NixieClient } from '@heynixie/contract';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { postTestMessage } from '../src/test-utils/post-test-message.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 import { readAnsweredTurn } from '../src/test-utils/recover/read-answered-turn.ts';
 import { startTurnModel } from '../src/test-utils/recover/start-turn-model.ts';
@@ -19,7 +20,7 @@ async function setupTest() {
   return {
     model,
     nixie: await createFaultNixie(folder, model.env),
-    post: (you: NixieClient) => you.act('conversation.post', { text: 'Note the ferns.' }),
+    post: (you: NixieClient) => postTestMessage(you, { message: 'Note the ferns.' }),
 
     countNotes: async (you: NixieClient) => {
       const notes = await you.act('notebook.list', {});

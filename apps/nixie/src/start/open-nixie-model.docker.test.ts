@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { field } from '@heynixie/kernel';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import { setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
@@ -206,16 +204,12 @@ test('it tells you that the guest ran out of memory once a memory limit ends eac
 
   ctx.clock.advance(60_000);
 
-  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
-
   const texts = await waitFor(async () => {
-    const read = await ctx.you.act('conversation.read-thread', { threadID });
+    const read = await ctx.readTexts();
 
-    invariant(read.kind === 'done', `the thread read ended ${read.kind}`);
+    expect(read).toHaveLength(2);
 
-    expect(read.value.messages).toHaveLength(2);
-
-    return read.value.messages.map((message) => message.text);
+    return read;
   });
 
   expect({ waits: [first.reason, second.reason], texts }).toStrictEqual({

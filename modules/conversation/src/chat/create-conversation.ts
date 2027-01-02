@@ -1,14 +1,12 @@
 import { agent } from '@heynixie/agent';
-import type { ModelThreadsOptions, ModelTurnEnd } from '@heynixie/agent';
+import type { ModelThreadsOptions } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { ReadTx, SubjectRef, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
+import type { ReadTx, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
-import { text, threads } from '@heynixie/threads';
-import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
+import { threads } from '@heynixie/threads';
+import type { StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
-import invariant from 'tiny-invariant';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { createInboxMessageTypes } from '../ordinary/create-inbox-message-types.ts';
 import { createOrdinaryThreads } from '../ordinary/create-ordinary-threads.ts';
 import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
@@ -40,8 +38,6 @@ import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
 import { CONVERSATION_MIGRATION } from './conversation-migration.ts';
 import { buildChatForget } from './operations/build-chat-forget.ts';
-import { buildChatPost } from './operations/build-chat-post.ts';
-import { buildChatRead } from './operations/build-chat-read.ts';
 import { buildChatRetry } from './operations/build-chat-retry.ts';
 import { buildChatStartFresh } from './operations/build-chat-start-fresh.ts';
 import { buildChatStop } from './operations/build-chat-stop.ts';
@@ -52,7 +48,6 @@ import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
 import { quietMatch } from './quiet/quiet-match.ts';
 import type { QuietMatch } from './quiet/quiet-match.ts';
 import { QUIET_PROJECTION } from './quiet/quiet-projection.ts';
-import { readLastUserMessageAtMs } from './quiet/read-last-user-message-at-ms.ts';
 import { readQuietRow } from './quiet/read-quiet-row.ts';
 import { readTurnAudience } from './read-turn-audience.ts';
 import { makePolicyGuard } from './stop/make-policy-guard.ts';
@@ -74,17 +69,13 @@ export function createConversation(options: CreateConversationOptions) {
   const renderCompaction = options.renderCompaction;
   const ordinaryOptions = options.ordinary;
 
-  const inboxTypes = createInboxMessageTypes((wired, input): Promise<OrdinaryMessage | null> => {
-    if (ordinary === undefined) {
-      return Promise.resolve(null);
-    }
-
-    return ordinary.readMessage(wired, input);
-  });
+  const inboxTypes = createInboxMessageTypes((wired, input): Promise<OrdinaryMessage | null> =>
+    ordinary.readMessage(wired, input),
+  );
 
   const chat = agent.modelThreads.use<ChatScope>({
-    slots: options.ordinary?.slots ?? 1,
-    ...(options.ordinary?.userSlots === undefined ? {} : { userSlots: options.ordinary.userSlots }),
+    slots: ordinaryOptions.slots ?? 1,
+    ...(ordinaryOptions.userSlots === undefined ? {} : { userSlots: ordinaryOptions.userSlots }),
     readPrompt: options.readPrompt,
     ...(renderCompaction === undefined
       ? {}
@@ -92,42 +83,30 @@ export function createConversation(options: CreateConversationOptions) {
           renderCompaction: (tx, threadID, summary) =>
             renderCompaction(tx.wired, threadID, summary),
         }),
-    ...(ordinaryOptions === undefined
-      ? {}
-      : {
-          readHeartbeatMs: async (wired, inboxID): Promise<number | null> => {
-            const heartbeatMs = await ordinary?.readHeartbeatMs(wired, inboxID);
+    readHeartbeatMs: (wired, inboxID): Promise<number | null> =>
+      ordinary.readHeartbeatMs(wired, inboxID),
+    readAudience: async (wired, inboxID): ReturnType<ReadAudience> => {
+      const audience: ThreadAudience | null = await ordinary.readAudience(wired, inboxID);
 
-            return heartbeatMs ?? null;
-          },
-          readAudience: async (wired, inboxID): ReturnType<ReadAudience> => {
-            const audience: ThreadAudience | null | undefined = await ordinary?.readAudience(
-              wired,
-              inboxID,
-            );
-
-            return audience === undefined || audience === null
-              ? null
-              : readTurnAudience(wired, {
-                  inboxID,
-                  audience,
-                  readAgentName: ordinaryOptions.readAgentName,
-                });
-          },
-        }),
-    onReplied: async (tx, reply) => {
-      if (ordinary !== undefined) {
-        await ordinary.writeReply(tx.wired, {
-          inboxID: reply.threadID,
-          key: reply.key,
-          text: reply.text,
-          model: reply.model,
-          sourceMessageID: reply.messageID,
-          audienceMembershipIDs: reply.audienceMembershipIDs ?? [],
-        });
-      }
+      return audience === null
+        ? null
+        : readTurnAudience(wired, {
+            inboxID,
+            audience,
+            readAgentName: ordinaryOptions.readAgentName,
+          });
     },
-    onTurnEnded: (tx, end) => writeFailure(tx, end),
+    onReplied: async (tx, reply) => {
+      await ordinary.writeReply(tx.wired, {
+        inboxID: reply.threadID,
+        key: reply.key,
+        text: reply.text,
+        model: reply.model,
+        sourceMessageID: reply.messageID,
+        audienceMembershipIDs: reply.audienceMembershipIDs ?? [],
+      });
+    },
+    onTurnEnded: (tx, end): Promise<void> => ordinary.writeFailure(tx, end),
   });
 
   const kit = defineFeature<ChatTables>()({
@@ -167,145 +146,32 @@ export function createConversation(options: CreateConversationOptions) {
             ? writeScheduledDue(tx, due)
             : writeQuietDue(tx, due),
       }),
-      ...(options.ordinary === undefined ? {} : { ordinarySearch: search.use(ORDINARY_SEARCH) }),
+      ordinarySearch: search.use(ORDINARY_SEARCH),
     },
   });
 
-  const writeFailure = async (tx: WriteTx<ChatScope>, end: ModelTurnEnd): Promise<void> => {
-    if (end.failure === null) {
-      return;
-    }
+  const ordinary = createOrdinaryThreads({
+    kit,
+    chat,
+    options: ordinaryOptions,
+    conversation: options,
+    search: kit.uses.ordinarySearch,
+    deliver: (wired, delivery) =>
+      writeInboxDeliveries(
+        wired,
+        delivery,
+        kit.uses.messages,
+        ordinaryOptions.giveWithoutRecipients,
+      ),
+  });
 
-    if (ordinary !== undefined) {
-      await ordinary.writeFailure(tx, end);
+  const schedules = buildSchedulePorts(ordinary, ordinaryOptions, {
+    timers: kit.uses.due,
+    readZone: options.readZone,
+  });
 
-      return;
-    }
-
-    await kit.uses.messages.deliver(tx.wired, end.threadID, 'failed', {
-      key: `failed/${end.turnID}`,
-      value: { text: end.failure, turnID: end.turnID },
-
-      wake: false,
-    });
-  };
-
-  const readIsOpen = async (wired: WiredRead) => {
-    const thread = await kit.uses.messages.readThread(wired, CONVERSATION_THREAD_ID);
-
-    return thread !== null;
-  };
-
-  const ordinary =
-    ordinaryOptions === undefined || kit.uses.ordinarySearch === undefined
-      ? undefined
-      : createOrdinaryThreads({
-          kit,
-          chat,
-          options: ordinaryOptions,
-          conversation: options,
-          search: kit.uses.ordinarySearch,
-          readIsOpen,
-          deliver: (wired, delivery) =>
-            writeInboxDeliveries(
-              wired,
-              delivery,
-              kit.uses.messages,
-              ordinaryOptions.giveWithoutRecipients,
-            ),
-        });
-
-  const schedules =
-    ordinary === undefined || ordinaryOptions === undefined
-      ? undefined
-      : buildSchedulePorts(ordinary, ordinaryOptions, {
-          timers: kit.uses.due,
-          readZone: options.readZone,
-        });
-
-  const writeScheduledDue = (tx: WriteTx<ChatScope>, due: DueTime): Promise<void> => {
-    invariant(schedules !== undefined, 'scheduled delivery requires ordinary conversation');
-
-    return writeDueSchedule(tx, due, schedules);
-  };
-
-  // The conversation's thread is opened once, by whatever needs it first.
-  const open = async (wired: WiredTx): Promise<void> => {
-    if (ordinary !== undefined) {
-      await ordinary.openOriginal(wired);
-
-      return;
-    }
-
-    const isOpen = await readIsOpen(wired);
-
-    if (!isOpen) {
-      await chat.open(wired, {
-        id: CONVERSATION_THREAD_ID,
-        cause: [],
-      });
-    }
-  };
-
-  const readMessages = async (
-    wired: WiredRead,
-    query: RecordQuery,
-  ): Promise<readonly RecordedMessage[]> => {
-    const isOpen = await readIsOpen(wired);
-
-    return isOpen ? chat.readRecord(wired, CONVERSATION_THREAD_ID, query) : [];
-  };
-
-  const readRecentChat = async (
-    wired: WiredRead,
-    query: Parameters<NonNullable<typeof ordinary>['readRecentChat']>[1],
-  ) => {
-    if (ordinary !== undefined) {
-      return ordinary.readRecentChat(wired, query);
-    }
-
-    const threadID = query.threadID;
-    const limit = query.limit;
-    const isOpen = (await kit.uses.messages.readThread(wired, threadID)) !== null;
-
-    const messages = isOpen
-      ? await chat.readRecord(wired, threadID, { isNewest: true, limit })
-      : [];
-
-    return messages.flatMap<{ readonly who: 'user' | 'assistant'; readonly text: string }>(
-      (message) => {
-        if (message.state !== 'present') {
-          return [];
-        }
-
-        if (
-          message.from.kind === 'user' &&
-          CHAT_MESSAGE_TYPES.posted.is(message) &&
-          message.value !== null
-        ) {
-          return [{ who: 'user', text: message.value.text }];
-        }
-
-        if (
-          message.from.kind === 'thread' &&
-          message.from.threadID === threadID &&
-          text.is(message) &&
-          message.value !== null
-        ) {
-          return [{ who: 'assistant', text: message.value.text }];
-        }
-
-        return [];
-      },
-    );
-  };
-
-  // When the user last wrote in any thread, to an agent that left since included.
-  const readLastMessageAtMs = async (tx: ReadTx<ChatScope>): Promise<number | null> => {
-    const isOpen = await readIsOpen(tx.wired);
-
-    return isOpen ? readLastUserMessageAtMs(tx, chat.readRecord) : null;
-  };
+  const writeScheduledDue = (tx: WriteTx<ChatScope>, due: DueTime): Promise<void> =>
+    writeDueSchedule(tx, due, schedules);
 
   // Sets one timer for the wait, for the next moment that the user may be quiet, or an hour from
   // now when that comes first. The hourly look follows the user into another zone, where the window
@@ -397,22 +263,9 @@ export function createConversation(options: CreateConversationOptions) {
   };
 
   const parts: ChatThread = {
-    open,
-    readIsAgentGone: (wired) => ordinary?.readIsOriginalGone(wired) ?? Promise.resolve(false),
-    readHasThread: async (wired, threadID) => {
-      if (threadID === CONVERSATION_THREAD_ID) {
-        return true;
-      }
-
-      const hasThread = await ordinary?.readHasThread(wired, threadID);
-
-      return hasThread ?? false;
-    },
-    readTurnInboxIDs: (wired, threadID) =>
-      ordinary?.readTurnInboxIDs(wired, threadID) ?? Promise.resolve([threadID]),
-    readParticipants: (wired, threadID) =>
-      ordinary?.readParticipants(wired, threadID) ?? Promise.resolve([]),
-    readMessages,
+    readHasThread: ordinary.readHasThread,
+    readTurnInboxIDs: ordinary.readTurnInboxIDs,
+    readParticipants: ordinary.readParticipants,
     deliver: kit.uses.messages.deliver,
     startFresh: chat.startFresh,
     interrupt: chat.interrupt,
@@ -420,52 +273,33 @@ export function createConversation(options: CreateConversationOptions) {
     forgetMessage: chat.forgetMessage,
   };
 
-  const wakeLimitOperations = buildWakeLimitOperations(kit);
-
-  const singleThreadFeature = kit.feature({
-    about: 'start a fresh conversation or forget a message or tool call for good.',
-    operations: {
-      'conversation.post': buildChatPost(kit, parts, options),
-      'conversation.read': buildChatRead(kit, parts, options),
-      'conversation.forget': buildChatForget(kit, parts, options, ordinary),
-      'conversation.retry': buildChatRetry(kit, parts, options),
-      'conversation.start-fresh': buildChatStartFresh(kit, parts),
-      'conversation.stop': buildChatStop(kit, parts, ordinary !== undefined),
-    },
-    projections: [
-      kit.projection(QUIET_PROJECTION),
-      kit.projection(STOPPED_PROJECTION),
-      kit.projection(wakeLimitSettings.projection),
-      kit.projection(ORDINARY_PROJECTION),
-      kit.projection(SCHEDULE_PROJECTION),
-    ],
-  });
-
-  // Tells health of each held schedule, where there are schedules.
-  const scheduleChecks =
-    schedules === undefined ? [] : [createScheduleCheck(kit.readPort(readHeldSchedules))];
-
   return {
-    scheduleChecks,
-    feature: {
-      ...singleThreadFeature,
+    // Tells health of each held schedule.
+    scheduleChecks: [createScheduleCheck(kit.readPort(readHeldSchedules))],
+    feature: kit.feature({
+      about: 'start a fresh conversation or forget a message or tool call for good.',
       operations: {
-        ...singleThreadFeature.operations,
-        ...ordinary?.operations,
-        ...(ordinary === undefined ? {} : wakeLimitOperations),
-        ...(schedules === undefined
-          ? {}
-          : {
-              'conversation.schedule': kit.operation(buildScheduleThread(schedules)),
-              'conversation.list-schedules': kit.operation(buildListSchedules(schedules)),
-              'conversation.edit-schedule': kit.operation(buildEditSchedule(schedules)),
-              'conversation.cancel-schedule': kit.operation(buildCancelSchedule(schedules)),
-            }),
+        'conversation.forget': buildChatForget(kit, parts, options, ordinary),
+        'conversation.retry': buildChatRetry(kit, parts, options),
+        'conversation.start-fresh': buildChatStartFresh(kit, parts),
+        'conversation.stop': buildChatStop(kit, parts),
+        ...ordinary.operations,
+        ...buildWakeLimitOperations(kit),
+        'conversation.schedule': kit.operation(buildScheduleThread(schedules)),
+        'conversation.list-schedules': kit.operation(buildListSchedules(schedules)),
+        'conversation.edit-schedule': kit.operation(buildEditSchedule(schedules)),
+        'conversation.cancel-schedule': kit.operation(buildCancelSchedule(schedules)),
       },
-    },
-    readRecentChat,
+      projections: [
+        kit.projection(QUIET_PROJECTION),
+        kit.projection(STOPPED_PROJECTION),
+        kit.projection(wakeLimitSettings.projection),
+        kit.projection(ORDINARY_PROJECTION),
+        kit.projection(SCHEDULE_PROJECTION),
+      ],
+    }),
+    readRecentChat: ordinary.readRecentChat,
     readLastUserPost: kit.readPort(readLastUserPost),
-    singleThreadFeature,
     readWakeLimit: kit.readPort(async (tx) => {
       const limit = await readWakeLimit(tx);
 
@@ -475,9 +309,6 @@ export function createConversation(options: CreateConversationOptions) {
     // Goes around the distribution's policy, and refuses each send that the user stopped.
     guardPolicy: makePolicyGuard(kit),
 
-    // Opens the conversation's thread when nothing has yet. An installation does it first, so a
-    // feature can send to the conversation before the user writes.
-    open: kit.port((tx) => open(tx.wired)),
     ordinary,
     cancelSchedulesForAgent: kit.port((tx, agentID: string) =>
       writeRetiredAgentSchedules(tx, kit.uses.due, agentID),
@@ -495,4 +326,11 @@ export function createConversation(options: CreateConversationOptions) {
       );
     }),
   };
+}
+
+// When the user last wrote in any thread, to an agent that left since included.
+async function readLastMessageAtMs(tx: ReadTx<ChatScope>): Promise<number | null> {
+  const posted = await readLastUserPost(tx);
+
+  return posted?.atMs ?? null;
 }

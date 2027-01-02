@@ -29,13 +29,14 @@ function setupTest() {
     'moments.link': {},
     'moments.unlink': {},
     'moments.forget': {},
+    'conversation.forget': { kind: 'forgotten' },
     'kernel.forget': {
       erasedEvents: 1,
     },
   });
 
   const linked = { module: 'memory', type: 'memory.item', to: '/memory' };
-  const moments = buildMomentsModule({ memory: linked });
+  const moments = buildMomentsModule({ memory: linked, wordTypes: [] });
   const memory: WebModule<'memory'> = { name: 'memory' };
 
   return {
@@ -947,6 +948,51 @@ test('it forgets one message only after you confirm, and refreshes the moment', 
   expect(ctx.listInputs('kernel.forget')).toStrictEqual([
     { subject: { type: 'threads.message', id: 'message-1' } },
   ]);
+});
+
+test('it forgets the message of a thread where the thread keeps it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      entries: [
+        {
+          messageID: 'message-1',
+          reference: { type: 'conversation.message', id: 'posted-1' },
+          who: 'user',
+          atMs: 1,
+          text: 'Which bed?',
+          isCut: false,
+        },
+      ],
+    }),
+  );
+
+  const rendered = ctx.open([
+    ctx.moments,
+    {
+      name: 'conversation',
+      subjects: { types: ['conversation.message'], name: () => Promise.resolve(null) },
+      forgets: (subject) => ({
+        operation: 'conversation.forget',
+        input: { messageID: subject.id },
+      }),
+    },
+  ]);
+
+  const message = await rendered.findByText('Which bed?');
+
+  const row = message.closest('li') ?? rendered.container;
+
+  await ctx.user.click(within(row).getByRole('button', { name: 'Forget' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(ctx.listInputs('conversation.forget')).toStrictEqual([{ messageID: 'posted-1' }]);
+  });
+
+  expect(ctx.listInputs('kernel.forget')).toStrictEqual([]);
 });
 
 test('it shows what a forget of the moment takes, forgets the version it showed, and links back', async () => {

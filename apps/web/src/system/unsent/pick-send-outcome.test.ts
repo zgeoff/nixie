@@ -18,7 +18,7 @@ test.each(['STOPPED', 'INTERNAL_SERVER_ERROR', 'TOO_MANY_REQUESTS', 'SESSION_LOC
 test('it keeps a send that waits for an approval for the owner, as not sent', () => {
   expect(
     pickSendOutcome(
-      new ActionFailureError('conversation.post', {
+      new ActionFailureError('garden.post', {
         kind: 'asked',
         actionID: 'a-1',
         questionID: 'q-1',
@@ -34,7 +34,7 @@ test('it keeps a send that waits for an approval for the owner, as not sent', ()
 test('it keeps a denied send for the owner, with the rule reason', () => {
   expect(
     pickSendOutcome(
-      new ActionFailureError('conversation.post', {
+      new ActionFailureError('garden.post', {
         kind: 'denied',
         actionID: 'a-1',
         reason: { text: 'quiet hours', credits: [] },
@@ -48,9 +48,7 @@ test('it keeps a denied send for the owner, with the rule reason', () => {
 
 test('it marks a send that nixie stopped after it began as maybe sent, so nothing posts it twice', () => {
   expect(
-    pickSendOutcome(
-      new ActionFailureError('conversation.post', { kind: 'stopped', hasBegun: true }),
-    ),
+    pickSendOutcome(new ActionFailureError('garden.post', { kind: 'stopped', hasBegun: true })),
   ).toStrictEqual({
     status: 'unknown',
     reason:
@@ -61,7 +59,7 @@ test('it marks a send that nixie stopped after it began as maybe sent, so nothin
 test.each([
   [
     'ended unknown',
-    new ActionFailureError('conversation.post', {
+    new ActionFailureError('garden.post', {
       kind: 'sent',
       actionID: 'a-1',
       outcome: { kind: 'unknown', attempts: 3 },
@@ -70,17 +68,17 @@ test.each([
   ],
   [
     'is still out',
-    new SendEndingError('conversation.post', 'sending'),
+    new SendEndingError('garden.post', 'sending'),
     'nixie is still sending it. Activity shows the result when it comes.',
   ],
   [
     'went through with nothing to show',
-    new SendEndingError('conversation.post', 'sent'),
+    new SendEndingError('garden.post', 'sent'),
     'nixie sent it. It has nothing to show here.',
   ],
   [
     'nixie called off after an attempt that may have gone',
-    new ActionFailureError('conversation.post', {
+    new ActionFailureError('garden.post', {
       kind: 'sent',
       actionID: 'a-1',
       outcome: { kind: 'abandoned', by: 'ruling', mayHaveGone: true },
@@ -89,7 +87,7 @@ test.each([
   ],
   [
     'failed after an attempt that may have gone',
-    new ActionFailureError('conversation.post', {
+    new ActionFailureError('garden.post', {
       kind: 'sent',
       actionID: 'a-1',
       outcome: { kind: 'failed', reason: 'it got no answer', mayHaveGone: true },
@@ -103,7 +101,7 @@ test.each([
 test('it keeps a send that nixie called off for the owner, as not sent', () => {
   expect(
     pickSendOutcome(
-      new ActionFailureError('conversation.post', {
+      new ActionFailureError('garden.post', {
         kind: 'sent',
         actionID: 'a-1',
         outcome: { kind: 'abandoned', by: 'stop' },
@@ -122,7 +120,7 @@ test('it signs the owner out when nixie refuses the session', () => {
 test('it distinguishes a forgotten posting action from a failed post', () => {
   expect(
     pickSendOutcome(
-      new ActionFailureError('conversation.post', {
+      new ActionFailureError('garden.post', {
         kind: 'failed',
         actionID: 'a-1',
         reason: 'the record of this action was forgotten',
@@ -139,7 +137,7 @@ test.each([
 ])('it marks a send as maybe sent when nixie says that %s', (reason) => {
   expect(
     pickSendOutcome(
-      new ActionFailureError('conversation.post', { kind: 'failed', actionID: 'a-1', reason }),
+      new ActionFailureError('garden.post', { kind: 'failed', actionID: 'a-1', reason }),
     ),
   ).toMatchObject({ status: 'unknown' });
 });

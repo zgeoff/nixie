@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { field } from '@heynixie/kernel';
 import { buildKey } from '@heynixie/secrets/test-utils';
+import invariant from 'tiny-invariant';
 import { pickWebSettings } from '../start/pick-web-settings.ts';
 import { startWebJourney } from './test-utils/start-web-journey.ts';
 
@@ -138,7 +137,7 @@ test('it tells the assistant why the ID of a page opens nothing', async () => {
   const pageID = await ctx.waitForPageID();
 
   await ctx.act('conversation.start-fresh', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: await ctx.readThreadID(),
   });
 
   ctx.script(
@@ -180,7 +179,9 @@ test('it keeps an open page once you forget a message of its conversation', asyn
   const posted = await ctx.ask('Read the page of the tides.');
   const pageID = await ctx.waitForPageID();
 
-  await ctx.act('conversation.forget', posted);
+  invariant(posted.kind === 'done', 'your message was posted');
+
+  await ctx.act('conversation.forget', { messageID: posted.value.messageID });
 
   ctx.script(
     { toolUses: [{ name: 'web_fetch', input: { pageID, part: 1 } }] },
@@ -487,7 +488,7 @@ test('it opens no link that a page showed before the conversation started afresh
   await asked.promise;
 
   await ctx.act('conversation.start-fresh', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: await ctx.readThreadID(),
   });
 
   gate.resolve(
@@ -593,7 +594,7 @@ test('it gives a code run no page that the conversation fetched before it starte
   const pageID = await ctx.waitForPageID();
 
   await ctx.act('conversation.start-fresh', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: await ctx.readThreadID(),
   });
 
   ctx.script(
@@ -633,7 +634,7 @@ test('it offers web search to the assistant only while it has a key', async () =
   ctx.script({ text: 'Hello again.' });
 
   await ctx.act('conversation.start-fresh', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    threadID: await ctx.readThreadID(),
   });
 
   await ctx.ask('And now?');

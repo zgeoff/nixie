@@ -26,7 +26,7 @@ async function setupTest() {
       stack.defer(() => opened.store.close());
 
       const sealed = await readSealedPayload(opened.store, {
-        kind: 'threads.delivered',
+        kind: 'conversation.message-posted',
         subjectID: messageID,
       });
 
@@ -52,11 +52,12 @@ test('it clears the sealed bytes of a message you forgot right before a kill, on
 
   const posted = await ctx.nixie
     .connect(first, token)
-    .act('conversation.post', { text: 'Water the ferns.' });
+    .act('conversation.create-thread', { message: 'Water the ferns.' });
 
   invariant(posted.kind === 'done', `nixie took no message: ${JSON.stringify(posted)}`);
 
   const messageID = posted.value.messageID;
+  const threadID = posted.value.threadID;
 
   await first.stop();
 
@@ -82,14 +83,12 @@ test('it clears the sealed bytes of a message you forgot right before a kill, on
 
   const holdsSealed = ctx.readHoldsBytes(sealed);
 
-  const read = await ctx.nixie.connect(third, token).act('conversation.read', { messageID });
+  const read = await ctx.nixie.connect(third, token).act('conversation.read-thread', { threadID });
 
-  invariant(read.kind === 'done', `nixie read no conversation: ${JSON.stringify(read)}`);
+  invariant(read.kind === 'done', `nixie read no thread: ${JSON.stringify(read)}`);
 
-  expect({ holdsSealed, messages: read.value }).toStrictEqual({
-    holdsSealed: false,
-    messages: [
-      { messageID, atMs: expect.any(Number), author: expect.any(Object), state: 'forgotten' },
-    ],
-  });
+  expect({
+    holdsSealed,
+    text: read.value.messages.find((message) => message.messageID === messageID)?.text,
+  }).toStrictEqual({ holdsSealed: false, text: null });
 });

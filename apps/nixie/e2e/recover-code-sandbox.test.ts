@@ -6,6 +6,7 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import type { ProcessHandle } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
+import { postTestMessage } from '../src/test-utils/post-test-message.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 import { readAnsweredTurn } from '../src/test-utils/recover/read-answered-turn.ts';
 import { removeContainers } from '../src/test-utils/recover/remove-containers.ts';
@@ -50,7 +51,7 @@ async function setupTest(program: string) {
 
       return process;
     },
-    post: (you: NixieClient) => you.act('conversation.post', { text: 'Water the beds.' }),
+    post: (you: NixieClient) => postTestMessage(you, { message: 'Water the beds.' }),
 
     // How each code run ended, as nixie's record of its actions holds it.
     readRunResults: async (you: NixieClient) => {

@@ -56,7 +56,7 @@ test('it gives the assistant the regular tools alone, with nothing of execute', 
     { listSurfaces: () => [ctx.regular], hasScripts: false },
   );
 
-  await journey.act('conversation.post', { text: 'What of the marrows?' });
+  await journey.post('What of the marrows?');
   await journey.waitForReply('No marrows.');
 
   const tools = journey.readTools().map((tool) => tool.name);
@@ -88,7 +88,7 @@ test('it gives the assistant execute alone', async () => {
     { listSurfaces: (execute) => [execute.surface], hasScripts: true },
   );
 
-  await journey.act('conversation.post', { text: 'What of the marrows?' });
+  await journey.post('What of the marrows?');
   await journey.waitForReply('No marrows.');
 
   const tools = journey.readTools();
@@ -124,7 +124,7 @@ test('it gives the assistant both, and neither shows a tool of the other', async
     { listSurfaces: listNixieSurfaces, hasScripts: true },
   );
 
-  await journey.act('conversation.post', { text: 'What of the marrows?' });
+  await journey.post('What of the marrows?');
   await journey.waitForReply('No marrows.');
 
   const tools = journey.readTools().map((tool) => tool.name);
@@ -156,7 +156,7 @@ test('it shows in execute what the regular tools start with, each with the same 
     conversation: { provider: 'shed', model: 'orchard-small' },
   });
 
-  await journey.act('conversation.post', { text: 'What of the marrows?' });
+  await journey.post('What of the marrows?');
   await journey.waitForReply('No marrows.');
 
   const shown = ctx.readDescriptions(journey.readTools());
@@ -173,7 +173,7 @@ test('it takes a third surface beside the two, and changes neither', async () =>
     { listSurfaces: (execute) => [ctx.regular, execute.surface, ctx.menu], hasScripts: true },
   );
 
-  await journey.act('conversation.post', { text: 'What of the marrows?' });
+  await journey.post('What of the marrows?');
   await journey.waitForReply('No marrows.');
 
   const tools = journey.readTools();
@@ -214,7 +214,7 @@ test.each([
     tool: 'actions_list',
     input: { newestFirst: true, limit: 1 },
     shown:
-      /"cause":\[\{"type":"agents\.agent","id":"[^"]+"\},\{"type":"threads\.thread","id":"conversation"\},\{"type":"conversation\.membership","id":"[^"]+"\},\{"type":"conversation\.thread","id":"conversation"\},\{"type":"agents\.lifetime","id":"[^"]+"\}\],"at":"2027-01-04T11:00:/u,
+      /"cause":\[\{"type":"agents\.agent","id":"[^"]+"\},\{"type":"threads\.thread","id":"[^"]+"\},\{"type":"conversation\.membership","id":"[^"]+"\},\{"type":"conversation\.thread","id":"[^"]+"\},\{"type":"agents\.lifetime","id":"[^"]+"\}\],"at":"2027-01-04T11:00:/u,
   },
   { tool: 'time_now', input: {}, shown: '"now":"2027-01-04T11:00:' },
 ])('it shows the assistant each time in $tool as a date, as every other tool does', async (row) => {
@@ -233,7 +233,7 @@ test.each([
     { text: 'That is the one.' },
   ]);
 
-  await journey.act('conversation.post', { text: 'What is set?' });
+  await journey.post('What is set?');
   await journey.waitForReply('That is the one.');
 
   const result = journey.readResults().at(-1);
@@ -262,7 +262,7 @@ test('it shows the start date and skipped times on the trigger card', async () =
     { text: 'It is set.' },
   ]);
 
-  await journey.act('conversation.post', { text: 'Wake each day from September.' });
+  await journey.post('Wake each day from September.');
   await journey.waitForReply('It is set.');
 
   expect(journey.readResults().at(-1)).toContain(
@@ -288,7 +288,7 @@ test('it takes the time of a listed trigger back as the time of the same trigger
     { text: 'It stands.' },
   ]);
 
-  await journey.act('conversation.post', { text: 'What is set?' });
+  await journey.post('What is set?');
   await journey.waitForReply('It stands.');
 
   expect(journey.readResults().slice(1)).toStrictEqual([
@@ -320,7 +320,7 @@ test('it gives a script the time of a listed trigger as a date that a program ca
     { text: 'That is the one.' },
   ]);
 
-  await journey.act('conversation.post', { text: 'What is set?' });
+  await journey.post('What is set?');
   await journey.waitForReply('That is the one.');
 
   expect(journey.readResults().at(-1)).toContain('{"at":"2027-01-09T09:00:00+11:00"}');
@@ -344,7 +344,7 @@ test('it shows the time of a listed trigger as a date once the user approves the
   ]);
 
   await journey.writeRule('ask', 'threads.list-waits');
-  await journey.act('conversation.post', { text: 'What is set?' });
+  await journey.post('What is set?');
   await journey.waitForReply('I asked to see them.');
   await journey.answer('approve');
 
@@ -369,7 +369,7 @@ test('it shows a time that the user changed on a card as a date', async () => {
   ]);
 
   await journey.writeRule('ask', 'time.postpone');
-  await journey.act('conversation.post', { text: 'Come back to pick the beans.' });
+  await journey.post('Come back to pick the beans.');
   await journey.waitForReply('It waits.');
 
   const listed = await journey.act('threads.list-waits', {});
@@ -392,7 +392,7 @@ test('it shows a time that the user changed on a card as a date', async () => {
     { text: 'It is moved.' },
   );
 
-  await journey.act('conversation.post', { text: 'Make it later.' });
+  await journey.post('Make it later.');
   await journey.waitForReply('I asked.');
   await journey.answer('approve', [{ path: ['until'], value: 1_799_445_600_000 }]);
 
@@ -425,7 +425,7 @@ test('it tells a script of a time that the user changed on a card as a date', as
   );
 
   await journey.writeRule('ask', 'time.postpone');
-  await journey.act('conversation.post', { text: 'Come back to pick the beans.' });
+  await journey.post('Come back to pick the beans.');
   await journey.waitForReply('I asked.');
   await journey.answer('approve', [{ path: ['until'], value: 1_799_445_600_000 }]);
 

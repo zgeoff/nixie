@@ -109,6 +109,9 @@ export interface Message<V = unknown> {
   readonly dueAtMs?: number;
   readonly from: Sender;
 
+  // The message it stands for, when its words are kept elsewhere. Everyone else knows it by that ID.
+  readonly reference?: SubjectRef;
+
   // The thread said it, and whoever heard it may not have heard it all.
   readonly isCutShort?: true;
 

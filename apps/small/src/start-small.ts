@@ -6,6 +6,7 @@ import {
   createStageCleanup,
   createStoreCheck,
   openInstalledStore,
+  openKeywordIndex,
 } from '@heynixie/store-sqlite';
 import type { StoreFiles } from '@heynixie/store-sqlite';
 import { toSettledResult } from '@zgeoff/std';
@@ -38,17 +39,10 @@ export async function startSmall(parts: SmallParts) {
   const host = started.host;
   const hostCommands = host.capability(started.actors.host, started.built.capabilities.for('host'));
 
-  const openForWork = async () => {
-    // A trigger can wake the conversation from here on, before you first write in it.
-    await host.writePorts((wired) => started.built.openConversation(wired));
-
-    return endRestoredSessions({
-      restoredFrom: host.restoredFrom,
-      signOutAll: (once) => hostCommands.act('devices.sign-out-all', {}, { once }),
-    });
-  };
-
-  const sessions = await openForWork().catch(async (error: unknown) => {
+  const sessions = await endRestoredSessions({
+    restoredFrom: host.restoredFrom,
+    signOutAll: (once) => hostCommands.act('devices.sign-out-all', {}, { once }),
+  }).catch(async (error: unknown) => {
     await toSettledResult(host.stop({ graceMs: 0 }));
 
     throw error;
@@ -121,6 +115,7 @@ export async function startOnStore<
   const built = build(installation.actors, {
     ...options,
     mountedSecrets: new Set(opened.rootKeyTexts),
+    openKeywordIndex,
     checks: [
       createStoreCheck(opened.store),
       createDiskCheck({ paths: [files.dataPath], fullPercent: DISK_FULL_PERCENT }),

@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import { field } from '@heynixie/kernel';
 import type { ActionID, JsonObject } from '@heynixie/kernel';
@@ -26,6 +25,14 @@ import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { openAnsweredThread } from '../test-utils/open-answered-thread.ts';
+import { openTestThread } from '../test-utils/open-test-thread.ts';
+import { postTestMessage } from '../test-utils/post-test-message.ts';
+import type { TestMessage } from '../test-utils/post-test-message.ts';
+import { readTestMessages } from '../test-utils/read-test-messages.ts';
+import { readTestThread } from '../test-utils/read-test-thread.ts';
+import type { TestThread } from '../test-utils/read-test-thread.ts';
+import { readTestTranscript } from '../test-utils/read-test-transcript.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
@@ -43,23 +50,30 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
   let nixie = testHost.nixie;
   const readYou = () => nixie.you;
-  const readRemembering = () => buildAssistantMemory(nixie);
+
+  const readThread = async () => {
+    const thread = await readTestThread(readYou());
+
+    invariant(thread !== null, 'a thread is open');
+
+    return thread;
+  };
 
   const readTexts = async () => {
-    const read = await readYou().act('conversation.read', {});
+    const read = await readTestMessages(readYou());
 
     invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-    return read.value.map((message) => (message.state === 'present' ? message.text : null));
+    return read.value.map((message) => message.text);
   };
 
-  const coder = (threadID: string) =>
+  const coder = (inboxID: string) =>
     nixie.host.capability(getTestAgent(nixie), ['code.run', 'code.send-file'], {
-      cause: [{ type: 'threads.thread', id: threadID }],
+      cause: [{ type: 'threads.thread', id: inboxID }],
     });
 
-  const writeCodeFile = async (threadID: string, path: string, text: string) => {
-    const ran = await coder(threadID).act('code.run', {
+  const writeCodeFile = async (inboxID: string, path: string, text: string) => {
+    const ran = await coder(inboxID).act('code.run', {
       language: 'bash',
       program: `write ${path} ${text}`,
     });
@@ -73,9 +87,9 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     return written.fileID;
   };
 
-  const setTrigger = async (note: string, dueAtMs: number) => {
+  const setTrigger = async (threadID: TestThread['threadID'], note: string, dueAtMs: number) => {
     const set = await readYou().act('threads.wait', {
-      threadID: CONVERSATION_THREAD_ID,
+      threadID,
       note,
       when: { on: 'time.at', match: { at: dueAtMs } },
     });
@@ -105,12 +119,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     });
   };
 
-  const assistant = () =>
-    nixie.host.capability(getTestAgent(nixie), ['skills.write'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-    });
-
   return {
+    readThread,
+
+    // Opens a thread that the assistant has answered, before the test gives the script its replies.
+    openDesk: () => openAnsweredThread(readYou(), testHost.scripted),
+    openThread: (message: string) => openTestThread(readYou(), message),
+
     // The names of the data files, and of those that hold the text.
     readDataFiles: (text: string) => {
       const files = readdirSync(testHost.folder, { withFileTypes: true })
@@ -199,11 +214,10 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return listed.value.map((question) => question.operation);
     },
-    askToWriteSkill: async (text: string) => {
-      const asked = await assistant().act('skills.write', {
-        name: 'garden',
-        files: [{ path: 'SKILL.md', text }],
-      });
+    askToWriteSkill: async (thread: TestThread, text: string) => {
+      const asked = await nixie.host
+        .capability(getTestAgent(nixie), ['skills.write'], { cause: thread.cause })
+        .act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] });
 
       invariant(
         asked.kind === 'asked',
@@ -255,7 +269,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return nixie.host
         .capability(getTestAgent(nixie), reach, {
-          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+          cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
         })
         .act('code.run', {
           language: 'bash',
@@ -297,11 +311,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return { file: made.value.file, data: await new Bun.Image(bytes).png().toBase64() };
     },
-    post: async (
-      text: string,
-      options: Omit<Parameters<typeof nixie.you.act<'conversation.post'>>[1], 'text'> = {},
-    ) => {
-      const posted = await readYou().act('conversation.post', { text, ...options });
+    post: async (text: string, options: Omit<TestMessage, 'message'> = {}) => {
+      const posted = await postTestMessage(readYou(), { message: text, ...options });
 
       invariant(posted.kind === 'done', `the owner's post ended ${posted.kind}`);
 
@@ -310,11 +321,18 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     postFromDevice: async (deviceName: string, text: string) => {
       const device = await signInDevice(nixie, deviceName);
 
-      const writer = nixie.host.capability(nixie.actors.owner, ['conversation.post'], {
-        cause: [{ type: 'devices.session', id: device.sessionID }],
-      });
+      const writer = nixie.host.capability(
+        nixie.actors.owner,
+        [
+          'conversation.list',
+          'conversation.create-thread',
+          'conversation.read-thread',
+          'conversation.send',
+        ],
+        { cause: [{ type: 'devices.session', id: device.sessionID }] },
+      );
 
-      await writer.act('conversation.post', { text });
+      await postTestMessage(writer, { message: text });
 
       return {
         rename: (name: string) =>
@@ -322,7 +340,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
             sessionID: device.sessionID,
             deviceName: name,
           }),
-        post: (next: string) => writer.act('conversation.post', { text: next }),
+        post: (next: string) => postTestMessage(writer, { message: next }),
       };
     },
 
@@ -370,10 +388,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(placed.kind === 'done', `the placing ended ${placed.kind}`);
     },
-    startFresh: async () => {
-      const started = await readYou().act('conversation.start-fresh', {
-        threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
-      });
+    startFresh: async (threadID: TestThread['threadID']) => {
+      const started = await readYou().act('conversation.start-fresh', { threadID });
 
       invariant(started.kind === 'done', `the fresh start ended ${started.kind}`);
     },
@@ -381,23 +397,23 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     writeCodeFile,
     openFile: (fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
       readYou().actByName('files.open', { file: fileID }),
-    catCodeFile: (threadID: string, fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
-      coder(threadID).act('code.run', {
+    catCodeFile: (inboxID: string, fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
+      coder(inboxID).act('code.run', {
         language: 'bash',
         program: 'cat in.txt',
         files: [{ path: 'in.txt', fileID }],
       }),
-    catSkillFile: (threadID: string, path: string) =>
-      coder(threadID).act('code.run', {
+    catSkillFile: (inboxID: string, path: string) =>
+      coder(inboxID).act('code.run', {
         language: 'bash',
         program: `cat ${path}`,
         skills: ['garden'],
       }),
     sendCodeFile: (
-      threadID: string,
+      inboxID: string,
       fileID: Awaited<ReturnType<typeof writeCodeFile>>,
       caption: string,
-    ) => coder(threadID).act('code.send-file', { fileID, caption }),
+    ) => coder(inboxID).act('code.send-file', { fileID, caption }),
     restart: async (model: NixieModelDeps = testHost.model) => {
       await nixie.stop({ graceMs: 0 });
 
@@ -471,7 +487,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       testHost.scripted.push({ toolUses: [{ name, input }] }, { text: 'Done.' });
 
-      await readYou().act('conversation.post', { text: 'Look it up.' });
+      await postTestMessage(readYou(), { message: 'Look it up.' });
 
       await waitFor(() => {
         expect(testHost.scripted.requests).toHaveLength(count);
@@ -484,7 +500,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return last.text;
     },
     readTranscript: async () => {
-      const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const read = await readTestTranscript(readYou());
 
       return JSON.stringify(read);
     },
@@ -521,8 +537,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     readRequestCount: () => testHost.scripted.requests.length,
     readCurrentPreviews: () => nixie.readCurrentPreviews(),
 
-    askToRunCode: async (program: string) => {
-      const asked = await coder(CONVERSATION_THREAD_ID).act('code.run', {
+    askToRunCode: async (inboxID: string, program: string) => {
+      const asked = await coder(inboxID).act('code.run', {
         language: 'bash',
         program,
       });
@@ -577,22 +593,22 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return marks;
     },
 
-    remember: async (text: string) => {
-      const remembered = await readRemembering().act('memory.remember', {
+    remember: async (thread: TestThread, text: string) => {
+      const remembered = await buildAssistantMemory(nixie, thread).act('memory.remember', {
         gist: text,
         topic: 'Misc',
-        sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+        sourceIDs: [{ type: 'threads.thread', id: thread.inboxID }],
         text,
         subject: 'owner',
       });
 
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
     },
-    rememberWithPhrases: async (text: string, triggers: readonly string[]) => {
-      const remembered = await readRemembering().act('memory.remember', {
+    rememberWithPhrases: async (thread: TestThread, text: string, triggers: readonly string[]) => {
+      const remembered = await buildAssistantMemory(nixie, thread).act('memory.remember', {
         gist: 'a note',
         topic: 'Misc',
-        sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+        sourceIDs: [{ type: 'threads.thread', id: thread.inboxID }],
         text,
         subject: 'owner',
         triggers: [...triggers],
@@ -602,14 +618,43 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     },
 
     withNoModelChosen: (): NixieModelDeps => ({ harness: testHost.model.harness }),
-    readContextTexts: async () => {
-      const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+    readContextTexts: async (thread: TestThread) => {
+      const read = await readYou().act('agent.transcript', { threadID: thread.inboxID });
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
       return read.value.filter((entry) => entry.kind === 'context').map((entry) => entry.text);
     },
     readTexts,
+
+    // Each message that your page shows, read on a page of its own from the newest back.
+    readPagedTexts: async () => {
+      const thread = await readThread();
+
+      const texts: (string | null)[] = [];
+      let before: string | undefined;
+
+      while (true) {
+        const cursor = before === undefined ? {} : { beforeMessageID: before };
+
+        const read = await readYou().act('conversation.read-thread', {
+          threadID: thread.threadID,
+          ...cursor,
+        });
+
+        invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+        const message = read.value.messages.at(-1);
+
+        if (message === undefined) {
+          return texts.toReversed();
+        }
+
+        texts.push(message.text);
+
+        before = message.messageID;
+      }
+    },
     waitForReply: async (requestCount: number, reply: string) => {
       await waitFor(() => {
         expect(testHost.scripted.requests).toHaveLength(requestCount);
@@ -620,30 +665,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
         expect(texts).toContain(reply);
       });
-    },
-    readPagedTexts: async () => {
-      const texts: (string | null)[] = [];
-      let after: string | undefined;
-
-      while (true) {
-        const cursor = after === undefined ? {} : { afterMessageID: after };
-
-        const read = await readYou().act('conversation.read', { limit: 1, ...cursor });
-
-        invariant(read.kind === 'done', `the read ended ${read.kind}`);
-
-        const [message] = read.value;
-
-        if (message === undefined) {
-          return texts;
-        }
-
-        const text = message.state === 'present' ? message.text : null;
-
-        texts.push(text);
-
-        after = message.messageID;
-      }
     },
     readUserTexts: (index: number) =>
       (testHost.scripted.requests[index]?.messages ?? []).flatMap((message) =>
@@ -657,7 +678,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   };
 }
 
-test('it answers a message you post in the conversation with the model reply', async () => {
+test('it answers a message you post in a thread with the model reply', async () => {
   const ctx = await setupTest([{ text: 'The tomatoes need water today.' }]);
 
   await ctx.post('What needs doing in the garden?');
@@ -696,7 +717,9 @@ test('it sends the same prompt and tools on each turn with nothing changed, and 
     expect(texts).toHaveLength(2);
   });
 
-  await ctx.setTrigger('Water the beans.', ctx.readNowMs() + 3_600_000);
+  const thread = await ctx.readThread();
+
+  await ctx.setTrigger(thread.threadID, 'Water the beans.', ctx.readNowMs() + 3_600_000);
   await ctx.post('And the peas.');
 
   await waitFor(async () => {
@@ -734,24 +757,23 @@ test('it sends the same prompt and tools on each turn with nothing changed, and 
   );
 });
 
-test("it tells a client that connects of the conversation's open turn, then of its wait for the model", async () => {
+test("it tells a client that connects of a thread's open turn, then of its wait for the model", async () => {
   const ctx = await setupTest([
     { fail: { error: 'overloaded', detail: 'busy' } },
     { text: 'It opens at eight.' },
   ]);
 
   const idle = await ctx.readCurrentPreviews();
-
-  await ctx.post('When does the market open?');
+  const thread = await ctx.openThread('When does the market open?');
 
   await waitFor(async () => {
     const waiting = await ctx.readCurrentPreviews();
 
     expect(waiting).toStrictEqual([
-      { kind: 'turn-started', threadID: 'conversation', turnID: expect.any(String) },
+      { kind: 'turn-started', threadID: thread.inboxID, turnID: expect.any(String) },
       {
         kind: 'retry-wait',
-        threadID: 'conversation',
+        threadID: thread.inboxID,
         reason: 'overloaded',
         nextAtMs: expect.any(Number),
       },
@@ -813,8 +835,7 @@ test('it puts a renamed device on the next message, and leaves the message befor
 
 test('it gives the model the whole thread prompt, with guidance for the features it can use', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
-
-  await ctx.post('Plant the garlic in March.');
+  const thread = await ctx.openThread('Plant the garlic in March.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -833,7 +854,7 @@ Each message shows who wrote it, and which thread it came from if that isn't thi
 
 You are the assistant. You can read and write memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.
 
-You are in thread conversation.
+You are in thread ${thread.threadID}.
 
 your human can read this thread and write here at any time. your human sees only the text you write outside tool calls, including text before a call. Your replies stay in this thread.
 
@@ -1025,16 +1046,20 @@ test('it shows the model a picture that a program drew, once, beside the table i
   });
 });
 
-test('it tells the conversation once that the owner rejected a held call, across a restart', async () => {
-  const ctx = await setupTest([
+test('it tells the thread once that the owner rejected a held call, across a restart', async () => {
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
+
+  ctx.reply(
     { text: 'Understood, I will not save it.' },
     { text: 'Nothing else.' },
     { text: 'Still nothing.' },
-  ]);
+  );
 
   await ctx.writeAskRule('ask skills', 'skills.write');
 
   const held = await ctx.askToWriteSkill(
+    desk,
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
   );
 
@@ -1065,7 +1090,7 @@ test('it tells the conversation once that the owner rejected a held call, across
   expect(told).toHaveLength(1);
 });
 
-test('it tells the conversation what the owner decided without clearing the transcript', async () => {
+test('it tells the thread what the owner decided without clearing the transcript', async () => {
   const ctx = await setupTest([
     { text: 'I will water the ferns.' },
     { text: 'Good, the skill is saved.' },
@@ -1079,7 +1104,10 @@ test('it tells the conversation what the owner decided without clearing the tran
     expect(ctx.requests).toHaveLength(1);
   });
 
+  const thread = await ctx.readThread();
+
   const held = await ctx.askToWriteSkill(
+    thread,
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
   );
 
@@ -1209,16 +1237,16 @@ test('it tells the model to check again when the opening of its transcript would
   ]);
 });
 
-test('it keeps a held call outcome out of your conversation, page by page, while the model reads it once across a restart', async () => {
-  const ctx = await setupTest([
-    { text: 'Good, the skill is saved.' },
-    { text: 'Noted.' },
-    { text: 'Noted again.' },
-  ]);
+test('it keeps a held call outcome out of the thread you read, page by page, while the model reads it once across a restart', async () => {
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
+
+  ctx.reply({ text: 'Good, the skill is saved.' }, { text: 'Noted.' }, { text: 'Noted again.' });
 
   await ctx.writeAskRule('ask skills', 'skills.write');
 
   const held = await ctx.askToWriteSkill(
+    desk,
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
   );
 
@@ -1255,6 +1283,8 @@ test('it keeps a held call outcome out of your conversation, page by page, while
 
   expect({ pages, heard }).toStrictEqual({
     pages: [
+      'Good morning.',
+      'Morning.',
       'Good, the skill is saved.',
       'Is the skill saved?',
       'Noted.',
@@ -1314,7 +1344,7 @@ test('it names the ask rule in the held result of a memory write', async () => {
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>cvm_[a-z0-9]{4})"/u);
 
   ctx.reply(
     {
@@ -1356,7 +1386,7 @@ test('it keeps a memory out of recall until you approve the held call, then tell
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>cvm_[a-z0-9]{4})"/u);
 
   ctx.reply(
     {
@@ -1405,7 +1435,7 @@ test('it keeps a memory out of recall until you approve the held call, then tell
   }).toStrictEqual({ whileHeld: [], approved: ['Waters before nine'], notices: 1 });
 });
 
-test('it asks you again when the conversation repeats a call you declined', async () => {
+test('it asks you again when a thread repeats a call you declined', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
   await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
@@ -1415,7 +1445,7 @@ test('it asks you again when the conversation repeats a call you declined', asyn
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>cvm_[a-z0-9]{4})"/u);
 
   const call = {
     name: 'memory_remember',
@@ -1504,7 +1534,7 @@ test('it takes the end of a mandate in local time, with no offset, and lists the
   expect(listed).toContain(`"title":"Notes today","state":"pending","expiresAt":"${until}`);
 });
 
-test('it sends the conversation to the profile you choose for it, from the next request on', async () => {
+test('it sends a thread to the profile you choose for conversations, from the next request on', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Noted again.' }]);
 
   await ctx.post('Plant the garlic in March.');
@@ -1623,14 +1653,15 @@ test('it shows only vault status and a mark for the lock bundle in the model res
   expect(lock).toContain('nixie-keeps-no-copy');
 });
 
-test('it lists the widget skill by name while the conversation has no model', async () => {
+test('it lists the widget skill by name while a thread has no model', async () => {
   const ctx = await setupTest([]);
 
   await ctx.restart(ctx.withNoModelChosen());
-  await ctx.post('When do the peas go in?');
+
+  const thread = await ctx.openThread('When do the peas go in?');
 
   const texts = await waitFor(async () => {
-    const read = await ctx.readContextTexts();
+    const read = await ctx.readContextTexts(thread);
 
     expect(read).toHaveLength(1);
 
@@ -1738,15 +1769,16 @@ test('it refuses a note to code whose thread may not read notes', async () => {
   });
 });
 
-test("it gives the conversation's code each file of a skill that it names, under /skills/", async () => {
+test("it gives a thread's code each file of a skill that it names, under /skills/", async () => {
   const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
   await ctx.writeSkill(
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
     { path: 'references/beds.md', text: 'The beans stand in the north bed.' },
   );
 
-  const printed = await ctx.catSkillFile('conversation', '/skills/garden/references/beds.md');
+  const printed = await ctx.catSkillFile(desk.inboxID, '/skills/garden/references/beds.md');
 
   expect(printed).toMatchObject({
     kind: 'done',
@@ -1754,8 +1786,9 @@ test("it gives the conversation's code each file of a skill that it names, under
   });
 });
 
-test("it refuses the conversation's code a skill that you switched off", async () => {
+test("it refuses a thread's code a skill that you switched off", async () => {
   const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
   await ctx.writeSkill(
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
@@ -1763,7 +1796,7 @@ test("it refuses the conversation's code a skill that you switched off", async (
 
   await ctx.switchSkillOff();
 
-  const refused = await ctx.catSkillFile('conversation', '/skills/garden/SKILL.md');
+  const refused = await ctx.catSkillFile(desk.inboxID, '/skills/garden/SKILL.md');
 
   expect(refused).toMatchObject({
     kind: 'refused',
@@ -1773,36 +1806,25 @@ test("it refuses the conversation's code a skill that you switched off", async (
 
 test('it lets an agent read and send a file it wrote in another inbox', async () => {
   const ctx = await setupTest([]);
-
-  const you = ctx.readYou();
-
-  const opened = await you.act('conversation.create-thread', { message: 'Count the beets.' });
-
-  invariant(opened.kind === 'done');
-
-  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
-
-  const history = await you.act('conversation.read-thread', { threadID });
-
-  invariant(history.kind === 'done');
-
-  const [participant] = history.value.thread.participants;
-
-  invariant(participant !== undefined);
-
-  const fileID = await ctx.writeCodeFile(participant.inboxID, 'out/beet.txt', 'beet');
-  const read = await ctx.catCodeFile('conversation', fileID);
-  const sent = await ctx.sendCodeFile('conversation', fileID, 'The beet count');
+  const desk = await ctx.openDesk();
+  const other = await ctx.openThread('Count the beets.');
+  const fileID = await ctx.writeCodeFile(other.inboxID, 'out/beet.txt', 'beet');
+  const read = await ctx.catCodeFile(desk.inboxID, fileID);
+  const sent = await ctx.sendCodeFile(desk.inboxID, fileID, 'The beet count');
 
   expect(read).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: { text: 'beet' } } });
   expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID, name: 'beet.txt' } });
 });
 
-test('it answers your next message after the record of a file in the conversation was damaged', async () => {
-  const ctx = await setupTest([{ text: 'The beets are in.' }]);
-  const fileID = await ctx.writeCodeFile('conversation', 'out/beet.txt', 'beet');
+test('it answers your next message after the record of a file in a thread was damaged', async () => {
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
-  await ctx.sendCodeFile('conversation', fileID, 'The beet count');
+  ctx.reply({ text: 'The beets are in.' });
+
+  const fileID = await ctx.writeCodeFile(desk.inboxID, 'out/beet.txt', 'beet');
+
+  await ctx.sendCodeFile(desk.inboxID, fileID, 'The beet count');
   await ctx.stopAndDamage('files.saved');
   await ctx.restart();
   await ctx.post('How are the beets?');
@@ -1814,17 +1836,24 @@ test('it answers your next message after the record of a file in the conversatio
   const texts = await waitFor(async () => {
     const read = await ctx.readTexts();
 
-    expect(read).toHaveLength(3);
+    expect(read).toHaveLength(5);
 
     return read;
   });
 
-  expect(texts).toStrictEqual(['The beet count', 'How are the beets?', 'The beets are in.']);
+  expect(texts).toStrictEqual([
+    'Good morning.',
+    'Morning.',
+    'The beet count',
+    'How are the beets?',
+    'The beets are in.',
+  ]);
 });
 
-test("it lets you open a file that the conversation's code wrote", async () => {
+test("it lets you open a file that a thread's code wrote", async () => {
   const ctx = await setupTest([]);
-  const fileID = await ctx.writeCodeFile('conversation', 'out/beet.txt', 'beet');
+  const desk = await ctx.openDesk();
+  const fileID = await ctx.writeCodeFile(desk.inboxID, 'out/beet.txt', 'beet');
   const opened = await ctx.openFile(fileID);
 
   expect(opened).toMatchObject({
@@ -1833,26 +1862,33 @@ test("it lets you open a file that the conversation's code wrote", async () => {
   });
 });
 
-test('it brings the memory index into a conversation turn', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }]);
+test('it brings the memory index into a turn of a thread', async () => {
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
-  await ctx.remember('Allergic to hazelnuts');
-  await ctx.post('Good morning!');
+  ctx.reply({ text: 'Noted.' });
+
+  await ctx.remember(desk, 'Allergic to hazelnuts');
+
+  const thread = await ctx.openThread('Good morning!');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const texts = await ctx.readContextTexts();
+  const texts = await ctx.readContextTexts(thread);
 
   expect(texts).toStrictEqual([expect.stringContaining('Allergic to hazelnuts')]);
 });
 
-test('it opens the conversation with status, the memory index and the skill catalog before your message', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }]);
+test('it opens a thread with status, the memory index and the skill catalog before your message', async () => {
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
-  await ctx.remember('Allergic to hazelnuts');
-  await ctx.post('Good morning!');
+  ctx.reply({ text: 'Noted.' });
+
+  await ctx.remember(desk, 'Allergic to hazelnuts');
+  await ctx.openThread('Good morning!');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -1885,9 +1921,12 @@ test('it opens the conversation with status, the memory index and the skill cata
 });
 
 test('it opens a turn with its skills and memory under your rule that asks before every read inside nixie, and asks nothing', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }]);
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
-  await ctx.remember('Allergic to hazelnuts');
+  ctx.reply({ text: 'Noted.' });
+
+  await ctx.remember(desk, 'Allergic to hazelnuts');
   await ctx.writeSkill('---\nname: garden\ndescription: Water the beds.\n---\nWater at dawn.');
 
   await ctx.writeRule({
@@ -1896,7 +1935,7 @@ test('it opens a turn with its skills and memory under your rule that asks befor
     impact: { changesData: false, destinations: 'none' },
   });
 
-  await ctx.post('Good morning!');
+  await ctx.openThread('Good morning!');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -1920,11 +1959,14 @@ test('it opens a turn with its skills and memory under your rule that asks befor
 });
 
 test('it keeps memory out of a turn under your rule that refuses every memory read, and tells the model', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }]);
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
-  await ctx.remember('Allergic to hazelnuts');
+  ctx.reply({ text: 'Noted.' });
+
+  await ctx.remember(desk, 'Allergic to hazelnuts');
   await ctx.writeRule({ name: 'no memory reads', ruling: 'deny', effects: ['memory.*'] });
-  await ctx.post('Good morning!');
+  await ctx.openThread('Good morning!');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -1962,7 +2004,7 @@ test.each(['memory.context', 'memory_context'])(
     const ctx = await setupTest([]);
 
     const heard = await ctx.callTool(name, {
-      threadID: CONVERSATION_THREAD_ID,
+      threadID: 'garden-inbox',
       text: 'hazelnuts',
       given: [],
     });
@@ -1972,19 +2014,35 @@ test.each(['memory.context', 'memory_context'])(
 );
 
 test('it brings the memory index into the first turn after a fresh start, and says that you started afresh', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Hello.' }]);
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
-  await ctx.remember('Allergic to hazelnuts');
-  await ctx.post('Good morning!');
+  ctx.reply({ text: 'Noted.' }, { text: 'Hello.' });
+
+  await ctx.remember(desk, 'Allergic to hazelnuts');
+
+  const thread = await ctx.openThread('Good morning!');
 
   await waitFor(async () => {
-    const texts = await ctx.readTexts();
+    const read = await ctx.readYou().act('conversation.read-thread', { threadID: thread.threadID });
 
-    expect(texts).toStrictEqual(['Good morning!', 'Noted.']);
+    invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+    expect(read.value.messages.map((message) => message.text)).toStrictEqual([
+      'Good morning!',
+      'Noted.',
+    ]);
   });
 
-  await ctx.startFresh();
-  await ctx.post('Hi.');
+  await ctx.startFresh(thread.threadID);
+
+  const sent = await ctx.readYou().act('conversation.send', {
+    threadID: thread.threadID,
+    membershipVersion: thread.membershipVersion,
+    message: 'Hi.',
+  });
+
+  invariant(sent.kind === 'done', `the send ended ${sent.kind}`);
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(2);
@@ -2005,16 +2063,20 @@ test('it brings the memory index into the first turn after a fresh start, and sa
 });
 
 test('it leaves out a memory that shares only one word with your message, while few memories are kept', async () => {
-  const ctx = await setupTest([{ text: 'Hello.' }]);
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
-  await ctx.rememberWithPhrases('Takes the early train to Leeds', ['early train to Leeds']);
-  await ctx.post('Any news from Leeds?');
+  ctx.reply({ text: 'Hello.' });
+
+  await ctx.rememberWithPhrases(desk, 'Takes the early train to Leeds', ['early train to Leeds']);
+
+  const thread = await ctx.openThread('Any news from Leeds?');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const texts = await ctx.readContextTexts();
+  const texts = await ctx.readContextTexts(thread);
 
   expect(texts).toStrictEqual([
     expect.stringMatching(
@@ -2023,8 +2085,11 @@ test('it leaves out a memory that shares only one word with your message, while 
   ]);
 });
 
-test('it brings a memory that matches your message into the conversation, through search', async () => {
-  const ctx = await setupTest([{ text: 'It is.' }]);
+test('it brings a memory that matches your message into a thread, through search', async () => {
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
+
+  ctx.reply({ text: 'It is.' });
 
   for (const text of [
     'Likes oat milk in coffee',
@@ -2048,17 +2113,18 @@ test('it brings a memory that matches your message into the conversation, throug
     'Swims at the lido in summer',
     'Keeps bees at the allotment',
   ]) {
-    await ctx.rememberWithPhrases(text, [text]);
+    await ctx.rememberWithPhrases(desk, text, [text]);
   }
 
-  await ctx.rememberWithPhrases('Takes the early train to Leeds', ['early train to Leeds']);
-  await ctx.post('Is the early train to Leeds running?');
+  await ctx.rememberWithPhrases(desk, 'Takes the early train to Leeds', ['early train to Leeds']);
+
+  const thread = await ctx.openThread('Is the early train to Leeds running?');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const texts = await ctx.readContextTexts();
+  const texts = await ctx.readContextTexts(thread);
 
   expect(texts).toStrictEqual([expect.stringContaining('Takes the early train to Leeds')]);
 });
@@ -2075,7 +2141,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
     expect(ctx.requests).toHaveLength(2);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>cvm_[a-z0-9]{4})"/u);
   const noteShortID = ctx.readShortID(1, /"(?<shortID>nte_[a-z0-9]{4})"/u);
 
   ctx.reply(
@@ -2111,7 +2177,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
       version: 1,
       sources: [
         {
-          source: { type: 'threads.message', id: messageID },
+          source: { type: 'conversation.message', id: messageID },
           isForgotten: false,
           words: expect.any(String),
         },
@@ -2121,7 +2187,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
   ]);
 });
 
-test('it keeps the current summary and an earlier message ID when the conversation reopens', async () => {
+test('it keeps the current summary and an earlier message ID when a thread reopens', async () => {
   const ctx = await setupTest([
     {
       text: 'Noted.',
@@ -2148,7 +2214,7 @@ test('it keeps the current summary and an earlier message ID when the conversati
   const shortIDs = messages.flatMap((message) => {
     const text = 'text' in message ? message.text : '';
 
-    const shortID = /<owner-message id="(?<shortID>msg_[a-z0-9]{4})"/u.exec(text)?.groups?.[
+    const shortID = /<owner-message id="(?<shortID>cvm_[a-z0-9]{4})"/u.exec(text)?.groups?.[
       'shortID'
     ];
 
@@ -2245,7 +2311,7 @@ test('it refuses a memory from a message you forgot, and remembers nothing', asy
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>cvm_[a-z0-9]{4})"/u);
 
   await ctx.forget(messageID);
 
@@ -2299,7 +2365,7 @@ test('it edits a memory to come from your message and a note together, citing bo
     expect(ctx.requests).toHaveLength(2);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>cvm_[a-z0-9]{4})"/u);
   const noteShortID = ctx.readShortID(1, /"(?<shortID>nte_[a-z0-9]{4})"/u);
 
   ctx.reply(
@@ -2355,7 +2421,7 @@ test('it edits a memory to come from your message and a note together, citing bo
       version: 2,
       sources: [
         {
-          source: { type: 'threads.message', id: messageID },
+          source: { type: 'conversation.message', id: messageID },
           isForgotten: false,
           words: expect.any(String),
         },
@@ -2459,14 +2525,16 @@ test('it keeps transcript results after forgetting model settings twice', async 
 });
 
 test('it accepts a trigger that repeats every two minutes', async () => {
-  const testHost = await startAssistantTestHost([], {
+  const testHost = await startAssistantTestHost([{ text: 'Noted.' }], {
     isStoreInMemory: true,
     isClockStill: true,
     startAtMs: Date.parse('2027-01-04T09:00:00Z'),
   });
 
+  const thread = await testHost.openThread();
+
   const set = await testHost.nixie.you.act('threads.wait', {
-    threadID: CONVERSATION_THREAD_ID,
+    threadID: thread.threadID,
     note: 'Look at the kiln.',
     when: {
       on: 'time.repeats',
@@ -2505,7 +2573,7 @@ test('it opens one ordinary thread with its scheduled message after restart', as
 
   invariant(opened.kind === 'done');
 
-  const thread = opened.value.items.find((entry) => entry.threadID !== CONVERSATION_THREAD_ID);
+  const [thread] = opened.value.items;
 
   invariant(thread !== undefined);
 
@@ -2520,7 +2588,7 @@ test('it opens one ordinary thread with its scheduled message after restart', as
   invariant(history.kind === 'done' && listed.kind === 'done');
 
   expect({
-    threads: listed.value.items.map((entry) => entry.threadID).toSorted(),
+    threads: listed.value.items.map((entry) => entry.threadID),
     linked: history.value.messages
       .filter((message) => message.scheduleID !== null)
       .map((message) => ({
@@ -2532,7 +2600,7 @@ test('it opens one ordinary thread with its scheduled message after restart', as
     reported: ctx.requests.length,
     input: ctx.readUserTexts(0),
   }).toStrictEqual({
-    threads: [CONVERSATION_THREAD_ID, thread.threadID].toSorted(),
+    threads: [thread.threadID],
     linked: [
       {
         author: { kind: 'user' },
@@ -2549,10 +2617,13 @@ test('it opens one ordinary thread with its scheduled message after restart', as
 test("it posts a trigger's note without interrupting the draft in its thread", async () => {
   const draft = Promise.withResolvers<void>();
 
-  const ctx = await setupTest([
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
+
+  ctx.reply(
     { text: 'I opened the inventory.', gate: draft.promise },
     { text: 'The count is complete.' },
-  ]);
+  );
 
   const opened = await ctx
     .readYou()
@@ -2596,12 +2667,9 @@ test("it posts a trigger's note without interrupting the draft in its thread", a
   });
 
   const history = await ctx.readYou().act('conversation.read-thread', { threadID });
+  const other = await ctx.readYou().act('conversation.read-thread', { threadID: desk.threadID });
 
-  const main = await ctx.readYou().act('conversation.read-thread', {
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
-  });
-
-  invariant(history.kind === 'done' && main.kind === 'done');
+  invariant(history.kind === 'done' && other.kind === 'done');
 
   expect({
     notes: history.value.messages
@@ -2610,7 +2678,7 @@ test("it posts a trigger's note without interrupting the draft in its thread", a
         author: message.author,
         text: message.text,
       })),
-    originalThread: main.value.messages,
+    otherThread: other.value.messages.map((message) => message.text),
     input: ctx.readUserTexts(1),
     finishedDraft: history.value.messages.some(
       (message) => message.text === 'I opened the inventory.',
@@ -2622,7 +2690,7 @@ test("it posts a trigger's note without interrupting the draft in its thread", a
         text: expect.stringContaining('Count the jars on the upper shelf.'),
       },
     ],
-    originalThread: [],
+    otherThread: ['Good morning.', 'Morning.'],
     input: expect.arrayContaining([expect.stringContaining('Count the jars on the upper shelf.')]),
     finishedDraft: true,
   });
@@ -2694,12 +2762,15 @@ test('it fires an agent trigger after restart in the inbox that set it', async (
 });
 
 test('it keeps an approved trigger and each scheduled opening once across restarts and cancellation', async () => {
-  const ctx = await setupTest([
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
+
+  ctx.reply(
     { text: 'The measuring tape is ready.' },
     { text: 'I checked the first panel.' },
     { text: 'I counted the hinges.' },
     { text: 'I checked the workbench.' },
-  ]);
+  );
 
   const opened = await ctx
     .readYou()
@@ -2784,12 +2855,17 @@ test('it keeps an approved trigger and each scheduled opening once across restar
 
   invariant(cancelled.kind === 'done');
 
-  const discarded = await ctx.setTrigger('Count the spare screws.', ctx.readNowMs() + 60_000);
+  const discarded = await ctx.setTrigger(
+    desk.threadID,
+    'Count the spare screws.',
+    ctx.readNowMs() + 60_000,
+  );
+
   const removed = await ctx.readYou().act('threads.stop-wait', { triggerID: discarded });
 
   invariant(removed.kind === 'done', JSON.stringify(removed));
 
-  await ctx.setTrigger('Check the workbench.', ctx.readNowMs() + 2 * 60 * 60_000);
+  await ctx.setTrigger(desk.threadID, 'Check the workbench.', ctx.readNowMs() + 2 * 60 * 60_000);
   await ctx.restart();
 
   ctx.advanceClock(2 * 60 * 60_000);
@@ -2805,7 +2881,7 @@ test('it keeps an approved trigger and each scheduled opening once across restar
   invariant(threads.kind === 'done' && history.kind === 'done' && schedules.kind === 'done');
 
   const fresh = threads.value.items.filter(
-    (entry) => entry.threadID !== CONVERSATION_THREAD_ID && entry.threadID !== threadID,
+    (entry) => entry.threadID !== desk.threadID && entry.threadID !== threadID,
   );
 
   const [freshThread] = fresh;
@@ -2838,10 +2914,10 @@ test('it keeps an approved trigger and each scheduled opening once across restar
 });
 
 test("it keeps the thread's trigger and cancels the scheduled opening when a second agent retires", async () => {
-  const ctx = await setupTest([
-    { text: 'I opened the workshop log.' },
-    { text: 'I checked the workbench.' },
-  ]);
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
+
+  ctx.reply({ text: 'I opened the workshop log.' }, { text: 'I checked the workbench.' });
 
   const added = await ctx.readYou().act('agents.create', { name: 'Marble', tools: [] });
 
@@ -2881,7 +2957,7 @@ test("it keeps the thread's trigger and cancels the scheduled opening when a sec
 
   invariant(retired.kind === 'done', JSON.stringify(retired));
 
-  await ctx.setTrigger('Check the workbench.', when.at + 60_000);
+  await ctx.setTrigger(desk.threadID, 'Check the workbench.', when.at + 60_000);
   await ctx.restart();
 
   ctx.advanceClock(120_000);
@@ -2906,17 +2982,20 @@ test("it keeps the thread's trigger and cancels the scheduled opening when a sec
   }).toStrictEqual({
     notes: [expect.stringContaining('Check whether the varnish dried.')],
     schedules: [[schedule.value.scheduleID, 'cancelled']],
-    threads: [CONVERSATION_THREAD_ID, threadID].toSorted(),
+    threads: [desk.threadID, threadID].toSorted(),
     requests: 2,
   });
 });
 
 test('it shows you the program of a code run before you approve it, and keeps it from every search another thread makes', async () => {
-  const ctx = await setupTest([{ text: 'It ran.' }]);
+  const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
+
+  ctx.reply({ text: 'It ran.' });
 
   await ctx.writeAskRule('ask code', 'code.run');
 
-  const actionID = await ctx.askToRunCode('write prices.csv marrow');
+  const actionID = await ctx.askToRunCode(desk.inboxID, 'write prices.csv marrow');
   const waiting = await ctx.readInput(actionID);
   const foundWaiting = await ctx.readCodeRunsInOtherThread('marrow');
 
@@ -2951,10 +3030,11 @@ test('it shows you the program of a code run before you approve it, and keeps it
 
 test('it marks your read of an action as one that changes nothing, so an open row never reads itself again', async () => {
   const ctx = await setupTest([]);
+  const desk = await ctx.openDesk();
 
   await ctx.writeAskRule('ask code', 'code.run');
 
-  const actionID = await ctx.askToRunCode('echo marrow');
+  const actionID = await ctx.askToRunCode(desk.inboxID, 'echo marrow');
 
   await ctx.readInput(actionID);
 
@@ -3154,8 +3234,7 @@ test('it saves your own persona change without asking and places it between iden
   await ctx.editInstructions({ prompt: 'persona', version: null, body: 'You are Wren.' });
 
   const asked = await ctx.readAskedOperations();
-
-  await ctx.post('Good morning.');
+  const thread = await ctx.openThread('Good morning.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -3164,7 +3243,7 @@ test('it saves your own persona change without asking and places it between iden
   expect({ asked, system: ctx.requests[0]?.system }).toStrictEqual({
     asked: [],
     system: expect.stringContaining(
-      '\n\nYou are the assistant. You can read and write memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.\n\nYou are Wren.\n\nYou are in thread conversation.\n\n',
+      `\n\nYou are the assistant. You can read and write memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.\n\nYou are Wren.\n\nYou are in thread ${thread.threadID}.\n\n`,
     ),
   });
 });
@@ -3243,7 +3322,7 @@ test('it marks pasted and dropped words beside the pictures in the order you sen
 
   expect({ lines, pictures: message.pictures }).toStrictEqual({
     lines: [
-      expect.stringMatching(/^<owner-message id="msg_\w+"[^>]*>$/u),
+      expect.stringMatching(/^<owner-message id="cvm_\w+"[^>]*>$/u),
       `Compare <pasted id="${block}">beans</pasted id="${block}"> and <dropped id="${block}-p2">peas</dropped id="${block}-p2">.`,
       expect.stringMatching(/^<dropped-image id="[a-f0-9]+-1" n="1" file="fle_\w+"\/>$/u),
       expect.stringMatching(/^<dropped-image id="[a-f0-9]+-2" n="2" file="fle_\w+"\/>$/u),
@@ -3256,7 +3335,7 @@ test('it marks pasted and dropped words beside the pictures in the order you sen
   });
 });
 
-test('it carries the summary and the new question into the conversation after a forget', async () => {
+test('it carries the summary and the new question into the thread after a forget', async () => {
   const ctx = await setupTest([
     { text: 'Noted.' },
     {
@@ -3283,7 +3362,7 @@ test('it carries the summary and the new question into the conversation after a 
   const resumed = ctx.readUserTexts(3);
   const question = ctx.readLastUserText(3);
 
-  invariant(question !== null, 'the resumed conversation ends with the new question');
+  invariant(question !== null, 'the resumed thread ends with the new question');
 
   expect({
     keepsMessageDuringSummary: during.some((text) => text.includes('blue pot')),
@@ -3300,7 +3379,7 @@ test('it carries the summary and the new question into the conversation after a 
     instruction: expect.stringMatching(/^<system-message type="compaction"/u),
     summary: [expect.stringContaining('The garden is watered.')],
     pending: [question],
-    last: expect.stringMatching(/^<owner-message id="msg_\w+"[^>]*>\nWill it rain\?\n/u),
+    last: expect.stringMatching(/^<owner-message id="cvm_\w+"[^>]*>\nWill it rain\?\n/u),
   });
 });
 

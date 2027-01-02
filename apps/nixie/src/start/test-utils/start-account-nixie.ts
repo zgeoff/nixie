@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { SubjectID } from '@heynixie/kernel';
 import { ruleInputSchema } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -50,7 +49,7 @@ export async function startAccountNixie() {
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['computer.browser-open', 'vault.sign-in', 'vault.change-password'],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
   );
 
   const readRules = async () => {

@@ -80,7 +80,10 @@ export const webModules: readonly WebModule<string>[] = [
   { ...memoryModule, area: 'Brain' },
   {
     area: 'Brain',
-    ...buildMomentsModule({ memory: { module: 'memory', type: 'memory.item', to: '/memory' } }),
+    ...buildMomentsModule({
+      memory: { module: 'memory', type: 'memory.item', to: '/memory' },
+      wordTypes: ['conversation.message'],
+    }),
   },
   { ...screensModule, area: 'Tinker', group: 'Displays' },
   { ...agentsModule, area: 'Friends' },

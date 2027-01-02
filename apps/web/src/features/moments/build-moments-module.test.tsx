@@ -13,7 +13,7 @@ import { buildMomentsModule } from './build-moments-module.tsx';
 
 test('it keeps focus for the next search after clearing the words and follows browser history', async () => {
   const root = createRootRoute();
-  const moments = buildMomentsModule({ memory: null });
+  const moments = buildMomentsModule({ memory: null, wordTypes: [] });
 
   const stub = buildStubNixie({
     'moments.find': { moments: [], next: null, isMeaningReady: true },

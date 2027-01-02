@@ -261,10 +261,6 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   // The subject still reads as present until a later forget.
   readonly dropWords: (subject: OwnSubject<S>) => Promise<number>;
 
-  // Rejects held approvals when the last subject of this type in the action's cause is this one.
-  // Unanswered cards and work that already started stay as they are.
-  readonly rejectHeldApprovals: (cause: OwnSubject<S>, note: string) => Promise<void>;
-
   // Stops the cause: withdraws its open questions, abandons its sends that haven't started, and
   // revokes every capability in it.
   readonly stopCause: (cause: OwnSubject<S>) => Promise<void>;

@@ -113,6 +113,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       return held.reads.openTools(step, listOptions);
     },
     readModelWait: (threadID) => knownTurns.get(threadID)?.waitsFor ?? null,
+    listTurnThreadIDs: () => [...knownTurns.keys()],
     wordForUser: (wired, message, threadID) => {
       invariant(held.reads !== null, 'the agent has not started');
 
