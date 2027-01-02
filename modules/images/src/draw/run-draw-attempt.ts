@@ -62,7 +62,11 @@ export async function runDrawAttempt(
         });
       }
 
-      return account.draw(request, { network: context.network, signal: context.signal });
+      return account.draw(request, {
+        network: context.network,
+        signal: context.signal,
+        record: (note) => context.write((tx) => note(tx.wired)),
+      });
     },
     parts.options.clock,
     context.signal,

@@ -28,7 +28,14 @@ export function buildNixieImages(
       revision: read.revision,
       uses: read.uses,
       label: read.label,
-      draw: (request, context) => adapter.draw(request, { ...context, secret: read.secret }),
+      draw: (request, context) =>
+        adapter.draw(request, {
+          network: context.network,
+          signal: context.signal,
+          secret: read.secret,
+          noteKeyRefused: () =>
+            context.record((wired) => models.noteCredentialRefusal(wired, read)),
+        }),
     };
   };
 

@@ -17,6 +17,7 @@ export interface ListenerContext {
   readonly sealRemoval: (url: string) => SealedSecret;
   readonly fetch: FeatureNetwork['fetch'];
   readonly secret: SealedSecret;
+  readonly noteKeyRefused?: () => Promise<void>;
   readonly signal: AbortSignal;
 }
 

@@ -109,7 +109,12 @@ interface NixieRenderer {
 
 type InstalledDrawing = DrawingService['providers'][number];
 
-type DrawContext = Parameters<Drawing['draw']>[1] & { readonly secret: SealedSecret };
+interface AccountRequest {
+  readonly secret: SealedSecret;
+  readonly noteKeyRefused?: () => Promise<void>;
+}
+
+type DrawContext = Omit<Parameters<Drawing['draw']>[1], 'record'> & AccountRequest;
 
 export interface DrawingAdapter extends InstalledDrawing {
   readonly keySites: Sites;
@@ -123,7 +128,7 @@ export interface DrawingAdapter extends InstalledDrawing {
 
 type SoundInput = Parameters<Listening['ask']>[0];
 
-type SoundContext = Parameters<Listening['ask']>[1] & { readonly secret: SealedSecret };
+type SoundContext = Omit<Parameters<Listening['ask']>[1], 'record'> & AccountRequest;
 
 interface ListenerAdapter extends Pick<Listener, 'defaults' | 'name' | 'origin'> {
   readonly id: string;

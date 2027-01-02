@@ -29,9 +29,16 @@ export async function sendRequest(line: GeminiLine, request: GeminiRequest): Pro
   if (reply.status !== 200) {
     const reason = describeErrorReply(reply.status, reply.text);
 
-    throw isKeyRefused(reply.status, reply.text)
-      ? failures.keyRefused(reason)
-      : failures.answeredError(reason);
+    if (isKeyRefused(reply.status, reply.text)) {
+      // A 403 can concern only this model. Keep the other uses available.
+      if (reply.status !== 403) {
+        await line.noteKeyRefused?.();
+      }
+
+      throw failures.keyRefused(reason);
+    }
+
+    throw failures.answeredError(reason);
   }
 
   return reply;

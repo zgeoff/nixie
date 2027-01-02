@@ -34,7 +34,14 @@ export function buildNixieRecordings(
       label: read.label,
       uses: read.uses,
       ask: (asked, context) => {
-        const line = { ...context, secret: read.secret };
+        const line = {
+          signal: context.signal,
+          fetch: context.fetch,
+          noteRemovalFailed: context.noteRemovalFailed,
+          secret: read.secret,
+          noteKeyRefused: () =>
+            context.record((wired) => models.noteCredentialRefusal(wired, read)),
+        };
 
         if (adapter.temporaryUploads !== true) {
           return adapter.ask(asked, line);

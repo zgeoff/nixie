@@ -14,6 +14,7 @@ export interface Asked {
 }
 
 export interface ListenerContext {
+  readonly record: (note: WiredPort<[], void>) => Promise<void>;
   readonly noteRemovalFailed: () => void;
   readonly fetch: FeatureNetwork['fetch'];
   readonly signal: AbortSignal;

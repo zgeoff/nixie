@@ -86,7 +86,15 @@ export function createOpenAIImages() {
 
       const text = await response.text();
 
-      return parseOpenAIReply(response, text, request.model);
+      const reply = parseOpenAIReply(response, text, request.model);
+
+      if (response.status === 401 && reply.kind === 'failed') {
+        await context.noteKeyRefused?.();
+
+        return { ...reply, kind: 'refused' };
+      }
+
+      return reply;
     },
   } satisfies ImageProvider;
 }

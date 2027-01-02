@@ -183,6 +183,7 @@ export function buildAsk(
             toMs: intent.toMs,
           },
           {
+            record: (note) => context.write((tx) => note(tx.wired)),
             noteRemovalFailed: () =>
               context.log(
                 'recordings.removal_failed',

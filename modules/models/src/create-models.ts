@@ -9,7 +9,7 @@ import { createAccounts } from './accounts/create-accounts.ts';
 import { importAccounts } from './accounts/import-accounts.ts';
 import { quoteDrawing } from './accounts/quote-drawing.ts';
 import { readGrantSites } from './accounts/read-grant-sites.ts';
-import type { Media, Purpose } from './accounts/types.ts';
+import type { ActiveGrant, Media, Purpose } from './accounts/types.ts';
 import { buildCatalogueWorker } from './catalogue/build-catalogue-worker.ts';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
@@ -305,6 +305,13 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     quoteListening: (seconds: number, prices: ListeningPrices) =>
       prices.dollarsPerQuestion + seconds * prices.dollarsPerSecond,
     quoteDrawing,
+    noteCredentialRefusal: (wired: WiredTx, account: ActiveGrant) =>
+      writeRefusal(wired, {
+        ...account.route,
+        provider: account.provider,
+        startedSeq: account.connectedSeq,
+        error: 'auth',
+      }),
     quoteSpeech: (dollarsPerMinute: number | null) => dollarsPerMinute,
     noteRequestEnded,
     forPurpose: accounts.forPurpose,

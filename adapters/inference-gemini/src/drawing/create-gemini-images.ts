@@ -2,6 +2,7 @@ import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import { buildInteractionRequest } from '../build-interaction-request.ts';
 import { GEMINI_URL, KEY_HEADER } from '../constants.ts';
+import { isKeyRefused } from '../reply/is-key-refused.ts';
 import { parseGeminiReply } from './parse-gemini-reply.ts';
 import type { DrawRequest, ImageProvider, ImageSize } from './types.ts';
 
@@ -152,7 +153,17 @@ export function createGeminiImages() {
 
       const text = await response.text();
 
-      return parseGeminiReply(response, text, request.model);
+      const reply = parseGeminiReply(response, text, request.model);
+
+      if (reply.kind === 'failed' && isKeyRefused(response.status, text)) {
+        if (response.status !== 403) {
+          await context.noteKeyRefused?.();
+        }
+
+        return { ...reply, kind: 'refused' };
+      }
+
+      return reply;
     },
   } satisfies ImageProvider;
 }

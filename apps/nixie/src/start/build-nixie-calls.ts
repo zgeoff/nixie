@@ -81,13 +81,7 @@ export function buildNixieCalls(
           label: read.label,
           revision: read.revision,
           uses: read.uses,
-          refused: (tx) =>
-            models.noteRequestEnded(tx, {
-              ...read.route,
-              provider: read.provider,
-              startedSeq: read.connectedSeq,
-              error: 'auth',
-            }),
+          refused: (tx) => models.noteCredentialRefusal(tx, read),
           open: (opening, context) => adapter.open(opening, { ...context, secret: read.secret }),
         };
       },

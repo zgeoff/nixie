@@ -374,6 +374,32 @@ test('it lets the assistant request permission on the chosen account and revoke 
   expect(accounts).toMatchObject({ connections: [{ connectionID, permissions: ['pictures'] }] });
 });
 
+test.each([
+  ['openai-key', 'openai'],
+  ['gemini', 'google'],
+  ['venice', 'sketch'],
+])(
+  'it stops after an authentication refusal from %s and marks the account',
+  async (provider, profile) => {
+    const ctx = await setupTest();
+    const connectionID = await ctx.connect(provider, 'fern-sprig-rejected');
+
+    if (profile === 'sketch') {
+      await ctx.act('images.change-settings', {
+        defaultProfile: profile,
+        profiles: { [profile]: { provider, connectionID, model: 'z-image-turbo' } },
+      });
+    }
+
+    await ctx.runTool('images_draw', { prompt: 'a dry stone wall', profile });
+
+    const shown = await ctx.act('models.read', {});
+
+    expect(shown).toMatchObject({ connections: [{ connectionID, state: 'key-refused' }] });
+    expect(ctx.apis.requests).toHaveLength(1);
+  },
+);
+
 test('it draws a picture and changes it without asking, once a provider is connected', async () => {
   const ctx = await setupTest();
 

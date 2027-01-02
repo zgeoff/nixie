@@ -42,6 +42,10 @@ export function startImageAPIs() {
 
     requests.push({ path, key, body });
 
+    if (key?.endsWith('-rejected') === true) {
+      return Response.json({ error: { message: 'The key is invalid.' } }, { status: 401 });
+    }
+
     const isGemini = path === '/v1beta/interactions';
     const format = isGemini ? 'jpeg' : 'png';
 

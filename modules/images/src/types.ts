@@ -41,6 +41,7 @@ export interface DrawRequest {
 }
 
 interface DrawContext {
+  readonly record: (note: WiredPort<[], void>) => Promise<void>;
   readonly network: FeatureNetwork;
   readonly signal: AbortSignal;
 }

@@ -522,6 +522,37 @@ test('it keeps the charge of a question that Gemini has when you disconnect', as
   ]);
 });
 
+test('it records a refused key on only the listener account that made the request', async () => {
+  const ctx = await setupTest();
+  const refused = await ctx.connect('cedar-wood-wrong');
+
+  const other = await ctx.you.act('models.connect', {
+    provider: 'gemini',
+    label: 'Photographs',
+    key: 'green-willow-leaf',
+  });
+
+  invariant(other.kind === 'done');
+
+  await ctx.you.act('models.allow', {
+    connectionID: other.value.connectionID,
+    purpose: 'pictures',
+  });
+
+  const file = await ctx.sendRecording('Keep this clip.');
+
+  await ctx.askIn(CONVERSATION_THREAD_ID, file);
+
+  const read = await ctx.you.act('models.read', {});
+
+  invariant(read.kind === 'done');
+
+  expect(read.value.connections.map((item) => [item.connectionID, item.state])).toStrictEqual([
+    [refused, 'key-refused'],
+    [other.value.connectionID, 'connected'],
+  ]);
+});
+
 test('it tells the assistant at once what Gemini said of a wrong key, and gives the money back', async () => {
   const ctx = await setupTest();
 

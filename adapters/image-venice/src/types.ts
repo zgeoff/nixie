@@ -24,6 +24,7 @@ export interface DrawRequest {
 export interface DrawContext {
   readonly network: FeatureNetwork;
   readonly secret: SealedSecret;
+  readonly noteKeyRefused?: () => Promise<void>;
   readonly signal: AbortSignal;
 }
 
