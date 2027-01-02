@@ -32,6 +32,7 @@ import type {
 } from './host/types.ts';
 import type { Worker } from './host/workers/types.ts';
 import type { ForgetResult } from './kernel-ops/forget/types.ts';
+import type { QuestionsAbout } from './questions/types.ts';
 import type { Send, SendFor } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
 import type {
@@ -187,12 +188,8 @@ export interface ReadTx<S extends Scope> {
   // Pass it to another feature's read port, which reads in this same transaction.
   readonly wired: WiredRead;
 
-  // The open questions on actions whose cause names the subject, or that use the subject, oldest
-  // first. The subject is one of this feature's own, and a cause may also be one in the cause of
-  // the action that reads.
-  readonly readOpenQuestions: (
-    about: SubjectRef | { readonly uses: SubjectRef },
-  ) => Promise<readonly Question[]>;
+  // The open questions on actions that use the subject, one of this feature's own, oldest first.
+  readonly readOpenQuestions: (about: QuestionsAbout) => Promise<readonly Question[]>;
 
   // The newest actions of one of this feature's own operations first, at most limit of them, each
   // with what its record holds. Another owner's operation throws.

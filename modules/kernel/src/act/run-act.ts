@@ -8,7 +8,7 @@ import type { ActionID, ActionResult } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { CALLED_OFF_REASON, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
-import type { OnceFlight, OnceFlights } from './create-once-flights.ts';
+import type { OnceFlights } from './create-once-flights.ts';
 import { isRoutine } from './is-routine.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
@@ -121,12 +121,12 @@ async function runStarted(
   const once = request.once;
 
   if (once === null) {
-    return runNew(deps, keyed, null);
+    return runNew(deps, keyed);
   }
 
   const key = { operation: installed.name, once };
 
-  const ran = await runUnderKey(flights, key, buildSignal(deps, request), async (flight) => {
+  const ran = await runUnderKey(flights, key, buildSignal(deps, request), async () => {
     const replay = await deps.context.read((ktx) =>
       readOnceReplay(deps, ktx, key, {
         inputDigest,
@@ -136,7 +136,7 @@ async function runStarted(
     );
 
     return match(replay)
-      .with({ kind: 'none' }, () => runNew(deps, keyed, flight))
+      .with({ kind: 'none' }, () => runNew(deps, keyed))
       .with({ kind: 'unsettled' }, (unsettled) =>
         Promise.resolve<ActionResult>({
           kind: 'failed',
@@ -153,11 +153,7 @@ async function runStarted(
   return ran.kind === 'ran' ? ran.result : readStop(deps, request);
 }
 
-async function runNew(
-  deps: ActDeps,
-  keyed: Keyed,
-  flight: OnceFlight | null,
-): Promise<ActionResult> {
+async function runNew(deps: ActDeps, keyed: Keyed): Promise<ActionResult> {
   const request = keyed.request;
   const installed = keyed.installed;
   const signal = keyed.signal;
@@ -182,16 +178,12 @@ async function runNew(
     return { kind: 'stopped', hasBegun: false };
   }
 
-  // An action under a key takes its ID before any of the operation's code runs, so a call from
-  // inside it that repeats the key hears which action it would wait on.
-  const actionID = flight === null ? null : toTagged<ActionID>(deps.context.ids.uuid());
+  // An action under a key takes its ID before any of the operation's code runs, so a forget that
+  // comes meanwhile can stop it.
+  const actionID = request.once === null ? null : toTagged<ActionID>(deps.context.ids.uuid());
 
-  if (flight !== null) {
-    flight.actionID = actionID;
-
-    if (actionID !== null) {
-      keyed.run.claim(actionID);
-    }
+  if (actionID !== null) {
+    keyed.run.claim(actionID);
   }
 
   const common = {

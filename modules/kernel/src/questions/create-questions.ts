@@ -34,7 +34,6 @@ import { readCanRetry } from './read-can-retry.ts';
 import { readClosed } from './read-closed.ts';
 import { readFileFacts } from './read-file-facts.ts';
 import { readLater } from './read-later.ts';
-import { readOpenQuestions } from './read-open-questions.ts';
 import { readQuestionAccess } from './read-question-access.ts';
 import { readRaisedText } from './read-raised-text.ts';
 import type { QuestionDraft, QuestionRead, QuestionRow, RaisedText } from './types.ts';
@@ -87,7 +86,6 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     readLater: (ktx, actionID) => readLater(ktx, context, actionID),
     readClosed: (ktx, actionID) => readClosed(ktx, context, actionID),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
-    readOpen: (ktx, about) => readOpenQuestions(ktx, parts, about),
     expireDue: (write, closing) => expireDueQuestions({ ...context, write }, parts, closing),
     readNextExpiryAtMs: async (ktx) => {
       const next = await ktx.db

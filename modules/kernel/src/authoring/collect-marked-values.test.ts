@@ -316,24 +316,6 @@ test.each([
 
 test.each([
   [
-    'a list with older keywords',
-    { items: [{ type: 'string' }], additionalItems: { field: 'file' } },
-    ['x', 'a'],
-    ['1'],
-  ],
-  [
-    'the other side of a condition',
-    { if: { required: ['kind'] }, else: { properties: { cover: { field: 'file' } } } },
-    { cover: 'a' },
-    ['cover maybe'],
-  ],
-  [
-    'a part that another key brings',
-    { dependentSchemas: { kind: { properties: { cover: { field: 'file' } } } } },
-    { kind: 1, cover: 'a' },
-    ['cover maybe'],
-  ],
-  [
     'an older named part',
     { $ref: '#/definitions/a~1b', definitions: { 'a/b': { field: 'file' } } },
     'a',

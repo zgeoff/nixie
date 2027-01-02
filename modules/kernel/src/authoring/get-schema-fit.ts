@@ -29,14 +29,7 @@ export interface SchemaMatch {
 export function getSchemaFit(schema: unknown, value: unknown, match: SchemaMatch): SchemaFit {
   const nodes = listSchemaNodes(schema, match.root);
 
-  return pickWorst(
-    nodes.map((node, index) => {
-      const fit = getKnownFit(node, value, match);
-
-      // An older draft ignores what stands beside a reference.
-      return fit === 'no' && index < nodes.length - 1 ? 'maybe' : fit;
-    }),
-  );
+  return pickWorst(nodes.map((node) => getKnownFit(node, value, match)));
 }
 
 function pickWorst(fits: readonly SchemaFit[]): SchemaFit {
@@ -90,7 +83,7 @@ const READ_KEYWORDS: ReadonlySet<string> = new Set(
   [
     ['$ref', 'type', 'const', 'enum', 'not', 'anyOf', 'oneOf', 'allOf'],
     ['properties', 'required', 'additionalProperties', 'propertyNames'],
-    ['items', 'prefixItems', 'additionalItems', 'minItems', 'maxItems'],
+    ['items', 'prefixItems', 'minItems', 'maxItems'],
     ['minimum', 'maximum'],
     ['$schema', '$defs', 'definitions', '$comment', 'title', 'description'],
     ['default', 'examples', 'deprecated', 'readOnly', 'writeOnly'],

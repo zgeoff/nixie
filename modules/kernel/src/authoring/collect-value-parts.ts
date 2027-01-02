@@ -22,13 +22,9 @@ export interface ValuePart {
 // Each schema directly inside a node that describes the value or a part of it. The branches of a
 // choice are left out, because the parser takes one of them.
 export function collectValueParts(node: SchemaNode, value: unknown): readonly ValuePart[] {
-  const here = [
-    ...pickList(node, 'allOf').map((schema) => buildPart(schema, value, { isPooled: true })),
-    ...['if', 'then', 'else'].flatMap((keyword) => buildUnsure(node[keyword], value, [])),
-    ...[node['dependentSchemas'], node['dependencies']]
-      .flatMap((schemas) => (isRecord(schemas) ? Object.values(schemas) : []))
-      .flatMap((schema) => buildUnsure(schema, value, [])),
-  ];
+  const here = pickList(node, 'allOf').map((schema) =>
+    buildPart(schema, value, { isPooled: true }),
+  );
 
   if (Array.isArray(value)) {
     return [...here, ...value.flatMap((item: unknown, index) => collectItem(node, item, index))];
@@ -56,28 +52,13 @@ function buildPart(
   return { schema, value, path: [], isSure: true, isName: false, isPooled: false, ...rest };
 }
 
-function buildUnsure(
-  schema: unknown,
-  value: unknown,
-  path: ValuePart['path'],
-): readonly ValuePart[] {
-  return isRecord(schema) ? [buildPart(schema, value, { path, isSure: false })] : [];
-}
-
-// An older draft lists the leading items under items, and the rest under additionalItems.
 function collectItem(node: SchemaNode, item: unknown, index: number): readonly ValuePart[] {
-  const isOlder = Array.isArray(node['items']);
-  const leading = isOlder ? pickList(node, 'items') : pickList(node, 'prefixItems');
-  const rest = isOlder ? node['additionalItems'] : node['items'];
-  const place = index < leading.length ? leading[index] : rest;
+  const leading = pickList(node, 'prefixItems');
+  const place = index < leading.length ? leading[index] : node['items'];
 
-  return [
-    ...(place === undefined || item === undefined
-      ? []
-      : [buildPart(place, item, { path: [index] })]),
-    ...buildUnsure(node['contains'], item, [index]),
-    ...buildUnsure(node['unevaluatedItems'], item, [index]),
-  ];
+  return place === undefined || item === undefined
+    ? []
+    : [buildPart(place, item, { path: [index] })];
 }
 
 function collectEntry(node: SchemaNode, name: string, child: unknown): readonly ValuePart[] {
@@ -103,7 +84,14 @@ function collectEntry(node: SchemaNode, name: string, child: unknown): readonly 
       ? []
       : [buildPart(others, child, { path, isSure: !isPatterned })]),
     ...Object.values(patterns).flatMap((schema) => buildUnsure(schema, child, path)),
-    ...(isNamed ? [] : buildUnsure(node['unevaluatedProperties'], child, path)),
     ...named,
   ];
+}
+
+function buildUnsure(
+  schema: unknown,
+  value: unknown,
+  path: ValuePart['path'],
+): readonly ValuePart[] {
+  return isRecord(schema) ? [buildPart(schema, value, { path, isSure: false })] : [];
 }

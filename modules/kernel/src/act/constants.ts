@@ -26,7 +26,3 @@ export const FORGOTTEN_RULING_TEXT = 'The reason for this ruling was forgotten.'
 // What the record of an action reads when its caller gave up on it while it ran.
 export const CALLED_OFF_REASON =
   'this was called off while it ran, so part of it may have happened';
-
-// The repeat of a key asked inside the action it repeats, which would wait on itself for good.
-export const SELF_WAIT_REASON =
-  'this action repeats a key that is still running in the same call, and an action cannot wait on itself';

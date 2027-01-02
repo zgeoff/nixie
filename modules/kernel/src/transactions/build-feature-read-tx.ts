@@ -1,7 +1,6 @@
 import { ERASED_KIND } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { buildTextDigest } from '../act/build-text-digest.ts';
-import { freezeDeep } from '../act/freeze-deep.ts';
 import { readEndedActions } from '../act/read-ended-actions.ts';
 import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
 import { readOpenActionCounts } from '../act/read-open-action-counts.ts';
@@ -40,21 +39,9 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
     derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },
     readOpenQuestions: (about) => {
-      if ('uses' in about) {
-        const used = about.uses;
-
-        invariant(
-          used.type.startsWith(`${scope.feature}.`),
-          `${scope.feature} may read only the questions about what it owns, not ${used.type}'s`,
-        );
-
-        return scope.readOpenQuestions(tx, { uses: used });
-      }
-
       invariant(
-        about.type.startsWith(`${scope.feature}.`) ||
-          scope.cause.some((named) => named.type === about.type && named.id === about.id),
-        `${scope.feature} may read only the questions its own subjects or its action's cause caused, not ${about.type}'s`,
+        about.uses.type.startsWith(`${scope.feature}.`),
+        `${scope.feature} may read only the questions about what it owns, not ${about.uses.type}'s`,
       );
 
       return scope.readOpenQuestions(tx, about);
@@ -181,7 +168,7 @@ function getOwnEnvelope(
 
 function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   if (read.kind === 'present') {
-    return { kind: 'present', payload: freezeDeep(read.payload) };
+    return { kind: 'present', payload: read.payload };
   }
 
   if (read.kind === 'erased') {

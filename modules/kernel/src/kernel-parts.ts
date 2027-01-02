@@ -564,7 +564,6 @@ export interface Questions {
     ktx: KernelReadTx,
     filter: QuestionRead,
   ) => Promise<readonly (Question & { readonly seenAtMs?: number | null })[]>;
-  readonly readOpen: (ktx: KernelReadTx, about: QuestionsAbout) => Promise<OpenQuestions>;
 
   // Gives each approval held while its work was held again, once nothing holds it. It gives no other
   // once closing aborts, and the rest stay held for the next start.

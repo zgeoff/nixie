@@ -179,28 +179,6 @@ test('it answers a repeat under a key with what the first became after its opera
   });
 });
 
-test('it answers failed at once to a find of the key from inside the action that runs under it', async () => {
-  const ctx = await setupTest();
-
-  const inner = Promise.withResolvers<ActionResult | null>();
-
-  ctx.outside.counting = () => {
-    inner.resolve(ctx.you.findAction('shed.count', 'thread-1/call-1'));
-  };
-
-  const outer = await ctx.you.act('shed.count', {}, { once: 'thread-1/call-1' });
-
-  expect({ outer, inner: await inner.promise }).toStrictEqual({
-    outer: { kind: 'done', actionID: expect.any(String), value: 0, sources: [] },
-    inner: {
-      kind: 'failed',
-      actionID: expect.any(String),
-      reason:
-        'this action repeats a key that is still running in the same call, and an action cannot wait on itself',
-    },
-  });
-});
-
 test('it finds an action whose operation a release removed, where nothing brings operations', async () => {
   const ctx = await setupTest();
 

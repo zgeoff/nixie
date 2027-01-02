@@ -248,9 +248,9 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     readHolds: (tx) =>
       readStoreHolds(buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() })),
     readOpenQuestions: (tx, about) =>
-      parts().questions.readOpen(
+      parts().questions.read(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() }),
-        about,
+        { state: 'open', uses: about.uses },
       ),
     readActions: (tx, request) =>
       readActions(

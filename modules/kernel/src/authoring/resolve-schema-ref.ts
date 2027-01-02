@@ -5,8 +5,7 @@ export function resolveSchemaRef(ref: string, root: unknown): unknown {
     return undefined;
   }
 
-  // Zod writes a name as it is, so a percent sign in one may start no escape.
-  return resolvePointer(ref.slice(1), root) ?? resolvePointer(decodeEscapes(ref.slice(1)), root);
+  return resolvePointer(ref.slice(1), root);
 }
 
 function resolvePointer(pointer: string, root: unknown): unknown {
@@ -30,12 +29,4 @@ function resolvePointer(pointer: string, root: unknown): unknown {
   }
 
   return node;
-}
-
-function decodeEscapes(pointer: string): string {
-  try {
-    return decodeURIComponent(pointer);
-  } catch {
-    return pointer;
-  }
 }

@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import {
   seedDamagedAttachment,
   seedDamagedClear,
@@ -9,7 +9,9 @@ import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import type { SubjectRef } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { startTestBoard } from '../questions/test-utils/start-test-board.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { AnyScope, AttemptContext, ReadTx } from '../types.ts';
 
 async function setupTest() {
   const gardenKit = defineFeature<Record<string, never>>()({
@@ -531,19 +533,6 @@ test('#readPayloads opens nothing for an empty list', async () => {
   expect([...opened]).toStrictEqual([]);
 });
 
-test('#readPayloads freezes each payload', async () => {
-  const ctx = await setupTest();
-  const bean = await ctx.sow('bean');
-  const dill = await ctx.sow('dill');
-  const opened = await ctx.readPayloads([bean.eventID, dill.eventID]);
-
-  const payloads = [...opened.values()].map((read) =>
-    read.kind === 'present' ? read.payload : null,
-  );
-
-  expect(payloads).toSatisfyAll((payload) => payload !== null && Object.isFrozen(payload));
-});
-
 test("#readPayloads refuses a batch that holds another feature's event", async () => {
   const ctx = await setupTest();
   const bean = await ctx.sow('bean');
@@ -801,4 +790,27 @@ test("#readOwnActions refuses an operation that another feature owns, by name, a
   await expect(ctx.readOwnActions('shed.lend', 5)).rejects.toThrow(
     'garden may not read the actions of shed.lend, which another owner holds',
   );
+});
+
+test("#readOpenQuestions keeps a feature's read transaction usable where any feature's is", () => {
+  interface Shed {
+    readonly name: 'shed';
+    readonly tables: Record<string, never>;
+    readonly subjects: 'shed.tool';
+  }
+
+  expectTypeOf<ReadTx<Shed>>().toExtend<ReadTx<AnyScope>>();
+  expectTypeOf<AttemptContext<Shed>['read']>().toExtend<AttemptContext['read']>();
+});
+
+test('#readOpenQuestions lists a card by what its action uses, and leaves it out for anything else', async () => {
+  const ctx = await startTestBoard();
+  const actionID = await ctx.pin('larkspur');
+  const waiting = await ctx.readWaitingOn('left');
+  const elsewhere = await ctx.readWaitingOn('right');
+
+  expect({
+    waiting: waiting.map((question) => question.actionID),
+    elsewhere,
+  }).toStrictEqual({ waiting: [actionID], elsewhere: [] });
 });

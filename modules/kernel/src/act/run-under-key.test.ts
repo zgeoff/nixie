@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { ActionResult } from '../types.ts';
 import { buildTestShed } from './test-utils/build-test-shed.ts';
 import type { ShedOutside } from './test-utils/build-test-shed.ts';
 
@@ -68,39 +67,6 @@ test('it answers a repeat of a key still running with what the first became, onc
       changed: 'north',
     },
     repeatResult: firstResult,
-    digs: 1,
-  });
-});
-
-test('it answers failed at once to a call that repeats the key of the action it runs inside', async () => {
-  const ctx = await setupTest();
-
-  const inner = Promise.withResolvers<ActionResult>();
-
-  ctx.outside.dig = async () => {
-    const repeated = await ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
-
-    inner.resolve(repeated);
-
-    return 'dug';
-  };
-
-  const outer = await ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
-
-  expect({ outer, inner: await inner.promise, digs: ctx.outside.digs }).toStrictEqual({
-    outer: {
-      kind: 'done',
-      actionID: expect.any(String),
-      value: 'dug',
-      sources: [],
-      changed: 'north',
-    },
-    inner: {
-      kind: 'failed',
-      actionID: expect.any(String),
-      reason:
-        'this action repeats a key that is still running in the same call, and an action cannot wait on itself',
-    },
     digs: 1,
   });
 });
@@ -195,27 +161,5 @@ test('it replays the first result despite a forget of the item', async () => {
       sources: [{ type: 'shed.job', id: noted.subject.id }],
     },
     repeatResult: firstResult,
-  });
-});
-
-test('it answers failed at once to a repeat of the key from inside an apply that has no prepare', async () => {
-  const ctx = await setupTest();
-
-  const inner = Promise.withResolvers<ActionResult>();
-
-  ctx.outside.counting = () => {
-    inner.resolve(ctx.you.act('shed.count', {}, { once: 'thread-1/call-1' }));
-  };
-
-  const outer = await ctx.you.act('shed.count', {}, { once: 'thread-1/call-1' });
-
-  expect({ outer, inner: await inner.promise }).toStrictEqual({
-    outer: { kind: 'done', actionID: expect.any(String), value: 0, sources: [] },
-    inner: {
-      kind: 'failed',
-      actionID: expect.any(String),
-      reason:
-        'this action repeats a key that is still running in the same call, and an action cannot wait on itself',
-    },
   });
 });

@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { invalid } from '../authoring/invalid.ts';
@@ -27,7 +26,7 @@ function setupTest() {
   return { parse: (input: unknown) => parseActInput(operation, input) };
 }
 
-test('it parses plain input through the schema and freezes the value it returns', () => {
+test('it parses plain input through the schema', () => {
   const ctx = setupTest();
   const parsed = ctx.parse({ bed: '  north  ', litres: 3 });
 
@@ -36,15 +35,6 @@ test('it parses plain input through the schema and freezes the value it returns'
     value: { bed: 'north', litres: 3 },
     plain: { bed: '  north  ', litres: 3 },
   });
-});
-
-test('it returns a frozen value that a policy cannot change', () => {
-  const ctx = setupTest();
-  const parsed = ctx.parse({ bed: 'north', litres: 3 });
-
-  invariant(parsed.kind === 'parsed');
-
-  expect(Object.isFrozen(parsed.value)).toBeTrue();
 });
 
 test.each([

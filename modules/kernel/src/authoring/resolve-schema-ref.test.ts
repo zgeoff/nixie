@@ -6,7 +6,6 @@ test.each([
   ['an older named part with a slash in its name', '#/definitions/a~1b', 'an older name'],
   ['a name with a percent sign that starts no escape', '#/$defs/50%', 'a half'],
   ['a place in a list', '#/anyOf/1', 'the second'],
-  ['a pointer with each sign escaped', '#%2F%24defs%2Fname', 'a name'],
   ['a name that holds an escape itself', '#/$defs/a%20b', 'a spaced name'],
 ])('it gives what a reference names: %s', (_name, ref, title) => {
   const root = {
