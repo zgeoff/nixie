@@ -19,6 +19,7 @@ export interface PickedSurfaces {
 
   // Takes scripts out, as whoever wants no execute does.
   readonly hasScripts: boolean;
+  readonly hasRecordings?: boolean;
 
   // A row that the capabilities table lacks, though its operation is installed.
   readonly missingRow?: string;

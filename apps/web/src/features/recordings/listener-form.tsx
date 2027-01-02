@@ -11,6 +11,7 @@ import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { AccountPicker } from '../../system/modules/account-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatPrice } from './format-price.ts';
 import { parsePrice } from './parse-price.ts';
@@ -25,10 +26,18 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
   const recordings = props.recordings;
   const press = usePress('recordings.change', recordings);
   const queryClient = useQueryClient();
+  const [connectionID, setConnectionID] = useState(recordings.connectionID);
+  const [provider, setProvider] = useState(recordings.provider);
   const [model, setModel] = useState(recordings.model);
   const [second, setSecond] = useState(formatPrice(recordings.dollarsPerSecond));
   const [question, setQuestion] = useState(formatPrice(recordings.dollarsPerQuestion));
   const [isRefused, setRefused] = useState(false);
+
+  const resetPrices = () => {
+    setSecond('');
+    setQuestion('');
+    setRefused(false);
+  };
 
   const change = useMutation({
     mutationFn: (input: InputOf<'recordings.change'>) => runOperation(press, input),
@@ -43,17 +52,43 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
-        const dollarsPerSecond = parsePrice(second);
-        const dollarsPerQuestion = parsePrice(question);
+        const dollarsPerSecond = second.trim() === '' ? undefined : parsePrice(second);
+        const dollarsPerQuestion = question.trim() === '' ? undefined : parsePrice(question);
 
-        setRefused(dollarsPerSecond === null || dollarsPerQuestion === null);
+        if (dollarsPerSecond === null || dollarsPerQuestion === null) {
+          setRefused(true);
 
-        if (dollarsPerSecond !== null && dollarsPerQuestion !== null) {
-          change.mutate({ model: model.trim(), dollarsPerSecond, dollarsPerQuestion });
+          return;
         }
+
+        setRefused(false);
+
+        change.mutate({
+          ...(connectionID === recordings.connectionID ? {} : { connectionID }),
+          model: model.trim(),
+          dollarsPerSecond: dollarsPerSecond ?? null,
+          dollarsPerQuestion: dollarsPerQuestion ?? null,
+        });
       }}
     >
       <ListHeading title="Model and prices" />
+      <AccountPicker
+        purpose="recordings"
+        connectionID={connectionID}
+        onPick={(id, product, suggested) => {
+          setConnectionID(id);
+
+          if (product !== null) {
+            setProvider(product);
+          }
+
+          if (product !== provider && suggested !== null) {
+            setModel(suggested);
+          }
+
+          resetPrices();
+        }}
+      />
       <div
         className={css({
           display: 'grid',
@@ -68,6 +103,7 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
           autoComplete="off"
           onChange={(event) => {
             setModel(event.target.value);
+            resetPrices();
           }}
           value={model}
         />
@@ -96,7 +132,8 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
       </div>
       <p className={pageStyles.muted}>
         nixie works out what each question costs from these prices, and the Spending page shows it.
-        When you change the model, give the prices of that model.
+        Changing the model or account clears your prices. Leave a field blank to use the suggested
+        price.
       </p>
       <Pressable
         kind="sky"
@@ -105,7 +142,7 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
         disabled={change.isPending || model.trim() === ''}
         label={change.isPending ? 'Saving…' : 'Save'}
       />
-      {isRefused ? <p role="alert">Write each price in dollars, above 0, such as 0.009.</p> : null}
+      {isRefused ? <p role="alert">Enter a price in dollars, such as 0 or 0.009.</p> : null}
       <PressWait press={press} />
       {change.isError ? (
         <p role="alert">{describePressError('Nothing was changed.', change.error)}</p>

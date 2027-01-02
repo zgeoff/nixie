@@ -1,4 +1,5 @@
 import type { RuleInput } from '@heynixie/rules';
+import { FORMER_ACCOUNTS } from '../accounts/former-accounts.ts';
 import {
   HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
@@ -272,16 +273,18 @@ export function buildNixieStarterRules(solverHost: string): readonly RuleInput[]
       name: 'allow-everyday-actions',
       ruling: 'allow',
       effects: [
+        // The upgraded starter must have the same terms so it never counts as a
+        // rule the user wrote for work outside an agent's places.
+        'models.revoke',
+        ...FORMER_ACCOUNTS.flatMap((account) =>
+          account.purposes.map((purpose) => `models.revoke.${purpose}.${account.provider}`),
+        ),
         'notifications.send',
-        'calls.disconnect',
         'calls.hang-up',
         'calls.decline',
         'models.choose',
         'models.set-model',
-        'models.disconnect',
         'models.keep-copies',
-        'images.disconnect',
-        'recordings.disconnect',
         'web.disconnect',
         'google.remove-client',
         'google.drive-edit-doc',

@@ -1,5 +1,6 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
+import { checkUpgradeContact } from '../act/check-upgrade-contact.ts';
 import { readRuledContacts } from '../act/read-ruled-contacts.ts';
 import { writeStopCause } from '../act/write-stop-cause.ts';
 import { writeActor } from '../actors/write-actor.ts';
@@ -10,6 +11,7 @@ import { readIsAllHeld, readRestoredCopyID } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
+import { expireChangedQuestions } from '../questions/expire-changed-questions.ts';
 import { createClosedNetwork } from '../reach/create-closed-network.ts';
 import { openWorkNetwork } from '../reach/open-work-network.ts';
 import { readDoneAction } from '../reach/read-done-action.ts';
@@ -230,12 +232,16 @@ async function runStart<
   const running: NamedService[] = [];
 
   // A read is asked only inside a transaction, which nothing opens before the kernel is.
-  const wired = createWiredRegistry(() =>
-    buildInstalled(
-      opened.context.operations.values(),
-      subjectTypes,
-      collectWorks(plan.features, running),
-    ),
+  const features = new Set(plan.features.map((feature) => feature.name));
+
+  const wired = createWiredRegistry(
+    () =>
+      buildInstalled(
+        opened.context.operations.values(),
+        subjectTypes,
+        collectWorks(plan.features, running),
+      ),
+    features,
   );
 
   const directory = store.directory;
@@ -262,6 +268,7 @@ async function runStart<
     scrubPayload: plan.scrubPayload,
     failures: start.failures,
     outbox: plan.outbox,
+    formerOperations: new Map(plan.formerOperations),
     onAnswered: plan.onAnswered ?? null,
     readPrivateFiles: start.services.find((service) => service.readPrivateFiles !== undefined)
       ?.readPrivateFiles,
@@ -273,11 +280,8 @@ async function runStart<
 
     // Setup reaches nothing outside, so it takes no brought feature, which could send.
     bringers: setup ? [] : plan.features.filter((feature) => feature.features !== null),
-    taken: new Set([...plan.features.map((feature) => feature.name), ...RESERVED_NAMES]),
-    installed: new Set([
-      ...plan.features.map((feature) => feature.name),
-      ...start.services.map((service) => service.key),
-    ]),
+    taken: new Set([...features, ...RESERVED_NAMES]),
+    installed: new Set([...features, ...start.services.map((service) => service.key)]),
     owners: store.owners,
     shortIDPrefixes: store.shortIDPrefixes,
     forgetKinds: store.forgetKinds,
@@ -441,6 +445,18 @@ async function runStart<
   // Before any sweep settles a result, so nothing acts or is kept before a service can do its part,
   // such as cut the secrets it loads.
   await waitForServices(running, plan.clock, plan.log);
+
+  const upgrade = plan.upgrade;
+
+  if (upgrade !== undefined) {
+    await opened.context.write((tx) =>
+      upgrade(
+        tx.wired,
+        expireChangedQuestions(tx, opened.parts),
+        checkUpgradeContact(tx, opened.context.log),
+      ),
+    );
+  }
 
   // Before any sweep or worker: what was about to go out may have gone since the copy was taken.
   if (store.copy !== null) {

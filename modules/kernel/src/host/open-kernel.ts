@@ -70,6 +70,7 @@ export interface KernelOpening {
   readonly onAnswered: KernelContext['onAnswered'];
   readonly readPrivateFiles: Service['readPrivateFiles'];
   readonly readFileFacts: ReadFileFacts | null;
+  readonly formerOperations: ReadonlyMap<string, string>;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
   readonly inputChecks: KernelContext['inputChecks'];
 
@@ -152,6 +153,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     resultsKeptMs: opening.resultsKeptMs,
     scrubText: opening.scrubText,
     operations,
+    formerOperations: opening.formerOperations,
     forgetKinds: opening.forgetKinds,
     inputChecks: opening.inputChecks,
     outbox: opening.outbox,

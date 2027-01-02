@@ -296,13 +296,11 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           const opened = await openChosenProvider(chosen, {
             harness,
             openGuest: guests.open,
-            openNetwork: () =>
-              context.openNetwork({
-                feature: chosen.owner ?? feature,
-                work: MODEL_WORK,
-                reaches: chosen.reaches,
-                signal,
-              }),
+            openNetwork: context.openNetwork,
+            feature,
+            work: MODEL_WORK,
+            origin: step.origin,
+            signal,
             tellSent:
               tellSent === null
                 ? null
@@ -327,8 +325,14 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
           const kept = await readChosen(inTurn);
 
-          // A turn that can't go on with the model it began with takes whatever is chosen now.
-          const chosen = kept.kind === 'ready' || inTurn === null ? kept : await readChosen(null);
+          // A revoked permission cannot redirect a pending turn to another account.
+          const chosen =
+            kept.kind === 'ready' ||
+            inTurn === null ||
+            inTurn.grantID !== undefined ||
+            options.model.pinsTurns === true
+              ? kept
+              : await readChosen(null);
 
           if (chosen.kind !== 'ready') {
             return chosen;
@@ -349,6 +353,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         };
 
         const runtime: LoopRuntime = {
+          pinsTurns: options.model.pinsTurns === true,
           actorID: step.capability.actor.id,
           readModel,
           guests,
@@ -437,7 +442,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
             return step.act(`context/${readID}`, operation, input, { signal });
           },
-          onUpdate: options.onUpdate ?? (() => {}),
+          onUpdate: (update) => options.onUpdate?.(update, step.origin),
           settings,
           timeZone: zone,
           ownerName: options.ownerName,

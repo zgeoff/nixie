@@ -6,6 +6,7 @@ import type {
   ToolSurface,
 } from '@heynixie/agent';
 import type {
+  ActionID,
   ActionOrigin,
   Actor,
   Clock,
@@ -13,13 +14,11 @@ import type {
   FeatureNetwork,
   JsonObject,
   Log,
-  SealedSecret,
   SubjectRef,
   WiredPort,
   WiredRead,
   WiredReadPort,
 } from '@heynixie/kernel';
-import type { SecretHandle, Sites } from '@heynixie/secrets';
 import type { Settings, SettingsTables } from '@heynixie/settings';
 import type { Message, OwnThreads, Threads } from '@heynixie/threads';
 import type { Browsers } from './browser/create-browsers.ts';
@@ -52,9 +51,6 @@ export interface SpeechContext {
 
   // To ask the service about the key, since a socket that fails to open doesn't say why.
   readonly fetch: FeatureNetwork['fetch'];
-
-  // The user's key, which only the service's own origin may get.
-  readonly secret: SealedSecret;
 }
 
 export interface ToolRequest {
@@ -106,7 +102,7 @@ export type Opened =
   // The service takes no request with this key, so nothing is gained by another try.
   | { readonly kind: 'key-refused' };
 
-export interface SpeechService {
+export interface Speaker {
   // What the page and a card call it.
   readonly name: string;
 
@@ -114,23 +110,75 @@ export interface SpeechService {
   readonly company: string;
   readonly origin: string;
 
-  // Where the key may go, and the header it goes in.
-  readonly keySites: Sites;
-
   // No price, so the cost of a call is unknown until the user sets what a minute costs.
   readonly defaults: { readonly model: string };
 
   // The first is the default.
   readonly voices: readonly string[];
+}
+
+interface Decision {
+  readonly id: ActionID;
+  readonly actor: Actor;
+}
+
+interface SpeechSelection {
+  readonly connectionID?: string;
+  readonly grantID?: string;
+  readonly model: string;
+}
+
+interface SpeechAccess {
+  readonly label: string;
+  readonly provider: string;
+  readonly origin: string | null;
+  readonly uses: readonly SubjectRef[];
+  readonly disclosure: string;
+  readonly basis: string;
+  readonly speaker: Speaker;
+}
+
+export interface SpeechAccount {
+  readonly connectionID: string;
+  readonly grantID: string;
+  readonly provider: string;
+  readonly label: string;
+  readonly origin: string;
+  readonly actionID: ActionID;
+  readonly uses: readonly SubjectRef[];
+  readonly revision: number;
+  readonly refused: WiredPort<[], void>;
+  readonly accepted?: WiredPort<[], void>;
 
   // Gives up by itself when the service isn't ready in time. It throws for a try that may work later.
   readonly open: (opening: Opening, context: SpeechContext) => Promise<Opened>;
+}
+
+export interface SpeechService {
+  readonly suggestion: Speaker;
+  readonly describe: WiredReadPort<[connectionID: string], SpeechAccess>;
+  readonly allow: WiredPort<
+    [connectionID: string, action: Decision],
+    'missing' | 'unsupported' | null
+  >;
+  readonly resolve: WiredReadPort<
+    [selection: SpeechSelection],
+    SpeechAccount | { readonly kind: string; readonly message: string } | null
+  >;
+  readonly quote: (dollarsPerMinute: number | null) => number | null;
 }
 
 // ---------------------------------------------------------------------------------------------
 // What the feature needs of others.
 
 interface Charge {
+  readonly inference?: {
+    readonly connectionID: string;
+    readonly provider: string;
+    readonly model: string;
+    readonly purpose: string;
+    readonly priceBasis: string;
+  };
   readonly key: string;
 
   // null when nobody has said what a minute costs.
@@ -304,6 +352,11 @@ export interface CallRow {
   // Of the browser that carries the call, or null while it rings.
   session_id: string | null;
   tab_id: string | null;
+  connection_id: string | null;
+  grant_id: string | null;
+  provider: string | null;
+  origin: string | null;
+  summary_reason: string | null;
   model: string;
   voice: string;
 
@@ -324,6 +377,7 @@ interface SpeechRow {
   subject_id: string;
   key_ref: string;
   action_id: string;
+  event_id: string | null;
 }
 
 interface ToolUseRow {
@@ -355,6 +409,7 @@ export interface CallsScope {
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- settings take a type with an index signature
 type CallsValues = {
+  readonly connectionID?: string;
   readonly model: string;
   readonly voice: string;
 
@@ -374,7 +429,6 @@ export interface CallParts {
   readonly threads: OwnThreads;
   readonly messages: Threads<typeof CALL_MESSAGE_TYPES>;
   readonly asks: Asks;
-  readonly keys: SecretHandle;
   readonly browsers: Browsers;
 
   // Aborts as nixie begins to stop, long before a step hears of it.

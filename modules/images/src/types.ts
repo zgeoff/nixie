@@ -3,12 +3,10 @@ import type {
   Actor,
   Clock,
   FeatureNetwork,
-  SealedSecret,
   SubjectRef,
   WiredPort,
   WiredReadPort,
 } from '@heynixie/kernel';
-import type { SecretHandle, Sites } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { IMAGE_SIZES } from './constants.ts';
 import type { ImageID } from './state/to-image-id.ts';
@@ -43,10 +41,8 @@ export interface DrawRequest {
 }
 
 interface DrawContext {
+  readonly record: (note: WiredPort<[], void>) => Promise<void>;
   readonly network: FeatureNetwork;
-
-  // The provider's key, which a request names and nobody reads.
-  readonly secret: SealedSecret;
   readonly signal: AbortSignal;
 }
 
@@ -85,31 +81,65 @@ interface ImageModel {
 
 export interface ImageProvider {
   readonly models?: readonly ImageModel[];
-
-  // Gives the status of the reply in place of the list when the provider refuses the request.
-  readonly listModels?: (
-    context: DrawContext,
-  ) => Promise<readonly unknown[] | { readonly status: number }>;
   readonly id: string;
   readonly name: string;
-
-  // Where its requests go, over https, such as api.pictures.example.
   readonly host: string;
-
-  // Where its key may go, and in which header.
-  readonly keySites: Sites;
-
-  // What it draws from beside the prompt.
   readonly takes: { readonly source: boolean; readonly references: boolean };
+}
 
-  // Makes one request. It throws what the network throws, so nixie can tell whether the request left.
+export interface Drawing {
+  readonly connectionID: string;
+  readonly grantID: string;
+  readonly revision: number;
+  readonly provider: string;
+  readonly label: string;
+  readonly uses: readonly SubjectRef[];
   readonly draw: (request: DrawRequest, context: DrawContext) => Promise<DrawReply>;
+}
+
+interface DrawingAccount {
+  readonly connectionID: string;
+  readonly provider: string;
+  readonly models: readonly unknown[];
+  readonly isStale: boolean;
+}
+
+interface DrawingPrice {
+  readonly dollars: number | null;
+  readonly references: number;
+  readonly included: number;
+  readonly extra: number;
+}
+
+export interface DrawingService {
+  readonly providers: readonly ImageProvider[];
+  readonly describe: WiredReadPort<
+    [connectionID: string],
+    {
+      readonly providerID: string | null;
+      readonly label: string;
+      readonly origin: string | null;
+      readonly basis: string;
+      readonly uses: readonly SubjectRef[];
+    }
+  >;
+  readonly list: WiredReadPort<[], readonly DrawingAccount[]>;
+  readonly resolve: WiredReadPort<
+    [profile: ImageProfile],
+    Drawing | { readonly kind: string; readonly message: string } | null
+  >;
+  readonly resolveQueued: WiredReadPort<
+    [provider: string, grantID: string, model: string],
+    Drawing | null
+  >;
+  readonly quote: (price: DrawingPrice) => number | null;
 }
 
 // ---------------------------------------------------------------------------------------------
 // What the distribution passes in.
 
 export interface ImageProfile {
+  readonly connectionID?: string | undefined;
   readonly editReferences?: number | undefined;
 
   // a provider's ID
@@ -127,6 +157,13 @@ export interface ImagesSettings {
 }
 
 interface Charge {
+  readonly inference: {
+    connectionID: string;
+    provider: string;
+    model: string;
+    purpose: string;
+    priceBasis: string;
+  };
   readonly key: string;
 
   // null is an unknown price.
@@ -146,7 +183,7 @@ export interface PaidPort {
 }
 
 export interface ImagesOptions {
-  readonly providers: readonly ImageProvider[];
+  readonly drawing: DrawingService;
 
   // What holds until the user changes it.
   readonly defaults: ImagesSettings;
@@ -237,6 +274,5 @@ export interface ImagesScope {
 export interface ImagesParts {
   readonly options: ImagesOptions;
   readonly files: Files;
-  readonly keys: Pick<SecretHandle, 'put' | 'remove' | 'seal'>;
   readonly isPhoto: IsPhoto;
 }

@@ -62,6 +62,7 @@ async function setupTest() {
     'kernel.questions',
     'rules.change',
     'rules.list',
+    'rules.end-mandate',
   ]);
 
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
@@ -71,6 +72,14 @@ async function setupTest() {
 
   return {
     clock: testHost.clock,
+    upgrade: () =>
+      testHost.host.writePorts((wired) =>
+        rules.upgradeEffects(wired, (body) => ({
+          body: { ...body, effects: ['notebook.write'] },
+          review: true,
+          extra: null,
+        })),
+      ),
     owner,
     propose: (input: Record<string, unknown>) =>
       assistant.actByName('rules.propose-mandate', input),
@@ -104,6 +113,36 @@ async function setupTest() {
     },
   };
 }
+
+test('it keeps a converted rule with its mandate, flags it for review and ends it with the mandate', async () => {
+  const ctx = await setupTest();
+
+  await ctx.propose({
+    title: 'Spring notes',
+    rules: [{ ruling: 'allow', effects: ['notebook.*'] }],
+  });
+
+  await ctx.answer('approve');
+  await ctx.upgrade();
+
+  const result = await ctx.owner.act('rules.list', {});
+
+  invariant(result.kind === 'done');
+
+  const [entry] = result.value;
+
+  invariant(entry?.mandateID !== null && entry?.mandateID !== undefined);
+
+  expect(entry).toMatchObject({
+    body: { effects: ['notebook.write'] },
+    issues: [expect.stringContaining('Review')],
+  });
+
+  const ended = await ctx.owner.act('rules.end-mandate', { mandate: entry.mandateID });
+  const remaining = await ctx.readRules();
+
+  expect([ended.kind, remaining]).toStrictEqual(['done', []]);
+});
 
 test('it writes no rule until you answer the card', async () => {
   const ctx = await setupTest();

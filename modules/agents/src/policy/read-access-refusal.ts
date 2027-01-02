@@ -16,7 +16,7 @@ interface AccessParts {
 export async function readAccessRefusal(
   tx: AgentsReadTx,
   parts: AccessParts,
-  asked: Pick<PolicyInput, 'actor' | 'operation' | 'impact'>,
+  asked: Pick<PolicyInput, 'actor' | 'operation' | 'impact' | 'check'>,
 ): Promise<string | null> {
   const acting = await readAgent(tx, parts, { kind: 'actor', actorID: asked.actor.id });
 
@@ -25,7 +25,7 @@ export async function readAccessRefusal(
 
 function pickAgentRefusal(
   read: AgentRead,
-  asked: Pick<PolicyInput, 'operation' | 'impact'>,
+  asked: Pick<PolicyInput, 'operation' | 'impact' | 'check'>,
   options: AccessParts['options'],
 ): string | null {
   invariant(read.kind !== 'missing', 'a registered agent is never missing');
@@ -40,12 +40,13 @@ function pickAgentRefusal(
 
 function pickProfileRefusal(
   read: Extract<AgentRead, { readonly kind: 'active' }>,
-  asked: Pick<PolicyInput, 'operation' | 'impact'>,
+  asked: Pick<PolicyInput, 'operation' | 'impact' | 'check'>,
   options: AccessParts['options'],
 ): string | null {
   const operation = asked.operation;
 
   const isGiven =
+    asked.check.kind === 'reach' ||
     read.access.kind === 'distribution' ||
     read.access.operations.includes(operation) ||
     options.keptOperations.includes(operation);

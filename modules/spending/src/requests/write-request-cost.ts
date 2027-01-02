@@ -36,6 +36,18 @@ export async function writeRequestCost(
         : { type: REQUEST_SUBJECT_TYPE, id: known.subject_id },
     clear: {
       date,
+      inference:
+        end.connectionID === undefined ||
+        end.accountPurpose === undefined ||
+        end.priceBasis === undefined
+          ? null
+          : {
+              connectionID: end.connectionID,
+              provider: end.provider,
+              model: end.model,
+              purpose: end.accountPurpose,
+              priceBasis: end.priceBasis,
+            },
       provider: end.provider,
       model: end.model,
       micros: dollars === null ? null : toMicrosUp(dollars),
@@ -58,7 +70,11 @@ async function readDollars(
     return null;
   }
 
-  const model = { provider: end.provider, model: end.model };
+  const model = {
+    provider: end.provider,
+    model: end.model,
+    ...(end.priceBasis === undefined ? {} : { priceBasis: end.priceBasis }),
+  };
 
   const dollars = await findPrice(tx.wired, model, end.usage);
 

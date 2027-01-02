@@ -1,4 +1,4 @@
-import type { StandInGemini } from '@heynixie/listener-gemini/test-utils';
+import type { StandInGemini } from '@heynixie/inference-gemini/test-utils';
 import type { StandInGrok, StandInReply } from '@heynixie/speech-xai/test-utils';
 import type { StandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import type { AppClient } from './app-client.ts';

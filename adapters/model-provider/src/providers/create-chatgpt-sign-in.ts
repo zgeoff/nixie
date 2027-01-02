@@ -201,22 +201,35 @@ async function tradeApproval(
 
   return account === null
     ? { kind: 'refused', reason: NO_ACCOUNT }
-    : { kind: 'accepted', token: given.refresh_token, account };
+    : { kind: 'accepted', token: given.refresh_token, ...account };
 }
 
 const claims = z.object({
   email: z.string().min(1),
-  'https://api.openai.com/auth': z.object({ chatgpt_plan_type: z.string().min(1) }),
+  sub: z.string().min(1).optional(),
+  'https://api.openai.com/auth': z.object({
+    chatgpt_plan_type: z.string().min(1),
+    chatgpt_account_id: z.string().min(1).optional(),
+  }),
 });
 
 // Who signed in, or null when the token doesn't say. Its signature isn't checked, because it came
 // straight from the token address over TLS.
-function parseAccount(idToken: string): string | null {
+function parseAccount(idToken: string) {
   const parsed = claims.safeParse(parsePayload(idToken));
 
-  return parsed.success
-    ? `${parsed.data.email}, plan ${parsed.data['https://api.openai.com/auth'].chatgpt_plan_type}`
-    : null;
+  if (!parsed.success) {
+    return null;
+  }
+
+  const subject = parsed.data.sub;
+  const login = parsed.data['https://api.openai.com/auth'];
+  const accountID = login.chatgpt_account_id;
+  const account = `${parsed.data.email}, plan ${login.chatgpt_plan_type}`;
+
+  return subject === undefined || accountID === undefined
+    ? { account }
+    : { account, identity: JSON.stringify([subject, accountID]) };
 }
 
 function parsePayload(jwt: string): unknown {

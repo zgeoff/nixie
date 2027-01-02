@@ -32,8 +32,10 @@ async function setupTest() {
   const lines: unknown[] = [];
 
   const createParts = () => {
+    const active = scripted.create();
+
     const recordings = createRecordings({
-      listener: scripted.listener,
+      listener: active.listener,
       paid: paid.paid,
     });
 
@@ -49,9 +51,10 @@ async function setupTest() {
 
     return {
       recordings,
+      active,
       shed,
       keeper,
-      features: [recordings.feature, shed.feature] as const,
+      features: [recordings.feature, shed.feature, active.accounts.feature] as const,
       services: [filesService, keeper, buildSubjectsService('desk', ['thread'])] as const,
     };
   };
@@ -91,7 +94,7 @@ async function setupTest() {
   const user = testHost.capability();
 
   const inThread = (host: typeof testHost, threadID: string) =>
-    host.host.capability(assistant, ['recordings.ask', 'recordings.read', 'recordings.connect'], {
+    host.host.capability(assistant, ['recordings.ask', 'recordings.read'], {
       cause: [{ type: 'desk.thread', id: threadID }],
     });
 
@@ -104,7 +107,19 @@ async function setupTest() {
     requests,
     you: user,
     createParts,
-    connect: () => user.act('recordings.connect', { key: 'pear-pear-pear-pear' }),
+    connect: async (value = 'pear-pear-pear-pear') => {
+      const connectionID = parts.active.connectionID;
+
+      await testHost.host.writePorts((wired) =>
+        parts.active.accounts.connect(wired, { connectionID, value, sites: parts.active.sites }),
+      );
+
+      return user.act('recordings.change', { connectionID });
+    },
+    disconnect: () =>
+      testHost.host.writePorts((wired) =>
+        parts.active.accounts.disconnect(wired, parts.active.connectionID),
+      ),
 
     // From now on, a question about a recording waits on a card.
     askFirst: () => {
@@ -389,7 +404,7 @@ test('it refuses a question while no key is kept, and leaves the tool out of the
   const offered = await ctx.readOffered('garden');
 
   expect(asked).toMatchObject({ kind: 'refused', refusal: { kind: 'not-connected' } });
-  expect(offered).toStrictEqual(['recordings.read', 'recordings.connect']);
+  expect(offered).toStrictEqual(['recordings.read']);
 });
 
 test('it offers the tool once a key is kept', async () => {
@@ -399,7 +414,7 @@ test('it offers the tool once a key is kept', async () => {
 
   const offered = await ctx.readOffered('garden');
 
-  expect(offered).toStrictEqual(['recordings.ask', 'recordings.read', 'recordings.connect']);
+  expect(offered).toStrictEqual(['recordings.ask', 'recordings.read']);
 });
 
 test.each([
@@ -913,7 +928,7 @@ test('it ends as failed and gives the money back when the key goes while the que
     expect(ctx.scripted.asked).toHaveLength(1);
   });
 
-  await ctx.you.act('recordings.disconnect', {});
+  await ctx.disconnect();
 
   removed.resolve(undefined);
 
@@ -931,20 +946,17 @@ test('it says once whether a key was erased', async () => {
 
   await ctx.connect();
 
-  const first = await ctx.you.act('recordings.disconnect', {});
-  const second = await ctx.you.act('recordings.disconnect', {});
+  const first = await ctx.disconnect();
+  const second = await ctx.disconnect();
 
-  expect([first, second]).toMatchObject([
-    { kind: 'done', value: true },
-    { kind: 'done', value: false },
-  ]);
+  expect([first, second]).toStrictEqual([true, false]);
 });
 
 test('it listens with the new key once it is replaced', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
-  await ctx.you.act('recordings.connect', { key: '  plum-plum-plum-plum  ' });
+  await ctx.connect('plum-plum-plum-plum');
 
   const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
 
@@ -1026,5 +1038,36 @@ test('it keeps the model and the price it was asked with, when they change while
 
   expect(ctx.paid.listCharges()).toStrictEqual([
     { dollars: expect.closeTo(0.03, 9), isGivenBack: false },
+  ]);
+});
+
+test('it restores one suggested listener price without changing the other or a custom model', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  await ctx.you.act('recordings.change', {
+    model: 'fern-private',
+    dollarsPerSecond: 0,
+    dollarsPerQuestion: 0.08,
+  });
+
+  await ctx.you.act('recordings.change', { dollarsPerQuestion: null });
+
+  const question = await ctx.you.act('recordings.read', {});
+
+  await ctx.you.act('recordings.change', { dollarsPerSecond: null });
+
+  const second = await ctx.you.act('recordings.read', {});
+
+  expect([question, second]).toMatchObject([
+    {
+      kind: 'done',
+      value: { model: 'fern-private', dollarsPerQuestion: 0.01, dollarsPerSecond: 0 },
+    },
+    {
+      kind: 'done',
+      value: { model: 'fern-private', dollarsPerQuestion: 0.01, dollarsPerSecond: 0.001 },
+    },
   ]);
 });

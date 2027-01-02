@@ -51,3 +51,23 @@ test('it returns null for a draft of a rule that is not in force', () => {
 
   expect(collectDraftRules([], draft, 0)).toBeNull();
 });
+
+test('it keeps the origin of the effects the draft still includes', () => {
+  const rule = buildMockStoredRule({
+    name: 'Pots',
+    ruling: 'allow',
+    effects: ['clay.mix', 'clay.store', 'clay.glaze'],
+    implicitEffects: ['clay.mix', 'clay.store'],
+  });
+
+  const drafted = collectDraftRules(
+    [rule],
+    {
+      rule: rule.shortID,
+      body: { name: 'Pots', ruling: 'allow', effects: ['clay.mix', 'clay.glaze', 'clay.fire'] },
+    },
+    80,
+  );
+
+  expect(drafted?.draft.body?.implicitEffects).toStrictEqual(['clay.mix']);
+});

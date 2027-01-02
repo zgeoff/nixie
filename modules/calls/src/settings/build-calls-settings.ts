@@ -1,11 +1,16 @@
 import { settingsFor } from '@heynixie/settings';
 import { z } from 'zod';
-import type { CallsSettings, CallsTables, SpeechService } from '../types.ts';
+import type { CallsSettings, CallsTables, Speaker } from '../types.ts';
 
 const MOST_DOLLARS = 1000;
 const line = z.string().trim().min(1).max(500);
 
 export const CALLS_VALUES = z.object({
+  connectionID: z
+    .string()
+    .min(1)
+    .describe('The account ID from models_read. Allow live speech separately before calling.')
+    .exactOptional(),
   model: z
     .string()
     .trim()
@@ -14,7 +19,7 @@ export const CALLS_VALUES = z.object({
   voice: z.string().describe('The voice it speaks with.'),
   dollarsPerMinute: z
     .number()
-    .positive()
+    .nonnegative()
     .max(MOST_DOLLARS)
     .nullable()
     .describe('What a minute of a call costs. The cost of a call is unknown while it is null.'),
@@ -23,7 +28,7 @@ export const CALLS_VALUES = z.object({
   reconnectLine: line.describe('What the call says when it comes back from a drop.'),
 });
 
-export function buildCallsSettings(speech: SpeechService): CallsSettings {
+export function buildCallsSettings(speech: Speaker): CallsSettings {
   return settingsFor<CallsTables>()({
     owner: 'calls',
     type: 'settings',

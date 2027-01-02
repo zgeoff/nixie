@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { RuleBody } from '../types.ts';
+import { isEffectExplicit } from './is-effect-explicit.ts';
 
 // Whether an allow rule still holds outside an agent's places: one of yours that names where the
 // action goes or each thing it does.
@@ -10,7 +11,7 @@ export function isPlaceAllow(
 ): boolean {
   const coversReach =
     Array.isArray(rule.impact?.destinations) ||
-    effects.every((effect) => rule.effects?.includes(effect) === true);
+    effects.every((effect) => isEffectExplicit(rule, effect));
 
   if (!coversReach) {
     return false;

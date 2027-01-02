@@ -38,6 +38,10 @@ function formatModelWait(waitsFor: ModelWait['waitsFor']): string {
         'nixie can’t answer yet, because the sandbox host that it reaches the model through isn’t ready. nixie goes on by itself once the host is ready.',
     )
     .with(
+      { kind: 'model', requiresNewTurn: true },
+      (wait) => `nixie can’t answer yet. ${wait.text}`,
+    )
+    .with(
       { kind: 'model' },
       { kind: 'place' },
       (wait) => `nixie can’t answer yet. ${wait.text} nixie goes on by itself once that changes.`,

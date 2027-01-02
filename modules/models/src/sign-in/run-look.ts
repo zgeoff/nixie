@@ -1,6 +1,6 @@
 import { PlaceRefusedError } from '@heynixie/kernel';
 import type { WorkerContext } from '@heynixie/kernel';
-import type { SecretHandle } from '@heynixie/secrets';
+import type { ScopedHandle } from '@heynixie/secrets';
 import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { CodeSignIn, ModelsScope } from '../types.ts';
@@ -11,8 +11,9 @@ import { writeStarted } from './write-started.ts';
 
 export interface CodeProvider {
   readonly id: string;
+  readonly connectionID: string;
   readonly signIn: CodeSignIn;
-  readonly credential: SecretHandle;
+  readonly credential: ScopedHandle;
 }
 
 export interface Look {
@@ -42,7 +43,7 @@ export async function runLook(
 
   const fail = async (reason: string): Promise<Look> => {
     await context.write((tx) =>
-      writeFailed(tx, { provider: code.id, subjectID: signIn.subjectID, reason }),
+      writeFailed(tx, { connectionID: code.connectionID, subjectID: signIn.subjectID, reason }),
     );
 
     return OVER;
@@ -66,7 +67,7 @@ export async function runLook(
         return fail('The provider named a page on another site, so nixie shows no code.');
       }
 
-      await context.write((tx) => writeStarted(tx, code.id, signIn.subjectID, started));
+      await context.write((tx) => writeStarted(tx, code.connectionID, signIn.subjectID, started));
 
       return { nextInMs: started.everyMs, block: null };
     })
@@ -75,7 +76,8 @@ export async function runLook(
     .with({ kind: 'accepted' }, async (accepted) => {
       await context.write((tx) =>
         writeAccepted(tx, {
-          provider: code.id,
+          connectionID: code.connectionID,
+          identity: accepted.identity,
           credential: code.credential,
           subjectID: signIn.subjectID,
           token: accepted.token,

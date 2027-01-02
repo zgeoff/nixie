@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
 import { PlaceRefusedError } from '../network/place-refused-error.ts';
 import { buildTestFerry } from '../test-utils/build-test-ferry.ts';
 import type { Harbour } from '../test-utils/build-test-ferry.ts';
@@ -10,7 +12,7 @@ import { startTestHost } from '../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { Reach, Ruling, ServiceContext, WorkNetworkOptions } from '../types.ts';
 
-async function setupTest() {
+async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map()) {
   const harbour: Harbour = {
     places: new Map([['north', { contacts: ['https://north.example'] }]]),
     cross: () => Promise.resolve('crossed'),
@@ -24,23 +26,30 @@ async function setupTest() {
   const rules: {
     readonly places: Map<string, Ruling['kind'] | 'fault'>;
     ofCalls: Ruling['kind'];
+    blockedActor?: string;
+    onReach?: () => void;
   } = { places: new Map(), ofCalls: 'allow' };
 
   const asked: unknown[] = [];
   const held: { context: ServiceContext | null } = { context: null };
 
-  const radio = buildTestService({
-    key: 'radio',
-    start: (_uses, context) => {
-      held.context = context;
+  const createRadio = () =>
+    buildTestService({
+      key: 'radio',
+      start: (_uses, context) => {
+        held.context = context;
 
-      return { works: ['ferry.listen', 'trips.listen'] };
-    },
-  });
+        return { works: ['ferry.listen', 'trips.listen'] };
+      },
+    });
+
+  const ports = createKernelPorts();
 
   const testHost = await startTestHost({
+    ports,
     features: [buildTestFerry(harbour)],
-    services: [radio.service],
+    formerOperations,
+    services: [createRadio().service],
     network: net.network,
     authority: {
       questionAccess: (id) => (id === 'owner' ? 'answer' : 'hidden'),
@@ -55,10 +64,15 @@ async function setupTest() {
       const isReach = input.check.kind === 'reach';
 
       if (isReach) {
+        rules.onReach?.();
         asked.push(input);
       }
 
-      const placeKind = rules.places.get(contact?.origin ?? '') ?? 'allow';
+      const placeKind =
+        input.actor.id === rules.blockedActor
+          ? 'deny'
+          : (rules.places.get(contact?.origin ?? '') ?? 'allow');
+
       const callKind = input.actor.id === 'assistant' ? rules.ofCalls : 'allow';
 
       if (isReach && placeKind === 'fault') {
@@ -81,6 +95,7 @@ async function setupTest() {
 
   return {
     ...testHost,
+    ports,
     net,
     rules,
     asked,
@@ -89,7 +104,7 @@ async function setupTest() {
     open: (
       reaches: readonly Reach[],
       changes: Partial<
-        Pick<WorkNetworkOptions, 'feature' | 'work' | 'runsWhileHeld' | 'origin'>
+        Pick<WorkNetworkOptions, 'feature' | 'work' | 'runsWhileHeld' | 'origin' | 'signal'>
       > = {},
     ) => {
       invariant(held.context !== null, 'the service has started');
@@ -101,6 +116,12 @@ async function setupTest() {
         signal: over.signal,
         ...changes,
       });
+    },
+    restartRadio: () => testHost.restart([buildTestFerry(harbour)], [createRadio().service]),
+    retireWatch: () => {
+      const kit = defineFeature<object>()({ name: 'ferry', subjects: {}, migrations: [] });
+
+      return testHost.restart([kit.feature({ operations: {} })], [createRadio().service]);
     },
     readRefused: async () => {
       const status = await you.act('kernel.status', {});
@@ -156,6 +177,32 @@ test('it opens a network to a place the rules allow', async () => {
     refused: [],
     requests: ['https://north.example/feed'],
   });
+});
+
+test('it checks each resource against the original caller and the running feature', async () => {
+  const ctx = await setupTest();
+
+  const uses = [{ type: 'ferry.ticket', id: 'outbound' }];
+  const actor = { id: 'assistant', label: 'Assistant' };
+  const cause = [{ type: 'trips.plan', id: 'tour' }];
+  const scope = { uses, input: { purpose: 'boarding' } };
+  const reaches = [{ origin: 'https://north.example', scope }];
+  const origin = { actor, cause, onlyUses: [], mayUse: () => false };
+
+  const live = await ctx.open(reaches, { origin });
+
+  expect(live.refused).toStrictEqual([]);
+
+  expect(ctx.asked).toMatchObject([
+    { actor: { id: 'system/ferry' }, impact: { uses } },
+    { actor, cause, input: scope.input, impact: { uses } },
+  ]);
+
+  const limited = await ctx.open(reaches, {
+    origin: { ...origin, onlyUses: [{ type: 'ferry.ticket', in: [] }] },
+  });
+
+  expect(limited.refused).toHaveLength(1);
 });
 
 test('it asks the rules about the place as a read by the feature itself', async () => {
@@ -337,6 +384,7 @@ test('it records a ruling that is new or has changed, and no other', async () =>
       kind: 'present',
       payload: {
         feature: 'ferry',
+        actorID: null,
         origin: 'https://north.example',
         within: null,
         reason: 'the test says so',
@@ -346,6 +394,7 @@ test('it records a ruling that is new or has changed, and no other', async () =>
       kind: 'present',
       payload: {
         feature: 'ferry',
+        actorID: null,
         origin: 'https://north.example',
         within: null,
         reason: 'the test says so',
@@ -775,34 +824,499 @@ test('it refuses work that the service did not list', async () => {
   );
 });
 
-test('it keeps a contact approval within the worker, requester and audience it covered', async () => {
-  const ctx = await setupTest();
+test.each([false, true])(
+  'it keeps an approval within the worker, requester and audience it covered with a scoped reach of %s',
+  async (scoped) => {
+    const ctx = await setupTest();
 
-  const watch = (requesterID: string, audience: string[]) =>
-    ctx.capability(['ferry.watch'], {
-      work: { caller: 'ferry', requesterID, audience },
+    const watch = (requesterID: string, audience: string[]) =>
+      ctx.capability(['ferry.watch'], {
+        work: { caller: 'ferry', requesterID, audience },
+      });
+
+    const first = watch('owner', ['owner']);
+
+    const granted = await first.act('ferry.watch', { route: 'north' });
+
+    invariant(granted.kind === 'done');
+
+    ctx.rules.places.set('https://north.example', 'ask');
+
+    const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: { route: 'north' } };
+
+    const reaches = [
+      {
+        origin: 'https://north.example',
+        coveredBy: granted.actionID,
+        ...(scoped ? { scope } : {}),
+      },
+    ];
+
+    const own = await ctx.open(reaches, { origin: first.origin });
+
+    const broader = await ctx.open(reaches, {
+      origin: watch('owner', ['owner', 'assistant']).origin,
     });
 
-  const first = watch('owner', ['owner']);
+    const other = await ctx.open(reaches, { origin: watch('assistant', ['owner']).origin });
+    const background = await ctx.open(reaches);
 
-  const granted = await first.act('ferry.watch', { route: 'north' });
+    expect([own, broader, other, background].map((opened) => opened.refused.length)).toStrictEqual([
+      0, 1, 1, 1,
+    ]);
+  },
+);
 
-  invariant(granted.kind === 'done');
+test('it accepts a retired operation only as historical cover for the original feature and place', async () => {
+  const ctx = await setupTest(new Map([['ferry.watch', 'ferry']]));
+  const actionID = await ctx.watch();
 
-  ctx.rules.places.set('https://north.example', 'ask');
+  const origin = 'https://north.example';
+  const reach = { origin, coveredBy: actionID };
 
-  const reaches = [{ origin: 'https://north.example', coveredBy: granted.actionID }];
+  ctx.rules.places.set(origin, 'ask');
 
-  const own = await ctx.open(reaches, { origin: first.origin });
+  const restarted = await ctx.retireWatch();
+  const covered = await ctx.open([reach]);
+  const other = await ctx.open([reach], { feature: 'trips', work: 'trips.listen' });
 
-  const broader = await ctx.open(reaches, {
-    origin: watch('owner', ['owner', 'assistant']).origin,
+  ctx.rules.places.set(origin, 'deny');
+
+  const denied = await ctx.open([reach]);
+  const retired = await restarted.capability().actByName('ferry.watch', { route: 'north' });
+
+  expect(covered.refused).toBeEmpty();
+  expect(other.refused).toHaveLength(1);
+  expect(denied.refused).toHaveLength(1);
+  expect(retired.kind).toBe('unreachable');
+});
+
+test('it records two callers separately and keeps a refusal through the other caller’s success', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: { purpose: 'boarding' } };
+  const reaches = [{ origin: place, scope }];
+
+  const denied = ctx.host.capability({ id: 'assistant', label: 'Assistant' }, [
+    'ferry.watch',
+  ]).origin;
+
+  const allowed = ctx.you.origin;
+
+  ctx.rules.blockedActor = denied.actor.id;
+
+  for (const origin of [denied, allowed, denied, allowed]) {
+    const network = await ctx.open(reaches, { origin });
+
+    network.close();
+    ctx.clock.advance(1000);
+  }
+
+  const refused = await ctx.readRefused();
+  const history = await ctx.readKindPayloads('kernel.reach-ruled');
+
+  expect([history.length, refused.length]).toStrictEqual([2, 1]);
+
+  expect(history).toMatchObject([
+    { kind: 'present', payload: { actorID: denied.actor.id } },
+    { kind: 'present', payload: { actorID: allowed.actor.id } },
+  ]);
+
+  expect(refused[0]?.sinceMs).toBe(0);
+  delete ctx.rules.blockedActor;
+
+  const resumed = await ctx.open(reaches, { origin: denied });
+
+  resumed.close();
+
+  const after = await ctx.readRefused();
+
+  expect(after).toBeEmpty();
+});
+
+test('it keeps a refusal when the same caller uses a different ticket at that site', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const origin = ctx.you.origin;
+
+  const reach = (id: string) => ({
+    origin: place,
+    scope: { uses: [{ type: 'ferry.ticket', id }], input: { purpose: 'boarding' } },
   });
 
-  const other = await ctx.open(reaches, { origin: watch('assistant', ['owner']).origin });
-  const background = await ctx.open(reaches);
+  ctx.rules.places.set(place, 'deny');
 
-  expect([own, broader, other, background].map((opened) => opened.refused.length)).toStrictEqual([
-    0, 1, 1, 1,
-  ]);
+  const denied = await ctx.open([reach('morning')], { origin });
+
+  denied.close();
+  ctx.clock.advance(1000);
+  ctx.rules.places.set(place, 'allow');
+
+  const allowed = await ctx.open([reach('evening')], { origin });
+
+  allowed.close();
+
+  const during = await ctx.readRefused();
+
+  expect(during).toMatchObject([{ origin: place, sinceMs: 0 }]);
+
+  const resumed = await ctx.open([reach('morning')], { origin });
+
+  resumed.close();
+
+  const after = await ctx.readRefused();
+
+  expect(after).toBeEmpty();
+});
+
+test('it clears a retired caller’s refusal and preserves the other caller’s refusal', async () => {
+  const ctx = await setupTest();
+  const actor = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Pilot'));
+
+  const origin = ctx.host.capability(actor, []).origin;
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+
+  ctx.rules.places.set(place, 'deny');
+
+  for (const caller of [origin, ctx.you.origin]) {
+    const opened = await ctx.open([{ origin: place, scope }], { origin: caller });
+
+    opened.close();
+    ctx.clock.advance(1000);
+  }
+
+  const before = await ctx.readRefused();
+
+  expect(before).toHaveLength(2);
+
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, actor.id));
+
+  const after = await ctx.readRefused();
+
+  expect(after).toMatchObject([{ sinceMs: 1000 }]);
+
+  const late = await ctx.open([{ origin: place, scope }], { origin });
+
+  late.close();
+
+  const retried = await ctx.readRefused();
+
+  expect(late.refused).toHaveLength(1);
+  expect(retried).toStrictEqual(after);
+});
+
+test('it keeps the first refusal when the same caller stops a second trip on the same ticket', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const actor = { id: 'assistant', label: 'Assistant' };
+
+  ctx.rules.places.set(place, 'deny');
+
+  for (const id of ['owner', member.id]) {
+    const origin = {
+      ...ctx.host.capability(actor, []).origin,
+      cause: [{ type: 'kernel.actor', id }],
+    };
+
+    const opened = await ctx.open([{ origin: place, scope }], { origin });
+
+    opened.close();
+    ctx.clock.advance(1000);
+  }
+
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+
+  const after = await ctx.readRefused();
+
+  expect(after).toMatchObject([{ origin: place, sinceMs: 0 }]);
+});
+
+test('it clears a refusal when another trip on the same ticket succeeds for the same caller', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+
+  const travel = async (id: string) => {
+    const origin = { ...ctx.you.origin, cause: [{ type: 'ferry.trip', id }] };
+
+    const opened = await ctx.open([{ origin: place, scope }], { origin });
+
+    opened.close();
+    ctx.clock.advance(1000);
+  };
+
+  ctx.rules.places.set(place, 'deny');
+
+  await travel('first');
+  await travel('second');
+
+  const before = await ctx.readRefused();
+
+  expect(before).toMatchObject([{ sinceMs: 0 }]);
+
+  ctx.rules.places.set(place, 'allow');
+
+  await travel('third');
+
+  const after = await ctx.readRefused();
+
+  expect(after).toBeEmpty();
+});
+
+test('it does not report a stopped trip as a refused place', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+  const cause = [{ type: 'kernel.actor', id: member.id }];
+  const ticket = ctx.capability([], { cause });
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+
+  const late = await ctx.open([{ origin: 'https://north.example', scope }], {
+    origin: ticket.origin,
+  });
+
+  late.close();
+
+  const refused = await ctx.readRefused();
+
+  expect(late.refused).toHaveLength(1);
+  expect(refused).toBeEmpty();
+});
+
+test('it does not list a refusal from a request that arrived cancelled', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+
+  ctx.rules.places.set(place, 'deny');
+
+  const late = await ctx.open([{ origin: place, scope }], {
+    origin: ctx.you.origin,
+    signal: AbortSignal.abort(),
+  });
+
+  late.close();
+
+  const refused = await ctx.readRefused();
+
+  expect(late.refused).toHaveLength(1);
+  expect(refused).toBeEmpty();
+});
+
+test('it checks the stored stop before reporting a refusal after a restart', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const reaches = [{ origin: 'https://north.example', scope }];
+
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+
+  const host = await ctx.restartRadio();
+
+  const you = host.capability();
+  const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
+
+  const late = await ctx.open(reaches, { origin });
+
+  late.close();
+
+  const status = await you.act('kernel.status', {});
+
+  expect(late.refused).toHaveLength(1);
+  expect(status).toMatchObject({ kind: 'done', value: { refusedPlaces: [] } });
+});
+
+test('it keeps a refusal through cancellation before the rule check and clears it after success', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const reaches = [{ origin: place, scope }];
+  const origin = ctx.you.origin;
+
+  ctx.rules.places.set(place, 'deny');
+
+  const first = await ctx.open(reaches, { origin });
+
+  first.close();
+  ctx.rules.places.set(place, 'allow');
+
+  const late = await ctx.open(reaches, { origin, signal: AbortSignal.abort() });
+
+  late.close();
+
+  const during = await ctx.readRefused();
+  const current = await ctx.open(reaches, { origin });
+
+  current.close();
+
+  const after = await ctx.readRefused();
+
+  expect(during).toMatchObject([{ sinceMs: 0, reason: 'the test says so' }]);
+  expect(after).toBeEmpty();
+});
+
+test('it keeps a refusal through cancellation during the rule check and clears it after success', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const reaches = [{ origin: place, scope }];
+  const origin = ctx.you.origin;
+
+  ctx.rules.places.set(place, 'deny');
+
+  const first = await ctx.open(reaches, { origin });
+
+  first.close();
+  ctx.rules.places.set(place, 'allow');
+
+  const stop = new AbortController();
+
+  ctx.rules.onReach = () => {
+    stop.abort();
+  };
+
+  const late = await ctx.open(reaches, { origin, signal: stop.signal });
+
+  late.close();
+
+  const during = await ctx.readRefused();
+
+  delete ctx.rules.onReach;
+
+  const current = await ctx.open(reaches, { origin });
+
+  current.close();
+
+  const after = await ctx.readRefused();
+
+  expect(during).toMatchObject([{ sinceMs: 0, reason: 'the test says so' }]);
+  expect(after).toBeEmpty();
+});
+
+test('it keeps a refusal if the cause stops between judging and recording an allowance', async () => {
+  const ctx = await setupTest();
+  const actor = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+  const cause = [{ type: 'kernel.actor', id: actor.id }];
+  const ticket = ctx.capability([], { cause });
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const reaches = [{ origin: place, scope }];
+
+  ctx.rules.places.set(place, 'deny');
+
+  const first = await ctx.open(reaches, { origin: ctx.you.origin });
+
+  first.close();
+  ctx.rules.places.set(place, 'allow');
+
+  const write = ctx.store.withWriteTransaction;
+
+  Object.assign(ctx.store, {
+    withWriteTransaction: async (work: Parameters<typeof write>[0]) => {
+      Object.assign(ctx.store, { withWriteTransaction: write });
+
+      await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, actor.id));
+
+      return write(work);
+    },
+  });
+
+  const next = await ctx.open(reaches, { origin: ticket.origin });
+
+  next.close();
+
+  const after = await ctx.readRefused();
+
+  expect(ticket.stopped.aborted).toBeTrue();
+  expect(ctx.over.signal.aborted).toBeFalse();
+  expect(after).toMatchObject([{ origin: place, sinceMs: 0 }]);
+});
+
+test('it keeps the current place when it records a stopped trip’s refusal after a restart', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+
+  const host = await ctx.restartRadio();
+
+  const you = host.capability();
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const place = 'https://north.example';
+
+  ctx.rules.places.set(place, 'deny');
+
+  const first = await ctx.open([{ origin: place, scope }], { origin: you.origin });
+
+  first.close();
+
+  const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
+
+  const opened = await ctx.open([{ origin: 'https://south.example', scope }], { origin });
+
+  opened.close();
+
+  const status = await you.act('kernel.status', {});
+
+  expect(opened.refused).toHaveLength(1);
+
+  expect(status).toMatchObject({
+    kind: 'done',
+    value: { refusedPlaces: [{ origin: place, sinceMs: 0 }] },
+  });
+});
+
+test('it keeps the current place when writing a stopped trip’s refusal fails after a restart', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+
+  const host = await ctx.restartRadio();
+
+  const you = host.capability();
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const place = 'https://north.example';
+
+  ctx.rules.places.set(place, 'deny');
+
+  const first = await ctx.open([{ origin: place, scope }], { origin: you.origin });
+
+  first.close();
+
+  const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
+  const write = host.store.withWriteTransaction;
+
+  Object.assign(host.store, {
+    withWriteTransaction: () => {
+      Object.assign(host.store, { withWriteTransaction: write });
+
+      return Promise.reject(new Error('the disk is full'));
+    },
+  });
+
+  const next = ctx.open([{ origin: 'https://south.example', scope }], { origin });
+
+  await expect(next).rejects.toThrow('the disk is full');
+
+  const status = await you.act('kernel.status', {});
+
+  expect(status).toMatchObject({
+    kind: 'done',
+    value: { refusedPlaces: [{ origin: place, sinceMs: 0 }] },
+  });
 });

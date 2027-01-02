@@ -38,6 +38,13 @@ async function setupTest() {
     accounts,
     tools,
     owner: distribution.owner,
+    upgrade: () =>
+      distribution.kernel.host.writePorts((wired) =>
+        registry.upgradeOperations(wired, (names) => ({
+          operations: names.filter((name) => name !== 'workshop.share'),
+          withheld: names.filter((name) => name === 'workshop.share'),
+        })),
+      ),
     chooseAgent: async () => {
       const agent = await distribution.owner.act('agents.create', { name: 'Alder' });
 
@@ -50,6 +57,31 @@ async function setupTest() {
       distribution.kernel.host.readPorts((wired) => registry.readAgent(wired, agentID)),
   };
 }
+
+test('it lists the exact tool grant that needs review after an upgrade and keeps other tools', async () => {
+  const ctx = await setupTest();
+
+  ctx.tools.push(
+    { operation: 'workshop.share', toolName: 'workshop_share' },
+    { operation: 'workshop.read', toolName: 'workshop_read' },
+  );
+
+  const agent = await ctx.owner.act('agents.create', {
+    name: 'Saffron',
+    tools: ['workshop_read', 'workshop_share'],
+  });
+
+  await ctx.upgrade();
+
+  const listed = await ctx.owner.act('agents.list', {});
+
+  const selected = listed.agents.find((item) => item.agentID === agent.agentID);
+
+  expect(selected).toMatchObject({
+    tools: ['workshop_read'],
+    withheldOperations: ['workshop.share'],
+  });
+});
 
 test('it registers the first agent without selecting a default', async () => {
   const ctx = await setupTest();

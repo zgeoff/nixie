@@ -12,11 +12,11 @@ const LONGEST_MS = 15 * 60_000;
 // the provider answered.
 export async function writeStarted(
   tx: WriteTx<ModelsScope>,
-  provider: string,
+  connectionID: string,
   subjectID: string,
   started: StartedSignIn,
 ): Promise<void> {
-  const asked = await readSignIn(tx, provider);
+  const asked = await readSignIn(tx, connectionID);
 
   if (asked?.subjectID !== subjectID || asked.state !== 'asked') {
     return;
@@ -24,7 +24,7 @@ export async function writeStarted(
 
   // The provider answered too late, and the user may have pressed on.
   if (asked.endsAtMs <= tx.nowMs) {
-    await writeFailed(tx, { provider, subjectID, reason: pickOverReason('asked') });
+    await writeFailed(tx, { connectionID, subjectID, reason: pickOverReason('asked') });
 
     return;
   }
@@ -34,8 +34,9 @@ export async function writeStarted(
     subject: { type: SIGN_IN_SUBJECT_TYPE, id: asked.subjectID },
 
     clear: {
-      provider,
+      connectionID,
       actionID: asked.actionID,
+      revision: asked.revision,
       everyMs: started.everyMs,
       expiresAtMs: tx.nowMs + Math.min(started.lastsMs, LONGEST_MS),
 

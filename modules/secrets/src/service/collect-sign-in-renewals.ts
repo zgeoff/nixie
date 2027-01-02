@@ -14,6 +14,7 @@ export interface RenewalFacts {
   readonly sites: ReadonlyMap<string, SitesRead>;
 
   // each feature's options, by the start of the refs it holds
+  readonly holderOf?: (ref: string) => string;
   readonly holders: ReadonlyMap<string, SecretOptions>;
   readonly retries: ReadonlyMap<string, RenewalRetry>;
 
@@ -41,7 +42,9 @@ export function collectSignInRenewals(facts: RenewalFacts): SignInRenewals {
   let nextAtMs: number | null = null;
 
   for (const kept of facts.kept) {
-    const options = facts.holders.get(kept.ref.slice(0, kept.ref.lastIndexOf('/') + 1));
+    const options = facts.holders.get(
+      facts.holderOf?.(kept.ref) ?? kept.ref.slice(0, kept.ref.lastIndexOf('/') + 1),
+    );
 
     if (kept.isEnded || options === undefined || !hasSignIn(facts.sites.get(kept.ref), options)) {
       continue;

@@ -1,14 +1,19 @@
 import { SendRefusedError } from '@heynixie/kernel';
-import type { ServiceContext } from '@heynixie/kernel';
+import type { ActionOrigin, Effect, ServiceContext } from '@heynixie/kernel';
 import { pick } from '@zgeoff/std';
 import type { Harness, ModelEvent, OpenGuest, SendOut } from '../../types.ts';
+import { NO_MODEL_WAIT } from '../constants.ts';
 import type { LoopModel } from '../types.ts';
 import type { ChosenModel } from './types.ts';
 
 interface ProviderParts<Profile> {
   readonly harness: Harness<Profile>;
   readonly openGuest: OpenGuest;
-  readonly openNetwork: () => ReturnType<ServiceContext['openNetwork']>;
+  readonly openNetwork: ServiceContext['openNetwork'];
+  readonly feature: string;
+  readonly work: Effect;
+  readonly origin: ActionOrigin | undefined;
+  readonly signal: AbortSignal;
 
   // Hears each request before it leaves, and returns what to send in its place. null when nobody does.
   readonly tellSent: ((url: string, init: RequestInit) => Promise<RequestInit>) | null;
@@ -17,10 +22,34 @@ interface ProviderParts<Profile> {
 // Opens a network for one request and builds the provider that sends on it. A network that lacks any
 // place the model needs is closed again, so nothing goes out.
 export async function openChosenProvider<Profile>(
-  chosen: Pick<ChosenModel<Profile>, 'profile' | 'send'>,
+  chosen: Pick<ChosenModel<Profile>, 'profile' | 'send' | 'owner' | 'reaches'>,
   parts: ProviderParts<Profile>,
 ): ReturnType<LoopModel['openProvider']> {
-  const opened = await parts.openNetwork();
+  const scoped = chosen.reaches.some((reach) => reach.scope !== undefined);
+
+  if (scoped && parts.origin === undefined) {
+    return { kind: 'refused', wait: NO_MODEL_WAIT };
+  }
+
+  // A delegated request still runs as the worker. Check both parties even
+  // when the model names no account for the caller to use.
+  const origin = scoped || parts.origin?.work !== undefined ? parts.origin : undefined;
+
+  const reaches =
+    origin === undefined
+      ? chosen.reaches
+      : chosen.reaches.map((reach) => ({
+          ...reach,
+          scope: reach.scope ?? { uses: [], input: {} },
+        }));
+
+  const opened = await parts.openNetwork({
+    feature: chosen.owner ?? parts.feature,
+    work: parts.work,
+    reaches,
+    ...(origin === undefined ? {} : { origin }),
+    signal: parts.signal,
+  });
 
   const [refused] = opened.refused;
 

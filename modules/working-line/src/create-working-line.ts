@@ -83,6 +83,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
 
     const answered = await asks.ask({
       role: 'small',
+      ...(turn.origin === undefined ? {} : { origin: turn.origin }),
       system: `${seen.persona}\n\n${INSTRUCTIONS}`.trim(),
       prompt: formatCalls(read.calls, options.pickRunningInput),
       maxTokens: 256,

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { formatProviderState } from './format-provider-state.ts';
-import { buildMockProvider } from './test-utils/build-mock-provider.ts';
+import { buildMockConnection } from './test-utils/build-mock-connection.ts';
 
 test.each([
   [{ state: 'not-connected' }, 'Not connected'],
@@ -18,5 +18,11 @@ test.each([
   ],
   [{ state: 'connected', connect: 'none' }, 'Set up in the settings of this nixie'],
 ] as const)('it says how %j stands', (standing, line) => {
-  expect(formatProviderState(buildMockProvider(standing))).toBe(line);
+  expect(
+    formatProviderState({
+      connect: 'paste',
+      ...buildMockConnection({ fingerprint: null }),
+      ...standing,
+    }),
+  ).toBe(line);
 });

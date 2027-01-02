@@ -1,15 +1,16 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
-import type { z } from 'zod';
+import type { Operation, ReadTx } from '@heynixie/kernel';
+import { z } from 'zod';
 import { CALL_REFUSALS, describeCallRefusal } from '../refusals/call-refusals.ts';
 import { CALLS_VALUES } from '../settings/build-calls-settings.ts';
 import type { CallParts, CallsScope } from '../types.ts';
 import { CALL_IMPACTS } from './call-impacts.ts';
 
 const input = CALLS_VALUES.partial().strict();
-const refusal = CALL_REFUSALS.noVoice;
+const refusal = z.discriminatedUnion('kind', [CALL_REFUSALS.noVoice, CALL_REFUSALS.unsupported]);
 
 const LABELS = {
+  connectionID: 'Account',
   model: 'Model',
   voice: 'Voice',
   dollarsPerMinute: 'Dollars for a minute',
@@ -29,6 +30,15 @@ export function buildChange(
 > {
   const speech = parts.options.speech;
 
+  const readTarget = async (tx: ReadTx<CallsScope>, given: z.infer<typeof input>) => {
+    const before = await parts.settings.read(tx);
+
+    const id = given.connectionID ?? before.values.connectionID;
+    const target = id === undefined ? null : await speech.describe(tx.wired, id);
+
+    return { before, target };
+  };
+
   return {
     description:
       'Changes how calls work, such as the voice, do not disturb or what a minute costs.',
@@ -36,22 +46,56 @@ export function buildChange(
     output: CALLS_VALUES,
     refusal,
     describeRefusal: describeCallRefusal,
-    check: (given) =>
-      given.voice === undefined || speech.voices.includes(given.voice)
+    check: async (given, tx) => {
+      const read = await readTarget(tx, given);
+
+      if (given.connectionID !== undefined && read.target?.origin === null) {
+        return refuse({ kind: 'unsupported' } as const);
+      }
+
+      const service = read.target?.speaker ?? speech.suggestion;
+
+      return given.voice === undefined || service.voices.includes(given.voice)
         ? undefined
-        : refuse({ kind: 'no-voice' as const }),
-    impact: () => CALL_IMPACTS.settles,
-    describe: (given) => ({
-      sentence: 'Change how calls work',
-      fields: Object.entries(given).map(([key, value]) => ({
-        label: isLabelled(key) ? LABELS[key] : key,
-        value: String(value),
-      })),
-    }),
+        : refuse({ kind: 'no-voice' as const });
+    },
+    impact: async (given, tx) => {
+      const read = await readTarget(tx, given);
+
+      return { ...CALL_IMPACTS.settles, uses: read.target?.uses ?? [] };
+    },
+    describe: async (given, tx) => {
+      const read = await readTarget(tx, given);
+
+      const target = read.target;
+
+      const fields = Object.entries(given)
+        .filter(([key]) => key !== 'connectionID')
+        .map(([key, value]) => ({
+          label: isLabelled(key) ? LABELS[key] : key,
+          value: String(value),
+        }));
+
+      return {
+        sentence: 'Change how calls work',
+        fields: [
+          ...(target === null
+            ? []
+            : [
+                { label: 'Live speech', value: `${target.label} (${target.provider})` },
+                { label: 'Destination', value: target.origin ?? 'Unavailable' },
+              ]),
+          ...fields,
+        ],
+        basis: JSON.stringify([read.before.values, target?.basis]),
+      };
+    },
     apply: async (tx, given) => {
       const before = await parts.settings.read(tx);
 
-      const isNewModel = given.model !== undefined && given.model !== before.values.model;
+      const isNewModel =
+        (given.model !== undefined && given.model !== before.values.model) ||
+        (given.connectionID !== undefined && given.connectionID !== before.values.connectionID);
 
       // The price is that of one model, so another has none until the user says.
       await parts.settings.change(tx, {

@@ -1,6 +1,21 @@
 import { expect, test } from 'bun:test';
 import { buildChoice } from './build-choice.ts';
 
+test('it drops upstream and cache settings when only the account changes', () => {
+  const current = {
+    connectionID: 'grove',
+    provider: 'orchard',
+    model: 'pear-1',
+    effort: 'high',
+    cacheFor: 'hour' as const,
+    upstream: 'saplings',
+  };
+
+  const picked = { connectionID: 'row', provider: 'orchard', model: 'pear-1', effort: 'medium' };
+
+  expect(buildChoice(current, picked)).toStrictEqual(picked);
+});
+
 test.each([
   [
     'keeps the cache time and the upstream when only the effort changes',

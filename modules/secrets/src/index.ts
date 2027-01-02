@@ -1,3 +1,4 @@
+export { parseSites } from './binding/parse-sites.ts';
 export type { SealedSecret } from '@heynixie/kernel';
 export { parseBase64url } from './key-holder/parse-base64url.ts';
 export type { KeyHolder, ValueKey } from './key-holder/types.ts';
@@ -14,6 +15,7 @@ export type {
   RemoveOptions,
   RemovedSecret,
   SealableHandle,
+  ScopedHandle,
   SecretHandle,
   SecretOptions,
   SecretsList,
@@ -21,6 +23,7 @@ export type {
 
 export type { FillRequest } from './sealed/types.ts';
 export type { SecretsService } from './service/types.ts';
+export { isApprovedBinding } from './service/is-approved-binding.ts';
 export { secrets } from './service/secrets.ts';
 export type { SignInHandle } from './service/build-sign-in-use.ts';
 

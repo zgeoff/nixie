@@ -10,8 +10,6 @@ function setupTest() {
   const stub = buildStubNixie({
     'calls.read': buildMockCallsRead(),
     'calls.change': buildMockCallsRead().settings,
-    'calls.connect': null,
-    'calls.disconnect': true,
   });
 
   return {
@@ -109,54 +107,18 @@ test('it saves only the setting that you changed', async () => {
   });
 });
 
-test('it shows the key field and says what goes to the speech service before you connect', async () => {
+test('it explains what goes to the speech service and separates summaries before connecting', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
 
-  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
+  const page = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
-  const key = await rendered.findByLabelText('Key');
+  const note = await page.findByText(/During a call you send/u);
 
-  await ctx.user.type(key, 'spk-invented');
-
-  const shown = {
-    note: rendered.queryAllByText(
-      'During a call, we send your voice, the agent’s persona and instructions, and tool results ' +
-        'to Lark Voice, from Lark Labs, at https://speech.example. Each time the call connects or reconnects, we ' +
-        'send recent chat. For an agent with memory, we also send Lark Labs the memory ' +
-        'index: a short line for each of that agent’s memories and each system one (or the start of ' +
-        'its text, if it has none), grouped by topic, with some left out when a topic is long or ' +
-        'space runs short. For a short memory, that can be its whole text. When the assistant looks up a memory on the call, we send what it ' +
-        'finds too.',
-    ).length,
-    buttons: rendered.getAllByRole('button').map((button) => button.textContent),
-  };
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Save the key' }));
-
-  await waitFor(() => {
-    expect(ctx.readInputs('calls.connect')).toStrictEqual([{ key: 'spk-invented' }]);
-  });
-
-  expect(shown).toStrictEqual({ note: 1, buttons: ['Save the key'] });
-});
-
-test('it asks before it erases the key', async () => {
-  const ctx = setupTest();
-  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
-
-  const disconnect = await rendered.findByRole('button', { name: 'Disconnect' });
-
-  await ctx.user.click(disconnect);
-
-  const before = ctx.readInputs('calls.disconnect');
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Disconnect it' }));
-
-  await waitFor(() => {
-    expect(ctx.readInputs('calls.disconnect')).toStrictEqual([{}]);
-  });
-
-  expect(before).toStrictEqual([]);
+  expect(note).toHaveTextContent('Lark Voice from Lark Labs at https://speech.example');
+  expect(note).toHaveTextContent('A short memory may appear in full.');
+  expect(page.getByText(/Call summaries use your conversation model/u)).toBeVisible();
+  expect(page.getByLabelText('Model')).toBeVisible();
+  expect(page.queryByLabelText('Key')).toBeNull();
 });

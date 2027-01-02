@@ -6,12 +6,19 @@ const MOST_PROFILES = 20;
 
 const dollars = z
   .number()
-  .positive('a price is above 0')
+  .nonnegative('A price cannot be negative.')
   .max(MOST_DOLLARS)
   .nullable()
   .describe('What one picture of this size costs, in dollars, such as 0.04, or null when unknown.');
 
 export const profileSchema = z.strictObject({
+  connectionID: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'The account from models_read permitted to draw pictures. Leave out for an unbound profile.',
+    ),
   provider: z
     .string()
     .min(1)

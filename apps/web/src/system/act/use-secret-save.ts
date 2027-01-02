@@ -1,7 +1,8 @@
-import type { InputOf, OperationName } from '@heynixie/contract';
+import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { OpenPress } from './open-presses.ts';
+import type { ActDone } from './read-done.ts';
 import { runOperation } from './run-operation.ts';
 import { usePress } from './use-press.ts';
 
@@ -10,7 +11,7 @@ export interface SecretSaveOptions<Name extends OperationName> {
 
   // Told what nixie saved, unless you typed another secret during the save. react-query calls this
   // from the latest render, so the form's state is what its other fields hold now.
-  readonly onSaved?: (saved: InputOf<Name>) => void;
+  readonly onSaved?: (saved: InputOf<Name>, result: ActDone<OutputOf<Name>>) => void;
 
   // reads again what the page shows, after a save that failed too
   readonly refresh: () => Promise<unknown>;
@@ -37,10 +38,10 @@ export function useSecretSave<Name extends OperationName>(
     ...(options.mutationKey === undefined ? {} : { mutationKey: options.mutationKey }),
     gcTime: 0,
     mutationFn: (started: SecretSave<Name>) => runOperation(press, started.input),
-    onSuccess: (_, saved) => {
+    onSuccess: (result, saved) => {
       if (secret.trim() === saved.typed.trim()) {
         setSecret('');
-        options.onSaved?.(saved.input);
+        options.onSaved?.(saved.input, result);
       }
     },
 

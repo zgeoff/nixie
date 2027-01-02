@@ -5,6 +5,7 @@ import { addedModelSchema } from './added-model-schema.ts';
 const nameSchema = z.string().regex(MODEL_NAME_PATTERN);
 
 const choiceSchema = z.object({
+  connectionID: z.string().min(1).exactOptional(),
   provider: z.string().min(1),
   model: z.string().min(1),
   effort: z.string().min(1),

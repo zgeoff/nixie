@@ -60,7 +60,11 @@ async function setupTest(
     },
     chooseShed: async () => {
       const chosen = await host.you.act('models.choose', {
-        conversation: { provider: 'shed', model: 'claude-sonnet-5-5' },
+        conversation: {
+          connectionID: host.account('shed'),
+          provider: 'shed',
+          model: 'claude-sonnet-5-5',
+        },
       });
 
       invariant(chosen.kind === 'done', `the choice ended ${chosen.kind}`);

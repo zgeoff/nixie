@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
+import { startStandInGemini } from '@heynixie/inference-gemini/test-utils';
 import { createTestCertificate } from '@heynixie/network/test-utils';
 import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';

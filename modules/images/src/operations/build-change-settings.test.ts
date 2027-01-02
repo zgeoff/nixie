@@ -49,6 +49,7 @@ test('it keeps each saved price when an edit keeps the model', async () => {
 
   await ctx.seedProfiles({
     main: {
+      connectionID: 'main',
       provider: 'main',
       model: 'model-k',
       dollars: { '1024x1024': 0.11, '1536x1024': 0.13, '1024x1536': null },
@@ -62,7 +63,7 @@ test('it keeps each saved price when an edit keeps the model', async () => {
 
   await ctx.you('images.change-settings', {
     profiles: {
-      main: { provider: 'main', model: 'model-k', editReferences: 2 },
+      main: { connectionID: 'main', provider: 'main', model: 'model-k', editReferences: 2 },
       poster: { provider: 'second', model: 'model-p' },
     },
   });
@@ -73,6 +74,7 @@ test('it keeps each saved price when an edit keeps the model', async () => {
     defaultProfile: 'main',
     profiles: {
       main: {
+        connectionID: 'main',
         provider: 'main',
         model: 'model-k',
         editReferences: 2,
@@ -96,6 +98,7 @@ test('it charges the saved price for a draw after an edit that sends none', asyn
 
   await ctx.seedProfiles({
     main: {
+      connectionID: 'main',
       provider: 'main',
       model: 'model-k',
       dollars: { '1024x1024': 0.11, '1536x1024': 0.13, '1024x1536': 0.13 },
@@ -104,7 +107,7 @@ test('it charges the saved price for a draw after an edit that sends none', asyn
 
   await ctx.you('images.change-settings', {
     profiles: {
-      main: { provider: 'main', model: 'model-k' },
+      main: { connectionID: 'main', provider: 'main', model: 'model-k' },
       poster: { provider: 'second', model: 'model-p' },
     },
   });
@@ -117,13 +120,15 @@ test('it charges the saved price for a draw after an edit that sends none', asyn
 test.each([
   { change: 'model', name: 'main', provider: 'main', model: 'model-z' },
   { change: 'provider', name: 'main', provider: 'second', model: 'model-k' },
-  { change: 'name', name: 'poster', provider: 'main', model: 'model-k' },
+  { change: 'name', name: 'poster', connectionID: 'main', provider: 'main', model: 'model-k' },
 ])('it drops the saved price when the $change changes', async (row) => {
   const ctx = await setupTest();
 
   const dollars = { '1024x1024': 0.11, '1536x1024': 0.13, '1024x1536': 0.13 };
 
-  await ctx.seedProfiles({ main: { provider: 'main', model: 'model-k', dollars } });
+  await ctx.seedProfiles({
+    main: { connectionID: 'main', provider: 'main', model: 'model-k', dollars },
+  });
 
   await ctx.you('images.change-settings', {
     defaultProfile: row.name,

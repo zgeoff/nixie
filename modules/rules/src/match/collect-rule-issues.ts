@@ -22,6 +22,12 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
       `it names ${pattern}, which no installed feature has, so that name matches no action until a feature that has it is installed`,
   );
 
+  if (body.needsReview === true) {
+    issues.push(
+      'Review this rule. Some actions changed during the upgrade, so nixie restricted what it can do.',
+    );
+  }
+
   issues.push(
     ...collectUnknownCauses(blocks, installed.causeTypes).map(
       (type) =>

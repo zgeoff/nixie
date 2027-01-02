@@ -1,6 +1,7 @@
 import type { Migration } from '@heynixie/kernel';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
+import { ACCOUNT_MIGRATION } from '../accounts/account-migration.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
 
 export const MODELS_MIGRATIONS: readonly Migration[] = [
@@ -8,6 +9,7 @@ export const MODELS_MIGRATIONS: readonly Migration[] = [
   { name: 'create-providers', up: createProvidersTable },
   { name: 'create-sign-ins', up: createSignInsTable },
   { name: 'create-copies', up: createCopiesTable },
+  ACCOUNT_MIGRATION,
 ];
 
 // One row for each provider that was ever connected or refused a key. The credential itself is

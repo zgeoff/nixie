@@ -387,6 +387,7 @@ declare module '@heynixie/contract' {
           readonly model?: string | null;
           readonly memory?: boolean;
           readonly tools?: readonly string[];
+          readonly withheldOperations?: readonly string[];
           readonly usesDefaultTools?: true;
           readonly accounts?: readonly string[];
           readonly skills?: readonly string[];
@@ -472,6 +473,18 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Allows an account to carry live voice calls. Choose the account separately in Call settings. Summaries require their own permission.
+    // effects: calls.allow
+    readonly 'calls.allow': {
+      readonly input: {
+        readonly connectionID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'missing' | 'unsupported';
+      };
+    };
+
     // Answers a ring, and this tab then carries the call.
     // effects: calls.answer
     readonly 'calls.answer': {
@@ -499,6 +512,7 @@ declare module '@heynixie/contract' {
     // effects: calls.change
     readonly 'calls.change': {
       readonly input: {
+        readonly connectionID?: string;
         readonly model?: string;
         readonly voice?: string;
         readonly dollarsPerMinute?: number | null;
@@ -507,6 +521,7 @@ declare module '@heynixie/contract' {
         readonly reconnectLine?: string;
       };
       readonly output: {
+        readonly connectionID?: string;
         readonly model: string;
         readonly voice: string;
         readonly dollarsPerMinute: number | null;
@@ -514,19 +529,13 @@ declare module '@heynixie/contract' {
         readonly ringSeconds: number;
         readonly reconnectLine: string;
       };
-      readonly refusal: {
-        readonly kind: 'no-voice';
-      };
-    };
-
-    // Connects Grok Voice for calls with {{ owner.name }}, replacing any earlier key. Use it when {{ owner.name }} supplies a key for the service. If the key was pasted in chat, it stays in the conversation.
-    // effects: calls.connect
-    readonly 'calls.connect': {
-      readonly input: {
-        readonly key: string;
-      };
-      readonly output: null;
-      readonly refusal: never;
+      readonly refusal:
+        | {
+            readonly kind: 'no-voice';
+          }
+        | {
+            readonly kind: 'unsupported';
+          };
     };
 
     // Declines a ringing call on every browser and says who ended it. Use calls_list to find the call. To end a call once it is answered, use calls_hang_up.
@@ -546,14 +555,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'answered';
           };
-    };
-
-    // Disconnects Grok Voice by removing its saved key, and returns whether a key was kept. Use it to stop using the speech service. It also ends any active call. To end a call while keeping the service connected, use calls_hang_up.
-    // effects: calls.disconnect
-    readonly 'calls.disconnect': {
-      readonly input: Readonly<Record<string, never>>;
-      readonly output: boolean;
-      readonly refusal: never;
     };
 
     // Ends a call and says who ended it. Use calls_list to find the call. To decline a call that is still ringing, use calls_decline.
@@ -605,12 +606,17 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly isConnected: boolean;
+        readonly unavailable?: {
+          readonly kind: string;
+          readonly message: string;
+        };
         readonly service: string;
         readonly company: string;
         readonly origin: string;
         readonly voices: readonly string[];
         readonly defaultModel: string;
         readonly settings: {
+          readonly connectionID?: string;
           readonly model: string;
           readonly voice: string;
           readonly dollarsPerMinute: number | null;
@@ -637,6 +643,8 @@ declare module '@heynixie/contract' {
           readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped' | null;
           readonly isHere: boolean;
           readonly wasLive: boolean;
+          readonly connectionID: string | null;
+          readonly summaryReason: string | null;
         } | null;
       };
       readonly refusal: never;
@@ -663,6 +671,10 @@ declare module '@heynixie/contract' {
       readonly refusal:
         | {
             readonly kind: 'not-connected';
+            readonly unavailable?: {
+              readonly kind: string;
+              readonly message: string;
+            };
           }
         | {
             readonly kind: 'call-running';
@@ -2630,7 +2642,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Changes the models the assistant can draw with and selects the default profile.
+    // Chooses the account and model for each picture profile and sets the default profile. Use it to add or change profiles after reading them with images_read_settings. Give the account permission to draw separately.
     // effects: images.change-settings
     readonly 'images.change-settings': {
       readonly input: {
@@ -2639,6 +2651,7 @@ declare module '@heynixie/contract' {
           Record<
             string,
             {
+              readonly connectionID?: string;
               readonly provider: string;
               readonly model: string;
               readonly editReferences?: number;
@@ -2649,6 +2662,10 @@ declare module '@heynixie/contract' {
       readonly output: null;
       readonly refusal:
         | {
+            readonly kind: 'unsupported';
+            readonly profile: string;
+          }
+        | {
             readonly kind: 'no-provider';
             readonly provider: string;
           }
@@ -2656,30 +2673,6 @@ declare module '@heynixie/contract' {
             readonly kind: 'no-profile';
             readonly profile: string;
           };
-    };
-
-    // Connects an image provider or replaces its key. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.
-    // effects: images.connect
-    readonly 'images.connect': {
-      readonly input: {
-        readonly provider: string;
-        readonly key: string;
-      };
-      readonly output: null;
-      readonly refusal: {
-        readonly kind: 'no-provider';
-        readonly provider: string;
-      };
-    };
-
-    // Disconnects an image provider, and erases its key. The pictures stay.
-    // effects: images.disconnect
-    readonly 'images.disconnect': {
-      readonly input: {
-        readonly provider: string;
-      };
-      readonly output: boolean;
-      readonly refusal: never;
     };
 
     // Forgets a picture you drew, for good: the picture, its prompt and its name. Use it to remove a drawing you no longer want. It can't be undone, and what you drew from the picture stays. A picture that came from a photo or a file is for {{ owner.name }} to forget.
@@ -2808,7 +2801,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Reads the profiles that draw pictures, their prices, and which provider has a key.
+    // Reads drawing profiles, their selected accounts and prices. A provider is available when at least one account permits pictures. Check the permissions of the chosen account before drawing.
     // effects: images.read-settings
     readonly 'images.read-settings': {
       readonly input: Readonly<Record<string, never>>;
@@ -2818,6 +2811,7 @@ declare module '@heynixie/contract' {
           Record<
             string,
             {
+              readonly connectionID?: string;
               readonly provider: string;
               readonly model: string;
               readonly editReferences?: number;
@@ -2834,6 +2828,30 @@ declare module '@heynixie/contract' {
           readonly name: string;
           readonly isConnected: boolean;
           readonly models?: readonly {
+            readonly model: string;
+            readonly name: string;
+            readonly description: string;
+            readonly generate: boolean;
+            readonly edit: boolean;
+            readonly maxReferences: number;
+            readonly dollars: {
+              readonly '1024x1024': number | null;
+              readonly '1536x1024': number | null;
+              readonly '1024x1536': number | null;
+            };
+            readonly includedReferences?: number;
+            readonly extraReference?: number;
+            readonly aspectRatios?: readonly string[];
+            readonly resolutions?: Readonly<Record<string, number | null>>;
+            readonly promptLimit?: number;
+            readonly canvas?: boolean;
+          }[];
+        }[];
+        readonly catalogues?: readonly {
+          readonly connectionID: string;
+          readonly provider: string;
+          readonly isStale: boolean;
+          readonly models: readonly {
             readonly model: string;
             readonly name: string;
             readonly description: string;
@@ -5963,11 +5981,25 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Chooses the default conversation model, the model for small requests, and the models agents can choose. Use it to change model settings for this nixie. Fields you leave out stay as they are.
+    // Allows one use of a connected account. Use it only when models_read lists models.allow for the purpose. Choose the model separately.
+    // effects: models.allow, models.allow.conversation.claude-plan, models.allow.activity.claude-plan, models.allow.call-summary.claude-plan, models.allow.conversation.chatgpt-plan, models.allow.activity.chatgpt-plan, models.allow.call-summary.chatgpt-plan, models.allow.conversation.anthropic-key, models.allow.activity.anthropic-key, models.allow.call-summary.anthropic-key, models.allow.conversation.openai-key, models.allow.activity.openai-key, models.allow.call-summary.openai-key, models.allow.pictures.openai-key, models.allow.conversation.openrouter, models.allow.activity.openrouter, models.allow.call-summary.openrouter, models.allow.pictures.gemini, models.allow.recordings.gemini, models.allow.pictures.venice
+    readonly 'models.allow': {
+      readonly input: {
+        readonly connectionID: string;
+        readonly purpose: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'missing' | 'unsupported';
+      };
+    };
+
+    // Chooses the account and model for conversations, small requests or named agent models. Use it to change a choice without changing permission. Get the connectionID, provider and model from models_read. Fields you leave out stay as they are.
     // effects: models.choose
     readonly 'models.choose': {
       readonly input: {
         readonly conversation?: {
+          readonly connectionID?: string;
           readonly provider: string;
           readonly model: string;
           readonly effort?: string;
@@ -5975,6 +6007,7 @@ declare module '@heynixie/contract' {
           readonly upstream?: string;
         };
         readonly small?: {
+          readonly connectionID?: string;
           readonly provider: string;
           readonly model: string;
           readonly effort?: string;
@@ -5986,6 +6019,7 @@ declare module '@heynixie/contract' {
             string,
             {
               readonly choice: {
+                readonly connectionID?: string;
                 readonly provider: string;
                 readonly model: string;
                 readonly effort?: string;
@@ -6002,6 +6036,9 @@ declare module '@heynixie/contract' {
       };
       readonly output: null;
       readonly refusal:
+        | {
+            readonly kind: 'unsupported';
+          }
         | {
             readonly kind: 'no-provider';
             readonly provider: string;
@@ -6023,15 +6060,19 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Connects a model provider with a pasted key or starts a plan sign-in. The current connection works until the new one takes its place. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.
-    // effects: models.connect
+    // Connects a new model account and returns its connectionID and whether sign-in is pending. Use it to add an account, even at a provider already connected. To rotate a key on the same account, use models_replace. A key pasted in chat stays in the transcript. Allow each use separately with the operation listed in models_read.
+    // effects: models.connect, models.connect.claude-plan, models.connect.chatgpt-plan, models.connect.anthropic-key, models.connect.openai-key, models.connect.openrouter, models.connect.gemini, models.connect.venice, models.connect.xai
     readonly 'models.connect': {
       readonly input: {
         readonly provider: string;
+        readonly label: string;
         readonly key?: string;
         readonly lastDay?: string;
       };
-      readonly output: null;
+      readonly output: {
+        readonly connectionID: string;
+        readonly pending: boolean;
+      };
       readonly refusal:
         | {
             readonly kind: 'no-provider';
@@ -6058,11 +6099,11 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Disconnects a model provider. What runs on it waits until you connect it again or choose another model.
-    // effects: models.disconnect
+    // Permanently disconnects one model account and ends every use of it. Choose another account for the affected models. Use models_revoke to stop just one use.
+    // effects: models.disconnect, models.disconnect.conversation.claude-plan, models.disconnect.activity.claude-plan, models.disconnect.call-summary.claude-plan, models.disconnect.conversation.chatgpt-plan, models.disconnect.activity.chatgpt-plan, models.disconnect.call-summary.chatgpt-plan, models.disconnect.conversation.anthropic-key, models.disconnect.activity.anthropic-key, models.disconnect.call-summary.anthropic-key, models.disconnect.conversation.openai-key, models.disconnect.activity.openai-key, models.disconnect.call-summary.openai-key, models.disconnect.pictures.openai-key, models.disconnect.conversation.openrouter, models.disconnect.activity.openrouter, models.disconnect.call-summary.openrouter, models.disconnect.pictures.gemini, models.disconnect.recordings.gemini, models.disconnect.pictures.venice, models.disconnect.live-speech.xai
     readonly 'models.disconnect': {
       readonly input: {
-        readonly provider: string;
+        readonly connectionID: string;
       };
       readonly output: boolean;
       readonly refusal: never;
@@ -6173,7 +6214,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Reads the model providers, how each stands, the models it offers, and what everything runs on.
+    // Lists providers, account IDs and status, permitted uses, model choices and prices. Use it to find a connectionID and check what each use sends before you change access. Each purpose lists its allowOperation. Choosing a model alone grants no permission.
     // effects: models.read
     readonly 'models.read': {
       readonly input: Readonly<Record<string, never>>;
@@ -6181,17 +6222,8 @@ declare module '@heynixie/contract' {
         readonly providers: readonly {
           readonly id: string;
           readonly name: string;
-          readonly state: 'connected' | 'not-connected' | 'ended' | 'key-refused';
           readonly connect: 'paste' | 'code' | 'none';
-          readonly account: string | null;
-          readonly signIn: {
-            readonly state: 'waiting' | 'failed';
-            readonly endsAtMs: number | null;
-            readonly reason: string | null;
-          } | null;
           readonly isPlainHTTP: boolean;
-          readonly fingerprint: string | null;
-          readonly lastDay: string | null;
           readonly asks: string | null;
           readonly pricesFrom: string | null;
           readonly models: readonly {
@@ -6222,9 +6254,47 @@ declare module '@heynixie/contract' {
             readonly canLoadTools: boolean;
             readonly isYours: boolean;
           }[];
+          readonly purposes: readonly {
+            readonly models: readonly string[];
+            readonly id: string;
+            readonly disclosure: string;
+            readonly origin: string;
+            readonly allowOperation: string;
+          }[];
+        }[];
+        readonly connections: readonly {
+          readonly choices: readonly {
+            readonly name: string;
+            readonly model: string;
+            readonly purpose: string;
+            readonly rates: readonly {
+              readonly unit: string;
+              readonly dollars: number | null;
+            }[];
+          }[];
+          readonly catalogues: readonly {
+            readonly purpose: string;
+            readonly isStale: boolean;
+            readonly models: readonly string[];
+          }[];
+          readonly connectionID: string;
+          readonly label: string;
+          readonly provider: string;
+          readonly revision: number;
+          readonly state: 'connected' | 'not-connected' | 'ended' | 'key-refused';
+          readonly account: string | null;
+          readonly signIn: {
+            readonly state: 'waiting' | 'failed';
+            readonly endsAtMs: number | null;
+            readonly reason: string | null;
+          } | null;
+          readonly fingerprint: string | null;
+          readonly lastDay: string | null;
+          readonly permissions: readonly string[];
         }[];
         readonly conversation: {
           readonly choice: {
+            readonly connectionID?: string;
             readonly provider: string;
             readonly model: string;
             readonly effort: string;
@@ -6235,6 +6305,7 @@ declare module '@heynixie/contract' {
         };
         readonly small: {
           readonly choice: {
+            readonly connectionID?: string;
             readonly provider: string;
             readonly model: string;
             readonly effort: string;
@@ -6248,6 +6319,7 @@ declare module '@heynixie/contract' {
             string,
             {
               readonly choice: {
+                readonly connectionID?: string;
                 readonly provider: string;
                 readonly model: string;
                 readonly effort: string;
@@ -6307,11 +6379,11 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Shows the page and short-lived pairing code for a model provider sign-in. Give both to {{ owner.name }} so they can finish the sign-in.
+    // Returns the page and pairing code for one model account, or null while no code is available. Use it when models_read shows a sign-in in progress. Give both to {{ owner.name }} to finish signing in.
     // effects: models.read-sign-in
     readonly 'models.read-sign-in': {
       readonly input: {
-        readonly provider: string;
+        readonly connectionID: string;
       };
       readonly output: {
         readonly address: string;
@@ -6319,6 +6391,35 @@ declare module '@heynixie/contract' {
         readonly endsAtMs: number;
       } | null;
       readonly refusal: never;
+    };
+
+    // Replaces a key or restarts sign-in for the same model account. Use it to rotate credentials for all permitted uses and waiting requests on that account. For a different account use models_connect. The old credential stays until the replacement succeeds.
+    // effects: models.replace, models.replace.conversation.claude-plan, models.replace.activity.claude-plan, models.replace.call-summary.claude-plan, models.replace.conversation.chatgpt-plan, models.replace.activity.chatgpt-plan, models.replace.call-summary.chatgpt-plan, models.replace.conversation.anthropic-key, models.replace.activity.anthropic-key, models.replace.call-summary.anthropic-key, models.replace.conversation.openai-key, models.replace.activity.openai-key, models.replace.call-summary.openai-key, models.replace.pictures.openai-key, models.replace.conversation.openrouter, models.replace.activity.openrouter, models.replace.call-summary.openrouter, models.replace.pictures.gemini, models.replace.recordings.gemini, models.replace.pictures.venice, models.replace.live-speech.xai
+    readonly 'models.replace': {
+      readonly input: {
+        readonly connectionID: string;
+        readonly expectedRevision: number;
+        readonly sameAccount: true;
+        readonly key?: string;
+        readonly lastDay?: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'changed' | 'missing' | 'credential';
+      };
+    };
+
+    // Stops one use of an account, including requests in progress. Use it to restrict one permission and keep the others working. To remove the account permanently, use models_disconnect.
+    // effects: models.revoke, models.revoke.conversation.claude-plan, models.revoke.activity.claude-plan, models.revoke.call-summary.claude-plan, models.revoke.conversation.chatgpt-plan, models.revoke.activity.chatgpt-plan, models.revoke.call-summary.chatgpt-plan, models.revoke.conversation.anthropic-key, models.revoke.activity.anthropic-key, models.revoke.call-summary.anthropic-key, models.revoke.conversation.openai-key, models.revoke.activity.openai-key, models.revoke.call-summary.openai-key, models.revoke.pictures.openai-key, models.revoke.conversation.openrouter, models.revoke.activity.openrouter, models.revoke.call-summary.openrouter, models.revoke.pictures.gemini, models.revoke.recordings.gemini, models.revoke.pictures.venice, models.revoke.live-speech.xai
+    readonly 'models.revoke': {
+      readonly input: {
+        readonly connectionID: string;
+        readonly purpose: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'missing' | 'unsupported';
+      };
     };
 
     // Adds a model that a provider's list lacks. With null it takes one that you added away.
@@ -7445,34 +7546,19 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Changes the model that listens to recordings, or what it costs.
+    // Chooses the account and model that listen to recordings and sets their prices. Use it when you want a different listener or price. Changing accounts or models clears any price overrides. When changing providers, omit the model to use the new provider’s suggestion. Give the account permission separately.
     // effects: recordings.change
     readonly 'recordings.change': {
       readonly input: {
+        readonly connectionID?: string | null;
         readonly model?: string;
-        readonly dollarsPerSecond?: number;
-        readonly dollarsPerQuestion?: number;
+        readonly dollarsPerSecond?: number | null;
+        readonly dollarsPerQuestion?: number | null;
       };
       readonly output: null;
-      readonly refusal: never;
-    };
-
-    // Connects Gemini to listen to recordings, replacing any earlier key. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.
-    // effects: recordings.connect
-    readonly 'recordings.connect': {
-      readonly input: {
-        readonly key: string;
+      readonly refusal: {
+        readonly kind: 'unsupported';
       };
-      readonly output: null;
-      readonly refusal: never;
-    };
-
-    // Disconnects Gemini and erases its key. nixie still accepts recordings as files.
-    // effects: recordings.disconnect
-    readonly 'recordings.disconnect': {
-      readonly input: Readonly<Record<string, never>>;
-      readonly output: boolean;
-      readonly refusal: never;
     };
 
     // Tells whether nixie can listen to recordings, with which model, and at what price.
@@ -7480,7 +7566,13 @@ declare module '@heynixie/contract' {
     readonly 'recordings.read': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
+        readonly connectionID: string | null;
         readonly isConnected: boolean;
+        readonly unavailable?: {
+          readonly kind: string;
+          readonly message: string;
+        };
+        readonly provider: string | null;
         readonly listener: string;
         readonly origin: string;
         readonly model: string;

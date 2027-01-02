@@ -1,6 +1,6 @@
 import type { Projection } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { PROVIDER_KINDS, SIGN_IN_KINDS } from '../constants.ts';
+import { LEGACY_SIGN_IN_KINDS, PROVIDER_KINDS } from '../constants.ts';
 import type { ModelsTables, SignInRow } from '../types.ts';
 import { parseSignInClear } from './parse-sign-in-clear.ts';
 
@@ -9,7 +9,11 @@ import { parseSignInClear } from './parse-sign-in-clear.ts';
 export const SIGN_INS_PROJECTION: Projection<ModelsTables> = {
   name: 'sign-ins',
   version: 1,
-  kinds: [...Object.values(SIGN_IN_KINDS), PROVIDER_KINDS.connected, PROVIDER_KINDS.disconnected],
+  kinds: [
+    ...Object.values(LEGACY_SIGN_IN_KINDS),
+    PROVIDER_KINDS.connected,
+    PROVIDER_KINDS.disconnected,
+  ],
   reset: async (db) => {
     await db.deleteFrom('models_sign_ins').execute();
   },
@@ -20,19 +24,19 @@ export const SIGN_INS_PROJECTION: Projection<ModelsTables> = {
 
     const state = match(parsed)
       .returnType<Pick<SignInRow, 'action_id' | 'state' | 'every_ms' | 'ends_at_ms'> | null>()
-      .with({ kind: SIGN_IN_KINDS.asked }, (named) => ({
+      .with({ kind: LEGACY_SIGN_IN_KINDS.asked }, (named) => ({
         action_id: named.clear.actionID,
         state: 'asked',
         every_ms: null,
         ends_at_ms: named.clear.expiresAtMs,
       }))
-      .with({ kind: SIGN_IN_KINDS.started }, (named) => ({
+      .with({ kind: LEGACY_SIGN_IN_KINDS.started }, (named) => ({
         action_id: named.clear.actionID,
         state: 'waiting',
         every_ms: named.clear.everyMs,
         ends_at_ms: named.clear.expiresAtMs,
       }))
-      .with({ kind: SIGN_IN_KINDS.failed }, (named) => ({
+      .with({ kind: LEGACY_SIGN_IN_KINDS.failed }, (named) => ({
         action_id: named.clear.actionID,
         state: 'failed',
         every_ms: null,

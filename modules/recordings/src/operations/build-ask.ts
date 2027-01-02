@@ -1,6 +1,6 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { toErrorFields } from '@heynixie/logger';
 import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
@@ -11,13 +11,10 @@ import type { AskRefusal } from '../ask/ask-refusal.ts';
 import { readAsked } from '../ask/read-asked.ts';
 import type { AskDeps } from '../ask/read-asked.ts';
 import { ASK_TIME_LIMIT_MS, ASK_WAIT_MS } from '../constants.ts';
-import { readHasKey } from '../listener/read-has-key.ts';
-import type { Keys, Listener, PaidPort, RecordingsScope } from '../types.ts';
+import type { PaidPort, RecordingsScope } from '../types.ts';
 
 export interface AskOptions extends AskDeps {
-  readonly listener: Listener;
   readonly paid: PaidPort;
-  readonly keys: Keys;
 }
 
 const askIntent = z.object({
@@ -48,9 +45,15 @@ export function buildAsk(
   options: AskOptions,
 ): Operation<RecordingsScope, AskInput, AskOutput, AskRefusal, undefined, AskIntent, AskOutput> {
   const files = options.files;
-  const keys = options.keys;
   const listener = options.listener;
   const paid = options.paid;
+
+  const readOffered = async (tx: ReadTx<RecordingsScope>) => {
+    const saved = await options.settings.read(tx);
+    const listening = await listener.resolve(tx.wired, saved.values);
+
+    return listening !== null && 'ask' in listening;
+  };
 
   return {
     description:
@@ -59,7 +62,7 @@ export function buildAsk(
     output: askOutput,
     refusal: ASK_REFUSAL,
     describeRefusal: describeAskRefusal,
-    isOffered: readHasKey,
+    isOffered: readOffered,
     check: async (input, tx) => {
       const asked = await readAsked(tx, options, input);
 
@@ -75,20 +78,35 @@ export function buildAsk(
         undoable: true,
         widensAccess: false,
         destinations: [],
-        contacts: [listener.origin],
-        uses: [],
+        contacts: asked.kind === 'askable' ? [asked.listening.origin] : [],
+        uses: asked.kind === 'askable' ? asked.listening.uses : [],
         price: asked.kind === 'askable' ? asked.dollars : null,
       };
     },
-    describe: (input) => ({
-      sentence: `Ask ${listener.name} about a recording`,
-      fields: [
-        { label: 'Question', value: input.question },
-        { label: 'Recording', file: { type: FILE_SUBJECT_TYPE, id: input.fileID } },
-        { label: 'Part', value: `${input.from ?? 'the start'} to ${input.to ?? 'the end'}` },
-      ],
-      approveLabel: 'Ask',
-    }),
+    describe: async (input, tx) => {
+      const kept = await options.settings.read(tx);
+      const resolved = await listener.resolve(tx.wired, kept.values);
+
+      const target = resolved !== null && 'ask' in resolved ? resolved : null;
+
+      return {
+        basis: JSON.stringify([target?.grantID, target?.revision, kept.values]),
+        sentence: `Ask ${target?.label ?? listener.name} about a recording`,
+        fields: [
+          { label: 'Destination', value: target?.origin ?? 'Unavailable' },
+          { label: 'Model', value: kept.values.model },
+          {
+            label: 'Audio',
+            value:
+              'The provider receives the entire recording, even when the question covers only part of it.',
+          },
+          { label: 'Question', value: input.question },
+          { label: 'Recording', file: { type: FILE_SUBJECT_TYPE, id: input.fileID } },
+          { label: 'Part', value: `${input.from ?? 'the start'} to ${input.to ?? 'the end'}` },
+        ],
+        approveLabel: 'Ask',
+      };
+    },
     apply: async (tx, input) => {
       const asked = await readAsked(tx, options, input);
 
@@ -98,14 +116,24 @@ export function buildAsk(
 
       const chargeKey = tx.action.id;
 
-      await paid.charge(tx.wired, { key: chargeKey, dollars: asked.dollars });
+      await paid.charge(tx.wired, {
+        key: chargeKey,
+        dollars: asked.dollars,
+        inference: {
+          connectionID: asked.listening.connectionID,
+          provider: asked.listening.provider,
+          model: asked.model,
+          purpose: 'recordings',
+          priceBasis: asked.priceBasis,
+        },
+      });
 
       return tx.send({
         fileID: input.fileID,
         question: input.question,
         fromMs: asked.fromMs,
         toMs: asked.toMs,
-        keyRef: asked.keyRef,
+        keyRef: asked.listening.grantID,
         model: asked.model,
         chargeKey,
       });
@@ -138,7 +166,17 @@ export function buildAsk(
         const durationMs = read.file.durationMs;
         const mediaType = read.file.mediaType;
 
-        const answer = await listener.ask(
+        const active = await context.read((tx) =>
+          listener.resolveQueued(tx.wired, intent.keyRef, intent.model),
+        );
+
+        if (active === null) {
+          throw new SendRefusedError('Permission to listen with this account ended.', {
+            changed: 'nothing',
+          });
+        }
+
+        const answer = await active.ask(
           {
             model: intent.model,
             bytes: read.bytes,
@@ -148,8 +186,19 @@ export function buildAsk(
             toMs: intent.toMs,
           },
           {
+            record: (note) => context.write((tx) => note(tx.wired)),
+            noteRemovalFailed: () => {
+              context.log(
+                'recordings.removal_failed',
+                {
+                  actionID: intent.chargeKey,
+                  connectionID: active.connectionID,
+                  provider: active.provider,
+                },
+                'warn',
+              );
+            },
             fetch: context.network.fetch,
-            secret: keys.seal(intent.keyRef),
             signal: context.signal,
           },
         );

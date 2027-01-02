@@ -10,6 +10,14 @@ export interface Settlement {
 }
 
 export interface Charge {
+  readonly inference?: {
+    readonly connectionID: string;
+    readonly provider: string;
+    readonly model: string;
+    readonly purpose: string;
+    readonly priceBasis: string;
+  };
+
   // The action's ID, or a call and its minute. A tool charges one key once.
   readonly key: string;
 

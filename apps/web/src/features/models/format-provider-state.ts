@@ -1,10 +1,8 @@
 import { match } from 'ts-pattern';
-import type { ShownProvider } from './types.ts';
+import type { ShownConnection, ShownProvider } from './types.ts';
 
-type ProviderStanding = Pick<
-  ShownProvider,
-  'state' | 'connect' | 'account' | 'fingerprint' | 'lastDay'
->;
+type ProviderStanding = Pick<ShownConnection, 'state' | 'account' | 'fingerprint' | 'lastDay'> &
+  Pick<ShownProvider, 'connect'>;
 
 // How the provider stands, in one line under its name.
 export function formatProviderState(provider: ProviderStanding): string {

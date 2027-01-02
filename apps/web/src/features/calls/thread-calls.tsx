@@ -284,11 +284,10 @@ function CallNote(props: CallNoteProps): ReactNode {
   if (!read.isConnected) {
     return (
       <p>
-        To call this thread, connect {read.service} in{' '}
+        {read.unavailable?.message ?? 'Choose an account and allow live speech.'}{' '}
         <Link className={pageStyles.link} to="/call-settings">
           Call settings
         </Link>
-        .
       </p>
     );
   }

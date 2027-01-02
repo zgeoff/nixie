@@ -4,11 +4,11 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { BackLink } from '../../system/design/back-link/back-link.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AccountControls } from '../../system/modules/account-controls.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ModelPicker } from './model-picker.tsx';
 import { ProfileForm } from './profile-form.tsx';
-import { ProviderForm } from './provider-form.tsx';
 import type { ImagesSettings } from './types.ts';
 
 export function DrawingSettingsPage(): ReactNode {
@@ -59,16 +59,14 @@ function SettingsDetails(props: SettingsDetailsProps): ReactNode {
 
   return (
     <div className={body}>
-      <h2 className={pageStyles.subheading}>Providers</h2>
+      <AccountControls purposes={['pictures']} />
       {hasProvider ? null : (
         <p>
-          The assistant can draw once you connect a provider with its API key. Each picture costs
-          money there.
+          Choose an account and allow pictures before drawing. Your provider may charge for each
+          picture.
         </p>
       )}
-      {settings.providers.map((provider) => (
-        <ProviderForm key={provider.id} provider={provider} />
-      ))}
+
       <h2 className={pageStyles.subheading}>Models</h2>
       <p className={pageStyles.muted}>
         Choose which models the assistant can use. Star one for the default. Prices are estimates

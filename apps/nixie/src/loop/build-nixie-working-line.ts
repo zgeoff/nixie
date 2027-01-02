@@ -40,10 +40,10 @@ export function buildNixieWorkingLine(
     writeLine: live.previewsFor(WORKING_LINE_NAME),
   });
 
-  const onUpdate: WriteUpdate = (update) => {
+  const onUpdate: WriteUpdate = (update, origin) => {
     writePreview(update);
 
-    line.noteUpdate(update);
+    line.noteUpdate(update, origin);
   };
 
   return { feature: line.feature, onUpdate };

@@ -200,7 +200,20 @@ export async function startWebJourney(
     openPhone: async () => {
       const signedIn = await signInDevice(nixie, 'Desk');
 
-      await nixie.youOn(signedIn.sessionID).act('calls.connect', { key: 'plum-plum-plum-plum' });
+      const browser = nixie.youOn(signedIn.sessionID);
+
+      const account = await browser.act('models.connect', {
+        provider: 'xai',
+        label: 'Studio',
+        key: 'plum-plum-plum-plum',
+      });
+
+      invariant(account.kind === 'done', account.kind);
+
+      const connectionID = account.value.connectionID;
+
+      await browser.act('calls.allow', { connectionID });
+      await browser.act('calls.change', { connectionID });
 
       return { startCall: () => startTestCall(nixie, signedIn.sessionID) };
     },

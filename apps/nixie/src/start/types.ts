@@ -3,7 +3,17 @@ import type { CodingService, CodingSettings } from '@heynixie/coding';
 import type { FileStorage } from '@heynixie/files';
 import type { PartCheck } from '@heynixie/health';
 import type { LiveFeeds } from '@heynixie/http-surface';
-import type { Actor, AnyScope, Clock, Feature, IDSource, KeyRing, Log } from '@heynixie/kernel';
+import type { Drawing, DrawingService } from '@heynixie/images';
+import type {
+  Actor,
+  AnyScope,
+  Clock,
+  Feature,
+  IDSource,
+  KeyRing,
+  Log,
+  SealedSecret,
+} from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { MCPSettings } from '@heynixie/mcp';
 import type { MemoryOptions } from '@heynixie/memory';
@@ -11,11 +21,13 @@ import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
 import type { PageReader } from '@heynixie/page-text';
+import type { Listener, Listening } from '@heynixie/recordings';
 import type { LaterTimes, SuggestOptions } from '@heynixie/rules';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { DrawingPage } from '@heynixie/screens';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
+import type { Sites } from '@heynixie/secrets';
 import type { Store } from '@heynixie/storage';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { NixieComputer, NixieComputerSettings } from '../computer/build-computer-feature.ts';
@@ -95,7 +107,56 @@ interface NixieRenderer {
   readonly image: string;
 }
 
+type InstalledDrawing = DrawingService['providers'][number];
+
+interface AccountRequest {
+  readonly secret: SealedSecret;
+  readonly noteKeyRefused?: () => Promise<void>;
+}
+
+type DrawContext = Omit<Parameters<Drawing['draw']>[1], 'record'> & AccountRequest;
+
+export interface DrawingAdapter extends InstalledDrawing {
+  readonly keySites: Sites;
+  readonly models: NonNullable<InstalledDrawing['models']>;
+  readonly draw: (
+    request: Parameters<Drawing['draw']>[0],
+    context: DrawContext,
+  ) => ReturnType<Drawing['draw']>;
+  readonly listModels?: (context: DrawContext) => Promise<readonly unknown[] | { status: number }>;
+}
+
+type SoundInput = Parameters<Listening['ask']>[0];
+
+type SoundContext = Omit<Parameters<Listening['ask']>[1], 'record'> & AccountRequest;
+
+interface ListenerAdapter extends Pick<Listener, 'defaults' | 'name' | 'origin'> {
+  readonly id: string;
+  readonly keySites: Sites;
+}
+
+export type ListeningAdapter = ListenerAdapter &
+  (
+    | {
+        readonly temporaryUploads: true;
+        readonly ask: (
+          input: SoundInput,
+          context: SoundContext & { readonly sealRemoval: (url: string) => SealedSecret },
+        ) => Promise<string>;
+      }
+    | {
+        readonly temporaryUploads?: false;
+        readonly ask: (input: SoundInput, context: SoundContext) => Promise<string>;
+      }
+  );
+
+export interface MediaAdapters {
+  readonly drawings?: readonly DrawingAdapter[];
+  readonly listeners?: readonly ListeningAdapter[];
+}
+
 export interface NixieHostDeps {
+  readonly media?: MediaAdapters;
   readonly clock: Clock;
   readonly ids: IDSource;
 

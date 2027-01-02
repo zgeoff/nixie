@@ -30,7 +30,17 @@ export function toShownRule(body: RuleBody, callers: Callers): RuleInput {
     };
   };
 
-  const { name, ruling, except, expiresAtMs, condition, note, ...block } = body;
+  const {
+    needsReview: _needsReview,
+    implicitEffects: _implicitEffects,
+    name,
+    ruling,
+    except,
+    expiresAtMs,
+    condition,
+    note,
+    ...block
+  } = body;
 
   return {
     name,

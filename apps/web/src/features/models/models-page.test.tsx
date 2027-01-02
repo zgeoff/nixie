@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { modelsModule } from './models-module.ts';
+import { buildMockConnection } from './test-utils/build-mock-connection.ts';
 import { buildMockModel } from './test-utils/build-mock-model.ts';
 import { buildMockProvider } from './test-utils/build-mock-provider.ts';
 import type { ModelsRead } from './types.ts';
@@ -12,6 +13,7 @@ import type { ModelsRead } from './types.ts';
 function setupTest(path: string, read: Partial<ModelsRead>) {
   const models: ModelsRead = {
     providers: [buildMockProvider()],
+    connections: [],
     conversation: { choice: null, waiting: null },
     small: null,
     agentModels: {},
@@ -24,7 +26,10 @@ function setupTest(path: string, read: Partial<ModelsRead>) {
   const stub = buildStubNixie({
     'models.read': models,
     'models.read-sign-in': null,
-    'models.connect': null,
+    'models.connect': { connectionID: 'grove', pending: false },
+    'models.allow': null,
+    'models.revoke': null,
+    'models.replace': null,
     'models.disconnect': true,
     'models.choose': null,
     'models.set-model': null,
@@ -46,6 +51,199 @@ function setupTest(path: string, read: Partial<ModelsRead>) {
         .map((call) => String(call.clientActionID)),
   };
 }
+
+test('it connects the named account before granting the checked use and choosing a model', async () => {
+  const ctx = setupTest('/model-providers', {});
+
+  const button = await ctx.page.findByRole('button', { name: 'Connect' });
+
+  await ctx.user.click(button);
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'garden-key');
+  await ctx.user.selectOptions(ctx.page.getByLabelText('Conversation model'), 'Pear 1');
+
+  const allow = ctx.page.getByRole('checkbox', { name: 'Allow conversation' });
+
+  expect(allow).not.toBeChecked();
+
+  await ctx.user.click(allow);
+
+  ctx.stub.updateValue('models.read', { ...ctx.models, connections: [buildMockConnection()] });
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
+
+  await waitFor(() => {
+    expect(ctx.readPresses()).toStrictEqual([
+      {
+        operation: 'models.connect',
+        input: { provider: 'orchard', label: 'Grove', key: 'garden-key' },
+      },
+      { operation: 'models.allow', input: { connectionID: 'grove', purpose: 'conversation' } },
+      {
+        operation: 'models.choose',
+        input: { conversation: { connectionID: 'grove', provider: 'orchard', model: 'pear-1' } },
+      },
+    ]);
+  });
+});
+
+test('it stops setup at a refused permission, shows what succeeded and retries only the remaining step', async () => {
+  const ctx = setupTest('/model-providers', {});
+
+  const button = await ctx.page.findByRole('button', { name: 'Connect' });
+
+  await ctx.user.click(button);
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'garden-key');
+  await ctx.user.click(ctx.page.getByRole('checkbox', { name: 'Allow conversation' }));
+
+  ctx.stub.updateValue('models.read', { ...ctx.models, connections: [buildMockConnection()] });
+  ctx.stub.updateResult('models.allow', { kind: 'stopped', hasBegun: false });
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
+
+  const retry = await ctx.page.findByRole('button', { name: 'Try this step again' });
+
+  expect(ctx.page.getByRole('alert').textContent).toContain('Grove connected.');
+
+  ctx.stub.updateValue('models.allow', null);
+
+  await ctx.user.click(retry);
+
+  await waitFor(() => {
+    expect(ctx.readPresses().map((one) => one.operation)).toStrictEqual([
+      'models.connect',
+      'models.allow',
+      'models.allow',
+    ]);
+  });
+});
+
+test('it skips the account picker for an injected model without a credential', async () => {
+  const ctx = setupTest('/models', {
+    providers: [buildMockProvider({ connect: 'none', asks: null, purposes: [] })],
+    conversation: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+      waiting: null,
+    },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  const form = within(section);
+
+  expect(form.getByLabelText('Model')).toHaveDisplayValue('Pear 1');
+  expect(form.queryByLabelText('Account')).toBeNull();
+});
+
+test('it saves a choice on a second account for the same model without enabling it', async () => {
+  const ctx = setupTest('/models', {
+    connections: [
+      buildMockConnection({ permissions: ['conversation'] }),
+      buildMockConnection({ connectionID: 'willows', label: 'Willows' }),
+    ],
+    conversation: {
+      choice: {
+        provider: 'orchard',
+        connectionID: 'grove',
+        model: 'pear-1',
+        effort: 'high',
+        cacheFor: 'hour',
+      },
+      waiting: null,
+    },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  const form = within(section);
+
+  await ctx.user.selectOptions(form.getByLabelText('Account'), 'willows');
+
+  expect(form.getByText(/Allow conversation for Willows/u)).toBeVisible();
+
+  await ctx.user.click(form.getByRole('button', { name: 'Use it' }));
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'models.choose',
+      input: {
+        conversation: {
+          provider: 'orchard',
+          connectionID: 'willows',
+          model: 'pear-1',
+          effort: 'high',
+        },
+      },
+    },
+  ]);
+});
+
+test('it rotates one account only with its displayed revision and explicit same-account confirmation', async () => {
+  const ctx = setupTest('/models', {
+    connections: [buildMockConnection({ revision: 7, permissions: ['conversation'] })],
+  });
+
+  const button = await ctx.page.findByRole('button', { name: 'Replace the key' });
+
+  await ctx.user.click(button);
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'grove-next');
+
+  const save = ctx.page.getByRole('button', { name: 'Save the key' });
+
+  expect(save).toBeDisabled();
+
+  await ctx.user.click(ctx.page.getByRole('checkbox', { name: /same account/u }));
+  await ctx.user.click(save);
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'models.replace',
+      input: { connectionID: 'grove', expectedRevision: 7, sameAccount: true, key: 'grove-next' },
+    },
+  ]);
+});
+
+test('it turns off only the named permission and leaves the selected account visible', async () => {
+  const ctx = setupTest('/models', {
+    connections: [
+      buildMockConnection({
+        permissions: ['conversation'],
+        choices: [{ purpose: 'conversation', name: 'Conversation', model: 'pear-1', rates: [] }],
+      }),
+    ],
+  });
+
+  const section = await ctx.page.findByRole('region', { name: 'Grove' });
+
+  const account = within(section);
+
+  expect(account.getByText(/orchard.test/u)).toBeVisible();
+  expect(account.getByText(/\$2 in and \$10 out/u)).toBeVisible();
+
+  await ctx.user.click(account.getByRole('button', { name: 'Stop conversation' }));
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'models.revoke', input: { connectionID: 'grove', purpose: 'conversation' } },
+  ]);
+});
+
+test.each([
+  { models: [], warning: 'The first refresh failed.' },
+  { models: ['stem'], warning: 'Using the last list for pictures.' },
+])('it explains a failed refresh with the saved models $models', async (row) => {
+  const ctx = setupTest('/models', {
+    connections: [
+      buildMockConnection({
+        catalogues: [{ purpose: 'pictures', isStale: true, models: row.models }],
+      }),
+    ],
+  });
+
+  const alert = await ctx.page.findByRole('alert');
+
+  expect(alert).toHaveTextContent(row.warning);
+});
 
 test('it takes you from model choices to first-time setup and back', async () => {
   const ctx = setupTest('/models', {});
@@ -76,6 +274,7 @@ test('it sends the pasted key with its last day, then takes the key off the page
   const connect = await ctx.page.findByRole('button', { name: 'Connect' });
 
   await ctx.user.click(connect);
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
   await ctx.user.type(ctx.page.getByLabelText('Key'), 'a-key-to-paste');
   await ctx.user.type(ctx.page.getByLabelText(/^Last day/u), '2027-09-01');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
@@ -85,7 +284,12 @@ test('it sends the pasted key with its last day, then takes the key off the page
     [
       {
         operation: 'models.connect',
-        input: { provider: 'orchard', key: 'a-key-to-paste', lastDay: '2027-09-01' },
+        input: {
+          provider: 'orchard',
+          label: 'Grove',
+          key: 'a-key-to-paste',
+          lastDay: '2027-09-01',
+        },
       },
     ],
     null,
@@ -99,6 +303,7 @@ test('it sends a key again under its ID after no answer, and another key under a
   const connect = await ctx.page.findByRole('button', { name: 'Connect' });
 
   await ctx.user.click(connect);
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
 
   const key = ctx.page.getByLabelText('Key');
 
@@ -141,6 +346,7 @@ test('it saves no key, and keeps what you pasted, when you close the passkey she
   const connect = await ctx.page.findByRole('button', { name: 'Connect' });
 
   await ctx.user.click(connect);
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
   await ctx.user.type(ctx.page.getByLabelText('Key'), 'a-key-to-paste');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
 
@@ -161,6 +367,7 @@ test('it warns before it saves a key for a place on plain http', async () => {
   const connect = await ctx.page.findByRole('button', { name: 'Connect' });
 
   await ctx.user.click(connect);
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
 
   const warning = ctx.page.getByRole('note');
 
@@ -169,10 +376,11 @@ test('it warns before it saves a key for a place on plain http', async () => {
 
 test('it shows the address and the code of a sign-in once nixie has them', async () => {
   const ctx = setupTest('/model-providers', {
-    providers: [
-      buildMockProvider({
-        connect: 'code',
-        asks: null,
+    providers: [buildMockProvider({ connect: 'code', asks: null })],
+    connections: [
+      buildMockConnection({
+        state: 'not-connected',
+        revision: 0,
         signIn: { state: 'waiting', endsAtMs: 1_800_000_900_000, reason: null },
       }),
     ],
@@ -194,6 +402,61 @@ test('it shows the address and the code of a sign-in once nixie has them', async
   ]);
 });
 
+test('it waits for the new account to finish sign-in even when another account at that provider is ready', async () => {
+  const ctx = setupTest('/model-providers', {
+    providers: [buildMockProvider({ connect: 'code', asks: null })],
+    connections: [buildMockConnection({ label: 'Windbreak', connectionID: 'windbreak' })],
+  });
+
+  ctx.stub.updateValue('models.connect', { connectionID: 'grove', pending: true });
+
+  const connect = await ctx.page.findByRole('button', { name: 'Connect' });
+
+  await ctx.user.click(connect);
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
+  await ctx.user.click(ctx.page.getByRole('checkbox', { name: 'Allow conversation' }));
+
+  ctx.stub.updateValue('models.read', {
+    ...ctx.models,
+    connections: [
+      ...ctx.models.connections,
+      buildMockConnection({
+        state: 'not-connected',
+        signIn: { state: 'waiting', endsAtMs: 1_900_000_000_000, reason: null },
+      }),
+    ],
+  });
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Get a code' }));
+  await ctx.page.findByText(/Waiting for sign-in/u);
+
+  expect(ctx.page.getByText(/Keep this page open/u)).toHaveTextContent('finish setup');
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls
+        .filter((call) => call.operation === 'models.read-sign-in')
+        .map((call) => call.input),
+    ).toStrictEqual([{ connectionID: 'grove' }]);
+  });
+
+  expect(ctx.readPresses().map((item) => item.operation)).toStrictEqual(['models.connect']);
+
+  ctx.stub.updateValue('models.read', {
+    ...ctx.models,
+    connections: [...ctx.models.connections, buildMockConnection()],
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await waitFor(() => {
+    expect(ctx.readPresses().at(-1)).toStrictEqual({
+      operation: 'models.allow',
+      input: { connectionID: 'grove', purpose: 'conversation' },
+    });
+  });
+});
+
 test('it starts a sign-in with no key when you press Connect', async () => {
   const ctx = setupTest('/model-providers', {
     providers: [buildMockProvider({ connect: 'code', asks: null })],
@@ -202,18 +465,21 @@ test('it starts a sign-in with no key when you press Connect', async () => {
   const connect = await ctx.page.findByRole('button', { name: 'Connect' });
 
   await ctx.user.click(connect);
+  await ctx.user.type(ctx.page.getByLabelText('Account name'), 'Grove');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Get a code' }));
 
   expect(ctx.readPresses()).toStrictEqual([
-    { operation: 'models.connect', input: { provider: 'orchard' } },
+    { operation: 'models.connect', input: { provider: 'orchard', label: 'Grove' } },
   ]);
 });
 
 test('it says why a sign-in failed, and offers to connect again', async () => {
   const ctx = setupTest('/model-providers', {
-    providers: [
-      buildMockProvider({
-        connect: 'code',
-        asks: null,
+    providers: [buildMockProvider({ connect: 'code', asks: null })],
+    connections: [
+      buildMockConnection({
+        state: 'not-connected',
+        revision: 0,
         signIn: { state: 'failed', endsAtMs: null, reason: 'The orchard takes no codes now.' },
       }),
     ],
@@ -229,21 +495,21 @@ test('it says why a sign-in failed, and offers to connect again', async () => {
 
 test('it says to end the key at the provider after you disconnect it', async () => {
   const ctx = setupTest('/model-providers', {
-    providers: [buildMockProvider({ state: 'connected', fingerprint: '3f9a11c2' })],
+    connections: [buildMockConnection()],
   });
 
   const disconnect = await ctx.page.findByRole('button', { name: 'Disconnect' });
 
   await ctx.user.click(disconnect);
 
-  ctx.stub.updateValue('models.read', { ...ctx.models, providers: [buildMockProvider()] });
+  ctx.stub.updateValue('models.read', { ...ctx.models, connections: [] });
 
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Disconnect it' }));
 
   const status = await ctx.page.findByRole('status');
 
   expect(status.textContent).toBe(
-    'nixie no longer has it. It still works at The orchard, so end it there too.',
+    'Grove disconnected. End the key at The orchard if you no longer need it.',
   );
 });
 
@@ -268,11 +534,10 @@ test('it chooses the model you pick for the conversation, at its usual effort', 
 test('it promises no summary when you pick a model at another provider', async () => {
   const ctx = setupTest('/models', {
     providers: [
-      buildMockProvider({ state: 'connected' }),
+      buildMockProvider(),
       buildMockProvider({
         id: 'meadow',
         name: 'The meadow',
-        state: 'connected',
         models: [
           buildMockModel({ id: 'plum-2', name: 'Plum 2', efforts: ['medium'], prices: null }),
         ],
@@ -311,9 +576,7 @@ test('it shows why the conversation waits', async () => {
 
 test('it keeps the cache for an hour, and pins the one provider behind the model', async () => {
   const ctx = setupTest('/models', {
-    providers: [
-      buildMockProvider({ state: 'connected', models: [buildMockModel({ canPinUpstream: true })] }),
-    ],
+    providers: [buildMockProvider({ models: [buildMockModel({ canPinUpstream: true })] })],
     conversation: {
       choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
       waiting: null,
@@ -347,7 +610,7 @@ test('it keeps the cache for an hour, and pins the one provider behind the model
 
 test('it sets a window alone, and takes none that the model can’t hold', async () => {
   const ctx = setupTest('/models', {
-    providers: [buildMockProvider({ state: 'connected' })],
+    providers: [buildMockProvider()],
     conversation: {
       choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
       waiting: null,
@@ -616,7 +879,7 @@ test('it removes only a model that you typed in', async () => {
 
 test('it saves nothing when you press Cancel or Keep', async () => {
   const ctx = setupTest('/model-providers', {
-    providers: [buildMockProvider({ state: 'connected', fingerprint: '3f9a11c2' })],
+    connections: [buildMockConnection()],
     agentModels: {
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },

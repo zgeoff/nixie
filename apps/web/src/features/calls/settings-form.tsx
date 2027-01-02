@@ -4,6 +4,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { AccountPicker } from '../../system/modules/account-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildSettingsChange, toSettingsDraft } from './build-settings-change.ts';
 import type { SettingsDraft } from './build-settings-change.ts';
@@ -38,13 +39,20 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
     >
       <h2 className={pageStyles.subheading}>Settings</h2>
       <p className={pageStyles.muted}>A new voice, model or price counts from the next call.</p>
+      <AccountPicker
+        purpose="live-speech"
+        connectionID={draft.connectionID}
+        onPick={(connectionID) => {
+          edit({ connectionID, dollarsPerMinute: '', isPriceEdited: false });
+        }}
+      />
       <TextField
         label="Model"
         placeholder="Model ID"
         required
         type="text"
         onChange={(event) => {
-          edit({ model: event.target.value });
+          edit({ model: event.target.value, dollarsPerMinute: '', isPriceEdited: false });
         }}
         value={draft.model}
       />
@@ -70,14 +78,14 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
         max="1000"
         min="0"
         onChange={(event) => {
-          edit({ dollarsPerMinute: event.target.value });
+          edit({ dollarsPerMinute: event.target.value, isPriceEdited: true });
         }}
         step="any"
         type="number"
         value={draft.dollarsPerMinute}
       />
       <p className={pageStyles.muted}>
-        Another model clears the price. The cost of a call is unknown until you set one.
+        Another account or model clears the price. The cost of a call is unknown until you set one.
       </p>
       <TextField
         label="Seconds a ring waits"

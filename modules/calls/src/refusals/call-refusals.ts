@@ -1,9 +1,14 @@
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 
+export const speechProblem = z.object({ kind: z.string(), message: z.string() });
+
 // Every reason that an operation of calls gives.
 export const CALL_REFUSALS = {
-  notConnected: buildBareRefusal('not-connected'),
+  notConnected: z.object({
+    kind: z.literal('not-connected'),
+    unavailable: speechProblem.optional(),
+  }),
   callRunning: buildBareRefusal('call-running'),
   doNotDisturb: buildBareRefusal('do-not-disturb'),
   noBrowser: buildBareRefusal('no-browser'),
@@ -14,6 +19,7 @@ export const CALL_REFUSALS = {
   otherTab: buildBareRefusal('other-tab'),
   ended: buildBareRefusal('ended'),
   noVoice: buildBareRefusal('no-voice'),
+  unsupported: buildBareRefusal('unsupported'),
   unknownThread: buildBareRefusal('unknown-thread'),
   noAgent: buildBareRefusal('no-agent'),
   chooseAgent: buildAgentsRefusal('choose-agent'),
@@ -31,7 +37,9 @@ export function describeCallRefusal(refusal: CallRefusal): string {
   return match(refusal)
     .with(
       { kind: 'not-connected' },
-      () => "nixie can't make calls until you save a key in Call settings.",
+      (blocked) =>
+        blocked.unavailable?.message ??
+        'Choose a connected account in Call settings and allow live speech on it.',
     )
     .with({ kind: 'call-running' }, () => 'A call is already going on or ringing.')
     .with(
@@ -48,6 +56,7 @@ export function describeCallRefusal(refusal: CallRefusal): string {
     .with({ kind: 'locked' }, () => 'Unlock this browser first. It carries no live call.')
     .with({ kind: 'other-tab' }, () => 'Another tab or browser carries this call.')
     .with({ kind: 'ended' }, () => 'This call has ended.')
+    .with({ kind: 'unsupported' }, () => 'Choose an account that supports live speech.')
     .with({ kind: 'no-voice' }, () => 'The speech service has no such voice.')
     .with({ kind: 'unknown-thread' }, () => 'There is no such thread. Pick another thread to call.')
     .with({ kind: 'no-agent' }, () => 'No agent is in that thread. Add one to it, then call.')

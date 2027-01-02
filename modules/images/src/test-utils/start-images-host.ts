@@ -1,6 +1,6 @@
 import { files } from '@heynixie/files';
 import { createOutsideStorage, encodeTestPicture } from '@heynixie/files/test-utils';
-import type { ActionResult, Actor, Clock, Log, Policy } from '@heynixie/kernel';
+import type { ActionResult, Actor, Clock, Log, Policy, WiredRead } from '@heynixie/kernel';
 import {
   buildSubjectsService,
   createTestPassNetwork,
@@ -8,11 +8,12 @@ import {
 } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { Sites } from '@heynixie/secrets';
+import { createTestAccounts } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createImages } from '../create-images.ts';
 import { buildImagesSettings } from '../settings/build-images-settings.ts';
-import type { ImageProfile, ImageProvider, ImagesSettings } from '../types.ts';
+import type { Drawing, ImageProfile, ImageProvider, ImagesSettings } from '../types.ts';
 import { createScriptedProvider } from './create-scripted-provider.ts';
 import { createShelf } from './create-shelf.ts';
 import { createStubPaid } from './create-stub-paid.ts';
@@ -36,8 +37,6 @@ const USER_WORK = [
   ...THREAD_WORK,
   'images.read-settings',
   'images.change-settings',
-  'images.connect',
-  'images.disconnect',
   'files.open',
   'kernel.forget',
   'kernel.questions',
@@ -64,7 +63,7 @@ export async function startImagesHost(
     readonly policy?: Policy;
     readonly connect?: readonly string[];
     readonly models?: ImageProvider['models'];
-    readonly listModels?: NonNullable<ImageProvider['listModels']>;
+    readonly discovered?: readonly unknown[];
 
     // Where main's key may go, in the release that the host starts on.
     readonly keySites?: Sites;
@@ -104,16 +103,77 @@ export async function startImagesHost(
   const createParts = () => {
     const shelf = createShelf();
 
+    const providers = [
+      {
+        ...main.provider,
+        keySites: release.keySites,
+        ...(options.models === undefined ? {} : { models: options.models }),
+      },
+      second.provider,
+    ];
+
+    const accounts = createTestAccounts(providers.map((provider) => provider.keySites));
+
+    const resolve = async (
+      wired: WiredRead,
+      connectionID: string,
+      grantID?: string,
+    ): Promise<Drawing | null> => {
+      const provider = providers.find((candidate) => candidate.id === connectionID);
+
+      const key = await accounts.resolve(wired, connectionID, grantID);
+
+      if (key === null || provider === undefined) {
+        return null;
+      }
+
+      return {
+        ...key,
+        provider: provider.id,
+        connectionID,
+        draw: (request, context) => provider.draw(request, { ...context, secret: key.secret }),
+      };
+    };
+
     const images = createImages({
-      providers: [
-        {
-          ...main.provider,
-          keySites: release.keySites,
-          ...(options.models === undefined ? {} : { models: options.models }),
-          ...(options.listModels === undefined ? {} : { listModels: options.listModels }),
+      drawing: {
+        providers,
+        describe: (_wired, id) =>
+          Promise.resolve({
+            providerID: id,
+            label: id,
+            origin: `https://${id}.test`,
+            basis: id,
+            uses: [],
+          }),
+        list: async (wired) => {
+          const available = [];
+
+          for (const provider of providers) {
+            const active = await resolve(wired, provider.id);
+
+            if (active !== null) {
+              available.push({
+                provider: provider.id,
+                connectionID: provider.id,
+                isStale: false,
+                models: provider.id === 'main' ? (options.discovered ?? []) : [],
+              });
+            }
+          }
+
+          return available;
         },
-        second.provider,
-      ],
+        resolve: (wired, profile) =>
+          profile.connectionID === undefined
+            ? Promise.resolve(null)
+            : resolve(wired, profile.connectionID),
+        resolveQueued: (wired, provider, grantID) => resolve(wired, provider, grantID),
+        quote: (price) =>
+          price.dollars === null
+            ? null
+            : price.dollars + Math.max(0, price.references - price.included) * price.extra,
+      },
       defaults,
       isOwner: (actor) => actor.id === USER.id,
       isCodeFile: (_wired, fileID) => Promise.resolve(codeFiles.has(fileID)),
@@ -134,9 +194,10 @@ export async function startImagesHost(
 
     return {
       shelf,
+      accounts,
       images,
       secretsService,
-      features: [images.feature, shelf.feature],
+      features: [images.feature, shelf.feature, accounts.feature],
       services: [secretsService, filesService, buildSubjectsService('desk', ['thread'])],
     };
   };
@@ -197,9 +258,11 @@ export async function startImagesHost(
   };
 
   const connect = async (provider: string, key: string) => {
-    const result = await you('images.connect', { provider, key });
+    const sites = provider === 'main' ? release.keySites : second.provider.keySites;
 
-    invariant(result.kind === 'done', `connecting ended ${JSON.stringify(result)}`);
+    await running.host.host.writePorts((wired) =>
+      current.parts.accounts.connect(wired, { connectionID: provider, sites, value: key }),
+    );
   };
 
   // Saves a file that came in a parcel, as a photo or as what a code run wrote.
@@ -241,6 +304,8 @@ export async function startImagesHost(
     you,
     assistant,
     connect,
+    disconnect: (provider: string) =>
+      running.host.host.writePorts((wired) => current.parts.accounts.disconnect(wired, provider)),
     task: (operation: string, input: unknown) => act(ASSISTANT, 'tasks/rake', operation, input),
 
     // Draws and returns the picture's IDs. Fails the test when nothing was drawn.
@@ -301,7 +366,6 @@ export async function startImagesHost(
         choice: 'approve',
         seenDescriptionVersion: card.description.version,
       }),
-    refreshModels: () => running.host.runWorker('images.catalogues'),
 
     // Starts again, as a new release does when it names other sites for main's key.
     restart: async (next: { readonly keySites?: Sites } = {}) => {
@@ -327,6 +391,7 @@ export async function startImagesHost(
 function buildProfile(provider: string, model: string): ImageProfile {
   return {
     provider,
+    connectionID: provider,
     model,
     dollars: { '1024x1024': 0.04, '1536x1024': 0.06, '1024x1536': 0.06 },
   };

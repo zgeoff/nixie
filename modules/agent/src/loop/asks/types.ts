@@ -1,7 +1,10 @@
+import type { ActionOrigin } from '@heynixie/kernel';
 import type { FailureKind } from '../../types.ts';
 
 // One small question to a model, with no thread and no tools.
 export interface Ask {
+  readonly origin?: ActionOrigin;
+
   // What the user picks a model for, such as small.
   readonly role: string;
   readonly system: string;

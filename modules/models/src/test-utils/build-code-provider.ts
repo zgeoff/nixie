@@ -21,7 +21,12 @@ const started = z.union([
 
 const checked = z.union([
   z.object({ kind: z.literal('waiting') }),
-  z.object({ kind: z.literal('accepted'), token: z.string(), account: z.string() }),
+  z.object({
+    kind: z.literal('accepted'),
+    token: z.string(),
+    account: z.string(),
+    identity: z.string().exactOptional(),
+  }),
   z.object({ kind: z.literal('refused'), reason: z.string() }),
 ]);
 

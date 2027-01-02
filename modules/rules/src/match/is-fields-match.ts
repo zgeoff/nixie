@@ -91,7 +91,7 @@ function isUsesMatch(
     : named.some((ref) => isFit(ref));
 }
 
-function isCheckMet(check: RuleCheck, input: unknown, isCovering: boolean): boolean {
+export function isCheckMet(check: RuleCheck, input: unknown, isCovering: boolean): boolean {
   const value = findArgument(input, check.arg);
 
   if (check.op === 'left-out') {

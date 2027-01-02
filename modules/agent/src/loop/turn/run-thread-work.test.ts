@@ -2686,6 +2686,28 @@ test('it warns a thread before compaction', async () => {
   );
 });
 
+test.each(['system/garden', 'assistant'])(
+  'it waits when the rules deny %s a delegated turn on a model without an account',
+  async (blockedActor) => {
+    const ctx = await setupTest({ delegated: true });
+
+    ctx.model.blockedActor = blockedActor;
+
+    ctx.script({ text: 'They need shade.' });
+
+    await ctx.say('Where do the ferns go?');
+    await ctx.settle();
+
+    expect(ctx.requests).toBeEmpty();
+    delete ctx.model.blockedActor;
+    ctx.clock.advance(500);
+
+    await ctx.settle();
+
+    expect(ctx.requests).toHaveLength(1);
+  },
+);
+
 test('it sends nothing when the send check refuses the place the model is at, and sends once your rules allow it', async () => {
   const ctx = await setupTest();
 

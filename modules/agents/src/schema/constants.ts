@@ -169,6 +169,7 @@ const listedAgentSchema = z.strictObject({
   model: z.string().nullable().optional(),
   memory: z.boolean().optional(),
   tools: z.array(z.string()).optional(),
+  withheldOperations: z.array(z.string()).optional(),
 
   // The agent has every tool, with each one that nixie gains later. Left out, tools is what was chosen.
   usesDefaultTools: z.literal(true).optional(),

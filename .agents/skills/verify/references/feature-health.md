@@ -3,12 +3,16 @@
 The user opens `/health` to read how their plan sign-ins stand, and which part of nixie isn't ready.
 Every page also shows each platform issue, which is something nixie can't do until it is fixed.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
-- plan sign-ins: under "Models", each plan that the user connected, with "signed in" or "needs a new
-  sign-in". With none, "No plan is signed in."
-- not ready: each part that isn't ready, with its reason, under the heading "Not ready". The heading
-  is gone while every part is ready. A model part puts its line after its reason.
+- On Health, check plan sign-ins under "Models". A provider that refused a key or ended a sign-in
+  appears under "Not ready". Check that nixie omits the user's account name from the warning because
+  the warning can appear on a locked screen.
+- Under "Not ready", check which parts need attention. When all parts are ready, that heading
+  disappears.
 - platform issues: a line on every page for each one, which opens the page that fixes it. It shows
   and goes without a reload. One that only the user can fix shows at the first check, and any other
   after 10 minutes. A browser with notices on gets it in the notice of waiting cards.
@@ -23,8 +27,7 @@ Every page also shows each platform issue, which is something nixie can't do unt
 
 ## How to drive it
 
-Make nixie read its disk as nearly full, with no real disk filled. Then set it back. For a plan that
-needs a new sign-in, wait for "needs a new sign-in" in the last command, in place of "signed in":
+Make nixie read its disk as nearly full, with no real disk filled. Then set it back.
 
 ```wringer
 bun verify action disk --state full
@@ -32,13 +35,19 @@ bun verify browser goto /health
 bun verify browser snapshot --until-text '93% full'
 bun verify action disk --state real
 bun verify browser goto /health
-bun verify browser snapshot --until-text 'signed in' --until-no-text '93% full'
+bun verify browser snapshot --until-no-text '93% full'
 ```
 
 Turn the sandbox host off with `action sandbox-host --state off`, and open the page again. The page
 names the host and its reason, even while nixie is paused. Set the host back with `--state on`.
 
-To sign a plan in, and end its sign-in, follow the [models map](feature-models.md).
+To end one plan's sign-in, follow the [models map](feature-models.md#sign-in-with-a-code-on-local).
+Open the warning and find the affected account in "Model providers". Match the issue to that account
+and check what happens when you disconnect it.
+
+```wringer
+bun verify db query "select c.connection_id,c.provider,h.text from models_connections c left join health_issues h on h.issue_key=c.connection_id where c.retired=0"
+```
 
 To see turns that keep failing, make the model's service refuse each request, and send a message:
 

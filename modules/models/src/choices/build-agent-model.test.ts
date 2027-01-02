@@ -53,7 +53,15 @@ async function setupTest() {
       },
       {
         readAgentModels: (_wired, inboxID) => Promise.resolve(choices.get(inboxID) ?? null),
-        askRoles: { 'call-summary': 'conversation' },
+        askRoles: [
+          {
+            feature: 'garden',
+            role: 'call-summary',
+            purpose: 'call-summary',
+            choice: 'conversation',
+          },
+          { feature: 'garden', role: 'bed-line', purpose: 'activity', choice: 'small' },
+        ],
         readSandboxHost: () => ({ isReady: isHostReady }),
         alsoWakesOn: ['rules.rule'],
         log: () => {},
@@ -109,9 +117,14 @@ test('it has a thread wait for the sandbox host, or for what its model waits for
   const noHost = await ctx.read((wired) => ctx.build(ctx.ready, false).readModel(wired, asked));
   const waits = await ctx.read((wired) => ctx.build(ctx.waiting).readModel(wired, asked));
 
-  expect([noHost, waits]).toStrictEqual([
+  const stopped = ctx.build({ ...ctx.waiting, requiresNewTurn: true, text: 'Start again.' });
+
+  const ended = await ctx.read((wired) => stopped.readModel(wired, asked));
+
+  expect([noHost, waits, ended]).toStrictEqual([
     { kind: 'sandbox-host' },
     { kind: 'model', provider: 'orchard', text: 'The orchard is not connected.' },
+    { kind: 'model', provider: 'orchard', text: 'Start again.', requiresNewTurn: true },
   ]);
 });
 
@@ -121,7 +134,7 @@ test('it wakes on what it knows and on what the distribution adds', async () => 
   expect(ctx.build(ctx.ready).wakesOn).toStrictEqual(['models.provider', 'rules.rule']);
 });
 
-test('it sends an ask of a named role to its own model, and any other to the small one', async () => {
+test('it sends an ask of a named role to its own model, and refuses unregistered roles and callers', async () => {
   const ctx = await setupTest();
 
   const models = ctx.build(ctx.ready);
@@ -129,9 +142,10 @@ test('it sends an ask of a named role to its own model, and any other to the sma
   await ctx.read(async (wired) => {
     await models.asks?.readModel(wired, 'garden', 'call-summary');
     await models.asks?.readModel(wired, 'garden', 'constructor');
+    await models.asks?.readModel(wired, 'tools', 'call-summary');
   });
 
-  expect(ctx.askedFor).toStrictEqual([{ role: 'conversation' }, { role: 'small' }]);
+  expect(ctx.askedFor).toStrictEqual([{ role: 'conversation', purpose: 'call-summary' }]);
 });
 
 test('it reads each inbox override before its agent preference and uses the default when both are empty', async () => {

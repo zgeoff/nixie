@@ -7,9 +7,6 @@ export const MOST_PICTURE_BYTES = 24 * 1024 * 1024;
 // Of notice before a key's last day.
 export const DEFAULT_WARN_DAYS = 3;
 
-// One subject for each provider that was ever connected or refused a key.
-export const PROVIDER_SUBJECT_TYPE = 'models.provider';
-
 export const PROVIDER_KINDS = {
   connected: 'models.connected',
   keyRefused: 'models.key-refused',
@@ -21,6 +18,12 @@ export const PROVIDER_KINDS = {
 export const SIGN_IN_SUBJECT_TYPE = 'models.sign-in';
 
 export const SIGN_IN_KINDS = {
+  asked: 'models.code-asked',
+  started: 'models.code-started',
+  failed: 'models.code-failed',
+} as const;
+
+export const LEGACY_SIGN_IN_KINDS = {
   asked: 'models.connect-asked',
   started: 'models.connect-started',
   failed: 'models.connect-failed',

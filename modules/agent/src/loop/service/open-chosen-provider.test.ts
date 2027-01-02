@@ -18,8 +18,16 @@ function setupTest(
     closes,
     open: (harness?: () => ModelProvider) =>
       openChosenProvider(
-        { profile: null, send: (network, url, init) => network.fetch(url, init) },
         {
+          profile: null,
+          reaches: [{ origin: 'https://models.orchard.test' }],
+          send: (network, url, init) => network.fetch(url, init),
+        },
+        {
+          feature: 'orchard',
+          work: 'orchard.read',
+          origin: undefined,
+          signal: new AbortController().signal,
           openGuest: () => Promise.reject(new Error('the test opens no sandbox')),
           openNetwork: () =>
             Promise.resolve({

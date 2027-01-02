@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { ActDeps } from '../act/types.ts';
+import { withActorLifetime } from '../actors/with-actor-lifetime.ts';
 import type { KernelContext } from '../kernel-parts.ts';
 import { buildFeatureNetwork } from '../network/build-feature-network.ts';
 import { createNetworkPass } from '../network/create-network-pass.ts';
@@ -89,16 +90,24 @@ export async function openWorkNetwork(
 
   const ended = AbortSignal.any([asked.signal, context.signal, end.signal]);
 
-  const refusals = context.refusedPlaces.open(by, [
-    ...named.map((entry) => entry.place),
-    ...malformed.map(() => MALFORMED_PLACE),
-  ]);
+  // Status reports the latest ruling for this caller and the things it uses.
+  // A new request can replace it even when the previous job never runs again.
+  // The rules still check the full cause of each request in judgePlace.
+  const uses = asked.reaches.flatMap((reach) => reach.scope?.uses ?? []);
+  const caller = asked.origin;
+  const subjects = caller === undefined ? uses : withActorLifetime(caller.actor.id, uses);
 
-  ended.addEventListener('abort', refusals.end, { once: true });
+  const scope =
+    subjects.length === 0 ? undefined : { subjects, stopped: context.grants.signalFor(subjects) };
 
-  for (const reason of malformed) {
-    refusals.add(MALFORMED_PLACE, reason);
-  }
+  // A stopped job can no longer change the status. Its end does not retire
+  // the permission or erase the last ruling for another job.
+  const interrupted =
+    caller === undefined || caller.cause.length === 0
+      ? ended
+      : AbortSignal.any([ended, context.grants.signalFor(caller.cause)]);
+
+  let refusals: ReturnType<typeof context.refusedPlaces.open> | null = null;
 
   // Starts the time that an answer stands. It sleeps for that time, because the clock can be set back.
   const startAge = (): AnswerAge => {
@@ -126,6 +135,7 @@ export async function openWorkNetwork(
   };
 
   const standings: Standing[] = named.map((entry) => ({
+    scope: entry.scope,
     place: entry.place,
     coveredBy: entry.coveredBy,
     judged: NOT_JUDGED,
@@ -143,6 +153,10 @@ export async function openWorkNetwork(
         pair.entry.judged = pair.judged;
         pair.entry.age = pair.age;
         pair.entry.order = pair.order;
+      }
+
+      if (refusals === null || interrupted.aborted || pair.judged.isStopped === true) {
+        continue;
       }
 
       if (pair.judged.isAllowed) {
@@ -166,11 +180,9 @@ export async function openWorkNetwork(
     }
   };
 
-  // Has the rules judge these places. A refusal holds at once, and a new allow only once it is
-  // recorded, so nothing goes out that the store could not take the record of.
-  const judge = async (entries: readonly Standing[]): Promise<void> => {
-    const found = await readFound(deps, by, entries, answers);
-
+  // A refusal holds at once, and a new allow only once it is recorded, so nothing goes out
+  // that the store could not take the record of.
+  const applyRulings = async (found: readonly FoundPlace[]): Promise<void> => {
     holdTo(found.filter((pair) => !pair.judged.isAllowed || pair.entry.judged.isAllowed));
 
     try {
@@ -184,7 +196,25 @@ export async function openWorkNetwork(
   };
 
   try {
-    await judge(standings);
+    const initial = await readFound(deps, by, standings, answers);
+
+    // Opening a new set of places retires the previous set. Check for a stored
+    // stop first, since a stop before this process started has no live signal.
+    if (!interrupted.aborted && !initial.some((pair) => pair.judged.isStopped === true)) {
+      refusals = context.refusedPlaces.open(
+        by,
+        [...named.map((entry) => entry.place), ...malformed.map(() => MALFORMED_PLACE)],
+        scope,
+      );
+
+      interrupted.addEventListener('abort', refusals.end, { once: true });
+
+      for (const reason of malformed) {
+        refusals.add(MALFORMED_PLACE, reason);
+      }
+    }
+
+    await applyRulings(initial);
   } catch (error) {
     end.abort(error);
     throw error;
@@ -196,8 +226,11 @@ export async function openWorkNetwork(
   const enter = async (url: string, isAskedAfresh: boolean): Promise<readonly Standing[]> => {
     const origin = toRequestOrigin(url);
     const atSite = standings.filter((entry) => entry.place.origin === origin);
+    const due = atSite.filter((entry) => isDue(entry, context.clock.now(), isAskedAfresh));
 
-    await judge(atSite.filter((entry) => isDue(entry, context.clock.now(), isAskedAfresh)));
+    const found = await readFound(deps, by, due, answers);
+
+    await applyRulings(found);
 
     // An answer that took longer than it stands is no answer any more.
     const open = atSite.filter(
@@ -296,7 +329,11 @@ function parseReach(reach: Reach): ParsedReach {
     .returnType<ParsedReach>()
     .with({ kind: 'parsed' }, (parsed) => ({
       kind: 'named',
-      named: { place: parsed.place, coveredBy: reach.coveredBy ?? null },
+      named: {
+        place: parsed.place,
+        coveredBy: reach.coveredBy ?? null,
+        scope: reach.scope,
+      },
     }))
     .with({ kind: 'invalid' }, (invalid) => ({ kind: 'malformed', reason: invalid.reason }))
     .exhaustive();
@@ -316,6 +353,7 @@ function collectRulings(found: readonly FoundPlace[]): readonly ReachRuling[] {
       : [
           {
             place: entry.place,
+            scope: entry.scope,
             ruling: judged.ruling,
             reason: judged.reason,
             credits: judged.credits,
@@ -361,7 +399,7 @@ function isDue(entry: Standing, nowMs: number, isAskedAfresh: boolean): boolean 
 
   const isCovered = entry.judged.isAllowed && entry.judged.ruling === 'ask';
 
-  return entry.judged.ruling !== null && (isAskedAfresh || isCovered);
+  return entry.judged.ruling !== null && (isAskedAfresh || isCovered || entry.scope !== undefined);
 }
 
 // The clock counts too, because a sleep can stop while the machine is suspended.

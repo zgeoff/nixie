@@ -11,7 +11,8 @@ each picture in one library, which the user browses on the Images page.
   from" link to the picture that an edit started from.
 - forget: "Forget", then "Forget for good", takes the picture and its words. An edit of it stays,
   with "Forgotten" on its link.
-- settings: the user saves a key for OpenAI, Google Gemini or Venice on "Drawing settings".
+- In Drawing settings, the user chooses an account for each profile and grants permission for
+  pictures separately. The same model can use two accounts in different profiles.
 - models: "Add model" opens a catalogue that the user searches and filters. Each model the user adds
   becomes a profile, and the user presses the star on a profile to make it the default. The page
   shows each model's catalogue price or "Price unknown", and the user can't edit it.
@@ -26,17 +27,16 @@ each picture in one library, which the user browses on the Images page.
 
 ## How to drive it
 
-The assistant has no tool for drawing until you save a provider's key. A stand-in draws every
-picture on `local`, so any key works. Saving a key takes a passkey, so add a passkey first, as the
-[sign-in map](feature-sign-in.md) says. Then open the page, and save a key under "OpenAI", with the
-refs of the field "API key" and its "Save" from the snapshot:
+On `local`, [connect an account](feature-models.md#connect-an-account) for OpenAI API and allow
+pictures. Use a made-up key. In "Drawing settings", open "Edit settings" for the default profile.
+Choose its account by ref and press "Save". Reload and check the selection.
 
 ```wringer
 bun verify browser goto /drawing-settings
 bun verify browser snapshot --until-text 'Drawing settings'
 ```
 
-Then have the assistant draw a picture, edit it, and pin the edit:
+Have the assistant draw a picture, edit it and pin the edit.
 
 ```wringer
 bun verify action script-reply --draw '{"prompt":"A heron in a pond","edit":"Make the sky stormy","pinAs":"Storm"}' --text 'The heron is on your page.'
@@ -48,19 +48,24 @@ bun verify browser goto '/images?all=true'
 bun verify browser click --role link --name 'Open Storm'
 ```
 
-To draw at Google, connect it on the page, and add `"profile":"google"` to the JSON of `--draw`.
-
-To draw at Venice, connect it on the page, then add a model from the catalogue:
+To draw at Google, choose a Gemini account for the "google" profile. Add `"profile":"google"` to the
+JSON of `--draw`. Try another profile on a second account with pictures off. Check the refusal in
+`model input` and the account behind each charge.
 
 ```wringer
-bun verify browser click --role button --name 'Add model'
-bun verify browser type --label 'Search models' --value 'z-image'
-bun verify browser click --role button --name Add
-bun verify browser snapshot --until-text 'venice-z-image-turbo'
+bun verify db query "select json_extract(clear,'$.inference') as account, json_extract(clear,'$.micros') as micros from events_log where kind='spending.charged' order by seq desc limit 5"
 ```
 
-Then add `"profile":"venice-z-image-turbo"` to the JSON of `--draw`, and leave out `edit`, because
-this model can't edit a picture.
+For Venice, connect an account, allow pictures and press "Add model". Choose the Venice account
+above the catalogue. Search the list and press "Add" by ref.
+
+```wringer
+bun verify browser type --label 'Search models' --value 'z-image'
+bun verify browser snapshot
+```
+
+Pass the added profile's name as `profile` in `--draw`. Leave out `edit` for a model that can only
+generate a picture.
 
 To see the card for a photo, queue a reply and send a photo. Then look up the photo's short ID, with
 the `data.file` that `send-upload` printed as `<file>`:

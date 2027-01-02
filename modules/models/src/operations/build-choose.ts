@@ -1,8 +1,9 @@
 import type { ModelChoice } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import type { createAccounts } from '../accounts/create-accounts.ts';
 import { listOffered } from '../choices/list-offered.ts';
 import { readChoices } from '../choices/read-choices.ts';
 import { CHANGES_MODELS, MODEL_NAME_PATTERN } from '../constants.ts';
@@ -18,6 +19,11 @@ import type {
 } from '../types.ts';
 
 const choiceInput = z.strictObject({
+  connectionID: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('The account to use. An unbound choice waits for you to select one.'),
   provider: z.string().describe("The provider's ID, as models.read gives it."),
   model: z.string().describe("The model's ID, as models.read gives it."),
   effort: z.string().optional().describe("The model's usual effort when left out."),
@@ -71,6 +77,7 @@ const chooseInput = z.strictObject({
 const effortList = z.array(z.string());
 
 const chooseRefusal = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('unsupported') }),
   z.object({ kind: z.literal('no-provider'), provider: z.string() }),
   z.object({ kind: z.literal('no-model'), name: z.string(), model: z.string() }),
   z.object({
@@ -92,19 +99,78 @@ const CHOICE_FIELDS = ['conversation', 'small', 'agentModels'] as const;
 // waits for it.
 export function buildChoose<Profile>(
   deps: ModelsDeps<Profile>,
+  accounts: ReturnType<typeof createAccounts>,
 ): Operation<ModelsScope, ChooseInput, null, ChooseRefusal> {
+  const readTargets = async (tx: ReadTx<ModelsScope>, input: ChooseInput) => {
+    const choices = [
+      { choice: input.conversation, purpose: 'conversation' },
+      { choice: input.small, purpose: 'activity' },
+      ...Object.values(input.agentModels ?? {}).map((named) => ({
+        choice: named?.choice,
+        purpose: 'conversation',
+      })),
+    ];
+
+    const targets = [];
+
+    for (const item of choices) {
+      const choice = item.choice;
+
+      if (choice?.connectionID === undefined) {
+        continue;
+      }
+
+      const target = await accounts.describe(tx, {
+        connectionID: choice.connectionID,
+        purpose: item.purpose,
+      });
+
+      targets.push({
+        ...target,
+        connectionID: choice.connectionID,
+        purpose: item.purpose,
+        unsupported: target.providerID !== choice.provider || !target.isAvailable,
+      });
+    }
+
+    return targets;
+  };
+
   return {
     description:
-      'Chooses the default conversation model, the model for small requests, and the models agents can choose. Use it to change model settings for this nixie. Fields you leave out stay as they are.',
+      'Chooses the account and model for conversations, small requests or named agent models. Use it to change a choice without changing permission. Get the connectionID, provider and model from models_read. Fields you leave out stay as they are.',
     input: chooseInput,
     output: z.null(),
     refusal: chooseRefusal,
     describeRefusal: describeChooseRefusal,
-    impact: () => CHANGES_MODELS,
-    describe: (input) => ({
-      sentence: 'Choose the models',
-      fields: listChanges(deps.providers, input),
-    }),
+    check: async (input, tx) => {
+      const targets = await readTargets(tx, input);
+
+      return targets.some((item) => item.unsupported)
+        ? refuse({ kind: 'unsupported' } as const)
+        : undefined;
+    },
+    impact: async (input, tx) => {
+      const targets = await readTargets(tx, input);
+
+      return { ...CHANGES_MODELS, uses: targets.flatMap((entry) => entry.uses) };
+    },
+    describe: async (input, tx) => {
+      const targets = await readTargets(tx, input);
+
+      const names = new Map(
+        targets.map((item) => [
+          item.connectionID,
+          `${item.label} · ${item.origin ?? 'Unavailable'}`,
+        ]),
+      );
+
+      return {
+        sentence: 'Choose the models',
+        fields: listChanges(deps.providers, input, names),
+        basis: JSON.stringify(targets.map((item) => item.basis)),
+      };
+    },
     apply: async (tx, input) => {
       const read = await readChoices(tx, deps);
 
@@ -135,6 +201,10 @@ export function buildChoose<Profile>(
 
 function describeChooseRefusal(refusal: ChooseRefusal): string {
   return match(refusal)
+    .with(
+      { kind: 'unsupported' },
+      () => 'Choose an account that supports this use at the selected provider.',
+    )
     .with({ kind: 'no-provider' }, (refused) => `This nixie has no provider ${refused.provider}.`)
     .with({ kind: 'no-model' }, (refused) => `${refused.name} doesn't offer ${refused.model}.`)
     .with(
@@ -159,11 +229,12 @@ type ChoiceInput = z.infer<typeof choiceInput>;
 function listChanges<Profile>(
   providers: readonly Provider<Profile>[],
   input: ChooseInput,
+  names: ReadonlyMap<string, string>,
 ): ShownField[] {
   const show = (label: string, choice: ChoiceInput | null | undefined, none: string) =>
     choice === undefined
       ? []
-      : [{ label, value: choice === null ? none : formatChoice(providers, choice) }];
+      : [{ label, value: choice === null ? none : formatChoice(providers, choice, names) }];
 
   return [
     ...show('Conversation', input.conversation, ''),
@@ -178,12 +249,13 @@ function listChanges<Profile>(
 function formatChoice<Profile>(
   providers: readonly Provider<Profile>[],
   choice: ChoiceInput,
+  names: ReadonlyMap<string, string>,
 ): string {
   const provider = providers.find((candidate) => candidate.id === choice.provider);
   const model = provider?.models.find((candidate) => candidate.id === choice.model);
   const effort = choice.effort === undefined ? '' : ` · ${choice.effort}`;
 
-  return `${provider?.name ?? choice.provider} · ${model?.name ?? choice.model}${effort}`;
+  return `${provider?.name ?? choice.provider} · ${model?.name ?? choice.model}${effort}${choice.connectionID === undefined ? '' : ` · ${names.get(choice.connectionID) ?? choice.connectionID}`}`;
 }
 
 function showWindow(label: string, tokens: number | null | undefined): ShownField[] {
@@ -267,6 +339,7 @@ function pickChoice<Profile>(
 
   return {
     provider: provider.id,
+    ...(asked.connectionID === undefined ? {} : { connectionID: asked.connectionID }),
     model: model.id,
     effort,
     ...(asked.cacheFor === undefined ? {} : { cacheFor: asked.cacheFor }),

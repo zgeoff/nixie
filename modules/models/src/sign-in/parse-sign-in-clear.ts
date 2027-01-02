@@ -1,7 +1,7 @@
 import { parseStored } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { PROVIDER_KINDS, SIGN_IN_KINDS } from '../constants.ts';
+import { LEGACY_SIGN_IN_KINDS, PROVIDER_KINDS } from '../constants.ts';
 import { parseProviderClear } from '../providers/parse-provider-clear.ts';
 
 const asked = z.object({ provider: z.string(), actionID: z.string(), expiresAtMs: z.int() });
@@ -16,9 +16,9 @@ const started = z.object({
 const failed = z.object({ provider: z.string(), actionID: z.string() });
 
 export type SignInClear =
-  | { readonly kind: typeof SIGN_IN_KINDS.asked; readonly clear: z.infer<typeof asked> }
-  | { readonly kind: typeof SIGN_IN_KINDS.started; readonly clear: z.infer<typeof started> }
-  | { readonly kind: typeof SIGN_IN_KINDS.failed; readonly clear: z.infer<typeof failed> }
+  | { readonly kind: typeof LEGACY_SIGN_IN_KINDS.asked; readonly clear: z.infer<typeof asked> }
+  | { readonly kind: typeof LEGACY_SIGN_IN_KINDS.started; readonly clear: z.infer<typeof started> }
+  | { readonly kind: typeof LEGACY_SIGN_IN_KINDS.failed; readonly clear: z.infer<typeof failed> }
 
   // A connect or a disconnect ends the provider's sign-in.
   | { readonly kind: 'settled'; readonly clear: { readonly provider: string } };
@@ -27,15 +27,15 @@ export type SignInClear =
 export function parseSignInClear(kind: string, clear: unknown): SignInClear {
   return match(kind)
     .returnType<SignInClear>()
-    .with(SIGN_IN_KINDS.asked, (named) => ({
+    .with(LEGACY_SIGN_IN_KINDS.asked, (named) => ({
       kind: named,
       clear: parseStored(named, asked, clear),
     }))
-    .with(SIGN_IN_KINDS.started, (named) => ({
+    .with(LEGACY_SIGN_IN_KINDS.started, (named) => ({
       kind: named,
       clear: parseStored(named, started, clear),
     }))
-    .with(SIGN_IN_KINDS.failed, (named) => ({
+    .with(LEGACY_SIGN_IN_KINDS.failed, (named) => ({
       kind: named,
       clear: parseStored(named, failed, clear),
     }))

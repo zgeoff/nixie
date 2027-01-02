@@ -1,4 +1,5 @@
 import type { SentTo } from '../../types.ts';
+import { toRequestAccount } from '../state/to-request-account.ts';
 import type { LoopRecord, RequestPurpose } from '../state/types.ts';
 
 export interface OpenRequest {
@@ -36,6 +37,6 @@ export function pickOpenRequest(records: readonly LoopRecord[]): OpenRequest | n
     purpose: started.purpose,
     startedAtMs: started.atMs,
     startedSeq: started.seq,
-    sentTo: { provider: choice.provider, model: choice.model },
+    sentTo: { provider: choice.provider, model: choice.model, ...toRequestAccount(choice) },
   };
 }

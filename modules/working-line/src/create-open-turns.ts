@@ -1,10 +1,10 @@
-import type { LoopUpdate } from '@heynixie/agent';
+import type { WriteUpdate } from '@heynixie/agent';
 import { NEXT_AFTER_MS } from './constants.ts';
 import type { OpenTurn, WorkingLineOptions } from './types.ts';
 
 export interface OpenTurns {
   // Hears each step of every thread's turn.
-  readonly noteUpdate: (update: LoopUpdate) => void;
+  readonly noteUpdate: WriteUpdate;
 
   // Each open turn that used a tool, may show a line, and has somebody watching.
   readonly listWatched: () => readonly OpenTurn[];
@@ -57,6 +57,7 @@ export function createOpenTurns(
     const turn: OpenTurn = {
       threadID,
       turnID,
+      origin: undefined,
       startedAtMs: null,
       changes: 0,
       askedChanges: 0,
@@ -81,7 +82,7 @@ export function createOpenTurns(
   });
 
   return {
-    noteUpdate: (update) => {
+    noteUpdate: (update, origin) => {
       if (update.kind === 'turn-ended') {
         const ended = turns.get(update.threadID);
 
@@ -95,6 +96,8 @@ export function createOpenTurns(
       }
 
       const turn = openTurn(update.threadID, update.turnID);
+
+      turn.origin = origin;
 
       if (update.kind === 'call' || update.kind === 'call-ended') {
         turn.changes += 1;

@@ -1,5 +1,3 @@
-export const LISTENER_SUBJECT_TYPE = 'recordings.listener';
-
 export const LISTENER_KINDS = {
   connected: 'recordings.connected',
   disconnected: 'recordings.disconnected',

@@ -10,7 +10,7 @@ const connected = z.object({ keyRef: z.string(), actionID: z.string() });
 // Whether a key is kept. Its row holds no words of the user, so a forget leaves it.
 export const LISTENER_PROJECTION: Projection<RecordingsTables> = {
   name: 'listener',
-  version: 1,
+  version: 2,
   kinds: Object.values(LISTENER_KINDS),
   reset: async (db) => {
     await db.deleteFrom('recordings_listener').execute();
@@ -18,9 +18,13 @@ export const LISTENER_PROJECTION: Projection<RecordingsTables> = {
   apply: async (db, event) => {
     await match(event.kind)
       .with(LISTENER_KINDS.connected, async (kind) => {
+        const kept = parseStored(kind, connected, event.clear);
+
         const row = {
+          action_id: kept.actionID,
+          event_id: event.eventID,
           subject_id: event.subject.id,
-          key_ref: parseStored(kind, connected, event.clear).keyRef,
+          key_ref: kept.keyRef,
         };
 
         await db

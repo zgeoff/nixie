@@ -44,7 +44,20 @@ test('it tells the model how to see pictures in execute and in script help', asy
     { text: 'OK' },
   ]);
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  const connected = await ctx.act('models.connect', {
+    provider: 'openai-key',
+    key: 'pear-pear-pear-pear',
+    label: 'Sketch',
+  });
+
+  const connectionID = z.object({ connectionID: z.string() }).parse(connected).connectionID;
+
+  await ctx.act('models.allow', { connectionID, purpose: 'pictures' });
+
+  await ctx.act('images.change-settings', {
+    profiles: { openai: { connectionID, provider: 'openai-key', model: 'gpt-image-2.6-flare' } },
+  });
+
   await ctx.act('conversation.post', { text: 'How can you see pictures?' });
 
   const help = await ctx.waitForRequest(2);

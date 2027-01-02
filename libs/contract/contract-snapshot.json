@@ -351,6 +351,10 @@
                                 },
                                 "text": {
                                   "type": "string"
+                                },
+                                "requiresNewTurn": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": ["kind", "provider", "text"],

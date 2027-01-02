@@ -202,13 +202,20 @@ async function readEditPlan(
     return adjusted;
   }
 
-  const { usesDefaultTools: hadDefaultTools, ...settings } = omitLiftedLimits(current, input);
+  const {
+    usesDefaultTools: hadDefaultTools,
+    withheldOperations,
+    ...settings
+  } = omitLiftedLimits(current, input);
 
   const usesDefaultTools =
     input.tools === null || (input.tools === undefined && hadDefaultTools === true);
 
   const body = {
     ...settings,
+    ...(input.tools === undefined && withheldOperations !== undefined
+      ? { withheldOperations }
+      : {}),
     ...(usesDefaultTools ? { usesDefaultTools } : {}),
     name: input.name ?? current.name,
     model: input.model === undefined ? current.model : input.model,

@@ -50,6 +50,31 @@ test('it starts with a single default agent and opens creation on demand', async
   expect(rendered.getByText('time_now, notebook_read')).toBeVisible();
 });
 
+test('it names every old permission that needs review after account conversion', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      {
+        agentID: 'agent-sky',
+        name: 'Kite',
+        state: 'active',
+        tools: [],
+        withheldOperations: ['orchard.connect', 'pond.disconnect'],
+      },
+    ],
+    defaultAgentID: null,
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const row = await rendered.findByRole('listitem', { name: 'Kite' });
+
+  expect(row).toHaveTextContent(
+    'Review the tools that are now off for this agent. orchard.connect, pond.disconnect',
+  );
+});
+
 test('it shows the model, tool choices and automatic memory setting before you edit', async () => {
   const ctx = setupTest();
 

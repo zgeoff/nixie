@@ -280,7 +280,7 @@ test('it runs the new guest script in a kept sandbox after a restart with anothe
   });
 });
 
-test('it starts with five built-in connections and waits for the user to choose a model', async () => {
+test('it starts with the built-in providers and waits for the user to choose a model', async () => {
   const host = await startModelHost({
     runtime: setupProcessSandboxes(),
     baseURL: 'http://127.0.0.1:9',
@@ -291,26 +291,39 @@ test('it starts with five built-in connections and waits for the user to choose 
 
   invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
+  const tasks = read.value.providers.find((provider) => provider.id === 'openai-key')?.purposes;
+
+  expect(tasks?.map((item) => item.id)).toStrictEqual([
+    'conversation',
+    'activity',
+    'call-summary',
+    'pictures',
+  ]);
+
   expect({
+    connections: read.value.connections,
     providers: read.value.providers.map((provider) => ({
       id: provider.id,
       connect: provider.connect,
-      state: provider.state,
     })),
     choice: read.value.conversation.choice,
   }).toStrictEqual({
+    connections: [],
     providers: [
-      { id: 'claude-plan', connect: 'paste', state: 'not-connected' },
-      { id: 'chatgpt-plan', connect: 'code', state: 'not-connected' },
-      { id: 'anthropic-key', connect: 'paste', state: 'not-connected' },
-      { id: 'openai-key', connect: 'paste', state: 'not-connected' },
-      { id: 'openrouter', connect: 'paste', state: 'not-connected' },
+      { id: 'claude-plan', connect: 'paste' },
+      { id: 'chatgpt-plan', connect: 'code' },
+      { id: 'anthropic-key', connect: 'paste' },
+      { id: 'openai-key', connect: 'paste' },
+      { id: 'openrouter', connect: 'paste' },
+      { id: 'gemini', connect: 'paste' },
+      { id: 'venice', connect: 'paste' },
+      { id: 'xai', connect: 'paste' },
     ],
     choice: null,
   });
 });
 
-test('it makes a turn wait and say so when the provider refuses the key, and goes on once another model is chosen', async () => {
+test('it keeps the refused turn on its original account when the default changes and uses the new choice next turn', async () => {
   const ctx = await setupTest(
     ['Sow the peas in March.'],
     [
@@ -319,11 +332,19 @@ test('it makes a turn wait and say so when the provider refuses the key, and goe
         status: 401,
         body: { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } },
       },
+      buildMessagesStream({
+        blocks: [{ type: 'text', text: 'Try January.' }],
+        stopReason: 'end_turn',
+      }),
     ],
   );
 
   await ctx.you.act('models.choose', {
-    conversation: { provider: 'shed', model: 'claude-sonnet-5-5' },
+    conversation: {
+      connectionID: ctx.account('shed'),
+      provider: 'shed',
+      model: 'claude-sonnet-5-5',
+    },
   });
 
   await ctx.post('When should I sow the peas?');
@@ -339,16 +360,82 @@ test('it makes a turn wait and say so when the provider refuses the key, and goe
   });
 
   await ctx.you.act('models.choose', {
-    conversation: { provider: 'home', model: 'claude-haiku-5-5' },
+    conversation: {
+      connectionID: ctx.account('home'),
+      provider: 'home',
+      model: 'claude-haiku-5-5',
+    },
+  });
+
+  const rotated = await ctx.replace('shed', 'hazel-cedar-apricot', 1);
+
+  invariant(rotated.kind === 'done', rotated.kind);
+
+  const first = await ctx.waitForTexts(2);
+
+  expect(first[1]).toBe('Try January.');
+
+  await ctx.post('And on the balcony?');
+
+  const texts = await ctx.waitForTexts(4);
+
+  expect({ wait, tried: ctx.shedRequests.length, answer: [texts[1], texts[3]] }).toStrictEqual({
+    wait: {
+      kind: 'model',
+      provider: 'shed',
+      text: 'The provider refused this key. Check the account.',
+    },
+    tried: 2,
+    answer: ['Try January.', 'Sow the peas in March.'],
+  });
+});
+
+test('it applies the originating agent’s rule to its own account and use before opening a model request', async () => {
+  const ctx = await setupTest(['The path is clear.']);
+  const listed = await ctx.you.act('agents.list', {});
+
+  invariant(listed.kind === 'done' && listed.value.defaultAgentID !== null);
+
+  const saved = await ctx.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'Hold this conversation',
+      ruling: 'deny',
+      agents: [listed.value.defaultAgentID],
+      effects: ['models.step'],
+      checks: [
+        { arg: 'purpose', op: 'eq', value: 'conversation' },
+        { arg: 'connectionID', op: 'eq', value: ctx.account('home') },
+      ],
+    },
+  });
+
+  invariant(saved.kind === 'done', saved.kind);
+
+  await ctx.post('Can we use the path?');
+
+  await waitFor(async () => {
+    const previews = await ctx.readPreviews();
+
+    const waiting = previews.find((preview) => preview.kind === 'model-wait');
+
+    expect(waiting?.waitsFor).toMatchObject({
+      kind: 'place',
+      text: expect.stringContaining('Hold this conversation'),
+    });
+  });
+
+  expect(ctx.networkOrigins).toStrictEqual([]);
+
+  await ctx.you.act('rules.change', {
+    kind: 'retire',
+    rule: saved.value.rule,
+    base: saved.value.version,
   });
 
   const texts = await ctx.waitForTexts(2);
 
-  expect({ wait, tried: ctx.shedRequests.length, answer: texts[1] }).toStrictEqual({
-    wait: { kind: 'model', provider: 'shed', text: 'The shed refused its key.' },
-    tried: 1,
-    answer: 'Sow the peas in March.',
-  });
+  expect(texts[1]).toBe('The path is clear.');
 });
 
 test('it says that a rule keeps the turn from its model before the network that the start was given hears of it, and goes on once the rule is gone', async () => {
@@ -363,7 +450,11 @@ test('it says that a rule keeps the turn from its model before the network that 
   );
 
   await ctx.you.act('models.choose', {
-    conversation: { provider: 'shed', model: 'claude-sonnet-5-5' },
+    conversation: {
+      connectionID: ctx.account('shed'),
+      provider: 'shed',
+      model: 'claude-sonnet-5-5',
+    },
   });
 
   const written = await ctx.you.act('rules.change', {
@@ -429,10 +520,7 @@ test('it goes on with a turn whose key was refused once you replace the key in M
     expect(previews.map((preview) => preview.kind)).toContain('model-wait');
   });
 
-  const connected = await ctx.you.act('models.connect', {
-    provider: 'home',
-    key: 'orchard-new-key',
-  });
+  const connected = await ctx.replace('home', 'orchard-new-key', 1);
 
   invariant(connected.kind === 'done', `the connection ended ${connected.kind}`);
 
@@ -448,7 +536,7 @@ test('it goes on with a turn whose key was refused once you replace the key in M
 });
 
 test('it tries each new key once and at once, says that it waits after each refusal, and answers on the first good key', async () => {
-  const badKeys = ['bad-1', 'bad-2'];
+  const badKeys = ['bad-key-1', 'bad-key-2'];
 
   const ctx = await setupTest(
     [],
@@ -466,9 +554,10 @@ test('it tries each new key once and at once, says that it waits after each refu
   );
 
   const fresh = await ctx.startNew();
+  const connectionID = await fresh.connect('shed', badKeys[0] ?? 'bad-key-1');
 
   await fresh.you.act('models.choose', {
-    conversation: { provider: 'shed', model: 'claude-sonnet-5-5', effort: 'low' },
+    conversation: { connectionID, provider: 'shed', model: 'claude-sonnet-5-5', effort: 'low' },
   });
 
   await fresh.post('When should I sow the peas?');
@@ -476,7 +565,9 @@ test('it tries each new key once and at once, says that it waits after each refu
   const waits: unknown[] = [];
 
   for (const [index, key] of badKeys.entries()) {
-    await fresh.you.act('models.connect', { provider: 'shed', key });
+    if (index > 0) {
+      await fresh.replace('shed', key, index);
+    }
 
     const wait = await waitFor(async () => {
       const read = await fresh.you.act('models.read', {});
@@ -495,7 +586,7 @@ test('it tries each new key once and at once, says that it waits after each refu
     waits.push(wait);
   }
 
-  await fresh.you.act('models.connect', { provider: 'shed', key: 'good-key' });
+  await fresh.replace('shed', 'good-key', badKeys.length);
 
   const texts = await waitFor(async () => {
     const read = await fresh.readTexts();
@@ -505,7 +596,7 @@ test('it tries each new key once and at once, says that it waits after each refu
     return read;
   });
 
-  const text = 'The shed refused its key.';
+  const text = 'The provider refused this key. Check the account.';
 
   expect({
     waits,
@@ -535,10 +626,11 @@ test('it answers the message that waited once you connect the first model and ch
   const fresh = await ctx.startNew();
 
   await fresh.post('When should I sow the peas?');
-  await fresh.you.act('models.connect', { provider: 'shed', key: 'a-shed-key' });
+
+  const connectionID = await fresh.connect('shed', 'a-shed-key');
 
   await fresh.you.act('models.choose', {
-    conversation: { provider: 'shed', model: 'claude-sonnet-5-5', effort: 'low' },
+    conversation: { connectionID, provider: 'shed', model: 'claude-sonnet-5-5', effort: 'low' },
   });
 
   const texts = await waitFor(async () => {

@@ -37,7 +37,7 @@ export function createRenewals(parts: Omit<ServiceParts, 'hooks'>): Worker<Servi
 
     const nowMs = getRunning().context.clock.now();
 
-    return collectSignInRenewals({ ...found, holders, retries, nowMs });
+    return collectSignInRenewals({ ...found, holders, holderOf: parts.holderOf, retries, nowMs });
   };
 
   // Renews each sign-in that nobody used for 7 days, so a provider that drops an idle refresh token

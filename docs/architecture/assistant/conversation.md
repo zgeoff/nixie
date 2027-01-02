@@ -75,9 +75,10 @@ unfinished summary cannot replace the history. A successful summary opens anothe
 leaves the user's conversation in place.
 
 A change of model, provider, prompt or tool definitions can also open a transcript. The agent can
-carry over the last summary and recent messages that fit. If a turn has to move to another model,
-its own calls and results travel with it. The assistant can still
-[look up earlier results](asks-and-reads.md) from the same thread across transcript boundaries.
+carry over the last summary and recent messages that fit. A change of default
+[leaves work in progress on its original account](models.md#work-in-progress). The assistant can
+still [look up earlier results](asks-and-reads.md) from the same thread across transcript
+boundaries.
 
 When an agent joins a thread, leaves it or is renamed, the other agents keep their transcripts, and
 nixie tells each of them about the change at the start of its next turn. A new transcript starts

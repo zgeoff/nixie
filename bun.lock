@@ -82,16 +82,6 @@
         "@zgeoff/testing": "catalog:",
       },
     },
-    "adapters/image-gemini": {
-      "name": "@heynixie/image-gemini",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/kernel": "workspace:*",
-        "@heynixie/secrets": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "zod": "catalog:",
-      },
-    },
     "adapters/image-openai": {
       "name": "@heynixie/image-openai",
       "version": "0.0.0",
@@ -118,11 +108,13 @@
         "tiny-invariant": "catalog:",
       },
     },
-    "adapters/listener-gemini": {
-      "name": "@heynixie/listener-gemini",
+    "adapters/inference-gemini": {
+      "name": "@heynixie/inference-gemini",
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -347,13 +339,12 @@
         "@heynixie/google": "workspace:*",
         "@heynixie/health": "workspace:*",
         "@heynixie/http-surface": "workspace:*",
-        "@heynixie/image-gemini": "workspace:*",
         "@heynixie/image-openai": "workspace:*",
         "@heynixie/image-venice": "workspace:*",
         "@heynixie/images": "workspace:*",
+        "@heynixie/inference-gemini": "workspace:*",
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/listener-gemini": "workspace:*",
         "@heynixie/local-server": "workspace:*",
         "@heynixie/log-export": "workspace:*",
         "@heynixie/logger": "workspace:*",
@@ -641,7 +632,6 @@
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
-        "@heynixie/secrets": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@zgeoff/std": "catalog:",
@@ -651,6 +641,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/secrets": "workspace:*",
         "@heynixie/storage": "workspace:*",
       },
     },
@@ -843,8 +834,6 @@
       "dependencies": {
         "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/logger": "workspace:*",
-        "@heynixie/secrets": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
@@ -853,6 +842,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/secrets": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
@@ -1056,7 +1046,6 @@
         "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
-        "@heynixie/secrets": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
@@ -1064,6 +1053,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/secrets": "workspace:*",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
@@ -1445,7 +1435,7 @@
         "@heynixie/coding-atc": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/google": "workspace:*",
-        "@heynixie/listener-gemini": "workspace:*",
+        "@heynixie/inference-gemini": "workspace:*",
         "@heynixie/mail-text": "workspace:*",
         "@heynixie/mailhost-fastmail": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
@@ -1769,19 +1759,17 @@
 
     "@heynixie/http-surface": ["@heynixie/http-surface@workspace:modules/http-surface"],
 
-    "@heynixie/image-gemini": ["@heynixie/image-gemini@workspace:adapters/image-gemini"],
-
     "@heynixie/image-openai": ["@heynixie/image-openai@workspace:adapters/image-openai"],
 
     "@heynixie/image-venice": ["@heynixie/image-venice@workspace:adapters/image-venice"],
 
     "@heynixie/images": ["@heynixie/images@workspace:modules/images"],
 
+    "@heynixie/inference-gemini": ["@heynixie/inference-gemini@workspace:adapters/inference-gemini"],
+
     "@heynixie/instructions": ["@heynixie/instructions@workspace:modules/instructions"],
 
     "@heynixie/kernel": ["@heynixie/kernel@workspace:modules/kernel"],
-
-    "@heynixie/listener-gemini": ["@heynixie/listener-gemini@workspace:adapters/listener-gemini"],
 
     "@heynixie/local-server": ["@heynixie/local-server@workspace:adapters/local-server"],
 

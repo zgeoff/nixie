@@ -10,10 +10,11 @@ const ASKING_LASTS_MS = 60_000;
 // user may be typing its code already.
 export async function writeAsked(
   tx: WriteTx<ModelsScope>,
-  provider: string,
+  connectionID: string,
   actionID: ActionID,
+  revision: number,
 ): Promise<void> {
-  const last = await readSignIn(tx, provider);
+  const last = await readSignIn(tx, connectionID);
 
   if (last !== null && last.state !== 'failed' && last.endsAtMs > tx.nowMs) {
     return;
@@ -27,6 +28,6 @@ export async function writeAsked(
     kind: SIGN_IN_KINDS.asked,
     subject: tx.newSubject(SIGN_IN_SUBJECT_TYPE),
 
-    clear: { provider, actionID, expiresAtMs: tx.nowMs + ASKING_LASTS_MS },
+    clear: { connectionID, revision, actionID, expiresAtMs: tx.nowMs + ASKING_LASTS_MS },
   });
 }

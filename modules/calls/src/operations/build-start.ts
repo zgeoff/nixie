@@ -5,7 +5,7 @@ import { CALL_REFUSALS, describeCallRefusal } from '../refusals/call-refusals.ts
 import { readStartRefusal } from '../refusals/read-start-refusal.ts';
 import type { CallParts, CallsScope } from '../types.ts';
 import { CALL_FIELDS } from './call-fields.ts';
-import { CALL_IMPACTS } from './call-impacts.ts';
+import { readSpeechImpact } from './read-speech-impact.ts';
 import { writeCallOpened } from './write-call-opened.ts';
 
 const refusal = z.discriminatedUnion('kind', [
@@ -47,10 +47,10 @@ export function buildStart(
     output: CALL_FIELDS.openedCall,
     refusal,
     describeRefusal: describeCallRefusal,
-    impact: () => CALL_IMPACTS.changes,
+    impact: (_given, tx) => readSpeechImpact(tx, parts),
     describe: () => ({ sentence: 'Call a thread', fields: [] }),
     apply: async (tx, given) => {
-      const refused = await readStartRefusal(tx);
+      const refused = await readStartRefusal(tx, parts);
 
       if (refused !== null) {
         return refuse(refused);

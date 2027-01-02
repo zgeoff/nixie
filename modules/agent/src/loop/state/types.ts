@@ -54,6 +54,10 @@ export interface KeptFiles {
 
 // An ask that is out now.
 export interface AskRow {
+  connection_id: string | null;
+  grant_id: string | null;
+  account_purpose: string | null;
+  price_basis: string | null;
   request_id: string;
   feature: string;
   role: string;

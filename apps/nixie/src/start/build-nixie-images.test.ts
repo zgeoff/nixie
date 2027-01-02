@@ -77,6 +77,31 @@ async function setupTest() {
     return result.value;
   };
 
+  const connect = async (provider: string, key: string) => {
+    const result = await nixie.you.act('models.connect', { provider, key, label: 'Pond' });
+
+    invariant(result.kind === 'done', result.kind);
+
+    const connectionID = result.value.connectionID;
+
+    await act('models.allow', { connectionID, purpose: 'pictures' });
+
+    const settings = await nixie.you.act('images.read-settings', {});
+
+    invariant(settings.kind === 'done');
+
+    const profiles = Object.fromEntries(
+      Object.entries(settings.value.profiles).map(([name, profile]) => [
+        name,
+        profile.provider === provider ? { ...profile, connectionID } : profile,
+      ]),
+    );
+
+    await act('images.change-settings', { profiles });
+
+    return connectionID;
+  };
+
   const openScreen = async () => {
     const hostCommands = nixie.host.capability(nixie.actors.host, ['devices.issue-operator-code']);
 
@@ -143,6 +168,7 @@ async function setupTest() {
   return {
     apis,
     act,
+    connect,
 
     // Gives the whole result, for an operation that refuses.
     actByName: (operation: string, input: unknown) => nixie.you.actByName(operation, input),
@@ -270,7 +296,7 @@ async function setupTest() {
     readCards: async () => {
       const listed = await act('kernel.questions', { state: 'open' });
 
-      const value = z.object({ fields: z.array(z.unknown()) });
+      const value = z.object({ sentence: z.string(), fields: z.array(z.unknown()) });
       const description = z.object({ version: z.string(), value });
 
       return z.array(z.object({ id: z.string(), description })).parse(listed);
@@ -308,10 +334,76 @@ async function setupTest() {
   };
 }
 
+test('it lets the assistant request permission on the chosen account and revoke only recordings', async () => {
+  const ctx = await setupTest();
+  const connectionID = await ctx.connect('gemini', 'garden-morning');
+
+  await ctx.runTool('recordings_change', { connectionID });
+
+  const before = await ctx.act('recordings.read', {});
+  const asked = await ctx.runTool('models_allow', { connectionID, purpose: 'recordings' });
+  const [card] = await ctx.readCards();
+
+  expect(before).toMatchObject({ connectionID, isConnected: false });
+  expect(asked).toContain('approval');
+
+  expect(card?.description.value).toMatchObject({
+    sentence: expect.stringContaining('Pond (Google Gemini)'),
+    fields: expect.arrayContaining([
+      { label: 'Destination', value: 'https://generativelanguage.googleapis.com' },
+      { label: 'Use', value: expect.stringContaining('entire audio file') },
+    ]),
+  });
+
+  invariant(card !== undefined);
+
+  await ctx.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  const during = await ctx.act('recordings.read', {});
+
+  expect(during).toMatchObject({ connectionID, isConnected: true });
+
+  await ctx.runTool('models_revoke', { connectionID, purpose: 'recordings' });
+
+  const accounts = await ctx.act('models.read', {});
+
+  expect(accounts).toMatchObject({ connections: [{ connectionID, permissions: ['pictures'] }] });
+});
+
+test.each([
+  ['openai-key', 'openai'],
+  ['gemini', 'google'],
+  ['venice', 'sketch'],
+])(
+  'it stops after an authentication refusal from %s and marks the account',
+  async (provider, profile) => {
+    const ctx = await setupTest();
+    const connectionID = await ctx.connect(provider, 'fern-sprig-rejected');
+
+    if (profile === 'sketch') {
+      await ctx.act('images.change-settings', {
+        defaultProfile: profile,
+        profiles: { [profile]: { provider, connectionID, model: 'z-image-turbo' } },
+      });
+    }
+
+    await ctx.runTool('images_draw', { prompt: 'a dry stone wall', profile });
+
+    const shown = await ctx.act('models.read', {});
+
+    expect(shown).toMatchObject({ connections: [{ connectionID, state: 'key-refused' }] });
+    expect(ctx.apis.requests).toHaveLength(1);
+  },
+);
+
 test('it draws a picture and changes it without asking, once a provider is connected', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.connect('openai-key', 'pear-pear-pear-pear');
   await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
 
   const [heron] = await ctx.readImages();
@@ -337,7 +429,7 @@ test('it draws a picture and changes it without asking, once a provider is conne
 test('it draws with the other provider when the assistant names its profile', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'gemini', key: 'plum-plum-plum-plum' });
+  await ctx.connect('gemini', 'plum-plum-plum-plum');
   await ctx.runTool('images_draw', { prompt: 'a heron asleep', profile: 'google' });
 
   const images = await ctx.readImages();
@@ -354,15 +446,65 @@ test('it draws with the other provider when the assistant names its profile', as
   ]);
 });
 
+test('it shows the prices of sizes as well as resolutions when they differ on one account', async () => {
+  const ctx = await setupTest();
+  const connectionID = await ctx.connect('openai-key', 'pool-gate-rafters');
+  const models = await ctx.act('models.read', {});
+
+  expect(models).toMatchObject({
+    connections: [
+      {
+        connectionID,
+        choices: [
+          expect.objectContaining({
+            purpose: 'pictures',
+            rates: expect.arrayContaining([
+              { unit: '1536x1024', dollars: 0.05 },
+              { unit: '1K', dollars: 0.06 },
+              { unit: '2K', dollars: 0.12 },
+            ]),
+          }),
+        ],
+      },
+    ],
+  });
+});
+
+test('it explains a disabled account on a drawing profile while another can draw', async () => {
+  const ctx = await setupTest();
+  const other = await ctx.connect('gemini', 'lily-cabin-thrush');
+  const connectionID = await ctx.connect('gemini', 'pine-cedar-heather');
+
+  const choice = { provider: 'gemini', model: 'gemini-3.1-flash-image' };
+
+  await ctx.act('images.change-settings', {
+    profiles: {
+      google: { ...choice, connectionID },
+      landscape: { ...choice, connectionID: other },
+    },
+    defaultProfile: 'landscape',
+  });
+
+  await ctx.act('models.revoke', { connectionID, purpose: 'pictures' });
+
+  const input = { profile: 'google', prompt: 'a sparrow in the snow' };
+
+  const told = await ctx.runTool('images_draw', input);
+
+  expect(told).toContain('Allow pictures for this account');
+  expect(told).not.toContain("isn't connected");
+  expect(ctx.apis.requests).toStrictEqual([]);
+});
+
 test('it tells the assistant every profile with its model when the one it names has no provider', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.connect('openai-key', 'pear-pear-pear-pear');
 
   const told = await ctx.runTool('images_draw', { prompt: 'a heron asleep', profile: 'google' });
 
   expect(told).toBe(
-    "The provider of the profile google isn't connected. The profiles are openai (gpt-image-2.6-flare, the default); google (gemini-nano-banana-3, not connected).",
+    'The profile google can’t draw yet. Choose an account and allow pictures for it. The profiles are openai (gpt-image-2.6-flare, the default); google (gemini-nano-banana-3, unavailable).',
   );
 
   expect(ctx.apis.requests).toStrictEqual([]);
@@ -371,7 +513,7 @@ test('it tells the assistant every profile with its model when the one it names 
 test('it opens a picture for you under the ID that the assistant reads', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.connect('openai-key', 'pear-pear-pear-pear');
 
   const told = await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
 
@@ -386,7 +528,7 @@ test('it opens a picture for you under the ID that the assistant reads', async (
 test('it asks before a photo of yours leaves, and draws from it once you approve', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.connect('openai-key', 'pear-pear-pear-pear');
 
   const photo = await ctx.sendPhoto();
 
@@ -423,7 +565,7 @@ test('it asks before a photo of yours leaves, and draws from it once you approve
 test('it edits a picture that a code run wrote without asking, whatever the code run was given', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.connect('openai-key', 'pear-pear-pear-pear');
 
   const photo = await ctx.sendPhoto();
 
@@ -459,11 +601,10 @@ test.each([
   { price: 'that nobody has set', model: 'orchard-paint', used: 0, unpriced: 1 },
 ])('it draws at a price $price without asking, and shows it with the costs', async (row) => {
   const ctx = await setupTest();
-
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  const connectionID = await ctx.connect('openai-key', 'pear-pear-pear-pear');
 
   await ctx.act('images.change-settings', {
-    profiles: { openai: { provider: 'openai', model: row.model } },
+    profiles: { openai: { connectionID, provider: 'openai-key', model: row.model } },
   });
 
   await ctx.runTool('images_draw', { prompt: 'a heron' });
@@ -491,7 +632,7 @@ test.each([
 test('it shows a drawn picture on a page whose script names it by the ID that the assistant read', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.connect('openai-key', 'pear-pear-pear-pear');
 
   const drawn = await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
 
@@ -529,7 +670,7 @@ test('it shows a drawn picture on a page whose script names it by the ID that th
 test('it serves the widget and its copy at the same address after you forget the original image', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.connect('openai-key', 'pear-pear-pear-pear');
   await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
 
   const [heron] = await ctx.readImages();
@@ -559,7 +700,7 @@ test('it serves the widget and its copy at the same address after you forget the
 test("it keeps a widget's copy of a drawn picture with the picture that you forget", async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.connect('openai-key', 'pear-pear-pear-pear');
   await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
 
   const [heron] = await ctx.readImages();
@@ -740,14 +881,13 @@ test('it names the instance of a tap by the ID that the assistant reads in the l
 
 test('it draws and edits at Venice, refusing unsupported inputs before sending them', async () => {
   const ctx = await setupTest();
-
-  await ctx.act('images.connect', { provider: 'venice', key: 'orchard-picture-key' });
+  const connectionID = await ctx.connect('venice', 'orchard-picture-key');
 
   await ctx.act('images.change-settings', {
     defaultProfile: 'draw',
     profiles: {
-      draw: { provider: 'venice', model: 'z-image-turbo' },
-      edit: { provider: 'venice', model: 'firered-image-edit' },
+      draw: { connectionID, provider: 'venice', model: 'z-image-turbo' },
+      edit: { connectionID, provider: 'venice', model: 'firered-image-edit' },
     },
   });
 
@@ -811,14 +951,13 @@ test('it lists generation and editing limits together in drawing settings', asyn
 
 test('it counts an extra Venice reference in the price and sends it with the source', async () => {
   const ctx = await setupTest();
-
-  await ctx.act('images.connect', { provider: 'venice', key: 'cedar-picture-key' });
+  const connectionID = await ctx.connect('venice', 'cedar-picture-key');
 
   await ctx.act('images.change-settings', {
     defaultProfile: 'draw',
     profiles: {
-      draw: { provider: 'venice', model: 'z-image-turbo' },
-      edit: { provider: 'venice', model: 'flux-2-max-edit' },
+      draw: { connectionID, provider: 'venice', model: 'z-image-turbo' },
+      edit: { connectionID, provider: 'venice', model: 'flux-2-max-edit' },
     },
   });
 
@@ -845,14 +984,13 @@ test('it counts an extra Venice reference in the price and sends it with the sou
 
 test('it edits with a manually configured Venice editor outside the catalogue', async () => {
   const ctx = await setupTest();
-
-  await ctx.act('images.connect', { provider: 'venice', key: 'dawn-drawing-key' });
+  const connectionID = await ctx.connect('venice', 'dawn-drawing-key');
 
   await ctx.act('images.change-settings', {
     defaultProfile: 'draw',
     profiles: {
-      draw: { provider: 'venice', model: 'z-image-turbo' },
-      edit: { provider: 'venice', model: 'watercolour-edit', editReferences: 1 },
+      draw: { connectionID, provider: 'venice', model: 'z-image-turbo' },
+      edit: { connectionID, provider: 'venice', model: 'watercolour-edit', editReferences: 1 },
     },
   });
 
@@ -872,8 +1010,8 @@ test('it edits with a manually configured Venice editor outside the catalogue', 
 test('it discovers image models at connected providers and sends each its own shape and resolution', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('images.connect', { provider: 'openai', key: 'drawing-green-key' });
-  await ctx.act('images.connect', { provider: 'gemini', key: 'drawing-brown-key' });
+  await ctx.connect('openai-key', 'drawing-green-key');
+  await ctx.connect('gemini', 'drawing-brown-key');
 
   await waitFor(async () => {
     const settings = await ctx.act('images.read-settings', {});

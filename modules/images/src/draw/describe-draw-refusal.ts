@@ -12,11 +12,11 @@ export function describeDrawRefusal(refusal: DrawRefusal): string {
       (refused) =>
         `There is no image profile ${refused.profile}. ${formatProfiles(refused.profiles)}`,
     )
-    .with(
-      { kind: 'not-connected' },
-      (refused) =>
-        `The provider of the profile ${refused.profile} isn't connected. ${formatProfiles(refused.profiles)}`,
-    )
+    .with({ kind: 'not-connected' }, (refused) => {
+      const remedy = refused.unavailable?.message ?? 'Choose an account and allow pictures for it.';
+
+      return `The profile ${refused.profile} can’t draw yet. ${remedy} ${formatProfiles(refused.profiles)}`;
+    })
     .with(
       { kind: 'takes-no-picture' },
       (refused) =>
@@ -37,7 +37,7 @@ function formatProfiles(profiles: Extract<DrawRefusal, { profiles: unknown }>['p
     const facts = [
       profile.model,
       ...(profile.isDefault ? ['the default'] : []),
-      ...(profile.isConnected ? [] : ['not connected']),
+      ...(profile.isConnected ? [] : ['unavailable']),
     ];
 
     return `${profile.profile} (${facts.join(', ')})`;

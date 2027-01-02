@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { startStandInGemini } from '@heynixie/inference-gemini/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -703,6 +704,88 @@ test('it shows the picture that you sent from another device, and opens it in fu
   expect(width).toBe(640);
 });
 
+test('it shares a model account between pictures and recordings and stops just one after reload', async () => {
+  const gemini = startStandInGemini();
+
+  registerTestCleanup(gemini.stop);
+
+  gemini.replyTo('GET /v1beta/models', () =>
+    Response.json({ models: [{ name: 'models/gemini-3.1-flash-image' }] }),
+  );
+
+  const ctx = await setupTest({
+    conversation: [],
+    standIns: { 'https://generativelanguage.googleapis.com': new URL(gemini.url).origin },
+  });
+
+  await ctx.openPage('Recordings');
+  await ctx.openSummary('Connect an account');
+  await ctx.clickButton('Connect');
+  await ctx.writeLabelled('Account name', 'Fern studio');
+  await ctx.writeField('main form input[type=password]', 'garden-morning');
+  await ctx.view.scrollTo('input[aria-label="Allow pictures"]');
+  await ctx.view.click('input[aria-label="Allow pictures"]');
+  await ctx.updateLabelled('Recordings model', 'gemini-3.8-flash');
+  await ctx.clickButton('Save the key');
+  await ctx.waitForText('Setup complete.');
+
+  const other = await ctx.openDevice();
+  const before = await other.act('recordings.read', {});
+
+  invariant(before.kind === 'done');
+
+  await ctx.clickButton('Allow recordings');
+  await ctx.waitForText('Stop recordings');
+
+  const during = await other.act('recordings.read', {});
+
+  invariant(during.kind === 'done');
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await ctx.view.reload();
+
+  const reloaded = await ctx.waitForText('Stop recordings');
+
+  expect(reloaded).toContain('Fern studio');
+
+  const layout: unknown = await ctx.view.evaluate(`(() => {
+    const main = document.querySelector('main');
+    const button = Array.from(main.querySelectorAll('button')).find(item => item.textContent.trim() === 'Stop recordings');
+    const box = button.getBoundingClientRect();
+
+    return {
+      fits: main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+      reachable: box.left >= 0 && box.right <= innerWidth,
+    };
+  })()`);
+
+  expect(layout).toStrictEqual({ fits: true, reachable: true });
+
+  await ctx.clickButton('Stop recordings');
+  await ctx.waitForText('Allow recordings for this account');
+
+  const after = await other.act('recordings.read', {});
+  const accounts = await other.act('models.read', {});
+
+  invariant(after.kind === 'done' && accounts.kind === 'done');
+
+  expect([
+    before.value.isConnected,
+    during.value.isConnected,
+    after.value.isConnected,
+  ]).toStrictEqual([false, true, false]);
+
+  expect(accounts.value.connections).toMatchObject([
+    { label: 'Fern studio', connectionID: after.value.connectionID, permissions: ['pictures'] },
+  ]);
+});
+
 test('it takes your call once you save the key, writes the note that you ask for, and keeps the words', async () => {
   const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
 
@@ -720,10 +803,21 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   await ctx.addMicrophone();
   await ctx.openPage('Call settings');
-  await ctx.waitForSelector('main form input[type=password]');
+  await ctx.openSummary('Connect an account');
+
+  const speaker = 'li[aria-label="xAI"] button';
+
+  await ctx.waitForSelector(speaker);
+  await ctx.view.scrollTo(speaker);
+  await ctx.view.click(speaker);
+  await ctx.writeLabelled('Account name', 'Sunroom');
   await ctx.writeField('main form input[type=password]', 'plum-plum-plum-plum');
+  await ctx.view.scrollTo('input[aria-label="Allow live speech"]');
+  await ctx.view.click('input[aria-label="Allow live speech"]');
+  await ctx.updateLabelled('Live speech model', 'grok-voice-3.0');
   await ctx.clickButton('Save the key');
-  await ctx.waitForText('Dollars a minute');
+  await ctx.waitForText('Setup complete.');
+  await ctx.waitForText('Next call');
   await ctx.openPage('Threads');
   await ctx.openPageLink('Conversation');
   await ctx.clickButton('Call');

@@ -16,6 +16,7 @@ import type { WakeLimit } from '../messages/write-delivery.ts';
 import type { ReadRecordOperation } from '../record/build-read-record.ts';
 import type { OrdinaryRecordLookup, ReadRecord, RecordedMessage } from '../record/types.ts';
 import type { ReadRestoredOperation } from '../restores/build-read-restored.ts';
+import type { GrantMigration } from '../state/build-grant-migration.ts';
 import type { ListWaitsOperation } from '../triggers/operations/build-list-waits.ts';
 import type { StopWaitOperation } from '../triggers/operations/build-stop-wait.ts';
 import type { WaitOperation } from '../triggers/operations/build-wait.ts';
@@ -28,6 +29,7 @@ import type {
 import type { GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
 
 export interface ThreadsOptions {
+  readonly grantMigrations?: readonly GrantMigration[];
   readonly capability: KernelPorts['capability'];
   readonly worker:
     | string

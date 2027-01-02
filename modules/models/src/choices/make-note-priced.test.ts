@@ -48,12 +48,24 @@ async function setupTest() {
     },
   );
 
-  await ctx.owner.act('models.connect', { provider: 'orchard', key: 'key-1' });
-  await ctx.owner.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
+  const connected = await ctx.owner.act('models.connect', {
+    provider: 'orchard',
+    key: 'garden-key-1',
+    label: 'Cherry',
+  });
+
+  const connectionID = connected.connectionID;
+
+  await ctx.owner.act('models.allow', { connectionID, purpose: 'conversation' });
+
+  await ctx.owner.act('models.choose', {
+    conversation: { connectionID, provider: 'orchard', model: 'pear-1' },
+  });
 
   const refused: PricedRequest = {
     feature: 'conversation',
     purpose: 'turn',
+    connectionID,
     threadID: 'thread-1',
     turnID: 'turn-1',
     requestID: 'request-1',
@@ -91,7 +103,7 @@ async function setupTest() {
 
       return log
         .map((event) => event.envelope.kind)
-        .filter((kind) => kind === 'models.key-refused' || kind === 'ledger.counted');
+        .filter((kind) => kind === 'models.account-refused' || kind === 'ledger.counted');
     },
   };
 }
@@ -109,7 +121,7 @@ test('it tells the distribution of a request once its own note is kept', async (
 
   expect({ heard, kinds: await ctx.readKinds(), lines: ctx.lines }).toStrictEqual({
     heard: [ctx.refused],
-    kinds: ['models.key-refused', 'ledger.counted'],
+    kinds: ['models.account-refused', 'ledger.counted'],
     lines: [],
   });
 });
@@ -124,7 +136,7 @@ test('it keeps the note of a refused key when the distribution throws after a wr
   });
 
   expect({ kinds: await ctx.readKinds(), lines: ctx.lines }).toStrictEqual({
-    kinds: ['models.key-refused'],
+    kinds: ['models.account-refused'],
     lines: [
       [
         'models.hook_failed',
@@ -146,5 +158,5 @@ test("it keeps the note when the distribution's own port throws inside its write
 
   const kinds = await ctx.readKinds();
 
-  expect(kinds).toStrictEqual(['models.key-refused']);
+  expect(kinds).toStrictEqual(['models.account-refused']);
 });
