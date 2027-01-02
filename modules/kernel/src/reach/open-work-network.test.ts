@@ -809,37 +809,48 @@ test('it refuses work that the service did not list', async () => {
   );
 });
 
-test('it keeps a contact approval within the worker, requester and audience it covered', async () => {
-  const ctx = await setupTest();
+test.each([false, true])(
+  'it keeps an approval within the worker, requester and audience it covered with a scoped reach of %s',
+  async (scoped) => {
+    const ctx = await setupTest();
 
-  const watch = (requesterID: string, audience: string[]) =>
-    ctx.capability(['ferry.watch'], {
-      work: { caller: 'ferry', requesterID, audience },
+    const watch = (requesterID: string, audience: string[]) =>
+      ctx.capability(['ferry.watch'], {
+        work: { caller: 'ferry', requesterID, audience },
+      });
+
+    const first = watch('owner', ['owner']);
+
+    const granted = await first.act('ferry.watch', { route: 'north' });
+
+    invariant(granted.kind === 'done');
+
+    ctx.rules.places.set('https://north.example', 'ask');
+
+    const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: { route: 'north' } };
+
+    const reaches = [
+      {
+        origin: 'https://north.example',
+        coveredBy: granted.actionID,
+        ...(scoped ? { scope } : {}),
+      },
+    ];
+
+    const own = await ctx.open(reaches, { origin: first.origin });
+
+    const broader = await ctx.open(reaches, {
+      origin: watch('owner', ['owner', 'assistant']).origin,
     });
 
-  const first = watch('owner', ['owner']);
+    const other = await ctx.open(reaches, { origin: watch('assistant', ['owner']).origin });
+    const background = await ctx.open(reaches);
 
-  const granted = await first.act('ferry.watch', { route: 'north' });
-
-  invariant(granted.kind === 'done');
-
-  ctx.rules.places.set('https://north.example', 'ask');
-
-  const reaches = [{ origin: 'https://north.example', coveredBy: granted.actionID }];
-
-  const own = await ctx.open(reaches, { origin: first.origin });
-
-  const broader = await ctx.open(reaches, {
-    origin: watch('owner', ['owner', 'assistant']).origin,
-  });
-
-  const other = await ctx.open(reaches, { origin: watch('assistant', ['owner']).origin });
-  const background = await ctx.open(reaches);
-
-  expect([own, broader, other, background].map((opened) => opened.refused.length)).toStrictEqual([
-    0, 1, 1, 1,
-  ]);
-});
+    expect([own, broader, other, background].map((opened) => opened.refused.length)).toStrictEqual([
+      0, 1, 1, 1,
+    ]);
+  },
+);
 
 test('it accepts a retired operation only as historical cover for the original feature and place', async () => {
   const ctx = await setupTest(new Map([['ferry.watch', 'ferry']]));

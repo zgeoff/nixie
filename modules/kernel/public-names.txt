@@ -277,12 +277,12 @@
 @heynixie/kernel HostPlan.findGrant
 @heynixie/kernel HostPlan.findGrant.label
 @heynixie/kernel HostPlan.findGrant.subject
+@heynixie/kernel HostPlan.formerOperations
 @heynixie/kernel HostPlan.importActors
 @heynixie/kernel HostPlan.importActors.actor
 @heynixie/kernel HostPlan.importActors.onImport
 @heynixie/kernel HostPlan.importActors.role
 @heynixie/kernel HostPlan.importActors.state
-@heynixie/kernel HostPlan.formerOperations
 @heynixie/kernel HostPlan.log
 @heynixie/kernel HostPlan.network
 @heynixie/kernel HostPlan.onAnswered
@@ -994,7 +994,6 @@
 @heynixie/kernel ServiceContext.openNetwork.feature
 @heynixie/kernel ServiceContext.openNetwork.origin
 @heynixie/kernel ServiceContext.openNetwork.reaches
-@heynixie/kernel ServiceContext.openNetwork.requester
 @heynixie/kernel ServiceContext.openNetwork.runsWhileHeld
 @heynixie/kernel ServiceContext.openNetwork.signal
 @heynixie/kernel ServiceContext.openNetwork.work

@@ -3,8 +3,8 @@ import { agent, createModelWords } from '@heynixie/agent';
 import type { ThreadToolUse, ThreadToolUses } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
-import type { SubjectRef } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import type { ActionOrigin, SubjectRef } from '@heynixie/kernel';
+import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -14,7 +14,7 @@ import type { SentLine } from './types.ts';
 
 // The line's own feature on the real kernel and the real asks, beside a garden whose turns the test
 // plays by hand.
-async function setupTest() {
+async function setupTest(scoped = false) {
   const kernelPorts = createKernelPorts();
   const scripted = buildScriptedProvider();
   const sent: SentLine[] = [];
@@ -121,6 +121,9 @@ async function setupTest() {
     wakeLimit: { times: 20 },
   });
 
+  const account = { type: 'garden.bed', id: 'planter' };
+  const scope = { uses: [account], input: { purpose: 'activity' } };
+
   const small = {
     kind: 'ready',
     provider: 'greenhouse',
@@ -129,7 +132,7 @@ async function setupTest() {
     model: 'sprout-1',
     contextWindow: 100_000,
     isPriced: true,
-    reaches: [{ origin: 'https://models.garden.test' }],
+    reaches: [{ origin: 'https://models.garden.test', ...(scoped ? { scope } : {}) }],
     send: () => Promise.reject(new Error('the scripted model sends nothing')),
   } as const;
 
@@ -161,7 +164,7 @@ async function setupTest() {
 
   const round = () => testHost.runWorker('workingline.write');
 
-  const useTool = (name: string, threadID = 'bed') => {
+  const useTool = (name: string, threadID = 'bed', origin?: ActionOrigin) => {
     const read = turns.get(threadID);
 
     invariant(read?.turn, 'a tool runs in a turn');
@@ -178,12 +181,19 @@ async function setupTest() {
     };
 
     turns.set(threadID, { ...read, calls: [...read.calls, call] });
-    working.noteUpdate({ kind: 'call', threadID, turnID: read.turn.turnID, name });
+    working.noteUpdate({ kind: 'call', threadID, turnID: read.turn.turnID, name }, origin);
   };
 
   return {
     clock: testHost.clock,
     round,
+    origin: (allowed: boolean) => {
+      const onlyUses = [{ type: account.type, in: allowed ? [account.id] : [] }];
+
+      return kernelPorts.capability('assistant', [], [account], { onlyUses }).origin;
+    },
+    stop: () =>
+      testHost.write(garden, (tx) => tx.stopCause({ type: 'garden.bed', id: account.id })),
     sent,
     requests: scripted.requests,
     script: scripted.push,
@@ -770,3 +780,34 @@ test('it gives up on a model that takes over 10 seconds, and asks again about ne
 
   expect(ctx.sent).toStrictEqual([{ threadID: 'bed', value: 'Counting the pots…' }]);
 });
+
+test.each(['missing', 'limited', 'stopped', 'allowed'] as const)(
+  'it obeys the turn’s own grant for a background line when the caller is %s',
+  async (state) => {
+    const ctx = await setupTest(true);
+
+    ctx.script({ text: 'Labelling the planters' });
+    ctx.show(1);
+
+    await ctx.startTurn();
+
+    const origin = state === 'missing' ? undefined : ctx.origin(state !== 'limited');
+
+    ctx.useTool('sort', 'bed', origin);
+
+    if (state === 'stopped') {
+      await ctx.stop();
+    }
+
+    ctx.clock.advance(6000);
+
+    await ctx.round();
+
+    await waitForQuiet();
+
+    const expected = state === 'allowed' ? 1 : 0;
+
+    expect(ctx.requests).toHaveLength(expected);
+    expect(ctx.sent).toHaveLength(expected);
+  },
+);

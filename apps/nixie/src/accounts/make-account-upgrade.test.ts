@@ -207,12 +207,17 @@ async function setupTest() {
   const created = await createInstallation(opened.store, {
     ...deps,
     keyRing: opened.keyRing,
-    roles: NIXIE_ROLES,
+
+    // This installation still assigned a role to the assistant.
+    roles: { ...NIXIE_ROLES, assistant: 'the assistant' },
     build: (actors) => ({
       plan: buildTestPlan({
         features: [...features, proposals],
         services: [secrets.create({ alsoKnown: new Set() })],
-        yourActorID: actors.owner.id,
+        authority: {
+          questionAccess: (id) => (id === actors.owner.id ? 'answer' : 'read'),
+          coversContact: (id) => id === actors.owner.id,
+        },
         policy: (_wired, input) =>
           input.actor.id === actors.owner.id
             ? allowAll()

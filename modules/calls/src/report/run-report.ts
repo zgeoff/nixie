@@ -49,7 +49,7 @@ async function askForSummary(parts: CallParts, step: CallStep) {
 
   const answered = await parts.asks.ask({
     role: SUMMARY_ROLE,
-    requester: step.origin,
+    origin: step.origin,
     system: SYSTEM,
     prompt: transcript,
     maxTokens: MOST_SUMMARY_TOKENS,

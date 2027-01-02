@@ -1,5 +1,5 @@
-import type { Ask, ThreadToolUses, ToolUseQuery } from '@heynixie/agent';
-import type { Clock, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { ThreadToolUses, ToolUseQuery } from '@heynixie/agent';
+import type { ActionOrigin, Clock, SubjectRef, WiredRead } from '@heynixie/kernel';
 
 // A new line for the pages that show the thread, or null to take the last one away.
 export interface SentLine {
@@ -8,10 +8,6 @@ export interface SentLine {
 }
 
 export interface WorkingLineOptions {
-  readonly readRequester?: (
-    wired: WiredRead,
-    threadID: string,
-  ) => Promise<NonNullable<Ask['requester']> | null>;
   readonly clock: Clock;
 
   // The newest calls of a thread's open turn, with known secrets already out.
@@ -42,6 +38,7 @@ export interface WorkingLineOptions {
 export interface OpenTurn {
   readonly threadID: string;
   readonly turnID: string;
+  origin: ActionOrigin | undefined;
 
   // When it began, or null until a round has read it.
   startedAtMs: number | null;

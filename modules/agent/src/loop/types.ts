@@ -135,7 +135,8 @@ export interface ModelRetry {
   readonly nextAtMs: number;
 }
 
-export type WriteUpdate = (update: LoopUpdate) => void;
+// Keep the caller with a live update. Only the update itself can go to a page.
+export type WriteUpdate = (update: LoopUpdate, origin?: ActionOrigin) => void;
 
 export interface LoopSettings {
   // The shortest and the longest wait before another look at a turn that neither a commit nor a time

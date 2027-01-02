@@ -223,7 +223,7 @@ test('it closes a pending price change when the selected account rotates, even w
   invariant(rule.kind === 'done');
 
   const assistant = ctx.nixie.host.capability(
-    ctx.nixie.actors.assistant,
+    getTestAgent(ctx.nixie),
     ['calls.change', 'recordings.change'],
     {
       cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],

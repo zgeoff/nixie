@@ -346,29 +346,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const workingLine = buildNixieWorkingLine(parts, {
-    readRequester: async (wired, threadID) => {
-      const access = await profilePorts.readContextAccess(wired, threadID);
-
-      if (access === null) {
-        return null;
-      }
-
-      const profile = await registry.readByActor(wired, access.actorID);
-
-      if (profile.kind !== 'active') {
-        return null;
-      }
-
-      const worker = await registry.resolveWorker(wired, profile.identity.agentID);
-
-      if (worker.kind !== 'active') {
-        return null;
-      }
-
-      const cause = [worker.subject, worker.grant, { type: 'threads.thread', id: threadID }];
-
-      return needs.capability(access.actorID, [], cause, { onlyUses: worker.onlyUses }).origin;
-    },
     readToolUses: (wired, query) => running.readToolUses(wired, query),
     readWaitingQuestions: needs.readWaitingQuestions,
     readPersona: async (wired, inboxID) => {

@@ -122,7 +122,7 @@ async function setupTest(hasRecordings = true, media?: MediaAdapters) {
     scripted,
     draw: () =>
       nixie.host
-        .capability(nixie.actors.assistant, ['images.draw'], {
+        .capability(getTestAgent(nixie), ['images.draw'], {
           cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
         })
         .act('images.draw', { prompt: 'leaves', profile: 'paper' }),

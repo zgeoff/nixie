@@ -7,7 +7,6 @@ import { makePreviewWriter } from './make-preview-writer.ts';
 import { pickRunningInput } from './pick-running-input.ts';
 
 export interface NixieWorkingLineNeeds {
-  readonly readRequester: NonNullable<WorkingLineOptions['readRequester']>;
   readonly readToolUses: AgentReads['readToolUses'];
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
   readonly readPersona: WorkingLineOptions['readPersona'];
@@ -34,7 +33,6 @@ export function buildNixieWorkingLine(
   const line = createWorkingLine({
     clock: parts.clock,
     readToolUses: needs.readToolUses,
-    readRequester: needs.readRequester,
     readWaitingQuestions: needs.readWaitingQuestions,
     readPersona: needs.readPersona,
     pickRunningInput: (toolName, input) => pickRunningInput(needs.listFeatures(), toolName, input),
@@ -42,10 +40,10 @@ export function buildNixieWorkingLine(
     writeLine: live.previewsFor(WORKING_LINE_NAME),
   });
 
-  const onUpdate: WriteUpdate = (update) => {
+  const onUpdate: WriteUpdate = (update, origin) => {
     writePreview(update);
 
-    line.noteUpdate(update);
+    line.noteUpdate(update, origin);
   };
 
   return { feature: line.feature, onUpdate };

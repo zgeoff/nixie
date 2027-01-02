@@ -1,6 +1,8 @@
 import { match } from 'ts-pattern';
+import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import { runPolicy } from '../act/run-policy.ts';
 import type { ActDeps } from '../act/types.ts';
+import { withActorLifetime } from '../actors/with-actor-lifetime.ts';
 import { isUseAllowed } from '../authoring/is-use-allowed.ts';
 import { systemActor } from '../authoring/system-actor.ts';
 import type { KernelReadTx } from '../kernel-parts.ts';
@@ -63,7 +65,9 @@ export async function judgePlace(
     return worker;
   }
 
-  if (named.scope.uses.some((used) => !isUseAllowed(origin.onlyUses, used))) {
+  const stopped = await readStoppedCause(ktx, withActorLifetime(origin.actor.id, origin.cause));
+
+  if (stopped !== null || named.scope.uses.some((used) => !isUseAllowed(origin.onlyUses, used))) {
     return {
       isAllowed: false,
       reason: 'The caller cannot use this account.',

@@ -301,7 +301,10 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
                 feature: chosen.owner ?? feature,
                 work: MODEL_WORK,
                 reaches: chosen.reaches,
-                ...(chosen.reaches.some((reach) => reach.scope !== undefined) || step.origin.work !== undefined ? { origin: step.origin } : {}),
+                ...(chosen.reaches.some((reach) => reach.scope !== undefined) ||
+                step.origin.work !== undefined
+                  ? { origin: step.origin }
+                  : {}),
                 signal,
               }),
             tellSent:
@@ -445,7 +448,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
             return step.act(`context/${readID}`, operation, input, { signal });
           },
-          onUpdate: options.onUpdate ?? (() => {}),
+          onUpdate: (update) => options.onUpdate?.(update, step.origin),
           settings,
           timeZone: zone,
           ownerName: options.ownerName,
