@@ -13,8 +13,6 @@ function setupTest() {
     tries: 5,
     keyFirstAttemptAtMs: 0,
     nowMs: 1000,
-    isWorking: false,
-    failedLooks: 0,
   };
 
   return { lost };
@@ -68,42 +66,6 @@ test.each([
     probe: { kind: 'landed', sent: 'm-1' },
     facts: { isAnswered: true },
     step: { kind: 'done', sent: 'm-1' },
-  },
-  {
-    name: 'never goes on with your answer while the service may still work on it',
-    probe: { kind: 'unknown' },
-    facts: { isAnswered: true, isWorking: true },
-    step: { kind: 'look-again', atMs: 31_000 },
-  },
-  {
-    name: 'looks at the time the service gave',
-    probe: { kind: 'working', lookAtMs: 9000 },
-    facts: {},
-    step: { kind: 'look-again', atMs: 9000 },
-  },
-  {
-    name: 'looks again no sooner than a second from now',
-    probe: { kind: 'working', lookAtMs: 0 },
-    facts: {},
-    step: { kind: 'look-again', atMs: 2000 },
-  },
-  {
-    name: 'looks again a second from now when the service gave no real time',
-    probe: { kind: 'working', lookAtMs: Number.NaN },
-    facts: {},
-    step: { kind: 'look-again', atMs: 2000 },
-  },
-  {
-    name: 'looks again later at work that goes on, and never repeats it',
-    probe: { kind: 'unknown' },
-    facts: { retry: { kind: 'repeatable' }, isWorking: true, failedLooks: 3 },
-    step: { kind: 'look-again', atMs: 1_801_000 },
-  },
-  {
-    name: 'gives up on work that goes on at the fifth look in a row that could not tell',
-    probe: { kind: 'unknown' },
-    facts: { retry: { kind: 'repeatable' }, isWorking: true, failedLooks: 4 },
-    step: { kind: 'give-up', reason: 'probe-unknown' },
   },
 ] satisfies {
   name: string;

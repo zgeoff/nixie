@@ -100,7 +100,6 @@ async function writeNewSendEvent(
           is_restored: 0,
           when_unknown: queued.whenUnknown,
           brought_by: queued.broughtBy ?? null,
-          failed_looks: 0,
           found_digest: null,
           last_seq: event.seq,
         })
@@ -208,7 +207,6 @@ async function writeNewSendEvent(
 
           // "Send it again" lets one attempt go, so a later one starts without it.
           owner_retry_at_ms: isOwnerRetry(held) ? held.owner_retry_at_ms : null,
-          failed_looks: 0,
           key_first_attempt_at_ms: eb.fn.coalesce('key_first_attempt_at_ms', eb.val(event.atMs)),
         }))
         .where('send_id', '=', sendID)
@@ -246,30 +244,14 @@ async function writeNewSendEvent(
         unknown_streak: unknown.streak,
         next_attempt_at_ms: unknown.probeAtMs,
         may_have_gone: 1,
-        failed_looks: 0,
         ...pickSpentAnswer(held),
       });
     })
-    .with('kernel.send-working', async (kind) => {
-      const held = await readRow();
-
-      await update({
-        state: 'working',
-        next_attempt_at_ms: parseSendClear(kind, clear).lookAtMs,
-        may_have_gone: 1,
-        ...pickSpentAnswer(held),
-      });
-    })
-    .with('kernel.send-probed', async (kind) => {
+    .with('kernel.send-probed', (kind) => {
       const found = parseSendClear(kind, clear).found;
 
-      const held = await readRow();
-
-      const hasFailed = held.state === 'working' && found === 'unknown';
-
-      await update({
+      return update({
         next_attempt_at_ms: null,
-        failed_looks: hasFailed ? held.failed_looks + 1 : 0,
         ...(found === 'missing' ? { may_have_gone: 0 } : {}),
       });
     })

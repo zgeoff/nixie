@@ -12,11 +12,9 @@ import { resolveTries } from '../resolve-tries.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
-import { readStanding } from './read-standing.ts';
 import { writeNeverWent } from './write-never-went.ts';
 import { writeNextTry } from './write-next-try.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
-import { writeSendWorking } from './write-send-working.ts';
 import { writeUnprobed } from './write-unprobed.ts';
 import { writeUnresolved } from './write-unresolved.ts';
 
@@ -43,7 +41,7 @@ export async function writeProbeResult(
   const before = await readSendRow(ktx, probed.sendID);
 
   if (
-    (before?.state !== 'unknown' && before?.state !== 'working') ||
+    before?.state !== 'unknown' ||
     before.next_attempt_at_ms === null ||
     before.attempts !== probed.attempt
   ) {
@@ -97,8 +95,6 @@ export async function writeProbeResult(
     tries,
     keyFirstAttemptAtMs: row.key_first_attempt_at_ms ?? ktx.nowMs,
     nowMs: ktx.nowMs,
-    isWorking: before.state === 'working',
-    failedLooks: before.failed_looks,
   });
 
   await match(step)
@@ -111,13 +107,6 @@ export async function writeProbeResult(
     .with({ kind: 'never-went' }, () =>
       writeNeverWent(ktx, deps, row, () => resolveStartBefore(send, intent.value, row)),
     )
-    .with({ kind: 'look-again' }, async (look) => {
-      const standing = await readStanding(ktx, deps, row);
-
-      await (standing.isStoppedSinceRetry
-        ? writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'stop' })
-        : writeSendWorking(ktx, deps, row, look.atMs));
-    })
     .with({ kind: 'give-up' }, (unresolved) => writeUnresolved(ktx, deps, row, unresolved))
     .exhaustive();
 }

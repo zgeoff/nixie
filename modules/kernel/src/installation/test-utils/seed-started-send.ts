@@ -33,7 +33,6 @@ export async function seedStartedSend(
       is_restored: 0,
       when_unknown: 'ask',
       brought_by: null,
-      failed_looks: 0,
       found_digest: null,
       last_seq: 0,
       outcome_event_id: null,

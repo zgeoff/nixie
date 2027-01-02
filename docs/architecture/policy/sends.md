@@ -49,9 +49,8 @@ words sent to the same person. A probe can confirm a message by its ID in the se
 the user has changed mailboxes, an empty search of the new one can't settle what happened in the old
 one.
 
-When a service reports that it's still working, the kernel can check again without starting the work
-over. A service that can prove the request is missing allows another attempt within the retry limit.
-An inconclusive check can't serve as that proof.
+A service that can prove the request is missing allows another attempt within the retry limit. An
+inconclusive check can't serve as that proof.
 
 ## Action keys and send keys
 

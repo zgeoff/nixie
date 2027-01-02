@@ -46,7 +46,6 @@ export { listSchemaNodes } from './authoring/list-schema-nodes.ts';
 export { NeedsUserError } from './authoring/needs-user-error.ts';
 export { refuse } from './authoring/refuse.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
-export { StillWorkingError } from './authoring/still-working-error.ts';
 
 export type {
   ActionID,

@@ -11,7 +11,7 @@ export interface SendStanding {
   // The work that asked for it was stopped, so no attempt follows the one that is out.
   readonly isStopped: boolean;
 
-  // It was stopped after the user last chose to send it again, so work that goes on ends too.
+  // It was stopped after the user last chose to send it again, so that choice no longer lets it go.
   readonly isStoppedSinceRetry: boolean;
 }
 

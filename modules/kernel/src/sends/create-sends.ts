@@ -267,7 +267,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
     abandonForCause: async (ktx, cause) => {
       // A probe goes on, and so does an open question about whether the send happened.
-      const rows = await readSends(ktx, ['queued', 'working']);
+      const rows = await readSends(ktx, ['queued']);
 
       const stopped: SendRow[] = [];
 
@@ -293,7 +293,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         .selectFrom('kernel_sends')
         .selectAll()
         .where('action_id', '=', actionID)
-        .where('state', 'in', ['queued', 'waiting-answer', 'unknown', 'working'])
+        .where('state', 'in', ['queued', 'waiting-answer', 'unknown'])
         .execute();
 
       ktx.afterCommit(() => {

@@ -47,9 +47,8 @@ export const sendClearSchemas = {
       ])
       .nullable(),
   }),
-  'kernel.send-working': z.object({ attempt: z.int(), lookAtMs: timeMs }),
   'kernel.send-probed': z.object({
-    found: z.enum(['landed', 'missing', 'working', 'unknown']),
+    found: z.enum(['landed', 'missing', 'unknown']),
   }),
   'kernel.send-outcome': z.object({
     kind: z.enum(['done', 'failed', 'abandoned']),
