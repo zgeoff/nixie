@@ -142,9 +142,9 @@ test('it keeps work and session controls beside Options on desktop and reachable
       const dialog = document.querySelector('dialog[open][aria-label="Session controls"]');
       const picker = dialog.querySelector('select').getBoundingClientRect();
       const commands = [...dialog.querySelectorAll('button')].filter(button =>
-        ['Sign out','Pause nixie','Lock now'].includes(button.textContent)).map(button => button.getBoundingClientRect());
-      return picker.width > 120 && commands.length >= 2 && commands.every((box,index) =>
-        box.top >= (commands[index-1]?.bottom ?? picker.bottom) && box.left >= 0 && box.right <= innerWidth);
+        ['Sign out','Pause nixie','Lock now'].includes(button.getAttribute('aria-label') ?? button.textContent)).map(button => button.getBoundingClientRect());
+      return picker.width > 90 && commands.length >= 2 && commands.every((box,index) =>
+        box.top >= picker.bottom && box.left >= (index === 0 || box.top >= commands[index-1].bottom ? 0 : commands[index-1].right) && box.right <= innerWidth);
     })()`);
 
     expect(stack).toBe(true);

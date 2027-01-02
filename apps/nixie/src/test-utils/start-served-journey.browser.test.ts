@@ -72,10 +72,11 @@ async function setupTest() {
     store,
     runtime,
 
-    // The closed drawer keeps its buttons mounted. Wait for the status read to enable Pause,
-    // then check what a person sees with the drawer closed.
+    // A page shows nothing of its own until the status is read, and a pause shows a banner over it.
     waitForRunningPage: async (page: Awaited<ReturnType<typeof openBrowserPage>>) => {
-      await page.waitForButton('Pause nixie');
+      await page.waitForSelector(
+        'body:not(:has(section[aria-label="nixie is paused"])) main :is(textarea:enabled, h1)',
+      );
 
       return page.waitForText('Yap');
     },
@@ -362,7 +363,7 @@ test('it pauses nixie from session controls and offers resume on the page', asyn
 
   expect(running).not.toInclude('Pause nixie');
 
-  await page.view.click('button[aria-label="Session controls"]');
+  await page.clickButton('Session controls');
   await page.clickButton('Pause nixie');
   await page.waitForSelector('button[aria-label="Session controls"][aria-expanded=false]');
 
@@ -386,7 +387,7 @@ test('it shows a pause and a resume that another device makes while the window i
   const page = await ctx.openHTTP2Page(served);
 
   await page.signIn();
-  await page.waitForButton('Pause nixie');
+  await ctx.waitForRunningPage(page);
 
   const enrolled = await served.enrol('Laptop');
 
@@ -468,8 +469,8 @@ test('it keeps trying the pause while nixie is stopped, and finishes it once nix
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
-  await page.view.click('button[aria-label="Session controls"]');
-  await page.waitForText('Pause nixie');
+  await page.clickButton('Session controls');
+  await page.waitForButton('Pause nixie');
   await served.stop();
   await page.clickButton('Pause nixie');
   await page.waitForText('nixie has not answered. Trying again…');
@@ -568,14 +569,14 @@ test('it switches between the formatted script and its exact input without chang
   await page.clickButton('1 tool call');
   await page.waitForText('Run a script → done');
 
-  const input = 'dialog[open] section[aria-label="Input"]';
+  const input = 'dialog[open] section:has(h3):has(pre)';
 
   const readCode = (): Promise<unknown> =>
     page.view.evaluate(`document.querySelector('${input} pre').textContent`);
 
   const readResult = (): Promise<unknown> =>
     page.view.evaluate(
-      `document.querySelector('dialog[open] section[aria-label="Result"]').innerText`,
+      `[...document.querySelectorAll('dialog[open] section')].find((section) => section.firstElementChild.textContent === 'Result').innerText`,
     );
 
   // The formatter can load before the next browser call.
@@ -605,14 +606,14 @@ test('it switches between the formatted script and its exact input without chang
 
   const layout = await page.view.evaluate(`(() => {
     const source = document.querySelector('${input} pre');
-    const inputTitle = document.querySelector('${input} > p');
-    const result = document.querySelector('dialog[open] section[aria-label="Result"] pre');
+    const inputTitle = [...document.querySelectorAll('dialog[open] section')].find((section) => section.firstElementChild.textContent === 'Input').firstElementChild;
+    const result = [...document.querySelectorAll('dialog[open] section')].find((section) => section.firstElementChild.textContent === 'Result').querySelector('pre');
     const hasGap = (label, value) =>
       value.getBoundingClientRect().top > label.getBoundingClientRect().bottom;
     return {
       fits: source.scrollWidth <= source.clientWidth,
       afterInput: hasGap(inputTitle, inputTitle.nextElementSibling),
-      afterResultLabel: hasGap(result.previousElementSibling, result),
+      afterResultLabel: hasGap(result.closest('section').firstElementChild, result),
     };
   })()`);
 
@@ -1265,7 +1266,6 @@ test('it keeps note actions in place as history loads and confirms forgetting in
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
-  await page.waitForButton('Pause nixie');
   await page.holdReplies('notebook.versions');
   await page.watchButton('Note actions');
   await page.view.click('header nav a[href="/files"]');
@@ -1302,7 +1302,6 @@ test('it keeps the buttons of a page in place when the banner above them loads',
   await page.waitForSelector('button[aria-label="Session controls"]');
   await page.waitForPaint();
   await page.releaseReplies();
-  await page.waitForButton('Pause nixie');
   await page.waitForSelector('form[role="search"] button');
 
   const tops = await page.readButtonTops();
@@ -1811,8 +1810,8 @@ test('it opens the thread list over a phone, and gives the focus back on Escape,
     page.view.evaluate(`(() => {
       const menu = document.querySelector('dialog[aria-label="Browse threads"]');
       return {
-        isOpen: menu.open,
-        holdsFocus: menu.contains(document.activeElement),
+        isOpen: menu?.open === true,
+        holdsFocus: menu?.contains(document.activeElement) === true,
         isButtonFocused: document.activeElement.matches('button[aria-label="Browse threads"]'),
       };
     })()`);
@@ -2183,7 +2182,7 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   const asked = await page.waitForText('Other records and past conversations stay.');
 
-  await page.waitForSelector('[aria-label="Forget this file"] button:enabled');
+  await page.waitForSelector('dialog[aria-label="Forget this file?"] button:enabled');
   await page.clickButton('Forget for good');
 
   const listed = await page.waitForText('No files yet.');
@@ -2295,10 +2294,13 @@ test('it forgets an action from the conversation and keeps the program’s files
   await page.waitForText('exitCode');
   await page.clickButton('Tool actions');
   await page.clickButton('Forget');
-  await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
+  await page.waitForSelector('dialog[aria-label="Forget this action?"] button:enabled');
 
   const asked = await page.view.evaluate<string>(
-    `document.querySelector('[aria-label="Forget this action"] > span').textContent`,
+    `(() => {
+      const dialog = document.querySelector('dialog[aria-label="Forget this action?"]');
+      return document.getElementById(dialog.getAttribute('aria-describedby')).textContent;
+    })()`,
   );
 
   await page.clickButton('Forget for good');
@@ -2555,7 +2557,7 @@ test('it shows on the open failures page what keeps failing, and that it recover
 
   await page.signIn();
   await page.view.navigate(`${served.url}/failures`);
-  await page.waitForText('Nothing keeps failing.');
+  await page.waitForText('Nothing keeps failing');
 
   // The clean-up waits 10 seconds after a round that failed, and shows from its second.
   ctx.clock.advance(10_000);
@@ -2568,11 +2570,11 @@ test('it shows on the open failures page what keeps failing, and that it recover
 
   ctx.clock.advance(10_000);
 
-  const recovered = await page.waitForText('Nothing keeps failing.');
+  const recovered = await page.waitForText('Nothing keeps failing');
 
   expect({ failing, isGone: !recovered.includes('sandboxes.clean-up') }).toStrictEqual({
     failing: expect.stringMatching(
-      /sandboxes\.clean-up\s+Retrying\s+the sandbox runtime would not destroy 1 sandboxes\s+Since .+ · 2 failures/u,
+      /sandboxes\.clean-up\s+Retrying\s+Since .+ · 2 failures\s+the sandbox runtime would not destroy 1 sandboxes/u,
     ),
     isGone: true,
   });
@@ -2595,7 +2597,7 @@ test('it loads a seventh tab, and sends a message from the first, with seven tab
     const page = await openBrowserPage(served.url, served.issueCode);
 
     await page.view.navigate(`${served.url}/failures`);
-    await page.waitForText('Nothing keeps failing.');
+    await page.waitForText('Nothing keeps failing');
     await page.hide();
   }
 
@@ -2620,7 +2622,7 @@ test('it shows each of ten pages that you open one right after another, and hold
 
   for (let load = 1; load <= 10; load += 1) {
     await page.view.navigate(`${counter.url}/failures?load=${String(load)}`);
-    await page.waitForText('Nothing keeps failing.');
+    await page.waitForText('Nothing keeps failing');
   }
 
   await waitFor(() => {
@@ -2817,7 +2819,7 @@ test('it never lets you press Interrupt for a turn that ended while the tab was 
   });
 
   // Until the page hears that nixie took the message, it could show the message's copy beside it.
-  await page.waitForText('And the ferns? Sent');
+  await page.waitForText('And the ferns?\n\nSent');
 
   const couldInterrupt = await page.readPressable();
 
@@ -3628,7 +3630,7 @@ test('it posts once a message you wrote while nixie was stopped, with two tabs o
   await served.stop();
   await page.send('I watered the ferns.');
   await page.waitForButton('Discard');
-  await page.view.click('button[aria-label="Session controls"]');
+  await page.clickButton('Session controls');
   await page.clickButton('Sign out');
   await page.waitForSelector('dialog[open][aria-label="Sign out"]');
   await page.waitForPaint();
@@ -3822,7 +3824,7 @@ test('it locks and opens every tab of the browser together, and shows nothing of
   await first.signInWithPasskey();
   await second.view.navigate(`${served.url}/approvals`);
   await ctx.waitForRunningPage(second);
-  await first.view.click('button[aria-label="Session controls"]');
+  await first.clickButton('Session controls');
   await first.clickButton('Lock now');
 
   const covers = [
@@ -3921,7 +3923,7 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.view.click('button[aria-label="Session controls"]');
+  await page.clickButton('Session controls');
   await page.waitForText('Lock now');
   await page.setOffline(true);
   await page.clickButton('Lock now');
@@ -4272,7 +4274,7 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
 
   await waitForWatchers(1);
 
-  await first.view.click('button[aria-label="Session controls"]');
+  await first.clickButton('Session controls');
   await first.clickButton('Sign out');
   await first.clickButton('Sign out now');
 
@@ -4306,7 +4308,7 @@ test('it sends from five visible windows beside one minimized window on HTTP/1',
     const page = await openBrowserPage(counter.url, served.issueCode);
 
     await page.view.navigate(`${counter.url}/failures`);
-    await page.waitForText('Nothing keeps failing.');
+    await page.waitForText('Nothing keeps failing');
 
     visible.push(page);
   }
@@ -4335,7 +4337,7 @@ test('it sends from five visible windows beside one minimized window on HTTP/1',
 
   expect(states).toStrictEqual(['visible', 'visible', 'visible', 'visible', 'visible', 'hidden']);
 
-  await first.view.click('button[aria-label="Session controls"]');
+  await first.clickButton('Session controls');
   await first.clickButton('Pause nixie');
   await first.waitForText('nixie is paused since');
 });
