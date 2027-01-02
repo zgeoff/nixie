@@ -328,7 +328,7 @@ test('it clears a model override when you switch to an agent whose models cannot
   ctx.stub.updateResult('models.list', { kind: 'unreachable', operation: 'models.list' });
 
   await ctx.user.selectOptions(ctx.rendered.getByLabelText('Agent'), 'agent-maple');
-  await ctx.rendered.findByRole('button', { name: 'Reload model choices' });
+  await ctx.rendered.findByRole('button', { name: 'Try again' });
 
   expect(ctx.rendered.getByLabelText('Model')).toHaveValue('');
   expect(ctx.rendered.queryByRole('option', { name: 'wide' })).toBeNull();
