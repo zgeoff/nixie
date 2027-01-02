@@ -275,6 +275,7 @@ export function createHealth(options: HealthOptions) {
         level: 'alert' as const,
         text: issue.text,
         page: await readPage(tx.wired, issue),
+        ...(issue.rewordedAtMs === null ? {} : { rewordedAtMs: issue.rewordedAtMs }),
       });
     }
 

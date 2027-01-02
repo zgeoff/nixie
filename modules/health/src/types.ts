@@ -47,6 +47,7 @@ interface IssuesTable {
   needs_user: 0 | 1;
   thread_id: string | null;
   opened_at_ms: number;
+  reworded_at_ms: number | null;
 }
 
 export interface HealthTables {

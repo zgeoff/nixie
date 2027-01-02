@@ -11,6 +11,9 @@ const storedCover = z.object({
   type: z.string(),
   id: z.string(),
   sinceMs: z.int(),
+
+  // Left out for an item whose words never changed while it waited.
+  rewordedAtMs: z.int().optional(),
   isNew: z.boolean(),
 });
 

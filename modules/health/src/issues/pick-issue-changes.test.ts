@@ -6,7 +6,14 @@ function setupTest() {
 
   return {
     dry,
-    open: { ...dry, issueID: 'hli-1', part: 'water', threadID: null, openedAtMs: 0 },
+    open: {
+      ...dry,
+      issueID: 'hli-1',
+      part: 'water',
+      threadID: null,
+      openedAtMs: 0,
+      rewordedAtMs: null,
+    },
     nothing: { opens: [], changes: [], closes: [], pending: new Map<string, number>() },
   };
 }
@@ -80,6 +87,20 @@ test('it forgets a wait that the check no longer reports', () => {
     part: 'water',
     open: [],
     outcome: { kind: 'reported', issues: [], canClose: true },
+    pending: new Map([['pump', 0]]),
+    nowMs: 1_000_000,
+  });
+
+  expect(picked).toStrictEqual(ctx.nothing);
+});
+
+test('it forgets a wait that the check leaves out before its first look has ended', () => {
+  const ctx = setupTest();
+
+  const picked = pickIssueChanges({
+    part: 'water',
+    open: [],
+    outcome: { kind: 'reported', issues: [], canClose: false },
     pending: new Map([['pump', 0]]),
     nowMs: 1_000_000,
   });

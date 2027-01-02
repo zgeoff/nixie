@@ -22,5 +22,6 @@ export async function readOpenIssues(
     needsUser: row.needs_user === 1,
     threadID: row.thread_id,
     openedAtMs: row.opened_at_ms,
+    rewordedAtMs: row.reworded_at_ms,
   }));
 }

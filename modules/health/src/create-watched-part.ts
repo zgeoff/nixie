@@ -148,8 +148,9 @@ export function createWatchedPart(given: PartCheck, clock: Clock): WatchedPart {
       if (!hasLooked) {
         state.dueAtMs = startedAtMs + Math.min(FIRST_LOOK_EVERY_MS, everyMs);
 
+        // The part stays not checked yet, but this run reports nothing, as a wait to open must hear.
         if (answer.kind === 'ended' && answer.report.isReady) {
-          return null;
+          return toOutcome(answer, false);
         }
       }
 

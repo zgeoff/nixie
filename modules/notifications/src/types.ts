@@ -17,6 +17,10 @@ export interface WaitingItem {
   // What a notice says of it.
   readonly text: string;
 
+  // When the text last changed while the item waited. A notice then replaces the old words with no
+  // sound.
+  readonly rewordedAtMs?: number;
+
   // The page of nixie that a tap on the notice opens for it. Left out, the approvals.
   readonly page?: string;
 }
@@ -212,6 +216,7 @@ export interface CoveredItem {
   readonly type: string;
   readonly id: string;
   readonly sinceMs: number;
+  readonly rewordedAtMs?: number | undefined;
 
   // No notice before it had covered the item.
   readonly isNew: boolean;

@@ -11,6 +11,9 @@ export interface OpenIssue {
   // The thread it is about, or null.
   readonly threadID: string | null;
   readonly openedAtMs: number;
+
+  // When its text last changed, or null when it says what it opened with.
+  readonly rewordedAtMs: number | null;
 }
 
 // What one run of a check says of its part. canClose is false while the check's first look hasn't

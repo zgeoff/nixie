@@ -13,6 +13,7 @@ export const HEALTH_MIGRATIONS: readonly Migration[] = [
         needs_user INTEGER NOT NULL CHECK (needs_user IN (0, 1)),
         thread_id TEXT,
         opened_at_ms INTEGER NOT NULL,
+        reworded_at_ms INTEGER,
         UNIQUE (part, issue_key)) STRICT`.execute(db);
     },
   },

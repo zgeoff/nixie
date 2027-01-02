@@ -28,7 +28,8 @@ displays the text even when locked, unless its settings hide notification previe
 
 Waiting cards and open platform issues share one notice, with one line for each. A tap opens the
 page that fixes them when they all share one, and the approvals page otherwise. Each update replaces
-that notice. Each message has its own notice, so updating the cards leaves messages in place.
+that notice. When an issue that still waits says something new, the replacement makes no sound. Each
+message has its own notice, so updating the cards leaves messages in place.
 
 The server remembers which cards the previous notice covered. If a new question replaces one the
 user answered, nixie can alert the user even though the number of questions stays the same. If the

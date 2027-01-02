@@ -29,11 +29,9 @@ export function pickIssueChanges(facts: PartFacts): PickedChanges {
 
   const canClose = facts.outcome.kind === 'reported' && facts.outcome.canClose;
 
-  // A check that ends its work keeps nothing of what it left out. One that failed breaks the run of
-  // reports that a waiting issue needs.
-  const carried = canClose || isFailed ? [] : facts.pending;
-
-  const pending = new Map<string, number>(carried);
+  // Only what this run reports keeps waiting: one that leaves a key out, or fails, breaks the run of
+  // reports that the key needs.
+  const pending = new Map<string, number>();
 
   const opens: (PartIssue & { part: string })[] = [];
   const changes: { issueID: string; issue: PartIssue }[] = [];
@@ -42,8 +40,6 @@ export function pickIssueChanges(facts: PartFacts): PickedChanges {
     const open = facts.open.find((one) => one.key === issue.key);
 
     if (open !== undefined) {
-      pending.delete(issue.key);
-
       if (!isFailed && isChanged(open, issue)) {
         changes.push({ issueID: open.issueID, issue });
       }
@@ -54,7 +50,6 @@ export function pickIssueChanges(facts: PartFacts): PickedChanges {
     const sinceMs = facts.pending.get(issue.key) ?? facts.nowMs;
 
     if (issue.needsUser || facts.nowMs - sinceMs >= OPEN_AFTER_MS) {
-      pending.delete(issue.key);
       opens.push({ ...issue, part: facts.part });
     } else {
       pending.set(issue.key, sinceMs);

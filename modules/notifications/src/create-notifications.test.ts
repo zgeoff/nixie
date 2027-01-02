@@ -1205,6 +1205,80 @@ test('it sends a same-count silent replacement once when an alert retries after 
   });
 });
 
+test('it silently replaces the notice once when a waiting item says something new', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'roses', text: 'The roses are dry.' });
+  await ctx.pass(30);
+
+  const sinceMs = ctx.world.beds[0]?.sinceMs ?? 0;
+
+  ctx.world.beds = [
+    {
+      subject: { type: 'garden.bed', id: 'roses' },
+      sinceMs,
+      rewordedAtMs: ctx.now(),
+      level: 'alert',
+      text: 'The roses need a gardener.',
+    },
+  ];
+
+  await ctx.touchBeds();
+  await ctx.pass(30);
+  await ctx.skip(2 * HOUR_MS);
+
+  expect(ctx.listReceived(phone)).toStrictEqual([
+    { text: 'The roses are dry.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    { text: 'The roses need a gardener.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+  ]);
+});
+
+test('it replaces new words for a browser whose late alert brought the old ones', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.set(
+    PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  await ctx.addBed({ id: 'beans' });
+  await ctx.pass(30);
+
+  const fern: WaitingItem = {
+    subject: { type: 'garden.bed', id: 'fern' },
+    sinceMs: ctx.now(),
+    level: 'silent',
+    text: 'Move the fern',
+  };
+
+  ctx.world.beds = [fern];
+
+  await ctx.touchBeds();
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  await ctx.pass(120);
+
+  ctx.world.beds = [{ ...fern, rewordedAtMs: ctx.now(), text: 'Water the fern' }];
+
+  await ctx.touchBeds();
+  await ctx.pass(30);
+
+  expect(ctx.listReceived(phone).slice(2)).toStrictEqual([
+    { text: 'Move the fern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    { text: 'Water the fern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+  ]);
+});
+
 test('it sends a same-count replacement to the browser whose alert retry is held', async () => {
   const ctx = await setupTest();
 

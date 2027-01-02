@@ -36,6 +36,7 @@ export const ISSUES_PROJECTION: Projection<HealthTables> = {
             needs_user: opened.needsUser ? 1 : 0,
             thread_id: opened.threadID,
             opened_at_ms: event.atMs,
+            reworded_at_ms: null,
           })
           .execute();
       })
@@ -44,11 +45,18 @@ export const ISSUES_PROJECTION: Projection<HealthTables> = {
 
         return db
           .updateTable('health_issues')
-          .set({
+          .set((eb) => ({
+            // Read from the row as it stood, so a change of anything else leaves it alone.
+            reworded_at_ms: eb
+              .case()
+              .when('text', '!=', changed.text)
+              .then(event.atMs)
+              .else(eb.ref('reworded_at_ms'))
+              .end(),
             text: changed.text,
             needs_user: changed.needsUser ? 1 : 0,
             thread_id: changed.threadID,
-          })
+          }))
           .where('issue_id', '=', event.subject.id)
           .execute();
       })
