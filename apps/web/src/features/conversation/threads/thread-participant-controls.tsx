@@ -1,9 +1,18 @@
+import {
+  Badge,
+  List,
+  ListHeading,
+  Pressable,
+  ReadFailure,
+  Row,
+  Stack,
+  TextAction,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { css } from '../../../styled-system/css';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
+import { useRef, useState } from 'react';
 import type { ThreadAgent } from '../../../system/modules/types.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
+import type { InboxID } from '../../../system/types.ts';
 import { AddThreadAgent } from './add-thread-agent.tsx';
 import { RemoveThreadAgent } from './remove-thread-agent.tsx';
 import { ThreadModelControl } from './thread-model-control.tsx';
@@ -13,24 +22,35 @@ interface ThreadParticipantControlsProps {
   readonly thread: ThreadRead['thread'];
   readonly agents: readonly ThreadAgent[] | undefined;
   readonly hasAgentsError: boolean;
+
+  // the agents with a turn under way
+  readonly workingInboxIDs: ReadonlySet<InboxID>;
   readonly messages: readonly ThreadMessage[];
   readonly onChanged: () => Promise<void>;
   readonly onRetryAgents: () => void;
 }
 
-const row = css({
-  alignItems: 'baseline',
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '2',
-  textStyle: 'menuPlace',
-  overflowWrap: 'anywhere',
-  '& details, & select': { maxWidth: 'full' },
+// The first letter of a name, in sky while the agent works
+const initial = css({
+  backgroundColor: 'bg.slip',
+  borderColor: 'border.slip',
+  borderRadius: '12px',
+  borderWidth: '1.5px',
+  display: 'grid',
+  fontFamily: 'name',
+  fontWeight: 'bold',
+  height: '8',
+  placeItems: 'center',
+  width: '8',
+  '&[data-working]': {
+    backgroundColor: 'bright.sky',
+    borderColor: 'border.block',
+    color: 'text.onBright',
+  },
 });
 
-const controls = css({ display: 'flex', flexDirection: 'column', gap: '2' });
-
 export function ThreadParticipantControls(props: ThreadParticipantControlsProps): ReactNode {
+  const addButton = useRef<HTMLButtonElement>(null);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const participants = props.thread.participants;
@@ -40,59 +60,83 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
   const isRetired = (member: Participant) => agents.get(member.agentID)?.state === 'retired';
   const running = participants.filter((member) => !isRetired(member));
   const target = participants.find((member) => member.membershipID === removing);
-  const isConfirming = target !== undefined && participants.length > 1;
 
   return (
-    <section
-      className={css({
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr)',
-        gap: '3',
-        justifyItems: 'start',
-      })}
-      aria-label="Participants"
-    >
-      <ul className={controls}>
-        {participants.map((member) => {
-          const agent = agents.get(member.agentID);
-          const name = agent?.name ?? 'Agent';
-          const model = member.model ?? agent?.model ?? 'Default model';
+    <section aria-label="Participants">
+      <Stack gap="tight">
+        <ListHeading
+          actions={
+            <Pressable
+              ref={addButton}
+              disabled={props.agents === undefined}
+              icon="add"
+              kind="sky"
+              label="Add agent"
+              onClick={() => {
+                setAdding(true);
+              }}
+              size="small"
+            />
+          }
+          size="group"
+          title="Who’s here"
+        />
+        <List density="compact">
+          {participants.map((member) => {
+            const agent = agents.get(member.agentID);
+            const name = agent?.name ?? 'Agent';
+            const isWorking = props.workingInboxIDs.has(member.inboxID);
+            const isLastRunning = running.length === 1 && running[0] === member;
 
-          return (
-            <li className={row} key={member.membershipID}>
-              <strong>{name}</strong> <span className={pageStyles.muted}>{model}</span>
-              {isRetired(member) ? null : (
-                <ThreadModelControl
-                  name={participants.length > 1 ? name : undefined}
-                  participant={member}
-                />
-              )}
-              {participants.length <= 1 ||
-              (running.length === 1 && running[0] === member) ||
-              isConfirming ||
-              adding ? null : (
-                <button
-                  className={pageStyles.link}
-                  onClick={() => {
-                    setRemoving(member.membershipID);
-                  }}
-                  type="button"
-                >
-                  Remove {name}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {props.hasAgentsError ? (
-        <p role="alert">
-          The agents did not load.{' '}
-          <button className={pageStyles.link} onClick={props.onRetryAgents} type="button">
-            Load them again
-          </button>
-        </p>
-      ) : null}
+            return (
+              <Row
+                end={
+                  participants.length > 1 &&
+                  !isLastRunning && (
+                    <TextAction
+                      aria-label={`Remove ${name}`}
+                      onClick={() => {
+                        setRemoving(member.membershipID);
+                      }}
+                      size="note"
+                    >
+                      Remove
+                    </TextAction>
+                  )
+                }
+                facts={isWorking && 'Working'}
+                key={member.membershipID}
+                lead={
+                  <span
+                    aria-hidden="true"
+                    className={initial}
+                    data-working={isWorking ? '' : undefined}
+                  >
+                    {new Intl.Segmenter()
+                      .segment(name.trim())
+                      .containing(0)
+                      ?.segment.toLocaleUpperCase()}
+                  </span>
+                }
+                mark={isRetired(member) && <Badge tone="plain">Retired</Badge>}
+                title={name}
+              >
+                {isRetired(member) ? null : (
+                  <ThreadModelControl
+                    defaultModel={agent?.model}
+                    name={name}
+                    onChanged={props.onChanged}
+                    participant={member}
+                  />
+                )}
+              </Row>
+            );
+          })}
+        </List>
+        {props.hasAgentsError ? (
+          <ReadFailure onRetry={props.onRetryAgents}>The agents did not load.</ReadFailure>
+        ) : null}
+      </Stack>
       {adding && props.agents !== undefined ? (
         <AddThreadAgent
           agents={props.agents}
@@ -104,20 +148,7 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
           thread={props.thread}
         />
       ) : null}
-      {isConfirming || adding ? null : (
-        <Pressable
-          kind="sky"
-          size="small"
-          icon="add"
-          label="Add agent"
-          disabled={props.agents === undefined}
-          onClick={() => {
-            setRemoving(null);
-            setAdding(true);
-          }}
-        />
-      )}
-      {isConfirming ? (
+      {target !== undefined && participants.length > 1 ? (
         <RemoveThreadAgent
           key={target.membershipID}
           membershipVersion={props.thread.membershipVersion}
@@ -127,6 +158,7 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
             setRemoving(null);
           }}
           participant={target}
+          returnFocusTo={addButton}
         />
       ) : null}
     </section>

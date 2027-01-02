@@ -12,15 +12,16 @@ test.each([
     change: 'forget',
     version: 2,
     confirm: 'Forget for good',
+    heading: 'Forget this item for good?',
     question:
-      'Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that. It applies to version 2.',
+      'You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that. It applies to version 2.',
   },
   {
     change: 'retire',
     version: 7,
     confirm: 'Retire this item',
-    question:
-      'Retire this item? Recalls stop finding it, and you can restore it. It applies to version 7.',
+    heading: 'Retire this item?',
+    question: 'Recalls stop finding it, and you can restore it. It applies to version 7.',
   },
 ] as const)('it says what $change does before you confirm it', (row) => {
   const stub = buildStubNixie({});
@@ -31,12 +32,13 @@ test.each([
       item={buildMockMemoryItem()}
       onClosed={() => {}}
       onForgotten={() => {}}
+      state="active"
       version={row.version}
     />,
     { nixie: stub.nixie },
   );
 
-  const group = within(rendered.getByRole('group', { name: row.confirm }));
+  const group = within(rendered.getByRole('dialog', { name: row.heading }));
   const question = group.getByText(row.question);
   const confirm = group.getByRole('button', { name: row.confirm });
 
@@ -55,6 +57,7 @@ test('it does not let you forget an item while the page catches up', () => {
         item={buildMockMemoryItem()}
         onClosed={() => {}}
         onForgotten={() => {}}
+        state="active"
         version={1}
       />
     </CatchUpContext>,
@@ -65,6 +68,22 @@ test('it does not let you forget an item while the page catches up', () => {
   );
 
   expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
+});
+
+test('it focuses the safe answer of a change that you can undo', () => {
+  const rendered = render(
+    <MemoryChangeConfirmation
+      change="retire"
+      item={buildMockMemoryItem()}
+      onClosed={() => {}}
+      onForgotten={() => {}}
+      state="active"
+      version={1}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByRole('button', { name: 'Keep it as it is' })).toHaveFocus();
 });
 
 test('it focuses the safe answer and cancels a forget on Escape', async () => {
@@ -78,6 +97,7 @@ test('it focuses the safe answer and cancels a forget on Escape', async () => {
       item={buildMockMemoryItem()}
       onClosed={onClosed}
       onForgotten={() => {}}
+      state="active"
       version={1}
     />,
     { nixie: stub.nixie },

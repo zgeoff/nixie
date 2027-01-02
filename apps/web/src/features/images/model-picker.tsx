@@ -1,46 +1,42 @@
+import {
+  Dialog,
+  List,
+  Notice,
+  Pressable,
+  Row,
+  SearchField,
+  SearchToolbar,
+  Select,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { AccountPicker } from '../../system/modules/account-picker.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
+import { MAX_PROFILES } from './constants.ts';
 import { ModelFacts } from './model-facts.tsx';
-import { ProfileForm } from './profile-form.tsx';
+import { ModelSizes } from './model-sizes.tsx';
+import { SavingStatus } from './saving-status.tsx';
 import type { ImagesSettings } from './types.ts';
 import { useImagesChange } from './use-images-change.ts';
 
 interface ModelPickerProps {
   readonly settings: ImagesSettings;
+  readonly onClose: () => void;
+
+  // opens the form for a model that the catalogue lacks
+  readonly onManual: () => void;
 }
 
-const list = css({ overflowY: 'auto', maxHeight: 'min(26rem, 60dvh)', paddingInline: '8px' });
-
-const row = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: '3',
-  '& > div': { minWidth: '0' },
-  _phone: { flexDirection: 'column', alignItems: 'flex-start' },
-  borderBottomWidth: '1px',
-  paddingBlock: '3',
-});
-
+// The models that an account or a provider lists, each one press from the settings.
 export function ModelPicker(props: ModelPickerProps): ReactNode {
   const settings = props.settings;
-  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [connectionID, setConnectionID] = useState<string | null>(null);
   const [capability, setCapability] = useState('');
-  const [manual, setManual] = useState(false);
   const saving = useImagesChange(settings);
   const profiles = Object.values(settings.profiles);
-  const full = profiles.length >= 20;
+  const isFull = profiles.length >= MAX_PROFILES;
   const catalogue = settings.catalogues?.find((item) => item.connectionID === connectionID);
 
   const matches = settings.providers.flatMap((provider) => {
@@ -65,148 +61,161 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
       .map((model) => ({ provider, model }));
   });
 
+  const isFiltered = search !== '' || filter !== '' || capability !== '';
+
   return (
-    <div className={pageStyles.stack}>
-      <button
-        className={pageStyles.button}
-        type="button"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        {open ? 'Close catalogue' : 'Add model'}
-      </button>
-      {open ? (
+    <Dialog
+      footer={
         <>
-          <AccountPicker
-            purpose="pictures"
-            connectionID={connectionID}
-            onPick={(id, provider) => {
-              setConnectionID(id);
-              setFilter(provider ?? '');
-            }}
+          <Pressable
+            disabled={isFull}
+            kind="plain"
+            label="Add by hand"
+            onClick={props.onManual}
+            size="medium"
           />
-          {catalogue?.isStale === true ? (
-            <p role="alert">The last refresh failed. Check the available models before drawing.</p>
-          ) : null}
-          <div className={pageStyles.form}>
-            <SearchField label="Search models" words={search} onSearch={setSearch} />
-            <select
-              className={pageStyles.select}
-              aria-label="Filter by provider"
-              value={filter}
-              onChange={(event) => {
-                setFilter(event.target.value);
-                setConnectionID(null);
-              }}
-            >
-              <option value="">All providers</option>
-              {settings.providers.map((provider) => (
-                <option key={provider.id} value={provider.id}>
-                  {provider.name}
-                </option>
-              ))}
-            </select>
-            <select
-              className={pageStyles.select}
-              aria-label="Filter by capability"
-              value={capability}
-              onChange={(event) => {
-                setCapability(event.target.value);
-              }}
-            >
-              <option value="">All capabilities</option>
-              <option value="generate">Generate</option>
-              <option value="edit">Edit</option>
-              <option value="references">References</option>
-            </select>
-          </div>
-          {full ? (
-            <p role="status">Remove a model before adding another. You can keep up to 20.</p>
-          ) : null}
-          {matches.length === 0 ? <p>No matching models.</p> : null}
-          <ul className={list}>
-            {matches.map((match) => {
-              const provider = match.provider;
-              const model = match.model;
-
-              const added = profiles.some(
-                (item) =>
-                  item.provider === provider.id &&
-                  item.model === model.model &&
-                  (item.connectionID ?? null) === connectionID,
-              );
-
-              const base = `${provider.id}-${model.model}`.slice(0, 60);
-              let name = base;
-
-              for (let index = 2; Object.hasOwn(settings.profiles, name); index += 1) {
-                name = `${base}-${String(index)}`;
-              }
-
-              return (
-                <li key={`${provider.id}:${model.model}`} className={row}>
-                  <div>
-                    <strong>{model.name}</strong>
-                    <p>{model.description}</p>
-                    <ModelFacts model={model} provider={provider.name} dollars={model.dollars} />
-                    {provider.isConnected ? null : (
-                      <p className={pageStyles.muted}>Connect {provider.name} to draw.</p>
-                    )}
-                  </div>
-                  <Pressable
-                    kind="plain"
-                    size="medium"
-                    label={added ? 'Added' : 'Add'}
-                    disabled={saving.isPending || added || full}
-                    onClick={() => {
-                      saving.run({
-                        profiles: {
-                          ...buildUnpricedProfiles(settings.profiles),
-                          [name]: {
-                            provider: provider.id,
-                            ...(connectionID === null ? {} : { connectionID }),
-                            model: model.model,
-                          },
-                        },
-                      });
-                    }}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-          <PressWait press={saving.press} />
-          {saving.error === null ? null : (
-            <p role="alert">{describePressError('The model was not added.', saving.error)}</p>
-          )}
-          <button
-            className={pageStyles.button}
-            type="button"
-            disabled={full}
-            aria-expanded={manual}
-            onClick={() => {
-              setManual(!manual);
-            }}
-          >
-            Add a model manually
-          </button>
-          {manual && !full ? (
-            <ProfileForm
-              key={JSON.stringify([profiles.length, filter, connectionID])}
-              adding
-              name=""
-              settings={settings}
-              profile={{
-                provider: filter === '' ? (settings.providers[0]?.id ?? '') : filter,
-                model: '',
-                ...(connectionID === null ? {} : { connectionID }),
-              }}
-            />
-          ) : null}
+          <Pressable
+            disabled={saving.isBusy}
+            kind="plain"
+            label="Close"
+            onClick={props.onClose}
+            size="medium"
+          />
         </>
+      }
+      heading="Add a model"
+      onDismiss={saving.isBusy ? null : props.onClose}
+      size="wide"
+      status={<SavingStatus saving={saving}>The model was not added.</SavingStatus>}
+    >
+      <AccountPicker
+        connectionID={connectionID}
+        onPick={(id, provider) => {
+          setConnectionID(id);
+          setFilter(provider ?? '');
+        }}
+        purpose="pictures"
+      />
+      {catalogue?.isStale === true ? (
+        <Notice tone="yellow">nixie could not read the newest list, so this one may be old.</Notice>
       ) : null}
-    </div>
+      {isFull ? (
+        <Notice tone="yellow">
+          You have {MAX_PROFILES} models, which is the most. Remove one to add another.
+        </Notice>
+      ) : null}
+      <SearchToolbar
+        onClear={
+          isFiltered
+            ? () => {
+                setSearch('');
+                setFilter('');
+                setConnectionID(null);
+                setCapability('');
+              }
+            : undefined
+        }
+        search={<SearchField label="Search models" onSearch={setSearch} words={search} />}
+      >
+        <Select
+          label="Filter by provider"
+          labelPlacement="hidden"
+          onChange={(event) => {
+            setFilter(event.target.value);
+            setConnectionID(null);
+          }}
+          value={filter}
+        >
+          <option value="">All providers</option>
+          {settings.providers.map((provider) => (
+            <option key={provider.id} value={provider.id}>
+              {provider.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Filter by capability"
+          labelPlacement="hidden"
+          onChange={(event) => {
+            setCapability(event.target.value);
+          }}
+          value={capability}
+        >
+          <option value="">All capabilities</option>
+          <option value="generate">Generate</option>
+          <option value="edit">Edit</option>
+          <option value="references">References</option>
+        </Select>
+      </SearchToolbar>
+      <p role="status">
+        {matches.length === 0
+          ? 'No matching models.'
+          : `${String(matches.length)} ${matches.length === 1 ? 'model' : 'models'}`}
+      </p>
+      <List aria-label="Model catalogue">
+        {matches.map((match) => {
+          const model = match.model;
+          const provider = match.provider;
+
+          const isAdded = profiles.some(
+            (item) =>
+              item.provider === provider.id &&
+              item.model === model.model &&
+              (item.connectionID ?? null) === connectionID,
+          );
+
+          return (
+            <Row
+              aria-label={`${model.name} from ${provider.name}`}
+              end={
+                <Pressable
+                  disabled={saving.isPending || isAdded || isFull}
+                  kind="plain"
+                  label={isAdded ? 'Added' : 'Add'}
+                  onClick={() => {
+                    const name = suggestName(settings, `${provider.id}-${model.model}`);
+
+                    saving.run({
+                      ...(profiles.length === 0 ? { defaultProfile: name } : {}),
+                      profiles: {
+                        ...buildUnpricedProfiles(settings.profiles),
+                        [name]: {
+                          provider: provider.id,
+                          ...(connectionID === null ? {} : { connectionID }),
+                          model: model.model,
+                        },
+                      },
+                    });
+                  }}
+                  size="medium"
+                />
+              }
+              facts={
+                <>
+                  <p>{model.description}</p>
+                  <ModelFacts dollars={model.dollars} model={model} provider={provider.name} />
+                  {provider.isConnected ? null : <p>Connect {provider.name} to draw.</p>}
+                </>
+              }
+              key={`${provider.id}:${model.model}`}
+              title={model.name}
+            >
+              <ModelSizes model={model} />
+            </Row>
+          );
+        })}
+      </List>
+    </Dialog>
   );
+}
+
+function suggestName(settings: ImagesSettings, text: string): string {
+  const base = text.slice(0, 60);
+  let name = base;
+
+  for (let index = 2; Object.hasOwn(settings.profiles, name); index += 1) {
+    name = `${base}-${String(index)}`;
+  }
+
+  return name;
 }

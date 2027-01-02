@@ -8,7 +8,8 @@ export interface ShownNews {
   readonly endedBy: CallEnd | null;
 }
 
-// What the inbox that rang reads as its ring is answered or ends.
+// What the inbox that rang reads as its ring is answered or ends. The web client finds the parts of
+// this text by its words, to show them without the IDs, so the two change together.
 export function renderNews(news: ShownNews): string {
   const name = news.ownerName;
 

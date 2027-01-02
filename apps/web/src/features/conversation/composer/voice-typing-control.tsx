@@ -1,9 +1,10 @@
+import { Disclosure, Note, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../../styled-system/css';
 import { useMicrophoneAccess } from '../../../system/microphone/use-microphone-access.ts';
 
-const control = css({ color: 'textMuted', fontSize: 'sm' });
+const voice = css({ display: 'grid', justifyItems: 'start', gap: '2' });
 
 const steps = css({
   listStyleType: 'decimal',
@@ -20,25 +21,33 @@ export function VoiceTypingControl(): ReactNode {
   return match(microphone.access)
     .with('checking', () => null)
     .with('unknown', 'not-asked', 'asking', (access) => (
-      <button
-        className={control}
-        disabled={access === 'asking'}
-        onClick={microphone.request}
-        type="button"
-      >
-        {access === 'asking' ? 'Asking for the microphone…' : 'Turn on voice typing'}
-      </button>
+      <div className={voice}>
+        <Pressable
+          icon="mic"
+          kind="sky"
+          size="small"
+          disabled={access === 'asking'}
+          onClick={microphone.request}
+          type="button"
+          label={access === 'asking' ? 'Asking for the microphone…' : 'Turn on voice typing'}
+        />
+        <Note>Use your keyboard’s microphone to type a message.</Note>
+      </div>
     ))
     .with('on', () => (
-      <p className={control} role="status">
-        Voice typing on
-      </p>
+      <div className={voice}>
+        <p className={css({ textStyle: 'noteStrong' })} role="status">
+          Voice typing on
+        </p>
+        <Note>Tap the microphone on your keyboard to dictate.</Note>
+      </div>
     ))
     .with('blocked', 'refused', (access) => (
-      <details className={control}>
-        <summary>
-          {access === 'blocked' ? 'Voice typing blocked' : 'Voice typing needs microphone access'}
-        </summary>
+      <Disclosure
+        label={
+          access === 'blocked' ? 'Voice typing blocked' : 'Voice typing needs microphone access'
+        }
+      >
         <ol className={steps}>
           <li>
             Allow the microphone for this site in your browser or web app settings. On iPhone or
@@ -52,19 +61,15 @@ export function VoiceTypingControl(): ReactNode {
             installed app, tap Permissions, then Microphone, and allow access.
           </li>
         </ol>
-        <button onClick={microphone.request} type="button">
-          Try again
-        </button>
-      </details>
+        <Pressable kind="plain" size="small" label="Try again" onClick={microphone.request} />
+      </Disclosure>
     ))
     .with('failed', () => (
-      <p className={control} role="alert">
-        The microphone did not start.{' '}
-        <button onClick={microphone.request} type="button">
-          Try again
-        </button>
-      </p>
+      <div className={voice} role="alert">
+        <Note>The microphone did not start.</Note>
+        <Pressable kind="plain" size="small" label="Try again" onClick={microphone.request} />
+      </div>
     ))
-    .with('unavailable', () => <p className={control}>Voice typing needs nixie over HTTPS.</p>)
+    .with('unavailable', () => <Note>Voice typing needs nixie over HTTPS.</Note>)
     .exhaustive();
 }

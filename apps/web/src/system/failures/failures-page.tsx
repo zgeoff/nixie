@@ -1,12 +1,12 @@
+import { Empty, List, Loading, Page, PageHeader, Section } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { describeRequestError } from '../errors/describe-request-error.ts';
-import { pageStyles } from '../shell/page-styles.ts';
+import { ReadProblem } from '../act/read-problem.tsx';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
-import { FailureSentence } from './failure-sentence.tsx';
-import { RefusedPlaceSentence } from './refused-place-sentence.tsx';
+import { FailureRow } from './failure-row.tsx';
+import { RefusedPlaceRow } from './refused-place-row.tsx';
 
 // Each thing nixie does in the background that keeps failing, whether or not it has failed for long
 // enough to show on every page, and each place that background work is kept from.
@@ -24,48 +24,38 @@ export function FailuresPage(): ReactNode {
     }
   });
 
+  const isEmpty = status.isSuccess && failing.length === 0 && refusedPlaces.length === 0;
+
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>What keeps failing</h1>
-      {status.isPending ? <p className={pageStyles.muted}>Loading what keeps failing…</p> : null}
-      {status.isError ? (
-        <p role="alert">
-          The list did not load. {describeRequestError(status.error)}{' '}
-          <button
-            onClick={() => {
-              void status.refetch();
-            }}
-            type="button"
-          >
-            Load it again
-          </button>
-        </p>
+    <Page>
+      <PageHeader title="What keeps failing" />
+      {status.isPending ? <Loading>Loading what keeps failing…</Loading> : null}
+      <ReadProblem read={status}>
+        {status.data === undefined ? 'The list did not load.' : 'The list could be out of date.'}
+      </ReadProblem>
+      {isEmpty ? (
+        <Empty isSearch title="Nothing keeps failing">
+          Background work that fails shows here.
+        </Empty>
       ) : null}
-      {status.isSuccess && failing.length === 0 ? (
-        <p className={pageStyles.muted}>Nothing keeps failing.</p>
-      ) : null}
-      <ul aria-label="What keeps failing" className={pageStyles.list}>
+      <List aria-label="What keeps failing">
         {failing.map((entry) => (
-          <li
-            className={pageStyles.row}
+          <FailureRow
+            entry={entry}
             key={`${entry.worker} ${entry.send?.actionID ?? ''} ${entry.untilRestart ?? false}`}
-          >
-            <FailureSentence entry={entry} />
-          </li>
+          />
         ))}
-      </ul>
+      </List>
       {refusedPlaces.length === 0 ? null : (
-        <section className={pageStyles.stack}>
-          <h2 className={pageStyles.subheading}>Refused places</h2>
-          <ul aria-label="Refused places" className={pageStyles.list}>
+        <Section title="Refused places">
+          <p>Your rules kept this background work from reaching these places.</p>
+          <List aria-label="Refused places">
             {refusedPlaces.map((place, index) => (
-              <li className={pageStyles.row} key={index}>
-                <RefusedPlaceSentence place={place} />
-              </li>
+              <RefusedPlaceRow key={index} place={place} />
             ))}
-          </ul>
-        </section>
+          </List>
+        </Section>
       )}
-    </main>
+    </Page>
   );
 }

@@ -7,6 +7,7 @@ import type { MoveTopics } from './read-move-topics.ts';
 export const movedNotice = z.object({
   // the ID of the move's action. A move has no undo, so memory.undo refuses it
   noticeID: z.string(),
+  actionID: z.string(),
   seq: z.int(),
   atMs: field.time(),
   actorID: z.string(),
@@ -48,6 +49,7 @@ export async function readMoveNotice(
     ? null
     : {
         noticeID: row.moveID,
+        actionID: row.moveID,
         seq: last.seq,
         atMs: last.at_ms,
         actorID: last.actor_id,

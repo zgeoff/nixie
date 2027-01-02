@@ -54,7 +54,7 @@ test('it keeps the selected request as replies arrive and renders the full body 
 
   const elements = (
     <>
-      <InspectionSwitch />
+      <InspectionSwitch onClose={() => {}} />
       <InspectReplyButton messageID={messageID} />
     </>
   );
@@ -65,7 +65,7 @@ test('it keeps the selected request as replies arrive and renders the full body 
     </RequestInspection>,
   );
 
-  await user.click(view.getByRole('button', { name: 'Show what the model was sent' }));
+  await user.click(view.getByRole('checkbox', { name: 'Model input' }));
 
   const pane = within(view.getByRole('complementary', { name: 'What the model was sent' }));
 
@@ -99,13 +99,18 @@ test('it closes the options it stands in, so you can reach the replies', async (
     >
       <details open>
         <summary>Options</summary>
-        <InspectionSwitch />
+        <InspectionSwitch
+          onClose={() => {
+            view.getByText('Options').closest('details')?.removeAttribute('open');
+          }}
+        />
       </details>
     </RequestInspection>,
   );
 
-  await user.click(view.getByRole('button', { name: 'Show what the model was sent' }));
+  await user.click(view.getByRole('checkbox', { name: 'Model input' }));
 
+  expect(view.getByLabelText('Model input')).toBeChecked();
   expect(view.getByText('Options').closest('details')).not.toHaveAttribute('open');
 
   await user.click(view.getByRole('button', { name: 'Close model input' }));
@@ -125,12 +130,12 @@ test('it discards a late authorized response after the selected reply is denied'
 
   const view = render(
     <RequestInspection threadID="station" latestReplyID="late-reply" turns={[]} read={read}>
-      <InspectionSwitch />
+      <InspectionSwitch onClose={() => {}} />
       <InspectReplyButton messageID="denied-reply" />
     </RequestInspection>,
   );
 
-  await user.click(view.getByRole('button', { name: 'Show what the model was sent' }));
+  await user.click(view.getByRole('checkbox', { name: 'Model input' }));
   await user.click(view.getByRole('button', { name: 'Inspect model input' }));
 
   const pane = within(view.getByRole('complementary', { name: 'What the model was sent' }));

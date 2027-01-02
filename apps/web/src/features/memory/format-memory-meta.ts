@@ -3,12 +3,6 @@ import type { MemoryItem } from './types.ts';
 
 // The facts about one memory item the owner judges it by, in the order they read best.
 export function formatMemoryMeta(item: Omit<MemoryItem, 'history'>): string {
-  const subject = match(item.subject)
-    .with('owner', () => 'about you')
-    .with('shared', () => 'about you both')
-    .with('self', () => "nixie's self-note")
-    .exhaustive();
-
   const forgotten = item.sources.filter((source) => source.isForgotten).length;
 
   const sources =
@@ -21,7 +15,7 @@ export function formatMemoryMeta(item: Omit<MemoryItem, 'history'>): string {
   return [
     item.shortID,
     item.state === 'retired' ? 'Retired' : null,
-    subject,
+    formatMemorySubject(item.subject),
     formatOrigin(item),
     sources,
     item.usage,
@@ -38,4 +32,12 @@ function formatOrigin(item: Pick<MemoryItem, 'provenance' | 'writtenBy'>): strin
   }
 
   return item.provenance === 'owner' ? 'from your own words' : 'nixie wrote it';
+}
+
+export function formatMemorySubject(subject: MemoryItem['subject']): string {
+  return match(subject)
+    .with('owner', () => 'about you')
+    .with('shared', () => 'about you both')
+    .with('self', () => "nixie's self-note")
+    .exhaustive();
 }

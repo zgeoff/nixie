@@ -1,17 +1,15 @@
+import { Inline, Notice, Pressable, Section, Stack, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { TextField } from '../../system/design/text-field/text-field.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ChoiceFields } from './choice-fields.tsx';
+import { ChoiceSummary } from './choice-summary.tsx';
 import { findShownModel } from './find-shown-model.ts';
 import { parseWindow } from './parse-window.ts';
+import { PressFeedback } from './press-feedback.tsx';
 import type { ModelsRead, ShownChoice } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
-export interface RoleFormProps {
+interface RoleFormProps {
   readonly role: 'conversation' | 'small';
   readonly label: string;
 
@@ -36,11 +34,12 @@ export function RoleForm(props: RoleFormProps): ReactNode {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [windowDraft, setWindowDraft] = useState<string | null>(null);
 
-  const saving = useModelsChange('models.choose', models, () => {
+  const discard = () => {
     setDraft(null);
     setWindowDraft(null);
-  });
+  };
 
+  const saving = useModelsChange('models.choose', models, discard);
   const picked = draft === null ? current : draft.choice;
 
   const most =
@@ -52,76 +51,108 @@ export function RoleForm(props: RoleFormProps): ReactNode {
 
   // A number typed for another model counts for nothing once the field is gone.
   const isWindowTyped = hasWindow && windowDraft !== null;
+  const isChanged = draft !== null || isWindowTyped;
+  const canSave = isChanged && (!isWindowTyped || tokens !== undefined) && !saving.isPending;
+
+  const limitHint =
+    !isWindowTyped && kept !== null && kept > most
+      ? `This model holds ${formatCount(most)}. Your limit of ${formatCount(kept)} still applies to larger models.`
+      : `Leave it blank for ${formatCount(most)}. With a lower limit, nixie summarises long threads sooner, whichever model they use.`;
 
   return (
-    <form
-      aria-labelledby={headingID}
-      className={css({
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '3',
-        minWidth: '0',
-        borderRadius: 'panel',
-        borderWidth: '1px',
-        borderColor: 'border.hairline',
-        backgroundColor: 'surface',
-        padding: '4',
-      })}
-      onSubmit={(event) => {
-        event.preventDefault();
-
-        saving.mutate({
-          ...(draft === null ? {} : { [role]: picked }),
-          ...(isWindowTyped && tokens !== undefined ? { contextWindows: { [role]: tokens } } : {}),
-        });
-      }}
+    <Section
+      detail={
+        role === 'conversation'
+          ? 'Agents use this unless you choose another model for an agent or a thread.'
+          : 'Writes the line that says what an agent is doing during a long reply.'
+      }
+      id={headingID}
+      level={3}
+      size="group"
+      title={props.label}
     >
-      <h3 className={css({ textStyle: 'panelTitle' })} id={headingID}>
-        {props.label}
-      </h3>
-      {waiting === null ? null : <p role="alert">{waiting}</p>}
-      <ChoiceFields
-        purpose={role === 'small' ? 'activity' : 'conversation'}
-        current={current}
-        none={props.none}
-        onPick={(choice) => {
-          setDraft({ choice });
+      {current === null ? null : (
+        <p>
+          <ChoiceSummary choice={current} models={models} />
+        </p>
+      )}
+      {waiting === null ? null : (
+        <div role="alert">
+          <Notice tone="pink">{waiting}</Notice>
+        </div>
+      )}
+      <form
+        aria-labelledby={headingID}
+        onSubmit={(event) => {
+          event.preventDefault();
+
+          if (!canSave) {
+            return;
+          }
+
+          saving.mutate({
+            ...(draft === null ? {} : { [role]: picked }),
+            ...(isWindowTyped && tokens !== undefined
+              ? { contextWindows: { [role]: tokens } }
+              : {}),
+          });
         }}
-        picked={picked}
-        providers={models.providers}
-      />
-      {hasWindow ? (
-        <TextField
-          hint={`Leave blank to use all ${formatCount(most)} tokens. With fewer, a summary comes sooner.`}
-          label="Most tokens in one request"
-          inputMode="numeric"
-          onChange={(event) => {
-            setWindowDraft(event.target.value);
-          }}
-          placeholder={String(most)}
-          {...(isWindowTyped && tokens === undefined
-            ? { error: `Enter a whole number from 1 to ${formatCount(most)}.` }
-            : {})}
-          type="text"
-          value={windowDraft ?? (kept === null ? '' : String(kept))}
-        />
-      ) : null}
-      <button
-        className={pageStyles.button}
-        disabled={
-          (draft === null && !isWindowTyped) ||
-          (isWindowTyped && tokens === undefined) ||
-          saving.isPending
-        }
-        type="submit"
       >
-        Use it
-      </button>
-      <PressWait press={saving.press} />
-      {saving.isError ? (
-        <p role="alert">{describePressError('The choice was not saved.', saving.error)}</p>
-      ) : null}
-    </form>
+        <Stack>
+          <ChoiceFields
+            current={current}
+            isDisabled={saving.isPending}
+            none={props.none}
+            onPick={(choice) => {
+              setDraft({ choice });
+            }}
+            picked={picked}
+            providers={models.providers}
+            purpose={role === 'small' ? 'activity' : 'conversation'}
+          >
+            {hasWindow ? (
+              <TextField
+                disabled={saving.isPending}
+                error={
+                  isWindowTyped && tokens === undefined
+                    ? `Enter a whole number from 1 to ${formatCount(most)}.`
+                    : undefined
+                }
+                hint={limitHint}
+                inputMode="numeric"
+                label="Most tokens in one request"
+                onChange={(event) => {
+                  setWindowDraft(event.target.value);
+                }}
+                placeholder={String(most)}
+                value={windowDraft ?? (kept === null ? '' : String(kept))}
+              />
+            ) : null}
+          </ChoiceFields>
+          <Inline>
+            <Pressable
+              disabled={!canSave}
+              kind="sky"
+              label={saving.isPending ? 'Saving…' : 'Save'}
+              size="medium"
+              type="submit"
+            />
+            {isChanged ? (
+              <Pressable
+                disabled={saving.isPending}
+                kind="plain"
+                label="Discard changes"
+                onClick={discard}
+                size="medium"
+              />
+            ) : null}
+          </Inline>
+          <PressFeedback error={saving.error} press={saving.press} waiting="The choice">
+            The choice was not saved.
+          </PressFeedback>
+        </Stack>
+      </form>
+    </Section>
   );
 }
 

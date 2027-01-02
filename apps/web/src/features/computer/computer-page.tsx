@@ -1,18 +1,19 @@
+import { ErrorNote, Notice, Page, PageHeader, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import { ignoreRejection } from '@zgeoff/std';
 import type { ClipboardEvent, ReactNode, RefObject } from 'react';
-import { use, useEffect, useRef, useState } from 'react';
+import { use, useEffect, useId, useRef, useState } from 'react';
 import { isMatching } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildPasteKeys } from './build-paste-keys.ts';
+import { focusHandBack } from './focus-hand-back.ts';
 import { STARTING, startLiveDesktop } from './start-live-desktop.ts';
 import type { LiveDesktopRun } from './start-live-desktop.ts';
 import { TakeOverRequestContext } from './take-over-request-context.ts';
@@ -22,30 +23,23 @@ export interface ComputerPageProps {
   readonly startViewer: StartViewer;
 }
 
-const page = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '3',
-  marginInline: 'auto',
-  maxWidth: '6xl',
-  padding: '4',
-});
-
 const screen = css({
   aspectRatio: '16 / 10',
-  backgroundColor: 'canvas',
-  borderColor: 'border.slip',
+  backgroundColor: 'bg.card',
+  minWidth: '0',
+  maxHeight: '75dvh',
+  '&:empty': { backgroundColor: 'bg.slip' },
+  borderColor: 'border.card',
   borderRadius: 'panel',
   borderWidth: 'thin',
-  boxShadow: '5px 5px {colors.bg.slip}',
   overflow: 'hidden',
   width: '100%',
 
   // The viewer's canvas shows no ring of its own.
-  '&:has(:focus-visible)': {
-    outline: '2px solid',
-    outlineColor: 'link',
-    outlineOffset: '2px',
+  '&:is(:focus-visible,:has(:focus-visible))': {
+    outline: '3px solid',
+    outlineColor: 'border.focus',
+    outlineOffset: '3px',
   },
 });
 
@@ -63,6 +57,9 @@ const LEFT_OUT =
 export function ComputerPage(props: ComputerPageProps): ReactNode {
   const nixie = useNixieClient();
   const request = use(TakeOverRequestContext);
+  const handBackButton = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const keyboardHint = useId();
   const screenRef = useRef<HTMLDivElement>(null);
   const run = useRef<LiveDesktopRun | null>(null);
   const isHoldingNow = useRef(false);
@@ -95,6 +92,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
     }
 
     const live = startLiveDesktop(nixie, {
+      mode: 'control',
       target: element,
       startViewer,
       onChange: (next) => {
@@ -137,7 +135,12 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
 
   const connectionID = desktop.connectionID;
   const isHandingBack = handBack.isPending || handBack.isSuccess;
-  const canTakeOver = desktop.status === 'watching' && desktop.holder === 'nobody';
+
+  const canTakeOver =
+    desktop.status === 'watching' && desktop.holder === 'nobody' && !takeOver.isPending;
+
+  const canWatchAgain = desktop.status === 'ended' || desktop.status === 'failed';
+  const isOver = canWatchAgain || desktop.status === 'refused';
 
   const pressTakeOver = (): void => {
     if (connectionID !== null) {
@@ -147,7 +150,12 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   };
 
   useEffect(() => {
-    if (!request.isAsked || desktop.status !== 'watching') {
+    if (
+      !request.isAsked ||
+      desktop.status !== 'watching' ||
+      request.isChecking ||
+      !request.isCurrent()
+    ) {
       return;
     }
 
@@ -180,94 +188,126 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
     }
   };
 
-  const isOver =
-    desktop.status === 'ended' || desktop.status === 'failed' || desktop.status === 'refused';
-
   return (
-    <main className={page}>
-      <div className={pageStyles.rowHeader}>
-        <div>
-          <h1 className={pageStyles.heading}>Computer</h1>
-          <p className={pageStyles.muted} role="status">
-            {describeDesktop(desktop)}
-          </p>
-        </div>
-        <div className={pageStyles.actions}>
-          {isHolding ? (
-            <Pressable
-              kind="plain"
-              size="medium"
-              label="Hand back"
-              disabled={handBack.isPending}
-              onClick={() => {
-                if (connectionID !== null) {
-                  handBack.mutate(connectionID);
-                }
-              }}
-            />
-          ) : (
-            <Pressable
-              kind="sky"
-              size="medium"
-              label="Take over"
-              disabled={!canTakeOver || takeOver.isPending}
-              onClick={pressTakeOver}
-            />
-          )}
-          {isOver ? (
-            <Pressable
-              kind="plain"
-              size="medium"
-              label="Watch again"
-              onClick={() => {
-                setAttempt((earlier) => earlier + 1);
-              }}
-            />
-          ) : null}
-        </div>
-      </div>
-      {takeOver.isPending ? (
+    <Page width="split">
+      <PageHeader
+        actions={
+          isOver ? null : (
+            <>
+              {isHolding ? (
+                <Pressable
+                  kind="plain"
+                  size="medium"
+                  label="Hand back"
+                  ref={handBackButton}
+                  aria-keyshortcuts="Control+Alt+."
+                  disabled={handBack.isPending}
+                  onClick={() => {
+                    if (connectionID !== null) {
+                      handBack.mutate(connectionID);
+                    }
+                  }}
+                />
+              ) : (
+                <Pressable
+                  kind="sky"
+                  size="medium"
+                  label="Take over"
+                  disabled={!canTakeOver}
+                  onClick={pressTakeOver}
+                />
+              )}
+            </>
+          )
+        }
+        facts={isOver ? null : <p role="status">{describeDesktop(desktop)}</p>}
+        title="Computer"
+        titleRef={title}
+      />
+      {isOver ? (
+        <Notice
+          action={
+            canWatchAgain ? (
+              <Pressable
+                kind="sky"
+                size="medium"
+                label="Watch again"
+                onClick={() => {
+                  takeOver.reset();
+                  handBack.reset();
+
+                  setAttempt((earlier) => earlier + 1);
+
+                  // this button goes once the computer connects again
+                  title.current?.focus({ preventScroll: true });
+                }}
+              />
+            ) : null
+          }
+          tone={canWatchAgain ? 'yellow' : 'plain'}
+        >
+          <p role="status">{describeDesktop(desktop)}</p>
+        </Notice>
+      ) : null}
+      {takeOver.isPending && !isHolding && !isOver ? (
         <p role="status">The computer is yours once the assistant’s action ends.</p>
       ) : null}
       <PressWait press={takeOverPress} />
       <PressWait press={handBackPress} />
-      {takeOver.isError && !isHolding ? (
-        <p role="alert">{describeTakeOverError(takeOver.error)}</p>
+      {takeOver.isError && !isHolding && takeOver.variables === connectionID ? (
+        <ErrorNote>{describeTakeOverError(takeOver.error)}</ErrorNote>
       ) : null}
-      {handBack.isError ? (
-        <p role="alert">
-          {describePressError('You did not hand the computer back.', handBack.error)}
-        </p>
-      ) : null}
+      <PressError error={handBack.variables === connectionID ? handBack.error : null}>
+        You did not hand the computer back.
+      </PressError>
       {desktop.hasLostHold && !isHandingBack ? (
         <p role="status">Your hold on the computer ended.</p>
       ) : null}
-      {pasteNotice === null ? null : <p role="alert">{pasteNotice}</p>}
+      {pasteNotice === null ? null : <ErrorNote>{pasteNotice}</ErrorNote>}
       {uncopied === null ? null : (
-        <p role="alert">
-          The computer copied text that is not on your clipboard.{' '}
-          <Pressable
-            kind="plain"
-            size="medium"
-            label="Copy it"
-            onClick={() => {
-              ignoreRejection(
-                copyText(uncopied, newestCopy, setUncopied),
-                'the text keeps its button',
-              );
-            }}
-          />
-        </p>
+        <Notice
+          action={
+            <Pressable
+              kind="plain"
+              size="small"
+              label="Copy it"
+              onClick={() => {
+                ignoreRejection(
+                  copyText(uncopied, newestCopy, setUncopied),
+                  'the text keeps its button',
+                );
+              }}
+            />
+          }
+          tone="yellow"
+        >
+          <p role="alert">The computer copied text that is not on your clipboard.</p>
+        </Notice>
       )}
+      {isHolding ? (
+        <Notice tone="plain">
+          <p id={keyboardHint}>
+            Click or tab into the desktop to type or paste. While it has focus, your keys go there,
+            including Tab and Escape. Press Ctrl+Alt+Period to focus Hand back, then Enter to return
+            control.
+          </p>
+        </Notice>
+      ) : null}
       <div
         aria-label="The computer's desktop"
+        aria-describedby={isHolding ? keyboardHint : undefined}
+        aria-busy={desktop.status !== 'watching'}
+        hidden={isOver}
         className={screen}
+        onKeyDownCapture={(event) => {
+          focusHandBack(event.nativeEvent, handBackButton.current);
+        }}
         onPaste={handlePaste}
         ref={screenRef}
         role="application"
-        tabIndex={0}
+        tabIndex={isHolding ? 0 : -1}
       />
-    </main>
+    </Page>
   );
 }
 
@@ -318,13 +358,16 @@ function useClearedOnLeave(clear: () => void): void {
   }, []);
 }
 
-const SENTENCES: Readonly<Record<Exclude<LiveDesktop['status'], 'refused'>, string>> = {
+const SENTENCES: Readonly<Record<LiveDesktop['status'], string>> = {
+  idle: 'The computer is asleep.',
+  unavailable: 'No computer. Set up a sandbox host to add one.',
   connecting: 'Connecting to the computer.',
   waking: 'The computer is waking.',
   watching: "Your input won't reach the computer until you take over.",
   moving: 'Your computer is moving to a new version.',
   ended: 'The connection to the computer ended.',
   failed: 'The computer can’t be watched right now.',
+  refused: 'nixie refused the watch.',
 };
 
 function describeDesktop(desktop: LiveDesktop): string {
@@ -336,7 +379,7 @@ function describeDesktop(desktop: LiveDesktop): string {
     return 'Another open page holds the computer. You can watch it here.';
   }
 
-  return desktop.status === 'refused' ? (desktop.refusal ?? '') : SENTENCES[desktop.status];
+  return desktop.refusal ?? SENTENCES[desktop.status];
 }
 
 const TOO_LATE = { kind: 'sent', outcome: { kind: 'failed', tooLate: true } } as const;

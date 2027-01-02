@@ -58,7 +58,9 @@ const HANDED_BACK_FOR_MS = 2000;
 function isReopening(live: LiveDesk, nowMs: number): boolean {
   const isAskedFor =
     live.opening.size > 0 ||
-    [...live.expected.values()].some((expected) => isExpectedStill(expected, nowMs));
+    [...live.expected.values()].some(
+      (expected) => !expected.preview && isExpectedStill(expected, nowMs),
+    );
 
   const isHandedBack =
     live.handedBackAtMs !== null && live.handedBackAtMs + HANDED_BACK_FOR_MS > nowMs;

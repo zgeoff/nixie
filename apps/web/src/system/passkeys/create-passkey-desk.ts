@@ -1,9 +1,20 @@
+import type { ReactNode } from 'react';
+import type { AddWithPasskey } from './types.ts';
+
 export type PasskeyAnswer = 'added' | 'left';
 
-// What you typed before the page opened. Each is null when you typed none.
+// What the page that asks for a passkey knows. The code and the name are what you typed before the
+// dialog opened, or null when you typed none.
 export interface TypedPasskey {
   readonly code: string | null;
   readonly label: string | null;
+
+  // Left out when you have no passkey that can allow another. The code can then not stay empty.
+  readonly addWithPasskey?: AddWithPasskey;
+
+  // what to do next with the new passkey, in the same dialog, in place of what the modules say, or null
+  // for nothing
+  readonly readNextStep?: (passkeyID: string, onDone: () => void) => Promise<ReactNode>;
 }
 
 const NOTHING_TYPED: TypedPasskey = { code: null, label: null };

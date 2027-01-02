@@ -1,32 +1,15 @@
-import { Link } from '@tanstack/react-router';
+import { Dialog, MoreButton, PictureBlock, Pressable, SlippedCard } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { useId, useRef, useState, useSyncExternalStore } from 'react';
-import { css } from '../../styled-system/css';
-import { PictureBlock } from '../design/picture-block/picture-block.tsx';
-import { Pressable } from '../design/pressable/pressable.tsx';
-import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
+import { useId, useRef, useState } from 'react';
+import { PressLink } from '../links/press-link.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
+import { useWideWindow } from './use-wide-window.ts';
 
 export function AgentWindow(): ReactNode {
-  const desktop = useSyncExternalStore(subscribeWidth, readWidth);
+  const desktop = useWideWindow();
 
   return <WorkWindow key={desktop ? 'popover' : 'dialog'} desktop={desktop} />;
-}
-
-const wide = '(min-width: 48rem)';
-
-function subscribeWidth(update: () => void) {
-  const query = globalThis.matchMedia(wide);
-
-  query.addEventListener('change', update);
-
-  return () => {
-    query.removeEventListener('change', update);
-  };
-}
-
-function readWidth() {
-  return 'showPopover' in HTMLElement.prototype && globalThis.matchMedia(wide).matches;
 }
 
 interface WorkWindowProps {
@@ -37,40 +20,29 @@ function WorkWindow(props: WorkWindowProps): ReactNode {
   const id = useId();
   const [visible, setVisible] = useState(false);
   const popover = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
 
   const close = (): void => {
     popover.current?.hidePopover();
-    dialog.current?.close();
     setVisible(false);
   };
 
   return (
     <>
-      <button
-        type="button"
-        aria-label="Show what nixie is doing"
-        title="Show what nixie is doing"
+      <MoreButton
         aria-expanded={visible}
         aria-haspopup="dialog"
-        popoverTarget={props.desktop ? id : undefined}
-        className={css({
-          cursor: 'pointer',
-          padding: '2',
-          borderRadius: 'xl',
-          _expanded: { backgroundColor: 'bg.slip' },
-          _hover: { backgroundColor: 'surface' },
-        })}
+        aria-label="Show what nixie is doing"
+        className={css({ anchorName: '--live-work', minWidth: '52px' })}
         onClick={() => {
-          if (dialog.current) {
+          if (!props.desktop) {
             setVisible(true);
-
-            dialog.current.showModal();
           }
         }}
+        popoverTarget={props.desktop ? id : undefined}
+        title="Show what nixie is doing"
       >
         <Stack />
-      </button>
+      </MoreButton>
       {props.desktop ? (
         <div
           id={id}
@@ -85,6 +57,12 @@ function WorkWindow(props: WorkWindowProps): ReactNode {
             borderWidth: '0',
             top: 'token(sizes.appBar)',
             insetInlineEnd: '3',
+            '@supports (position-anchor: --live-work)': {
+              positionAnchor: '--live-work',
+              top: 'min(calc(anchor(bottom) + 8px), 25dvh)',
+              insetInlineEnd: 'clamp(12px, anchor(right), calc(100vw - 26rem - 12px))',
+              maxHeight: 'calc(100dvh - anchor(bottom) - 16px)',
+            },
             margin: '0',
             paddingRight: 'slipX',
             paddingBottom: 'slipY',
@@ -97,31 +75,28 @@ function WorkWindow(props: WorkWindowProps): ReactNode {
         >
           {visible ? <AgentPanel onClose={close} /> : null}
         </div>
-      ) : (
-        <dialog
-          aria-label="What nixie is doing"
-          ref={dialog}
-          className={css({
-            backgroundColor: 'transparent',
-            paddingRight: 'slipX',
-            paddingBottom: 'slipY',
-            width: 'min(24rem,92vw)',
-            margin: 'auto',
-            maxHeight: '85dvh',
-            _backdrop: { backgroundColor: 'scrim' },
-          })}
-          onClose={() => {
-            setVisible(false);
-          }}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              close();
-            }
-          }}
+      ) : null}
+      {!props.desktop && visible ? (
+        <Dialog
+          footer={
+            <>
+              <PressLink
+                arrow
+                kind="plain"
+                label="See all activity"
+                onClick={close}
+                size="medium"
+                to="/activity"
+              />
+              <Pressable kind="plain" label="Close" onClick={close} size="medium" />
+            </>
+          }
+          heading="What nixie is doing"
+          onDismiss={close}
         >
-          {visible ? <AgentPanel onClose={close} /> : null}
-        </dialog>
-      )}
+          <Glances onLeave={close} />
+        </Dialog>
+      ) : null}
     </>
   );
 }
@@ -149,16 +124,24 @@ function Stack(): ReactNode {
 }
 
 const card = css({
-  maxHeight: 'min(80dvh, calc(100dvh - 10rem))',
+  display: 'flex',
+  flexDirection: 'column',
+  maxHeight: 'min(80dvh, calc(100dvh - {sizes.appBar} - 2rem))',
+  '@media (max-height: 28rem)': {
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    '& > div': { overflowY: 'visible' },
+  },
   color: 'text',
-  padding: '4',
-  borderRadius: '2xl',
   fontSize: 'sm',
   overflowWrap: 'anywhere',
+});
+
+const scroller = css({
   overflowY: 'auto',
+  overscrollBehavior: 'contain',
+  paddingInline: '4',
   scrollbarWidth: 'thin',
-  '& > section': { borderTopWidth: '1px', borderColor: 'border', marginTop: '3', paddingTop: '3' },
-  '& h3': { color: 'textMuted', fontSize: 'sm', fontWeight: 'medium', marginBottom: '1' },
 });
 
 interface AgentPanelProps {
@@ -166,36 +149,33 @@ interface AgentPanelProps {
 }
 
 function AgentPanel(props: AgentPanelProps): ReactNode {
-  const modules = useWebModules();
-
   return (
     <SlippedCard variant="panel">
-      <div
-        className={card}
-        onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('a')) {
-            props.onClose();
-          }
-        }}
-      >
+      <div className={card}>
         <div
           className={css({
             display: 'flex',
+            flexShrink: '0',
+            borderBottomWidth: '1px',
+            borderColor: 'border.hairline',
+            paddingInline: '4',
+            paddingBlock: '3',
+            gap: '2',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: '3',
+            '& button': { flexShrink: '0' },
           })}
         >
           <h2
             className={css({
-              textStyle: 'cardName',
+              textStyle: 'panelTitle',
               display: 'flex',
               gap: '3',
               alignItems: 'center',
             })}
           >
             <Stack />
-            nixie
+            What nixie is doing
           </h2>
           <Pressable
             type="button"
@@ -207,11 +187,70 @@ function AgentPanel(props: AgentPanelProps): ReactNode {
             onClick={props.onClose}
           />
         </div>
-        {modules.map((module) => (module.Glance ? <module.Glance key={module.name} /> : null))}
-        <Link className={css({ display: 'block', paddingTop: '3', color: 'link' })} to="/activity">
-          See all activity →
-        </Link>
+        <div className={scroller}>
+          <Glances onLeave={props.onClose} />
+        </div>
+        <div
+          className={css({
+            display: 'flex',
+            justifyContent: 'center',
+            borderTopWidth: '1px',
+            borderColor: 'border.hairline',
+            paddingBlock: '3',
+            paddingInline: '4',
+          })}
+        >
+          <PressLink
+            arrow
+            kind="plain"
+            label="See all activity"
+            onClick={props.onClose}
+            size="small"
+            to="/activity"
+          />
+        </div>
       </div>
     </SlippedCard>
+  );
+}
+
+const glances = css({
+  '& > *': { paddingBlock: '3' },
+  '& > * + *': { borderTopWidth: '1px', borderColor: 'border.hairline' },
+  '& > section > div:has(> h3)': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '2',
+    flexWrap: 'wrap',
+    marginBottom: '2',
+  },
+  '& h3': { textStyle: 'menuPlace' },
+
+  // the section's own line follows
+  '& > section > ul > li:last-child': { borderBottomWidth: '0' },
+});
+
+interface GlancesProps {
+  // told when you follow a link to another page
+  readonly onLeave: () => void;
+}
+
+function Glances(props: GlancesProps): ReactNode {
+  const modules = useWebModules().toSorted(
+    (left, right) => (left.glanceOrder ?? 0) - (right.glanceOrder ?? 0),
+  );
+
+  return (
+    <div
+      className={glances}
+      onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest('a')) {
+          props.onLeave();
+        }
+      }}
+    >
+      {modules.map((module) => (module.Glance ? <module.Glance key={module.name} /> : null))}
+    </div>
   );
 }

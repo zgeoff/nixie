@@ -6,15 +6,16 @@ type SessionStanding = Pick<OpenSession, 'how' | 'state' | 'isFollowed'>;
 // Where a session runs, who started it, and whether nixie let it go. A session that nixie let go may
 // run on, and nixie no longer knows.
 export function formatSessionStanding(session: SessionStanding): string {
-  const starter = session.how === 'started' ? 'which started it' : 'which did not start it';
+  const starter = session.how === 'started' ? 'Started by nixie' : 'Joined by nixie';
 
   return match(session)
-    .with({ state: 'lost' }, () => 'may run outside nixie, which never learned whether it started')
-    .with({ state: 'failed' }, () => 'was to run outside nixie')
-    .with({ state: 'ended', how: 'started' }, () => `ran outside nixie, ${starter}`)
-    .with({ state: 'ended' }, () => `ended · ran outside nixie, ${starter}`)
-    .with({ state: 'starting' }, () => 'outside nixie, awaiting confirmation from the service')
-    .with({ how: 'found' }, { isFollowed: true }, () => `runs outside nixie, ${starter}`)
-    .with({ isFollowed: false }, () => `let go, and may still run outside nixie, ${starter}`)
+    .with({ state: 'lost' }, () => 'Start unconfirmed')
+    .with({ state: 'failed' }, () => 'The service couldn’t start this session')
+    .with({ state: 'starting' }, () => 'Awaiting confirmation from the service')
+    .with({ state: 'ended', how: 'started' }, () => starter)
+    .with({ state: 'ended' }, () => 'Ended in the coding service')
+    .with({ how: 'found' }, () => 'Found in the coding service')
+    .with({ isFollowed: true }, () => starter)
+    .with({ isFollowed: false }, () => 'No longer followed. It may still be running.')
     .exhaustive();
 }

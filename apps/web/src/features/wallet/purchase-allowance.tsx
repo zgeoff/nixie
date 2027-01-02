@@ -13,11 +13,11 @@ export interface PurchaseAllowanceProps extends Pick<ShownPurchase, 'allowedBy'>
 // What let a purchase through, in a few words.
 export function PurchaseAllowance(props: PurchaseAllowanceProps): ReactNode {
   if (props.allowedBy === 'approval') {
-    return 'you approved it';
+    return 'You approved it';
   }
 
   return props.actionID === null ? (
-    'allowed by a rule'
+    'Allowed by a rule'
   ) : (
     <AllowingRules actionID={props.actionID} />
   );
@@ -41,5 +41,5 @@ function AllowingRules(props: AllowingRulesProps): ReactNode {
   const ruling = activity.data?.records[0]?.rulings.at(-1)?.ruling;
   const rules = useSubjectNames(ruling?.reason.credits.map((credit) => credit.item) ?? []);
 
-  return rules.length === 0 ? 'allowed by a rule' : `allowed by ${rules.join(' and ')}`;
+  return rules.length === 0 ? 'Allowed by a rule' : `Allowed by ${rules.join(' and ')}`;
 }

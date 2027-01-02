@@ -1,21 +1,20 @@
+import { FormDialog, Select, Stack, TextField } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import type { OpenPress } from '../../system/act/open-presses.ts';
+import { PressError } from '../../system/act/press-error.tsx';
+import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { TextField } from '../../system/design/text-field/text-field.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import { PasskeyWait } from './passkey-wait.tsx';
 import type { VaultEntry, VaultGroup } from './types.ts';
 
 export interface EntryChangeFormProps {
   readonly entry: VaultEntry;
   readonly groups: readonly VaultGroup[];
   readonly onChanged: () => void;
+  readonly onClose: () => void;
 }
 
 // Moves an entry to another group, and replaces its password. The label, the username and the sites
@@ -65,29 +64,29 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
   });
 
   return (
-    <form
-      onChange={() => {
-        presses.clear();
-      }}
-      aria-label={`Change ${entry.label ?? entry.entryID}`}
-      className={css({
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '12px',
-        alignItems: 'flex-end',
-        '& > label, & > [data-field]': { flex: '1 1 12rem' },
-        '& button': { alignSelf: 'flex-end' },
-        '& p': { flexBasis: 'full' },
-      })}
-      onSubmit={(event) => {
-        event.preventDefault();
+    <FormDialog
+      canSubmit={!save.isPending}
+      heading={`Edit ${entry.label ?? 'entry'}`}
+      isPending={save.isPending && press.openSheet === null}
+      onClose={props.onClose}
+      onSubmit={() => {
         save.mutate();
       }}
+      status={
+        <>
+          <PressWait press={press} />
+          <PressError error={save.error}>Nothing changed.</PressError>
+        </>
+      }
+      submitLabel="Save changes"
     >
-      <label className={pageStyles.field}>
-        Group{' '}
-        <select
-          className={pageStyles.select}
+      <Stack
+        onChange={() => {
+          presses.clear();
+        }}
+      >
+        <Select
+          label="Group"
           onChange={(event) => {
             setChosen(event.target.value);
           }}
@@ -98,25 +97,18 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
               {group.name}
             </option>
           ))}
-        </select>
-      </label>
-      {entry.kind === 'card' ? null : (
-        <TextField
-          label="New password"
-
-          autoComplete="new-password"
-
-          ref={passwordInput}
-          type="password"
-        />
-      )}
-      <button className={pageStyles.button} disabled={save.isPending} type="submit">
-        Save changes
-      </button>
-      <PasskeyWait press={press} />
-      {save.isError ? (
-        <p role="alert">{describePressError('Nothing changed.', save.error)}</p>
-      ) : null}
-    </form>
+        </Select>
+        {entry.kind === 'card' ? null : (
+          <TextField
+            autoComplete="new-password"
+            hint="Only the saved copy changes."
+            label="New password"
+            placeholder="Keep current password"
+            ref={passwordInput}
+            type="password"
+          />
+        )}
+      </Stack>
+    </FormDialog>
   );
 }

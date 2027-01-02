@@ -77,7 +77,7 @@ export async function startWebJourney(plan: WebJourneyPlan) {
     `;
 
     const script = buildMarkScript(
-      `[...document.querySelectorAll('${place} a')].find((link) => link.textContent.trim() === ${JSON.stringify(label)} && link.checkVisibility())`,
+      `[...document.querySelectorAll('${place} a')].find((link) => (link.getAttribute('aria-label') ?? link.textContent).trim() === ${JSON.stringify(label)} && link.checkVisibility())`,
       listen,
     );
 
@@ -141,6 +141,7 @@ export async function startWebJourney(plan: WebJourneyPlan) {
         | 'Agents'
         | 'Memory'
         | 'Call settings'
+        | 'Model providers'
         | 'Recordings'
         | 'Notebook',
     ): Promise<void> => {
@@ -149,6 +150,7 @@ export async function startWebJourney(plan: WebJourneyPlan) {
         Triggers: 'Yap',
         Rules: 'Tinker',
         'Call settings': 'Tinker',
+        'Model providers': 'Tinker',
         Recordings: 'Tinker',
         Approvals: 'Gossip',
         Activity: 'Gossip',

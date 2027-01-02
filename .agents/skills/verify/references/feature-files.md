@@ -12,17 +12,17 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 - sent-file: in the conversation, an image shows inline, and any other file is a button with its
   name and size, which downloads it. Its caption stands under it.
-- tiles: each file on the Files page has a tile with its name, what made it, its size and
-  "Download". An image's tile has a thumbnail, which opens the image full size. "Close" shuts it.
-- mark: a file that the assistant sent shows "Sent to you" on its tile.
-- filter: "All", "Images" and "Other files" pick what the page lists. The address keeps the choice,
-  as in `/files?kind=image`, so a reload does too.
+- layout: switch between "List" and "Grid". Download a file or open a thumbnail at full size. Follow
+  "View in Yap" to the source thread. Find "Sent to you" on a file the assistant sent.
+- filter: type part of the name or file type in "Find a file". Try "Sort files". Both apply to the
+  files you loaded. Open `/files?kind=image` and press "Show all files" to clear the filter.
+- recent: in Yap, press "Show what nixie is doing" and open "Recent files". Open a picture or
+  download another file in one press. With no files, check that "Recent files" is missing.
 - older: the page loads 30 files at a time, and the next ones as the user scrolls to the end or
   presses "Show older files".
 - empty: with no files, the page says "No files yet."
-- forget: press "Forget" on a tile, then "Keep" to cancel or "Forget for good" to erase that file
-  and remove its tile. nixie keeps the mark if the assistant sent the file. You can still open the
-  other files from the same code run.
+- forget: open the file's actions and choose "Forget". Press "Keep" to cancel or "Forget for good"
+  to erase the file. Check that you can still read the run and its other files.
 - uploads: attach any file type in chat. A file sent by the user stays off the Files page. Chat
   keeps the received bytes. The browser converts HEIC to JPEG before upload. To test a photo, queue
   a reply and send a photo with
@@ -34,7 +34,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 - Ask in the conversation for a file, such as a table or a chart. It comes in a message of its own,
   under the reply.
-- Open "Files" in the main navigation, at `/files`.
+- Open "Files" in Stuff at `/files`.
 - Press "+" in chat, then "File" to attach a file. Use "Photos", "Camera" or "Recording" to pick
   media.
 
@@ -50,12 +50,13 @@ bun verify browser snapshot --until-text 'The table is ready.'
 bun verify browser click --role button --name 'Download tides.csv · 9 B'
 ```
 
-Open the Files page, and see both tiles, with the mark on the table alone. Open the picture, and
-filter the page:
+Check that only the table says "Sent to you". Switch layouts, then open the picture and filter the
+list.
 
 ```wringer
 bun verify browser goto /files
 bun verify browser snapshot --until-text 'Sent to you'
+bun verify browser click --role button --name Grid
 bun verify browser click --role button --name 'Open wave.png full size'
 bun verify browser click --role button --name Close
 bun verify browser goto '/files?kind=image'
@@ -69,9 +70,15 @@ the full list still shows the table with "Sent to you".
 ```wringer
 bun verify db query "select made_with_id, short_id, media_type, bytes from files_files join events_short_ids on subject_id = file_id where subject_type = 'files.file' and made_with_type = 'code.run' order by saved_seq desc"
 bun verify db query "select seq, subject_type, short_id, kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where subject_type in ('code.run', 'code.send', 'files.file') order by seq"
-bun verify browser click --role button --name Forget
+bun verify browser click --role button --name 'Actions for wave.png'
+bun verify browser press Enter
 bun verify browser snapshot --until-text 'Forget for good'
 bun verify browser click --role button --name 'Forget for good'
+```
+
+Return to Files. Look for the table and compare the erased events.
+
+```wringer
 bun verify browser goto /files
 bun verify browser snapshot --until-text 'tides.csv'
 bun verify db query "select seq, subject_type, short_id, kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where subject_type in ('code.run', 'code.send', 'files.file') order by seq"

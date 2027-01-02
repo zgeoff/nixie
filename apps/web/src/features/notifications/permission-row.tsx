@@ -1,68 +1,56 @@
+import { Pressable, SettingRow, Switch } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { useId } from 'react';
-import { css } from '../../styled-system/css';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-
-const row = css({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0,1fr) auto',
-  alignItems: 'center',
-  columnGap: '4',
-  rowGap: '2',
-  paddingBlock: '4',
-  borderBottomWidth: '1px',
-});
 
 interface PermissionRowProps {
   readonly name: string;
   readonly description: string;
+
+  // how to change what this page can't, such as a block in the browser's own settings
+  readonly help: string | null;
+  readonly icon: ReactNode;
+  readonly status: string;
   readonly isUnknown?: boolean;
   readonly isOn: boolean;
   readonly isDisabled: boolean;
   readonly onChange: () => void;
-  readonly children: ReactNode;
+
+  // what went wrong
+  readonly children?: ReactNode;
 }
 
 export function PermissionRow(props: PermissionRowProps): ReactNode {
-  const id = useId();
-
   return (
-    <section className={row}>
-      <div>
-        <h2 className={pageStyles.subheading}>{props.name}</h2>
-        <p className={pageStyles.muted} id={id}>
-          {props.description}
-        </p>
-      </div>
-      {props.isUnknown === true ? (
-        <Pressable
-          kind="sky"
-          size="small"
-          label="Ask"
-          onClick={props.onChange}
-          aria-describedby={id}
-        />
-      ) : (
-        <button
-          type="button"
-          role="switch"
-          className={pageStyles.toggle}
-          aria-checked={props.isOn}
-          aria-label={props.name}
-          aria-describedby={id}
-          disabled={props.isDisabled}
-          onClick={props.onChange}
-        >
-          <span />
-        </button>
-      )}
-      <div
-        aria-live="polite"
-        className={css({ gridColumn: '1 / -1', fontSize: 'sm', _empty: { display: 'none' } })}
-      >
-        {props.children}
-      </div>
-    </section>
+    <SettingRow
+      control={(ids) =>
+        props.isUnknown === true ? (
+          <Pressable
+            kind="sky"
+            size="small"
+            label="Ask"
+            onClick={props.onChange}
+            aria-describedby={`${ids.labelledBy} ${ids.describedBy ?? ''}`}
+          />
+        ) : (
+          <Switch
+            aria-describedby={ids.describedBy}
+            disabled={props.isDisabled}
+            isOn={props.isOn}
+            label={props.name}
+            onChange={props.onChange}
+          />
+        )
+      }
+      hint={
+        <>
+          <p>{props.description}</p>
+          <div aria-live="polite">{props.help === null ? null : <p>{props.help}</p>}</div>
+        </>
+      }
+      icon={props.icon}
+      label={props.name}
+      status={<span aria-live="polite">{props.status}</span>}
+    >
+      {props.children}
+    </SettingRow>
   );
 }

@@ -5,6 +5,7 @@ import type { TapOpener } from '../passkeys/types.ts';
 import type { LaterSettings } from '../questions/build-later-times.ts';
 import type { SchemaDraft } from '../questions/collect-edits.ts';
 import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
+import type { QuestionField } from '../questions/types.ts';
 import type { InspectionSelection, ReadInspectedInput } from '../timeline/inspection/types.ts';
 import type { InboxID, NixieClient, WireEvent } from '../types.ts';
 import type { MessageSend } from '../unsent/build-message-send.ts';
@@ -48,18 +49,40 @@ export interface NavEntry {
   readonly exact?: boolean;
 }
 
+// The distribution can put related sections on a single settings page. A previous address
+// stays usable and opens the corresponding section on the shared page.
+export interface SettingsPanel {
+  readonly page: NavEntry & { readonly group: string };
+  readonly from?: string;
+  readonly words: string;
+  readonly Content: ComponentType;
+  readonly order?: number;
+}
+
 export type NavArea = 'Yap' | 'Gossip' | 'Brain' | 'Stuff' | 'Friends' | 'Tinker';
 
 // A note a module places in a thread's timeline by time, such as a change made during a turn.
 export interface TimelineNote {
   readonly key: string;
   readonly atMs: number;
+  readonly action?: TimelineAction;
+}
+
+// A feature can put the effect and its controls inside the call that caused it.
+export interface TimelineAction {
+  readonly actionID: string;
+  readonly label: string;
+  readonly details?: ReactNode;
 }
 
 export interface ShownThread {
   // The inbox of each agent that takes part or left. What an agent did names its inbox, never the
   // thread.
   readonly inboxIDs: readonly InboxID[];
+  readonly actionIDs?: ReadonlySet<string>;
+
+  // Earliest visible message time, inclusive. Null when the page has no messages yet.
+  readonly sinceMs?: number | null;
 }
 
 // One module's notes, which it shows itself as one group at the end of each turn.
@@ -114,18 +137,24 @@ export interface ThreadAgent {
 
 export interface ThreadAgentsRead {
   readonly agents: readonly ThreadAgent[] | undefined;
+  readonly defaultAgentID?: string | null | undefined;
   readonly isError: boolean;
   readonly refetch: () => void;
 }
 
+// The switch that lets one account do one thing.
 export interface AccountControlsProps {
-  readonly purposes: readonly string[];
+  readonly purpose: string;
+
+  // An account by its connection ID, or the one that runs the conversation's model.
+  readonly account: { readonly connectionID: string } | 'conversation';
 }
 
 export interface AccountPickerProps {
   readonly purpose: string;
   readonly provider?: string;
   readonly connectionID: string | null;
+  readonly isDisabled?: boolean;
   readonly onPick: (
     connectionID: string | null,
     provider: string | null,
@@ -154,9 +183,16 @@ interface AccountUse<Feature extends string> {
     choice: AccountChoice,
     read: ReadAct,
   ) => Promise<Extract<OperationCall, { operation: OperationOf<Feature> }>>;
+
+  // What runs on the account now and ends when this use of it stops, such as "your call", to follow
+  // "ends" in a sentence. null for nothing. It is asked again with the feature's own read.
+  readonly describeStop?: (connectionID: string, read: ReadAct) => Promise<string | null>;
 }
 
 export interface ThreadModelPickerProps {
+  readonly inline?: boolean;
+  readonly disabled?: boolean;
+
   // what the field is called, "Model" when left out
   readonly label?: string;
 
@@ -165,6 +201,9 @@ export interface ThreadModelPickerProps {
   readonly agentID?: string | undefined;
   readonly model: string;
   readonly onChange: (model: string) => void;
+
+  // A new thread needs a current choice. An existing one can still show a retired model.
+  readonly onAvailabilityChange?: (available: boolean) => void;
 }
 
 export type OperationCall = {
@@ -263,6 +302,12 @@ export interface RuleCardParts<Feature extends string> {
   readonly RuleAdded: ComponentType<RuleAddedProps>;
 }
 
+export interface ApprovalFieldProps {
+  readonly field: string;
+  readonly actorID: string;
+  readonly actionID: string;
+}
+
 interface FollowedLine<Feature extends string> {
   // the operation whose card has the line
   readonly operation: OperationOf<Feature>;
@@ -310,9 +355,14 @@ export interface WebModule<Feature extends string> {
   readonly area?: NavArea;
   readonly settings?: NavEntry;
   readonly settingsGroup?: string;
+  readonly settingsPanels?: readonly SettingsPanel[];
+  readonly SessionControl?: ComponentType;
   readonly group?: string;
   readonly Sidebar?: ComponentType;
   readonly Glance?: ComponentType;
+
+  // Lower numbers appear first in the work window. Ties keep the module order.
+  readonly glanceOrder?: number;
   readonly nav?: readonly NavEntry[];
 
   // Left out of the bar and the routes when the session holds none of these operations.
@@ -350,6 +400,10 @@ export interface WebModule<Feature extends string> {
   // subject links to.
   readonly linkSubject?: (subjectID: string) => SubjectLink;
 
+  // What a message that this module's feature sent says to you, when its words are for an agent. null
+  // for words that the module doesn't know, which show as they came.
+  readonly describeMessage?: (text: string) => string | null;
+
   // Whether the cards of a thread that this module's feature runs pop up above every page. Left out,
   // they pop up only over the page that shows the thread.
   readonly popsUpAnywhere?: (threadID: string) => boolean;
@@ -386,8 +440,23 @@ export interface WebModule<Feature extends string> {
   // the program out of its fields and shows it in a closed part, "What nixie will run".
   readonly programOperations?: readonly OperationOf<Feature>[];
 
+  // A script may run only for an agent, so its operation need not be callable by the browser.
+  readonly javascriptInput?: {
+    readonly operation: `${Feature}.${string}`;
+    readonly field: string;
+  };
+
   // The line of a card that says what the words of its action do, which the user can change there.
   readonly followedLine?: FollowedLine<Feature>;
+
+  // Give a held action a recognisable title and a name for one read-only field.
+  // The full recorded value stays available on the card.
+  readonly approval?: {
+    readonly operation: OperationOf<Feature>;
+    readonly label: string;
+    readonly preview: (fields: readonly QuestionField[]) => string | null;
+    readonly Field: ComponentType<ApprovalFieldProps>;
+  };
 
   // How an offer of this module's operation on a card stands now. The card reads it again when the
   // module's watch fires.
@@ -437,8 +506,8 @@ export interface WebModule<Feature extends string> {
   // Opens what this module keeps locked, when the tap of a press allows it. One module at most.
   readonly tapOpener?: TapOpener;
 
-  // What you may do next, once this browser added a passkey. null for nothing.
-  readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
+  // What you may do next, once this browser added the passkey. null for nothing.
+  readonly readPasskeyNote?: (nixie: NixieClient, passkeyID: string) => Promise<ReactNode>;
 
   readonly useThreadAgents?: () => ThreadAgentsRead;
   readonly AccountControls?: ComponentType<AccountControlsProps>;

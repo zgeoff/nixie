@@ -1,5 +1,5 @@
 export const NOTE_SUBJECT_TYPE = 'notebook.note';
-export const OWN_NOTES_LABEL = "The assistant's own notes";
+export const OWN_NOTES_LABEL = 'Note to self';
 
 // The reads that hold what notes say.
 export const NOTEBOOK_READS = [

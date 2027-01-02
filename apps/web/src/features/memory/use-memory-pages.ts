@@ -41,8 +41,16 @@ export function useMemoryPages(source: MemoryListSource, whose: string | undefin
   });
 
   return {
-    isPending: pages.isPending,
-    error: pages.error,
+    // the read of the list itself, apart from that of a next page
+    read: {
+      isPending: pages.isPending,
+      isError: pages.isError && !pages.isFetchNextPageError,
+      isFetching: pages.isFetching,
+      error: pages.error,
+      refetch: pages.refetch,
+    },
+    moreError: pages.isFetchNextPageError ? pages.error : null,
+    hasLoaded: pages.data !== undefined,
     rows: (pages.data?.pages ?? []).flatMap((page) => page.rows),
     total: pages.data?.pages[0]?.total ?? null,
     sinceMs: pages.data?.pages[0]?.sinceMs ?? null,
@@ -94,7 +102,8 @@ function readRowPage(nixie: NixieClient, read: RowRead, cursor: string | null): 
           itemID: item.itemID,
           shortID: item.shortID,
           title: item.gist,
-          meta: `${item.shortID} · ${item.topic} · ${item.usage}`,
+          topic: item.topic,
+          meta: item.usage,
           subject: item.subject,
           held: { version: item.version, state: 'active' as const },
           owned: { agentID: item.agentID, isSystem: item.isSystem },
@@ -139,7 +148,7 @@ function toRecalledPage(page: OutputOf<'memory.recall'>): RowPage {
         itemID: line.itemID,
         shortID: line.shortID,
         title: line.gist,
-        meta: `${line.shortID} · ${line.topic}`,
+        topic: line.topic,
         subject: line.subject,
         held: { version: line.version, state: 'active' as const },
         owned: { agentID: line.agentID, isSystem: line.isSystem },

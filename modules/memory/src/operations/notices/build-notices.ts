@@ -25,6 +25,7 @@ import { readMoveTopics } from './read-move-topics.ts';
 const itemNotice = z.object({
   // the ID of the change, which memory.undo takes
   noticeID: z.string(),
+  actionID: z.string().nullable(),
   seq: z.int(),
   atMs: field.time(),
   actorID: z.string(),
@@ -82,6 +83,7 @@ export function buildNotices(
         .select((eb) => [
           'item_id',
           'move_id',
+          'action_id',
           'thread_id',
           eb.fn.coalesce('move_id', 'change_id').as('notice_id'),
         ])
@@ -122,6 +124,7 @@ export function buildNotices(
           row.move_id === null
             ? await readItemNotice(tx, parts, tx.action, {
                 changeID: row.notice_id,
+                actionID: row.action_id,
                 itemID: row.item_id,
                 threadID: row.thread_id,
                 current: reads[index],
@@ -146,6 +149,7 @@ export function buildNotices(
 
 interface NoticeRow {
   readonly changeID: string;
+  readonly actionID: string | null;
   readonly itemID: string;
   readonly threadID: string | null;
   readonly current: ItemRead<StoredBody> | undefined;
@@ -177,6 +181,7 @@ async function readItemNotice(
 
   return {
     noticeID: row.changeID,
+    actionID: row.actionID,
     seq: change.seq,
     atMs: change.at_ms,
     actorID: change.actor_id,

@@ -43,6 +43,21 @@ const keptMembers = new Set([
 
   // a distribution whose conversation has one agent installs it
   'singleThreadFeature',
+
+  // a screen picks each icon by its name, written in a string
+  'back',
+  'down',
+  'mic',
+  'pin',
+  'tick',
+
+  // the preset turns every colour of the palette into a token, and a style names it in a string
+  'borderStrong',
+  'lipPink',
+  'lipPlain',
+  'lipSky',
+  'scrim',
+  'textMuted',
 ]);
 
 // Returns one line per member of a public type that no product code reads, or sets. Each name is a

@@ -1,17 +1,19 @@
+import { Empty, ListHeading, Loading, SearchForm } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { css } from '../../../styled-system/css';
-import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
+import { useRef } from 'react';
+import { ReadProblem } from '../../../system/act/read-problem.tsx';
+import { useListSearch } from '../../../system/act/use-list-search.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import { useKeptFocus } from '../../../system/utils/use-kept-focus.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
-import type { ThreadID } from '../types.ts';
-import { buildThreadPath } from './build-thread-path.ts';
+import { HomeTitleProblem } from './home-title-problem.tsx';
+import { MoreThreads } from './more-threads.tsx';
 import { NewThreadLink } from './new-thread-link.tsx';
-import { ThreadPin } from './thread-pin.tsx';
-import { ThreadSearch } from './thread-search.tsx';
+import { sidebarLinkStyles } from './sidebar-link-styles.ts';
+import { ThreadRows } from './thread-rows.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadList } from './use-thread-list.ts';
 import { useThreadPins } from './use-thread-pins.ts';
@@ -27,211 +29,149 @@ const sidebar = css({
   overflowWrap: 'anywhere',
 });
 
-const title = css({
-  color: 'text.muted',
-  textStyle: 'menuGroup',
-  paddingInline: '3',
-  marginTop: '5',
-  marginBottom: '2',
-});
-
-const toolbar = css({ display: 'flex', alignItems: 'center', gap: '2', padding: '6px' });
-
-const link = css({
+const toolbar = css({
   display: 'flex',
   alignItems: 'center',
   gap: '2',
-  borderRadius: 'xl',
-  color: 'text',
-  paddingInline: '3',
-  paddingBlock: '2',
-  minHeight: '11',
-  minWidth: '0',
-  flex: '1',
-  textStyle: 'listWords',
-  _currentPage: { textStyle: 'menuPlace', backgroundColor: 'bg.slip' },
-  _hover: { backgroundColor: 'bg.slip' },
+  padding: '6px',
+  '& form > div': { paddingInline: '3', gap: '2' },
 });
 
-const scroll = css({ flex: '1', overflowY: 'auto', minHeight: '12', scrollbarWidth: 'thin' });
+const scroll = css({
+  flex: '1',
+  minHeight: '12',
+  overflowY: 'auto',
+  scrollbarWidth: 'thin',
+  '& :is(h2, [role=status], [role=alert])': { paddingBlock: '2', paddingInline: '3' },
+});
+
 const footer = css({ borderTopWidth: '1px', borderColor: 'border', paddingTop: '2' });
 const subject = css({ truncate: true });
+const problem = css({ paddingInline: '3' });
 
 export function ThreadSidebar(): ReactNode {
   const modules = useWebModules();
   const hasConversation = modules.some((module) => module.name === 'conversation');
   const hasSchedules = modules.some((module) => module.name === SCHEDULED_THREADS_MODULE);
   const agents = useThreadAgents().agents;
-  const [query, setQuery] = useState('');
+  const search = useListSearch();
+  const query = search.query;
   const list = useThreadList(query, 'recent');
   const threads = list.threads;
   const rows = list.rows;
-
-  const home = rows
-    .get(CONVERSATION_THREAD_ID)
-    ?.participants.find((member) => member.inboxID === CONVERSATION_THREAD_ID);
-
-  const participant = agents?.find((agent) => agent.agentID === home?.agentID);
   const pins = useThreadPins();
   const searching = query !== '';
+  const recentHome = rows.get(CONVERSATION_THREAD_ID);
+  const label = list.isEarlier ? 'Earlier threads' : 'Search results';
+  const found = list.isEarlier ? 'Earlier threads' : `Results for “${query}”`;
+  const heading = searching ? found : 'Recent';
 
-  const visible = [...rows.values()].filter((row) =>
-    row.threadID === CONVERSATION_THREAD_ID
-      ? searching && hasConversation
-      : searching || !pins.ids.includes(row.threadID),
+  const readsOlderHome =
+    hasConversation && recentHome === undefined && (searching || threads.hasNextPage);
+
+  const olderHome = useThreadSummary(CONVERSATION_THREAD_ID, readsOlderHome);
+  const home = recentHome ?? olderHome.data;
+
+  const member = home?.participants.find(
+    (participant) => participant.inboxID === CONVERSATION_THREAD_ID,
+  );
+
+  const participant = agents?.find((agent) => agent.agentID === member?.agentID);
+  const homeName = home?.hasCustomTitle ? home.subject : (participant?.name ?? 'Main conversation');
+
+  const pinned = new Set(pins.ids);
+
+  const area = useRef<HTMLDivElement>(null);
+
+  useKeptFocus(area);
+
+  const visible = [...rows.keys()].filter((id) =>
+    id === CONVERSATION_THREAD_ID ? searching && hasConversation : searching || !pinned.has(id),
   );
 
   return (
-    <div className={sidebar}>
+    <div className={sidebar} ref={area}>
       <div className={toolbar}>
-        <ThreadSearch
+        <SearchForm
           label="Find a thread"
           placeholder="Search"
           submitLabel="Search threads"
-          onSearch={setQuery}
+          {...search.field}
         />
         <NewThreadLink compact />
       </div>
       {pins.error === null ? null : <p role="alert">{pins.error}</p>}
-      <div className={scroll}>
-        {hasConversation && !searching ? (
-          <Link className={link} to="/" activeOptions={{ exact: true }}>
-            <svg
-              aria-hidden="true"
-              width="19"
-              height="19"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              fill="none"
-              strokeLinejoin="round"
-            >
-              <path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z" />
-            </svg>
-            <span className={subject}>{participant?.name ?? 'Main conversation'}</span>
-          </Link>
-        ) : null}
+      {hasConversation && (!searching || !rows.has(CONVERSATION_THREAD_ID)) ? (
+        <Link
+          className={sidebarLinkStyles}
+          to="/"
+          activeOptions={{ exact: true, includeSearch: false }}
+        >
+          <svg
+            aria-hidden="true"
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className={css({ flexShrink: '0' })}
+            strokeLinejoin="round"
+          >
+            <path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z" />
+          </svg>
+          <span className={subject}>{homeName}</span>
+        </Link>
+      ) : null}
+      {readsOlderHome && olderHome.isError ? (
+        <div className={problem}>
+          <HomeTitleProblem read={olderHome} />
+        </div>
+      ) : null}
+      <div className={scroll} aria-busy={threads.isPlaceholderData}>
         {!searching && pins.ids.length > 0 && !threads.isPending ? (
           <>
-            <h2 className={title}>Pinned</h2>
-            <ul aria-label="Pinned" className={pageStyles.list}>
-              {pins.ids.map((id) => {
-                const row = rows.get(id);
-
-                return row === undefined ? (
-                  <OlderPin key={id} threadID={id} onChange={pins.updatePin} />
-                ) : (
-                  <SidebarThread
-                    key={id}
-                    threadID={id}
-                    label={row.subject}
-                    isPinned
-                    onChange={pins.updatePin}
-                  />
-                );
-              })}
-            </ul>
+            <ListHeading size="label" title="Pinned" />
+            <ThreadRows label="Pinned" rows={rows} pins={pins} />
           </>
         ) : null}
-        {threads.isPending ? <p role="status">Loading threads…</p> : null}
-        {threads.isError ? (
-          <p role="alert">
-            {describeRequestError(threads.error)}{' '}
-            <button
-              className={pageStyles.link}
-              type="button"
-              onClick={() => void threads.refetch()}
-            >
-              Try again
-            </button>
-          </p>
-        ) : null}
+        {threads.isPending ? <Loading>Loading threads…</Loading> : null}
+        {threads.isFetchNextPageError ? null : (
+          <ReadProblem read={threads}>The threads did not load.</ReadProblem>
+        )}
         {searching || visible.length > 0 ? (
-          <h2 className={title}>{searching ? 'Search results' : 'Recent'}</h2>
+          <ListHeading size="label" title={threads.isPlaceholderData ? 'Searching…' : heading} />
         ) : null}
-        {searching && threads.isSuccess && visible.length === 0 ? <p>No threads found.</p> : null}
-        <ul className={pageStyles.list} aria-label={searching ? 'Search results' : 'Recent'}>
-          {visible.map((row) => (
-            <SidebarThread
-              key={row.threadID}
-              threadID={row.threadID}
-              label={row.subject}
-              isPinned={pins.ids.includes(row.threadID)}
-              onChange={pins.updatePin}
-            />
-          ))}
-        </ul>
-        {searching && threads.hasNextPage ? (
-          <button
-            type="button"
-            className={pageStyles.button}
-            disabled={threads.isFetchingNextPage}
-            onClick={() => void threads.fetchNextPage()}
-          >
-            Show more results
-          </button>
+        {searching &&
+        threads.data !== undefined &&
+        !threads.isPlaceholderData &&
+        visible.length === 0 ? (
+          <Empty isSearch>No threads found.</Empty>
         ) : null}
+        <ThreadRows label={searching ? label : 'Recent'} rows={rows} pins={pins} ids={visible} />
+        <MoreThreads
+          label={searching ? 'Show more results' : 'Show more threads'}
+          threads={threads}
+        />
       </div>
       <div className={footer}>
-        <Link className={link} to="/threads" activeOptions={{ exact: true }}>
+        <Link
+          activeOptions={{ exact: true, includeSearch: false }}
+          className={sidebarLinkStyles}
+          to="/threads"
+        >
           All threads
         </Link>
         {hasSchedules ? (
-          <Link className={link} to={SCHEDULED_THREADS_PATH} aria-label="View scheduled threads">
+          <Link
+            className={sidebarLinkStyles}
+            to={SCHEDULED_THREADS_PATH}
+            aria-label="View scheduled threads"
+          >
             Scheduled threads
           </Link>
         ) : null}
       </div>
     </div>
-  );
-}
-
-interface OlderPinProps {
-  readonly threadID: ThreadID;
-  readonly onChange: (threadID: ThreadID, isPinned: boolean) => void;
-}
-
-function OlderPin(props: OlderPinProps): ReactNode {
-  const pin = useThreadSummary(props.threadID);
-  const name = pin.data?.subject ?? (pin.isError ? 'Unavailable thread' : 'Loading…');
-
-  return <SidebarThread {...props} isPinned label={name} />;
-}
-
-interface SidebarThreadProps extends OlderPinProps {
-  readonly label: string;
-  readonly isPinned: boolean;
-}
-
-const item = css({
-  display: 'flex',
-  alignItems: 'center',
-  minWidth: '0',
-  borderRadius: 'xl',
-  _hover: { backgroundColor: 'surface' },
-  '&:has(a[aria-current=page])': { backgroundColor: 'slip' },
-  '@media (hover: hover)': {
-    '&:not(:hover):not(:focus-within) button[aria-pressed=false]': { opacity: '0' },
-  },
-});
-
-function SidebarThread(props: SidebarThreadProps): ReactNode {
-  const threadID = props.threadID;
-  const name = props.label;
-
-  return (
-    <li className={item}>
-      <Link className={link} to={buildThreadPath(threadID)} title={name}>
-        <span className={subject}>{name}</span>
-      </Link>
-      {threadID === CONVERSATION_THREAD_ID ? null : (
-        <ThreadPin
-          threadID={threadID}
-          subject={name}
-          isPinned={props.isPinned}
-          onChange={props.onChange}
-        />
-      )}
-    </li>
   );
 }

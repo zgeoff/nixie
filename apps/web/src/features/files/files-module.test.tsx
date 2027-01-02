@@ -49,25 +49,23 @@ test.each([
   );
 });
 
-test('it takes the filter from the address, and keeps each choice there', async () => {
+test('it opens a legacy image filter and returns to it after clearing', async () => {
   const user = userEvent.setup();
   const stub = buildStubNixie({ 'files.list': { files: [], next: null } });
   const root = createRootRoute();
 
   const router = createRouter({
-    history: createMemoryHistory({ initialEntries: ['/files?kind=other'] }),
+    history: createMemoryHistory({ initialEntries: ['/files?kind=image'] }),
     routeTree: root.addChildren([...(filesModule.routes?.(root) ?? [])]),
   });
 
   const rendered = render(<RouterProvider router={router} />, { nixie: stub.nixie });
 
-  await rendered.findByText('No other files match.');
-  await user.click(rendered.getByRole('button', { name: 'Images' }));
   await rendered.findByText('No images match.');
 
   const filtered = router.state.location.href;
 
-  await user.click(rendered.getByRole('button', { name: 'All' }));
+  await user.click(rendered.getByRole('button', { name: 'Show all files' }));
   await rendered.findByText(/^No files yet\./u);
 
   const all = router.state.location.href;

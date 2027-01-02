@@ -6,6 +6,7 @@ test('it builds an open notice of a remembered item, with the overrides applied'
     agentID: 'agent-1',
     isSystem: false,
     noticeID: 'notice-1',
+    actionID: null,
     seq: 1,
     atMs: 1_800_000_000_000,
     actorID: 'actor-assistant',

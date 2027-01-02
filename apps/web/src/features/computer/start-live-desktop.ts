@@ -12,7 +12,7 @@ import type { LiveDesktop, ScreenViewer, StartViewer } from './types.ts';
 export interface LiveDesktopOptions {
   readonly target: HTMLElement;
   readonly startViewer: StartViewer;
-  readonly readOnly?: boolean;
+  readonly mode: 'preview' | 'watch' | 'control';
   readonly onChange: (desktop: LiveDesktop) => void;
 
   // Somebody copied text on the desktop.
@@ -87,7 +87,7 @@ export function startLiveDesktop(
     leaveScreen({ status: 'failed' });
   };
 
-  const startScreen = (connectionID: string): void => {
+  const startScreen = (connectionID: string | null): void => {
     state.viewer?.stop();
     state.farewell = null;
 
@@ -100,7 +100,7 @@ export function startLiveDesktop(
 
         show({ status: 'watching' });
       },
-      onCopy: options.onCopy,
+      onCopy: options.mode === 'control' ? options.onCopy : () => {},
       onBroken: handleBroken,
     });
 
@@ -115,7 +115,11 @@ export function startLiveDesktop(
     if (end.kind === 'refused') {
       state.isAwaitingMove = false;
 
-      leaveScreen({ status: 'refused', refusal: describeRefusedWatch(end.result) });
+      // a watch that broke may work on the next try, and a refusal stands until you change something
+      leaveScreen({
+        status: end.result.kind === 'failed' ? 'failed' : 'refused',
+        refusal: describeRefusedWatch(end.result),
+      });
 
       return;
     }
@@ -140,7 +144,9 @@ export function startLiveDesktop(
   const handleChange = (change: ConnectionChange<'computer.watch'>): void => {
     match(change)
       .with({ kind: 'open' }, (opened) => {
-        startScreen(opened.value.connectionID);
+        if (options.mode !== 'preview') {
+          startScreen(opened.value.connectionID);
+        }
       })
       .with({ kind: 'waiting' }, () => {
         leaveScreen({ status: state.isAwaitingMove ? 'moving' : 'connecting' });
@@ -162,10 +168,24 @@ export function startLiveDesktop(
       state.farewell = news['kind'];
     }
 
+    if (options.mode === 'preview') {
+      if (news['kind'] === 'unavailable') {
+        state.connection?.close();
+        leaveScreen({ status: 'unavailable' });
+      } else if (news['kind'] === 'idle') {
+        leaveScreen({ status: 'idle' });
+      } else if (news['kind'] === 'preview' && Number.isSafeInteger(news['generation'])) {
+        startScreen(null);
+        state.connection?.send(text);
+      }
+
+      return;
+    }
+
     const holder = news['holder'];
 
     if (holder === 'here' || holder === 'elsewhere' || holder === 'nobody') {
-      state.viewer?.setInput(options.readOnly !== true && holder === 'here');
+      state.viewer?.setInput(options.mode === 'control' && holder === 'here');
       show({ holder });
     }
   };
@@ -173,7 +193,7 @@ export function startLiveDesktop(
   const open = (): void => {
     state.connection = startConnection(nixie, {
       operation: 'computer.watch',
-      input: {},
+      input: options.mode === 'preview' ? { preview: true } : {},
       onChange: handleChange,
       onMessage: (data) => {
         if (typeof data === 'string') {
@@ -189,7 +209,7 @@ export function startLiveDesktop(
 
   return {
     paste: (text) => {
-      if (options.readOnly !== true) {
+      if (options.mode === 'control') {
         state.viewer?.paste(text);
       }
     },
@@ -206,7 +226,17 @@ type RefusedWatch = Exclude<ResultOf<'computer.watch'>, { kind: 'done' }>;
 function describeRefusedWatch(result: RefusedWatch): string {
   const ending = pickActionEnding<'computer.watch'>(result);
 
-  return ending.kind === 'unfinished'
-    ? describeUnfinished(ending.result)
-    : 'The computer can’t be watched right now.';
+  if (ending.kind !== 'unfinished') {
+    return 'The computer can’t be watched right now.';
+  }
+
+  const reason = describeUnfinished(ending.result);
+
+  return match(ending.result)
+    .with({ kind: 'denied' }, () => `${reason} To watch, change it in Rules.`)
+    .with(
+      { kind: 'refused', refusal: { kind: 'no-computer' } },
+      () => `${reason} Set up a sandbox host to add one.`,
+    )
+    .otherwise(() => reason);
 }

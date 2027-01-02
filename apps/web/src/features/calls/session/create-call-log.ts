@@ -5,6 +5,7 @@ import { writeBlobDownload } from '../../../system/utils/write-blob-download.ts'
 export interface CallLog {
   readonly record: (event: string, levels?: unknown) => void;
   readonly mark: () => void;
+  readonly readMarkCount: () => number;
   readonly write: () => void;
 }
 
@@ -17,6 +18,7 @@ const LEVELS = new Set(['mic', 'threshold', 'output', 'gain', 'target', 'queued'
 export function createCallLog(now: NixieClient['now']): CallLog {
   const startedAtMs = now();
   const entries: object[] = [];
+  let markCount = 0;
 
   const record = (event: string, measured?: unknown): void => {
     const known = isRecord(measured) ? measured : {};
@@ -42,7 +44,10 @@ export function createCallLog(now: NixieClient['now']): CallLog {
     record,
     mark: () => {
       record('marker');
+
+      markCount += 1;
     },
+    readMarkCount: () => markCount,
     write: () => {
       const blob = new Blob([JSON.stringify(entries)], { type: 'application/json' });
 

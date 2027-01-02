@@ -1,7 +1,8 @@
+import { Switch } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { describePressError } from '../errors/describe-press-error.ts';
-import { pageStyles } from '../shell/page-styles.ts';
+import { PressError } from '../act/press-error.tsx';
 
 export interface SystemSwitchProps {
   readonly isSystem: boolean;
@@ -13,24 +14,31 @@ export interface SystemSwitchProps {
 
 // Marks an item system, so every agent sees it, or makes it agent level again.
 export function SystemSwitch(props: SystemSwitchProps): ReactNode {
+  const label = 'Share with all agents';
   const mark = useMutation({ mutationFn: props.change });
 
   return (
     <div>
-      <label className={pageStyles.check}>
-        <input
-          checked={props.isSystem}
+      <label
+        className={css({
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '2',
+          textStyle: 'noteStrong',
+          cursor: 'pointer',
+        })}
+      >
+        <Switch
+          label={label}
+          isOn={props.isSystem}
           disabled={props.isDisabled || mark.isPending}
-          onChange={(event) => {
-            mark.mutate(event.target.checked);
+          onChange={(next) => {
+            mark.mutate(next);
           }}
-          type="checkbox"
         />
-        System
+        <span>{label}</span>
       </label>
-      {mark.isError ? (
-        <p role="alert">{describePressError('The mark did not change.', mark.error)}</p>
-      ) : null}
+      <PressError error={mark.error}>Sharing did not change.</PressError>
     </div>
   );
 }

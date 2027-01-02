@@ -19,6 +19,7 @@ export function createClaudePlan(): ModelSource<PastedKey> {
       kind: 'paste',
       sites: buildSites(ROUTE),
       asks: 'Paste the token that the command `claude setup-token` prints. It lasts a year.',
+      credentialName: 'token',
     },
     models: readListedModels('anthropic'),
     pricesFrom: PRICES_FROM,

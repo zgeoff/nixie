@@ -35,9 +35,15 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     ...started,
     clock,
     browser,
-    waitForNotice: () =>
-      browser.waitForText('asks you to take over the computer: the shop wants a code'),
-    waitForNoNotice: () => browser.waitForSelector('body:not(:has([role=status] button))'),
+    waitForNotice: async () => {
+      await browser.waitForSelector('[aria-label="Reason for taking over"]');
+
+      const shown = await browser.waitForText('the shop wants a code');
+
+      expect(shown).toInclude('nixie asks you to take over the computer.');
+    },
+    waitForNoNotice: () =>
+      browser.waitForSelector('body:not(:has([aria-label="Reason for taking over"]))'),
   };
 }
 
@@ -90,4 +96,55 @@ test('it takes over from the notice, and tells the assistant once you hand back'
       'handed the computer back',
     );
   });
+});
+
+test('it previews an active desktop in Yap without starting or prolonging a watch', async () => {
+  const ctx = await setupTest([]);
+
+  const page = ctx.browser;
+
+  ctx.desktop.screen = { width: 40, height: 20 };
+
+  ctx.desktop.web.set('https://tide.example/', {});
+
+  await page.clickButton('Show what nixie is doing');
+  await page.waitForText('Watch live');
+
+  expect(ctx.desktop.hellos).toHaveLength(0);
+
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Show what nixie is doing"][aria-expanded=false]');
+
+  const opened = await ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  expect(opened.kind).toBe('done');
+
+  await page.clickButton('Show what nixie is doing');
+
+  await waitFor(async () => {
+    const visible = await page.view.evaluate(`(() => {
+      const container = document.querySelector('[aria-label="Computer preview"]');
+      const screen = container?.querySelector('canvas');
+      return {
+        visible: screen?.getBoundingClientRect().width > 0,
+        width: screen?.width,
+        inert: container?.inert,
+      };
+    })()`);
+
+    expect(visible).toStrictEqual({ visible: true, width: 40, inert: true });
+  });
+
+  expect(ctx.desktop.hellos.some((hello) => hello.previewGuest !== undefined)).toBe(true);
+
+  ctx.clock.advance(31 * 60_000);
+
+  await page.waitForText('Watch live');
+  await page.waitForSelector('[aria-label="Computer preview"][hidden]');
+
+  await waitFor(() => {
+    expect(ctx.desktop.connections.size).toBe(0);
+  });
+
+  expect(ctx.scripted.requests).toHaveLength(0);
 });

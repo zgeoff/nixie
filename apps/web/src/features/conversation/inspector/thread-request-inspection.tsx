@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ActionRecord } from '../../../system/activity/types.ts';
 import { ERASED_EVENT_KIND } from '../../../system/live/constants.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
-import type { WebModule } from '../../../system/modules/types.ts';
+import type { TimelineAction, WebModule } from '../../../system/modules/types.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { isModelMessage } from '../is-model-message.ts';
@@ -25,6 +25,7 @@ interface ThreadRequestInspectionProps {
   readonly threadID: ThreadID;
   readonly turns: readonly Turn[];
   readonly actions: ReadonlyMap<string, ActionRecord>;
+  readonly changes: ReadonlyMap<string, TimelineAction>;
   readonly showsRecords: boolean;
 }
 
@@ -153,7 +154,7 @@ function collectReplyDetails(
       inboxID,
       turn,
       shown: collectShownItems(turn.shownItems, modules),
-      tools: collectPlacedTools(turn, props.actions),
+      tools: collectPlacedTools(turn, props.actions, props.changes),
     });
   }
 

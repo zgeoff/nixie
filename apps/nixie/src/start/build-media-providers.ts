@@ -111,7 +111,12 @@ function buildProduct(id: string, name: string, purpose: Purpose): Product {
   return {
     id,
     name,
-    connect: { kind: 'paste', sites: purpose.sites, asks: `Paste an API key from ${name}.` },
+    connect: {
+      kind: 'paste',
+      sites: purpose.sites,
+      asks: `Paste an API key from ${name}.`,
+      credentialName: 'API key',
+    },
     purposes: [purpose],
   };
 }

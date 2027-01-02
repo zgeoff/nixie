@@ -1,16 +1,16 @@
+import { ConfirmDialog } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ActionFailureError } from '../act/action-failure-error.ts';
+import { PressError } from '../act/press-error.tsx';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
-import { describePressError } from '../errors/describe-press-error.ts';
 import { buildFileInfoKey } from '../files/build-file-info-key.ts';
 import { dropFileBytes } from '../files/drop-file-bytes.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import type { ForgetCall, SubjectRef } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { FILE_SUBJECT_TYPE } from '../subjects/constants.ts';
 import type { OperationName } from '../types.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from './constants.ts';
@@ -18,13 +18,14 @@ import { BACKUPS_KEEP_FORGOTTEN_TEXT } from './constants.ts';
 export interface ForgetConfirmationProps {
   readonly subject: SubjectRef;
 
-  // names the group, such as: Forget this message
+  // names the question, such as: Forget this message
   readonly label: string;
 
   // asks, and says what goes, such as: Forget this message for good? nixie erases its text.
   readonly question: string;
+  readonly otherRecords?: string;
 
-  readonly call?: ForgetCall;
+  readonly call?: ForgetCall | undefined;
 
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
@@ -69,26 +70,25 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   });
 
   return (
-    <div aria-label={props.label} className={pageStyles.confirmation} role="group">
-      <span>
-        {props.question} Other records and past conversations stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
-      </span>
-      <button
-        disabled={isCatchingUp || forget.isPending}
-        onClick={() => {
-          forget.mutate(call);
-        }}
-        type="button"
-      >
-        Forget for good
-      </button>
-      <button disabled={forget.isPending} onClick={props.onClosed} type="button">
-        Keep
-      </button>
-      <PressWait press={press} />
-      {forget.isError ? (
-        <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
-      ) : null}
-    </div>
+    <ConfirmDialog
+      cancelLabel="Keep"
+      confirmLabel="Forget for good"
+      heading={`${props.label}?`}
+      isDisabled={isCatchingUp}
+      isPending={forget.isPending}
+      onCancel={props.onClosed}
+      onConfirm={() => {
+        forget.mutate(call);
+      }}
+      status={
+        <>
+          <PressWait press={press} />
+          <PressError error={forget.error}>The forget did not finish.</PressError>
+        </>
+      }
+    >
+      {props.question} {props.otherRecords ?? 'Other records and past conversations stay.'}{' '}
+      {BACKUPS_KEEP_FORGOTTEN_TEXT}
+    </ConfirmDialog>
   );
 }

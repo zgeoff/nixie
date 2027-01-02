@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { NotebookCheckPage } from './notebook-check-page.tsx';
@@ -34,10 +35,26 @@ test('it lists each broken link with the note it starts from', async () => {
     note: rendered.getByRole('link', { name: 'Garden plan' }).getAttribute('href'),
     asked: stub.calls[0]?.input,
   }).toStrictEqual({
-    row: "Garden planThe assistant's own notes · Item 2 · links to a memory that is gone · the frost dates",
+    row: 'Garden planNote to selfItem 2 · links to a memory that is gone · the frost dates',
     note: '/notebook/note-1',
     asked: {},
   });
 
   expect(rendered.getByText('These are 1 of 60 broken links.')).toBeVisible();
+});
+
+test('it retries a failed check from the same page', async () => {
+  const user = userEvent.setup();
+  const ctx = buildStubNixie({});
+  const rendered = renderWithRouter(<NotebookCheckPage linkedRecords={[]} />, { nixie: ctx.nixie });
+
+  await rendered.findByRole('alert');
+
+  ctx.updateValue('notebook.list-broken-links', { links: [], total: 0 });
+
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  const message = await rendered.findByText('No link is broken.');
+
+  expect(message).toBeVisible();
 });

@@ -8,10 +8,11 @@ import type { NixieClient } from '../types.ts';
 export async function readPasskeyNotes(
   modules: readonly WebModule<string>[],
   nixie: NixieClient,
+  passkeyID: string,
 ): Promise<readonly ReactNode[]> {
   const read = await Promise.all(
     modules.map((module) =>
-      toSettledResult(module.readPasskeyNote?.(nixie) ?? Promise.resolve(null)),
+      toSettledResult(module.readPasskeyNote?.(nixie, passkeyID) ?? Promise.resolve(null)),
     ),
   );
 

@@ -1,15 +1,9 @@
+import { ActionMenu, Badge, MoreButton, Pressable, Row } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import { describePlaceError } from './describe-place-error.ts';
-import { formatPlaceFacts } from './format-place-facts.ts';
-import { PlaceNameForm } from './place-name-form.tsx';
+import { formatLevel, formatPlaceFacts } from './format-place-facts.ts';
+import { PlaceDialog } from './place-dialog.tsx';
 import type { ListedPlace } from './types.ts';
-import { usePlaceChange } from './use-place-change.ts';
-import type { PlaceChange } from './use-place-change.ts';
 
 export interface PlaceRowProps {
   readonly place: ListedPlace;
@@ -25,33 +19,31 @@ export function PlaceRow(props: PlaceRowProps): ReactNode {
   const text = place.place ?? "A place nixie can't read";
 
   return (
-    <li aria-label={text} className={pageStyles.row}>
-      <div className={pageStyles.rowHeader}>
-        <span className={css({ textStyle: 'panelTitle' })}>
-          {place.name === null ? text : `${place.name} · ${text}`}
-        </span>
-        <span
-          className={css({
-            textStyle: 'listDetail',
-            color: 'text.muted',
-            '&[data-blocked=true]': {
-              backgroundColor: 'bg.needsYou',
-              color: 'text',
-              borderRadius: 'block',
-              paddingInline: '10px',
-              paddingBlock: '5px',
-            },
-          })}
-          data-blocked={place.level === 'blocked'}
-        >
-          {formatPlaceFacts(place)}
-        </span>
-      </div>
-      {place.place === null ? (
-        <span>Its record is damaged. It still counts until you remove it.</span>
-      ) : null}
-      {place.placeID === null ? null : <PlaceControls {...props} placeID={place.placeID} />}
-    </li>
+    <Row
+      aria-label={text}
+      end={place.placeID === null ? null : <PlaceControls {...props} placeID={place.placeID} />}
+      facts={
+        <>
+          {place.name === null ? null : <p>{text}</p>}
+          <p>{formatPlaceFacts(place)}</p>
+          {place.kind === 'mail-domain' && place.place !== null ? (
+            <p>
+              {place.place.startsWith('@*.')
+                ? 'Every address at this domain and its subdomains'
+                : 'Every address at this domain only'}
+            </p>
+          ) : null}
+          {place.kind === 'site' && place.place?.startsWith('*.') === true ? (
+            <p>This site and every subdomain</p>
+          ) : null}
+          {place.place === null ? (
+            <p>Its record is damaged. It still counts until you remove it.</p>
+          ) : null}
+        </>
+      }
+      mark={<Badge tone="plain">{formatLevel(place.level)}</Badge>}
+      title={place.name ?? text}
+    />
   );
 }
 
@@ -61,91 +53,50 @@ interface PlaceControlsProps extends PlaceRowProps {
 
 function PlaceControls(props: PlaceControlsProps): ReactNode {
   const place = props.place;
-  const placeID = props.placeID;
-  const changing = usePlaceChange(place);
-  const change = changing.change;
-  const [isNaming, setIsNaming] = useState(false);
-  const isOff = props.isOff || change.isPending;
-  const isBlocked = place.level === 'blocked';
-  const text = place.place;
-
-  const close = (): void => {
-    setIsNaming(false);
-  };
+  const [opened, setOpened] = useState<'edit' | 'remove' | null>(null);
+  const label = `Actions for ${place.place ?? props.placeID}`;
 
   return (
     <>
-      {isNaming ? (
-        <PlaceNameForm
-          isOff={isOff}
-          name={place.name}
-          onClosed={close}
-          onName={(name) => {
-            change.mutate({ kind: 'rename', placeID, name }, { onSuccess: close });
+      {place.place === null ? null : (
+        <Pressable
+          kind="plain"
+          size="small"
+          label="Edit"
+          aria-label={`Edit ${place.place}`}
+          aria-haspopup="dialog"
+          disabled={props.isOff}
+          onClick={() => {
+            setOpened('edit');
           }}
         />
-      ) : (
-        <div className={pageStyles.actions}>
-          {text === null ? null : (
-            <>
-              <button
-                className={pageStyles.button}
-                disabled={isOff}
-                onClick={() => {
-                  const next: PlaceChange = isBlocked
-                    ? { kind: 'lift', placeID, becomes: 'known' }
-                    : { kind: 'block', place: text };
-
-                  change.mutate(next);
-                }}
-                type="button"
-              >
-                {isBlocked ? 'Mark known' : 'Block'}
-              </button>
-              <button
-                className={pageStyles.button}
-                disabled={isOff}
-                onClick={() => {
-                  setIsNaming(true);
-                }}
-                type="button"
-              >
-                {place.name === null ? 'Add a name' : 'Change name'}
-              </button>
-            </>
-          )}
-          <button
-            className={pageStyles.button}
-            disabled={isOff}
-            onClick={() => {
-              const next: PlaceChange = isBlocked
-                ? { kind: 'lift', placeID, becomes: 'removed' }
-                : { kind: 'remove', placeID };
-
-              change.mutate(next);
-            }}
-            type="button"
-          >
-            Remove
-          </button>
-        </div>
       )}
-      {changing.presses.map((press) => (
-        <PressWait key={press.name} press={press} />
-      ))}
-      {change.isError ? (
-        <p role="alert">{describePlaceError(formatLead(change.variables), change.error)}</p>
-      ) : null}
+      {props.isOff ? (
+        <MoreButton disabled aria-label={label} />
+      ) : (
+        <ActionMenu
+          label={label}
+          items={[
+            {
+              label: 'Remove',
+              onSelect: () => {
+                setOpened('remove');
+              },
+            },
+          ]}
+        />
+      )}
+      {opened === null ? null : (
+        <PlaceDialog
+          isOff={props.isOff}
+          mode={opened}
+          onClose={() => {
+            setOpened(null);
+          }}
+          place={place}
+          placeID={props.placeID}
+        />
+      )}
     </>
   );
-}
-
-function formatLead(change: PlaceChange): string {
-  return match(change)
-    .with({ kind: 'block' }, () => 'The place was not blocked.')
-    .with({ kind: 'lift', becomes: 'known' }, () => 'The place is still blocked.')
-    .with({ kind: 'lift' }, () => 'The place was not removed, and is still blocked.')
-    .with({ kind: 'remove' }, () => 'The place was not removed.')
-    .with({ kind: 'rename' }, () => 'The name did not change.')
-    .exhaustive();
 }

@@ -159,9 +159,18 @@ test('it signs you out, and removes the messages nixie may not have once you agr
   await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
 
   const asked = rendered.getByRole('status').textContent;
-  const before = ctx.stub.signOuts.count;
+  const dialog = rendered.getByRole('dialog', { name: 'Sign out' });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out and remove it' }));
+  expect(dialog).toBeVisible();
+
+  const before = ctx.stub.signOuts.count;
+  const confirm = rendered.getByRole('button', { name: 'Sign out and remove it' });
+
+  expect(dialog).toHaveAccessibleDescription(
+    'One message might not have reached Nixie. Signing out deletes the copy on this device.',
+  );
+
+  await ctx.user.click(confirm);
 
   await waitFor(() => {
     expect(ctx.onSignedOut).toHaveBeenCalledOnce();
@@ -173,7 +182,7 @@ test('it signs you out, and removes the messages nixie may not have once you agr
     after: ctx.stub.signOuts.count,
     left: ctx.device.texts.has('nixie.unsent.message.press-1'),
   }).toStrictEqual({
-    asked: 'nixie may not have 1 message you wrote. Signing out removes it from this browser.',
+    asked: 'One message might not have reached Nixie. Signing out deletes the copy on this device.',
     before: 0,
     after: 1,
     left: false,
@@ -197,6 +206,7 @@ test('it signs you out while the passkey sheet never answers', async () => {
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Open with your passkey' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out now' }));
 
   await waitFor(() => {
     expect(ctx.onSignedOut).toHaveBeenCalledOnce();

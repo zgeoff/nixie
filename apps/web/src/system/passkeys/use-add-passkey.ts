@@ -66,10 +66,14 @@ export function useAddPasskey(
   // the code that you typed before, or null for the one that signed this browser in
   typedCode: string | null,
 
+  // whether a passkey you have may still allow the new one, so nixie is asked about no code yet
+  isCodeOptional: boolean,
+
   // told once nixie stores the passkey, and waited for
-  onAdded: () => Promise<void>,
+  onAdded: (passkeyID: string) => Promise<void>,
 ): AddPasskey {
-  const [step, setStep] = useState<AddStep>('starting');
+  const firstStep = isCodeOptional ? 'needs-code' : 'starting';
+  const [step, setStep] = useState<AddStep>(firstStep);
   const [isPending, setPending] = useState(false);
   const [isStoring, setStoring] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -150,6 +154,15 @@ export function useAddPasskey(
 
     hasLeft.current = false;
 
+    const leave = (): void => {
+      isCurrent = false;
+      hasLeft.current = true;
+    };
+
+    if (isCodeOptional) {
+      return leave;
+    }
+
     const start = async (): Promise<void> => {
       try {
         const answer = await nixie.client.session.beginPasskey({
@@ -184,13 +197,11 @@ export function useAddPasskey(
       }
     };
 
+    setStep('starting');
     void start();
 
-    return () => {
-      isCurrent = false;
-      hasLeft.current = true;
-    };
-  }, [nixie]);
+    return leave;
+  }, [nixie, isCodeOptional]);
 
   const finish = async (label: string): Promise<void> => {
     if (made.current === null) {
@@ -210,7 +221,7 @@ export function useAddPasskey(
     setMade(false);
 
     if (answer.kind === 'added') {
-      await onAdded();
+      await onAdded(answer.passkeyID);
     } else {
       showRefusal(answer, SIGN_IN_CODE_SPENT);
     }

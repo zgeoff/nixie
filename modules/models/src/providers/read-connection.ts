@@ -3,6 +3,7 @@ import { readAccount } from '../accounts/read-account.ts';
 import type { AccountRow } from '../accounts/types.ts';
 import { REFUSAL_STANDS_MS } from '../constants.ts';
 import type { Credentials, ModelsScope, ProviderState } from '../types.ts';
+import { isDayOver } from './is-day-over.ts';
 
 export interface Connection {
   readonly state: ProviderState;
@@ -28,10 +29,7 @@ export async function readConnection(
 
   if (kept === undefined) {
     state = 'not-connected';
-  } else if (
-    kept.isEnded ||
-    (row.last_day !== null && Date.parse(`${row.last_day}T00:00:00Z`) + 86_400_000 <= tx.nowMs)
-  ) {
+  } else if (kept.isEnded || isDayOver(row.last_day, tx.nowMs)) {
     state = 'ended';
   } else if (row.refused_at_ms !== null && tx.nowMs - row.refused_at_ms < REFUSAL_STANDS_MS) {
     state = 'key-refused';

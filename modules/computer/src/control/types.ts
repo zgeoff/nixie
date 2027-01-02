@@ -4,6 +4,9 @@ import type { DesktopFacts, GuestConnection } from '../session/types.ts';
 // a new version, so the page tries again in a moment. On failed, it could not be reached. A control
 // says who holds the desktop: the page that hears it, another one, or nobody.
 export type PageNews =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'unavailable' }
+  | { readonly kind: 'preview'; readonly generation: number }
   | { readonly kind: 'moving' }
   | { readonly kind: 'failed' }
   | { readonly kind: 'control'; readonly holder: 'here' | 'elsewhere' | 'nobody' };
@@ -22,13 +25,16 @@ interface LiveWatch {
 
 // What the live view needs of the store, read as its operation ran, because the connection itself
 // reads nothing.
-export interface ExpectedWatch {
-  readonly atMs: number;
-  readonly facts: DesktopFacts;
+export type ExpectedWatch =
+  | { readonly atMs: number; readonly preview: true }
+  | {
+      readonly atMs: number;
+      readonly preview: false;
+      readonly facts: DesktopFacts;
 
-  // the newest use of the desktop then, or 0
-  readonly usedSeq: number;
-}
+      // The newest use of the desktop when the page asked to watch, or 0.
+      readonly usedSeq: number;
+    };
 
 export interface LiveHolder {
   readonly connectionID: string;

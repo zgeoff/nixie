@@ -203,6 +203,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     'kernel.status',
     'rules.change',
     'rules.list',
+    'rules.list-effects',
     'rules.history',
     'rules.read-later-times',
     'rules.test',
@@ -472,6 +473,40 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       }),
   };
 }
+
+test('it lists the effects a rule can match even when you cannot run the operation', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.owner.act('rules.list-effects', {});
+
+  invariant(before.kind === 'done', 'the effect list loaded');
+
+  await ctx.openStall('stall', ['wave']);
+
+  const after = await ctx.owner.act('rules.list-effects', {});
+
+  invariant(after.kind === 'done', 'the effect list loaded after the stall opened');
+
+  const wanted = new Set([
+    'mail.poll',
+    'notebook.publish',
+    'notebook.share',
+    'notebook.write',
+    'stall.wave',
+  ]);
+
+  expect({
+    previous: before.value.some((entry) => entry.effect === 'stall.wave'),
+    current: after.value.filter((entry) => wanted.has(entry.effect)),
+  }).toStrictEqual({
+    previous: false,
+    current: [
+      { effect: 'mail.poll', operations: [] },
+      { effect: 'notebook.publish', operations: ['notebook.share'] },
+      { effect: 'notebook.write', operations: ['notebook.write'] },
+      { effect: 'stall.wave', operations: ['stall.wave'] },
+    ],
+  });
+});
 
 test('it refuses an action a deny rule matches, crediting the rule at its version', async () => {
   const ctx = await setupTest();
@@ -1395,7 +1430,7 @@ test('it shows the local expiry and named exception even when an edit removes bo
       {
         label: 'Before',
         value:
-          'Allow wallet.pay, until 2032-03-03T10:00:00+09:00, except when it uses wallet.card Travel.',
+          'Allow wallet.pay, until Wed 3 Mar 2032 at 10:00 (Asia/Tokyo), except when it uses wallet.card Travel.',
       },
       { label: 'After', value: 'Ask before wallet.pay.' },
     ],

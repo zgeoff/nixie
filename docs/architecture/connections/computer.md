@@ -47,6 +47,15 @@ assistant. Even after a restart, the server can end a take-over without the orig
 
 ## What keeps the desktop awake
 
+The user can open the work window while the assistant uses the computer. The window requests
+`computer.watch` with `preview: true`. After the usual checks, the server waits for a desktop that
+another connection already holds. Each preview uses a separate connection to that desktop, and the
+connection closes when the desktop goes away. A preview accepts no keyboard, pointer or clipboard
+input, sends no arrival or departure to the assistant and cannot start the desktop or keep it awake.
+
+When the user chooses "Watch live" or opens the Computer page, the watch can start the desktop. The
+assistant hears when the user starts and stops watching.
+
 A card waiting for the user can depend on what the desktop shows. Closing the desktop while the card
 waits could leave the user deciding about a page that no longer exists. When the desktop can go to
 sleep, the server gives the browser a chance to save its sign-ins. To move the desktop to a new

@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { formatProbeResult } from './format-probe-result.ts';
 import type { Question } from './types.ts';
 
@@ -7,7 +7,7 @@ interface SendChecksProps {
   readonly reason: Question['reason'];
 }
 
-const list = css({ color: 'textMuted', fontSize: 'sm' });
+const list = css({ color: 'text.muted', textStyle: 'note' });
 
 // Each time that nixie checked whether a send happened, and what it found.
 export function SendChecks(props: SendChecksProps): ReactNode {

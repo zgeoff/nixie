@@ -1,15 +1,13 @@
+import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useEffect, useSyncExternalStore } from 'react';
+import { PageNotice } from '../shell/page-notice.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { useBrowserLock } from './use-browser-lock.ts';
 
-export interface LockNoticeProps {
-  readonly className: string;
-}
-
 // Says why the last lock you pressed did not hold. With no passkey to open it again, nixie locks
 // nothing, so the page that adds one opens, and the lock goes out after it.
-export function LockNotice(props: LockNoticeProps): ReactNode {
+export function LockNotice(): ReactNode {
   const nixie = useNixieClient();
   const lock = useBrowserLock();
   const state = useSyncExternalStore(lock.subscribe, lock.readState);
@@ -33,11 +31,11 @@ export function LockNotice(props: LockNoticeProps): ReactNode {
   }, [lock, needsPasskey, nixie]);
 
   return refusal?.kind === 'other' ? (
-    <p className={props.className} role="alert">
-      This browser did not lock. {refusal.reason}{' '}
-      <button onClick={lock.dismissRefusal} type="button">
-        Close
-      </button>
-    </p>
+    <PageNotice
+      action={<Pressable kind="plain" label="Close" onClick={lock.dismissRefusal} size="small" />}
+      tone="pink"
+    >
+      <p role="alert">This browser did not lock. {refusal.reason}</p>
+    </PageNotice>
   ) : null;
 }

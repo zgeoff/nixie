@@ -85,6 +85,74 @@ test('it takes no card while the wallet is off, and still shows the ones it has'
   });
 });
 
+test.each([
+  ['number', 'words', { number: 'hello' }],
+  ['number', 'a wrong digit', { number: '4242424242424241' }],
+  ['number', 'too few digits', { number: '42424242426' }],
+  ['expiry', 'words', { expiry: 'soon' }],
+  ['expiry', 'no real month', { expiry: '13/31' }],
+  ['code', 'a letter', { code: 'x' }],
+  ['code', 'too few digits', { code: '73' }],
+  ['code', 'too many digits', { code: '73737' }],
+])(
+  'it refuses a card whose %s holds %s, names the field and repeats no value',
+  async (field, _name, part) => {
+    const ctx = await setupTest();
+
+    const added = await ctx.you.actByName('vault.add', {
+      kind: 'card',
+      label: 'Blue card',
+      number: '4242424242424242',
+      expiry: '04/29',
+      code: '737',
+      ...part,
+    });
+
+    expect(added).toStrictEqual({
+      kind: 'invalid',
+      issues: [{ path: [field], message: expect.any(String), code: 'custom', isOwnMessage: true }],
+    });
+
+    expect(JSON.stringify(added)).not.toInclude(`"${Object.values(part).join('')}"`);
+  },
+);
+
+test.each(['4242 4242 4242 4242', '4242-4242-4242-4242', '378282246310005'])(
+  'it takes the card number %s',
+  async (number) => {
+    const ctx = await setupTest();
+
+    const added = await ctx.you.act('vault.add', {
+      kind: 'card',
+      label: 'Blue card',
+      number,
+      expiry: '04/2029',
+      code: '7373',
+    });
+
+    expect(added.kind).toBe('done');
+  },
+);
+
+test('it refuses a card once its month has ended, and repeats no value', async () => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(Date.UTC(2031, 4, 1) - ctx.clock.now());
+
+  const added = await ctx.you.act('vault.add', {
+    kind: 'card',
+    label: 'Blue card',
+    number: '4242424242424242',
+    expiry: '04/31',
+    code: '737',
+  });
+
+  expect(added).toMatchObject({
+    kind: 'invalid',
+    issues: [{ path: ['expiry'], message: 'This card has expired.' }],
+  });
+});
+
 test('it refuses a group that no one named', async () => {
   const ctx = await setupTest();
 

@@ -1,80 +1,62 @@
+import { TextAction, VersionList, VersionRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { WordDiff } from '../../system/text/word-diff.tsx';
 import { collectHistoryEntries } from './collect-history-entries.ts';
-import { MemorySources } from './memory-sources.tsx';
-import { MemoryWriter } from './memory-writer.tsx';
-import type { MemoryItem, MemoryStateChange, MemoryVersion } from './types.ts';
+import type { MemoryItem, MemoryStateChange } from './types.ts';
 
 export interface MemoryHistoryProps {
   readonly item: MemoryItem;
+  readonly version: number;
+  readonly onVersion: (version: number) => void;
 }
 
 export function MemoryHistory(props: MemoryHistoryProps): ReactNode {
   const entries = collectHistoryEntries(props.item);
-
-  return (
-    <Disclosure label="History">
-      <ol className={pageStyles.list}>
-        {entries.map((entry, index) => (
-          <li className={pageStyles.row} key={entries.length - index}>
-            {match(entry)
-              .with({ kind: 'removed' }, (removed) => (
-                <span className={pageStyles.muted}>Version {removed.version} was removed.</span>
-              ))
-              .with({ kind: 'version' }, (written) => (
-                <VersionEntry before={written.before} version={written.version} />
-              ))
-              .with({ kind: 'state-change' }, (changed) => (
-                <StateChangeEntry change={changed.change} />
-              ))
-              .exhaustive()}
-          </li>
-        ))}
-      </ol>
-    </Disclosure>
-  );
-}
-
-interface VersionEntryProps {
-  readonly version: MemoryVersion;
-  readonly before: MemoryVersion | null;
-}
-
-const words = css({ whiteSpace: 'pre-wrap' });
-
-function VersionEntry(props: VersionEntryProps): ReactNode {
-  const version = props.version;
-  const before = props.before;
   const actors = useActors();
 
   return (
-    <>
-      <span className={pageStyles.muted}>
-        Version {version.version} by {formatActor(version.actorID, actors.youID, actors.labels)} ·{' '}
-        <ShownTime atMs={version.atMs} /> · <MemoryWriter written={version} />
-      </span>
-      <span className={words}>
-        {version.text === null ? (
-          'No words kept.'
-        ) : (
-          <WordDiff after={version.text} before={before?.text ?? version.text} />
-        )}
-      </span>
-      {before === null || version.topic === before.topic ? null : (
-        <span className={pageStyles.muted}>
-          Moved from {before.topic ?? 'no topic'} to {version.topic ?? 'no topic'}
-        </span>
+    <VersionList>
+      {entries.map((entry, index) =>
+        match(entry)
+          .with({ kind: 'removed' }, (removed) => (
+            <VersionRow
+              key={`removed-${removed.version}`}
+              title={`Version ${removed.version} was removed.`}
+            />
+          ))
+          .with({ kind: 'version' }, (record) => {
+            const version = record.version;
+
+            return (
+              <VersionRow
+                key={`version-${version.version}`}
+                title={
+                  <TextAction
+                    size="note"
+                    aria-current={props.version === version.version ? 'true' : undefined}
+                    onClick={() => {
+                      props.onVersion(version.version);
+                    }}
+                  >
+                    Version {version.version}
+                  </TextAction>
+                }
+                selected={props.version === version.version}
+                when={<ShownTime atMs={version.atMs} />}
+              >
+                {formatActor(version.actorID, actors.youID, actors.labels)}
+              </VersionRow>
+            );
+          })
+          .with({ kind: 'state-change' }, (changed) => (
+            <StateChangeEntry key={`state-${entries.length - index}`} change={changed.change} />
+          ))
+          .exhaustive(),
       )}
-      {version.quote === undefined ? null : <q>{version.quote}</q>}
-      <MemorySources sources={version.sources} />
-    </>
+    </VersionList>
   );
 }
 
@@ -93,9 +75,5 @@ function StateChangeEntry(props: StateChangeEntryProps): ReactNode {
     .with('lapsed', () => 'Retired by its end time')
     .exhaustive();
 
-  return (
-    <span className={pageStyles.muted}>
-      {what} · <ShownTime atMs={change.atMs} />
-    </span>
-  );
+  return <VersionRow title={what} when={<ShownTime atMs={change.atMs} />} />;
 }

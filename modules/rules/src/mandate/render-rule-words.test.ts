@@ -248,3 +248,21 @@ test.each([
     }),
   ).toBe(`**Deny** any action when ${phrase}.`);
 });
+
+test('#renderRuleWords words an end on a card as a date and time of the zone', () => {
+  const words = renderRuleWords(
+    {
+      ruling: 'allow',
+      effects: ['notebook.write'],
+      expiresAtMs: Date.parse('2031-03-03T13:00:00Z'),
+    },
+    {
+      zone: 'Australia/Sydney',
+      wording: 'plain',
+      names: new Map(),
+      callers: { agents: [], system: [] },
+    },
+  );
+
+  expect(words).toBe('Allow notebook.write, until Tue 4 Mar 2031 at 00:00 (Australia/Sydney).');
+});

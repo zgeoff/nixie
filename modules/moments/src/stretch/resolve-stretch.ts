@@ -40,13 +40,20 @@ async function readEdgeSeq(
   threadID: string,
   edge: SubjectRef,
 ): Promise<number | null> {
+  const reference = reads.messageReference;
+
   if (edge.type === MESSAGE_TYPE) {
     const [message] = await reads.readRecord(wired, threadID, { messageID: edge.id, limit: 1 });
 
-    return message?.seq ?? null;
-  }
+    if (message !== undefined) {
+      return message.seq;
+    }
 
-  const reference = reads.messageReference;
+    // A read of the log gives bare message IDs, so a client can't tell which type each one is.
+    const seq = await reference?.readSeq(wired, threadID, edge.id);
+
+    return seq ?? null;
+  }
 
   if (reference !== undefined && edge.type === reference.type) {
     return reference.readSeq(wired, threadID, edge.id);

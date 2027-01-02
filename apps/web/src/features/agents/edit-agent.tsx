@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentForm } from './agent-form.tsx';
 import { buildEditInput } from './build-edit-input.ts';
 import { NEW_AGENT } from './constants.ts';
@@ -8,7 +7,6 @@ import { useAgentChange } from './use-agent-change.ts';
 
 interface EditAgentProps {
   readonly agent: ListedAgent;
-  readonly availableTools: readonly string[];
   readonly name: string;
   readonly settings: AgentSettings;
   readonly onClose: () => void;
@@ -24,7 +22,6 @@ export function EditAgent(props: EditAgentProps): ReactNode {
   return (
     <AgentForm
       agentID={agent.agentID}
-      availableTools={props.availableTools}
       base={{
         ...NEW_AGENT,
         name,
@@ -49,10 +46,6 @@ export function EditAgent(props: EditAgentProps): ReactNode {
       }}
       saving={saving}
       submitLabel="Save"
-    >
-      <p className={pageStyles.muted}>
-        Open Instructions to edit the agent’s persona and instructions.
-      </p>
-    </AgentForm>
+    />
   );
 }

@@ -1,10 +1,11 @@
+import { CodeBlock, Empty, List, Loading, Row, RowToggle } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { ScriptText } from '../../system/text/script-text.tsx';
+import { SourceCode } from '../../system/text/source-code.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 export interface WidgetFilesProps {
@@ -16,40 +17,48 @@ export interface WidgetFilesProps {
 export function WidgetFiles(props: WidgetFilesProps): ReactNode {
   const nixie = useNixieClient();
 
-  const read = useQuery(
-    buildOperationQuery(nixie, 'screens.read-widget', {
+  const read = useQuery({
+    ...buildOperationQuery(nixie, 'screens.read-widget', {
       widgetID: props.widgetID,
       revision: props.revision,
     }),
-  );
+    meta: { hidesOldOnFailure: true },
+  });
 
-  if (read.isPending) {
-    return <p className={pageStyles.muted}>Loading the files…</p>;
-  }
+  const problem = <ReadProblem read={read}>The files did not load.</ReadProblem>;
 
-  if (read.isError) {
-    return <p role="alert">The files did not load. {describeRequestError(read.error)}</p>;
+  if (read.data === undefined) {
+    return read.isError ? problem : <Loading>Loading the files…</Loading>;
   }
 
   const files = read.data.kind === 'files' ? read.data.files : [];
 
+  if (files.length === 0) {
+    return read.isError ? problem : <Empty>No files in this revision.</Empty>;
+  }
+
   return (
-    <ul aria-label="Files" className={pageStyles.list}>
-      {files.map((file) => (
-        <li key={file.path}>
-          {isText(file.mediaType) ? (
-            <WidgetFile path={file.path} revision={props.revision} widgetID={props.widgetID} />
+    <>
+      {problem}
+      <List aria-label="Files" density="compact">
+        {files.map((file) =>
+          isText(file.mediaType) ? (
+            <WidgetFile
+              key={file.path}
+              path={file.path}
+              revision={props.revision}
+              widgetID={props.widgetID}
+            />
           ) : (
-            <span>
-              {file.path}{' '}
-              <span className={pageStyles.muted}>
-                {file.mediaType}, {file.bytes} bytes
-              </span>
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+            <Row
+              facts={`${file.mediaType}, ${String(file.bytes)} bytes`}
+              key={file.path}
+              title={file.path}
+            />
+          ),
+        )}
+      </List>
+    </>
   );
 }
 
@@ -65,60 +74,68 @@ function WidgetFile(props: WidgetFileProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
 
   return (
-    <>
-      <button
-        aria-expanded={isOpen}
-        className={pageStyles.button}
-        onClick={() => {
-          setOpen(!isOpen);
-        }}
-        type="button"
-      >
-        {props.path}
-      </button>
-      {isOpen ? (
-        <WidgetText path={props.path} revision={props.revision} widgetID={props.widgetID} />
-      ) : null}
-    </>
+    <Row
+      linkArea="row"
+      title={
+        <RowToggle isOpen={isOpen} onToggle={setOpen}>
+          {props.path}
+        </RowToggle>
+      }
+    >
+      {isOpen ? <WidgetText {...props} /> : null}
+    </Row>
   );
 }
 
-const code = css({
-  borderColor: 'borderStrong',
-  borderWidth: '1px',
-  fontFamily: 'mono',
-  fontSize: 'sm',
-  maxHeight: '20rem',
-  overflow: 'auto',
-  overflowWrap: 'anywhere',
-  padding: '2',
-  whiteSpace: 'pre-wrap',
-});
+const languages = new Map<string, 'html' | 'css' | 'javascript' | 'json'>([
+  ['html', 'html'],
+  ['htm', 'html'],
+  ['css', 'css'],
+  ['js', 'javascript'],
+  ['mjs', 'javascript'],
+  ['cjs', 'javascript'],
+  ['json', 'json'],
+]);
 
 function WidgetText(props: WidgetFileProps): ReactNode {
   const nixie = useNixieClient();
 
-  const read = useQuery(
-    buildOperationQuery(nixie, 'screens.read-widget', {
+  const read = useQuery({
+    ...buildOperationQuery(nixie, 'screens.read-widget', {
       widgetID: props.widgetID,
       revision: props.revision,
       path: props.path,
     }),
-  );
+    meta: { hidesOldOnFailure: true },
+  });
 
-  if (read.isPending) {
-    return <p className={pageStyles.muted}>Loading the text…</p>;
-  }
+  const problem = <ReadProblem read={read}>The text did not load.</ReadProblem>;
 
-  if (read.isError) {
-    return <p role="alert">The text did not load. {describeRequestError(read.error)}</p>;
+  if (read.data === undefined) {
+    return read.isError ? problem : <Loading>Loading the text…</Loading>;
   }
 
   const file = read.data.kind === 'file' ? read.data : null;
+  const text = file?.text ?? file?.copiedText;
+
+  if (text === null || text === undefined) {
+    return read.isError ? problem : <Empty>This file has no readable text.</Empty>;
+  }
+
+  const label = `Text of ${props.path}`;
+  const extension = props.path.split('.').at(-1)?.toLowerCase() ?? '';
+  const language = languages.get(extension);
 
   return (
-    <pre aria-label={`Text of ${props.path}`} className={code}>
-      {file?.text ?? file?.copiedText ?? 'This file is no text.'}
-    </pre>
+    <>
+      {problem}
+      {language === undefined ? (
+        <CodeBlock label={label}>
+          <SourceCode text={text} language={extension} />
+        </CodeBlock>
+      ) : (
+        <ScriptText text={text} language={language} label={label} />
+      )}
+    </>
   );
 }

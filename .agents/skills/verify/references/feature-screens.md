@@ -1,20 +1,22 @@
 # screens
 
 The assistant can put a text or a picture on a screen, such as a tablet on the wall. A wall screen
-signs in with a code from the Screens page, and it can show, tap, switch itself on or off and sign
-out. Each browser the user is signed in to is a screen too.
+signs in with a code from the "All screens" page, and it can show, tap, switch itself on or off and
+sign out. Each browser the user is signed in to is a screen too.
 
 ## Sub-features
 
-- screens-page: `/screens` lists each screen by its name. The user's own says "This browser", and
-  each other one has "Remove".
-- add: "Get a code" shows a code that signs a wall screen in, once.
+- screens-page: on `/screens`, check whether each display is connected and what it shows. After a
+  display changes size, refresh the list. Before removing another display, check which saved layouts
+  the user will lose.
+- add: "Get a code", behind "Add a screen", shows a code that signs a wall screen in, once.
 - wall: `/screen` in a browser signed in with that code fills the window. It starts off, with
   "Switch on screen". Every other address shows the same page there.
-- buttons: after a touch or a pointer move, "Full screen", "Switch off screen" and "Sign out" show
-  for 4 seconds. In the user's own browser "Close" shows too.
-- own-screen: "Screen" in the main navigation, at `/my-screen`, draws the user's own screen inside
-  the app.
+- buttons: on an active display, tap, move the pointer or press Tab to reach "Switch off screen" and
+  "Sign out". If the browser allows full screen, "Full screen" appears too. The controls stay
+  visible while they have keyboard focus. The user's own browser also has "Close".
+- own-screen: on `/my-screen`, check what the browser displays. If the screen is empty, look for
+  nixie's suggestions about what to ask for.
 - show: a text or a picture covers the screen for its minutes, then what was there comes back.
 - offline: when an enabled screen reconnects, nixie shows its pending layout changes and starts the
   timer for a timed placement.
@@ -23,17 +25,22 @@ out. Each browser the user is signed in to is a screen too.
 
 ## How a user reaches it
 
-- Open "Screens" in the main navigation, press "Get a code", and type the code at nixie's address in
-  the browser on the wall.
-- Open "Screen" in the main navigation, or go to `/screen` to fill the window.
+- In Tinker, open "All screens". Press "Add a screen", then "Get a code", to add a wall display.
+- In Tinker, open "This browser's screen" for the current browser or "Widgets" to
+  [inspect a widget](feature-widgets.md).
 
 ## How to drive it
+
+On `/screens`, find the display marked "This browser". Press "This browser's screen" and check the
+name on `/my-screen`. Press "Full window". On an active screen, press Tab to reveal the controls.
+Press "Close" to return to `/my-screen`, then "All screens" to add a wall display.
 
 The browser holds one session at a time, so use it as the user first, and then as the wall screen.
 Get a code and read it:
 
 ```wringer
 bun verify browser goto /screens
+bun verify browser click --role button --name 'Add a screen'
 bun verify browser click --role button --name 'Get a code'
 bun verify browser snapshot --until-text 'It works once'
 ```
@@ -67,17 +74,16 @@ bun verify action script-reply --text 'The picture is on your page.' --tool-call
 bun verify action post-message --text 'Keep a picture of my screen.'
 bun verify browser goto '/images?all=true'
 bun verify browser snapshot --until-text 'Imported file'
-bun verify browser click --role link --name 'Open <short_id>'
-bun verify browser screenshot
 ```
 
-Replace `<short_id>` with the ID in the snapshot, such as `img_7s1m`, because a picture with no name
-shows its short ID on its tile. The tile says "Imported file" too. To see "Imported photo", send a
-photo as the [images map](feature-images.md) says, show it with `screens_show` and its short ID as
-`fileID`, and save a second preview.
+Find the short ID on the unnamed picture marked "Imported file". Open it by its link, such as
+`Open img_7s1m`, and run `bun verify browser screenshot`. To see "Imported photo", send a photo as
+the [images map](feature-images.md) says, show it with `screens_show` and its short ID as `fileID`,
+and save a second preview.
 
-To remove the wall screen, run `sign-in --reset`, open `/screens`, press the button named
-`Remove Kitchen wall`, then "Remove it".
+To remove the wall screen, run `sign-in --reset` and open `/screens`. Under "Actions for Kitchen
+wall", choose "Remove". Check the saved layouts, cancel with Escape, then reopen the dialog and
+press "Remove it".
 
 ## Gotchas
 

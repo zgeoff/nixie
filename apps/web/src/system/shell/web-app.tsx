@@ -1,8 +1,8 @@
 import type { NixieClient as ContractNixieClient } from '@heynixie/contract';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { openBrowserSocket } from '../connections/open-browser-socket.ts';
 import { browserPageView } from '../live/browser-page-view.ts';
 import { LockCover } from '../lock/lock-cover.tsx';
@@ -15,7 +15,8 @@ import { SessionWait } from '../session/session-wait.tsx';
 import { useSession } from '../session/use-session.ts';
 import { makeSignInFinish } from '../sign-in/make-sign-in-finish.ts';
 import { SignInFinishContext } from '../sign-in/sign-in-finish-context.ts';
-import type { SignInReturn } from '../sign-in/types.ts';
+import type { BrowserSignInReturn } from '../sign-in/types.ts';
+import { useDocumentTheme } from '../theme/use-theme-choice.ts';
 import type { NixieClient } from '../types.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
@@ -31,7 +32,7 @@ export interface WebAppProps {
   readonly now: () => number;
 
   // what an outside service sent this browser back with, or null for a page opened any other way
-  readonly signInReturn: SignInReturn | null;
+  readonly signInReturn: BrowserSignInReturn;
 }
 
 // The page keeps its scroll and its fields under the cover, and nothing in it shows or takes a key.
@@ -39,6 +40,8 @@ const underCover = css({ visibility: 'hidden' });
 
 // The whole client: the form that signs this browser in, the pages, and the cover of a lock.
 export function WebApp(props: WebAppProps): ReactNode {
+  useDocumentTheme();
+
   const client = props.client;
   const lock = props.lock;
   const now = props.now;

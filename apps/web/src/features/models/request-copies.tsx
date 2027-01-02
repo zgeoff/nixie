@@ -1,13 +1,19 @@
+import {
+  ActionMenu,
+  Badge,
+  ConfirmDialog,
+  Inline,
+  Pressable,
+  Section,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { PressFeedback } from './press-feedback.tsx';
 import type { ModelsRead } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
-export interface RequestCopiesProps {
+interface RequestCopiesProps {
   readonly copies: NonNullable<ModelsRead['copies']>;
 }
 
@@ -25,93 +31,85 @@ export function RequestCopies(props: RequestCopiesProps): ReactNode {
   const deletes = copies.isOn ? 'Stop and delete the copies' : 'Delete the copies';
 
   const buttons = [
-    { label: 'Keep them for a day', forHours: HOURS_IN_DAY, isShown: true },
+    { label: 'Keep for 24 hours', forHours: HOURS_IN_DAY, isShown: true },
     {
-      label: 'Always keep them',
+      label: 'Always keep',
       forHours: 'always',
       isShown: !copies.isOn || copies.untilMs !== null,
     },
     { label: 'Stop', forHours: null, isShown: copies.isOn },
   ] as const;
 
+  const feedback = (
+    <PressFeedback error={saving.error} press={saving.press} waiting="The change">
+      The copies did not change.
+    </PressFeedback>
+  );
+
   return (
-    <section aria-labelledby="models-copies" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading} id="models-copies">
-        Copies of requests
-      </h2>
-      <p className={pageStyles.muted}>
-        A copy holds everything that a model was sent, your messages and what tools returned
-        included. You open one from the conversation.
-      </p>
-      <p>
-        {copies.isOn ? 'nixie keeps a copy of each request' : 'nixie keeps no copies'}
-        {copies.untilMs === null ? null : (
-          <>
-            {' '}
-            until <ShownTime atMs={copies.untilMs} />
-          </>
-        )}
-        .
-      </p>
-      {isOpen ? (
-        <div aria-label={deletes} className={pageStyles.confirmation} role="group">
+    <Section
+      actions={
+        <ActionMenu
+          items={[
+            {
+              label: deletes,
+              disabled: saving.isPending,
+              onSelect: () => {
+                setOpen(true);
+              },
+            },
+          ]}
+          label="Request copy actions"
+        />
+      }
+      detail="Keep each request to a model, so you can download it from the conversation. Stopping leaves the saved copies."
+      title="Copies of requests"
+    >
+      <Inline gap="tight">
+        <Badge tone={copies.isOn ? 'sky' : 'plain'}>{copies.isOn ? 'On' : 'Off'}</Badge>
+        {copies.isOn && copies.untilMs !== null ? (
           <span>
-            Delete every copy that nixie has?{' '}
-            {copies.isOn ? 'It keeps no more until you turn them on again. ' : null}
-            You can't get them back.
+            Until <ShownTime atMs={copies.untilMs} />
           </span>
-          <button
-            disabled={saving.isPending}
-            onClick={() => {
-              saving.mutate({ forHours: null, drop: true });
-            }}
-            type="button"
-          >
-            Delete them
-          </button>
-          <button
-            disabled={saving.isPending}
-            onClick={() => {
-              setOpen(false);
-            }}
-            type="button"
-          >
-            Keep
-          </button>
-        </div>
+        ) : null}
+      </Inline>
+      <Inline gap="tight">
+        {buttons
+          .filter((button) => button.isShown)
+          .map((button) => (
+            <Pressable
+              disabled={saving.isPending}
+              key={button.label}
+              kind="plain"
+              label={button.label}
+              onClick={() => {
+                saving.mutate({ forHours: button.forHours });
+              }}
+              size="medium"
+            />
+          ))}
+      </Inline>
+      {isOpen ? (
+        <ConfirmDialog
+          cancelLabel="Keep"
+          confirmLabel="Delete"
+          heading={`${deletes}?`}
+          isDisabled={saving.isPending}
+          isPending={saving.isBusy}
+          onCancel={() => {
+            setOpen(false);
+          }}
+          onConfirm={() => {
+            saving.mutate({ forHours: null, drop: true });
+          }}
+          status={feedback}
+        >
+          This deletes every saved request.
+          {copies.isOn ? ' nixie also stops saving new ones.' : null}
+        </ConfirmDialog>
       ) : (
-        <div className={pageStyles.actions}>
-          {buttons
-            .filter((button) => button.isShown)
-            .map((button) => (
-              <button
-                className={pageStyles.button}
-                disabled={saving.isPending}
-                key={button.label}
-                onClick={() => {
-                  saving.mutate({ forHours: button.forHours });
-                }}
-                type="button"
-              >
-                {button.label}
-              </button>
-            ))}
-          <button
-            className={pageStyles.button}
-            disabled={saving.isPending}
-            onClick={() => {
-              setOpen(true);
-            }}
-            type="button"
-          >
-            {deletes}
-          </button>
-        </div>
+        feedback
       )}
-      <PressWait press={saving.press} />
-      {saving.isError ? (
-        <p role="alert">{describePressError('That was not changed.', saving.error)}</p>
-      ) : null}
-    </section>
+    </Section>
   );
 }

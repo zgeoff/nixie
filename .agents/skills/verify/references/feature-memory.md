@@ -5,10 +5,14 @@ and the records it came from. A starter rule allows the write, because it can be
 conversation shows the user a notice. The memory page lists every fact, and the user corrects,
 moves, retires, restores, forgets and exports facts there.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
-- notice: a turn that changed memory shows a line such as "Remembered 1 fact". "View" opens it, with
-  "Undo". A move of many facts is one line with no undo.
+- notice: open the counts under the reply, expand the tool calls and press a change such as
+  "Remembered 1 fact". Check the words before pressing "Undo". When the change has no matching
+  reply, open it in the conversation. A move of many facts has no undo.
 - in-view: a turn's line counts the facts the model had before it, such as "2 memories", and opens
   to them. Each shows its short ID, its score and its first line, and opens to its whole text. The
   score is "–" when no search by words brought the fact.
@@ -17,18 +21,20 @@ moves, retires, restores, forgets and exports facts there.
   runs out of room, it only counts the topics it left out.
 - memory-page: `/memory` opens with what is new this week and the topics. Links open the lists:
   nixie's self-notes, ending soon, unused, retired and forgotten.
-- item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
-  "History" group with the words that changed and each time it was retired or restored.
-- several: tick facts to open the buttons that move, retire, restore, mark system, make agent level
-  or forget them together. A tick or an untick closes a confirmation that is open.
-- system: a fact belongs to the agent that saved it. Tick "System" on an opened fact to let every
-  agent see it. Its row then says "System".
+- item: open a fact to edit its words or check who wrote it and which records it came from. In
+  "History", pick an earlier version. On a phone, press "History" to open the same list. Check that
+  you can read the old words and return to the current draft without losing an edit.
+- several: tick facts and choose "Move", "Retire" or "Restore". Open "Selection actions" to change
+  which agents can see them or to forget them. Check what you picked before confirming.
+- system: a fact belongs to the agent that saved it. Open the fact and turn on "Share with all
+  agents". Its row then says "System".
 - whose: with two or more agents, each row names its agent, with "(Retired)" on a retired one. Pick
   in the combobox "Whose" to list every agent's facts, one agent's or the system ones. With one
   agent, the page shows neither the names nor the combobox.
 - memory-off: with "Memory" unticked on an agent on `/agents`, that agent gets no index, recalled
   facts or news of changes. Its memory tools still work.
-- forget-everything: asks once more before it forgets all the facts.
+- forget-everything: open "All of memory" to export or forget every fact, even when you filtered the
+  list. Check the count before confirming.
 - export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
   file, and no command reads the download.
 - host: `nixie memory-show`, `memory-edit`, `memory-retire`, `memory-restore` and `memory-forget` do
@@ -40,8 +46,8 @@ moves, retires, restores, forgets and exports facts there.
 ## How a user reaches it
 
 - The model saves a fact during a turn of the conversation, as the [chat map](feature-chat.md) says.
-- Open "Memory" in the main navigation. Open `/memory?query=` for a search, or `/memory?view=` for a
-  list.
+- Open "Brain" in the main navigation. Try `/memory?query=bees` and open a fact. Press "Back to
+  memory", then check the search term and keyboard focus.
 
 ## How to drive it
 
@@ -53,8 +59,11 @@ bun verify action script-reply --memory 'The user keeps bees on the allotment.' 
 bun verify browser goto /
 bun verify browser type --role textbox --name Message --value 'I took the bees some sugar water today.'
 bun verify browser click --role button --name Send
-bun verify browser snapshot --until-text 'Remembered 1 fact'
+bun verify browser snapshot --until-text 'I will remember that.'
 ```
+
+Open the counts below the reply by ref, expand the tool count and open "Remembered 1 fact". Read
+which fact the assistant added and follow its link to the saved text.
 
 To script a fact with an end, a topic or a trigger, or any other call of memory's tools, pass the
 calls yourself. `$message` in a list stands for the message you send next:
@@ -101,10 +110,10 @@ bun verify model received '--text=Changed in memory by'
   whose they are: click the combobox "Whose it is", and press `ArrowDown` and `Enter` with
   `browser press`. "Move them" stays off until you do.
 - To see that another agent can't recall a fact, add an agent on the Agents page and open a thread
-  with it. Script `memory_recall` for the fact, before and after you tick "System" on the fact's
-  page, and read what the model got with `model received`.
-- To see a forget, tick a fact and press "Forget". Read its events before and after, with the query
-  in [Drive this app](../SKILL.md#drive-this-app).
+  with it. Script `memory_recall` for the fact, before and after you turn on "Share with all agents"
+  on the fact’s page, and read what the model got with `model received`.
+- To see a forget, tick a fact and choose "Forget" in "Selection actions". Compare the events before
+  and after with the query in [Drive this app](../SKILL.md#drive-this-app).
 
 ## Gotchas
 

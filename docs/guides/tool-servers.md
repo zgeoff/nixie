@@ -20,27 +20,34 @@ Use an HTTPS address for the sign-in site.
 
 ## Connect it
 
-1. Open the "Servers" page. When a server is connected already, press "Connect a server".
+1. Open "Servers" in Tinker and press "Connect a server".
 2. Fill in "Name", a short word that stands in front of each of its tools, such as `garden`.
 3. Fill in "Address", such as `https://garden.example/mcp`. For a private host name, enter its range
    in "Private network it is in, if any". If you enter a private IPv4 address directly, nixie can
    use it to set the range.
-4. If the server uses a key, paste it in "Key". If it uses OAuth, copy the return address that the
-   form shows. At the server, or at the service that signs you in to it, register a client with that
-   return address. Fill in "Client ID" and "Scopes, with a space between them".
+4. For a bearer key, press "Use a key". Paste it in "Key". For OAuth, choose "Sign in with OAuth".
+   Copy the return address that the form shows. At the server, or at the service that signs you in
+   to it, register a client with that return address. Fill in "Client ID" and "Scopes, with a space
+   between them".
 5. Press "Connect it", and use your passkey.
 6. For OAuth, press "Sign in" and approve nixie on the server's page.
 
-Expect "Signed in" for OAuth, or "Connected with a key" for a key. Each connection lists the
-server's tools. Each one says whether it only reads or changes things.
+Expect "Signed in" for OAuth, or "Connected with a key" for a key. If the tool list is closed, press
+the tool count. Check which tools only read data, which can make changes and which are unavailable.
 
 ## Decide what it may do
 
 nixie asks you each time the assistant uses a tool that changes things. It doesn't ask about a tool
-that only reads. To stop the question for one tool, press "Always allow" on its card, which covers
-any use of that tool, whatever it is given. You can also write a rule on the "Rules" page for
-`garden.*`, or for one tool, such as `garden.water`. Copy the example in
+that only reads. To stop the question for one tool, open "Remember a permission" on its card and
+read the rule. "Always allow" approves the request and saves the rule. You can also write a rule on
+the "Rules" page for `garden.*`, or for one tool, such as `garden.water`. Copy the example in
 [Example rules](examples/rules.md#let-a-tool-server-work).
 
-For an OAuth connection, after you change the server's address, its client ID or its network, or
-take a scope away, press "Sign in" again, because nixie signs out.
+## Change or disconnect a server
+
+Open the three dots beside the server and choose "Change". For a key connection, enter the key
+again. Press "Save the change". If you change an OAuth server's address, client ID or private
+network, or remove a scope, sign in again.
+
+To remove the server, open the same menu and choose "Disconnect". Check the name, then press
+"Disconnect it". Your agents lose the server's tools and nixie erases the saved key or sign-in.

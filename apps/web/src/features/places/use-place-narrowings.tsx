@@ -1,14 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { ShownThread, TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
+import { ChangeNotice } from '../../system/timeline/change-notice.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectPlaceNarrowings } from './collect-place-narrowings.ts';
 import { formatPlaceNarrowing } from './format-place-narrowing.ts';
 
 // The most actions one read of the activity list returns.
 const actionLimit = 200;
-const quiet = css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' });
 
 // A line in the thread for each place its agents blocked or took off the list, among nixie's latest
 // actions.
@@ -22,7 +21,11 @@ export function usePlaceNarrowings(thread: ShownThread): TimelineNotes {
   const narrowings = collectPlaceNarrowings(activity.data?.records ?? [], thread.inboxIDs);
 
   return {
-    notes: narrowings.map((narrowing) => ({ key: narrowing.key, atMs: narrowing.atMs })),
+    notes: narrowings.map((narrowing) => ({
+      key: narrowing.key,
+      atMs: narrowing.atMs,
+      action: { actionID: narrowing.key, label: formatPlaceNarrowing(narrowing) },
+    })),
     isFailed: activity.isError,
     retry: () => {
       void activity.refetch();
@@ -34,9 +37,12 @@ export function usePlaceNarrowings(thread: ShownThread): TimelineNotes {
         const narrowing = shown.get(note.key);
 
         return narrowing === undefined ? null : (
-          <li aria-label="place narrowed" className={quiet} key={note.key}>
-            {formatPlaceNarrowing(narrowing)}
-          </li>
+          <ChangeNotice
+            aria-label="place narrowed"
+            key={note.key}
+            summary={formatPlaceNarrowing(narrowing)}
+            tone="sky"
+          />
         );
       });
     },

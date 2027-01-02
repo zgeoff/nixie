@@ -1,9 +1,10 @@
+import { Pressable } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { PressError } from '../act/press-error.tsx';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
-import { describePressError } from '../errors/describe-press-error.ts';
 import type { CardOffer } from './collect-card-offers.ts';
 import type { Question } from './types.ts';
 
@@ -37,21 +38,19 @@ export function OfferButton(props: OfferButtonProps): ReactNode {
 
   return (
     <>
-      <button
-        disabled={props.isDisabled || run.isPending}
-        onClick={() => {
-          run.mutate();
-        }}
-        type="button"
-      >
-        {props.offer.label}
-      </button>
+      <div>
+        <Pressable
+          disabled={props.isDisabled || run.isPending}
+          kind="plain"
+          label={props.offer.label}
+          onClick={() => {
+            run.mutate();
+          }}
+          size="small"
+        />
+      </div>
       <PressWait press={press} />
-      {run.isError ? (
-        <p role="alert">
-          {describePressError('That did not happen, so this still waits.', run.error)}
-        </p>
-      ) : null}
+      <PressError error={run.error}>That did not happen, so this still waits.</PressError>
     </>
   );
 }

@@ -1,31 +1,56 @@
+import { ActionMenu, Icon, TextAction } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useState } from 'react';
 import type { CallLog } from './session/create-call-log.ts';
 
-export interface CallDiagnosticsProps {
+interface CallDiagnosticsProps {
   readonly log: CallLog;
   readonly isLive: boolean;
 }
 
 export function CallDiagnostics(props: CallDiagnosticsProps): ReactNode {
+  const [markers, setMarkers] = useState(props.log.readMarkCount);
+
+  const mark = () => {
+    props.log.mark();
+
+    setMarkers(props.log.readMarkCount());
+  };
+
   return (
-    <Disclosure label="Call diagnostics">
-      <div className={pageStyles.stack}>
-        <p className={pageStyles.muted}>
-          Save timing and volume levels without audio or transcripts.
-        </p>
-        <div className={pageStyles.actions}>
-          {props.isLive ? (
-            <button className={pageStyles.button} onClick={props.log.mark} type="button">
-              Mark interruption
-            </button>
-          ) : null}
-          <button className={pageStyles.button} onClick={props.log.write} type="button">
+    <>
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '2',
+          marginInlineStart: 'auto',
+          minHeight: '44px',
+        })}
+      >
+        <TextAction
+          size="note"
+          title="Download timing and volume levels as JSON."
+          onClick={props.log.write}
+        >
+          <span className={css({ display: 'flex', alignItems: 'center', gap: '1' })}>
+            <Icon name="download" size="17" />
             Save call log
-          </button>
-        </div>
+          </span>
+        </TextAction>
+        {props.isLive ? (
+          <ActionMenu
+            label="Call log actions"
+            items={[{ label: 'Mark interruption', onSelect: mark }]}
+          />
+        ) : null}
       </div>
-    </Disclosure>
+      {markers === 0 ? null : (
+        <p className={css({ color: 'text.muted', textStyle: 'note' })} role="status">
+          {markers === 1 ? '1 interruption marked' : `${String(markers)} interruptions marked`}
+        </p>
+      )}
+    </>
   );
 }

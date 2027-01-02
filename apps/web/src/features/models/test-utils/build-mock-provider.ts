@@ -18,6 +18,7 @@ export function buildMockProvider(overrides: Partial<ShownProvider> = {}): Shown
       },
     ],
     asks: 'Paste the key of the orchard.',
+    credentialName: 'API key',
     pricesFrom: '2027-03-01',
     models: [buildMockModel()],
     ...overrides,

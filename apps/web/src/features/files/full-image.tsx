@@ -1,6 +1,6 @@
+import { Loading } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFailure } from './file-failure.tsx';
@@ -9,6 +9,7 @@ import type { NamedFile } from './types.ts';
 
 export interface FullImageProps {
   readonly file: NamedFile;
+  readonly isVisible: boolean;
   readonly onClose: () => void;
 }
 
@@ -26,19 +27,23 @@ export function FullImage(props: FullImageProps): ReactNode {
   });
 
   const opened = read.data?.kind === 'opened' ? read.data.file : undefined;
-  const url = useBlobURL(opened);
+  const displayed = props.isVisible ? opened : undefined;
+  const url = useBlobURL(displayed);
   const refused = read.data !== undefined && read.data.kind !== 'opened' ? read.data : null;
   const failure = read.error ?? refused;
+
+  // A modal dialog would open over the search even inside a hidden row.
+  if (!props.isVisible) {
+    return null;
+  }
 
   if (failure !== null) {
     return <FileFailure failure={failure} sentence="The image did not open." />;
   }
 
-  return url === null ? (
-    <span className={pageStyles.muted} role="status">
-      Opening…
-    </span>
+  return url === null || opened === undefined ? (
+    <Loading>Opening…</Loading>
   ) : (
-    <ImageViewer alt={props.file.name} onClose={props.onClose} source={url} />
+    <ImageViewer file={opened} alt={props.file.name} onClose={props.onClose} source={url} />
   );
 }

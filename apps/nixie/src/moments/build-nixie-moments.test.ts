@@ -11,6 +11,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 
 type ReadMoment = OutputOf<'moments.read'>;
 
@@ -377,6 +378,269 @@ test('it keeps and moves a moment using the canonical message IDs from an ordina
   const afterRefusal = await ctx.readOnlyMoment();
 
   expect(afterRefusal).toStrictEqual(after);
+});
+
+test('it moves a moment to messages you pick from the log, and names its new ends by the IDs the log shows', async () => {
+  const ctx = await setupTest();
+
+  const threadID = field.id('conversation.thread').parse('conversation');
+
+  const send = async (message: string, tool: ScriptedToolUse, words: string) => {
+    ctx.scripted.push({ toolUses: [tool] }, { text: words });
+
+    await ctx.you.act('conversation.send', { threadID, membershipVersion: 1, message });
+
+    await waitFor(async () => {
+      const history = await ctx.you.act('conversation.read-thread', { threadID });
+
+      invariant(history.kind === 'done', 'the thread is readable');
+
+      expect(history.value.messages.at(-1)?.text).toBe(words);
+    });
+  };
+
+  await send('The gate sticks.', { name: 'log_read', input: {} }, 'Oil the hinge.');
+  await send('It still sticks.', { name: 'log_read', input: {} }, 'Plane the edge.');
+
+  const only = ctx.readLogMessageID('It still sticks.', 'user');
+
+  await send(
+    'Keep that.',
+    { name: 'moments_keep', input: { first: only, last: only, title: 'The sticky gate' } },
+    'Kept.',
+  );
+
+  const moment = await ctx.readOnlyMoment();
+
+  const log = await ctx.you.act('threads.read', {
+    threadID: moment.threadID,
+    include: ['user', 'assistant', 'others'],
+  });
+
+  invariant(log.kind === 'done', `the log read ended ${log.kind}`);
+
+  const messages = log.value.entries.filter((entry) => 'messageID' in entry);
+  const first = messages.find((message) => message.text === 'The gate sticks.');
+  const last = messages.find((message) => message.text === 'Plane the edge.');
+
+  invariant(first !== undefined && last !== undefined, 'the log shows both messages');
+
+  const moved = await ctx.you.actByName('moments.edit', {
+    momentID: moment.momentID,
+    version: moment.version,
+    first: { type: 'threads.message', id: first.messageID },
+    last: { type: 'threads.message', id: last.messageID },
+  });
+
+  const after = await ctx.readOnlyMoment();
+
+  expect({
+    log: messages.map((message) => message.text),
+    moved: moved.kind,
+    first: after.first.subject?.id,
+    last: after.last.subject?.id,
+  }).toStrictEqual({
+    log: [
+      'The gate sticks.',
+      'Oil the hinge.',
+      'It still sticks.',
+      'Plane the edge.',
+      'Keep that.',
+      'Kept.',
+    ],
+    moved: 'done',
+    first: first.messageID,
+    last: last.messageID,
+  });
+});
+
+test('it lists each message that an agent holds of a thread you started once, by the IDs that its moments name', async () => {
+  const ctx = await setupTest();
+
+  ctx.scripted.push({ text: 'Use the footbridge.' });
+
+  const opened = await ctx.you.act('conversation.create-thread', {
+    message: 'The north path is flooded.',
+  });
+
+  invariant(opened.kind === 'done', 'the thread opened');
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const waitForThreadReply = async (words: string) => {
+    await waitFor(async () => {
+      const history = await ctx.you.act('conversation.read-thread', { threadID });
+
+      invariant(history.kind === 'done', 'the thread is readable');
+
+      expect(history.value.messages.at(-1)?.text).toBe(words);
+    });
+  };
+
+  await waitForThreadReply('Use the footbridge.');
+
+  const guest = await ctx.you.act('agents.create', { name: 'Wren', tools: [] });
+
+  invariant(guest.kind === 'done', `the agent's creation ended ${guest.kind}`);
+
+  await ctx.you.act('conversation.add-agent', { threadID, agentID: guest.value.agentID });
+
+  // one agent answers, which wakes the other, whose silence ends the exchange
+  const silent = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
+
+  ctx.scripted.push({ text: 'It is dry now.' }, silent, silent);
+
+  await ctx.you.act('conversation.send', {
+    threadID,
+    membershipVersion: 2,
+    message: 'Is it still wet?',
+  });
+
+  await waitForThreadReply('It is dry now.');
+
+  const thread = await ctx.you.act('conversation.read-thread', { threadID });
+
+  invariant(thread.kind === 'done', 'the thread is readable');
+
+  const readInbox = async (agentID: string | undefined) => {
+    const inboxID = thread.value.thread.participants.find(
+      (participant) => participant.agentID === agentID,
+    )?.inboxID;
+
+    invariant(inboxID !== undefined, 'the agent takes part in the thread');
+
+    const inThread = { cause: [{ type: 'threads.thread', id: inboxID }] as const };
+
+    const log = await ctx.you.act('threads.read', {
+      threadID: field.id('threads.thread').parse(inboxID),
+      include: ['user', 'assistant', 'others'],
+    });
+
+    invariant(log.kind === 'done', `the log read ended ${log.kind}`);
+
+    const messages = log.value.entries.filter((entry) => 'messageID' in entry);
+    const first = messages.at(0);
+    const last = messages.at(-1);
+
+    invariant(first !== undefined && last !== undefined, 'the log shows messages');
+
+    const kept = await ctx.host
+      .capability(getTestAgent(ctx), ['moments.keep'], inThread)
+      .act('moments.keep', {
+        first: { type: 'conversation.message', id: first.messageID },
+        last: { type: 'conversation.message', id: last.messageID },
+        title: 'The north path',
+      });
+
+    invariant(kept.kind === 'done', `the keep ended ${kept.kind}`);
+
+    const moment = await ctx.you.act('moments.read', {
+      momentID: kept.value.momentID,
+      include: 'all',
+    });
+
+    invariant(moment.kind === 'done', `the read ended ${moment.kind}`);
+
+    return {
+      texts: messages.map((message) => message.text),
+      namesEdges:
+        moment.value.first.subject?.id === first.messageID &&
+        moment.value.last.subject?.id === last.messageID,
+    };
+  };
+
+  const original = thread.value.thread.participants.find(
+    (participant) => participant.agentID !== guest.value.agentID,
+  );
+
+  expect({
+    original: await readInbox(original?.agentID),
+    joinedLater: await readInbox(guest.value.agentID),
+  }).toStrictEqual({
+    original: {
+      texts: [
+        'The north path is flooded.',
+        'Use the footbridge.',
+        'Is it still wet?',
+        'It is dry now.',
+      ],
+      namesEdges: true,
+    },
+    joinedLater: { texts: ['Is it still wet?', 'It is dry now.'], namesEdges: true },
+  });
+});
+
+test('it lists a message from before the thread kept its own that you shared with an agent, by the ID that its moment names', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postSource();
+
+  const threadID = field.id('conversation.thread').parse('conversation');
+
+  const history = await ctx.you.act('conversation.read-thread', { threadID });
+
+  invariant(history.kind === 'done', 'the thread is readable');
+
+  const earlier = history.value.messages.find((message) => message.text === 'I moved the beans.');
+
+  invariant(earlier !== undefined, 'the thread shows the earlier message');
+
+  const guest = await ctx.you.act('agents.create', { name: 'Wren', tools: [] });
+
+  invariant(guest.kind === 'done', `the agent's creation ended ${guest.kind}`);
+
+  await ctx.you.act('conversation.add-agent', {
+    threadID,
+    agentID: guest.value.agentID,
+    share: [field.id('conversation.message').parse(earlier.messageID)],
+  });
+
+  const thread = await ctx.you.act('conversation.read-thread', { threadID });
+
+  invariant(thread.kind === 'done', 'the thread is readable');
+
+  const inboxID = thread.value.thread.participants.find(
+    (participant) => participant.agentID === guest.value.agentID,
+  )?.inboxID;
+
+  invariant(inboxID !== undefined, 'the agent takes part in the thread');
+
+  const log = await ctx.you.act('threads.read', {
+    threadID: field.id('threads.thread').parse(inboxID),
+    include: ['user', 'assistant', 'others'],
+  });
+
+  invariant(log.kind === 'done', `the log read ended ${log.kind}`);
+
+  const messages = log.value.entries.filter((entry) => 'messageID' in entry);
+
+  expect(messages).toStrictEqual([
+    {
+      messageID: expect.any(String),
+      who: 'user',
+      atMs: expect.any(Number),
+      text: 'I moved the beans.',
+      isCut: false,
+    },
+  ]);
+
+  const id = messages[0]?.messageID ?? '';
+
+  const kept = await ctx.host
+    .capability(getTestAgent(ctx), ['moments.keep'], {
+      cause: [{ type: 'threads.thread', id: inboxID }],
+    })
+    .actByName('moments.keep', {
+      first: { type: 'threads.message', id },
+      last: { type: 'threads.message', id },
+      title: 'The beans',
+    });
+
+  expect(kept.kind).toBe('done');
+
+  const moment = await ctx.readOnlyMoment();
+
+  expect([moment.first.subject?.id, moment.last.subject?.id]).toStrictEqual([id, id]);
 });
 
 test('it keeps a stretch that ends at a tool use, and shows a gap for a message of it that you forget', async () => {

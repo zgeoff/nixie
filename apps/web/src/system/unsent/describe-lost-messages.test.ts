@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { describeLostMessages } from './describe-lost-messages.ts';
 
 test.each([
-  [1, 'nixie may not have 1 message you wrote. Signing out removes it from this browser.'],
-  [3, 'nixie may not have 3 messages you wrote. Signing out removes them from this browser.'],
+  [1, 'One message might not have reached Nixie. Signing out deletes the copy on this device.'],
+  [3, '3 messages might not have reached Nixie. Signing out deletes the copies on this device.'],
 ])('it says how many messages leave the browser: %p', (count, sentence) => {
   expect(describeLostMessages(count)).toBe(sentence);
 });

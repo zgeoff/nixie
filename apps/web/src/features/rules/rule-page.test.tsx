@@ -15,6 +15,7 @@ function setupTest() {
       erasedEvents: 1,
     },
     'rules.list': [buildMockListedRule()],
+    'rules.list-effects': [],
     'rules.history': [],
     'rules.change': { rule: 'rul_4k2p', version: 4 },
   });
@@ -113,11 +114,11 @@ test('it says a rule was forgotten while you wrote, keeps the draft and saves no
   expect({
     role: alert.role,
     name: rendered.getByLabelText('Name'),
-    save: rendered.getByRole('button', { name: 'Save' }),
+    save: rendered.getByRole('button', { name: 'Save' }).getAttribute('aria-disabled'),
   }).toStrictEqual({
     role: 'alert',
     name: expect.objectContaining({ value: 'seed orders in spring' }),
-    save: expect.objectContaining({ disabled: true }),
+    save: 'true',
   });
 });
 
@@ -138,7 +139,7 @@ test('it takes the form away with a rule forgotten elsewhere when you changed no
   await rendered.findByText('No rule has this ID. It may be forgotten.');
 
   expect(rendered.getByRole('main').textContent).toBe(
-    'RulesNo rule has this ID. It may be forgotten.',
+    'RulesRuleNo rule has this ID. It may be forgotten.',
   );
 });
 
@@ -204,29 +205,37 @@ test('it keeps your draft off a forgotten rule when a later read of the rules fa
 test.each([
   ['retires a rule in force', 'active', 'Retire', 'retire'],
   ['restores a retired rule', 'retired', 'Restore', 'restore'],
-] as const)('it %s in one press, at the version you read', async (_name, state, button, kind) => {
-  const ctx = setupTest();
+] as const)(
+  'it %s after confirmation, at the version you read',
+  async (_name, state, button, kind) => {
+    const ctx = setupTest();
 
-  ctx.updateValue('rules.list', [buildMockListedRule({ state })]);
+    ctx.updateValue('rules.list', [buildMockListedRule({ state })]);
 
-  const rendered = ctx.renderPage();
+    const rendered = ctx.renderPage();
 
-  const control = await rendered.findByRole('button', { name: button });
+    const control = await rendered.findByRole('button', { name: button });
 
-  await ctx.user.click(control);
+    await ctx.user.click(control);
 
-  await waitFor(() => {
-    expect(ctx.readChanges()).toStrictEqual([{ kind, rule: 'rul_4k2p', base: 3 }]);
-  });
-});
+    expect(ctx.readChanges()).toHaveLength(0);
+
+    await ctx.user.click(rendered.getByRole('button', { name: `${button} rule` }));
+
+    await waitFor(() => {
+      expect(ctx.readChanges()).toStrictEqual([{ kind, rule: 'rul_4k2p', base: 3 }]);
+    });
+  },
+);
 
 test('it warns of older backups once a rule is forgotten, and not before', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderPage();
 
-  const ask = await rendered.findByRole('button', { name: 'Forget' });
+  const ask = await rendered.findByRole('button', { name: 'Rule actions' });
 
   await ctx.user.click(ask);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const forget = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -260,6 +269,23 @@ test('it offers no editor for a retired rule', async () => {
   expect(rendered.queryByRole('button', { name: 'Save' })).toBeNull();
 });
 
+test('it refuses a stale retirement confirmation when a later version arrives', async () => {
+  const ctx = setupTest();
+  const page = renderLivePages({ stub: ctx, module: rulesModule, path: '/rules/rul_4k2p' });
+
+  const retire = await page.findByRole('button', { name: 'Retire' });
+
+  await ctx.user.click(retire);
+
+  ctx.updateValue('rules.list', [buildMockListedRule({ version: 4 })]);
+
+  await page.readAgainAfterErase('rules.list');
+  await page.findByText('The rule changed. Read the latest version first.');
+
+  expect(page.getByRole('button', { name: 'Retire rule' })).toBeDisabled();
+  expect(ctx.readChanges()).toHaveLength(0);
+});
+
 test('it says that the rule changed when a retire comes too late, and retires the newer version next', async () => {
   const ctx = setupTest();
 
@@ -276,11 +302,20 @@ test('it says that the rule changed when a retire comes too late, and retires th
   ctx.updateValue('rules.list', [buildMockListedRule({ version: 4 })]);
 
   await ctx.user.click(retire);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Retire rule' }));
 
   const alert = await rendered.findByRole('alert');
 
-  await rendered.findByText(/version 4 · changed/u);
+  await rendered.findByText(/Version 4 · changed/u);
+
+  expect(rendered.getByRole('button', { name: 'Retire rule' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Keep' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Retire' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Retire rule' }));
 
   await waitFor(() => {
     expect(ctx.readChanges()).toHaveLength(2);
@@ -324,8 +359,8 @@ test('it lists every version of the rule, the newest first, with who made it', a
       .getAllByRole('listitem')
       .map((item) => item.textContent),
   ).toStrictEqual([
-    expect.stringMatching(/^Version 2 by the assistant · .*Retired, or would not open\.$/u),
-    expect.stringMatching(/^Version 1 by the assistant · .*seed orders · ask/u),
+    expect.stringMatching(/^Version 2 by the assistant.*Retired, or would not open\.$/u),
+    expect.stringMatching(/^Version 1 by the assistant.*seed orders · ask/u),
   ]);
 });
 
@@ -378,7 +413,7 @@ test('it tests an edit in the place of the rule, and hides the result once you e
     tested: ctx.calls.filter((call) => call.operation === 'rules.test').map((call) => call.input),
     changes: ctx.readChanges(),
   }).toStrictEqual({
-    text: 'With the rules in forceAsks you first. Decided by seed orders (version 3).With your draftRefused. Decided by your draft (version 4).ProblemsNo operation has the effect wallet.pay.',
+    text: 'With the rules in forceAsks you first. Decided by seed orders (version 3).With your draftRefused. Decided by your draft (version 4).!ProblemsNo operation has the effect wallet.pay.',
     role: 'status',
     result: null,
     tested: [

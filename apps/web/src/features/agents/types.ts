@@ -1,4 +1,5 @@
-import type { OutputOf } from '@heynixie/contract';
+import type { OperationName, OutputOf } from '@heynixie/contract';
+import type { ReadAct } from '../../system/modules/types.ts';
 
 export type Agents = OutputOf<'agents.list'>;
 
@@ -28,4 +29,31 @@ export interface AgentValues {
   readonly accounts?: string | undefined;
   readonly skills?: string | undefined;
   readonly places?: string | undefined;
+}
+
+export interface AccessChoice {
+  readonly value: string;
+  readonly label: string;
+  readonly detail?: string | undefined;
+  readonly group?: string;
+}
+
+export interface AgentSource<Value> {
+  readonly operation: OperationName;
+  readonly read: (read: ReadAct) => Promise<Value>;
+}
+
+export interface AgentSources {
+  readonly accounts?: AgentSource<readonly AccessChoice[]>;
+  readonly places?: AgentSource<readonly AccessChoice[]>;
+  readonly skills?: AgentSource<readonly AccessChoice[]>;
+  readonly model?: AgentSource<string | null>;
+  readonly instructionsPage?: string;
+}
+
+export interface AgentDirectory {
+  readonly sources: AgentSources;
+  readonly tools: readonly string[] | undefined;
+  readonly defaultModel: string;
+  readonly instructionsPage?: string | undefined;
 }

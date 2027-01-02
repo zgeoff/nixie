@@ -65,6 +65,7 @@ function buildMomentsRoutes(root: AnyRoute, memory: LinkedMemory | null): readon
     createRoute({
       getParentRoute: () => root,
       path: '/moments/$momentID',
+      validateSearch: readMomentsSearch,
       component: () => <MomentRoute memory={memory} />,
     }),
   ];
@@ -77,7 +78,13 @@ function MomentsRoute(): ReactNode {
   return (
     <MomentsPage
       onSearch={(next) => {
-        void navigate({ to: '/moments', search: next });
+        const replace =
+          search.query !== undefined &&
+          next.query !== undefined &&
+          search.retired === next.retired &&
+          search.whose === next.whose;
+
+        void navigate({ to: '/moments', search: next, replace, resetScroll: false });
       }}
       search={search}
     />

@@ -1,5 +1,5 @@
+import { Empty, Inline, TickRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { NoteImage } from './note-image.tsx';
 
@@ -21,19 +21,12 @@ export function NoteBody(props: NoteBodyProps): ReactNode {
   return (
     <>
       {checked === null ? null : (
-        <label className={pageStyles.check}>
-          <input
-            checked={checked.isShown}
-            onChange={(event) => {
-              checked.onChange(event.target.checked);
-            }}
-            type="checkbox"
-          />
-          Show checked
-        </label>
+        <Inline>
+          <TickRow isTicked={checked.isShown} label="Show checked" onTick={checked.onChange} />
+        </Inline>
       )}
       {props.text === '' && checked !== null ? (
-        <p>All items are checked.</p>
+        <Empty>All items are checked.</Empty>
       ) : (
         <ReplyText
           renderStoredImage={(file, alt) => <NoteImage alt={alt} file={file} />}

@@ -1,57 +1,67 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { ActionMenu, Badge, List, Row } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
-import { runForValue } from '../../system/act/run-for-value.ts';
-import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useState } from 'react';
+import { PressLink } from '../../system/links/press-link.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import type { MandateView } from './collect-mandate-views.ts';
+import { EndMandateDialog } from './end-mandate-dialog.tsx';
 import { formatMandateState } from './format-mandate-state.ts';
 import { RuleSummary } from './rule-summary.tsx';
 import { RuleWordsText } from './rule-words-text.tsx';
 
 export interface MandateRowProps {
   readonly view: MandateView;
+  readonly isCurrent?: boolean;
+  readonly onEnded?: (kept: readonly string[]) => void;
 }
-
-const nested = css({
-  borderRadius: 'panelField',
-  backgroundColor: 'bg.card',
-  paddingInline: '14px',
-  paddingBlock: '6px',
-  gap: '8px',
-  '& > li:last-child': { borderBottomWidth: '0' },
-  display: 'flex',
-  flexDirection: 'column',
-  listStyleType: 'none',
-});
 
 export function MandateRow(props: MandateRowProps): ReactNode {
   const rules = props.view.rules;
   const mandate = props.view.mandate;
+  const isPending = mandate.state === 'pending';
   const title = mandate.title ?? 'A mandate whose title you forgot';
+  const isLate = useCatchingUp('rules.list-standing');
+  const [isEnding, setEnding] = useState(false);
+  const isOff = props.isCurrent !== true || isLate;
 
   return (
-    <li aria-label={title} className={pageStyles.row}>
-      <div className={pageStyles.rowHeader}>
-        <strong className={css({ textStyle: 'panelTitle' })}>{title}</strong>
-        <span className={pageStyles.muted}>
-          {formatMandateState(mandate.state)}
-          {mandate.expiresAtMs === null ? null : (
-            <>
-              {' · ends '}
-              <ShownTime atMs={mandate.expiresAtMs} />
-            </>
-          )}
-        </span>
-      </div>
-      <ul className={nested}>
+    <Row
+      aria-label={title}
+      end={
+        <>
+          {isPending ? (
+            <PressLink kind="pink" label="Answer in Approvals" size="small" to="/approvals" />
+          ) : null}
+          {mandate.state === 'active' && mandate.mandate !== null ? (
+            <ActionMenu
+              items={[
+                {
+                  label: 'End now',
+                  disabled: isOff,
+                  onSelect: () => {
+                    setEnding(true);
+                  },
+                },
+              ]}
+              label={`Actions for ${title}`}
+            />
+          ) : null}
+        </>
+      }
+      facts={
+        mandate.expiresAtMs === null ? null : (
+          <>
+            {mandate.state === 'expired' ? 'Ended ' : 'Scheduled end '}
+            <ShownTime atMs={mandate.expiresAtMs} />
+          </>
+        )
+      }
+      mark={<Badge tone={isPending ? 'pink' : 'plain'}>{formatMandateState(mandate.state)}</Badge>}
+      title={title}
+      titleLevel={3}
+    >
+      <List density="compact">
         {rules.length > 0
           ? rules.map((rule) => <RuleSummary key={rule.rule} rule={rule} />)
           : mandate.rules.map((words, index) => (
@@ -59,57 +69,18 @@ export function MandateRow(props: MandateRowProps): ReactNode {
                 <RuleWordsText words={words} />
               </li>
             ))}
-      </ul>
-      {mandate.state === 'pending' ? (
-        <Link className={pageStyles.link} to="/approvals">
-          Answer in Approvals
-        </Link>
+      </List>
+      {isEnding && mandate.mandate !== null ? (
+        <EndMandateDialog
+          isOff={isOff}
+          mandate={mandate.mandate}
+          onClose={() => {
+            setEnding(false);
+          }}
+          onEnded={props.onEnded}
+          title={title}
+        />
       ) : null}
-      {mandate.state === 'active' && mandate.mandate !== null ? (
-        <EndMandate mandate={mandate.mandate} />
-      ) : null}
-    </li>
+    </Row>
   );
-}
-
-interface EndMandateProps {
-  readonly mandate: string;
-}
-
-function EndMandate(props: EndMandateProps): ReactNode {
-  const queryClient = useQueryClient();
-  const press = usePress('rules.end-mandate', props.mandate);
-
-  const end = useMutation({
-    mutationFn: () => runForValue(press, { mandate: props.mandate }),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildOperationKey('rules.list-standing') }),
-        queryClient.invalidateQueries({ queryKey: buildOperationKey('rules.list') }),
-      ]),
-  });
-
-  return (
-    <div>
-      <button
-        className={pageStyles.button}
-        disabled={end.isPending}
-        onClick={() => {
-          end.mutate();
-        }}
-        type="button"
-      >
-        End now
-      </button>
-      <PressWait press={press} />
-      {end.isError ? <p role="alert">{describeEndError(end.error)}</p> : null}
-    </div>
-  );
-}
-
-function describeEndError(error: unknown): string {
-  return match(readRefusalCode(error))
-    .with('ended', () => 'This mandate has already ended.')
-    .with('missing', () => 'nixie has no such mandate any more.')
-    .otherwise(() => describePressError('The mandate did not end.', error));
 }

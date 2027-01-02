@@ -1,13 +1,13 @@
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useId } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { nameImage } from './name-image.ts';
 import type { ImagesSearch, ListedImage } from './types.ts';
 
-export interface ImageTileProps {
+interface ImageTileProps {
   readonly image: ListedImage;
 
   // what the address holds now, which opening an image keeps
@@ -16,17 +16,22 @@ export interface ImageTileProps {
 
 const styles = {
   tile: css({
-    borderColor: 'border.hairline',
-    borderWidth: '1px',
-    borderRadius: 'panel',
-    backgroundColor: 'bg.card',
-    _hover: { borderColor: 'border.slip' },
-    _focusWithin: { borderColor: 'border.focus' },
     display: 'flex',
     flexDirection: 'column',
     gap: '1',
     minWidth: '0',
-    padding: '2',
+    '&[data-pinned] > span': { color: 'text', display: 'flex', gap: '1.5', alignItems: 'center' },
+    '&[data-pinned] > span:before': {
+      content: '""',
+      display: 'inline-block',
+      width: '13px',
+      height: '10px',
+      flexShrink: '0',
+      borderRadius: '4px',
+      borderWidth: '1.5px',
+      borderColor: 'border.block',
+      backgroundColor: 'bright.yellow',
+    },
   }),
   open: css({
     cursor: 'zoom-in',
@@ -34,13 +39,25 @@ const styles = {
     flexDirection: 'column',
     gap: '8px',
     borderRadius: 'block',
-    '& > span:first-child:not(:only-child)': {
+    _focusVisible: { outline: '3px solid {colors.border.focus}', outlineOffset: '3px' },
+    _hoverable: {
+      _hover: { '& > span:first-child': { boxShadow: '0 0 0 3px {colors.border.slip}' } },
+    },
+    '& > span:first-child': {
       borderRadius: 'block',
       backgroundColor: 'bg.slip',
-      height: 'auto',
+      display: 'grid',
+      placeItems: 'center',
+      gridTemplateRows: 'minmax(0,1fr)',
+      overflow: 'hidden',
+      color: 'text.muted',
+      textStyle: 'note',
+      '& img': { height: 'full', width: 'full', objectFit: 'cover' },
+      _empty: { _after: { content: '"No preview"' } },
       aspectRatio: '4 / 3',
     },
   }),
+  marks: css({ color: 'text.muted', textStyle: 'note' }),
   name: css({ textStyle: 'menuPlace', _phone: { textStyle: 'menuGroup' }, lineClamp: '3' }),
 };
 
@@ -48,22 +65,31 @@ const styles = {
 export function ImageTile(props: ImageTileProps): ReactNode {
   const image = props.image;
   const label = nameImage(image);
+  const marksID = useId();
   const marks = [...(image.isPinned ? ['Pinned'] : []), ...listOriginMarks(image)];
 
   return (
-    <li aria-label={label} className={styles.tile}>
+    <li aria-label={label} data-pinned={image.isPinned || undefined} className={styles.tile}>
       <Link
         aria-label={`Open ${label}`}
         className={styles.open}
+        data-picture={image.imageID}
+        aria-describedby={marks.length === 0 ? undefined : marksID}
         search={{ ...props.search, image: image.imageID }}
         to="/images"
       >
-        {image.fileID === null ? null : <Thumbnail alt={label} fileID={image.fileID} />}
+        <span>
+          {image.fileID === null ? 'No preview' : <Thumbnail alt={label} fileID={image.fileID} />}
+        </span>
         <span className={styles.name} title={label}>
           {label}
         </span>
       </Link>
-      {marks.length === 0 ? null : <span className={pageStyles.muted}>{marks.join(' · ')}</span>}
+      {marks.length === 0 ? null : (
+        <span className={styles.marks} id={marksID}>
+          {marks.join(' · ')}
+        </span>
+      )}
     </li>
   );
 }

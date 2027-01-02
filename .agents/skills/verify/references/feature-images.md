@@ -5,17 +5,19 @@ each picture in one library, which the user browses on the Images page.
 
 ## Sub-features
 
-- list: the Images page shows the pinned pictures, and every picture once the user ticks "Show all".
-  Each tile has a label for how the picture came, such as "Edit" or "Imported photo".
-- open: a press on a tile shows the picture in full size, with its name, its prompt and an "Edited
-  from" link to the picture that an edit started from.
-- forget: "Forget", then "Forget for good", takes the picture and its words. An edit of it stays,
-  with "Forgotten" on its link.
+- list: switch between "Pinned" and "All images". With pictures in two months, try "Jump to month".
+- open: press a picture and use the left and right arrow keys to move between loaded pictures. Close
+  the viewer and check which tile has focus. Open an edit and follow "Edited from" to its original.
+- forget: in "Image actions", press "Forget" and then "Forget for good". Check that an edit still
+  opens and that the link to its original says "Forgotten".
+- retry: after a failed read, or when only the picture failed to load, press "Try again". Check that
+  a missing image offers no retry.
 - In Drawing settings, the user chooses an account for each profile and grants permission for
   pictures separately. The same model can use two accounts in different profiles.
 - models: "Add model" opens a catalogue that the user searches and filters. Each model the user adds
-  becomes a profile, and the user presses the star on a profile to make it the default. The page
-  shows each model's catalogue price or "Price unknown", and the user can't edit it.
+  becomes a profile. "Make it the default" and "Remove" are under "Actions for" each profile but the
+  default. The page shows each model's catalogue price or "Price unknown", and the user can't edit
+  it.
 - photo: the assistant asks before a photo of the user's goes to a provider. The approval card shows
   the photo.
 
@@ -23,13 +25,13 @@ each picture in one library, which the user browses on the Images page.
 
 - Ask in the conversation for a picture, or for a change to one.
 - Open "Images" in Stuff to browse pictures.
-- Open "Drawing settings" in Tinker to connect providers and choose models.
+- Open "Drawing settings" in Tinker to choose models, and "Model providers" to connect accounts.
 
 ## How to drive it
 
 On `local`, [connect an account](feature-models.md#connect-an-account) for OpenAI API and allow
-pictures. Use a made-up key. In "Drawing settings", open "Edit settings" for the default profile.
-Choose its account by ref and press "Save". Reload and check the selection.
+pictures. Use a made-up key. In "Drawing settings", press "Edit" on the default profile. Choose its
+account by ref and press "Save". Reload and check the selection.
 
 ```wringer
 bun verify browser goto /drawing-settings

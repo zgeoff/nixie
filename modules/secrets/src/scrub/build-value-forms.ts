@@ -8,7 +8,7 @@ import type { FormPart, Mark, ValueForm } from './types.ts';
 
 // The forms a value takes in a header, a body, a page or an error: as written, percent-encoded,
 // escaped for HTML and JSON, and as base64 at each of its 3 alignments. A long number also takes
-// the gaps people write it with, and lone digits never match inside a longer number.
+// the gaps people write it with. Lone digits never match inside a longer number.
 export function buildValueForms(
   value: string,
   hide: PartHiding = 'as-text',
@@ -22,7 +22,7 @@ export function buildValueForms(
     return [{ pattern: buildLonePattern(value), parts: [], maxLength: 0, isEncoded: false, mark }];
   }
 
-  const digits = value.replaceAll(/[ -]/gu, '');
+  const digits = value.replaceAll(/[\s-]/gu, '');
 
   // each spelling of a number, because base64 hides the marks between the digits
   if (/^\d{12,19}$/u.test(digits)) {
@@ -92,13 +92,26 @@ const NOT_IN_ID = ID_SHAPES.map(
   (shape) => `(?<!${ID_START}(?=${shape.whole}${ID_END})${shape.start})`,
 ).join('');
 
+// An escape of a mark ends in a letter or a digit that is no part of a word, as the n of a JSON line
+// break does.
+const ESCAPED_BEFORE = String.raw`${ESCAPED_MARK}|\\(?:[bfnrt]|u[\dA-Fa-f]{4})`;
+
+// Beyond ASCII, the letters of 2 UTF-8 bytes count, as é does. A longer character is mostly a mark, or
+// belongs to a script that puts no space between words.
+const WORD_START = String.raw`(?:(?<![\dA-Za-z]|[\xc3-\xdf][\x80-\xbf])|(?<=${ESCAPED_BEFORE}))`;
+const WORD_END = String.raw`(?![\dA-Za-z\xc3-\xdf]|%3\d)`;
+
 // Each digit plain or percent-encoded, with no digit of either kind on either side, and never inside
 // a whole random ID, which a cut would leave naming nothing. A value that holds another character is
-// found as it is written.
+// found as it is written, and one that holds a letter only as a whole word.
 function buildLonePattern(value: string): RegExp {
   const digits = Array.from(value, (char) =>
     /\d/u.test(char) ? `(?:%3${char}|${char})` : RegExp.escape(toLatin1(char)),
   ).join('');
+
+  if (/\p{L}/u.test(value)) {
+    return new RegExp(`${WORD_START}${digits}${WORD_END}`, 'gu');
+  }
 
   const plain = String.raw`(?<!%)(?<!%[\dA-Fa-f])\d`;
 

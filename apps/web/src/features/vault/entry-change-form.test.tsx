@@ -45,6 +45,7 @@ test('it leaves no copy of a password that got no answer once the form is gone',
         }}
         groups={[{ groupID: 'home', name: 'Home', isDefault: true }]}
         onChanged={() => {}}
+        onClose={() => {}}
       />
     </QueryClientProvider>,
     { nixie: stub.nixie },
@@ -95,6 +96,7 @@ test('it starts a new press after a group edit even when you restore the selecti
         { groupID: 'away', name: 'Away', isDefault: false },
       ]}
       onChanged={() => {}}
+      onClose={() => {}}
     />,
     { nixie: { ...stub.nixie, now: timer.now, startTimer: timer.startTimer } },
   );
@@ -150,9 +152,12 @@ test('it starts a new press when the entry moved after an edit that got no answe
     { groupID: 'away', name: 'Away', isDefault: false },
   ];
 
-  const page = render(<EntryChangeForm entry={entry} groups={groups} onChanged={() => {}} />, {
-    nixie: { ...stub.nixie, now: timer.now, startTimer: timer.startTimer },
-  });
+  const page = render(
+    <EntryChangeForm entry={entry} groups={groups} onChanged={() => {}} onClose={() => {}} />,
+    {
+      nixie: { ...stub.nixie, now: timer.now, startTimer: timer.startTimer },
+    },
+  );
 
   const save = page.getByRole('button', { name: 'Save changes' });
 
@@ -162,7 +167,12 @@ test('it starts a new press when the entry moved after an edit that got no answe
   await page.findByRole('alert');
 
   page.rerender(
-    <EntryChangeForm entry={{ ...entry, groupID: 'away' }} groups={groups} onChanged={() => {}} />,
+    <EntryChangeForm
+      entry={{ ...entry, groupID: 'away' }}
+      groups={groups}
+      onChanged={() => {}}
+      onClose={() => {}}
+    />,
   );
 
   await user.click(save);
@@ -217,9 +227,12 @@ test('it repeats an edit that got no answer under its ID when a refetch changed 
     { groupID: 'away', name: 'Away', isDefault: false },
   ];
 
-  const page = render(<EntryChangeForm entry={entry} groups={groups} onChanged={() => {}} />, {
-    nixie: { ...stub.nixie, now: timer.now, startTimer: timer.startTimer },
-  });
+  const page = render(
+    <EntryChangeForm entry={entry} groups={groups} onChanged={() => {}} onClose={() => {}} />,
+    {
+      nixie: { ...stub.nixie, now: timer.now, startTimer: timer.startTimer },
+    },
+  );
 
   const save = page.getByRole('button', { name: 'Save changes' });
 
@@ -229,7 +242,9 @@ test('it repeats an edit that got no answer under its ID when a refetch changed 
   await page.findByRole('alert');
 
   // the query keeps the identity of an entry that a refetch left the same
-  page.rerender(<EntryChangeForm entry={entry} groups={groups} onChanged={() => {}} />);
+  page.rerender(
+    <EntryChangeForm entry={entry} groups={groups} onChanged={() => {}} onClose={() => {}} />,
+  );
 
   await user.click(save);
   await page.findByRole('alert');

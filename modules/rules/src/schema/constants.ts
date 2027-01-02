@@ -4,6 +4,11 @@ import { ruleInputSchema } from './rule-body-schema.ts';
 export const ruleIDSchema = z.string().min(1).describe("The rule's short ID, such as rul_3k9a.");
 const ruleStateSchema = z.enum(['active', 'retired']);
 
+export const listEffectsInputSchema = z.strictObject({});
+const listedEffectSchema = z.object({ effect: z.string(), operations: z.array(z.string()) });
+
+export const listEffectsOutputSchema = z.array(listedEffectSchema);
+
 export const listInputSchema = z.object({
   state: z
     .enum(['active', 'retired', 'any'])

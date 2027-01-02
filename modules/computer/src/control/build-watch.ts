@@ -8,14 +8,16 @@ import type { ComputerScope } from '../types.ts';
 import { controlRefusal } from './control-refusal.ts';
 import type { ControlRefusal } from './control-refusal.ts';
 import { isExpectedStill } from './create-live-desk.ts';
-import type { LiveDesk } from './types.ts';
+import type { ExpectedWatch, LiveDesk } from './types.ts';
 
 export interface WatchPlan {
   readonly live: Pick<LiveDesk, 'expected'>;
   readonly desktop: Pick<DesktopPlan, 'run' | 'sandboxes'>;
 }
 
-const input = z.strictObject({});
+const input = z.strictObject({
+  preview: z.literal(true).exactOptional(),
+});
 
 // The action opens the desktop for the connection, which hears its own ID.
 export const watchOutput = z.object({ connectionID: z.string(), actionID: z.string() });
@@ -35,26 +37,36 @@ export function buildWatch(
     refusal: controlRefusal,
     describeRefusal: (refusal) => refusal.message,
     effects: ['computer.watch'],
-    impact: () => ({
-      changesData: true,
+    impact: (request) => ({
+      changesData: request.preview !== true,
       undoable: true,
       widensAccess: false,
       destinations: [],
       contacts: 'any',
       effects: ['computer.watch'],
     }),
-    describe: () => ({ sentence: "Watch the computer's screen", fields: [] }),
-    apply: async (tx) => {
+    describe: (request) => ({
+      sentence: request.preview ? 'Preview the active desktop' : "Watch the computer's screen",
+      fields: [],
+    }),
+    apply: async (tx, request) => {
       const live = plan.live;
 
-      if (plan.desktop.sandboxes === null) {
+      if (request.preview !== true && plan.desktop.sandboxes === null) {
         return refuse(NO_COMPUTER);
       }
 
       const connectionID = tx.newID();
+      let opening: ExpectedWatch;
 
-      const facts = await readDesktopFacts(tx, plan.desktop.run);
-      const lastUse = await readLastUse(tx);
+      if (request.preview) {
+        opening = { atMs: tx.nowMs, preview: true };
+      } else {
+        const facts = await readDesktopFacts(tx, plan.desktop.run);
+        const lastUse = await readLastUse(tx);
+
+        opening = { atMs: tx.nowMs, preview: false, facts, usedSeq: lastUse?.seq ?? 0 };
+      }
 
       tx.afterCommit(() => {
         for (const [id, expected] of live.expected) {
@@ -63,7 +75,7 @@ export function buildWatch(
           }
         }
 
-        live.expected.set(connectionID, { atMs: tx.nowMs, facts, usedSeq: lastUse?.seq ?? 0 });
+        live.expected.set(connectionID, opening);
       });
 
       return done({ connectionID, actionID: tx.action.id });

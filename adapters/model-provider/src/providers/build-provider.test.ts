@@ -8,6 +8,7 @@ test.each([
   {
     provider: createAnthropicKey(),
     id: 'anthropic-key',
+    credentialName: 'API key',
     site: 'https://api.anthropic.com',
     path: '/v1/messages',
     header: 'x-api-key',
@@ -15,6 +16,7 @@ test.each([
   {
     provider: createClaudePlan(),
     id: 'claude-plan',
+    credentialName: 'token',
     site: 'https://api.anthropic.com',
     path: '/v1/messages',
     header: 'authorization',
@@ -22,6 +24,7 @@ test.each([
   {
     provider: createOpenaiKey(),
     id: 'openai-key',
+    credentialName: 'API key',
     site: 'https://api.openai.com',
     path: '/v1/responses',
     header: 'authorization',
@@ -29,19 +32,22 @@ test.each([
   {
     provider: createOpenRouter(),
     id: 'openrouter',
+    credentialName: 'API key',
     site: 'https://openrouter.ai',
     path: '/api/v1/messages',
     header: 'authorization',
   },
-])('it sends the credential of $id to its one address alone', (row) => {
+])('it names the credential of $id, and sends it to its one address alone', (row) => {
   const provider = row.provider;
 
   expect({
     id: provider.id,
     reaches: provider.reaches,
+    credentialName: provider.connect.credentialName,
     sites: provider.connect.sites,
   }).toMatchObject({
     id: row.id,
+    credentialName: row.credentialName,
     reaches: { origin: row.site },
     sites: { origins: [row.site], paths: [row.path], placement: { header: row.header } },
   });

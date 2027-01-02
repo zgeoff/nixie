@@ -4,6 +4,9 @@ Some features of nixie need something from outside before they work, such as a k
 or a machine. Find the feature in the table, open its page in Tinker, and follow its guide. A
 feature that isn't here works as soon as the assistant does.
 
+In Tinker, type a page or group name in "Find a setting or service". You can combine words. For
+example, type `connections mail` to find "Mailbox settings" under "Connections".
+
 You can also ask the assistant to set up a connection. Check the destination and use before
 approving. For a [model account](models.md) that signs in with a pairing code, the assistant can
 tell you the short-lived code. The code can appear in the log.
@@ -28,8 +31,8 @@ tell you the short-lived code. The code can appear in the log.
 | Questions about a recording             | "Recordings"       | an API key from Google Gemini                   | [Recordings](recordings.md)                          |
 | Web search                              | "Web search"       | an API key from Kagi                            | [Web search](#web-search)                            |
 | Drawing                                 | "Drawing settings" | an API key from OpenAI, Google Gemini or Venice | [Drawing](#drawing)                                  |
-| Notices on your phone or computer       | "Notices"          | permission in each browser                      | [Notices](notices.md)                                |
-| A wall screen                           | "Screens"          | a tablet or a monitor with a browser            | [Wall screen](wall-screen.md)                        |
+| Notices on your phone or computer       | "This browser"     | permission in each browser                      | [Notices](notices.md)                                |
+| A wall screen                           | "All screens"      | a tablet or a monitor with a browser            | [Wall screen](wall-screen.md)                        |
 | Card payments                           | "Vault"            | a card and the assistant's computer             | [Pay with a card](wallet.md)                         |
 | Coding sessions                         | "Coding service"   | an atc gateway                                  | [Coding service](coding-service.md)                  |
 | Tools of another server                 | "Servers"          | an MCP server that can sign nixie in            | [Tool servers](tool-servers.md)                      |
@@ -39,6 +42,11 @@ tell you the short-lived code. The code can appear in the log.
 
 Follow the setup steps on nixie's "Google" page. In your Google Cloud project, enable the Google
 Docs API to edit Docs. Enable the Google Sheets API to read or edit spreadsheet ranges.
+
+After you connect an account, open "Account details" to check its permissions.
+
+To replace the secret, press "Change client". Your accounts stay connected if the client ID stays
+the same.
 
 When you connect a new Gmail account, nixie starts checking for new mail from its first successful
 poll. If a message arrives between sign-in and that poll, nixie may miss it when checking waits for
@@ -59,22 +67,24 @@ needs a key from Kagi, and Kagi charges for each search.
 1. In your Kagi account, open the [API page](https://kagi.com/api).
 2. Add credit.
 3. Make an API key. Kagi shows it once, so copy it now.
-4. On nixie's "Web search" page, paste it in "Key" and press "Save the key".
+4. On nixie's "Web search" page, press "Add a key". Paste it in and press "Save the key".
 
-Expect: "nixie searches the web through Kagi, with the key", then a short mark that stands for the
-key. The assistant has its search tool from the next turn.
+Look for "Key fingerprint" and a short mark that identifies the key. The assistant has its search
+tool from the next turn. To change keys, press "Replace the key".
 
 ## Drawing
 
-1. Open **Drawing settings** in Tinker. Look under **Accounts** for your OpenAI API, Google Gemini
-   or Venice account. A ChatGPT plan doesn’t include the OpenAI API.
-2. If the account is missing, open **Connect an account**. Press **Connect** beside the provider.
-   Name the account, paste the API key and press **Save the key**.
-3. On that account, press **Allow pictures**. Check what goes to the provider before approving.
-4. To use an existing profile, open **Edit settings**, choose the account and press **Save**. For a
-   different model, press **Add model**, choose the account, find the model and press **Add**. Some
-   models only draw from words or only edit. Check **Generate** and **Edit** beside the model.
-5. Press the star beside the profile to use by default.
+1. Open **Model providers** in Tinker. Look under **Accounts** for your OpenAI API, Google Gemini or
+   Venice account. A ChatGPT plan doesn’t include the OpenAI API.
+2. If the account is missing, press **Connect** and pick the provider. Name the account, paste the
+   API key and press **Connect**.
+3. Check what nixie sends to the provider for pictures, then tick **Allow pictures** and press
+   **Save**. For an account you already had, open it and turn on **Pictures**.
+4. Open **Drawing settings**. To use a model on the list, press **Edit** beside it, choose the
+   account and press **Save**. For a different model, press **Add model**, choose the account, find
+   the model and press **Add**. Some models only draw from words or only edit. Check **Generate**
+   and **Edit** beside the model.
+5. To draw with a model by default, open its actions menu and press **Make it the default**.
 
 Check the estimated price beside the model. If nixie can’t refresh the catalogue, check the warning
 on the account before relying on a price. **Price unknown** means nixie has no estimate. If you stop

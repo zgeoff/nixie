@@ -122,6 +122,30 @@ test('it shows the newest card of the thread whole, and counts the others that w
   });
 });
 
+test('it starts the next approval at the top after you scrolled the previous one', async () => {
+  const ctx = setupTest();
+  const cause = [{ type: 'threads.thread', id: 'thread-1' }];
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', cause, raisedAtMs: 1 }),
+    buildMockQuestion({ id: 'question-2', cause, raisedAtMs: 2 }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  const popup = await rendered.findByRole('complementary', { name: 'Approval' });
+
+  ctx.passWait();
+
+  popup.scrollTop = 250;
+
+  await ctx.user.click(within(popup).getByRole('button', { name: 'Dismiss' }));
+
+  await within(popup).findByRole('link', { name: 'Approvals' });
+
+  expect(popup.scrollTop).toBe(0);
+});
+
 test('it takes no press on the next card for a moment, so a double press answers one card', async () => {
   const ctx = setupTest();
   const cause = [{ type: 'threads.thread', id: 'thread-1' }];
@@ -143,7 +167,9 @@ test('it takes no press on the next card for a moment, so a double press answers
     rendered.getByRole('button', { name }),
   );
 
-  const areOffAtFirst = buttons.map((button) => button.closest('[disabled]') !== null);
+  const areOffAtFirst = buttons.map(
+    (button) => button.closest('[disabled], [aria-disabled=true]') !== null,
+  );
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
 

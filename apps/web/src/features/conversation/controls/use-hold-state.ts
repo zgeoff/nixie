@@ -18,6 +18,9 @@ export function useHoldState(threadID: string): HoldState | null {
     queryKey: [...buildOperationKey('kernel.activity'), 'hold', threadID, hold],
     queryFn: () => (hold === null ? 'none' : readHoldState(nixie, hold, threadID)),
     enabled: hold !== null,
+
+    // The thread's own hold needs no read to tell what it means, so the controls stay in place.
+    ...(hold?.on === 'thread' ? { placeholderData: 'paused' } : {}),
   });
 
   if (status.data === undefined) {

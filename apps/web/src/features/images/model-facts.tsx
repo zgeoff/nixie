@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { formatDollars } from './format-dollars.ts';
 import type { ImageModel } from './types.ts';
 
 interface ModelFactsProps {
@@ -9,6 +9,7 @@ interface ModelFactsProps {
   readonly dollars: ImageModel['dollars'] | undefined;
 }
 
+// Who draws, what a picture costs, and what the model can do.
 export function ModelFacts(props: ModelFactsProps): ReactNode {
   const model = props.model;
 
@@ -30,30 +31,17 @@ export function ModelFacts(props: ModelFactsProps): ReactNode {
   const facts = [
     props.provider,
     cost,
-    ...(included > 0 ? [`${String(included)} included`] : []),
+    ...(included > 0
+      ? [`${String(included)} ${included === 1 ? 'reference' : 'references'} included`]
+      : []),
     ...(extra === undefined ? [] : [`+${formatDollars(extra)} per extra reference`]),
     ...(model?.generate === true ? ['Generate'] : []),
     ...(edit ? ['Edit'] : []),
-    ...Object.keys(model?.resolutions ?? {}),
+
     ...(references !== undefined && references > 0
       ? [`Up to ${String(references)} ${references === 1 ? 'reference' : 'references'}`]
       : []),
   ];
 
-  return (
-    <>
-      <p className={pageStyles.muted}>{facts.join(' · ')}</p>
-      {model?.aspectRatios !== undefined && model.aspectRatios.length > 0 ? (
-        <p className={pageStyles.muted}>{model.aspectRatios.join(' · ')}</p>
-      ) : null}
-    </>
-  );
-}
-
-function formatDollars(price: number): string {
-  return price.toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 6,
-  });
+  return <p>{facts.join(' · ')}</p>;
 }

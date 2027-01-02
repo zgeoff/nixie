@@ -4,12 +4,13 @@ import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import { connectGuest } from './connect-guest.ts';
 
-async function setupTest() {
+async function setupTest(request: { readonly previewGuest?: string } = {}) {
   const deadline = new AbortController();
   const taking = new AbortController();
 
   const end = Promise.withResolvers<void>();
   const sent: string[] = [];
+  const commands: string[] = [];
   const write = { ask: Promise.resolve() };
 
   const exit = Promise.resolve({
@@ -20,8 +21,10 @@ async function setupTest() {
 
   const guest = await connectGuest(
     {
-      spawn: () =>
-        Promise.resolve({
+      spawn: (command) => {
+        commands.push(...command.argv);
+
+        return Promise.resolve({
           messages: {
             async *[Symbol.asyncIterator]() {
               yield encodeMessage({
@@ -53,10 +56,11 @@ async function setupTest() {
 
             return exit;
           },
-        }),
+        });
+      },
     },
     {
-      hello: { nixie: 'test', timeZone: 'UTC', locale: null, firstTab: 1 },
+      hello: { nixie: 'test', timeZone: 'UTC', locale: null, firstTab: 1, ...request },
       pageChecks: { findRequestRefusal: () => null },
       signal: deadline.signal,
     },
@@ -64,7 +68,7 @@ async function setupTest() {
 
   onTestFinished(() => guest.close());
 
-  return { deadline, taking, sent, guest, write };
+  return { deadline, taking, sent, guest, write, commands };
 }
 
 test.each(['silent', 'stalled write'])(
@@ -97,3 +101,12 @@ test.each(['silent', 'stalled write'])(
     expect(result).toMatchObject({ status: 'rejected', reason: deadline });
   },
 );
+
+test.each([
+  { request: {}, command: 'connect' },
+  { request: { previewGuest: 'desk' }, command: 'preview' },
+])('it chooses $command for $request', async (row) => {
+  const ctx = await setupTest(row.request);
+
+  expect(ctx.commands.at(-1)).toBe(row.command);
+});

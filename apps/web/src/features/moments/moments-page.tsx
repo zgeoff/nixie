@@ -1,24 +1,39 @@
+import {
+  Badge,
+  Empty,
+  List,
+  LoadMore,
+  Loading,
+  Note,
+  Page,
+  PageHeader,
+  Row,
+  SearchForm,
+  SearchToolbar,
+  TickRow,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { buildSearchOptions } from '../../system/act/build-search-options.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
-import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
 import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { WhoseFilter } from '../../system/owners/whose-filter.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { LISTED_MOMENTS } from './constants.ts';
 import { MomentsExport } from './moments-export.tsx';
 import type { MomentSummary, MomentsSearch } from './types.ts';
+import { useMomentSearch } from './use-moment-search.ts';
 
 export interface MomentsPageProps {
   readonly search: MomentsSearch;
@@ -42,82 +57,68 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
 
   const found = useInfiniteQuery({
     queryKey: [...buildOperationKey('moments.find'), input, 'pages'],
+    ...buildSearchOptions(),
     queryFn: (context) =>
-      runRead(nixie, 'moments.find', {
-        ...input,
-        ...(context.pageParam === null ? {} : { after: context.pageParam }),
-      }),
+      runRead(
+        nixie,
+        'moments.find',
+        {
+          ...input,
+          ...(context.pageParam === null ? {} : { after: context.pageParam }),
+        },
+        { signal: context.signal },
+      ),
     initialPageParam: firstPage,
     getNextPageParam: (page) => page.next ?? undefined,
   });
 
-  const rows = found.data?.pages.flatMap((page) => page.moments) ?? [];
+  const matches = useKeptMatches(found, search.whose);
+  const rows = matches?.pages.flatMap((page) => page.moments) ?? [];
 
   const moments =
     query === undefined ? rows.toSorted((left, right) => right.keptAtMs - left.keptAtMs) : rows;
 
+  const hasNone = found.data !== undefined && !found.isPlaceholderData && moments.length === 0;
+  const hasFilter = query !== undefined || search.whose !== undefined;
   const isWordsOnly = query !== undefined && found.data?.pages[0]?.isMeaningReady === false;
 
   return (
-    <main className={pageStyles.page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Moments</h1>
-        <MomentsExport />
-      </div>
+    <Page>
+      <PageHeader actions={<MomentsExport />} title="Moments" />
       <MomentsSearchForm onSearch={props.onSearch} search={search} />
-      <WhoseFilter
-        onChange={(whose) => {
-          const { whose: _whose, ...remaining } = search;
-
-          props.onSearch({ ...remaining, ...(whose === undefined ? {} : { whose }) });
-        }}
-        whose={search.whose}
-      />
       {isWordsOnly ? (
-        <p className={pageStyles.muted}>
-          This search went by words alone, because search by meaning isn't ready yet.
-        </p>
+        <Note>This search went by words alone, because search by meaning isn't ready yet.</Note>
       ) : null}
-      {found.isPending ? <p className={pageStyles.muted}>Loading the moments…</p> : null}
-      {found.isError ? (
-        <p role="alert">
-          The moments did not load. {describeRequestError(found.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void found.refetch();
-            }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
+      {found.isPending ? <Loading>Loading the moments…</Loading> : null}
+      {found.isFetchNextPageError ? null : (
+        <ReadProblem read={found} showsEarlier={rows.length > 0}>
+          The moments did not load.
+        </ReadProblem>
+      )}
+      {hasNone && !hasFilter ? (
+        <Empty>No moments yet. Ask nixie to keep a part of your conversation.</Empty>
       ) : null}
-      {found.isSuccess && moments.length === 0 ? (
-        <p className={pageStyles.muted}>
-          {query === undefined
-            ? 'No moments yet. Ask nixie to keep a part of your conversation.'
-            : 'No moment matches the search.'}
-        </p>
-      ) : null}
-      <ol aria-label="Moments" className={pageStyles.list}>
+      {hasNone && hasFilter ? <Empty isSearch>No moment matches the search.</Empty> : null}
+      <List aria-busy={found.isPlaceholderData} aria-label="Moments">
         {moments.map((moment) => (
-          <MomentRow key={moment.momentID} moment={moment} />
+          <MomentRow key={moment.momentID} moment={moment} search={search} />
         ))}
-      </ol>
+      </List>
       {found.hasNextPage ? (
-        <button
-          className={pageStyles.button}
-          disabled={found.isFetchingNextPage}
-          onClick={() => {
+        <LoadMore
+          failure={
+            found.isFetchNextPageError
+              ? `Older moments did not load. ${describeRequestError(found.error)}`
+              : undefined
+          }
+          isLoading={found.isFetchingNextPage || found.isPlaceholderData}
+          label="Show older moments"
+          onLoad={() => {
             void found.fetchNextPage();
           }}
-          type="button"
-        >
-          {found.isFetchingNextPage ? 'Loading…' : 'Show older moments'}
-        </button>
+        />
       ) : null}
-    </main>
+    </Page>
   );
 }
 
@@ -127,7 +128,9 @@ function MomentsSearchForm(props: MomentsPageProps): ReactNode {
 
   // Browser history changes the submitted words without replacing the focused field.
   if (draft.submitted !== submitted) {
-    setDraft({ submitted, text: submitted });
+    const words = draft.text.trim() === submitted ? draft.text : submitted;
+
+    setDraft({ submitted, text: words });
   }
 
   const text = draft.text;
@@ -141,54 +144,91 @@ function MomentsSearchForm(props: MomentsPageProps): ReactNode {
     });
   };
 
+  useMomentSearch(text, submitted, (words) => {
+    submit(isRetired, words);
+  });
+
   return (
-    <form
-      aria-label="Search moments"
-      className={css({
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '12px',
-        alignItems: 'center',
-        '& > div': { flex: '1 1 18rem', minWidth: '0' },
-      })}
-      onSubmit={(event) => {
-        event.preventDefault();
+    <SearchToolbar
+      isSticky
+      onClear={
+        isRetired || props.search.whose !== undefined || submitted !== ''
+          ? () => {
+              setDraft({ submitted, text: '' });
 
-        submit(isRetired);
-      }}
-      role="search"
-    >
-      <SearchField
-        label="Words"
-        submitLabel="Search"
-        maxLength={500}
-        placeholder="Search titles, notes and reflections"
-        words={text}
-        onSearch={(words) => {
-          setDraft({ submitted, text: words });
+              props.onSearch({});
+            }
+          : undefined
+      }
+      search={
+        <SearchForm
+          formLabel="Search moments"
+          onSubmit={() => {
+            submit(isRetired);
+          }}
+          label="Words"
+          enterKeyHint="search"
+          submitLabel="Search"
+          maxLength={500}
+          placeholder="Search titles, notes and reflections"
+          words={text}
+          onSearch={(words) => {
+            setDraft({ submitted, text: words });
 
-          if (words === '' && props.search.query !== undefined) {
-            submit(isRetired, '');
-          }
-        }}
-      />
-      <label className={pageStyles.check}>
-        <TickBox
-          label="Show retired moments"
-          isTicked={isRetired}
-          onTick={(checked) => {
-            submit(checked);
+            if (words.trim() === '' && props.search.query !== undefined) {
+              submit(isRetired, '');
+            }
           }}
         />
-        Show retired moments
-      </label>
-    </form>
+      }
+    >
+      <WhoseFilter
+        onChange={(whose) => {
+          const query = text.trim();
+
+          props.onSearch({
+            ...(query === '' ? {} : { query }),
+            ...(isRetired ? { retired: true } : {}),
+            ...(whose === undefined ? {} : { whose }),
+          });
+        }}
+        whose={props.search.whose}
+      />
+      <TickRow
+        label="Show retired moments"
+        isTicked={isRetired}
+        onTick={(checked) => {
+          submit(checked);
+        }}
+      />
+    </SearchToolbar>
   );
 }
 
 interface MomentRowProps {
   readonly moment: MomentSummary;
+  readonly search: MomentsSearch;
 }
+
+const dayTile = css({
+  borderColor: 'border.slip',
+  borderRadius: 'panelField',
+  borderWidth: 'thin',
+  display: 'grid',
+  justifyItems: 'center',
+  minWidth: '48px',
+  overflow: 'hidden',
+  paddingBottom: '1',
+  textStyle: 'panelTitle',
+});
+
+const monthStyles = css({
+  backgroundColor: 'bg.slip',
+  paddingInline: '1',
+  textAlign: 'center',
+  textStyle: 'noteStrong',
+  width: 'full',
+});
 
 function MomentRow(props: MomentRowProps): ReactNode {
   const moment = props.moment;
@@ -197,42 +237,51 @@ function MomentRow(props: MomentRowProps): ReactNode {
   const origin = useThreadOrigin({ threadID: moment.threadID, atMs: null }).origin;
   const owners = useItemOwners();
 
+  const day = new Date(moment.keptAtMs);
+
   return (
-    <li aria-label={title} className={pageStyles.row}>
-      <Link
-        className={css({
-          textStyle: 'panelTitle',
-          color: 'text',
-          _hover: { textDecoration: 'underline', textUnderlineOffset: '4px' },
-        })}
-        params={{ momentID: moment.momentID }}
-        to="/moments/$momentID"
-      >
-        {title}
-      </Link>
-      <span className={pageStyles.muted}>
-        Kept{' '}
-        {origin === null ? null : (
-          <>
-            in{' '}
-            <Link className={pageStyles.link} to={origin.to}>
-              {origin.label}
-            </Link>{' '}
-          </>
-        )}
-        <ShownTime atMs={moment.keptAtMs} />
-        {moment.editedAtMs === null ? null : (
-          <>
-            {' · edited '}
-            <ShownTime atMs={moment.editedAtMs} />
-          </>
-        )}
-        {reflections === 0
-          ? null
-          : ` · ${String(reflections)} ${reflections === 1 ? 'reflection' : 'reflections'}`}
-        {moment.state === 'retired' ? ' · retired' : null}
-        {formatOwnerParts(moment, owners).map((part) => ` · ${part}`)}
-      </span>
-    </li>
+    <Row
+      aria-label={title}
+      facts={
+        <>
+          Kept{' '}
+          {origin === null ? null : (
+            <>
+              in <InlineLink to={origin.to}>{origin.label}</InlineLink>{' '}
+            </>
+          )}
+          <ShownTime atMs={moment.keptAtMs} />
+          {moment.editedAtMs === null ? null : (
+            <>
+              {' · edited '}
+              <ShownTime atMs={moment.editedAtMs} />
+            </>
+          )}
+          {reflections === 0
+            ? null
+            : ` · ${String(reflections)} ${reflections === 1 ? 'reflection' : 'reflections'}`}
+          {formatOwnerParts(moment, owners).map((part) => ` · ${part}`)}
+        </>
+      }
+      lead={
+        <span aria-hidden="true" className={dayTile}>
+          <span className={monthStyles}>
+            {day.toLocaleDateString(undefined, { month: 'short' })}
+          </span>
+          {day.toLocaleDateString(undefined, { day: 'numeric' })}
+        </span>
+      }
+      linkArea="row"
+      mark={moment.state === 'retired' ? <Badge tone="plain">Retired</Badge> : null}
+      title={
+        <InlineLink
+          params={{ momentID: moment.momentID }}
+          search={props.search}
+          to="/moments/$momentID"
+        >
+          {title}
+        </InlineLink>
+      }
+    />
   );
 }

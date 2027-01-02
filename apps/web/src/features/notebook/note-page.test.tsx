@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -110,13 +110,13 @@ test('it groups the links by type, with each reason, item and record that is gon
       .map((item) => item.textContent),
     linkedFrom: within(linkedFrom).getByRole('listitem').textContent,
   }).toStrictEqual({
-    cites: ['Item 2 · Shed plan — the size'],
+    cites: ['Shed planItem 2 · the size'],
     target: '/notebook/note-2',
     related: [
       'you, 3 May 2031 14:02: "Where is the key?"',
-      "Gone (a memory) — its reason can't be read",
+      "Gone (a memory)its reason can't be read",
     ],
-    linkedFrom: 'Garden plan · Part of this — The beds go with the plan.',
+    linkedFrom: 'Garden planPart of this · The beds go with the plan.',
   });
 });
 
@@ -393,13 +393,10 @@ test('it says that a note is retired, its tags, and when nixie last read it', as
 
   const note = await rendered.findByRole('article', { name: 'Spare key' });
 
-  const facts = [...note.querySelectorAll('p')].slice(0, 3).map((line) => line.textContent);
-
-  expect(facts).toStrictEqual([
-    expect.toStartWith('Version 1 of 1 · Retired · nte1 · edited '),
-    'Tags: keys, garden',
-    expect.stringMatching(/^nixie last read it .*2026/u),
-  ]);
+  expect(note).toHaveTextContent('Version 1 of 1');
+  expect(note).toHaveTextContent('Retired · nte1 · edited');
+  expect(within(note).getByRole('group', { name: 'Tags' })).toHaveTextContent('keysgarden');
+  expect(note).toHaveTextContent(/nixie last read it .*2026/u);
 });
 
 test.each([false, true])(
@@ -485,12 +482,12 @@ test('it opens an own note directly with its text, changes and history', async (
   await rendered.findByRole('link', { name: 'Version 1' });
 
   expect({
-    badge: rendered.getByText(/The assistant's own notes/u).textContent,
+    badge: rendered.getByText(/Note to self/u).textContent,
     removed: within(changes).getByRole('deletion').textContent,
     added: within(changes).getByRole('insertion').textContent,
     opened: stub.calls.find((call) => call.operation === 'notebook.read')?.input,
   }).toStrictEqual({
-    badge: expect.stringContaining("The assistant's own notes"),
+    badge: expect.stringContaining('Note to self'),
     removed: 'blue',
     added: 'red',
     opened: { noteID: 'note-1', part: 'all' },
@@ -518,11 +515,12 @@ test('it asks what a forget takes, then forgets the version you were asked about
     { nixie: stub.nixie },
   );
 
-  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+  const ask = await rendered.findByRole('button', { name: 'Note actions' });
 
   await user.click(ask);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget this note' }));
 
-  const question = rendered.getByRole('group', { name: 'Forget this note' });
+  const question = rendered.getByRole('dialog', { name: 'Forget this note?' });
   const forget = within(question).getByRole('button', { name: 'Forget for good' });
 
   await waitFor(() => {
@@ -541,7 +539,7 @@ test('it asks what a forget takes, then forgets the version you were asked about
     forgot: stub.calls.find((call) => call.operation === 'notebook.forget')?.input,
   }).toStrictEqual({
     asked:
-      'Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that.Forget for goodKeep',
+      'Forget this note?Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that.Forget for goodKeep',
     status: 'The note is forgotten.',
     forgot: { noteID: 'note-1', version: 3 },
   });
@@ -578,7 +576,7 @@ test('it keeps the words of a forgotten note away when a later read of it fails'
   await rendered.readAgainAfterErase('notebook.read');
 
   expect(rendered.getByRole('main').textContent).toBe(
-    'NotebookNo note has this ID. It may be forgotten.',
+    'NotebookNoteNo note has this ID. It may be forgotten.',
   );
 });
 
@@ -606,7 +604,9 @@ test('it keeps the buttons of the next note on after one was forgotten while the
     });
   });
 
-  rendered.page.hide();
+  act(() => {
+    rendered.page.hide();
+  });
 
   stub.updateResult('notebook.read', {
     kind: 'refused',
@@ -614,18 +614,24 @@ test('it keeps the buttons of the next note on after one was forgotten while the
     refusal: { kind: 'not-found' },
   });
 
-  rendered.page.show();
+  act(() => {
+    rendered.page.show();
+  });
 
   await rendered.openStream(2);
   await rendered.findByText('No note has this ID. It may be forgotten.');
 
   stub.updateValue('notebook.read', buildMockReadNote({ noteID: 'note-2', title: 'Shed plan' }));
 
-  await rendered.router.navigate({ to: '/notebook/note-2' });
+  await act(async () => {
+    await rendered.router.navigate({ to: '/notebook/note-2' });
+  });
+
   await rendered.findByRole('heading', { name: 'Shed plan' });
+  await user.click(rendered.getByRole('button', { name: 'Note actions' }));
 
   await waitFor(() => {
-    expect(rendered.getByRole('button', { name: 'Forget this note' })).toBeEnabled();
+    expect(rendered.getByRole('menuitem', { name: 'Forget this note' })).toBeEnabled();
   });
 });
 
@@ -642,17 +648,22 @@ test('it shows none of the words of a note forgotten in another tab when you go 
 
   stub.updateValue('notebook.read', buildMockReadNote({ noteID: 'note-2', title: 'Shed plan' }));
 
-  await rendered.router.navigate({ to: '/notebook/note-2' });
+  await act(async () => {
+    await rendered.router.navigate({ to: '/notebook/note-2' });
+  });
+
   await rendered.findByRole('heading', { name: 'Shed plan' });
   await rendered.readAgainAfterErase('notebook.read');
 
   // nixie has not answered yet when the page draws again
   stub.hold('notebook.read');
 
-  await rendered.router.navigate({ to: '/notebook/note-1' });
+  await act(async () => {
+    await rendered.router.navigate({ to: '/notebook/note-1' });
+  });
 
   await waitFor(() => {
-    expect(rendered.getByRole('main').textContent).toBe('NotebookLoading the note…');
+    expect(rendered.getByRole('main').textContent).toBe('NotebookNoteLoading the note…');
   });
 });
 
@@ -666,9 +677,10 @@ test('it warns of older backups once a note is forgotten, and not before', async
     nixie: stub.nixie,
   });
 
-  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+  const ask = await rendered.findByRole('button', { name: 'Note actions' });
 
   await user.click(ask);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget this note' }));
 
   const forget = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -705,9 +717,10 @@ test('it asks you to read a note again when it changed after you pressed Forget'
     nixie: stub.nixie,
   });
 
-  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+  const ask = await rendered.findByRole('button', { name: 'Note actions' });
 
   await user.click(ask);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget this note' }));
 
   const forget = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -735,9 +748,10 @@ test('it takes a note off the page once a later read finds it forgotten', async 
     nixie: stub.nixie,
   });
 
-  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+  const ask = await rendered.findByRole('button', { name: 'Note actions' });
 
   await user.click(ask);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget this note' }));
 
   const forget = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -772,7 +786,7 @@ test('it marks the note system at its newest version', async () => {
     nixie: stub.nixie,
   });
 
-  const box = await rendered.findByRole('checkbox', { name: 'System' });
+  const box = await rendered.findByRole('switch', { name: 'Share with all agents' });
 
   await user.click(box);
 
@@ -783,4 +797,217 @@ test('it marks the note system at its newest version', async () => {
       clientActionID: expect.any(String),
     });
   });
+});
+
+test('it compares a selected version with its predecessor and offers the latest version', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValueByInput('notebook.read', (input) => {
+    const earlier = pickField(input, 'version') === 1;
+
+    return buildMockReadNote({
+      version: earlier ? 1 : 2,
+      newestVersion: 3,
+      versionCount: 3,
+      body: earlier ? 'At dawn.' : 'At dusk.',
+    });
+  });
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" search={{ version: 2 }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const compare = await rendered.findByRole('button', { name: 'Compare with version 1' });
+
+  await user.click(compare);
+
+  const inserted = await rendered.findByRole('insertion');
+
+  expect(inserted).toHaveTextContent('dusk.');
+  expect(rendered.getByRole('deletion')).toHaveTextContent('dawn.');
+
+  expect(rendered.getByRole('link', { name: 'Latest version' })).toHaveAttribute(
+    'href',
+    '/notebook/note-1',
+  );
+});
+
+test('it stays within retained versions and keeps the list filters on each link', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue(
+    'notebook.read',
+    buildMockReadNote({ version: 3, newestVersion: 5, versionCount: 3 }),
+  );
+
+  const page = renderWithRouter(
+    <NotePage
+      linkedRecords={[]}
+      noteID="note-1"
+      search={{ tags: 'mint', self: true, version: 3 }}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  const newer = await page.findByRole('link', { name: 'Newer' });
+
+  expect(newer).toHaveAttribute('href', '/notebook/note-1?tags=mint&self=true&version=4');
+  expect(page.queryByRole('link', { name: 'Older' })).toBeNull();
+
+  expect(page.getByRole('link', { name: 'Latest version' })).toHaveAttribute(
+    'href',
+    '/notebook/note-1?tags=mint&self=true',
+  );
+
+  expect(page.getByRole('link', { name: 'Notebook' })).toHaveAttribute(
+    'href',
+    '/notebook?tags=mint&self=true',
+  );
+});
+
+test('it offers the latest note if the requested version is missing', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('notebook.read', {
+    kind: 'refused',
+    actionID: 'action-8',
+    refusal: { kind: 'no-version', version: 2 },
+  });
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" search={{ version: 6 }} />,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByRole('alert');
+
+  expect(rendered.getByRole('link', { name: 'Latest version' })).toHaveAttribute(
+    'href',
+    '/notebook/note-1',
+  );
+});
+
+test('it reloads the history independently after a failure', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateResult('notebook.versions', { kind: 'unreachable', operation: 'notebook.versions' });
+
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: ctx.nixie,
+  });
+
+  await rendered.findByRole('alert');
+
+  ctx.updateValue('notebook.versions', {
+    kind: 'versions',
+    noteID: 'note-1',
+    agentID: 'agent-1',
+    isSystem: false,
+    isPrivate: false,
+    next: null,
+    versions: [
+      {
+        version: 1,
+        atMs: 1_800_000_000_000,
+        actorID: 'actor-you',
+        writer: null,
+        model: null,
+        characters: 25,
+      },
+    ],
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  const version = await rendered.findByRole('link', { name: 'Version 1' });
+
+  expect(version).toBeVisible();
+  expect(ctx.calls.filter((call) => call.operation === 'notebook.read')).toHaveLength(1);
+});
+
+test('it hides the note if the preceding version reveals that it was forgotten', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue(
+    'notebook.read',
+    buildMockReadNote({ version: 2, newestVersion: 2, versionCount: 2 }),
+  );
+
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: ctx.nixie,
+  });
+
+  const compare = await rendered.findByRole('button', { name: 'Compare with version 1' });
+
+  ctx.updateResult('notebook.read', {
+    kind: 'refused',
+    actionID: 'action-8',
+    refusal: { kind: 'not-found' },
+  });
+
+  await user.click(compare);
+  await rendered.findByText('No note has this ID. It may be forgotten.');
+
+  expect(rendered.queryByText(/blue pot|Spare key/u)).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Note actions' })).toBeNull();
+});
+
+test('it hides the note if retrying the comparison finds access denied', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue(
+    'notebook.read',
+    buildMockReadNote({ version: 2, newestVersion: 2, versionCount: 2 }),
+  );
+
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: ctx.nixie,
+  });
+
+  const compare = await rendered.findByRole('button', { name: 'Compare with version 1' });
+
+  ctx.updateResult('notebook.read', { kind: 'unreachable', operation: 'notebook.read' });
+
+  await user.click(compare);
+
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.updateResult('notebook.read', {
+    kind: 'denied',
+    actionID: 'action-9',
+    reason: { text: 'No access', credits: [] },
+  });
+
+  await user.click(retry);
+  await rendered.findByText(/The note did not load/u);
+
+  expect(rendered.queryByText(/blue pot|Spare key/u)).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Note actions' })).toBeNull();
+});
+
+test('it distinguishes current links and access from the old text', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue(
+    'notebook.read',
+    buildMockReadNote({ version: 1, newestVersion: 2, versionCount: 2 }),
+  );
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" search={{ version: 1 }} />,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByRole('article');
+
+  expect(rendered.getByText('You’re seeing the current links in both directions.')).toBeVisible();
+
+  expect(
+    rendered.getByText('Sharing applies to every version, including the latest one.'),
+  ).toBeVisible();
 });

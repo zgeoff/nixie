@@ -3,6 +3,30 @@ import type { WebModule } from '@heynixie/web';
 import { conversationModule, threadsModule } from '@heynixie/web/modules';
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+
+function Garden(): ReactNode {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    throw new Error('The garden failed to open.');
+  }
+
+  return (
+    <main>
+      <h1>What grows now</h1>
+      <button
+        type="button"
+        onClick={() => {
+          setFailed(true);
+        }}
+      >
+        Break this page
+      </button>
+    </main>
+  );
+}
 
 // The web entry of a made-up second distribution. No nixie installs an orchard, so its page never
 // shows.
@@ -16,7 +40,7 @@ const gardenModules: readonly WebModule<string>[] = [
       createRoute({
         getParentRoute: () => root,
         path: '/garden',
-        component: () => <h1>What grows now</h1>,
+        component: Garden,
       }),
     ],
   },

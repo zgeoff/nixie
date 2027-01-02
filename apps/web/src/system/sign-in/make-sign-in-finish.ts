@@ -1,9 +1,9 @@
 import type { NixieClient } from '@heynixie/contract';
-import type { FinishSignIn, FinishedSignIn, SignInReturn } from './types.ts';
+import type { BrowserSignInReturn, FinishSignIn, FinishedSignIn, SignInReturn } from './types.ts';
 
 export function makeSignInFinish(
   client: Pick<NixieClient, 'session'>,
-  returned: SignInReturn | null,
+  returned: BrowserSignInReturn,
 ): FinishSignIn {
   const asked: { answer: Promise<FinishedSignIn> | null } = { answer: null };
 
@@ -24,6 +24,10 @@ export function makeSignInFinish(
 
   return () => {
     if (returned === null) {
+      return Promise.resolve(null);
+    }
+
+    if (returned === 'incomplete') {
       return Promise.resolve({ kind: 'refused', reason: 'not-found' });
     }
 

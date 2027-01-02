@@ -3,10 +3,10 @@ import { describeMailState } from './describe-mail-state.ts';
 
 test.each([
   [undefined, null],
-  ['sent', null],
-  ['queued', 'nixie has not heard yet that it went.'],
-  ['failed', 'It did not go.'],
-  ['unsure', 'Nobody can tell whether it went.'],
+  ['sent', 'Sent'],
+  ['queued', 'Queued'],
+  ['failed', 'Not sent'],
+  ['unsure', 'Delivery unknown'],
 ] as const)('it says of a mail whose state is %s: %p', (state, words) => {
   expect(describeMailState(state)).toBe(words);
 });

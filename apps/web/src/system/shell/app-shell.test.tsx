@@ -1,9 +1,10 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockPasskey } from '../test-utils/build-mock-passkey.ts';
+import { buildStubDevice } from '../test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { UnsentProvider } from '../unsent/unsent-provider.tsx';
@@ -22,7 +23,7 @@ function setupTest() {
     signOut,
     stub,
     user: userEvent.setup(),
-    render: (grouped = false) =>
+    render: (grouped = false, storage = stub.nixie.storage) =>
       renderWithRouter(
         <LiveProvider onRefused={() => {}}>
           <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
@@ -37,11 +38,13 @@ function setupTest() {
               ...(grouped ? { area: 'Yap' as const, nav: [{ to: '/', label: 'Home' }] } : {}),
               name: 'calls',
               Glance: () => <section>Two calls today</section>,
+              SessionControl: () => <button type="button">Silence calls</button>,
               describeLock: () => Promise.resolve('Your call ends.'),
             },
           ],
           nixie: {
             ...stub.nixie,
+            storage,
             client: { ...stub.nixie.client, follow: buildLiveStreams().clientFollow },
           },
         },
@@ -72,7 +75,7 @@ test('it keeps the work window closed until asked even on a wide conversation', 
 
   expect(within(panel).getByText('Two calls today')).toBeVisible();
 
-  await ctx.user.click(within(panel).getByRole('button', { name: 'Close what nixie is doing' }));
+  await ctx.user.click(within(panel).getByRole('button', { name: 'Close' }));
 
   expect(rendered.queryByText('Two calls today')).toBeNull();
   expect(button).toHaveAttribute('aria-expanded', 'false');
@@ -101,7 +104,9 @@ test('it closes the menu and asks about unsent messages when you sign out from i
   const drawer = within(rendered.getByRole('dialog', { name: 'Menu' }));
 
   await ctx.user.click(drawer.getByRole('button', { name: 'Sign out' }));
-  await rendered.findByRole('group', { name: 'Sign out' });
+  await rendered.findByRole('dialog', { name: 'Sign out' });
+
+  expect(rendered.getByRole('button', { name: 'Stay signed in' })).toHaveFocus();
 
   expect({
     signOuts: ctx.signOut.mock.calls.length,
@@ -161,9 +166,16 @@ test('it keeps session controls separate from the grouped navigation', async () 
 
   const controls = await rendered.findByRole('button', { name: 'Session controls' });
 
+  expect(rendered.queryByText('Silence calls')).toBeNull();
+
   await ctx.user.click(controls);
 
   const session = within(rendered.getByRole('dialog', { name: 'Session controls' }));
+
+  const pause = await session.findByRole('button', { name: 'Pause nixie' });
+
+  expect(session.getByRole('button', { name: 'Silence calls' })).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Pause nixie' })).toBe(pause);
 
   expect({
     menu: rendered.queryByRole('button', { name: 'Menu' }),
@@ -171,4 +183,115 @@ test('it keeps session controls separate from the grouped navigation', async () 
     theme: session.getByRole('combobox', { name: 'Theme' }).tagName,
     signOut: session.getByRole('button', { name: 'Sign out' }).tagName,
   }).toStrictEqual({ menu: null, destinations: 0, theme: 'SELECT', signOut: 'BUTTON' });
+});
+
+test('it lets you stay signed in before signing out even with no drafts', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render(true);
+
+  const controls = await rendered.findByRole('button', { name: 'Session controls' });
+
+  await ctx.user.click(controls);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+
+  const dialog = await rendered.findByRole('dialog', { name: 'Sign out' });
+
+  expect(within(dialog).getByRole('button', { name: 'Stay signed in' })).toHaveFocus();
+  expect(dialog).toHaveTextContent('Sign out of this browser?');
+  expect(ctx.signOut).not.toHaveBeenCalled();
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(rendered.queryByRole('dialog', { name: 'Sign out' })).toBeNull();
+  expect(controls).toHaveFocus();
+
+  await ctx.user.click(controls);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out now' }));
+
+  await waitFor(() => {
+    expect(ctx.signOut).toHaveBeenCalledOnce();
+  });
+});
+
+test('it leaves a later message alone when another tab clears the sign-out warning', async () => {
+  const ctx = setupTest();
+  const device = buildStubDevice();
+  const other = device.buildTab();
+
+  const write = (id: string): void => {
+    other.write(
+      `nixie.unsent.message.${id}`,
+      JSON.stringify({
+        clientActionID: id,
+        operation: 'conversation.post',
+        text: 'Check the gate.',
+        sessionID: 'session-2',
+        writtenAtMs: 1_800_000_000_000,
+      }),
+    );
+  };
+
+  write('first');
+
+  const rendered = ctx.render(true, device.buildTab());
+
+  const controls = await rendered.findByRole('button', { name: 'Session controls' });
+
+  await ctx.user.click(controls);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+  await rendered.findByRole('button', { name: 'Stay signed in' });
+
+  await act(() => {
+    other.remove('nixie.unsent.message.first');
+
+    return Promise.resolve();
+  });
+
+  expect(rendered.queryByRole('dialog', { name: 'Sign out' })).toBeNull();
+
+  await act(() => {
+    write('second');
+
+    return Promise.resolve();
+  });
+
+  expect(rendered.queryByRole('dialog', { name: 'Sign out' })).toBeNull();
+
+  await ctx.user.click(controls);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+
+  expect(rendered.getByRole('button', { name: 'Stay signed in' })).toHaveFocus();
+  expect(ctx.signOut).not.toHaveBeenCalled();
+});
+
+test('it keeps the sign-out failure visible with the choice to stay signed in', async () => {
+  const ctx = setupTest();
+
+  ctx.signOut.mockRejectedValueOnce(new TypeError('The connection closed.'));
+
+  ctx.stub.nixie.storage.write(
+    'nixie.unsent.message.press-2',
+    JSON.stringify({
+      clientActionID: 'press-2',
+      operation: 'conversation.post',
+      text: 'Check the rain gauge.',
+      sessionID: 'session-2',
+      writtenAtMs: 1_800_000_000_000,
+    }),
+  );
+
+  const rendered = ctx.render(true);
+
+  const controls = await rendered.findByRole('button', { name: 'Session controls' });
+
+  await ctx.user.click(controls);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out and remove it' }));
+  await rendered.findByRole('alert');
+
+  const warning = within(rendered.getByRole('dialog', { name: 'Sign out' }));
+
+  expect(warning.getByRole('alert')).toHaveTextContent('Sign-out did not finish');
+  expect(warning.getByRole('button', { name: 'Stay signed in' })).toBeEnabled();
 });

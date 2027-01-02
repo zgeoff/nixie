@@ -1,20 +1,22 @@
+import { ActionMenu, Notice, Pressable, Row, Stack } from '@heynixie/design-system';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ENTRY_SUBJECT_TYPE } from './constants.ts';
 import { EntryChangeForm } from './entry-change-form.tsx';
-import { EntryLock } from './entry-lock.tsx';
 import { EntryReveal } from './entry-reveal.tsx';
+import { LockChangeStatus } from './lock-change-status.tsx';
+import { RecoveryCode } from './recovery-code.tsx';
 import type { VaultEntry, VaultGroup } from './types.ts';
+import { useEntryLock } from './use-entry-lock.ts';
 
 export interface EntryRowProps {
   readonly entry: VaultEntry;
   readonly groups: readonly VaultGroup[];
+  readonly hidden: boolean;
 
   // False while the wallet is off. A card is then listed and has no buttons.
   readonly takesCards: boolean;
@@ -25,83 +27,139 @@ export function EntryRow(props: EntryRowProps): ReactNode {
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('vault.read-entries');
 
-  // What a reveal showed sits here alone. Hide, any change of the entry and leaving the page drop it.
-  const [shown, setShown] = useState<string | null>(null);
-  const [isForgetting, setForgetting] = useState(false);
+  // Drop a reveal, including an answer still on its way, without losing an open recovery code.
+  const [revealed, setRevealed] = useState({ entry, revision: 0 });
+  const [forget, setForget] = useState<'closed' | 'asking'>('closed');
+  const [isEditing, setEditing] = useState(false);
+
+  const hide = (): void => {
+    setRevealed((value) => ({ entry, revision: value.revision + 1 }));
+  };
+
+  const lock = useEntryLock(entry, hide);
+
+  if (entry !== revealed.entry) {
+    setRevealed({ entry, revision: revealed.revision + 1 });
+  }
 
   if (entry.isForgotten) {
     return (
-      <li
+      <Row
         aria-label={entry.shortID === null ? 'Forgotten entry' : `Forgotten entry ${entry.shortID}`}
-        className={pageStyles.row}
-      >
-        <strong>Forgotten entry</strong>
-      </li>
+        hidden={props.hidden}
+        title="Forgotten entry"
+      />
     );
   }
 
   const name = entry.label ?? 'An entry whose record is damaged';
+  const facts = formatFacts(entry, props.groups);
 
   if (entry.kind === 'card' && !props.takesCards) {
-    return (
-      <li aria-label={name} className={pageStyles.row}>
-        <strong>{name}</strong>
-        <span className={pageStyles.muted}>{formatFacts(entry, props.groups)}</span>
-      </li>
-    );
+    return <Row aria-label={name} facts={facts} hidden={props.hidden} title={name} />;
   }
 
-  const hide = (): void => {
-    setShown(null);
-  };
+  const hasLockStatus =
+    lock.press.state === 'waiting-for-tap' ||
+    lock.press.state === 'retrying' ||
+    lock.change.isError;
 
   return (
-    <li aria-label={name} className={pageStyles.row}>
-      <div className={pageStyles.rowHeader}>
-        <strong className={css({ textStyle: 'panelTitle' })}>{name}</strong>
-        <span className={pageStyles.muted}>{formatFacts(entry, props.groups)}</span>
-      </div>
-      {entry.warning === null ? null : <p role="note">Warning: {entry.warning}</p>}
-      <div className={pageStyles.actions}>
-        <EntryReveal entry={entry} onShown={setShown} shown={shown} />
-        <EntryLock entry={entry} onChanged={hide} />
-        {isForgetting ? null : (
-          <button
-            className={pageStyles.button}
-            disabled={isCatchingUp}
+    <Row
+      aria-label={name}
+      end={
+        <>
+          {props.hidden ? null : <EntryReveal entry={entry} key={revealed.revision} />}
+          <Pressable
+            disabled={lock.change.isPending}
+            kind="plain"
+            label={entry.isLocked ? 'Unlock' : 'Lock'}
             onClick={() => {
-              setForgetting(true);
+              lock.change.mutate();
             }}
-            type="button"
-          >
-            Forget
-          </button>
-        )}
-      </div>
-      {isForgetting ? (
-        <ForgetConfirmation
-          label="Forget this entry"
-          onClosed={() => {
-            setForgetting(false);
-          }}
-          onForgotten={() => {
-            hide();
+            size="small"
+          />
+          <ActionMenu
+            items={[
+              {
+                label: 'Edit',
+                onSelect: () => {
+                  hide();
+                  setEditing(true);
+                },
+              },
+              {
+                label: 'Forget',
+                disabled: isCatchingUp,
+                onSelect: () => {
+                  hide();
+                  setForget('asking');
+                },
+              },
+            ]}
+            label={`Actions for ${name}`}
+          />
+          {isEditing ? (
+            <EntryChangeForm
+              entry={entry}
+              groups={props.groups}
+              onChanged={() => {
+                hide();
+                setEditing(false);
+              }}
+              onClose={() => {
+                setEditing(false);
+              }}
+            />
+          ) : null}
+          {forget === 'asking' ? (
+            <ForgetConfirmation
+              label="Forget this entry"
+              onClosed={() => {
+                setForget('closed');
+              }}
+              onForgotten={() => {
+                hide();
 
-            void queryClient.invalidateQueries({
-              queryKey: buildOperationKey('vault.read-entries'),
-            });
-          }}
-          question={
-            entry.kind === 'card'
-              ? 'Forget this entry for good? nixie erases its card and its words.'
-              : "Forget this entry for good? nixie erases its password and its words, and signs its own browser out of the entry's sites."
-          }
-          shownBy="vault.read-entries"
-          subject={{ type: ENTRY_SUBJECT_TYPE, id: entry.entryID }}
-        />
-      ) : null}
-      <EntryChangeForm entry={entry} groups={props.groups} onChanged={hide} />
-    </li>
+                void queryClient.invalidateQueries({
+                  queryKey: buildOperationKey('vault.read-entries'),
+                });
+              }}
+              question={
+                entry.kind === 'card'
+                  ? 'Forget this entry for good? nixie erases its card and its words.'
+                  : "Forget this entry for good? nixie erases its password and its words, and signs its own browser out of the entry's sites."
+              }
+              shownBy="vault.read-entries"
+              subject={{ type: ENTRY_SUBJECT_TYPE, id: entry.entryID }}
+            />
+          ) : null}
+        </>
+      }
+      facts={facts}
+      hidden={props.hidden}
+      title={name}
+    >
+      {entry.warning === null && !hasLockStatus && lock.recoveryCode === null ? null : (
+        <Stack gap="tight">
+          {entry.warning === null ? null : (
+            <div role="note">
+              <Notice tone="yellow">Warning: {entry.warning}</Notice>
+            </div>
+          )}
+          <LockChangeStatus error={lock.change.error} press={lock.press} />
+          {lock.recoveryCode === null ? null : (
+            <>
+              <p>
+                This was your first lock, so nixie set up your locks and asked for one tap to give
+                that passkey a copy of the key. Locking asks for no tap from now on.
+              </p>
+              <RecoveryCode code={lock.recoveryCode} />
+            </>
+          )}
+        </Stack>
+      )}
+    </Row>
   );
 }
 

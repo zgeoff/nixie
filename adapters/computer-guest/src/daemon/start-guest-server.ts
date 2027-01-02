@@ -107,6 +107,7 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
   // in the order they said hello
   const connections = new Set<Connection>();
   const sockets = new Set<Socket>();
+  const previews = new Set<Socket>();
 
   const turns = createTurns();
   const state: { opened: OpenedDesk | null } = { opened: null };
@@ -183,6 +184,27 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
   };
 
   const greet = async (connection: Connection, hello: Hello): Promise<void> => {
+    if (hello.previewGuest !== undefined) {
+      if (
+        state.opened?.nixie !== hello.nixie ||
+        options.guestID !== hello.previewGuest ||
+        connections.size === 0 ||
+        ending.done !== null
+      ) {
+        connection.socket.destroy();
+
+        return;
+      }
+
+      previews.add(connection.socket);
+
+      connection.isGreeted = true;
+
+      sendMessage(connection.socket, { kind: 'ready', guest: options.guestID, isNewDisk: false });
+
+      return;
+    }
+
     if (state.opened !== null && state.opened.nixie !== hello.nixie) {
       options.log('another nixie connected');
 
@@ -406,7 +428,10 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
       return;
     }
 
-    if (!connection.isGreeted) {
+    if (
+      !connection.isGreeted ||
+      (previews.has(connection.socket) && message.kind !== 'watch' && message.kind !== 'unwatch')
+    ) {
       connection.socket.destroy();
 
       return;
@@ -480,8 +505,14 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
     });
 
     socket.on('close', () => {
-      connections.delete(connection);
+      previews.delete(socket);
       sockets.delete(socket);
+
+      if (connections.delete(connection) && connections.size === 0) {
+        for (const preview of previews) {
+          preview.destroy();
+        }
+      }
 
       closeAsks(connection);
 

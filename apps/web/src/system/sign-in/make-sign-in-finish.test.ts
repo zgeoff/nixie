@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { makeSignInFinish } from './make-sign-in-finish.ts';
+import { takeSignInReturn } from './take-sign-in-return.ts';
 
 function setupTest() {
   const stub = buildStubNixie({});
@@ -58,13 +59,37 @@ test('it asks again after nixie gave no answer', async () => {
   expect(second).toStrictEqual({ kind: 'finished', to: '/garden' });
 });
 
+test.each(['#error=access_denied', '#state=&error=access_denied', '#code=rose'])(
+  'it reports an incomplete return locally and clears the address for %s',
+  async (hash) => {
+    const ctx = setupTest();
+    const paths: string[] = [];
+
+    const given = takeSignInReturn({
+      pathname: '/sign-in/finish',
+      hash,
+      replace: (path) => {
+        paths.push(path);
+      },
+    });
+
+    const answer = await makeSignInFinish(ctx.stub.nixie.client, given)();
+
+    expect({ answer, paths, requests: ctx.stub.returns }).toStrictEqual({
+      answer: { kind: 'refused', reason: 'not-found' },
+      paths: ['/sign-in/finish'],
+      requests: [],
+    });
+  },
+);
+
 test('it asks nixie nothing when the page came back with no sign-in', async () => {
   const ctx = setupTest();
 
   const finished = await makeSignInFinish(ctx.stub.nixie.client, null)();
 
   expect({ finished, returns: ctx.stub.returns }).toStrictEqual({
-    finished: { kind: 'refused', reason: 'not-found' },
+    finished: null,
     returns: [],
   });
 });

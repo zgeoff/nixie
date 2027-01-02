@@ -15,6 +15,7 @@ import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
 import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
 import { readLastUserPost } from '../ordinary/read-last-user-post.ts';
 import { stopTurnsForAgent } from '../ordinary/stop-turns-for-agent.ts';
+import { THREAD_TITLE_MIGRATION } from '../ordinary/thread-title-migration.ts';
 import type { OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
 import { writeInboxDeliveries } from '../ordinary/write-inbox-deliveries.ts';
 import { buildSchedulePorts } from '../schedule/build-schedule-ports.ts';
@@ -141,7 +142,12 @@ export function createConversation(options: CreateConversationOptions) {
       message: { shortIDPrefix: 'cvm', forget: 'plain' },
       schedule: { shortIDPrefix: 'sch', forget: 'never' },
     },
-    migrations: [CONVERSATION_MIGRATION, ...wakeLimitSettings.migrations, SCHEDULE_MIGRATION],
+    migrations: [
+      CONVERSATION_MIGRATION,
+      ...wakeLimitSettings.migrations,
+      SCHEDULE_MIGRATION,
+      THREAD_TITLE_MIGRATION,
+    ],
     uses: {
       chat,
       messages: threads.messages.use({ ...CHAT_MESSAGE_TYPES, ...inboxTypes }),

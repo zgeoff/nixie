@@ -1,7 +1,8 @@
+import { ErrorNote, Inline, Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { pickStaleVersion } from './pick-stale-version.ts';
 import { useInstructionsEdit } from './use-instructions-edit.ts';
 
 export interface ResetControlProps {
@@ -21,10 +22,12 @@ export function ResetControl(props: ResetControlProps): ReactNode {
   const edit = change.edit;
 
   return (
-    <>
-      <button
+    <Inline>
+      <Pressable
         aria-label={`Reset ${props.label}`}
-        className={pageStyles.button}
+        label={edit.isPending ? 'Resetting…' : 'Reset'}
+        kind="plain"
+        size="small"
         disabled={edit.isPending}
         onClick={() => {
           edit.mutate({
@@ -35,14 +38,16 @@ export function ResetControl(props: ResetControlProps): ReactNode {
             reset: true,
           });
         }}
-        type="button"
-      >
-        {edit.isPending ? 'Resetting…' : 'Reset'}
-      </button>
+      />
       <PressWait press={change.press} />
-      {edit.isError ? (
-        <p role="alert">{describePressError('The text was not reset.', edit.error)}</p>
-      ) : null}
-    </>
+      {edit.isError && pickStaleVersion(edit.error) !== null ? (
+        <ErrorNote>
+          This text changed since the page read it, so nothing was reset. Press Reset again to reset
+          the newer text.
+        </ErrorNote>
+      ) : (
+        <PressError error={edit.error}>The text was not reset.</PressError>
+      )}
+    </Inline>
   );
 }

@@ -1,7 +1,9 @@
+import type { OpenedFile } from '@heynixie/contract';
+import { Loading, Note, Pressable, ReadFailure } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { useFileInfo } from '../../system/files/use-file-info.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
@@ -9,6 +11,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { describeFileFailure } from './describe-file-failure.ts';
 import { ImageViewer } from './image-viewer.tsx';
 import { isInlineImage } from './is-inline-image.ts';
+import { PictureButton } from './picture-button.tsx';
 import type { NamedFile } from './types.ts';
 import { useFileDownload } from './use-file-download.ts';
 
@@ -22,27 +25,32 @@ const wrapper = css({
   flexDirection: 'column',
   gap: '1',
   marginTop: '1',
+  maxWidth: 'full',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
 });
-
-const muted = css({ color: 'textMuted', fontSize: 'sm' });
 
 // A file a message holds: an image shows inline, and any other file is a chip that downloads on a
 // click. The bytes stay a blob in the page, and the page never navigates to them.
 export function SentFile(props: SentFileProps): ReactNode {
   const info = useFileInfo(props.file);
 
-  if (info.isError) {
-    return <span className={muted}>{`File · ${describeFileFailure(info.error)}`}</span>;
+  if (info.data === undefined && !info.isError) {
+    return <Loading>File · Loading…</Loading>;
   }
 
-  if (info.data === undefined) {
-    return <span className={muted}>File · Loading…</span>;
-  }
-
-  if (info.data.kind !== 'done') {
-    const failure = describeFileFailure({ kind: 'refused', result: info.data });
-
-    return <span className={muted}>{`File · ${failure}`}</span>;
+  if (info.data?.kind !== 'done') {
+    return (
+      <FileUnavailable
+        failure={info.error ?? { kind: 'refused', result: info.data }}
+        isRetrying={info.isFetching}
+        label="File"
+        onRetry={() => {
+          void info.refetch();
+        }}
+        retryLabel="Try again"
+      />
+    );
   }
 
   const file = { id: props.file, name: info.data.value.name };
@@ -59,15 +67,39 @@ export function SentFile(props: SentFileProps): ReactNode {
   );
 }
 
+interface FileUnavailableProps {
+  readonly label: string;
+  readonly failure: OpenedFile | Error;
+  readonly retryLabel: string;
+  readonly isRetrying?: boolean;
+  readonly onRetry: () => void;
+}
+
+// A file that gave no bytes. A forgotten one offers no second try, because none can help.
+function FileUnavailable(props: FileUnavailableProps): ReactNode {
+  const reason = describeFileFailure(props.failure);
+
+  return (
+    <ReadFailure
+      isRetrying={props.isRetrying === true}
+      onRetry={reason === 'Forgotten' ? undefined : props.onRetry}
+      retryLabel={props.retryLabel}
+      size="inline"
+    >
+      {`${props.label} · ${reason}`}
+    </ReadFailure>
+  );
+}
+
 interface FileViewProps {
   readonly file: NamedFile;
   readonly label: string;
 }
 
 const inlineImage = css({
-  borderColor: 'border',
+  borderRadius: 'panelField',
+  borderColor: 'border.slip',
   borderWidth: '1px',
-  cursor: 'zoom-in',
   maxHeight: '96',
   maxWidth: 'full',
   objectFit: 'contain',
@@ -86,31 +118,39 @@ function InlineImage(props: FileViewProps): ReactNode {
 
   const opened = read.data?.kind === 'opened' ? read.data.file : undefined;
   const url = useBlobURL(opened);
+  const failure = read.error ?? (opened === undefined ? read.data : undefined);
 
-  if (read.isError || (read.data !== undefined && read.data.kind !== 'opened')) {
-    const failure = describeFileFailure(read.error ?? read.data ?? { kind: 'missing' });
+  const problem =
+    failure === undefined ? null : (
+      <FileUnavailable
+        failure={failure}
+        isRetrying={read.isFetching}
+        label={props.label}
+        onRetry={() => {
+          void read.refetch();
+        }}
+        retryLabel="Retry image"
+      />
+    );
 
-    return <span className={muted}>{`${props.label} · ${failure}`}</span>;
-  }
-
-  if (url === null) {
-    return <span className={muted}>{`${props.label} · Loading…`}</span>;
+  if (url === null || opened === undefined) {
+    return problem ?? <Loading>{`${props.label} · Loading…`}</Loading>;
   }
 
   return (
     <>
-      <button
-        aria-label={`Open ${props.file.name} full size`}
-        onClick={() => {
+      <PictureButton
+        name={props.file.name}
+        onOpen={() => {
           setOpen(true);
         }}
-        type="button"
       >
         <img alt={props.file.name} className={inlineImage} src={url} />
-      </button>
-      <span className={muted}>{props.label}</span>
+      </PictureButton>
+      {problem ?? <Note>{props.label}</Note>}
       {isOpen ? (
         <ImageViewer
+          file={opened}
           alt={props.file.name}
           onClose={() => {
             setOpen(false);
@@ -125,20 +165,23 @@ function InlineImage(props: FileViewProps): ReactNode {
 function DownloadChip(props: FileViewProps): ReactNode {
   const download = useFileDownload(props.file);
 
-  if (download.failure !== null) {
-    const failure = describeFileFailure(download.failure);
-
-    return <span className={muted}>{`${props.label} · ${failure}`}</span>;
-  }
-
-  return (
-    <button
+  return download.failure === null ? (
+    <Pressable
       aria-label={`Download ${props.label}`}
       disabled={download.isPending}
+      icon="download"
+      kind="plain"
+      label={props.label}
       onClick={download.start}
-      type="button"
-    >
-      {props.label}
-    </button>
+      size="small"
+      title={props.label}
+    />
+  ) : (
+    <FileUnavailable
+      failure={download.failure}
+      label={props.label}
+      onRetry={download.start}
+      retryLabel="Retry download"
+    />
   );
 }

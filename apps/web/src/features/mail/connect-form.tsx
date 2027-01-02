@@ -1,16 +1,18 @@
+import { Inline, Pressable, Section, TextField } from '@heynixie/design-system';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { TextField } from '../../system/design/text-field/text-field.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+
+interface ConnectFormProps {
+  readonly isDisabled: boolean;
+}
 
 // Takes the address of a mailbox and a token of it. The page drops the token once nixie has it.
-export function ConnectForm(): ReactNode {
+export function ConnectForm(props: ConnectFormProps): ReactNode {
   const queryClient = useQueryClient();
   const [address, setAddress] = useState('');
 
@@ -19,23 +21,30 @@ export function ConnectForm(): ReactNode {
       queryClient.invalidateQueries({ queryKey: buildOperationKey('mail.read-mailbox') }),
   });
 
+  const canConnect =
+    !props.isDisabled &&
+    !connect.isPending &&
+    address.trim() !== '' &&
+    connect.secret.trim() !== '';
+
   return (
     <form
       aria-label="Connect a mailbox"
-      className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate({ address: address.trim(), token: connect.secret.trim() });
+
+        if (canConnect) {
+          connect.mutate({ address: address.trim(), token: connect.secret.trim() });
+        }
       }}
     >
-      <p>
-        Give the assistant a mailbox of its own at Fastmail, and never yours. In that account, make
-        an API token under Settings, Privacy &amp; Security, that can read and send mail. nixie then
-        reads the mail that arrives from now on.
-      </p>
-      <div className={pageStyles.stack}>
+      <Section
+        detail="Use a separate mailbox for nixie. Only new mail arrives here."
+        title="Connect Fastmail"
+      >
         <TextField
           label="Address"
+          required
           autoCapitalize="none"
           autoComplete="off"
           id="mailbox-address"
@@ -49,6 +58,8 @@ export function ConnectForm(): ReactNode {
         />
         <TextField
           label="API token"
+          hint="In Fastmail, open Settings → Privacy & Security. Create a token with permission to read and send mail."
+          required
           placeholder="Paste the Fastmail API token"
           autoComplete="off"
           id="mailbox-token"
@@ -58,18 +69,18 @@ export function ConnectForm(): ReactNode {
           type="password"
           value={connect.secret}
         />
-        <Pressable
-          kind="sky"
-          size="medium"
-          type="submit"
-          disabled={connect.isPending || address.trim() === '' || connect.secret.trim() === ''}
-          label={connect.isPending ? 'Connecting…' : 'Connect'}
-        />
-      </div>
-      <PressWait press={connect.press} />
-      {connect.error === null ? null : (
-        <p role="alert">{describePressError('The mailbox did not connect.', connect.error)}</p>
-      )}
+        <Inline>
+          <Pressable
+            disabled={!canConnect}
+            kind="sky"
+            label={connect.isPending ? 'Connecting…' : 'Connect'}
+            size="medium"
+            type="submit"
+          />
+        </Inline>
+        <PressWait press={connect.press} />
+        <PressError error={connect.error}>The mailbox did not connect.</PressError>
+      </Section>
     </form>
   );
 }

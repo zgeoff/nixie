@@ -1,7 +1,8 @@
+import { ErrorNote, Inline, Note, Pressable, Stack } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { use, useEffect, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { useBlobURL } from '../utils/use-blob-url.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -21,24 +22,25 @@ export function UnsentItem(props: UnsentItemProps): ReactNode {
 
   return (
     <li>
-      <strong className={css({ display: 'block', fontWeight: 'semibold' })}>You</strong>{' '}
-      <span className={css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' })}>
-        {entry.message.text}
-      </span>{' '}
-      {entry.message.files.length === 0 ? null : (
-        <>
-          <UnsentPictures entry={entry} key={entry.message.filesID} />
-          <span>With {entry.message.files.map((file) => file.name).join(', ')}. </span>
-        </>
-      )}
-      <UnsentStatus entry={entry} />
-      {entry.isStored ? null : (
-        <span role="alert">
-          {' '}
-          This browser won’t store it, so it is kept only until you close this page.
-        </span>
-      )}
-      <UnsentChoices entry={entry} onDiscard={props.onDiscard} onSend={props.onSend} />
+      <Stack gap="tight">
+        <strong className={css({ textStyle: 'noteStrong' })}>You</strong>
+        <p className={css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' })}>
+          {entry.message.text}
+        </p>
+        {entry.message.files.length === 0 ? null : (
+          <>
+            <UnsentPictures entry={entry} key={entry.message.filesID} />
+            <Note>With {entry.message.files.map((file) => file.name).join(', ')}.</Note>
+          </>
+        )}
+        <UnsentStatus entry={entry} />
+        {entry.isStored ? null : (
+          <ErrorNote>
+            This browser won’t store it, so it is kept only until you close this page.
+          </ErrorNote>
+        )}
+        <UnsentChoices entry={entry} onDiscard={props.onDiscard} onSend={props.onSend} />
+      </Stack>
     </li>
   );
 }
@@ -69,11 +71,11 @@ function UnsentPictures(props: Pick<UnsentItemProps, 'entry'>): ReactNode {
   }, [message, sender]);
 
   return (
-    <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '1' })}>
+    <Inline gap="tight">
       {files.map((file, index) =>
         file.type.startsWith('image/') ? <UnsentPicture file={file} key={index} /> : null,
       )}
-    </div>
+    </Inline>
   );
 }
 
@@ -110,27 +112,27 @@ function UnsentStatus(props: UnsentStatusProps): ReactNode {
 
   return match(props.entry.state)
     .with('sending', () => (
-      <span role="status">{message.failures > 0 ? 'Retrying…' : 'Sending…'}</span>
+      <Note role="status">{message.failures > 0 ? 'Retrying…' : 'Sending…'}</Note>
     ))
-    .with('sent', () => <span role="status">Sent</span>)
+    .with('sent', () => <Note role="status">Sent</Note>)
     .with('waiting', () =>
       message.retryAtMs === null ? (
-        <span role="status">Waiting to send</span>
+        <Note role="status">Waiting to send</Note>
       ) : (
         <RetryCountdown retryAt={message.retryAtMs} />
       ),
     )
     .with('held', () =>
       props.entry.isFromOtherSession ? (
-        <span role="status">
+        <Note role="status">
           Not sent from this sign-in, {age}. nixie may have it already, so look for it first.
-        </span>
+        </Note>
       ) : (
-        <span role="status">Not sent, {age}</span>
+        <Note role="status">Not sent, {age}</Note>
       ),
     )
-    .with('refused', 'files-missing', () => <span role="status">Not sent · {reason}</span>)
-    .with('maybe-sent', () => <span role="status">Maybe sent · {reason}</span>)
+    .with('refused', 'files-missing', () => <Note role="status">Not sent · {reason}</Note>)
+    .with('maybe-sent', () => <Note role="status">Maybe sent · {reason}</Note>)
     .exhaustive();
 }
 
@@ -160,7 +162,7 @@ function RetryCountdown(props: RetryCountdownProps): ReactNode {
 
   const seconds = Math.max(Math.ceil((props.retryAt - now) / 1000), 1);
 
-  return <span role="status">No answer yet · next try in {seconds} s</span>;
+  return <Note role="status">No answer yet · next try in {seconds} s</Note>;
 }
 
 function UnsentChoices(props: UnsentItemProps): ReactNode {
@@ -177,26 +179,25 @@ function UnsentChoices(props: UnsentItemProps): ReactNode {
   }
 
   return (
-    <>
-      {' '}
+    <Inline>
       {sendLabel === null ? null : (
-        <button
+        <Pressable
+          kind="plain"
+          label={sendLabel}
           onClick={() => {
             props.onSend(clientActionID);
           }}
-          type="button"
-        >
-          {sendLabel}
-        </button>
-      )}{' '}
-      <button
+          size="small"
+        />
+      )}
+      <Pressable
+        kind="plain"
+        label="Discard"
         onClick={() => {
           props.onDiscard(clientActionID);
         }}
-        type="button"
-      >
-        Discard
-      </button>
-    </>
+        size="small"
+      />
+    </Inline>
   );
 }

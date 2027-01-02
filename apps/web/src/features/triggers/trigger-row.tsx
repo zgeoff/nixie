@@ -1,117 +1,181 @@
 import type { OutputOf } from '@heynixie/contract';
+import { ActionMenu, ConfirmDialog, Notice, Row, RowToggle } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
+import { pickField } from '../../system/utils/pick-field.ts';
 
 type Trigger = OutputOf<'threads.list-waits'>[number];
 
 export interface TriggerRowProps {
   readonly trigger: Trigger;
-  readonly agentNames: ReadonlyMap<string, string>;
+  readonly matches: boolean;
+  readonly name: string;
+  readonly wakes: string;
 }
 
-const nameStyle = css({ textStyle: 'panelTitle', overflowWrap: 'anywhere' });
+// A long note shows two lines until you open it.
+const nameStyles = css({
+  whiteSpace: 'pre-wrap',
+  '[aria-expanded=false] &': { lineClamp: '2' },
+});
 
-// One trigger. Whoever set it wrote its note, so the note shows as plain text. A stop takes one
-// press, because you can ask for the trigger again.
 export function TriggerRow(props: TriggerRowProps): ReactNode {
   const trigger = props.trigger;
   const press = usePress('threads.stop-wait', trigger.triggerID);
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('threads.list-waits');
+  const [isConfirming, setConfirming] = useState(false);
+  const [isOpen, setOpen] = useState(false);
+
+  const readAgain = () =>
+    queryClient.invalidateQueries({ queryKey: buildOperationKey('threads.list-waits') });
 
   const stop = useMutation({
     mutationFn: () => runOperation(press, { triggerID: trigger.triggerID }),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: buildOperationKey('threads.list-waits') }),
+    onError: readAgain,
+    onSuccess: async () => {
+      await readAgain();
+
+      // The dialog gives the focus back as it closes, so the row has to be gone by then.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
+      setConfirming(false);
+    },
   });
 
-  const name = trigger.note ?? trigger.waitsFor ?? trigger.on;
+  if (!props.matches && !isConfirming) {
+    return null;
+  }
+
+  const name = props.name;
+  const isLong = name.length > 160 || name.split('\n').length > 3;
+  const title = <span className={nameStyles}>{name}</span>;
 
   return (
-    <li aria-label={name} className={pageStyles.row}>
-      <div className={css({ display: 'flex', gap: '12px', alignItems: 'start' })}>
-        <div
-          className={css({
-            flex: '1',
-            minWidth: '0',
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0,1fr)',
-            gap: '5px',
-            '& > *': { maxWidth: 'full', minWidth: '0' },
-            justifyItems: 'start',
-          })}
-        >
-          <span className={nameStyle}>{name}</span>
-          <TriggerFacts agentNames={props.agentNames} trigger={trigger} />
-        </div>
-        <Pressable
-          kind="plain"
-          size="medium"
-          label="Stop"
-          disabled={isCatchingUp || stop.isPending}
-          onClick={() => {
+    <Row
+      aria-label={name}
+      end={
+        <ActionMenu
+          items={[
+            {
+              label: 'Stop trigger',
+              disabled: isCatchingUp || stop.isPending,
+              onSelect: () => {
+                setConfirming(true);
+              },
+            },
+          ]}
+          label={`Trigger actions for ${name}`}
+        />
+      }
+      facts={<TriggerFacts {...props} />}
+      title={
+        isLong ? (
+          <RowToggle isOpen={isOpen} onToggle={setOpen}>
+            {title}
+          </RowToggle>
+        ) : (
+          title
+        )
+      }
+    >
+      {trigger.canFire ? null : (
+        <Notice tone={isLastingProblem(trigger.broken) ? 'pink' : 'yellow'}>
+          {describeProblem(trigger)}
+        </Notice>
+      )}
+      {isConfirming ? (
+        <ConfirmDialog
+          cancelLabel="Keep trigger"
+          confirmLabel={stop.isPending ? 'Stopping…' : 'Stop trigger'}
+          heading="Stop trigger?"
+          isDisabled={isCatchingUp || stop.isPending}
+          isPending={stop.isPending && press.openSheet === null}
+          onCancel={() => {
+            setConfirming(false);
+
+            stop.reset();
+          }}
+          onConfirm={() => {
             stop.mutate();
           }}
-        />
-      </div>
-      <PressWait press={press} />
-      {stop.isError ? (
-        <p role="alert">{describePressError('The trigger did not stop.', stop.error)}</p>
+          status={
+            <>
+              <PressWait press={press} />
+              <PressError error={stop.error}>The trigger did not stop.</PressError>
+            </>
+          }
+        >
+          <p className={nameStyles}>{name}</p>
+          <p>This trigger won’t wake {props.wakes} again.</p>
+        </ConfirmDialog>
       ) : null}
-    </li>
+    </Row>
   );
 }
 
-// Where it belongs, whom it wakes, what it waits for, when it comes next and whether it can.
 function TriggerFacts(props: TriggerRowProps): ReactNode {
   const trigger = props.trigger;
+  const condition = trigger.waitsFor ?? trigger.on;
+  const once = condition.startsWith('once on ');
 
-  const wakes =
-    trigger.agentID === null
-      ? 'every agent in its thread'
-      : (props.agentNames.get(trigger.agentID) ?? trigger.agentID);
+  // The event description uses the owner's zone. Only collapse it when the device agrees.
+  const sameTime =
+    once &&
+    trigger.nextAt !== null &&
+    pickField(trigger.match, 'at') === trigger.nextAt &&
+    condition.endsWith(`(${new Intl.DateTimeFormat().resolvedOptions().timeZone})`);
 
   return (
     <>
-      <TriggerThread threadID={trigger.threadID} />
-      <span className={pageStyles.muted}>
-        Wakes {wakes} · set by {trigger.setBy}
-      </span>
-      <span className={pageStyles.muted}>
-        Waits for {trigger.waitsFor ?? trigger.on}
-        {trigger.nextAt === null ? null : (
-          <>
-            {' '}
-            · next at <ShownTime atMs={trigger.nextAt} />
-          </>
+      {trigger.note === null || sameTime ? null : (
+        <p>
+          {once ? 'Scheduled' : 'Waits for'} {condition}
+        </p>
+      )}
+      {trigger.nextAt === null || (sameTime && trigger.note === null) ? null : (
+        <p>
+          Next <ShownTime atMs={trigger.nextAt} />
+        </p>
+      )}
+      <p>
+        {trigger.canFire ? 'Wakes' : 'For'} {props.wakes} in{' '}
+        <TriggerThread threadID={trigger.threadID} />
+      </p>
+      <p>
+        <span>
+          Set by {trigger.setBy} on <ShownTime atMs={trigger.setAtMs} />
+        </span>
+        {trigger.lastWakeAtMs === null ? null : (
+          <span>
+            {' · '}Wake time <ShownTime atMs={trigger.lastWakeAtMs} />
+          </span>
         )}
-      </span>
-      <span
-        className={css({
-          textStyle: 'chip',
-          borderRadius: 'chip',
-          paddingInline: '10px',
-          paddingBlock: '4px',
-          backgroundColor: trigger.canFire ? 'bright.sky' : 'bright.yellow',
-          color: 'text.onBright',
-        })}
-      >
-        {describeState(trigger)}
-      </span>
+        {trigger.until === null ? null : (
+          <span>
+            {' · '}Ends <ShownTime atMs={trigger.until} />
+          </span>
+        )}
+      </p>
+      {trigger.windowMinutes > 0 ? (
+        <p>At least {formatInterval(trigger.windowMinutes)} between wakes.</p>
+      ) : null}
     </>
   );
 }
@@ -121,37 +185,62 @@ interface TriggerThreadProps {
 }
 
 function TriggerThread(props: TriggerThreadProps): ReactNode {
-  const linkThread = useWebModules().find((module) => module.linkThread !== undefined)?.linkThread;
+  const modules = useWebModules();
+  const isMain = props.threadID === CONVERSATION_THREAD_ID;
+  const source = isMain ? null : { threadID: props.threadID, atMs: null };
+  const origin = useThreadOrigin(source).origin;
 
-  if (props.threadID === CONVERSATION_THREAD_ID) {
-    return (
-      <Link className={pageStyles.link} to="/">
-        Main conversation
-      </Link>
-    );
+  if (isMain) {
+    if (!modules.some((module) => module.name === 'conversation')) {
+      return <>the main conversation</>;
+    }
+
+    return <InlineLink to="/">the main conversation</InlineLink>;
   }
 
-  if (linkThread === undefined) {
-    return <span className={pageStyles.muted}>Thread {props.threadID}</span>;
+  const linkThread = modules.find((module) => module.linkThread !== undefined)?.linkThread;
+  const to = origin?.to ?? linkThread?.(props.threadID);
+
+  if (to === undefined) {
+    return <>another thread</>;
   }
 
-  return (
-    <Link className={pageStyles.link} to={linkThread(props.threadID)}>
-      Open thread
-    </Link>
-  );
+  return <InlineLink to={to}>{origin?.label ?? 'another thread'}</InlineLink>;
 }
 
-function describeState(trigger: Trigger): string {
-  if (trigger.canFire) {
-    return 'Can fire';
+function formatInterval(windowMinutes: number): string {
+  const intervalMs = Math.round(windowMinutes * 60_000);
+  const minutes = Math.floor(intervalMs / 60_000);
+  const seconds = (intervalMs % 60_000) / 1000;
+  const parts: string[] = [];
+
+  if (minutes > 0) {
+    parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
   }
 
+  if (seconds > 0) {
+    parts.push(`${seconds} ${seconds === 1 ? 'second' : 'seconds'}`);
+  }
+
+  return parts.join(' ');
+}
+
+// Whether the trigger stays broken until someone stops it. A source can come back by itself.
+function isLastingProblem(broken: Trigger['broken']): boolean {
+  return broken !== null && broken !== 'source-gone';
+}
+
+// With no reason recorded, it names each cause that can apply.
+function describeProblem(trigger: Trigger): string {
   return match(trigger.broken)
-    .with('match', () => 'Cannot fire: nixie can no longer read what it waits for')
-    .with('source-gone', () => 'Cannot fire: what it listens to is gone')
-    .with('refused', () => 'Cannot fire: what it listens to refuses it')
-    .with('missed', () => 'Cannot fire: its time passed')
-    .with(null, () => 'Cannot fire now')
+    .with('match', () => 'nixie can no longer read this condition.')
+    .with('source-gone', () => 'The feature that offers this trigger is off.')
+    .with('refused', () => 'The thread refused its wake.')
+    .with('missed', () => 'The scheduled time has passed.')
+    .with(null, () =>
+      trigger.until === null
+        ? 'It can’t wake anyone. Its source is off, the work that set it was stopped, or no agent there can take it.'
+        : 'It can’t wake anyone. Its source is off, the work that set it was stopped, no agent there can take it, or it ends before its next time.',
+    )
     .exhaustive();
 }

@@ -7,6 +7,7 @@ export const SURFACED_KIND = 'memory.surfaced';
 
 // A cited action, which the assistant reads as the result of its tool.
 export const ACTION_SOURCE_TYPE = 'kernel.action';
+export const NOTICE_ACTION_ROLE = 'caused-by';
 
 // The namespace of the items memory showed in context; the loop passes back shown items of every
 // namespace.

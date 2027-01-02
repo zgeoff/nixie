@@ -1,5 +1,6 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { INSTRUCTIONS_NAME, PERSONA_NAME } from '../constants.ts';
 import { describeEditRefusal } from '../edit/describe-edit-refusal.ts';
 import { renderThreadPrompt } from '../prompt/render-thread-prompt.ts';
@@ -111,15 +112,21 @@ export async function readRenderedPrompt(
   if (read.edit.kind === 'refused') {
     const failure = read.edit.refusal;
 
-    return failure.kind === 'unchanged'
-      ? renderPreview(stored)
-      : refuse({
-          kind: 'draft' as const,
+    return match(failure)
+      .with({ kind: 'unchanged' }, () => renderPreview(stored))
+      .with({ kind: 'issues' }, () =>
+        refuse({
+          kind: 'unknown-name' as const,
           message:
-            failure.kind === 'issues'
-              ? 'The draft names a part or value this prompt does not accept. Check the names from instructions_read.'
-              : describeEditRefusal(failure),
-        });
+            'The draft names a part or value this prompt does not accept. Check the names from instructions_read.',
+        }),
+      )
+      .with({ kind: 'stale' }, (stale) =>
+        refuse({ kind: 'stale' as const, message: describeEditRefusal(stale) }),
+      )
+      .otherwise((other) =>
+        refuse({ kind: 'draft' as const, message: describeEditRefusal(other) }),
+      );
   }
 
   const held: HeldPrompt = {

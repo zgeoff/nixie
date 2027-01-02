@@ -1,75 +1,113 @@
+import {
+  Empty,
+  List,
+  Loading,
+  Page,
+  PageHeader,
+  Section,
+  TextAction,
+} from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { ListHeading } from '../../system/design/list-heading/list-heading.tsx';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { AddScreen } from './add-screen.tsx';
 import { ScreenRow } from './screen-row.tsx';
-import { WidgetRow } from './widget-row.tsx';
+import type { ListedScreen } from './types.ts';
+import { useDisplayLists } from './use-display-lists.ts';
 
-// Every screen by its name, the code that signs another one in, and every widget down to its files.
 export function ScreensPage(): ReactNode {
+  const displays = useDisplayLists();
+  const listed = displays.listed;
+  const widgets = displays.widgets;
   const nixie = useNixieClient();
-  const listed = useQuery(buildOperationQuery(nixie, 'screens.list', {}));
 
   const current = useQuery({
     queryKey: ['session', 'current'],
     queryFn: () => nixie.client.session.current({}),
   });
 
-  const widgets = useQuery(
-    buildOperationQuery(nixie, 'screens.list-widgets', { includeRetired: true }),
-  );
+  const sessionID = current.data?.sessionID;
 
-  const screens = listed.data ?? [];
+  const screens = (listed.data ?? []).toSorted(
+    (first, second) =>
+      Number(second.sessionID === sessionID) - Number(first.sessionID === sessionID),
+  );
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Screens</h1>
-      <p className={pageStyles.muted}>
-        The assistant can put something on each screen. Every browser you are signed in to is one
-        too, and shows it on its Screen page.
-      </p>
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the screens…</p> : null}
-      {listed.isError ? (
-        <p role="alert">
-          The screens did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void listed.refetch();
-            }}
-            type="button"
+    <Page>
+      <PageHeader
+        actions={
+          <>
+            <AddScreen />
+            <PressLink kind="plain" label="This browser's screen" size="medium" to="/my-screen" />
+            <PressLink kind="plain" label="Widgets" size="medium" to="/widgets" />
+          </>
+        }
+        title="All screens"
+      />
+      <Section
+        title="Your displays"
+        detail={listed.data?.length}
+        actions={
+          <TextAction
+            size="detail"
+            aria-label="Refresh screens"
+            disabled={listed.isFetching || widgets.isFetching}
+            onClick={displays.refresh}
           >
-            Load them again
-          </button>
-        </p>
-      ) : null}
-      <ul aria-label="Screens" className={pageStyles.list}>
-        {screens.map((screen) => (
-          <ScreenRow
-            hasTwin={screens.some((other) => other !== screen && other.name === screen.name)}
-            isOwn={current.data === undefined ? null : screen.sessionID === current.data.sessionID}
-            key={screen.screenID}
-            screen={screen}
-          />
-        ))}
-      </ul>
-      <AddScreen />
-      <ListHeading title="Widgets" detail={widgets.data?.length} />
-      {widgets.isError ? (
-        <p role="alert">The widgets did not load. {describeRequestError(widgets.error)}</p>
-      ) : null}
-      {widgets.data?.length === 0 ? (
-        <p className={pageStyles.muted}>The assistant has written no widget yet.</p>
-      ) : null}
-      <ul aria-label="Widgets" className={pageStyles.list}>
-        {(widgets.data ?? []).map((widget) => (
-          <WidgetRow key={widget.widgetID} screens={screens} widget={widget} />
-        ))}
-      </ul>
-    </main>
+            Refresh
+          </TextAction>
+        }
+      >
+        <ReadProblem read={current}>
+          nixie couldn’t tell which screen is this browser’s.
+        </ReadProblem>
+        <ReadProblem read={listed}>
+          {listed.data === undefined
+            ? 'The screens did not load.'
+            : 'The screens did not refresh, so this is the last list.'}
+        </ReadProblem>
+        <ReadProblem read={widgets}>
+          What each screen shows may be out of date, because the widgets did not load.
+        </ReadProblem>
+        {listed.isPending ? <Loading>Loading the screens…</Loading> : null}
+        {listed.data?.length === 0 && !listed.isError ? (
+          <Empty title="No screens yet">
+            Sign in on another browser, or add a wall screen with a code.
+          </Empty>
+        ) : null}
+        <List aria-label="Screens">
+          {screens.map((screen) => (
+            <ScreenRow
+              shownID={pickShownID(screen, screens)}
+              isOwn={sessionID === undefined ? null : screen.sessionID === sessionID}
+              key={screen.screenID}
+              screen={screen}
+              widgets={widgets.data ?? []}
+            />
+          ))}
+        </List>
+      </Section>
+    </Page>
   );
+}
+
+const SHOWN_ID_LENGTH = 8;
+
+function pickShownID(screen: ListedScreen, screens: readonly ListedScreen[]): string | null {
+  const twins = screens.filter(
+    (other) => other.screenID !== screen.screenID && other.name === screen.name,
+  );
+
+  if (twins.length === 0) {
+    return null;
+  }
+
+  const prefix = screen.screenID.slice(0, SHOWN_ID_LENGTH);
+
+  return twins.some((other) => other.screenID.slice(0, SHOWN_ID_LENGTH) === prefix)
+    ? screen.screenID
+    : prefix;
 }

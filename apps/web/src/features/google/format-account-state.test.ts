@@ -30,7 +30,7 @@ test.each([
     'Failing: Google refuses its sign-in. nixie keeps trying.',
   ],
   [{ state: 'failing', why: null }, 'Failing. nixie keeps trying.'],
-  [{ isOn: false, state: 'ended' }, 'Off: you turned it off, and nixie keeps its sign-in'],
+  [{ isOn: false, state: 'ended' }, 'You turned it off. nixie keeps its sign-in.'],
 ] as const)('it words an account with %p as %s', (overrides, expected) => {
   expect(formatAccountState(buildMockGoogleAccount(overrides), 0)).toBe(expected);
 });

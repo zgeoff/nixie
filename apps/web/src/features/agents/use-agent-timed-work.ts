@@ -3,15 +3,13 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { useReadAct } from '../../system/act/use-read-act.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 
-export function useAgentTimedWork(agentID: string, isRetiring: boolean) {
+export function useAgentTimedWork(agentID: string) {
   const modules = useWebModules();
   const read = useReadAct();
 
-  const sources = isRetiring
-    ? modules.flatMap((module) =>
-        module.agentRetirement === undefined ? [] : [module.agentRetirement],
-      )
-    : [];
+  const sources = modules.flatMap((module) =>
+    module.agentRetirement === undefined ? [] : [module.agentRetirement],
+  );
 
   const results = useQueries({
     queries: sources.map((source) => ({

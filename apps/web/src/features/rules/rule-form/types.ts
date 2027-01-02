@@ -34,6 +34,9 @@ export interface RuleDraft {
 
   // a kind and a place, a kind alone for any place of it, or nowhere
   readonly places: string;
+  readonly changesData?: boolean | undefined;
+  readonly undoable?: boolean | undefined;
+  readonly widensAccess?: boolean | undefined;
 
   // A type, a type with an ID, or an ID by itself when the type is known
   readonly partOf: string;

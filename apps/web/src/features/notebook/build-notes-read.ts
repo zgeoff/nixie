@@ -18,6 +18,9 @@ export function buildNotesRead(search: NotebookSearch): NotesRead {
   } as const;
 
   return search.query === undefined
-    ? { operation: 'notebook.list', input: shared }
+    ? {
+        operation: 'notebook.list',
+        input: { ...shared, ...(search.self === true ? { isPrivate: true } : {}) },
+      }
     : { operation: 'notebook.find', input: { query: search.query, ...shared } };
 }

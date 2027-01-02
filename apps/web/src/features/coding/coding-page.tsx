@@ -1,125 +1,133 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import {
+  Badge,
+  Empty,
+  FactList,
+  Inline,
+  Loading,
+  Notice,
+  Page,
+  PageHeader,
+  Section,
+} from '@heynixie/design-system';
+import { hashKey, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { BackLink } from '../../system/design/back-link/back-link.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { BackLink } from '../../system/links/back-link.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CodingConfirmation } from './coding-confirmation.tsx';
-import { CodingLoadFailure } from './coding-load-failure.tsx';
-import { CodingPressButton } from './coding-press-button.tsx';
 import { CodingSessions } from './coding-sessions.tsx';
 import { ConnectForm } from './connect-form.tsx';
 import type { ConnectedService } from './types.ts';
 
 export function CodingPage(): ReactNode {
+  const nixie = useNixieClient();
+  const read = useQuery(buildOperationQuery(nixie, 'coding.read-service', {}));
+  const service = read.data?.service;
+
   return (
-    <main className={pageStyles.page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Coding</h1>
-        <Link className={pageStyles.sectionLink} to="/coding-service">
-          Coding service
-        </Link>
-      </div>
-      <ServiceDetails canEdit={false} />
+    <Page>
+      <PageHeader
+        actions={
+          <PressLink kind="plain" label="Coding service" size="medium" to="/coding-service" />
+        }
+        facts={service?.url}
+        title="Coding"
+      />
+      <ReadProblem read={read}>The coding service did not load.</ReadProblem>
+      {service === null ? <Empty>No coding service is connected.</Empty> : null}
+      {service === null || service === undefined || service.keyRefused === null ? null : (
+        <div role="alert">
+          <Notice tone="pink">
+            The coding service refused its key. Paste a new one in Coding service. Until then,
+            messages to sessions wait.
+          </Notice>
+        </div>
+      )}
       <CodingSessions />
-    </main>
+    </Page>
   );
 }
 
 export function CodingServicePage(): ReactNode {
-  return (
-    <main className={pageStyles.page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Coding service</h1>
-        <BackLink to="/coding" label="Coding" />
-      </div>
-      <p className={pageStyles.muted}>
-        The assistant can start coding sessions in this service and follow them. They run outside
-        nixie.
-      </p>
-      <ServiceDetails canEdit />
-    </main>
-  );
-}
-
-interface ServiceDetailsProps {
-  readonly canEdit: boolean;
-}
-
-function ServiceDetails(props: ServiceDetailsProps): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'coding.read-service', {}));
   const service = read.data?.service ?? null;
+  const catchingUp = useCatchingUp('coding.read-service');
+  const canChange = read.isSuccess && read.fetchStatus === 'idle' && !catchingUp;
 
   return (
-    <>
-      {read.isPending ? <p className={pageStyles.muted}>Loading the coding service…</p> : null}
-      {read.isError ? (
-        <CodingLoadFailure
-          error={read.error}
-          onRetry={() => {
-            void read.refetch();
-          }}
-          sentence="The coding service did not load."
-        />
-      ) : null}
-      {read.isSuccess && service === null ? <p>No coding service is connected.</p> : null}
-      {service === null ? null : <ServiceState service={service} canEdit={props.canEdit} />}
-      {!props.canEdit || read.data === undefined ? null : (
-        <ConnectForm key={service?.url ?? 'none'} service={service} />
+    <Page>
+      <PageHeader back={<BackLink label="Coding" to="/coding" />} title="Coding service" />
+      {read.isPending ? <Loading>Loading the coding service…</Loading> : null}
+      <ReadProblem read={read}>The coding service did not load.</ReadProblem>
+      {service === null ? null : (
+        <CurrentConnection canChange={canChange} key={hashKey([service])} service={service} />
       )}
-    </>
+      {read.data === undefined ? null : <ConnectForm isBlocked={!canChange} service={service} />}
+    </Page>
   );
 }
 
-interface ServiceStateProps extends ServiceDetailsProps {
+interface CurrentConnectionProps {
   readonly service: ConnectedService;
+  readonly canChange: boolean;
 }
 
-function ServiceState(props: ServiceStateProps): ReactNode {
+function CurrentConnection(props: CurrentConnectionProps): ReactNode {
   const service = props.service;
 
-  if (!props.canEdit) {
-    return service.keyRefused === null ? (
-      <p className={pageStyles.muted}>Connected to {service.url}.</p>
-    ) : (
-      <p role="alert">
-        The coding service refused its key. Update it in Coding service to resume sending messages.
-      </p>
-    );
-  }
+  const facts = [
+    { label: 'Service', value: service.url },
+    { label: 'Signed in as', value: service.principal },
+    {
+      label: 'Machines',
+      value: (
+        <Inline gap="tight">
+          {service.targets.map((target, index) => (
+            <Badge key={target} tone="plain">
+              {target}
+              {index === 0 ? ' (default)' : null}
+            </Badge>
+          ))}
+        </Inline>
+      ),
+    },
+    { label: 'Agent', value: service.agent ?? 'Service default' },
+    { label: 'Private range', value: service.within },
+  ].filter((fact) => fact.value !== null);
 
   return (
-    <section className={pageStyles.stack} aria-label="The connected service">
-      <p>
-        Connected to {service.url} as {service.principal}. nixie may use{' '}
-        {service.targets.join(', ')}.
-      </p>
-      {service.keyRefused === null ? null : (
-        <p role="alert">
-          The service refused the key: {service.keyRefused}. Paste a new key. Until then, what nixie
-          sends to a session waits.
-        </p>
-      )}
-      <CodingConfirmation
-        groupLabel="Disconnect the coding service"
-        keepLabel="Keep it"
-        label="Disconnect"
-        question="Disconnect the coding service? nixie erases the key and lets each session go. The sessions keep running."
-      >
-        {(onDone) => (
-          <CodingPressButton
+    <Section
+      actions={
+        props.canChange ? (
+          <CodingConfirmation
+            confirmLabel="Disconnect it"
             failure="It did not disconnect."
+            heading="Disconnect the coding service?"
             input={{}}
-            label="Disconnect it"
-            onDone={onDone}
+            keepLabel="Keep it"
+            label="Disconnect"
             operation="coding.disconnect"
+            question="nixie will erase its key and stop following these sessions. The sessions keep running."
             shown={service}
             shownBy="coding.read-service"
           />
-        )}
-      </CodingConfirmation>
-    </section>
+        ) : null
+      }
+      title="Current connection"
+    >
+      {service.keyRefused === null ? null : (
+        <div role="alert">
+          <Notice tone="pink">
+            The service refused the key: {service.keyRefused}. Paste a new key. Until then, messages
+            to sessions wait.
+          </Notice>
+        </div>
+      )}
+      <FactList facts={facts} />
+    </Section>
   );
 }

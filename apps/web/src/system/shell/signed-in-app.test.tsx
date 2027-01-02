@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
+import { onlineManager } from '@tanstack/react-query';
 import type { AnyRoute } from '@tanstack/react-router';
 import { Link, createRoute } from '@tanstack/react-router';
 import { render, waitFor } from '@testing-library/react';
@@ -14,7 +15,7 @@ import type { NixieClient } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { SignedInApp } from './signed-in-app.tsx';
 
-test('it opens the list of what keeps failing from the activity page', async () => {
+test('it reaches failures from activity when the distribution has no Gossip menu', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -51,7 +52,7 @@ test('it opens the list of what keeps failing from the activity page', async () 
 
   await user.click(link);
 
-  const page = await rendered.findByText('Nothing keeps failing.');
+  const page = await rendered.findByText('Nothing keeps failing');
 
   expect(page).toBeInTheDocument();
 });
@@ -122,6 +123,93 @@ test('it shows a page at once when the first read of the status fails, while tha
   await rendered.findByRole('heading', { name: 'Approvals' });
 
   expect(rendered.getByText('nixie is out of reach.', { exact: false })).toHaveRole('status');
+});
+
+test('it says that nixie is out of reach when you open a page with the device offline', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Activity' });
+
+  const gate = stub.hold('kernel.activity');
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  onlineManager.setOnline(false);
+
+  await user.click(link);
+
+  await waitFor(() => {
+    expect(stub.calls.some((call) => call.operation === 'kernel.activity')).toBe(true);
+  });
+
+  gate.reject(new TypeError('Failed to fetch'));
+
+  const notice = await rendered.findByText('nixie is out of reach.', { exact: false });
+
+  expect(notice).toHaveRole('status');
+});
+
+test('it reads a page again once the device is back online', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+  await rendered.findByRole('heading', { name: 'Approvals' });
+
+  const readTries = () => stub.calls.filter((call) => call.operation === 'kernel.status').length;
+  const before = readTries();
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+
+  await waitFor(() => {
+    expect(readTries()).toBeGreaterThan(before);
+  });
 });
 
 test('it keeps the page you are on while it reads the status again after a failed first read', async () => {
@@ -273,7 +361,7 @@ test('it never pops up a card that came and was answered while you were on the p
   const approvals = await rendered.findByRole('link', { name: 'Approvals' });
 
   await user.click(approvals);
-  await rendered.findByText('Nothing waits for your approval.');
+  await rendered.findByText('Nothing waits for your approval');
 
   stub.updateValue('kernel.questions', [question]);
 
@@ -780,7 +868,7 @@ test('it says how many messages nixie may not have before you sign out, and remo
 
   await user.click(signOut);
 
-  const asked = rendered.getByRole('group', { name: 'Sign out' });
+  const asked = rendered.getByRole('dialog', { name: 'Sign out' });
   const text = asked.textContent;
   const before = onSignedOut.mock.calls.length;
 
@@ -792,7 +880,7 @@ test('it says how many messages nixie may not have before you sign out, and remo
 
   expect({ text, before, left: Object.keys(globalThis.localStorage) }).toStrictEqual({
     text: expect.stringContaining(
-      'nixie may not have 1 message you wrote. Signing out removes it from this browser.',
+      'One message might not have reached Nixie. Signing out deletes the copy on this device.',
     ),
     before: 0,
     left: ['nixie.unsent.signed-out'],
@@ -841,7 +929,7 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
   await user.click(rendered.getByRole('button', { name: 'Stay signed in' }));
 
   expect({
-    isAsking: rendered.queryByRole('group', { name: 'Sign out' }) !== null,
+    isAsking: rendered.queryByRole('dialog', { name: 'Sign out' }) !== null,
     kept: globalThis.localStorage.length,
   }).toStrictEqual({ isAsking: false, kept: 1 });
 });
@@ -884,6 +972,7 @@ test('it takes no more words on the page while a sign-out is under way', async (
   const before = rendered.container.querySelector('[inert]');
 
   await user.click(signOut);
+  await user.click(rendered.getByRole('button', { name: 'Sign out now' }));
 
   const during = rendered.container.querySelector('[inert]');
 
@@ -949,6 +1038,7 @@ test.each([
     const button = await rendered.findByRole('button', { name: 'Sign out' });
 
     await user.click(button);
+    await user.click(rendered.getByRole('button', { name: 'Sign out now' }));
 
     expect(signOut).toHaveBeenCalledOnce();
     streams.opened[0]?.fail(new ORPCError('UNAUTHORIZED'));

@@ -153,7 +153,7 @@ function setupTest(selection?: Pick<OutputOf<'recordings.read'>, 'connectionID' 
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
         .map((call) => ({ operation: call.operation, input: call.input })),
-    show: (path: '/recordings' | '/call-settings' | '/drawing-settings') =>
+    show: (path: '/recordings' | '/call-settings' | '/drawing-settings' | '/model-providers') =>
       renderLivePages({
         stub,
         path,
@@ -161,8 +161,9 @@ function setupTest(selection?: Pick<OutputOf<'recordings.read'>, 'connectionID' 
           '/recordings': recordingsModule,
           '/call-settings': callsModule,
           '/drawing-settings': imagesModule,
+          '/model-providers': modelsModule,
         }[path],
-        alongside: [modelsModule],
+        alongside: path === '/model-providers' ? [imagesModule] : [modelsModule],
       }),
   };
 }
@@ -171,15 +172,17 @@ test('it enables uploads on the account already used for pictures then changes t
   const ctx = setupTest();
   const page = ctx.show('/recordings');
 
-  const grove = await page.findByRole('region', { name: 'Grove' });
-
-  expect(within(grove).getByText(/whole file temporarily/u)).toBeVisible();
-
-  await ctx.user.click(within(grove).getByRole('button', { name: 'Allow recordings' }));
+  await page.findByRole('option', { name: /Grove/u });
 
   const form = within(page.getByRole('form', { name: 'Model and prices' }));
 
   await ctx.user.selectOptions(form.getByLabelText('Account'), 'grove');
+
+  const allow = await page.findByRole('switch', { name: 'Recordings for Grove' });
+
+  expect(allow).toHaveAccessibleDescription(/whole file temporarily/u);
+
+  await ctx.user.click(allow);
   await ctx.user.click(form.getByRole('button', { name: 'Save' }));
 
   expect(ctx.readChanges()).toStrictEqual([
@@ -216,10 +219,12 @@ test('it grants speech through calls and keeps the choice separate', async () =>
   const ctx = setupTest();
   const page = ctx.show('/call-settings');
 
-  const grove = await page.findByRole('region', { name: 'Grove' });
-
-  await ctx.user.click(within(grove).getByRole('button', { name: 'Allow live speech' }));
+  await page.findByRole('option', { name: /Grove/u });
   await ctx.user.selectOptions(page.getByLabelText('Account'), 'grove');
+
+  const allow = await page.findByRole('switch', { name: 'Live speech for Grove' });
+
+  await ctx.user.click(allow);
   await ctx.user.click(page.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
@@ -234,11 +239,12 @@ test('it moves a picture profile to another account without granting permission'
   const ctx = setupTest();
   const page = ctx.show('/drawing-settings');
 
-  const profile = await page.findByRole('form', { name: 'Profile Lettering' });
+  const edit = await page.findByRole('button', { name: 'Edit Lettering' });
 
-  const form = within(profile);
+  await ctx.user.click(edit);
 
-  await ctx.user.click(form.getByText('Edit settings'));
+  const form = within(page.getByRole('dialog', { name: 'Edit Lettering' }));
+
   await ctx.user.selectOptions(form.getByLabelText('Account'), 'willows');
   await ctx.user.click(form.getByRole('button', { name: 'Save' }));
 
@@ -256,18 +262,25 @@ test('it moves a picture profile to another account without granting permission'
 
 test('it connects another account and adds a profile without overwriting the first one', async () => {
   const ctx = setupTest();
-  const page = ctx.show('/drawing-settings');
+  const page = ctx.show('/model-providers');
 
-  const open = await page.findByText('Connect an account');
+  const open = await page.findByRole('button', { name: 'Connect' });
 
   await ctx.user.click(open);
-  await ctx.user.click(page.getByRole('button', { name: 'Connect' }));
+  await ctx.user.click(page.getByRole('button', { name: 'The orchard' }));
   await ctx.user.type(page.getByLabelText('Account name'), 'Mulberry');
-  await ctx.user.type(page.getByLabelText('Key'), 'mulberry-first');
-  await ctx.user.click(page.getByRole('checkbox', { name: 'Allow pictures' }));
+  await ctx.user.type(page.getByLabelText('API key'), 'mulberry-first');
+
+  const connect = within(page.getByRole('dialog', { name: 'Connect The orchard' }));
+
+  await ctx.user.click(connect.getByRole('button', { name: 'Connect' }));
+
+  const allow = await page.findByRole('checkbox', { name: 'Allow pictures' });
+
+  await ctx.user.click(allow);
   await ctx.user.selectOptions(page.getByLabelText('Pictures model'), 'ink');
   await ctx.user.type(page.getByLabelText('New profile name'), 'Sketch');
-  await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
     expect(ctx.readChanges()).toStrictEqual([
@@ -382,7 +395,8 @@ test("it forgets another thread's message in a moment even when the conversation
 
   const row = message.closest('li') ?? rendered.container;
 
-  await user.click(within(row).getByRole('button', { name: 'Forget' }));
+  await user.click(within(row).getByRole('button', { name: 'Message actions' }));
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   expect(stub.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
@@ -519,7 +533,7 @@ test('it says in the conversation which places the assistant blocked and took of
 
   expect(list.getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual([
     expect.stringContaining('No more from the shop.'),
-    'Lowered shop.example to blocked',
+    'Blocked shop.example',
     'Removed sam@example.org',
   ]);
 });
@@ -679,7 +693,7 @@ test('it keeps the thread link on a listed file when its send mark is erased', a
         startTimer: timer.startTimer,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
       },
-      modules: [filesModule, codeModule, threadsModule],
+      modules: [filesModule, codeModule, { ...threadsModule, area: 'Yap' }],
     },
   );
 
@@ -719,7 +733,11 @@ test('it keeps the thread link on a listed file when its send mark is erased', a
     expect(rendered.queryByText('Sent to you')).toBeNull();
   });
 
-  const origin = await rendered.findByRole('link', { name: 'From “Fern care”' });
+  const origin = await rendered.findByRole('link', { name: 'View in Yap' });
+
+  expect(rendered.getByRole('listitem', { name: 'plan.csv' })).toHaveTextContent(
+    'From “Fern care”',
+  );
 
   expect({ href: origin.getAttribute('href'), markBefore }).toStrictEqual({
     href: '/threads/fern-care',
@@ -802,14 +820,7 @@ test.each<{
   });
 });
 
-test.each([
-  {
-    button: 'Forget',
-    operation: 'kernel.forget',
-    input: { subject: { type: 'files.file', id: 'file-1' } },
-  },
-  { button: 'Forget run', operation: 'code.forget', input: { run: 'run-1' } },
-])('it uses only $operation when you press $button on a code output', async (row) => {
+test('it forgets only the selected code output from Files and keeps the run', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -838,25 +849,21 @@ test.each([
     modules: [filesModule, codeModule],
   });
 
-  const forget = await rendered.findByRole('button', { name: row.button });
+  const actions = await rendered.findByRole('button', { name: 'Actions for plan.csv' });
 
-  await user.click(forget);
+  await user.click(actions);
+
+  expect(rendered.queryByText('Forget run')).toBeNull();
+
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
-
-  if (row.operation === 'code.forget') {
-    await waitFor(() => {
-      expect(rendered.queryByRole('button', { name: 'Forget run' })).toBeNull();
-    });
-
-    expect(rendered.getByRole('listitem', { name: 'plan.csv' })).toBeVisible();
-  }
 
   const changes = stub.calls.filter((call) => call.clientActionID !== undefined);
 
   expect(changes).toStrictEqual([
     {
-      operation: row.operation,
-      input: row.input,
+      operation: 'kernel.forget',
+      input: { subject: { type: 'files.file', id: 'file-1' } },
       clientActionID: expect.any(String),
     },
   ]);
@@ -969,7 +976,7 @@ test.each([
 
   await user.click(button);
 
-  expect(rendered.getByRole('group', { name: 'Forget run' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Forget run?' })).toHaveTextContent(
     'Saved files and tool results stay.',
   );
 
@@ -1259,8 +1266,23 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
     model: null,
     memory: false,
     tools: [],
-    pendingApprovals: [{ operation: 'notebook.forget', shortID: 'ask_4h7c' }],
+    pendingApprovals: [
+      { operation: 'notebook.forget', shortID: 'ask_4h7c' },
+      { operation: 'garden.water', shortID: 'ask_9w2k' },
+    ],
   } as const;
+
+  stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      operation: 'notebook.forget',
+      shortID: 'ask_4h7c',
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Forget the note “Spare key”', fields: [] },
+        version: 'version-1',
+      },
+    }),
+  ]);
 
   stub.updateValue('agents.list', { agents: [agent], defaultAgentID: null });
 
@@ -1351,15 +1373,22 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
     modules: [scheduledThreadsModule, triggersModule],
   });
 
-  const retire = await rendered.findByRole('button', { name: 'Retire Plover' });
+  const actions = await rendered.findByRole('button', { name: 'Actions for Plover' });
 
-  await user.click(retire);
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: 'Retire' }));
 
-  const confirmation = within(rendered.getByRole('group', { name: 'Retire Plover' }));
+  const confirmation = within(rendered.getByRole('dialog', { name: 'Retire Plover?' }));
 
-  expect(confirmation.getByRole('list', { name: 'Approvals to withdraw' })).toHaveTextContent(
-    'notebook.forget (ask_4h7c)',
-  );
+  await confirmation.findByText('Forget the note “Spare key”');
+
+  const withdrawn = confirmation.getByRole('list', { name: 'Approvals to withdraw' });
+
+  expect(
+    within(withdrawn)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toStrictEqual(['Forget the note “Spare key”', 'garden.water (ask_9w2k)']);
 
   expect(collectPresses()).toStrictEqual([]);
 
@@ -1423,7 +1452,9 @@ test('it finds a linked held schedule across pages and cancels that schedule', a
     modules: [agentsModule, scheduledThreadsModule],
   });
 
-  const button = await page.findByRole('button', { name: 'Cancel schedule' });
+  const button = await page.findByRole('button', {
+    name: 'Schedule actions for Check the reef survey.',
+  });
 
   const row = page.getByRole('listitem');
 
@@ -1431,9 +1462,11 @@ test('it finds a linked held schedule across pages and cancels that schedule', a
     expect(row).toHaveFocus();
   });
 
-  const source = within(row).getByRole('link', { name: 'Opening message source' });
+  const source = within(row).getByRole('link', { name: 'Source' });
 
-  const details = await within(row).findByText('Opens for Finch · Written by Finch · Set by You');
+  const details = await within(row).findByText('You scheduled this for Finch.');
+
+  const author = within(row).getByText('Written by Finch.');
 
   stub.updateValueByInput('conversation.list-schedules', (input) =>
     pickField(input, 'cursor') === '35'
@@ -1442,15 +1475,21 @@ test('it finds a linked held schedule across pages and cancels that schedule', a
   );
 
   await user.click(button);
-  await page.findByText(/^Cancelled ·/u);
+  await user.click(page.getByRole('menuitem', { name: 'Cancel schedule' }));
+  await user.click(page.getByRole('button', { name: 'Cancel schedule' }));
+  await page.findByText('Nothing scheduled.');
+  await user.click(page.getByRole('checkbox', { name: 'Show all' }));
+  await page.findByText('Cancelled');
 
   expect({
     source: source.getAttribute('href'),
     details: details.textContent,
+    author: author.textContent,
     changes: stub.calls.filter((call) => call.clientActionID !== undefined),
   }).toStrictEqual({
     source: '/',
-    details: 'Opens for Finch · Written by Finch · Set by You',
+    details: 'You scheduled this for Finch.',
+    author: 'Written by Finch.',
     changes: [
       {
         operation: 'conversation.cancel-schedule',

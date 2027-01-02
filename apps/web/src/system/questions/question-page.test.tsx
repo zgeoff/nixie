@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
+import { userEvent } from '@testing-library/user-event';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { QuestionPage } from './question-page.tsx';
 
 function setupTest() {
-  return { stub: buildStubNixie({ 'kernel.actors': [] }) };
+  return { user: userEvent.setup(), stub: buildStubNixie({ 'kernel.actors': [] }) };
 }
 
 test('it shows the one card whole, read by its ID', async () => {
@@ -38,7 +39,7 @@ test('it shows a card that had closed before you opened the page, with no button
     nixie: ctx.stub.nixie,
   });
 
-  const ended = await rendered.findByRole('status');
+  const ended = await rendered.findByText(/^It was withdrawn/u);
 
   expect({
     words: ended.textContent,
@@ -63,6 +64,29 @@ test('it says when the card did not load, and not that nixie has none', async ()
   expect(alert.textContent).toBe(
     'The action did not load. nixie is stopping or has not started. Try again in a moment.',
   );
+});
+
+test('it retries a failed approval link without leaving the page', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.questions', { kind: 'stopped', hasBegun: false });
+
+  const rendered = renderWithRouter(<QuestionPage questionID="question-7" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  await rendered.findByRole('alert');
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion({ id: 'question-7' })]);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  const choice = await rendered.findByRole('button', { name: 'Water' });
+
+  expect({ label: choice.textContent, error: rendered.queryByRole('alert') }).toStrictEqual({
+    label: 'Water',
+    error: null,
+  });
 });
 
 test('it says so when nixie has no such card', async () => {

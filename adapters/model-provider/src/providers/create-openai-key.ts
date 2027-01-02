@@ -18,6 +18,7 @@ export function createOpenaiKey(): ModelSource<PastedKey> {
       kind: 'paste',
       sites: buildSites(ROUTE),
       asks: "Paste an API key. Make one in OpenAI's platform settings, under API keys.",
+      credentialName: 'API key',
     },
     models: readListedModels('openai'),
     pricesFrom: PRICES_FROM,

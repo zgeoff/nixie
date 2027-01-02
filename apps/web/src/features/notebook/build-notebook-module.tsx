@@ -1,6 +1,7 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useRef } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
 import { NOTEBOOK_READS, NOTE_SUBJECT_TYPE } from './constants.ts';
@@ -73,13 +74,22 @@ function buildNotebookRoutes(
 
 function NotebookRoute(): ReactNode {
   const navigate = useNavigate();
+  const draft = useRef<string | null>(null);
   const search = readNotebookSearch(useSearch({ strict: false }));
 
   return (
     <NotebookPage
-      key={JSON.stringify(search)}
-      onSearch={(next) => {
-        void navigate({ to: '/notebook', search: next });
+      onSearch={(next, isTyping) => {
+        const current = JSON.stringify(search);
+        const target = JSON.stringify(next);
+        const replace = draft.current === current;
+
+        if (target === current && isTyping === true) {
+          return;
+        }
+
+        draft.current = isTyping === true ? target : null;
+        void navigate({ to: '/notebook', search: next, replace });
       }}
       search={search}
     />

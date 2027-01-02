@@ -34,6 +34,7 @@ import { buildScreenScroll } from './screen/build-screen-scroll.ts';
 import { buildScreenType } from './screen/build-screen-type.ts';
 import { buildScreenshot } from './screen/build-screenshot.ts';
 import { copyDesktop } from './session/copy-desktop.ts';
+import { createDesktopPreviews } from './session/create-desktop-previews.ts';
 import type { DesktopPlan } from './session/open-desktop.ts';
 import { buildExportFile } from './shell/build-export-file.ts';
 import { buildReadFile } from './shell/build-read-file.ts';
@@ -93,6 +94,7 @@ export function createComputer(options: ComputerOptions) {
   const desktop: DesktopPlan = {
     sandboxes: kit.uses.desktop ?? null,
     ...guest,
+    previews: createDesktopPreviews(),
     run: { id: null, lastTab: 0, hasNewDisk: false },
     acts: {
       open: 0,

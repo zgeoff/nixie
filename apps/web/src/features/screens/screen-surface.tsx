@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import type { Scene } from '@heynixie/screen-page';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { LayoutGrid } from './layout-grid.tsx';
 import { PageRegion } from './page-region.tsx';
 import { pickSurface } from './pick-surface.ts';

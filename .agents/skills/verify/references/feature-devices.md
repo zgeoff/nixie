@@ -5,18 +5,19 @@ own, the user sees every passkey, adds one and removes one.
 
 ## Sub-features
 
-- browsers: each browser with its name, its kind and whether it is the one in use. The user signs
-  out any other one, and the page first names every browser that ends with it.
+- browsers: press "Sign out this browser" on the first row. Check the count of unsent messages when
+  shown. Press Escape to stay signed in. Before signing out another browser, check which sessions
+  might end with it.
 - signed-out-page: after the user signs a browser out from another one, the signed-out browser shows
   the enrolment form. Can't be driven: the harness has one browser, which holds one session at a
   time.
-- passkeys: the user adds a passkey with a code from the host, and removes one with a tap.
+- passkeys: check the active passkeys. Expand "Removed passkeys" to see past ones. If a locked item
+  needs a passkey, check which item prevents removal.
 - second-passkey: the user adds one more passkey. Can't be driven: a tab's virtual authenticator
   refuses to make a second one for nixie.
 - replace-the-others: with ten passkeys, or once nixie's address changed, the user is warned in a
-  dialog that adding one removes every other one. The dialog keeps the name and the code that the
-  user typed on the page. Can't be driven: a tab's virtual authenticator refuses to make a second
-  passkey for nixie.
+  dialog that adding one removes every other one. Can't be driven: a tab's virtual authenticator
+  refuses to make a second passkey for nixie.
 - automatic-lock: the user sets when the browser in use locks itself. It shows once nixie holds a
   passkey, and the [lock map](feature-lock.md) drives it.
 - host-commands: with nobody signed in, the user lists and changes the same things with
@@ -25,17 +26,21 @@ own, the user sees every passkey, adds one and removes one.
 
 ## How a user reaches it
 
-- Open "Devices" or "Passkeys" in the main navigation.
+- In Tinker, open "Devices" or "Passkeys". From "Passkeys", follow "Auto-lock" and check the setting
+  on "This browser".
 - Run one of the commands on the host.
 
 ## How to drive it
 
-To put a second browser on the list, sign in again under another name. The first one stays, because
-it never signed out. Then sign the first one out:
+To put a second browser on the list, sign in again under another name. The first browser stays
+signed in. Then sign out the first browser.
 
 ```wringer
 bun verify sign-in --reset --device 'garden phone'
 bun verify browser goto /devices
+bun verify browser click --role button --name 'Sign out hallway tablet'
+bun verify browser press Escape
+bun verify browser snapshot --until-text 'button "Sign out hallway tablet"'
 bun verify browser click --role button --name 'Sign out hallway tablet'
 bun verify browser click --role button --name 'Sign it out'
 ```
@@ -43,10 +48,15 @@ bun verify browser click --role button --name 'Sign it out'
 - To run a host command, take `cli` and `db` from `data.endpoints` of `bun verify status`, and run
   `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> sessions`. To sign a wall screen in, run
   `enrol-code screen` the same way, and type its code as the [screens map](feature-screens.md) says.
-- To add a passkey, open `/passkeys`. Get a code with the host command `enrol-code`, type it into
-  "Code from nixie enrol-code" with `browser type`, and press "Add with the code". Type a made-up
-  code first for the wrong-code path.
-- To remove a passkey, press "Remove" beside it and confirm. The tab answers the tap by itself.
+- To add the first passkey, open `/passkeys` and press "Add a passkey". Press "Add a passkey" in the
+  dialog. If it asks for a code, get one with `enrol-code` on the host.
+- To check a refused code, press "Add a passkey" again once the page lists a passkey. Use
+  `browser type` to enter a made-up code in "Code from nixie enrol-code". Press "Add a passkey" in
+  the dialog by its ref, and check the error.
+- To cancel removal, press "Remove" beside a passkey. Choose "Keep it". Check that the passkey stays
+  under "Active".
+- To remove the passkey, press "Remove" again. Press "Remove the passkey". The test browser taps for
+  you. Open "Removed passkeys" to find the name.
 
 ## Gotchas
 

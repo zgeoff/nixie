@@ -292,6 +292,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'agent.turns': ['you'],
     'agent.read-results': callers,
     'rules.list': ['you', ...callers, 'host'],
+
+    // It names every operation this installation has, also those an agent may not call.
+    'rules.list-effects': ['you'],
+
     'rules.read-later-times': ['you'],
     'rules.history': ['you', ...callers],
     'rules.test': ['you', ...callers],
@@ -399,6 +403,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.add-agent-to-thread': callers,
     'conversation.remove-agent-from-thread': callers,
     'conversation.create-thread': ['you'],
+    'conversation.rename-thread': ['you'],
     'conversation.send': ['you'],
     'conversation.read-thread': ['you'],
     'conversation.change-model': ['you'],

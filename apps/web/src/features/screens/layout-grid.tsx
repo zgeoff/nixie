@@ -1,6 +1,6 @@
+import { css } from '@heynixie/design-system/css';
 import type { Scene, ScenePage } from '@heynixie/screen-page';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 
 export interface LayoutGridProps {
   readonly layout: NonNullable<Scene['layout']>;

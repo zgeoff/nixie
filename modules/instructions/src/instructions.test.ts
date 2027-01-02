@@ -1683,7 +1683,22 @@ test('it requires the selected agent to take part in the requested thread', asyn
   expect(preview).toMatchObject({ kind: 'refused', refusal: { kind: 'unavailable' } });
 });
 
-test('it refuses an invalid shared draft without quoting the invalid value in its action log', async () => {
+test.each([
+  {
+    name: 'a draft that names a part the prompt does not have, without quoting it',
+    draft: { version: null, body: '{{ indigo-tag }}' },
+    refusal: {
+      kind: 'unknown-name',
+      message:
+        'The draft names a part or value this prompt does not accept. Check the names from instructions_read.',
+    },
+  },
+  {
+    name: 'a draft of an older version of the text',
+    draft: { version: 4, body: 'Explain less.' },
+    refusal: { kind: 'stale', message: expect.stringContaining('changed after') },
+  },
+])('it refuses $name', async (row) => {
   const ctx = await setupTest();
   const host = await ctx.startThreadHost();
 
@@ -1706,17 +1721,10 @@ test('it refuses an invalid shared draft without quoting the invalid value in it
 
   const preview = await host.capability().act('instructions.render', {
     agentID: 'bee',
-    draft: { prompt: 'shared', part: 'explanation', version: null, body: '{{ indigo-tag }}' },
+    draft: { prompt: 'shared', part: 'explanation', ...row.draft },
   });
 
-  expect(preview).toMatchObject({
-    kind: 'refused',
-    refusal: {
-      kind: 'draft',
-      message:
-        'The draft names a part or value this prompt does not accept. Check the names from instructions_read.',
-    },
-  });
+  expect(preview).toMatchObject({ kind: 'refused', refusal: row.refusal });
 });
 
 test('it reads one agent’s instructions and history independently of another agent', async () => {

@@ -2,7 +2,13 @@ import { ERASED_KIND } from '@heynixie/events';
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import { parseVersionsClear } from '@heynixie/versions';
 import type { Transaction } from 'kysely';
-import { EDITED_KIND, MEMORY_ITEM_TYPE, WRITTEN_KIND } from '../constants.ts';
+import {
+  ACTION_SOURCE_TYPE,
+  EDITED_KIND,
+  MEMORY_ITEM_TYPE,
+  NOTICE_ACTION_ROLE,
+  WRITTEN_KIND,
+} from '../constants.ts';
 import type { MemoryOwnTables, MemoryTables } from '../types.ts';
 import { parseMemoryClear } from './parse-memory-clear.ts';
 import type { ParsedClear } from './parse-memory-clear.ts';
@@ -19,7 +25,7 @@ const MEMORY_ITEM_KINDS = [
 // version's clear facts and local changes. Keep imported end-time facts for history alone.
 export const memoryFactsProjection: Projection<MemoryTables> = {
   name: 'facts',
-  version: 9,
+  version: 10,
   kinds: [...MEMORY_ITEM_KINDS, ERASED_KIND],
   reset: async (db) => {
     const own = toOwnTables(db);
@@ -36,6 +42,7 @@ export const memoryFactsProjection: Projection<MemoryTables> = {
           .insertInto('memory_changes')
           .values({
             change_id: event.eventID,
+            action_id: null,
             item_id: event.subject.id,
             seq: event.seq,
             made_by: 'owner',
@@ -65,10 +72,16 @@ export const memoryFactsProjection: Projection<MemoryTables> = {
         event.origin === 'native' &&
         (clear.kind !== 'version' || clear.wordsVersion === clear.version);
 
+      const action = event.references.find(
+        (reference) =>
+          reference.role === NOTICE_ACTION_ROLE && reference.target.type === ACTION_SOURCE_TYPE,
+      );
+
       await own
         .insertInto('memory_changes')
         .values({
           change_id: event.eventID,
+          action_id: action?.target.id ?? null,
           item_id: event.subject.id,
           seq: event.seq,
           made_by: maker.madeBy,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MAX_MOVED_ITEMS, MEMORY_SUBJECTS } from '../constants.ts';
-import { itemIDField, topicField } from './content-fields.ts';
+import { itemIDField, topicField, versionField } from './content-fields.ts';
 
 const subject = z
   .enum(MEMORY_SUBJECTS, { error: "set subject to 'owner', 'shared' or 'self'" })
@@ -29,16 +29,45 @@ const movedItems = z
   .max(MAX_MOVED_ITEMS, { error: `set items to at most ${MAX_MOVED_ITEMS} IDs` })
   .describe('Single items to move, by their IDs. Leave out from with it.');
 
+const expected = z
+  .array(
+    z.strictObject({
+      itemID: itemIDField,
+      version: versionField,
+      state: z.enum(['active', 'retired']).describe('The state you read for this item.'),
+    }),
+  )
+  .max(MAX_MOVED_ITEMS)
+  .describe(
+    'The version and state you read for each ID in items, in the same order. If any changed, nothing moves. Leave this out to move the latest versions or when you give from.',
+  );
+
 // One of from and items, which the operation can say only in words: a model's tool takes one object.
 export const moveTopicInput = z
   .strictObject({
     from: source.exactOptional(),
     items: movedItems.exactOptional(),
+    expected: expected.exactOptional(),
     to: target,
   })
   .refine((input) => (input.from === undefined) !== (input.items === undefined), {
     error: 'give exactly one of from and items',
     abort: true,
-  });
+  })
+  .refine(
+    (input) => {
+      const items = input.items;
+
+      return (
+        input.expected === undefined ||
+        (items !== undefined &&
+          items.length === input.expected.length &&
+          input.expected.every((item, index) => item.itemID === items[index]))
+      );
+    },
+    {
+      error: 'give the version and state of each item in the same order as items',
+    },
+  );
 
 export type MoveTopicInput = z.infer<typeof moveTopicInput>;

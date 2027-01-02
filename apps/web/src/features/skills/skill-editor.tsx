@@ -1,10 +1,10 @@
+import { Inline, Notice, Pressable, Section, Stack } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { FileChanges } from './file-changes.tsx';
 import { formatVersion } from './format-version.ts';
 import { SkillFilesForm } from './skill-files-form.tsx';
@@ -18,7 +18,7 @@ interface Draft {
   readonly files: readonly SkillFile[];
 }
 
-export interface SkillEditorProps {
+interface SkillEditorProps {
   // the newest version of the skill
   readonly skill: OpenedSkill;
 }
@@ -27,6 +27,7 @@ export interface SkillEditorProps {
 export function SkillEditor(props: SkillEditorProps): ReactNode {
   const skill = props.skill;
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [isReviewing, setReviewing] = useState(false);
   const press = usePress('skills.write', draft);
   const readAgain = useSkillReads();
 
@@ -42,6 +43,7 @@ export function SkillEditor(props: SkillEditorProps): ReactNode {
     onSuccess: async () => {
       await readAgain();
 
+      setReviewing(false);
       setDraft(null);
     },
     onError: readAgain,
@@ -52,11 +54,10 @@ export function SkillEditor(props: SkillEditorProps): ReactNode {
 
   if (draft === null && skill.state === 'retired') {
     return (
-      <section aria-label="Files" className={pageStyles.stack}>
-        <h2 className={pageStyles.subheading}>Files</h2>
-        <p className={pageStyles.muted}>Bring the skill back to edit it.</p>
+      <Section title="Files">
+        <p>Bring the skill back to edit it.</p>
         <SkillFilesList files={skill.contents} label="Files" />
-      </section>
+      </Section>
     );
   }
 
@@ -64,34 +65,48 @@ export function SkillEditor(props: SkillEditorProps): ReactNode {
   const isStuck = skill.state === 'retired';
   const isBehind = draft !== null && !isStuck && !save.isPending && draft.base !== skill.version;
 
-  return (
-    <section aria-label="Edit the skill" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>Files</h2>
-      <SkillFilesForm
-        files={files}
-        onChange={(changed) => {
-          save.reset();
+  const drop = () => {
+    save.reset();
 
-          setDraft({ ...(draft ?? start), files: changed });
-        }}
-      />
+    setReviewing(false);
+    setDraft(null);
+  };
+
+  return (
+    <Section detail={draft === null ? null : 'Unsaved changes'} title="Files">
+      <fieldset disabled={save.isPending}>
+        <SkillFilesForm
+          files={files}
+          onChange={(changed) => {
+            save.reset();
+
+            setReviewing(false);
+            setDraft({ ...(draft ?? start), files: changed });
+          }}
+        />
+      </fieldset>
       {isStuck ? (
-        <p role="alert">
-          This skill is retired now. Bring it back to save your text, which stays until you leave
-          the page.
-        </p>
+        <Notice tone="pink">
+          <p role="alert">
+            This skill is retired now. Bring it back to save your text, which stays until you leave
+            the page.
+          </p>
+        </Notice>
       ) : null}
       {isBehind ? (
-        <div aria-label="A newer version" className={pageStyles.stack} role="group">
-          <p role="alert">
-            The skill changed to version {formatVersion(skill.version)} while you edited. Your text
-            is kept. This is how it differs:
-          </p>
+        <Stack aria-label="A newer version" role="group">
+          <Notice tone="pink">
+            <p role="alert">
+              The skill changed to version {formatVersion(skill)} while you edited. Your text is
+              kept. Review the changes before saving.
+            </p>
+          </Notice>
           <FileChanges after={files} before={skill.contents} label="Your text beside it" />
-          <div className={pageStyles.actions}>
-            <button
-              className={pageStyles.button}
+          <Inline>
+            <Pressable
               disabled={save.isPending}
+              kind="sky"
+              label="Save yours over it"
               onClick={() => {
                 const rebased = { ...start, files };
 
@@ -99,56 +114,57 @@ export function SkillEditor(props: SkillEditorProps): ReactNode {
 
                 save.mutate(rebased);
               }}
-              type="button"
-            >
-              Save yours over it
-            </button>
-            <button
-              className={pageStyles.button}
+              size="medium"
+            />
+            <Pressable
               disabled={save.isPending}
-              onClick={() => {
-                save.reset();
-
-                setDraft(null);
-              }}
-              type="button"
-            >
-              Take the new version
-            </button>
-          </div>
-        </div>
+              kind="plain"
+              label="Take the new version"
+              onClick={drop}
+              size="medium"
+            />
+          </Inline>
+        </Stack>
       ) : null}
       {draft === null || isBehind || isStuck ? null : (
-        <div className={pageStyles.actions}>
-          <button
-            className={pageStyles.button}
-            disabled={save.isPending}
-            onClick={() => {
-              save.mutate(draft);
-            }}
-            type="button"
-          >
-            {save.isPending ? 'Saving…' : 'Save'}
-          </button>
-          <button
-            className={pageStyles.button}
-            disabled={save.isPending}
-            onClick={() => {
-              save.reset();
-
-              setDraft(null);
-            }}
-            type="button"
-          >
-            Drop your changes
-          </button>
-        </div>
+        <>
+          <Inline>
+            <Pressable
+              disabled={save.isPending}
+              kind="sky"
+              label={save.isPending ? 'Saving…' : 'Save'}
+              onClick={() => {
+                save.mutate(draft);
+              }}
+              size="medium"
+            />
+            <Pressable
+              aria-expanded={isReviewing}
+              kind="plain"
+              label={isReviewing ? 'Hide changes' : 'Review changes'}
+              onClick={() => {
+                setReviewing(!isReviewing);
+              }}
+              size="medium"
+            />
+            <Pressable
+              disabled={save.isPending}
+              kind="plain"
+              label="Drop your changes"
+              onClick={drop}
+              size="medium"
+            />
+          </Inline>
+          {isReviewing ? (
+            <FileChanges before={skill.contents} after={files} label="Unsaved changes" />
+          ) : null}
+        </>
       )}
       <PressWait press={press} />
       {saved?.version === skill.version ? (
-        <p role="status">Saved as version {formatVersion(saved.version)}.</p>
+        <p role="status">Saved as version {formatVersion(skill)}.</p>
       ) : null}
       {save.isError ? <WriteProblem error={save.error} /> : null}
-    </section>
+    </Section>
   );
 }

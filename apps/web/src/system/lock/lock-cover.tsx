@@ -1,15 +1,16 @@
+import { ErrorNote, Inline, Loading, Note, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CatchBoundary } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { css } from '../../styled-system/css';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import type { WebModule } from '../modules/types.ts';
+import { AccessPanel } from '../session/access-panel.tsx';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
-import { pageStyles } from '../shell/page-styles.ts';
+import { SignOutDialog } from '../session/sign-out-dialog.tsx';
 import type { NixieClient } from '../types.ts';
 import { MESSAGE_PREFIX } from '../unsent/constants.ts';
-import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 import { removeUnsentMessages } from '../unsent/remove-unsent-messages.ts';
 import { NixieClientContext } from '../utils/nixie-client-context.ts';
 import { runUnlock } from './run-unlock.ts';
@@ -57,19 +58,49 @@ export function LockCover(props: LockCoverProps): ReactNode {
 
   return (
     <main className={cover}>
-      <div
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0,1fr)',
-          maxWidth: '34rem',
-          paddingInline: '5',
-          paddingBlock: 'clamp(1rem,8dvh,6rem)',
-          marginInline: 'auto',
-          gap: '5',
-          overflowWrap: 'anywhere',
-        })}
+      <AccessPanel
+        heading="This browser is locked"
+        besideWordmark={
+          <svg aria-hidden="true" width="40" height="44" viewBox="0 0 40 44">
+            <path
+              d="M10 21V13a10 10 0 0 1 20 0v8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="4"
+            />
+            <rect
+              x="3"
+              y="16"
+              width="34"
+              height="25"
+              rx="7"
+              className={css({ fill: 'bright.yellow', stroke: 'border.block' })}
+              strokeWidth="2.5"
+            />
+            <path
+              d="M20 26v6"
+              className={css({ stroke: 'text.onBright' })}
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+          </svg>
+        }
+        below={
+          <QueryClientProvider client={queryClient}>
+            <NixieClientContext value={nixie}>
+              {parts.map((part) => (
+                <CatchBoundary
+                  errorComponent={() => null}
+                  getResetKey={() => part.name}
+                  key={part.name}
+                >
+                  <part.OnCover />
+                </CatchBoundary>
+              ))}
+            </NixieClientContext>
+          </QueryClientProvider>
+        }
       >
-        <h1 className={pageStyles.heading}>This browser is locked</h1>
         <LockProgress state={state} />
         <CoverActions
           lock={props.lock}
@@ -77,20 +108,7 @@ export function LockCover(props: LockCoverProps): ReactNode {
           onSignedOut={props.onSignedOut}
           state={state}
         />
-        <QueryClientProvider client={queryClient}>
-          <NixieClientContext value={nixie}>
-            {parts.map((part) => (
-              <CatchBoundary
-                errorComponent={() => null}
-                getResetKey={() => part.name}
-                key={part.name}
-              >
-                <part.OnCover />
-              </CatchBoundary>
-            ))}
-          </NixieClientContext>
-        </QueryClientProvider>
-      </div>
+      </AccessPanel>
     </main>
   );
 }
@@ -99,7 +117,7 @@ function LockProgress(props: Pick<LockCoverProps, 'state'>): ReactNode {
   const state = props.state;
 
   if (state.kind === 'covered') {
-    return <p role="status">Locking…</p>;
+    return <Loading>Locking…</Loading>;
   }
 
   return state.isOnItsWay ? (
@@ -182,39 +200,55 @@ function CoverActions(props: CoverActionsProps): ReactNode {
 
   return (
     <>
-      <div className={pageStyles.actions}>
+      <Inline>
         {canOpen ? (
-          <button
-            className={pageStyles.button}
+          <Pressable
+            label="Open with your passkey"
+            size="medium"
+            kind="sky"
+            aria-busy={isOpening}
             disabled={isOpening || isSigningOut}
             onClick={() => {
               void open();
             }}
-            type="button"
-          >
-            Open with your passkey
-          </button>
+          />
         ) : null}
-        <button
-          className={pageStyles.button}
+        <Pressable
+          aria-busy={isSigningOut}
           disabled={isSigningOut}
+          kind="plain"
+          label="Sign out"
           onClick={() => {
-            if (lost > 0 && !isAsking) {
-              setAsking(true);
-            } else {
-              void signOut();
-            }
+            setMessage(null);
+            setAsking(true);
           }}
-          type="button"
-        >
-          {isAsking ? `Sign out and remove ${lost === 1 ? 'it' : 'them'}` : 'Sign out'}
-        </button>
-      </div>
-      <p className={pageStyles.muted}>
-        Lost your passkey? Sign out and enrol this browser again with a new code.
-      </p>
-      {isAsking ? <p role="status">{describeLostMessages(lost)}</p> : null}
-      {message === null ? null : <p role="alert">{message}</p>}
+          size="medium"
+        />
+        {isAsking ? (
+          <SignOutDialog
+            lost={lost}
+            pending={isSigningOut}
+            onCancel={() => {
+              setAsking(false);
+            }}
+            onConfirm={() => {
+              void signOut();
+            }}
+          >
+            <CoverProblem message={message} />
+          </SignOutDialog>
+        ) : null}
+      </Inline>
+      <Note>Lost your passkey? Sign out and enrol this browser again with a new code.</Note>
+      {isAsking ? null : <CoverProblem message={message} />}
     </>
   );
+}
+
+interface CoverProblemProps {
+  readonly message: string | null;
+}
+
+function CoverProblem(props: CoverProblemProps): ReactNode {
+  return props.message === null ? null : <ErrorNote>{props.message}</ErrorNote>;
 }

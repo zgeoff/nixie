@@ -1,22 +1,23 @@
+import { CodeBlock, Disclosure, Empty, Inline, Pressable, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { WordDiff } from '../../system/text/word-diff.tsx';
 import { ResetControl } from './reset-control.tsx';
-import { textBox } from './text-box.ts';
-import { TextDifference } from './text-difference.tsx';
+import { SavedNote } from './saved-note.tsx';
 import { TextEditor } from './text-editor.tsx';
-import type { OnPromptPreview, ShownText, TextDraft } from './types.ts';
+import type { PreviewJoin, ShownText, TextDraft } from './types.ts';
 
 export interface TextSectionProps {
   readonly prompt: string;
   readonly agentID?: string | undefined;
-  readonly onPreview?: OnPromptPreview | undefined;
+  readonly preview?: PreviewJoin | undefined;
 
   // What names the text among every other one of the page, such as safety in Conversation.
   readonly name: string;
   readonly text: ShownText;
   readonly version: number | null;
+
+  // the version that your last change here made, or null before any
+  readonly saved: number | null;
 
   // false in a prompt that this nixie lacks, which only a reset of the whole prompt clears
   readonly canReset: boolean;
@@ -32,38 +33,35 @@ export interface TextSectionProps {
 export function TextSection(props: TextSectionProps): ReactNode {
   const text = props.text;
   const shown = text.yours ?? text.builtIn ?? '';
+  const words = <CodeBlock label={`Text of ${props.name}`}>{shown}</CodeBlock>;
+
+  const body =
+    text.yours === null && shown.length > 600 ? (
+      <Disclosure label="Read built-in text">{words}</Disclosure>
+    ) : (
+      words
+    );
+
   const isGone = text.part !== null && text.builtIn === null;
 
   return (
-    <section aria-label={props.name} className={pageStyles.stack}>
-      {text.part === null ? null : (
-        <>
-          <h3 className={pageStyles.subheading}>{text.label}</h3>
-          <p className={pageStyles.muted}>{describeSource(text)}</p>
-        </>
-      )}
-      {shown === '' ? (
-        <p className={pageStyles.muted}>Empty.</p>
-      ) : (
-        <pre className={textBox}>{shown}</pre>
-      )}
+    <Stack>
+      {shown === '' ? <Empty>Empty.</Empty> : body}
       {text.yours === null || text.builtIn === null ? null : (
         <Disclosure label="What differs from the built-in text">
-          <TextDifference
-            after={text.yours}
-            before={text.builtIn}
-            label={`What you changed in ${props.name}`}
-          />
+          <CodeBlock label={`What you changed in ${props.name}`}>
+            <WordDiff after={text.yours} before={text.builtIn} />
+          </CodeBlock>
         </Disclosure>
       )}
+      <SavedNote version={props.saved} />
       {props.draft === null ? (
-        <div className={pageStyles.actions}>
+        <Inline>
           {isGone ? null : (
             <Pressable
-              size="medium"
+              aria-label={`Edit ${props.name}`}
               kind="plain"
               label="Edit"
-              aria-label={`Edit ${props.name}`}
               onClick={() => {
                 props.onDraft({
                   text: shown,
@@ -72,7 +70,7 @@ export function TextSection(props: TextSectionProps): ReactNode {
                   yours: text.yours,
                 });
               }}
-              type="button"
+              size="small"
             />
           )}
           {!props.canReset || text.yours === null ? null : (
@@ -85,11 +83,10 @@ export function TextSection(props: TextSectionProps): ReactNode {
               version={props.version}
             />
           )}
-        </div>
+        </Inline>
       ) : (
         <TextEditor
           agentID={props.agentID}
-          onPreview={props.onPreview}
           draft={props.draft}
           label={props.name}
           onChange={props.onDraft}
@@ -101,18 +98,11 @@ export function TextSection(props: TextSectionProps): ReactNode {
             props.onSaved(version);
           }}
           part={text.part}
+          preview={props.preview}
           prompt={props.prompt}
           values={text.values}
         />
       )}
-    </section>
+    </Stack>
   );
-}
-
-function describeSource(text: ShownText): string {
-  if (text.builtIn === null) {
-    return 'Yours, for a part that this nixie no longer has';
-  }
-
-  return text.yours === null ? 'Built in' : 'Yours';
 }

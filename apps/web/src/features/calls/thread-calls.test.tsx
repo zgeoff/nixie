@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  Outlet,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -15,7 +16,9 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { CallBar } from './call-bar.tsx';
 import { CallBrowserContext } from './call-browser-context.ts';
+import { callsModule } from './calls-module.tsx';
 import { buildMockCallsRead } from './test-utils/build-mock-calls-read.ts';
 import { buildStubCallBrowser } from './test-utils/build-stub-call-browser.ts';
 import { ThreadCalls } from './thread-calls.tsx';
@@ -57,11 +60,19 @@ function setupTest() {
       path: string,
       agents: ThreadPanelProps['agents'] = [{ agentID: 'agent-fern', name: 'Fern' }],
     ) => {
-      const root = createRootRoute();
+      const root = createRootRoute({
+        component: () => (
+          <>
+            <CallBar />
+            <Outlet />
+          </>
+        ),
+      });
 
       const router = createRouter({
         history: createMemoryHistory({ initialEntries: [path] }),
         routeTree: root.addChildren([
+          ...(callsModule.routes?.(root) ?? []),
           createRoute({
             getParentRoute: () => root,
             path: '$',
@@ -78,7 +89,17 @@ function setupTest() {
         </MicrophoneContext>,
         {
           nixie,
-          modules: [{ name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` }],
+          modules: [
+            { name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` },
+            {
+              name: 'agents',
+              useThreadAgents: () => ({
+                agents: agents.map((agent) => ({ ...agent, state: 'active' })),
+                isError: false,
+                refetch: () => {},
+              }),
+            },
+          ],
         },
       );
 
@@ -117,7 +138,9 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
   await rendered.findByText('Connected');
 
   const time = rendered.getByRole('timer').textContent;
-  const saves = rendered.queryAllByText('Save call log').length;
+  const save = rendered.getByRole('button', { name: 'Save call log' });
+
+  expect(save).toHaveAccessibleDescription('Download timing and volume levels as JSON.');
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
 
@@ -125,7 +148,7 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
 
   expect({
     time,
-    saves,
+    saves: rendered.queryAllByRole('button', { name: 'Save call log' }).length,
     ended: ended.textContent,
     again: rendered.queryAllByRole('button', { name: 'Close' }).length,
     hangUps: ctx.readInputs('calls.hang-up'),
@@ -138,7 +161,7 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
   });
 });
 
-test('it keeps the words of a call closed until you ask for them, and lists what was said, oldest first', async () => {
+test('it opens the live call thread from Transcript and keeps call controls beside it', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('threads.read', {
@@ -163,22 +186,56 @@ test('it keeps the words of a call closed until you ask for them, and lists what
 
   await ctx.user.click(start);
 
-  const show = await rendered.findByRole('button', { name: 'Show the words' });
+  const show = await rendered.findByRole('link', { name: 'Transcript' });
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      asked: {
+        state: 'live',
+        endedBy: null,
+        isHere: true,
+        wasLive: true,
+        connectionID: null,
+        summaryReason: null,
+        threadID: 'calls/call-1',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+      },
+    }),
+  );
 
   const readsBefore = ctx.readInputs('threads.read');
 
   await ctx.user.click(show);
   await rendered.findByText('Friday at nine.');
 
+  expect(rendered.router.state.location.pathname).toBe('/call-transcript/call-1');
+  expect(rendered.queryByRole('region', { name: 'Call' })).toBeNull();
+
+  expect(rendered.getByRole('link', { name: 'Back to the call' })).toHaveAttribute(
+    'href',
+    '/threads/garden',
+  );
+
+  expect(rendered.queryByRole('link', { name: 'Back to the thread' })).toBeNull();
+  expect(rendered.getByRole('button', { name: 'Hang up' })).toBeEnabled();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Mute' }));
+
+  expect(rendered.getByRole('button', { name: 'Unmute' })).toBeEnabled();
+
   const words = rendered.getByRole('region', { name: 'Words of the call' });
 
   expect({
     readsBefore,
+    speaker: within(words).getByText('Fern').textContent,
     count: within(words).getAllByRole('listitem').length,
     lines: words.textContent?.match(/When is the plumber\?|Friday at nine\.|— forgotten/gu),
     reads: ctx.readInputs('threads.read'),
   }).toStrictEqual({
     readsBefore: [],
+    speaker: 'Fern',
     count: 3,
     lines: ['When is the plumber?', 'Friday at nine.', '— forgotten'],
     reads: [{ threadID: 'calls/call-1', limit: 50, newestFirst: true }],
@@ -203,11 +260,32 @@ test('it keeps a forgotten line of a call gone when nixie cannot be read again',
 
   await ctx.user.click(start);
 
-  const show = await rendered.findByRole('button', { name: 'Show the words' });
+  const show = await rendered.findByRole('link', { name: 'Transcript' });
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      asked: {
+        state: 'live',
+        endedBy: null,
+        isHere: true,
+        wasLive: true,
+        connectionID: null,
+        summaryReason: null,
+        threadID: 'calls/call-1',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+      },
+    }),
+  );
 
   await ctx.user.click(show);
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const actions = await rendered.findByRole('button', { name: 'Line actions' });
+
+  await ctx.user.click(actions);
+
+  const forget = rendered.getByRole('menuitem', { name: 'Forget' });
 
   ctx.stub.updateResult('threads.read', {
     kind: 'failed',
@@ -218,8 +296,11 @@ test('it keeps a forgotten line of a call gone when nixie cannot be read again',
   await ctx.user.click(forget);
   await ctx.user.click(rendered.getByRole('button', { name: 'Forget for good' }));
   await rendered.findByText('— forgotten');
-  await ctx.user.click(rendered.getByRole('button', { name: 'Hide the words' }));
-  await ctx.user.click(rendered.getByRole('button', { name: 'Show the words' }));
+  await ctx.user.click(rendered.getByRole('link', { name: 'Back to the call' }));
+
+  const reopen = await rendered.findByRole('link', { name: 'Transcript' });
+
+  await ctx.user.click(reopen);
 
   const words = await rendered.findByRole('region', { name: 'Words of the call' });
 
@@ -232,7 +313,52 @@ test('it keeps a forgotten line of a call gone when nixie cannot be read again',
   });
 });
 
-test('it says why a call did not start, and offers another try', async () => {
+test('it moves the focus to Close once you hang up on the page of the thread', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findCallButton();
+
+  await ctx.user.click(start);
+
+  const hangUp = await rendered.findByRole('button', { name: 'Hang up' });
+
+  await ctx.user.click(hangUp);
+
+  const close = await rendered.findByRole('button', { name: 'Close' });
+
+  expect(close).toHaveFocus();
+});
+
+test('it calls again when you press Try again after you allow the microphone', async () => {
+  const ctx = setupTest();
+
+  ctx.microphone.setPermission('denied');
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findCallButton();
+
+  await ctx.user.click(start);
+
+  const again = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.microphone.setPermission('granted');
+
+  await ctx.user.click(again);
+
+  const hangUp = await rendered.findByRole('button', { name: 'Hang up' });
+
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.start')).toStrictEqual([
+      { tabID: expect.toBeString(), threadID: 'garden', agentID: 'agent-fern' },
+    ]);
+  });
+
+  expect(hangUp).toBeEnabled();
+});
+
+test('it says why a call did not start, and closes the notice', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateResult('calls.start', {
@@ -251,7 +377,7 @@ test('it says why a call did not start, and offers another try', async () => {
 
   const text = alert.textContent;
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Close' }));
   await rendered.findCallButton();
 
   expect(text).toBe('A call is already running.');
@@ -383,7 +509,7 @@ test('it stops ringing here once another device declines the call', async () => 
 
   const rendered = ctx.renderThread('/threads/garden?ring=call-7');
 
-  await rendered.findByText('nixie is calling you.');
+  await rendered.findByText('Fern is calling you.');
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead());
 
@@ -458,7 +584,7 @@ test('it says how a ring that is over ended, and offers a call instead', async (
   });
 });
 
-test('it shows Answer again after a blocked microphone, while the call still rings', async () => {
+test('it answers the ring when you press Try again after you allow the microphone', async () => {
   const ctx = setupTest();
 
   ctx.microphone.setPermission('denied');
@@ -487,7 +613,47 @@ test('it shows Answer again after a blocked microphone, while the call still rin
 
   const again = await rendered.findByRole('button', { name: 'Try again' });
 
+  ctx.microphone.setPermission('granted');
+
   await ctx.user.click(again);
+
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.answer')).toStrictEqual([
+      { callID: 'call-7', tabID: expect.toBeString() },
+    ]);
+  });
+});
+
+test('it shows Answer again after a blocked microphone, while the call still rings', async () => {
+  const ctx = setupTest();
+
+  ctx.microphone.setPermission('denied');
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  await ctx.user.click(answer);
+
+  const close = await rendered.findByRole('button', { name: 'Close' });
+
+  await ctx.user.click(close);
   await rendered.findByRole('button', { name: 'Answer' });
 
   expect(ctx.readInputs('calls.answer')).toStrictEqual([]);
@@ -557,11 +723,14 @@ test('it offers a call of your own once you have read that your answer came too 
     'This call is no longer ringing. Another device answered it, or it ended.',
   );
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+  const again = rendered.queryByRole('button', { name: 'Try again' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Close' }));
 
   const start = await rendered.findCallButton();
 
   expect(start).toBeInTheDocument();
+  expect(again).toBeNull();
   expect(rendered.queryByRole('button', { name: 'Answer' })).toBeNull();
 });
 
@@ -614,7 +783,7 @@ test('it says that your calls did not load, and loads them again', async () => {
 
   await ctx.user.click(button);
 
-  const again = rendered.getByRole('button', { name: 'Load it again' });
+  const again = rendered.getByRole('button', { name: 'Try again' });
   const text = rendered.getByRole('alert').textContent;
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead());
@@ -704,6 +873,28 @@ test('it explains the missing permission on a connected speech account', async (
   expect(rendered.getByText(/Allow live speech for this account/u)).toBeVisible();
   expect(rendered.getByRole('link', { name: 'Call settings' })).toBeVisible();
   expect(ctx.readInputs('calls.start')).toStrictEqual([]);
+});
+
+test('it closes the note under Call on Escape, with the focus on Call', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const button = await rendered.findCallButton();
+
+  await ctx.user.click(button);
+  await ctx.user.tab();
+
+  const link = rendered.getByRole('link', { name: 'Call settings' });
+  const hadFocus = link === document.activeElement;
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(hadFocus).toBe(true);
+  expect(rendered.queryByRole('link', { name: 'Call settings' })).toBeNull();
+  expect(button).toHaveFocus();
 });
 
 test('it sends an unconnected caller to Call settings, and offers no call', async () => {
@@ -889,4 +1080,66 @@ test('it says that you declined a newer ring, and never goes back to the old one
     canCall: !start.hasAttribute('disabled'),
     old: rendered.queryAllByText('The call went unanswered.').length,
   }).toStrictEqual({ canCall: true, old: 0 });
+});
+
+test('it names the caller and shows how long you have to answer in a shared thread', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-moss',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden', [
+    { agentID: 'agent-fern', name: 'Fern' },
+    { agentID: 'agent-moss', name: 'Moss' },
+  ]);
+
+  const incoming = await rendered.findByRole('region', { name: 'Incoming call' });
+
+  act(() => {
+    ctx.timer.advance(2000);
+  });
+
+  expect(incoming).toHaveTextContent('Moss is calling you.');
+  expect(within(incoming).getByRole('timer', { name: 'Time to answer' })).toHaveTextContent('0:43');
+});
+
+test('it keeps a log marker on the call without leaving a diagnostics panel open', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findCallButton();
+
+  await ctx.user.click(start);
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(1);
+  });
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+    ctx.sockets.opened[0]?.push('ready');
+  });
+
+  const diagnostics = rendered.getByRole('button', { name: 'Call log actions' });
+
+  await ctx.user.click(diagnostics);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Mark interruption' }));
+
+  expect(diagnostics).toHaveAttribute('aria-expanded', 'false');
+  expect(diagnostics).toHaveFocus();
+  expect(rendered.getByText('1 interruption marked')).toBeInTheDocument();
+  expect(rendered.getByRole('button', { name: 'Save call log' })).toBeEnabled();
 });

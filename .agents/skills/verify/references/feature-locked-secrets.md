@@ -15,8 +15,11 @@ takes a passkey tap.
 - tap-again: when the user approves a sign-in while nixie is paused, nixie doesn't sign in. Once the
   user resumes nixie, the card asks for another tap, under "Waiting for a tap" in "Approvals".
 - new-code: the user replaces the recovery code.
-- another-passkey: the user adds a second passkey. Can't be driven: a tab's virtual authenticator
-  refuses to make a second one for nixie.
+- another-passkey: under "Locked secrets", follow "Manage passkeys" for ordinary registration. A
+  sign-in passkey needs separate access to existing locks. When an active passkey opens the locks,
+  look for "Add a passkey for Vault", then press "Add with a passkey" in the dialog. The new passkey
+  can get access during registration if the browser supports it. Can't be driven: a tab's virtual
+  authenticator refuses a second passkey for nixie.
 
 ## How a user reaches it
 
@@ -25,11 +28,12 @@ takes a passkey tap.
 
 ## How to drive it
 
-Add a passkey on `/passkeys`, as the [devices map](feature-devices.md) says. Add the test account
-from the [sign-in-to-account map](feature-sign-in-to-account.md). To check what the assistant sees,
-queue `vault_read_lock` with `action script-reply --tool-calls`, send a message and read
-`model input`. Repeat after setting up locks and locking the entry. Compare `isSetUp` and the
-`locked` count with the Vault page. Look for a mark in `lock`.
+Open "Manage passkeys" in Vault and press "Add a passkey" on `/passkeys`, as the
+[devices map](feature-devices.md) says. If the build omits that page, use "Add a passkey" in Vault.
+Add the test account from the [sign-in-to-account map](feature-sign-in-to-account.md). To check what
+the assistant sees, queue `vault_read_lock` with `action script-reply --tool-calls`, send a message
+and read `model input`. Repeat after setting up locks and locking the entry. Compare `isSetUp` and
+the `locked` count with the Vault page. Look for a mark in `lock`.
 
 ```wringer
 bun verify browser goto /vault

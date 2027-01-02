@@ -35,3 +35,13 @@ test('it drops the end time when you empty the field', () => {
     until: null,
   });
 });
+
+test('it leaves a phrase with blank lines intact when changing only the topic', () => {
+  const item = buildMockMemoryItem({ triggers: ['ice\n\nwind'] });
+
+  expect(buildMemoryEdit(item, { ...toMemoryDraft(item), topic: 'Climate' })).toStrictEqual({
+    itemID: 'item-1',
+    version: 2,
+    topic: 'Climate',
+  });
+});

@@ -2,7 +2,8 @@ import type { Query, QueryClient, QueryKey } from '@tanstack/react-query';
 
 export interface ReadDropper {
   // Drops what the reads under the key held or asked for before a forget. A read that the page shows
-  // keeps its words until its next answer, or until the page leaves it without one.
+  // keeps its words until its next answer, or until the page leaves it without one. With
+  // `hidesOldOnFailure` in its meta, the read also loses them once its next answer fails.
   readonly dropOldReads: (queryKey: QueryKey) => void;
 
   // watches for the page leaving a read, until the returned function runs
@@ -37,6 +38,16 @@ export function createReadDropper(queryClient: QueryClient): ReadDropper {
     },
     start: () =>
       cache.subscribe((event) => {
+        if (event.type === 'updated' && event.action.type === 'error') {
+          const failed = cache.get(event.query.queryHash);
+
+          if (failed !== undefined && isOld(failed) && shouldHideOldOnFailure(failed)) {
+            failed.setState({ data: undefined, dataUpdatedAt: 0 });
+          }
+
+          return;
+        }
+
         const query =
           event.type === 'observerRemoved' ? cache.get(event.query.queryHash) : undefined;
 
@@ -61,4 +72,8 @@ export function createReadDropper(queryClient: QueryClient): ReadDropper {
         });
       }),
   };
+}
+
+function shouldHideOldOnFailure(query: Query): boolean {
+  return query.observers.some((observer) => observer.options.meta?.['hidesOldOnFailure'] === true);
 }

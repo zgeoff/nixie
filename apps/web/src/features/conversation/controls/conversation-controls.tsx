@@ -1,19 +1,17 @@
+import { ConfirmDialog, List, Note, Pressable, Row } from '@heynixie/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../../styled-system/css';
 import {
   buildOperationKey,
   buildOperationQuery,
 } from '../../../system/act/build-operation-query.ts';
+import { PressError } from '../../../system/act/press-error.tsx';
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
@@ -25,6 +23,7 @@ import { useHoldState } from './use-hold-state.ts';
 
 export interface ConversationControlsProps {
   readonly threadID: string;
+  readonly isOpen: boolean;
 
   // a turn is open, which a pause waits for
   readonly hasTurn: boolean;
@@ -33,29 +32,15 @@ export interface ConversationControlsProps {
   readonly inboxIDs: readonly InboxID[];
 }
 
-const row = css({
-  alignItems: 'center',
-  display: 'flex',
-  flexWrap: 'wrap',
-  fontSize: 'sm',
-  gap: '2',
-  marginInline: 'auto',
-  maxWidth: '3xl',
-  paddingBlock: '1',
-  paddingInline: '4',
-  width: 'full',
-});
-
-const muted = css({ color: 'textMuted' });
-
-const controlLabels: Readonly<Record<ConversationControl, string>> = {
-  pause: 'Pause',
-  resume: 'Resume',
-  stop: 'Stop',
+const controls = {
+  pause: { title: 'Pause', label: 'Pause thread', hint: 'Agents finish their current turn first.' },
+  resume: { title: 'Resume', label: 'Resume thread', hint: 'Agents continue in this thread.' },
+  stop: { title: 'Stop', label: 'Stop now', hint: 'Interrupts the agents and pauses the thread.' },
 };
 
 // Pauses, resumes and stops the thread.
 export function ConversationControls(props: ConversationControlsProps): ReactNode {
+  const hintID = useId();
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const holds = useQuery(buildOperationQuery(nixie, 'kernel.status', {})).data?.holds;
@@ -103,81 +88,95 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
       ]),
   });
 
-  if (state === null) {
-    return null;
-  }
+  const status = state === null ? null : pickStatusText(state, props.hasTurn);
+  const offered = state === null ? [] : collectOfferedControls(state);
 
-  const status = pickStatusText(state, props.hasTurn);
-
-  return (
-    <div aria-label="Controls for the conversation" className={row} role="group">
-      {status === null ? null : (
-        <span className={muted} role="status">
-          {status}
-        </span>
-      )}
-      {collectOfferedControls(state).map((control) => (
-        <Pressable
-          kind="plain"
-          size="small"
-          label={controlLabels[control]}
-          disabled={isCatchingUp || sent.isPending}
-          key={control}
-          onClick={() => {
-            if (control === 'stop') {
-              setConfirming(true);
-            } else {
-              sent.mutate(control);
-            }
-          }}
-        />
-      ))}
-      {isConfirming ? (
-        <div aria-label="Stop the conversation" className={pageStyles.actions} role="group">
-          <p>Stop interrupts any running turn and pauses the conversation.</p>
-          <Pressable
-            kind="pink"
-            size="small"
-            label="Stop the conversation"
-            disabled={isCatchingUp || sent.isPending}
-            onClick={() => {
-              sent.mutate('stop');
-            }}
-          />
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Keep it running"
-            disabled={sent.isPending}
-            onClick={() => {
-              setConfirming(false);
-            }}
-          />
-        </div>
-      ) : null}
-      <PendingConversationWork
-        disabled={isCatchingUp}
-        inboxIDs={props.inboxIDs}
-        threadID={props.threadID}
-      />
+  const feedback = (
+    <>
       <PressWait press={pause} />
       <PressWait press={resume} />
       <PressWait press={stop} />
-      {sent.isError ? (
-        <p role="alert">
-          {describePressError(
-            `The ${controlLabels[sent.variables].toLowerCase()} did not finish.`,
-            sent.error,
-          )}
-        </p>
-      ) : null}
-    </div>
+      <PressError
+        error={sent.error}
+      >{`The ${sent.variables ?? 'press'} did not finish.`}</PressError>
+    </>
+  );
+
+  return (
+    <>
+      <div aria-label="Controls for the conversation" role="group">
+        {status === null ? null : <Note role="status">{status}</Note>}
+        <List density="compact">
+          {offered.map((control) => (
+            <Row
+              end={
+                <Pressable
+                  aria-describedby={hintID + control}
+                  disabled={isCatchingUp || sent.isPending}
+                  kind="plain"
+                  label={controls[control].label}
+                  onClick={() => {
+                    if (control === 'stop') {
+                      sent.reset();
+
+                      setConfirming(true);
+                    } else {
+                      sent.mutate(control);
+                    }
+                  }}
+                  size="small"
+                />
+              }
+              facts={
+                <span id={hintID + control}>
+                  {state === 'paused-by-nixie' && control === 'pause'
+                    ? 'Stays paused when the rest of nixie resumes.'
+                    : controls[control].hint}
+                </span>
+              }
+
+              // Pause and Resume take turns in one row, so the button you pressed keeps the focus.
+              key={control === 'stop' || state === 'paused-by-nixie' ? control : 'hold'}
+              title={controls[control].title}
+            />
+          ))}
+        </List>
+        {isConfirming ? (
+          <ConfirmDialog
+            cancelLabel="Cancel"
+            confirmLabel="Stop thread"
+            heading="Stop this thread?"
+            isDisabled={isCatchingUp || !offered.includes('stop')}
+            isPending={sent.isPending}
+            onCancel={() => {
+              setConfirming(false);
+            }}
+            onConfirm={() => {
+              sent.mutate('stop');
+            }}
+            status={feedback}
+          >
+            Agents stop their current turns and wait until you resume this thread. Outgoing sends
+            and timers stay, and you can cancel each one.
+          </ConfirmDialog>
+        ) : (
+          feedback
+        )}
+      </div>
+      <PendingConversationWork
+        threadID={props.threadID}
+        isOpen={props.isOpen}
+        disabled={isCatchingUp}
+        inboxIDs={props.inboxIDs}
+      />
+    </>
   );
 }
 
 function pickStatusText(state: HoldState, hasTurn: boolean): string | null {
   return match(state)
-    .with('none', 'paused-by-nixie', () => null)
+    .with('none', () => null)
+    .with('paused-by-nixie', () => 'All of nixie is paused.')
     .with('paused', () => (hasTurn ? 'Pause requested' : 'Paused'))
     .exhaustive();
 }

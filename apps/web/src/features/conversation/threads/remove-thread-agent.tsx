@@ -1,14 +1,14 @@
 import type { OutputOf } from '@heynixie/contract';
+import { ConfirmDialog, Loading } from '@heynixie/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../../system/act/build-operation-query.ts';
+import { PressError } from '../../../system/act/press-error.tsx';
 import { PressWait } from '../../../system/act/press-wait.tsx';
+import { ReadProblem } from '../../../system/act/read-problem.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import type { Participant } from './types.ts';
 
@@ -18,6 +18,9 @@ interface RemoveThreadAgentProps {
   readonly membershipVersion: number;
   readonly onChanged: () => Promise<void>;
   readonly onClose: () => void;
+
+  // takes the focus once the button that opened this is gone
+  readonly returnFocusTo: RefObject<HTMLButtonElement | null>;
 }
 
 export function RemoveThreadAgent(props: RemoveThreadAgentProps): ReactNode {
@@ -83,23 +86,28 @@ export function RemoveThreadAgent(props: RemoveThreadAgentProps): ReactNode {
   };
 
   return (
-    <div
-      aria-label={`Remove ${props.name} from this thread`}
-      className={pageStyles.stack}
-      role="group"
+    <ConfirmDialog
+      cancelLabel={`Keep ${props.name}`}
+      confirmLabel={`Remove ${props.name}`}
+      heading={`Remove ${props.name} from this thread?`}
+      isDisabled={preview.isError || preview.data === undefined}
+      isPending={isChecking || remove.isPending}
+      onCancel={props.onClose}
+      onConfirm={() => void confirm()}
+      returnFocusTo={props.returnFocusTo}
+      status={
+        <>
+          {hasChanged ? (
+            <p role="status">Pending work changed. Read it again before you remove {props.name}.</p>
+          ) : null}
+          <PressError error={remove.error}>The agent was not removed.</PressError>
+          <PressWait press={press} />
+        </>
+      }
     >
-      <p>
-        Removing {props.name} stops their work in this thread. You can still read their messages.
-      </p>
-      {preview.isPending ? <p role="status">Reading pending work…</p> : null}
-      {preview.isError ? (
-        <p role="alert">
-          {describePressError('Pending work did not load.', preview.error)}{' '}
-          <button className={pageStyles.link} onClick={() => void preview.refetch()} type="button">
-            Load it again
-          </button>
-        </p>
-      ) : null}
+      <p>{props.name} stops work in this thread. Their messages stay.</p>
+      {preview.isPending ? <Loading>Reading pending work…</Loading> : null}
+      <ReadProblem read={preview}>Pending work did not load.</ReadProblem>
       {preview.data === undefined ? null : (
         <p>
           {preview.data.pendingActions} pending{' '}
@@ -107,36 +115,13 @@ export function RemoveThreadAgent(props: RemoveThreadAgentProps): ReactNode {
         </p>
       )}
       {preview.data === undefined || preview.data.stoppedTriggers.length === 0 ? null : (
-        <ul aria-label="Triggers to stop" className={pageStyles.list}>
+        <ul aria-label="Triggers to stop">
           {preview.data.stoppedTriggers.map((trigger) => (
             <li key={trigger.triggerID}>Trigger to stop: {trigger.note ?? 'no note'}</li>
           ))}
         </ul>
       )}
-      {hasChanged ? (
-        <p role="status">Pending work changed. Review it before removing {props.name}.</p>
-      ) : null}
-      <div className={pageStyles.actions}>
-        <Pressable
-          kind="pink"
-          size="medium"
-          label={`Remove ${props.name}`}
-          disabled={preview.isError || preview.data === undefined || isChecking || remove.isPending}
-          onClick={() => void confirm()}
-        />
-        <Pressable
-          kind="plain"
-          size="medium"
-          label={`Keep ${props.name}`}
-          disabled={isChecking || remove.isPending}
-          onClick={props.onClose}
-        />
-      </div>
-      {remove.isError ? (
-        <p role="alert">{describePressError('The agent was not removed.', remove.error)}</p>
-      ) : null}
-      <PressWait press={press} />
-    </div>
+    </ConfirmDialog>
   );
 }
 

@@ -1,49 +1,66 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Inline, Loading, Page, PageHeader, Section } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { QuietHoursForm } from './quiet-hours-form.tsx';
 
 export function NotificationsPage(): ReactNode {
+  return (
+    <Page width="narrow">
+      <PageHeader title="Notices" />
+      <QuietHours />
+    </Page>
+  );
+}
+
+export function QuietHours(): ReactNode {
   const nixie = useNixieClient();
-  const read = useQuery(buildOperationQuery(nixie, 'notifications.read', {}));
+  const queryClient = useQueryClient();
+  const query = buildOperationQuery(nixie, 'notifications.read', {});
+  const read = useQuery(query);
   const notifications = read.data;
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Notices</h1>
-      <p>
-        When something waits for you and no client shows nixie, nixie sends this browser a notice
-        with its question. Tap it to open the approvals. Messages send notices too. A locked screen
-        shows the words, unless your device hides them.
-      </p>
-      <Link className={pageStyles.link} to="/permissions">
-        Change device permissions
-      </Link>
-      {read.isPending ? <p className={pageStyles.muted}>Loading your notices…</p> : null}
-      {read.isError ? (
-        <p role="alert">
-          Your notices did not load. {describeRequestError(read.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void read.refetch();
-            }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
-      ) : null}
+    <Section
+      detail={
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 28 28">
+          <path
+            d="M21 21A12 12 0 0 1 8 4a12 12 0 1 0 15 17z"
+            className={css({ fill: 'bright.yellow' })}
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+        </svg>
+      }
+      title="Quiet hours"
+    >
+      {read.isPending ? <Loading>Loading your quiet hours…</Loading> : null}
+      <ReadProblem read={read}>Your quiet hours did not load.</ReadProblem>
       {notifications === undefined ? null : (
         <QuietHoursForm
           key={JSON.stringify(notifications.quietHours)}
           quietHours={notifications.quietHours}
+          onSaved={(quietHours) => {
+            queryClient.setQueryData(query.queryKey, (current) =>
+              current === undefined ? current : { ...current, quietHours },
+            );
+          }}
         />
       )}
-    </main>
+      <Inline>
+        <PressLink
+          arrow
+          kind="plain"
+          label="Change device permissions"
+          size="small"
+          to="/permissions"
+        />
+      </Inline>
+    </Section>
   );
 }

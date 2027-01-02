@@ -29,6 +29,8 @@ export type StartViewer = (target: HTMLElement, events: ViewerEvents) => ScreenV
 // What the page shows of the live view.
 export interface LiveDesktop {
   readonly status:
+    | 'idle'
+    | 'unavailable'
     | 'connecting'
     | 'waking'
     | 'watching'
@@ -38,6 +40,8 @@ export interface LiveDesktop {
 
     // nixie refused the watch, for the reason in the refusal
     | 'refused';
+
+  // why nixie refused the watch, or why it broke before it opened
   readonly refusal: string | null;
 
   // Who holds the desktop: this page, another one, or nobody.

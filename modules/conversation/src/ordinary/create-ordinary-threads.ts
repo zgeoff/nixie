@@ -16,7 +16,7 @@ import { readAgentMemberships } from './read-agent-memberships.ts';
 import { readAgentThreads } from './read-agent-threads.ts';
 import { readAudience } from './read-audience.ts';
 import { readAuthor } from './read-author.ts';
-import { readCanonical } from './read-canonical.ts';
+import { readCanonicalMessageID } from './read-canonical-message-id.ts';
 import { readForgetTarget } from './read-forget-target.ts';
 import { readHeartbeatMs } from './read-heartbeat-ms.ts';
 import { readHistory } from './read-history.ts';
@@ -28,7 +28,7 @@ import { readParticipants } from './read-participants.ts';
 import { readParticipation } from './read-participation.ts';
 import { readReceipt } from './read-receipt.ts';
 import { readRecordPlaces } from './read-record-places.ts';
-import { showHistoryMessage } from './show-history-message.ts';
+import { readRecordTexts } from './read-record-texts.ts';
 import type {
   DeliverOrdinary,
   OrdinaryAuthor,
@@ -270,6 +270,8 @@ export function createOrdinaryThreads(deps: Dependencies) {
       wordForUser: deps.conversation.wordForUser,
     });
 
+  const recordReads = { readRecord: chat.readRecord, readHistory: readHistoryPage };
+
   return {
     recordLookup: {
       search: deps.search,
@@ -281,41 +283,17 @@ export function createOrdinaryThreads(deps: Dependencies) {
         return participant?.threadID ?? null;
       }),
       readPlaces: kit.readPort((tx: ReadTx<ChatScope>, input: RecordPlaceQuery) =>
-        readRecordPlaces(tx, input, options),
+        readRecordPlaces(tx, input, options, recordReads),
       ),
-      readTexts: kit.readPort(async (tx: ReadTx<ChatScope>, messageIDs: readonly string[]) => {
-        const rows =
-          messageIDs.length === 0
-            ? []
-            : await tx.db
-                .selectFrom('conversation_messages')
-                .selectAll()
-                .where('message_id', 'in', messageIDs)
-                .where('is_user_only', '=', 0)
-                .execute();
-
-        const messages = await readCanonical(tx, rows);
-
-        return new Map(
-          messages.map((message) => {
-            const shown = showHistoryMessage(message, options.scrubText);
-
-            return [
-              message.messageID,
-              shown.text === null
-                ? null
-                : {
-                    text: shown.text,
-                    ...(shown.fileIDs === undefined ? {} : { fileIDs: shown.fileIDs }),
-                    ...(shown.pasted === undefined ? {} : { pasted: shown.pasted }),
-                  },
-            ];
-          }),
-        );
-      }),
+      readTexts: kit.readPort((tx: ReadTx<ChatScope>, messageIDs: readonly string[]) =>
+        readRecordTexts(tx, messageIDs, options, recordReads),
+      ),
     } as const,
     readInboxMessageSeq: kit.readPort((tx, inboxID: string, messageID: string) =>
       readInboxMessageSeq(tx, { inboxID, messageID }, chat.readRecord),
+    ),
+    readCanonicalMessageID: kit.readPort((tx, inboxID: string, messageID: string) =>
+      readCanonicalMessageID(tx, { inboxID, messageID }, chat.readRecord),
     ),
     operations: {
       ...buildThreadOperations(kit, {

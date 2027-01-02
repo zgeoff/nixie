@@ -1,29 +1,47 @@
+import { Badge, Loading, Section } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { css } from '../../styled-system/css';
+import { useLayoutEffect, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { isForgottenDraft } from './is-forgotten-draft.ts';
 import { PromptHistory } from './prompt-history.tsx';
-import { SavedNote } from './saved-note.tsx';
 import { TextSection } from './text-section.tsx';
-import type { OnPromptPreview, TextDraft } from './types.ts';
+import type { PreviewJoin, TextDraft } from './types.ts';
 
 interface PersonaSectionProps {
+  readonly agentName?: string;
+  readonly hidden?: boolean;
   readonly agentID?: string | undefined;
   readonly field?: 'persona' | 'instructions';
-  readonly onPreview?: OnPromptPreview | undefined;
+  readonly preview?: PreviewJoin | undefined;
 }
 
 // Who the assistant is, in your words. nixie comes with none.
 export function PersonaSection(props: PersonaSectionProps): ReactNode {
+  const [draft, setDraft] = useState<TextDraft | null>(null);
+
+  if (props.hidden === true && draft === null) {
+    return null;
+  }
+
+  return <PersonaText {...props} draft={draft} onDraft={setDraft} />;
+}
+
+interface PersonaTextProps extends PersonaSectionProps {
+  readonly draft: TextDraft | null;
+  readonly onDraft: (draft: TextDraft | null) => void;
+}
+
+// A hidden editor still needs to hear about forgotten words. Without a draft, leave no
+// subscription behind so a forget can discard the old reads.
+function PersonaText(props: PersonaTextProps): ReactNode {
   const nixie = useNixieClient();
   const prompt = props.field ?? 'persona';
   const name = prompt === 'persona' ? 'Persona' : 'Agent instructions';
   const input = { prompt, ...(props.agentID === undefined ? {} : { agentID: props.agentID }) };
-  const [draft, setDraft] = useState<TextDraft | null>(null);
+  const setDraft = props.onDraft;
   const [saved, setSaved] = useState<number | null>(null);
   const read = useQuery(buildOperationQuery(nixie, 'instructions.read', input));
   const persona = read.data === undefined || 'parts' in read.data ? null : read.data;
@@ -33,37 +51,33 @@ export function PersonaSection(props: PersonaSectionProps): ReactNode {
     enabled: false,
   });
 
-  if (
+  const forgotten =
     persona !== null &&
-    draft !== null &&
-    isForgottenDraft(draft, {
+    props.draft !== null &&
+    isForgottenDraft(props.draft, {
       version: persona.version,
       words: persona.text,
       versions: history.isError ? [] : history.data?.versions,
-    })
-  ) {
-    setDraft(null);
-  }
+    });
+
+  const draft = forgotten ? null : props.draft;
+
+  useLayoutEffect(() => {
+    if (forgotten) {
+      setDraft(null);
+    }
+  }, [forgotten, setDraft]);
 
   return (
-    <article
-      aria-label={name}
-      className={css({
-        display: 'flex',
-        flexDirection: 'column',
-        minWidth: '0',
-        gap: '16px',
-        paddingBlock: '20px',
-        borderTopWidth: '1px',
-        borderColor: 'border.hairline',
-      })}
+    <Section
+      detail={
+        props.agentName === undefined ? null : <Badge tone="plain">Only {props.agentName}</Badge>
+      }
+      hidden={props.hidden}
+      title={name}
     >
-      <h2 className={css({ textStyle: 'panelTitle' })}>{name}</h2>
-      {read.isError ? (
-        <p role="alert">
-          {name} did not load. {describeRequestError(read.error)}
-        </p>
-      ) : null}
+      {read.isPending ? <Loading>Loading…</Loading> : null}
+      <ReadProblem read={read}>{`${name} did not load.`}</ReadProblem>
       {persona === null ? null : (
         <>
           <TextSection
@@ -73,14 +87,14 @@ export function PersonaSection(props: PersonaSectionProps): ReactNode {
             }
             draft={draft}
             name={name}
-            onPreview={props.onPreview}
             onDraft={setDraft}
             onSaved={setSaved}
+            preview={props.preview}
             prompt={prompt}
+            saved={saved}
             text={{ part: null, label: name, builtIn: null, yours: persona.text, values: [] }}
             version={persona.version}
           />
-          <SavedNote version={saved} />
           <PromptHistory
             agentID={props.agentID}
             isEditing={() => draft !== null}
@@ -97,6 +111,6 @@ export function PersonaSection(props: PersonaSectionProps): ReactNode {
           />
         </>
       )}
-    </article>
+    </Section>
   );
 }

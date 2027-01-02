@@ -5,7 +5,7 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { within } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { collectWatchedOperations } from '../../system/modules/collect-watched-operations.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -15,7 +15,7 @@ import { buildNotebookModule } from './build-notebook-module.tsx';
 import { NOTEBOOK_READS } from './constants.ts';
 import { buildMockReadNote } from './test-utils/build-mock-read-note.ts';
 
-function setupTest(path: string) {
+function setupTest(...paths: string[]) {
   const root = createRootRoute();
 
   const notebook = buildNotebookModule({
@@ -28,7 +28,7 @@ function setupTest(path: string) {
   });
 
   const router = createRouter({
-    history: createMemoryHistory({ initialEntries: [path] }),
+    history: createMemoryHistory({ initialEntries: paths }),
     routeTree: root.addChildren([...(notebook.routes?.(root) ?? [])]),
   });
 
@@ -154,4 +154,120 @@ test.each([
   expect(collectWatchedOperations(notebook.watches ?? [], 'events.erased', type)).toStrictEqual(
     reads,
   );
+});
+
+test('it searches while you type and keeps the keyboard in the same field', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest('/notebook');
+
+  ctx.updateValue('notebook.list', { notes: [], next: null });
+
+  ctx.updateValue('notebook.find', {
+    notes: [],
+    next: null,
+    searchedBy: 'both',
+    isMeaningPartial: false,
+  });
+
+  const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
+
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
+
+  await user.type(words, 'willow');
+  await rendered.findByText('No note matches.');
+
+  expect(words).toHaveFocus();
+  expect(ctx.router.state.location.search).toStrictEqual({ query: 'willow' });
+});
+
+test('it clears a pending search and all filters from the address', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest('/notebook?tags=wood&retired=true&whose=system');
+
+  ctx.updateValue('notebook.list', { notes: [], next: null });
+
+  const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
+
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
+
+  await user.type(words, 'ash');
+  await user.click(rendered.getByRole('button', { name: 'Clear filters' }));
+  await rendered.findByText('No notes to show.');
+
+  expect(ctx.router.state.location.search).toStrictEqual({});
+  expect(words).toHaveValue('');
+  expect(words).toHaveFocus();
+  expect(rendered.getByRole('combobox', { name: 'Tags' })).toHaveValue('');
+
+  expect(rendered.getByRole('link', { name: 'Broken links' })).toHaveAttribute(
+    'href',
+    '/notebook/check',
+  );
+});
+
+test('it keeps the space after a word while waiting for more typing', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest('/notebook');
+
+  ctx.updateValue('notebook.list', { notes: [], next: null });
+
+  ctx.updateValue('notebook.find', {
+    notes: [],
+    next: null,
+    searchedBy: 'both',
+    isMeaningPartial: false,
+  });
+
+  const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
+
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
+
+  await user.type(words, 'silver ');
+  await rendered.findByText('No note matches.');
+  await user.type(words, 'birch{Enter}');
+
+  await waitFor(() => {
+    expect(ctx.router.state.location.search).toStrictEqual({ query: 'silver birch' });
+  });
+});
+
+test('it returns to the original filters when you go back after a live search', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest('/notebook/check', '/notebook?tags=fern');
+
+  ctx.updateValue('notebook.list', { notes: [], next: null });
+
+  ctx.updateValue('notebook.find', {
+    notes: [],
+    next: null,
+    searchedBy: 'both',
+    isMeaningPartial: false,
+  });
+
+  const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
+
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
+
+  await user.type(words, 'sage');
+
+  await waitFor(() => {
+    expect(ctx.router.state.location.search).toStrictEqual({ tags: 'fern', query: 'sage' });
+  });
+
+  await user.type(words, ' leaf');
+
+  await waitFor(() => {
+    expect(ctx.router.state.location.search).toStrictEqual({ tags: 'fern', query: 'sage leaf' });
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Search' }));
+
+  ctx.router.history.back();
+
+  await waitFor(() => {
+    expect(ctx.router.state.location.href).toBe('/notebook?tags=fern');
+  });
+
+  expect(words).toHaveValue('');
+  expect(rendered.getByRole('button', { name: 'Remove fern' })).toBeVisible();
 });

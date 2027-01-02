@@ -1,15 +1,17 @@
+import { Empty, Loading, Section, Stack } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
+import { ReadProblem } from '../act/read-problem.tsx';
 import { runRead } from '../act/run-read.ts';
-import { describeRequestError } from '../errors/describe-request-error.ts';
 import { AfterForgetLines } from '../forget/after-forget-lines.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { CardFieldList } from '../questions/card-field-list.tsx';
 import { ClippedText } from '../text/clipped-text.tsx';
+import { ScriptText } from '../text/script-text.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionForgetControl } from './action-forget-control.tsx';
 import { collectUnshownFields } from './collect-unshown-fields.ts';
@@ -24,6 +26,8 @@ interface ActionSummary {
 
 export interface ActionContentsProps {
   readonly actionID: string;
+  readonly operation?: string | undefined;
+  readonly toolName?: string;
 
   // An approval card shows the input alone, since the card says how the action ended.
   readonly shows: 'input' | 'input-and-result';
@@ -36,11 +40,24 @@ export interface ActionContentsProps {
   readonly offersForget?: boolean;
 }
 
-const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
-const muted = css({ color: 'textMuted' });
+const tool = css({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '2',
+  textStyle: 'noteStrong',
+  minWidth: '0',
+});
+
+const code = css({
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  overflowWrap: 'anywhere',
+  minWidth: '0',
+  marginInlineEnd: 'auto',
+});
 
 // What one action was given and what came back. It reads as it mounts and keeps nothing once it goes.
-// A failed read hides what came before it, since a forget may have been what set it off.
+// A failed read keeps what came before it, except after a forget.
 export function ActionContents(props: ActionContentsProps): ReactNode {
   const nixie = useNixieClient();
   const modules = useWebModules();
@@ -63,6 +80,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
       return contentsRead;
     },
     gcTime: 0,
+    meta: { hidesOldOnFailure: true },
   });
 
   // An action that you approved keeps its asked result until it ends. Only its record says that no
@@ -78,29 +96,19 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   });
 
   const isWaiting = isAsked && record.isSuccess && record.data.records[0]?.result === 'asked';
-
-  if (read.isError) {
-    return (
-      <p role="alert">
-        This did not load. {describeRequestError(read.error)}{' '}
-        <button
-          onClick={() => {
-            void read.refetch();
-          }}
-          type="button"
-        >
-          Load it again
-        </button>
-      </p>
-    );
-  }
+  const problem = <ReadProblem read={read}>This did not load.</ReadProblem>;
 
   if (read.data === undefined || (isAsked && !record.isFetchedAfterMount)) {
-    return <p className={muted}>Loading…</p>;
+    return read.isError ? problem : <Loading>Loading…</Loading>;
   }
 
   const standing = isAsked && !isWaiting ? { ...read.data, result: null } : read.data;
-  const shown = formatActionContents(standing);
+  const shown = formatActionContents(standing, props.offersForget);
+
+  const scriptField = modules.find(
+    (module) => module.javascriptInput?.operation === props.operation,
+  )?.javascriptInput?.field;
+
   const done = standing.result?.kind === 'done' ? standing.result : null;
 
   // The page may hold the record a moment longer than a forgotten action keeps its words.
@@ -115,9 +123,24 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
         });
 
   return (
-    <div className={contents}>
+    <Stack>
+      {problem}
+      {props.offersForget === true ? (
+        <div className={tool}>
+          <span>Tool</span>
+          <code className={code}>{props.toolName ?? props.operation}</code>
+          {read.data.input.kind === 'forgotten' ? null : (
+            <ActionForgetControl
+              actionID={props.actionID}
+              onForgotten={() => {
+                setForgotten(true);
+              }}
+            />
+          )}
+        </div>
+      ) : null}
       <CardFieldList fields={fields} renderField={(field) => field.value} />
-      <ContentsSection contents={shown.input} title="Input" />
+      <ContentsSection contents={shown.input} title="Input" scriptField={scriptField} />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
       {props.shows === 'input-and-result' &&
         done?.sources?.map((subject) => {
@@ -134,17 +157,8 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
             />
           );
         })}
-      {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
-        <ActionForgetControl
-          actionID={props.actionID}
-          onForgotten={() => {
-            setForgotten(true);
-          }}
-        />
-      ) : null}
-
       {forgotten === null ? null : <AfterForgetLines />}
-    </div>
+    </Stack>
   );
 }
 
@@ -160,27 +174,83 @@ function collectReadValues(read: ReadAction): readonly unknown[] {
   return [...given, ...returned];
 }
 
+interface RecordedToolProps {
+  readonly name: string;
+  readonly input: Contents;
+  readonly result: Contents;
+}
+
+// Calls without actions have no kernel.result or independent Forget operation.
+export function RecordedTool(props: RecordedToolProps): ReactNode {
+  return (
+    <Stack>
+      <div className={tool}>
+        <span>Tool</span>
+        <code className={code}>{props.name}</code>
+      </div>
+      <ContentsSection contents={props.input} title="Input" />
+      <ContentsSection contents={props.result} title="Result" />
+    </Stack>
+  );
+}
+
 interface ContentsSectionProps {
   readonly title: string;
   readonly contents: Contents;
+  readonly scriptField?: string | undefined;
 }
 
-const title = css({ fontWeight: 'semibold' });
+// A short value stands beside its name, and a long one under it.
+const field = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  gap: '1.5',
+  minWidth: '0',
+  '& > pre': {
+    flex: '1 1 8rem',
+    minWidth: '0',
+    maxWidth: 'full',
+    paddingBlock: '1',
+    paddingInline: '2',
+  },
+  '& > div': { flexBasis: 'full' },
+});
+
+const fieldLabel = css({
+  color: 'text.muted',
+  fontFamily: 'mono',
+  fontSize: 'sm',
+  overflowWrap: 'anywhere',
+});
 
 function ContentsSection(props: ContentsSectionProps): ReactNode {
+  const textLabel = `${props.title} text`;
+
   return (
-    <section aria-label={props.title}>
-      <p className={title}>{props.title}</p>
-      {props.contents.kind === 'sentence' ? (
-        <p>{props.contents.text}</p>
-      ) : (
-        props.contents.parts.map((part) => (
-          <div key={part.label ?? ''}>
-            {part.label === null ? null : <p className={muted}>{part.label}</p>}
-            {part.text === '' ? <p className={muted}>empty</p> : <ClippedText text={part.text} />}
-          </div>
+    <Section level={3} size="label" title={props.title}>
+      {match(props.contents)
+        .with({ kind: 'json' }, (json) => (
+          <ClippedText label={textLabel} language="json" text={json.text} />
         ))
-      )}
-    </section>
+        .with({ kind: 'sentence' }, (sentence) => <p>{sentence.text}</p>)
+        .with({ kind: 'parts' }, (parted) =>
+          parted.parts.map((part) =>
+            part.label === props.scriptField ? (
+              <ScriptText key={part.label} text={part.text} />
+            ) : (
+              <div key={part.label ?? ''} className={field}>
+                {part.label === null ? null : <code className={fieldLabel}>{part.label}</code>}
+                {part.text === '' ? (
+                  <Empty>empty</Empty>
+                ) : (
+                  <ClippedText label={part.label ?? textLabel} text={part.text} />
+                )}
+              </div>
+            ),
+          ),
+        )
+        .exhaustive()}
+    </Section>
   );
 }

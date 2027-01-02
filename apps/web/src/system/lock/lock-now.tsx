@@ -1,11 +1,10 @@
+import { ConfirmDialog, Pressable } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useReadAct } from '../act/use-read-act.ts';
-import { Pressable } from '../design/pressable/pressable.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { readLockWarnings } from './read-lock-warnings.ts';
 import { useBrowserLock } from './use-browser-lock.ts';
@@ -20,13 +19,10 @@ export function LockNow(): ReactNode {
   const passkeys = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
   const [isReading, setReading] = useState(false);
   const [warnings, setWarnings] = useState<readonly string[]>([]);
-  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
-    if (warnings.length > 0) {
-      dialogRef.current?.showModal();
-    }
-  }, [warnings]);
+  const dismiss = (): void => {
+    setWarnings([]);
+  };
 
   const start = async (): Promise<void> => {
     setReading(true);
@@ -59,34 +55,18 @@ export function LockNow(): ReactNode {
         type="button"
       />
       {warnings.length === 0 ? null : (
-        <dialog
-          aria-label="Lock this browser"
-          className={pageStyles.dialog}
-          onClose={() => {
-            setWarnings([]);
-          }}
-          ref={dialogRef}
+        <ConfirmDialog
+          cancelLabel="Keep it open"
+          confirmLabel="Lock it anyway"
+          heading="Lock this browser"
+          isPending={false}
+          onCancel={dismiss}
+          onConfirm={lock.press}
         >
-          <div className={pageStyles.stack}>
-            {warnings.map((warning) => (
-              <p key={warning}>{warning}</p>
-            ))}
-            <div className={pageStyles.actions}>
-              <button className={pageStyles.button} onClick={lock.press} type="button">
-                Lock it anyway
-              </button>
-              <button
-                className={pageStyles.button}
-                onClick={() => {
-                  dialogRef.current?.close();
-                }}
-                type="button"
-              >
-                Keep it open
-              </button>
-            </div>
-          </div>
-        </dialog>
+          {warnings.map((warning) => (
+            <p key={warning}>{warning}</p>
+          ))}
+        </ConfirmDialog>
       )}
     </>
   );

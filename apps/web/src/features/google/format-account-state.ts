@@ -9,7 +9,7 @@ const ENDING_MS = 3 * 24 * 60 * 60_000;
 // nixie uses none of it.
 export function formatAccountState(account: AccountStanding, nowMs: number): string {
   if (!account.isOn) {
-    return 'Off: you turned it off, and nixie keeps its sign-in';
+    return 'You turned it off. nixie keeps its sign-in.';
   }
 
   if (account.endsAtMs !== null && account.endsAtMs <= nowMs) {

@@ -4,7 +4,6 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import type { Press } from '../../system/act/types.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 
 type ChangeName =
@@ -22,8 +21,11 @@ export interface MomentChange<Name extends ChangeName> {
   readonly isOff: boolean;
   readonly isPending: boolean;
 
-  // why the last one did not save, or null
-  readonly failure: string | null;
+  // while nothing may close its dialog; one that waits for another press of yours can still be left
+  readonly isBusy: boolean;
+
+  // null while nothing failed
+  readonly error: unknown;
 }
 
 // One change of a moment from its page. The page reads the moment again before onSaved runs, so a form
@@ -55,6 +57,7 @@ export function useMomentChange<Name extends ChangeName>(
     press,
     isOff: change.isPending || isCatchingUp,
     isPending: change.isPending,
-    failure: change.isError ? describePressError('The change did not save.', change.error) : null,
+    isBusy: change.isPending && press.openSheet === null,
+    error: change.error,
   };
 }

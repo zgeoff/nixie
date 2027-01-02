@@ -1,12 +1,29 @@
+import {
+  ErrorNote,
+  List,
+  Note,
+  Pressable,
+  SidePanel,
+  TextAction,
+  TextArea,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
+import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
-import { css } from '../../../styled-system/css';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ShownTime } from '../../../system/shell/shown-time.tsx';
+import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
+import { ReplyWords } from '../../../system/text/reply-words.tsx';
+import { toMessageAnchor } from '../to-message-anchor.ts';
+import { pickToolTone } from '../turns/pick-tool-tone.ts';
 import { ToolItem } from '../turns/tool-item.tsx';
+import { TranscriptCall } from '../turns/transcript-call.tsx';
 import type { Message, ThreadID } from '../types.ts';
+import { EvidenceRow } from './evidence-row.tsx';
 import { RequestInputPane } from './request-input-pane.tsx';
+import { TimeStrip } from './time-strip.tsx';
 import type { InspectionSelection, ReadInspectedInput, ReplyDetails } from './types.ts';
+import { useReplyHighlight } from './use-reply-highlight.ts';
 
 interface ReplyInspectorProps {
   readonly reply: ReplyDetails;
@@ -19,198 +36,363 @@ interface ReplyInspectorProps {
   readonly onMove: (messageID: string) => void;
 }
 
-const dialog = css({
-  backgroundColor: 'bg.card',
-  borderRadius: { base: '24px 24px 0 0', md: '24px' },
-  borderColor: 'border.card',
-  borderWidth: 'block',
-  boxShadow: 'inset 0 0 0 0.25px {colors.border.card}',
-  overflow: 'hidden',
-  color: 'text',
-  flexDirection: 'column',
-  inset: { base: 'auto 0 0', md: '0 1rem 0 auto' },
-  margin: { base: '0 auto', md: 'auto 0' },
-  maxHeight: { base: '72dvh', md: 'calc(100dvh - 2rem)' },
-  maxWidth: '100vw',
-  overflowWrap: 'anywhere',
-  width: { base: 'full', md: '25rem', xl: 'calc(var(--reply-panel-width) - 1rem)' },
-  '&[open]': { display: 'flex' },
-  '&::backdrop': { backgroundColor: 'rgb(0 0 0 / 0.25)' },
-});
+// The row of all the tools takes the tone of the one that asks the most of you.
+const TONE_ORDER = ['pink', 'yellow', 'sky'] as const;
 
-const bar = css({
-  '& button': { flexShrink: '0', whiteSpace: 'nowrap' },
-  alignItems: 'center',
-  backgroundColor: 'bg.card',
-  display: 'flex',
-  flexShrink: '0',
-  gap: '2',
-  justifyContent: 'space-between',
-  paddingBlock: '4',
-  paddingInline: '5',
-});
-
-const body = css({
-  minHeight: '0',
-  overflowY: 'auto',
-  overscrollBehavior: 'contain',
-  paddingInline: '5',
-  textStyle: 'listWords',
-  _phone: { textStyle: 'listWordsPhone' },
+const words = css({
+  lineClamp: '2',
+  textStyle: 'note',
+  'dialog[data-side] &': { display: 'none' },
 });
 
 export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
   const ref = useRef<HTMLDialogElement>(null);
-  const name = `How ${props.reply.name} answered`;
-  const position = props.replies.indexOf(props.reply);
-  const earlier = props.replies[position - 1];
-  const later = props.replies[position + 1];
+  const start = useRef<HTMLDivElement>(null);
+  const direction = useRef<'earlier' | 'later' | null>(null);
+  const [side, setSide] = useState<'left' | 'right' | null>(null);
+  const [view, setView] = useState(() => buildFirstView(props.reply.messageID));
+  const entry = props.reply;
+  const turn = entry.turn;
+  const name = `How ${entry.name} answered`;
 
-  useEffect(() => {
-    const element = ref.current;
+  const copy = useMutation({
+    mutationFn: () => navigator.clipboard.writeText(JSON.stringify(turn, null, 2)),
+    onError: () => {
+      setView({ ...view, isRaw: true });
+    },
+  });
 
-    if (element !== null && !element.open) {
-      element.showModal();
+  useLayoutEffect(() => {
+    if (direction.current === null) {
+      return;
     }
 
-    return () => element?.close();
+    const preferred = ref.current?.querySelector<HTMLButtonElement>(
+      `button[data-direction="${direction.current}"]:not([disabled])`,
+    );
+
+    const target =
+      preferred ??
+      ref.current?.querySelector<HTMLButtonElement>('button[data-direction]:not([disabled])');
+
+    start.current?.scrollIntoView({ block: 'start' });
+    target?.focus({ preventScroll: true });
+    direction.current = null;
+  }, [props.reply.messageID]);
+
+  const move = (messageID: string): void => {
+    direction.current =
+      props.replies.findIndex((item) => item.messageID === messageID) <
+      props.replies.indexOf(props.reply)
+        ? 'earlier'
+        : 'later';
+
+    const target = ref.current?.parentElement?.querySelector(
+      `#${CSS.escape(toMessageAnchor(messageID))}`,
+    );
+
+    target?.scrollIntoView({ block: 'nearest' });
+    setView(buildFirstView(messageID));
+
+    copy.reset();
+    props.onMove(messageID);
+  };
+
+  useReplyHighlight(ref, props.reply.messageID);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+
+    // Leave the conversation at its reading position. On a desktop with a thread list the
+    // space next to a reply is often on the left. On a wider display both sides fit.
+    const frame = element?.parentElement;
+    const list = frame?.querySelector('ol[aria-label="Conversation"]');
+
+    const place = (): void => {
+      if (element === null || list === null || list === undefined) {
+        return;
+      }
+
+      const bounds = list.getBoundingClientRect();
+      const needed = element.offsetWidth + 24;
+      const left = bounds.left >= needed ? 'left' : null;
+      const hasRoomRight = document.documentElement.clientWidth - bounds.right >= needed;
+      const next = hasRoomRight ? 'right' : left;
+
+      setSide(next);
+    };
+
+    const observer = new ResizeObserver(place);
+
+    place();
+
+    observer.observe(document.documentElement);
+
+    if (frame !== undefined && frame !== null) {
+      observer.observe(frame);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
   }, []);
 
-  return (
-    <dialog
-      aria-label={name}
-      className={dialog}
-      ref={ref}
-      onCancel={props.onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          const bounds = event.currentTarget.getBoundingClientRect();
+  const position = props.replies.indexOf(entry);
+  const earlier = props.replies[position - 1];
+  const later = props.replies[position + 1];
+  const message = props.messages?.find((item) => item.messageID === entry.messageID);
+  const opened = view.opened;
+  const selection = view.selection;
 
-          if (
-            event.clientX < bounds.left ||
-            event.clientX > bounds.right ||
-            event.clientY < bounds.top ||
-            event.clientY > bounds.bottom
-          ) {
-            props.onClose();
-          }
-        }
-      }}
+  const elapsedSeconds =
+    turn.endedAtMs === null ? null : Math.max(0, turn.endedAtMs - turn.startedAtMs) / 1000;
+
+  const copied = copy.isSuccess ? 'Copied' : null;
+  const count = entry.tools.length;
+  const toolCount = count === 1 ? '1 tool call' : `${count} tool calls`;
+
+  const groups = [
+    ...entry.shown.map((part) => `shown-${part.view.namespace}`),
+    ...(count === 0 ? [] : ['tools']),
+    ...entry.tools.map((_, index) => `call-${index}`),
+    'input',
+  ];
+
+  const allOpen = groups.every((group) => opened.has(group));
+
+  const toggle = (key: string): void => {
+    const next = new Set(opened);
+
+    if (!next.delete(key)) {
+      next.add(key);
+    }
+
+    setView({
+      ...view,
+      opened: next,
+      selection: key === 'input' ? buildFirstView(entry.messageID).selection : selection,
+    });
+  };
+
+  const inputOpen = opened.has('input');
+  const context = turn.context;
+  const inputAction = inputOpen ? 'Hide model input' : 'Inspect model input';
+
+  const inputTitle =
+    context === null
+      ? inputAction
+      : `${context.tokens.toLocaleString()} of ${context.window.toLocaleString()} context tokens`;
+
+  const inputLabel = context === null ? inputAction : `${inputAction} · ${inputTitle}`;
+
+  const tones = new Set(entry.tools.map((tool) => pickToolTone(tool)));
+
+  const toolsTone = TONE_ORDER.find((tone) => tones.has(tone)) ?? 'plain';
+
+  return (
+    <SidePanel
+      actions={
+        <>
+          <Pressable
+            aria-label={view.isRaw ? 'Show reply details' : 'Show raw turn record'}
+            aria-pressed={view.isRaw}
+            icon="code"
+            kind="plain"
+            onClick={() => {
+              setView({ ...view, isRaw: !view.isRaw });
+
+              copy.reset();
+            }}
+            shape="round"
+            size="small"
+          />
+          <Pressable
+            aria-label="Copy turn record"
+            disabled={copy.isPending}
+            icon="copy"
+            kind="plain"
+            onClick={() => {
+              copy.mutate();
+            }}
+            shape="round"
+            size="small"
+          />
+        </>
+      }
+      closeLabel="Close reply details"
+      facts={
+        <>
+          {elapsedSeconds === null ? null : <p>Took {elapsedSeconds.toFixed(1)} seconds</p>}
+          <p>
+            Started <ShownTime atMs={turn.startedAtMs} />
+          </p>
+          {message?.agentLabel === undefined ? null : <p>Answered by {message.agentLabel}</p>}
+        </>
+      }
+      footer={
+        <>
+          <Pressable
+            aria-label="Earlier"
+            data-direction="earlier"
+            disabled={earlier === undefined}
+            icon="up"
+            kind="plain"
+            onClick={() => {
+              if (earlier !== undefined) {
+                move(earlier.messageID);
+              }
+            }}
+            shape="round"
+            size="small"
+          />
+          <Pressable
+            aria-label="Later"
+            data-direction="later"
+            disabled={later === undefined}
+            icon="down"
+            kind="plain"
+            onClick={() => {
+              if (later !== undefined) {
+                move(later.messageID);
+              }
+            }}
+            shape="round"
+            size="small"
+          />
+          <div className={css({ marginInlineEnd: 'auto' })}>
+            <Note aria-live="polite">
+              {position + 1} of {props.replies.length}
+            </Note>
+          </div>
+          {view.isRaw ? null : (
+            <TextAction
+              onClick={() => {
+                const next = allOpen
+                  ? buildFirstView(entry.messageID)
+                  : { ...view, opened: new Set(groups) };
+
+                setView(next);
+              }}
+              size="note"
+            >
+              {allOpen ? 'Close all' : 'Open all'}
+            </TextAction>
+          )}
+        </>
+      }
+      heading={name}
+      onClose={props.onClose}
+      panelRef={ref}
+      placement={{ kind: 'beside', side }}
     >
-      <header className={bar}>
-        <h2 className={css({ textStyle: 'openedTitle' })}>{name}</h2>
-        <Pressable
-          kind="plain"
-          size="small"
-          shape="round"
-          icon="close"
-          aria-label="Close reply details"
-          onClick={props.onClose}
+      <div ref={start} />
+      {copied === null ? null : <Note role="status">{copied}</Note>}
+      {copy.isError ? (
+        <ErrorNote>
+          Your browser did not copy the turn. Select the record below to copy it.
+        </ErrorNote>
+      ) : null}
+      <TimeStrip key={turn.turnID} reply={entry} />
+      {view.isRaw ? (
+        <TextArea
+          font="code"
+          label="Turn record"
+          labelPlacement="hidden"
+          readOnly
+          rows={18}
+          value={JSON.stringify(turn, null, 2)}
         />
-      </header>
-      <div className={body} key={props.reply.messageID}>
-        <ReplyBody {...props} />
-      </div>
-      <footer className={bar}>
-        <Pressable
-          kind="plain"
-          size="small"
-          label="Earlier"
-          disabled={earlier === undefined}
-          onClick={() => {
-            if (earlier !== undefined) {
-              props.onMove(earlier.messageID);
-            }
-          }}
-        />
-        <span className={pageStyles.muted}>
-          {position + 1} of {props.replies.length}
-        </span>
-        <Pressable
-          kind="plain"
-          size="small"
-          label="Later"
-          disabled={later === undefined}
-          onClick={() => {
-            if (later !== undefined) {
-              props.onMove(later.messageID);
-            }
-          }}
-        />
-      </footer>
-    </dialog>
+      ) : (
+        <div>
+          {message?.state === 'present' && message.text !== '' ? (
+            <p className={words}>
+              <ReplyWords text={formatOutsideText(message.text)} />
+            </p>
+          ) : null}
+          <List density="compact" key={entry.messageID}>
+            {entry.shown.map((part) => {
+              const key = `shown-${part.view.namespace}`;
+
+              return (
+                <EvidenceRow
+                  isOpen={opened.has(key)}
+                  key={key}
+                  onToggle={() => {
+                    toggle(key);
+                  }}
+                  title={part.view.formatCount(part.items.length)}
+                  tone="plain"
+                >
+                  <part.view.View
+                    items={part.items}
+                    threadID={entry.inboxID}
+                    untilMs={turn.endedAtMs}
+                  />
+                </EvidenceRow>
+              );
+            })}
+            {count === 0 ? null : (
+              <EvidenceRow
+                isOpen={opened.has('tools')}
+                onToggle={() => {
+                  toggle('tools');
+                }}
+                title={toolCount}
+                tone={toolsTone}
+              >
+                <ol aria-label="Tools">
+                  {entry.tools.map((tool, index) => (
+                    <ToolItem
+                      expanded={opened.has(`call-${index}`)}
+                      key={`${index}-${tool.actionID ?? ''}`}
+                      onExpand={() => {
+                        toggle(`call-${index}`);
+                      }}
+                      order={index + 1}
+                      tool={tool}
+                      transcript={
+                        tool.actionID === null ? (
+                          <TranscriptCall inboxID={entry.inboxID} index={index} turn={turn} />
+                        ) : undefined
+                      }
+                    />
+                  ))}
+                </ol>
+              </EvidenceRow>
+            )}
+            <EvidenceRow
+              isOpen={inputOpen}
+              label={inputLabel}
+              onToggle={() => {
+                toggle('input');
+              }}
+              title={inputTitle}
+              tone="plain"
+            >
+              <RequestInputPane
+                key={JSON.stringify([props.revision, selection])}
+                messages={props.messages}
+                onPick={(turnID, requestID) => {
+                  setView({ ...view, selection: { kind: 'request', turnID, requestID } });
+                }}
+                read={props.read}
+                selection={selection}
+                threadID={props.threadID}
+              />
+            </EvidenceRow>
+          </List>
+        </div>
+      )}
+    </SidePanel>
   );
 }
 
-const section = css({
-  borderTopWidth: '1px',
-  borderColor: 'border.hairline',
-  paddingBlock: '3',
-  '& summary': { fontFamily: 'name', fontWeight: 'semibold' },
-  '& pre': { backgroundColor: 'canvas', borderRadius: 'xl', fontSize: 'sm', padding: '3' },
-  '& select': { maxWidth: 'full' },
-});
+interface ReplyView {
+  readonly isRaw: boolean;
+  readonly opened: ReadonlySet<string>;
+  readonly selection: InspectionSelection;
+}
 
-function ReplyBody(props: ReplyInspectorProps): ReactNode {
-  const entry = props.reply;
-  const messageID = entry.messageID;
-  const shown = entry.shown;
-  const [selection, setSelection] = useState<InspectionSelection | null>(null);
-
-  return (
-    <>
-      {entry.turn.context === null ? null : (
-        <p className={pageStyles.muted}>
-          {entry.turn.context.tokens.toLocaleString()} of{' '}
-          {entry.turn.context.window.toLocaleString()} context tokens
-        </p>
-      )}
-      {shown.map((part) => (
-        <details key={part.view.namespace} className={section}>
-          <summary>{part.view.formatCount(part.items.length)}</summary>
-          <part.view.View
-            items={part.items}
-            threadID={entry.inboxID}
-            untilMs={entry.turn.endedAtMs}
-          />
-        </details>
-      ))}
-      {entry.tools.length === 0 ? null : (
-        <section className={section}>
-          <h3 className={pageStyles.subheading}>Tools</h3>
-          <ol
-            className={css({ display: 'flex', flexDirection: 'column', gap: '3', marginTop: '2' })}
-            aria-label="Tools"
-          >
-            {entry.tools.map((tool, index) => (
-              <ToolItem key={index} tool={tool} />
-            ))}
-          </ol>
-        </section>
-      )}
-      <section className={section}>
-        {selection === null ? (
-          <Pressable
-            kind="sky"
-            size="medium"
-            label="Inspect model input"
-            onClick={() => {
-              setSelection({ kind: 'reply', messageID });
-            }}
-          />
-        ) : (
-          <RequestInputPane
-            key={JSON.stringify([props.revision, selection])}
-            selection={selection}
-            read={props.read}
-            threadID={props.threadID}
-            messages={props.messages}
-            onPick={(turnID, requestID) => {
-              setSelection({ kind: 'request', turnID, requestID });
-            }}
-          />
-        )}
-      </section>
-    </>
-  );
+function buildFirstView(messageID: string): ReplyView {
+  return { isRaw: false, opened: new Set(), selection: { kind: 'reply', messageID } };
 }

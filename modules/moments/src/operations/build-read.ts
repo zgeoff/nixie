@@ -6,6 +6,7 @@ import type { HeldQuery } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { ACTION_TYPE, MESSAGE_TYPE, MOMENT_PAGE_BYTES, READS_MOMENTS } from '../constants.ts';
+import { buildEdgeRef } from '../inputs/build-edge-ref.ts';
 import { momentIDField } from '../inputs/constants.ts';
 import { entryOutput } from '../page/entry-output.ts';
 import { formatEntryCursor } from '../page/format-entry-cursor.ts';
@@ -41,63 +42,12 @@ const readInput = z.strictObject({
     ),
 });
 
-// One end of the stretch. subject is null when nothing is there now.
-const edge = z.strictObject({
-  subject: field.subject([MESSAGE_TYPE, ACTION_TYPE]).nullable(),
-  atMs: field.time().nullable(),
-});
-
-const reflection = z.strictObject({
-  reflectionID: z.string(),
-  model: z.string(),
-  text: field.outsideText(),
-  atMs: field.time(),
-});
-
-// What the moment links to. shortID and words are null for anyone but the user, and words is null when
-// the item can't be read too.
-const hiddenItem = z.strictObject({ type: z.string() });
-
-const linkedItem = z.strictObject({
-  // an item out of the reader's reach shows its type alone
-  subject: z.union([field.subject(), hiddenItem]),
-  isHidden: z.literal(true).exactOptional(),
-  shortID: z.string().nullable(),
-  words: z.string().nullable(),
-});
-
-const readOutput = z.strictObject({
-  ...heldItemFields,
-  momentID: momentIDOutput,
-  title: z.string(),
-
-  // The user wrote the title. Left false, a model did.
-  isTitleYours: z.boolean(),
-  version: z.int(),
-  state: z.enum(['active', 'retired']),
-  threadID: field.id(THREAD_SUBJECT_TYPE),
-  keptAtMs: field.time(),
-  editedAtMs: field.time().nullable(),
-  first: edge,
-  last: edge,
-
-  // How many messages and tool uses the stretch has.
-  recordCount: z.int(),
-
-  // The user's own, on the first page alone.
-  note: z.strictObject({ text: field.ownerText(), atMs: field.time() }).nullable(),
-  reflections: z.array(reflection),
-  items: z.array(linkedItem),
-  entries: z.array(entryOutput),
-  next: z.string().nullable(),
-});
-
 export function buildRead(parts: MomentParts) {
   return parts.kit.operation({
     description:
       "Reads a kept moment in its own words: its title, {{ owner.name }}'s note, each reflection with the model that wrote it, and its past messages in order. Use it when the reason behind a fact matters, such as for a case that the fact doesn't cover. A long moment comes a page at a time: the note first, then the reflections, then the messages, so read on while next holds a value. A message with a null text was forgotten.",
     input: readInput,
-    output: readOutput,
+    output: buildReadOutput(parts.options.messageReference),
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     impact: () => READS_MOMENTS,
@@ -123,7 +73,60 @@ export function buildRead(parts: MomentParts) {
   });
 }
 
-type MomentPage = z.input<typeof readOutput>;
+const reflection = z.strictObject({
+  reflectionID: z.string(),
+  model: z.string(),
+  text: field.outsideText(),
+  atMs: field.time(),
+});
+
+// What the moment links to. shortID and words are null for anyone but the user, and words is null when
+// the item can't be read too.
+const hiddenItem = z.strictObject({ type: z.string() });
+
+const linkedItem = z.strictObject({
+  // an item out of the reader's reach shows its type alone
+  subject: z.union([field.subject(), hiddenItem]),
+  isHidden: z.literal(true).exactOptional(),
+  shortID: z.string().nullable(),
+  words: z.string().nullable(),
+});
+
+function buildReadOutput(reference: MomentParts['options']['messageReference']) {
+  // One end of the stretch. subject is null when nothing is there now.
+  const edge = z.strictObject({
+    subject: buildEdgeRef(reference).nullable(),
+    atMs: field.time().nullable(),
+  });
+
+  return z.strictObject({
+    ...heldItemFields,
+    momentID: momentIDOutput,
+    title: z.string(),
+
+    // The user wrote the title. Left false, a model did.
+    isTitleYours: z.boolean(),
+    version: z.int(),
+    state: z.enum(['active', 'retired']),
+    threadID: field.id(THREAD_SUBJECT_TYPE),
+    keptAtMs: field.time(),
+    editedAtMs: field.time().nullable(),
+    first: edge,
+    last: edge,
+
+    // How many messages and tool uses the stretch has.
+    recordCount: z.int(),
+
+    // The user's own, on the first page alone.
+    note: z.strictObject({ text: field.ownerText(), atMs: field.time() }).nullable(),
+    reflections: z.array(reflection),
+    items: z.array(linkedItem),
+    entries: z.array(entryOutput),
+    next: z.string().nullable(),
+  });
+}
+
+type MomentPage = z.input<ReturnType<typeof buildReadOutput>>;
 
 interface PageRequest {
   readonly momentID: MomentPage['momentID'];
@@ -245,7 +248,7 @@ async function readHead(
   };
 }
 
-type Edge = z.infer<typeof edge>;
+type Edge = MomentPage['first'];
 
 async function readEdge(
   tx: ReadTx<MomentScope>,
@@ -260,7 +263,17 @@ async function readEdge(
   });
 
   if (message !== undefined) {
-    return { subject: { type: MESSAGE_TYPE, id: message.id }, atMs: message.atMs };
+    const reference = parts.options.messageReference;
+
+    const shownID = await reference?.readMessageID(tx.wired, moment.body.threadID, message.id);
+
+    // the ID that the log shows, so a reader finds the message there
+    const subject: Edge['subject'] =
+      reference === undefined || shownID === undefined || shownID === null
+        ? { type: MESSAGE_TYPE, id: message.id }
+        : { type: reference.type, id: shownID };
+
+    return { subject, atMs: message.atMs };
   }
 
   const toolUse = await tx.db

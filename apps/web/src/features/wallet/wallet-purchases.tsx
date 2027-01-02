@@ -1,11 +1,12 @@
+import { Empty, List, LoadMore, Loading } from '@heynixie/design-system';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildPurchasesQuery } from './build-purchases-query.ts';
 import { PurchaseRow } from './purchase-row.tsx';
-import { ReadProblem } from './read-problem.tsx';
 
 // The purchases, newest first.
 export function WalletPurchases(): ReactNode {
@@ -13,26 +14,18 @@ export function WalletPurchases(): ReactNode {
   const [visitID] = useState(() => crypto.randomUUID());
   const read = useInfiniteQuery(buildPurchasesQuery(nixie, visitID));
 
-  if (read.isError) {
-    return (
-      <ReadProblem
-        error={read.error}
-        onRetry={() => {
-          void read.refetch();
-        }}
-        sentence="The purchases did not load."
-      />
-    );
-  }
+  const problem = read.isFetchNextPageError ? null : (
+    <ReadProblem read={read}>The purchases did not load.</ReadProblem>
+  );
 
   if (read.data === undefined) {
-    return <p className={pageStyles.muted}>Loading the purchases…</p>;
+    return read.isError ? problem : <Loading>Loading the purchases…</Loading>;
   }
 
   const purchases = read.data.pages.flatMap((page) => page.purchases);
 
   if (purchases.length === 0) {
-    return <p>nixie has made no purchase yet.</p>;
+    return read.isError ? problem : <Empty>nixie hasn’t made any purchases yet.</Empty>;
   }
 
   const details = new Map(
@@ -43,7 +36,8 @@ export function WalletPurchases(): ReactNode {
 
   return (
     <>
-      <ul aria-label="Purchases" className={pageStyles.list}>
+      {problem}
+      <List aria-label="Purchases">
         {purchases.map((purchase) => (
           <PurchaseRow
             detail={details.get(purchase.purchaseID) ?? null}
@@ -51,18 +45,20 @@ export function WalletPurchases(): ReactNode {
             purchase={purchase}
           />
         ))}
-      </ul>
+      </List>
       {read.hasNextPage ? (
-        <button
-          className={pageStyles.button}
-          type="button"
-          disabled={read.isFetching}
-          onClick={() => {
+        <LoadMore
+          failure={
+            read.isFetchNextPageError
+              ? `The older purchases did not load. ${describeRequestError(read.error)}`
+              : undefined
+          }
+          isLoading={read.isFetching}
+          label="Older purchases"
+          onLoad={() => {
             void read.fetchNextPage();
           }}
-        >
-          Older purchases
-        </button>
+        />
       ) : null}
     </>
   );

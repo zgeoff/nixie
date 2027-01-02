@@ -1,20 +1,26 @@
+import { MessageBubble, Note, Reply } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { RecordedTool } from '../../system/activity/action-contents.tsx';
 import { ActivityLink } from '../../system/activity/activity-link.tsx';
-import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
-import { Reply } from '../../system/design/reply/reply.tsx';
-import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
-import { useCatchingUp } from '../../system/live/use-catching-up.ts';
+import { describeToolOutcome } from '../../system/activity/describe-tool-outcome.ts';
+import type { Contents } from '../../system/activity/format-action-contents.ts';
+import { formatToolInput, formatToolResult } from '../../system/activity/format-action-contents.ts';
+import { ToolRow } from '../../system/activity/tool-row.tsx';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
+import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
+import { MessageActions } from '../../system/messages/message-actions.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
+import { formatEntryWords } from './format-entry-words.ts';
 import type { MomentEntry, MomentMessage, MomentToolUse } from './types.ts';
 
 export interface MomentEntriesProps {
@@ -23,7 +29,13 @@ export interface MomentEntriesProps {
   readonly entries: readonly MomentEntry[];
 }
 
-const list = css({ display: 'flex', flexDirection: 'column', gap: '3' });
+const list = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '5',
+  minWidth: '0',
+  textStyle: 'note',
+});
 
 // The conversation the moment holds, in order, with a gap where something was forgotten.
 export function MomentEntries(props: MomentEntriesProps): ReactNode {
@@ -33,7 +45,12 @@ export function MomentEntries(props: MomentEntriesProps): ReactNode {
         'messageID' in entry ? (
           <MessageEntry entry={entry} key={entry.messageID} threadID={props.threadID} />
         ) : (
-          <ToolUseEntry entry={entry} key={entry.actionID ?? `tool-use-${String(index)}`} />
+          <ToolRow
+            key={entry.actionID ?? `tool-use-${String(index)}`}
+            label={`${entry.name} → ${entry.outcome === null ? 'still running when saved' : describeToolOutcome(entry.outcome)}`}
+          >
+            <KeptToolUse entry={entry} />
+          </ToolRow>
         ),
       )}
     </ol>
@@ -54,172 +71,137 @@ const speaker = css({
 
 function MessageEntry(props: MessageEntryProps): ReactNode {
   const entry = props.entry;
-  const text = entry.text;
-  const FileView = useWebModules().find((module) => module.FileView !== undefined)?.FileView;
+  const [original, setOriginal] = useState(false);
+  const [forgotten, setForgotten] = useState(false);
+  const text = forgotten ? null : entry.text;
+  const mine = entry.who === 'user';
+  const modules = useWebModules();
+  const FileView = modules.find((module) => module.FileView !== undefined)?.FileView;
+  const queryClient = useQueryClient();
+  const subject = { type: MESSAGE_SUBJECT_TYPE, id: entry.messageID };
+
+  const actions = (
+    <MessageForgetControl
+      call={
+        props.threadID === CONVERSATION_THREAD_ID
+          ? undefined
+          : { operation: 'kernel.forget', input: { subject } }
+      }
+      messageID={entry.messageID}
+      noun="message"
+      onForgotten={() => {
+        setForgotten(true);
+        void queryClient.invalidateQueries({ queryKey: buildOperationKey('moments.read') });
+      }}
+      otherRecords="The rest of the conversation stays."
+      question="This erases the message text from the original conversation and this moment."
+      renderActions={(onForget, disabled) => (
+        <MessageActions
+          disabled={disabled}
+          onForget={onForget}
+          atMs={entry.atMs}
+          original={mine && text !== '' ? { isShown: original, onChange: setOriginal } : undefined}
+        />
+      )}
+      shownBy="moments.read"
+    />
+  );
 
   return (
     <li
-      className={
-        entry.who === 'user'
-          ? css({ textAlign: 'right', '& > div': { textAlign: 'start' } })
-          : undefined
-      }
+      className={css({
+        minWidth: '0',
+        overflowWrap: 'anywhere',
+        '&[data-user]': { textAlign: 'right', '& > div': { textAlign: 'start' } },
+      })}
+      data-user={mine || undefined}
     >
       <strong className={speaker}>{formatEntrySpeaker(entry, props.threadID)}</strong>
       {text === null ? (
-        <span className={pageStyles.muted}>
-          This part is gone. It was forgotten, and the moment keeps its place.
-        </span>
+        <>
+          <Note>This part is gone. It was forgotten, and the moment keeps its place.</Note>
+          {forgotten ? <AfterForgetLines /> : null}
+        </>
       ) : (
         <>
-          {text !== '' &&
-            (entry.who === 'user' ? (
-              <MessageBubble>{text}</MessageBubble>
-            ) : (
-              <Reply>
-                <ReplyText text={formatOutsideText(text)} />
-              </Reply>
-            ))}
+          {mine && text !== '' ? (
+            <MessageBubble>
+              {original ? text : <ReplyText text={text} preserveLines />}
+            </MessageBubble>
+          ) : null}
           {(entry.fileIDs ?? []).map((file) =>
             FileView === undefined ? (
-              <span className={pageStyles.muted} key={file}>
-                A file · This nixie opens no files
-              </span>
+              <Note key={file}>A file · This nixie opens no files</Note>
             ) : (
               <FileView file={file} key={file} />
             ),
           )}
-          <EntryForget messageID={entry.messageID} threadID={props.threadID} />
+          {entry.isCut ? <Note>Only part of this message is shown.</Note> : null}
+          {mine ? (
+            <div className={css({ display: 'flex', justifyContent: 'flex-end' })}>{actions}</div>
+          ) : (
+            <Reply summary={actions}>
+              {entry.who === 'assistant' ? (
+                <ReplyText text={formatEntryWords(entry, text, modules)} />
+              ) : (
+                <span className={css({ whiteSpace: 'pre-wrap' })}>
+                  {formatEntryWords(entry, text, modules)}
+                </span>
+              )}
+            </Reply>
+          )}
         </>
       )}
     </li>
   );
 }
 
-interface EntryForgetProps {
-  readonly messageID: string;
-  readonly threadID: string;
-}
-
-function EntryForget(props: EntryForgetProps): ReactNode {
-  const isCatchingUp = useCatchingUp('moments.read');
-  const queryClient = useQueryClient();
-  const [isOpen, setOpen] = useState(false);
-
-  if (!isOpen) {
-    return (
-      <button
-        className={css({
-          color: 'textMuted',
-          display: 'block',
-          fontSize: 'sm',
-          marginTop: '1',
-          _disabled: { cursor: 'default', opacity: 0.5 },
-        })}
-        disabled={isCatchingUp}
-        onClick={() => {
-          setOpen(true);
-        }}
-        type="button"
-      >
-        Forget
-      </button>
-    );
-  }
-
-  const subject = { type: MESSAGE_SUBJECT_TYPE, id: props.messageID };
-
-  return (
-    <ForgetConfirmation
-      {...(props.threadID === CONVERSATION_THREAD_ID
-        ? {}
-        : { call: { operation: 'kernel.forget' as const, input: { subject } } })}
-      label="Forget this message"
-      onClosed={() => {
-        setOpen(false);
-      }}
-      onForgotten={() => {
-        void queryClient.invalidateQueries({ queryKey: buildOperationKey('moments.read') });
-      }}
-      question="Forget this message for good? nixie erases its text."
-      shownBy="moments.read"
-      subject={subject}
-    />
-  );
-}
-
-interface ToolUseEntryProps {
+interface KeptToolUseProps {
   readonly entry: MomentToolUse;
 }
 
-const opener = css({
-  cursor: 'pointer',
-  textAlign: 'start',
-  _before: { content: '"▸ "' },
-  _expanded: { _before: { content: '"▾ "' } },
-  _hover: { textDecoration: 'underline' },
-});
-
-function ToolUseEntry(props: ToolUseEntryProps): ReactNode {
+// What the moment kept of a tool use, which stays after nixie drops the action's own words.
+function KeptToolUse(props: KeptToolUseProps): ReactNode {
   const entry = props.entry;
-  const [isOpen, setOpen] = useState(false);
 
   return (
-    <li>
-      <button
-        aria-expanded={isOpen}
-        className={opener}
-        onClick={() => {
-          setOpen(!isOpen);
-        }}
-        type="button"
-      >
-        {entry.name} → {entry.outcome ?? 'still running when the moment was kept'}
-      </button>
-      {isOpen ? (
-        <div className={pageStyles.stack}>
-          <KeptWords text={entry.input} title="Input" />
-          <KeptWords
-            text={entry.result === null ? null : formatOutsideText(entry.result)}
-            title="Result"
-          />
-          {entry.actionID === null ? null : (
-            <ActivityLink actionID={entry.actionID}>See it in the activity</ActivityLink>
-          )}
-        </div>
-      ) : null}
-    </li>
-  );
-}
-
-interface KeptWordsProps {
-  readonly title: string;
-
-  // null when the words were forgotten, or gone before the moment was kept
-  readonly text: string | null;
-}
-
-const words = css({
-  backgroundColor: 'surface',
-  borderRadius: 'md',
-  fontFamily: 'mono',
-  fontSize: 'xs',
-  maxHeight: '96',
-  overflow: 'auto',
-  overflowWrap: 'anywhere',
-  padding: '2',
-  whiteSpace: 'pre-wrap',
-});
-
-function KeptWords(props: KeptWordsProps): ReactNode {
-  return (
-    <section aria-label={props.title}>
-      <p className={speaker}>{props.title}</p>
-      {props.text === null ? (
-        <p className={pageStyles.muted}>The moment holds no words of this.</p>
-      ) : (
-        <pre className={words}>{props.text}</pre>
+    <>
+      <RecordedTool
+        name={entry.name}
+        input={formatKeptWords(entry.input, formatToolInput)}
+        result={formatKeptWords(entry.result, formatToolResult)}
+      />
+      <Note>
+        Tool call <ShownTime atMs={entry.atMs} />
+        {entry.isCut ? ' · Partially shown' : null}
+      </Note>
+      {entry.actionID === null ? null : (
+        <ActivityLink actionID={entry.actionID}>See it in the activity</ActivityLink>
       )}
-    </section>
+    </>
   );
+}
+
+// text: null when the words were forgotten, or gone before the moment was kept.
+function formatKeptWords(text: string | null, format: (value: unknown) => Contents): Contents {
+  if (text === null) {
+    return { kind: 'sentence', text: 'The moment holds no words of this.' };
+  }
+
+  const value = parseKeptWords(formatOutsideText(text));
+
+  return format(value);
+}
+
+// Words that are no JSON object or list, such as those nixie cut short, stay as they are.
+function parseKeptWords(words: string): unknown {
+  if (!/^\s*[[{]/u.test(words)) {
+    return words;
+  }
+
+  try {
+    return JSON.parse(words);
+  } catch {
+    return words;
+  }
 }

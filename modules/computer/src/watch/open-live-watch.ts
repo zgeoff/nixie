@@ -1,11 +1,12 @@
 import type { ConnectionHandlers, ConnectionSocket } from '@heynixie/http-surface';
 import type { ActionID } from '@heynixie/kernel';
 import { ignoreRejection, toTagged } from '@zgeoff/std';
-import { buildControlNews, writeClosed } from '../control/create-live-desk.ts';
+import { buildControlNews, isExpectedStill, writeClosed } from '../control/create-live-desk.ts';
 import type { ExpectedWatch, LiveDesk, PageNews } from '../control/types.ts';
+import { connectGuest } from '../session/connect-guest.ts';
 import { connectDesktop, openWithAction } from '../session/open-desktop.ts';
-import type { Desktop, DesktopPlan } from '../session/open-desktop.ts';
-import type { ScreenStream } from '../session/types.ts';
+import type { DesktopPlan } from '../session/open-desktop.ts';
+import type { GuestConnection, PreviewSource, ScreenStream } from '../session/types.ts';
 import { makeClientMessageFilter } from './make-client-message-filter.ts';
 import { makeServerMessageFilter } from './make-server-message-filter.ts';
 
@@ -20,10 +21,75 @@ export interface WatchRun {
   readonly actionID: string;
 }
 
+// Joins a page to the screen of the desktop. Its input passes only while the page holds the desktop.
+export function openLiveWatch(
+  plan: LiveWatchPlan,
+  run: WatchRun,
+  socket: ConnectionSocket,
+): ConnectionHandlers {
+  const live = plan.live;
+  const expected = live.expected.get(run.connectionID);
+
+  live.expected.delete(run.connectionID);
+
+  if (expected === undefined || !isExpectedStill(expected, plan.now())) {
+    socket.send(JSON.stringify({ kind: 'failed' }));
+    socket.close();
+
+    return { receive: () => {}, closed: () => {} };
+  }
+
+  if (!expected.preview) {
+    return joinScreen(plan, run, socket, expected);
+  }
+
+  if (plan.desktop.sandboxes === null) {
+    socket.send(JSON.stringify({ kind: 'unavailable' } satisfies PageNews));
+    socket.close();
+
+    return { receive: () => {}, closed: () => {} };
+  }
+
+  let screen: ConnectionHandlers | null = null;
+  let generation = 0;
+
+  const unsubscribe = plan.desktop.previews.subscribe((source) => {
+    screen?.closed();
+    screen = null;
+
+    if (source === null) {
+      socket.send(JSON.stringify({ kind: 'idle' }));
+    } else {
+      generation += 1;
+
+      const marker = JSON.stringify({ kind: 'preview', generation } satisfies PageNews);
+
+      screen = joinScreen(plan, run, socket, { preview: true, source, marker });
+    }
+  });
+
+  return {
+    receive: (data) => screen?.receive(data),
+    closed: () => {
+      unsubscribe();
+      screen?.closed();
+      screen = null;
+    },
+  };
+}
+
+interface ScreenConnection extends AsyncDisposable {
+  readonly guest: GuestConnection;
+}
+
+type WatchTarget =
+  | Extract<ExpectedWatch, { preview: false }>
+  | { readonly preview: true; readonly source: PreviewSource; readonly marker: string };
+
 interface WatchState {
   // null until the screen's stream is open
   stream: ScreenStream | null;
-  desktop: Desktop | null;
+  desktop: ScreenConnection | null;
   readonly abort: AbortController;
 
   // the page's bytes that came before the stream opened
@@ -41,20 +107,18 @@ const MAX_PENDING_BYTES = 64 * 1024;
 // The most of the screen's bytes in one message to a page.
 const PIECE_BYTES = 512 * 1024;
 
-// Joins a page to the screen of the desktop. Its input passes only while the page holds the desktop.
-export function openLiveWatch(
+function joinScreen(
   plan: LiveWatchPlan,
   run: WatchRun,
   socket: ConnectionSocket,
+  target: WatchTarget,
 ): ConnectionHandlers {
   const live = plan.live;
-  const expected = live.expected.get(run.connectionID);
-
-  live.expected.delete(run.connectionID);
 
   const canInput = (): boolean =>
-    live.holder?.connectionID === run.connectionID && live.holder.hasInput;
+    !target.preview && live.holder?.connectionID === run.connectionID && live.holder.hasInput;
 
+  let waitingForEcho = target.preview;
   const serverFilter = makeServerMessageFilter({ canInput });
   const filter = makeClientMessageFilter({ canInput, readPixelBits: serverFilter.readPixelBits });
 
@@ -72,6 +136,10 @@ export function openLiveWatch(
   };
 
   const fail = (): void => {
+    if (state.abort.signal.aborted) {
+      return;
+    }
+
     tell({ kind: 'failed' });
 
     socket.close();
@@ -85,16 +153,14 @@ export function openLiveWatch(
   };
 
   const start = async (): Promise<void> => {
-    if (expected === undefined) {
-      fail();
-
-      return;
+    if (!target.preview) {
+      live.opening.add(run.connectionID);
     }
 
-    live.opening.add(run.connectionID);
-
     try {
-      const desktop = await readWatchedDesktop(plan, run, expected, state.abort.signal);
+      const desktop = target.preview
+        ? await connectPreview(plan, target.source, state.abort.signal)
+        : await readWatchedDesktop(plan, run, target, state.abort.signal);
 
       if (desktop === null) {
         tell({ kind: 'moving' });
@@ -104,16 +170,24 @@ export function openLiveWatch(
         return;
       }
 
-      state.desktop = desktop;
-
       if (state.abort.signal.aborted) {
         await desktop[Symbol.asyncDispose]();
 
         return;
       }
 
+      state.desktop = desktop;
+
+      if (target.preview) {
+        socket.send(target.marker);
+      }
+
       const stream = await desktop.guest.watch({
         onBytes: (bytes) => {
+          if (state.abort.signal.aborted) {
+            return;
+          }
+
           const result = serverFilter.push(bytes);
 
           for (const message of result.forward) {
@@ -134,23 +208,23 @@ export function openLiveWatch(
       if (state.abort.signal.aborted) {
         stream.stop();
 
-        await desktop[Symbol.asyncDispose]();
-
         return;
       }
 
       state.stream = stream;
 
-      live.watches.set(run.connectionID, {
-        guest: desktop.guest,
-        releaseInput: () => send(stream, filter.collectReleases()),
-        tell,
-        usedSeq: expected.usedSeq,
-      });
+      if (!target.preview) {
+        live.watches.set(run.connectionID, {
+          guest: desktop.guest,
+          releaseInput: () => send(stream, filter.collectReleases()),
+          tell,
+          usedSeq: target.usedSeq,
+        });
 
-      live.opening.delete(run.connectionID);
+        live.opening.delete(run.connectionID);
 
-      tell(buildControlNews(live, run.connectionID));
+        tell(buildControlNews(live, run.connectionID));
+      }
 
       state.pendingBytes = 0;
 
@@ -160,7 +234,9 @@ export function openLiveWatch(
         fail();
       }
     } finally {
-      live.opening.delete(run.connectionID);
+      if (!target.preview) {
+        live.opening.delete(run.connectionID);
+      }
     }
   };
 
@@ -168,6 +244,13 @@ export function openLiveWatch(
 
   return {
     receive: (data) => {
+      // The previous viewer can still have bytes in flight until the page echoes the new marker.
+      if (target.preview && waitingForEcho) {
+        waitingForEcho = data !== target.marker;
+
+        return;
+      }
+
       // A page says all it has to say in the screen's own bytes.
       if (typeof data === 'string') {
         socket.close();
@@ -202,6 +285,17 @@ export function openLiveWatch(
       }
     },
     closed: () => {
+      if (target.preview) {
+        state.abort.abort();
+        state.stream?.stop();
+
+        if (state.desktop !== null) {
+          ignoreRejection(state.desktop[Symbol.asyncDispose](), 'the preview connection has ended');
+        }
+
+        return;
+      }
+
       writeClosed(live, run.connectionID, plan.now());
 
       // Once the stream is open, the desktop has to stay reachable for the releases.
@@ -237,13 +331,27 @@ async function sendAfter(before: Promise<void>, sent: PageSend): Promise<void> {
   }
 }
 
+async function connectPreview(
+  plan: LiveWatchPlan,
+  source: PreviewSource,
+  signal: AbortSignal,
+): Promise<ScreenConnection> {
+  const guest = await connectGuest(source.sandbox, {
+    hello: source.hello,
+    pageChecks: plan.desktop.pageChecks,
+    signal,
+  });
+
+  return { guest, [Symbol.asyncDispose]: guest.close };
+}
+
 // Null while the desktop moves to a new version.
 async function readWatchedDesktop(
   plan: LiveWatchPlan,
   run: WatchRun,
-  expected: ExpectedWatch,
+  expected: Extract<ExpectedWatch, { preview: false }>,
   signal: AbortSignal,
-): Promise<Desktop | null> {
+): Promise<ScreenConnection | null> {
   const sandbox = await openWithAction(plan.desktop, toTagged<ActionID>(run.actionID), signal);
 
   return sandbox === null

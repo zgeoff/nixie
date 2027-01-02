@@ -27,8 +27,8 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 - no-rate: nixie asks before a payment in a currency that it has no exchange rate for.
 - refusal: nixie types nothing when the amount isn't the page's total or it can't identify the card
   fields from the page and the assistant's selections.
-- page: "Wallet" shows a month's total for each card and each shop, then the purchases. "Never
-  charged" on an unconfirmed purchase takes it out of the totals.
+- page: pick a month in "Wallet". Switch between "By card" and "By shop". Check that purchases from
+  every month still appear below the totals, newest first.
 - forget: forget an item in Wallet and check that the amounts stay.
 - cancel: the assistant marks a repeating purchase as cancelled.
 
@@ -45,15 +45,18 @@ invented card. The checkout at `https://tide-shop.example/checkout` asks 8.00 EU
 
 ```wringer
 bun verify browser goto /vault
+bun verify browser click --role button --name 'Add an item'
+bun verify browser click --role button --name Card
 bun verify browser type --role textbox --name 'Card label' --value 'Reef card'
-bun verify browser type --role textbox --name 'Card number' --value '4000 0000 0000 0002'
-bun verify browser type --role textbox --name 'Expiry, such as 12/30' --value '04/31'
-bun verify browser type --role textbox --name 'Security code' --value 737
+bun verify browser type --label 'Card number' --value '4000 0000 0000 0002'
+bun verify browser type --role textbox --name 'Expiry' --value '04/31'
+bun verify browser type --label 'Security code' --value 737
 bun verify browser click --role button --name 'Add card'
 ```
 
-Queue the payment and send a message as the [chat map](feature-chat.md) says. Check the purchase in
-Wallet.
+Once the card is added, press "Close". Queue the payment and send a message as the
+[chat map](feature-chat.md) says. Find the purchase in Wallet. Follow "View in Yap" to check the
+source thread when available.
 
 ```wringer
 bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"https://tide-shop.example/checkout"}},{"use":"wallet_pay","control":"Pay now","input":{"amount":{"value":"8.00","currency":"EUR"},"item":"a tide table"}}]' --text 'I bought the tide table.'
@@ -102,12 +105,16 @@ ID in what the model received. Then queue
 `--tool-calls '{"calls":[{"name":"wallet_cancel","input":{"purchaseID":"<purchase>"}}]}'`, and check
 `cancelled_at_ms` in `wallet_purchases`.
 
-Open "Wallet" and find the purchase you made. Press "Forget item" on its row and confirm with
-"Forget for good". Check that you still see the shop and amounts without the item.
+Open the three dots beside the purchase in Wallet. Choose "Forget item", then "Keep". Check that the
+item remains. Repeat and choose "Forget for good". Check that the shop, date and amounts stay
+without the item.
 
 To test a declined payment, use `https://tide-shop.example/checkout?way=declined`. The shop takes no
 money and asks for a card again. Check that nixie records the payment as unconfirmed because the
-card fields are still there. Press "Never charged" to clear the warning before the next payment.
+card fields are still there. In "Wallet", press "Never charged" on the declined purchase. Check the
+shop and amount in the dialog. Press "Cancel". On the same purchase, press "Never charged" again.
+Confirm with "Mark as never charged". Reload "Wallet". Check that the purchase is still listed.
+Check that nixie excludes it from totals and warnings about repeat payments.
 
 Test a restart during payment last. Queue the same reply with
 `https://tide-shop.example/checkout?way=silent`. The fixture takes the payment and leaves the

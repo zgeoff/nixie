@@ -1,14 +1,16 @@
+import { Inline, Pressable, ReadFailure, subscribeToDismissal } from '@heynixie/design-system';
+import { css, cx } from '@heynixie/design-system/css';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link, useSearch } from '@tanstack/react-router';
+import { useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
-import { css, cx } from '../../styled-system/css';
+import { useEffect, useId, useRef, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import type { ThreadPanelProps } from '../../system/modules/types.ts';
 import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { usePanelRoom } from '../../system/shell/use-panel-room.ts';
+import { useKeptFocus } from '../../system/utils/use-kept-focus.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CurrentCall } from './current-call.tsx';
 import { isCallShown } from './is-call-shown.ts';
@@ -23,15 +25,16 @@ import { useThreadLink } from './use-thread-link.ts';
 
 // A row of its own under the thread's top bar, for a ring or a call.
 const row = css({
-  display: 'flex',
-  flexDirection: 'column',
   flexBasis: 'full',
-  gap: '2',
   maxHeight: '50dvh',
   minWidth: '0',
   order: '1',
   overflowY: 'auto',
-  paddingBlock: '1',
+  overflowWrap: 'anywhere',
+  backgroundColor: 'bg.waiting',
+  borderRadius: 'panel',
+  padding: '3',
+  scrollbarWidth: 'thin',
 });
 
 // The calls of one thread: the button that calls it, its ring, and the call while it runs.
@@ -64,6 +67,9 @@ export function ThreadCalls(props: ThreadPanelProps): ReactNode {
   const session = useCallSession();
   const snapshot = useCallSnapshot(session);
   const running = read.data?.call ?? null;
+  const callRow = useRef<HTMLDivElement>(null);
+
+  useKeptFocus(callRow);
 
   if (ring !== null && running?.parentThreadID === threadID && running.callID !== ring) {
     setReplacedRing(linkedRing);
@@ -72,8 +78,9 @@ export function ThreadCalls(props: ThreadPanelProps): ReactNode {
 
   if (snapshot.phase !== 'idle' && snapshot.parentThreadID === threadID) {
     return (
-      <div className={row}>
+      <div className={row} ref={callRow}>
         <CurrentCall
+          agentName={props.agents.find((agent) => agent.agentID === snapshot.agentID)?.name}
           onDismiss={() => {
             // One whose answer failed another way, such as on a blocked microphone, still rings.
             if (snapshot.phase === 'ended' || snapshot.refusal === RING_OVER) {
@@ -148,11 +155,15 @@ function IdleCalls(props: IdleCallsProps): ReactNode {
   const isHere = running?.parentThreadID === threadID;
   const ringing = isHere && running.state === 'ringing' ? running.callID : null;
   const ring = props.ring ?? ringing;
+  const agentName = props.agents.find((agent) => agent.agentID === running?.agentID)?.name;
 
   if (ring !== null) {
+    const agentID = running?.callID === ring ? running.agentID : null;
+
     return (
       <div className={row}>
         <RingingCall
+          agentName={agentName}
           asked={read.asked}
           callID={ring}
           key={ring}
@@ -160,7 +171,7 @@ function IdleCalls(props: IdleCallsProps): ReactNode {
             // A call of another thread that ended in this tab makes way for this one.
             props.onRingAnswer(ring);
             session.dismiss();
-            void session.answer(ring, threadID);
+            void session.answer(ring, threadID, agentID);
           }}
           onDecline={() => {
             props.onRingDecline(ring);
@@ -177,7 +188,7 @@ function IdleCalls(props: IdleCallsProps): ReactNode {
   if (isHere) {
     return (
       <div className={row}>
-        <OtherCall call={running} />
+        <OtherCall call={running} agentName={agentName} />
       </div>
     );
   }
@@ -199,6 +210,8 @@ function CallButton(props: CallButtonProps): ReactNode {
   const snapshot = useCallSnapshot(session);
   const [isOpen, setOpen] = useState(false);
   const noteID = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
 
   // This tab's own call, which nixie may not have told of yet, or one that nixie tells of.
   const busyThreadID = isCallShown(snapshot.phase)
@@ -219,9 +232,24 @@ function CallButton(props: CallButtonProps): ReactNode {
 
   const callsAtOnce = canCall && only !== undefined && others.length === 0;
 
+  usePanelRoom(picker, isOpen && !callsAtOnce);
+
+  useEffect(() => {
+    const visible = isOpen && !callsAtOnce ? picker.current : null;
+
+    return subscribeToDismissal(
+      visible,
+      () => {
+        setOpen(false);
+      },
+      trigger.current,
+    );
+  }, [isOpen, callsAtOnce]);
+
   return (
     <>
       <Pressable
+        ref={trigger}
         kind="plain"
         size="small"
         shape="round"
@@ -238,7 +266,7 @@ function CallButton(props: CallButtonProps): ReactNode {
         }}
       />
       {isOpen && !callsAtOnce ? (
-        <div className={cx(barPopoverStyles, note)} id={noteID}>
+        <div ref={picker} className={cx(barPopoverStyles, note)} id={noteID}>
           <CallNote {...props} busyThreadID={busyThreadID} onCall={call} />
         </div>
       ) : null}
@@ -259,12 +287,9 @@ function CallNote(props: CallNoteProps): ReactNode {
 
   if (props.readError !== null || read === undefined) {
     return (
-      <p role="alert">
-        Your calls did not load. {describeRequestError(props.readError)}{' '}
-        <button className={pageStyles.button} onClick={props.onReload} type="button">
-          Load it again
-        </button>
-      </p>
+      <ReadFailure onRetry={props.onReload} reason={describeRequestError(props.readError)}>
+        Your calls did not load.
+      </ReadFailure>
     );
   }
 
@@ -273,9 +298,7 @@ function CallNote(props: CallNoteProps): ReactNode {
       <p>
         A call is running.{' '}
         {linkThread === undefined ? null : (
-          <Link className={pageStyles.link} to={linkThread(props.busyThreadID)}>
-            Go to that call
-          </Link>
+          <InlineLink to={linkThread(props.busyThreadID)}>Go to that call</InlineLink>
         )}
       </p>
     );
@@ -285,9 +308,7 @@ function CallNote(props: CallNoteProps): ReactNode {
     return (
       <p>
         {read.unavailable?.message ?? 'Choose an account and allow live speech.'}{' '}
-        <Link className={pageStyles.link} to="/call-settings">
-          Call settings
-        </Link>
+        <InlineLink to="/call-settings">Call settings</InlineLink>
       </p>
     );
   }
@@ -297,20 +318,23 @@ function CallNote(props: CallNoteProps): ReactNode {
   }
 
   return (
-    <fieldset className={pageStyles.actions}>
-      <legend className={pageStyles.muted}>Who do you want to call?</legend>
-      {props.agents.map((agent) => (
-        <button
-          className={pageStyles.button}
-          key={agent.agentID}
-          onClick={() => {
-            props.onCall(agent.agentID);
-          }}
-          type="button"
-        >
-          Call {agent.name}
-        </button>
-      ))}
+    <fieldset>
+      <legend className={css({ color: 'text.muted', marginBottom: '2', textStyle: 'note' })}>
+        Who do you want to call?
+      </legend>
+      <Inline>
+        {props.agents.map((agent) => (
+          <Pressable
+            key={agent.agentID}
+            kind="plain"
+            label={`Call ${agent.name}`}
+            onClick={() => {
+              props.onCall(agent.agentID);
+            }}
+            size="medium"
+          />
+        ))}
+      </Inline>
     </fieldset>
   );
 }

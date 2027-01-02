@@ -1,15 +1,17 @@
+import { Empty, LoadMore, Loading, Section, TopicList } from '@heynixie/design-system';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { TopicList } from '../../system/design/topic-list/topic-list.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { useMemoryReadGate } from './use-memory-read-gate.ts';
 
+const overviewLimit = 14;
 const firstPage: string | null = null;
 
 export interface MemoryTopicsProps {
@@ -38,17 +40,19 @@ export function MemoryTopics(props: MemoryTopicsProps): ReactNode {
     getNextPageParam: (last) => last.after ?? undefined,
   });
 
-  const topics = (pages.data?.pages ?? []).flatMap((page) => page.topics);
+  const [isExpanded, setExpanded] = useState(false);
+  const loaded = (pages.data?.pages ?? []).flatMap((page) => page.topics);
+  const isShort = !isExpanded && loaded.length > overviewLimit;
+  const topics = isShort ? loaded.slice(0, overviewLimit) : loaded;
 
   return (
-    <section aria-label="Topics" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>Topics</h2>
-      {pages.isPending ? <p className={pageStyles.muted}>Loading the topics…</p> : null}
-      {pages.isError ? (
-        <p role="alert">The topics did not load. {describeRequestError(pages.error)}</p>
-      ) : null}
-      {pages.isSuccess && topics.length === 0 ? (
-        <p className={pageStyles.muted}>nixie remembers nothing about you yet.</p>
+    <Section title="Topics">
+      {pages.isPending ? <Loading>Loading the topics…</Loading> : null}
+      {pages.isFetchNextPageError ? null : (
+        <ReadProblem read={pages}>The topics did not load.</ReadProblem>
+      )}
+      {pages.data !== undefined && topics.length === 0 ? (
+        <Empty>nixie remembers nothing about you yet.</Empty>
       ) : null}
       <TopicList
         topics={topics.map((topic) => ({
@@ -68,18 +72,24 @@ export function MemoryTopics(props: MemoryTopicsProps): ReactNode {
           ),
         }))}
       />
-      {pages.hasNextPage ? (
-        <button
-          className={pageStyles.button}
-          disabled={pages.isFetchingNextPage}
-          onClick={() => {
-            void pages.fetchNextPage();
+      {isShort || pages.hasNextPage ? (
+        <LoadMore
+          failure={
+            pages.isFetchNextPageError
+              ? `The next topics did not load. ${describeRequestError(pages.error)}`
+              : undefined
+          }
+          isLoading={pages.isFetchingNextPage}
+          label="Show more topics"
+          onLoad={() => {
+            setExpanded(true);
+
+            if (!isShort) {
+              void pages.fetchNextPage();
+            }
           }}
-          type="button"
-        >
-          {pages.isFetchingNextPage ? 'Loading…' : 'Show more topics'}
-        </button>
+        />
       ) : null}
-    </section>
+    </Section>
   );
 }

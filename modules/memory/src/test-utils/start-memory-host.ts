@@ -84,6 +84,14 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
       built.secrets.add(secret);
     },
 
+    // A retirement recorded before individual memory changes linked to their actions.
+    seedUnlinkedRetirement: (itemID: string, threadID: string) =>
+      host.write(built.memory, (tx) =>
+        buildMemoryItems().retire(tx, { type: 'memory.item', id: itemID }, 1, {
+          clear: { memory: { byOwner: false, threadID } },
+        }),
+      ),
+
     // An item with no gist.
     writeItemWithoutGist: (text: string, source: StoredBody['sources'][number]) =>
       host.write(built.memory, async (tx) => {

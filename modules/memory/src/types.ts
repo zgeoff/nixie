@@ -59,6 +59,7 @@ export interface FactsTable {
 // Each change that an actor or an end time made here.
 export interface ChangesTable {
   readonly change_id: string;
+  readonly action_id: string | null;
   readonly item_id: string;
   readonly seq: number;
   readonly made_by: 'owner' | 'assistant' | 'end-time';

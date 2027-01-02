@@ -1,25 +1,30 @@
-import type { ReactNode } from 'react';
+import { ActionMenu, ConfirmDialog, Notice, Pressable, Row } from '@heynixie/design-system';
+import type { ReactNode, RefObject } from 'react';
 import { useState } from 'react';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ChoiceSummary } from './choice-summary.tsx';
 import { findShownModel } from './find-shown-model.ts';
 import { formatPrices } from './format-prices.ts';
 import { NamedModelForm } from './named-model-form.tsx';
+import { PressFeedback } from './press-feedback.tsx';
 import type { ModelsRead, ShownNamedModel } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
-export interface NamedModelRowProps {
+interface NamedModelRowProps {
   readonly name: string;
-  readonly addLabel: string;
+  readonly preferred: readonly string[];
   readonly model: ShownNamedModel;
   readonly models: ModelsRead;
+
+  // takes the focus once the row is gone
+  readonly addRef: RefObject<HTMLButtonElement | null>;
 }
 
 // One model that an agent can choose, with the buttons that change it and remove it.
 export function NamedModelRow(props: NamedModelRowProps): ReactNode {
   const name = props.name;
   const model = props.model;
+  const models = props.models;
+  const choice = model.choice;
   const [open, setOpen] = useState<'change' | 'remove' | null>(null);
 
   const close = (): void => {
@@ -27,81 +32,81 @@ export function NamedModelRow(props: NamedModelRowProps): ReactNode {
   };
 
   const saving = useModelsChange('models.choose', model, close);
-  const shown = findShownModel(props.models.providers, model.choice);
+  const prices = findShownModel(models.providers, choice)?.model.prices ?? null;
 
-  if (open === 'change') {
-    return (
-      <li className={pageStyles.row}>
-        <NamedModelForm
-          addLabel={props.addLabel}
-          models={props.models}
-          named={{ name, model }}
-          onClose={close}
-        />
-      </li>
-    );
-  }
+  const preferred = new Intl.ListFormat('en').format(props.preferred);
 
   return (
-    <li className={pageStyles.row}>
-      <div className={pageStyles.rowHeader}>
-        <div>
-          <h4>
-            {name}: {shown?.model.name ?? model.choice.model}
-          </h4>
-          <span className={pageStyles.muted}>
-            {model.about} {formatPrices(shown?.model.prices ?? null)}
-          </span>
-          {model.waiting === null ? null : <span role="alert">{model.waiting}</span>}
+    <Row
+      aria-label={name}
+      end={
+        <>
+          <Pressable
+            aria-label={`Edit ${name}`}
+            kind="plain"
+            label="Edit"
+            onClick={() => {
+              setOpen('change');
+            }}
+            size="small"
+          />
+          <ActionMenu
+            items={[
+              {
+                label: 'Remove',
+                onSelect: () => {
+                  setOpen('remove');
+                },
+              },
+            ]}
+            label={`Actions for ${name}`}
+          />
+        </>
+      }
+      facts={
+        <>
+          <p>{model.about}</p>
+          <p>
+            <ChoiceSummary choice={choice} models={models} /> · {choice.effort} effort
+            {choice.upstream === undefined ? null : ` · via ${choice.upstream}`}
+          </p>
+          <p>{formatPrices(prices)}</p>
+          {props.preferred.length > 0 ? <p>Preferred by {preferred}</p> : null}
+        </>
+      }
+      title={name}
+      titleLevel={3}
+    >
+      {model.waiting === null ? null : (
+        <div role="alert">
+          <Notice tone="pink">{model.waiting}</Notice>
         </div>
-        {open === 'remove' ? (
-          <div aria-label={`Remove ${name}`} className={pageStyles.confirmation} role="group">
-            <span>
-              Remove {name}? Any thread using it waits on its next turn until you restore the name
-              or choose another model.
-            </span>
-            <button
-              disabled={saving.isPending}
-              onClick={() => {
-                saving.mutate({ agentModels: { [name]: null } });
-              }}
-              type="button"
-            >
-              Remove it
-            </button>
-            <button disabled={saving.isPending} onClick={close} type="button">
-              Keep
-            </button>
-          </div>
-        ) : (
-          <div className={pageStyles.actions}>
-            <button
-              aria-label={`Change ${name}`}
-              className={pageStyles.button}
-              onClick={() => {
-                setOpen('change');
-              }}
-              type="button"
-            >
-              Change
-            </button>
-            <button
-              aria-label={`Remove ${name}`}
-              className={pageStyles.button}
-              onClick={() => {
-                setOpen('remove');
-              }}
-              type="button"
-            >
-              Remove
-            </button>
-          </div>
-        )}
-      </div>
-      <PressWait press={saving.press} />
-      {saving.isError ? (
-        <p role="alert">{describePressError('It was not removed.', saving.error)}</p>
+      )}
+      {open === 'change' ? (
+        <NamedModelForm models={models} named={{ name, model }} onClose={close} />
       ) : null}
-    </li>
+      {open === 'remove' ? (
+        <ConfirmDialog
+          cancelLabel="Keep"
+          confirmLabel="Remove"
+          heading={`Remove ${name}?`}
+          isDisabled={saving.isPending}
+          isPending={saving.isBusy}
+          onCancel={close}
+          onConfirm={() => {
+            saving.mutate({ agentModels: { [name]: null } });
+          }}
+          returnFocusTo={props.addRef}
+          status={
+            <PressFeedback error={saving.error} press={saving.press} waiting="Removing it">
+              The model was not removed.
+            </PressFeedback>
+          }
+        >
+          {props.preferred.length > 0 ? <p>Preferred by {preferred}.</p> : null}
+          <p>A thread that uses it waits until you add this name again or choose another model.</p>
+        </ConfirmDialog>
+      ) : null}
+    </Row>
   );
 }

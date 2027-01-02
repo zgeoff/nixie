@@ -1,23 +1,39 @@
 import { expect, mock, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { useState } from 'react';
 import type { WebModule } from '../modules/types.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { render } from '../test-utils/render.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
 
-function setupTest(modules: readonly WebModule<string>[] = []) {
+function setupTest(modules: readonly WebModule<string>[] = [], nowMs = 0) {
   const timer = buildStubTimer();
+
+  timer.advance(nowMs);
+
   const onLater = mock<(untilMs: number) => void>();
 
-  const rendered = render(
-    <QuestionLaterMenu deadlineMs={null} isDisabled={false} label="Later" onLater={onLater} />,
-    {
-      modules,
-      nixie: { ...buildStubNixie({}).nixie, now: timer.now, startTimer: timer.startTimer },
-    },
-  );
+  const Menu = () => {
+    const [custom, setCustom] = useState<string | null>(null);
+
+    return (
+      <QuestionLaterMenu
+        custom={custom}
+        onCustom={setCustom}
+        deadlineMs={null}
+        isDisabled={false}
+        label="Later"
+        onLater={onLater}
+      />
+    );
+  };
+
+  const rendered = render(<Menu />, {
+    modules,
+    nixie: { ...buildStubNixie({}).nixie, now: timer.now, startTimer: timer.startTimer },
+  });
 
   return { onLater, rendered, timer, user: userEvent.setup() };
 }
@@ -107,6 +123,52 @@ test('it takes a time of your own on the clock of the zone, and none that has pa
     left: null,
     asked: [[9_000_000]],
   });
+});
+
+test('it keeps time choices off the page until the configured zone is known', async () => {
+  const zone = Promise.withResolvers<string>();
+  const ctx = setupTest([{ name: 'garden', readZone: () => zone.promise }]);
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Later' }));
+
+  const early = ctx.rendered.queryByLabelText(/^Custom time/u);
+
+  zone.resolve('Asia/Tokyo');
+
+  await ctx.rendered.findByLabelText('Custom time (Asia/Tokyo)');
+
+  expect(early).toBeNull();
+});
+
+test('it refuses a custom time the clocks skip', async () => {
+  const ctx = setupTest(
+    [{ name: 'garden', readZone: () => Promise.resolve('America/New_York') }],
+    Date.UTC(2030, 2, 9),
+  );
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Later' }));
+
+  const custom = await ctx.rendered.findByLabelText('Custom time (America/New_York)');
+
+  fireEvent.change(custom, { target: { value: '2030-03-10T02:30' } });
+
+  expect({
+    reason: ctx.rendered.getByRole('alert').textContent,
+    disabled: ctx.rendered.getByRole('button', { name: 'Ask me then' }).hasAttribute('disabled'),
+  }).toStrictEqual({
+    reason: 'The clocks in America/New_York skip that time. Pick another.',
+    disabled: true,
+  });
+});
+
+test('it restores focus to Later when you close the time picker with Escape', async () => {
+  const ctx = setupTest();
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Later' }));
+  await ctx.user.tab();
+  await ctx.user.keyboard('{Escape}');
+
+  expect(ctx.rendered.getByRole('button', { name: 'Later' })).toHaveFocus();
 });
 
 test('it offers this evening on the clock of the zone that a module reads', async () => {

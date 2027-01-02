@@ -97,4 +97,8 @@ export const MEMORY_MIGRATIONS: readonly Migration[] = [
         .execute();
     },
   },
+  {
+    name: 'link-changes-to-actions',
+    up: (db) => db.schema.alterTable('memory_changes').addColumn('action_id', 'text').execute(),
+  },
 ];

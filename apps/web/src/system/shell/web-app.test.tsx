@@ -9,6 +9,7 @@ import type { SignInReturn } from '../sign-in/types.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockPasskey } from '../test-utils/build-mock-passkey.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { themeStorageKey } from '../theme/theme-storage-key.ts';
 import type { NixieClient } from '../types.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
@@ -142,10 +143,13 @@ test('it shows the cover and none of the page when you go back to it after the d
   ctx.stub.updateLock({ isLocked: true, locksAtMs: null });
   ctx.comeBack();
 
+  const wordmark = rendered.getByRole('img', { name: 'nixie' });
+
   expect(rendered.container.textContent).toBe(
-    'This browser is lockedOpen with your passkeySign outLost your passkey? Sign out and enrol this browser again with a new code.',
+    `${wordmark.textContent}This browser is lockedOpen with your passkeySign outLost your passkey? Sign out and enrol this browser again with a new code.`,
   );
 
+  expect(rendered.container).not.toHaveTextContent(/Garden|What the koi eat|pellets/u);
   expect(field).not.toBeInTheDocument();
 });
 
@@ -176,6 +180,31 @@ test('it keeps form input when the user switches back before the deadline', asyn
   expect(field).toBeInTheDocument();
   expect(field).toHaveValue('pellets');
   expect(field.closest('[inert]')).toBeNull();
+});
+
+test('it follows the theme of another tab even while waiting for a connection', async () => {
+  const ctx = setupTest();
+
+  onTestFinished(() => {
+    globalThis.localStorage.removeItem(themeStorageKey);
+    delete document.documentElement.dataset['theme'];
+  });
+
+  globalThis.localStorage.setItem(themeStorageKey, 'light');
+
+  const gate = ctx.stub.hold('session.current');
+  const rendered = ctx.show();
+
+  gate.reject(new TypeError('Failed to fetch'));
+
+  await rendered.findByRole('button', { name: 'Try now' });
+
+  act(() => {
+    globalThis.localStorage.setItem(themeStorageKey, 'dark');
+    globalThis.dispatchEvent(new Event('storage'));
+  });
+
+  expect(document.documentElement.dataset['theme']).toBe('dark');
 });
 
 test('it offers another try, and no enrolment, while it cannot reach nixie as it opens', async () => {
@@ -272,6 +301,7 @@ test('it goes to the sign-in form when you sign out of a locked browser', async 
   const button = await rendered.findByRole('button', { name: 'Sign out' });
 
   await ctx.user.click(button);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out now' }));
 
   await waitFor(() => {
     expect(rendered.getByRole('heading', { name: 'Enrol this browser' })).toBeInTheDocument();
@@ -306,6 +336,7 @@ test('it tells what a page left running behind a lock that the session ended, on
   const isOverAtLock = signal?.aborted;
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out now' }));
   await rendered.findByRole('heading', { name: 'Enrol this browser' });
 
   expect({ isOverAtLock, isOver: signal?.aborted }).toStrictEqual({
@@ -329,6 +360,7 @@ test('it gives the pages of the next session a signal of their own', async () =>
   const signOut = await rendered.findByRole('button', { name: 'Sign out' });
 
   await ctx.user.click(signOut);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out now' }));
 
   const code = await rendered.findByLabelText('Enrolment code');
 

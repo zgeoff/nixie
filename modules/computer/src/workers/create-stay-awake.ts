@@ -287,6 +287,8 @@ async function endDesktop(plan: StayAwakePlan, kept: Kept): Promise<void> {
 
   kept.desktop = null;
 
+  desktop.stopPreview();
+
   using limit = startTimeLimit(plan.desktop.sleep, GUEST_LIMIT_MS);
 
   try {

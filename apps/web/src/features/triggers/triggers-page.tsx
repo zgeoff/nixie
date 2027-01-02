@@ -1,8 +1,17 @@
+import {
+  Empty,
+  List,
+  Loading,
+  Page,
+  PageHeader,
+  SearchField,
+  SearchToolbar,
+} from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { TriggerRow } from './trigger-row.tsx';
 import { useAgentNames } from './use-agent-names.ts';
@@ -11,41 +20,74 @@ import { useAgentNames } from './use-agent-names.ts';
 export function TriggersPage(): ReactNode {
   const nixie = useNixieClient();
   const listed = useQuery(buildOperationQuery(nixie, 'threads.list-waits', {}));
-  const agentNames = useAgentNames();
+  const agents = useAgentNames();
   const triggers = listed.data ?? [];
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+
+  const rows = triggers.map((trigger) => {
+    const name = trigger.note ?? trigger.waitsFor ?? trigger.on;
+
+    const wakes =
+      trigger.agentID === null
+        ? 'all agents'
+        : (agents.names.get(trigger.agentID) ??
+          (agents.isLoaded ? 'an agent that no longer exists' : 'an agent'));
+
+    return {
+      trigger,
+      name,
+      wakes,
+      words: [name, trigger.on, trigger.waitsFor ?? '', wakes, trigger.setBy],
+    };
+  });
+
+  const matches = new Set(
+    rows.filter((row) => row.words.some((word) => word.toLowerCase().includes(query))),
+  );
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Triggers</h1>
-
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the triggers…</p> : null}
-      {listed.isError ? (
-        <p role="alert">
-          The triggers did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void listed.refetch();
-            }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
+    <Page>
+      <PageHeader
+        facts={
+          triggers.length === 0
+            ? null
+            : `Times in ${new Intl.DateTimeFormat().resolvedOptions().timeZone} unless marked otherwise.`
+        }
+        title="Triggers"
+      />
+      {triggers.length > 1 || search !== '' ? (
+        <SearchToolbar
+          isSticky
+          search={
+            <SearchField
+              label="Find a trigger"
+              onSearch={setSearch}
+              placeholder="Search notes, names or conditions"
+              words={search}
+            />
+          }
+        />
       ) : null}
-      {listed.isSuccess && triggers.length === 0 ? (
-        <div>
-          <p>No trigger is set.</p>
-          <p className={pageStyles.muted}>
-            Ask nixie in a conversation to set a trigger for that thread.
-          </p>
-        </div>
+      {listed.isPending ? <Loading>Loading the triggers…</Loading> : null}
+      <ReadProblem read={listed}>The triggers did not load.</ReadProblem>
+      {listed.data?.length === 0 ? (
+        <Empty title="No trigger is set.">Ask an agent in a thread to set one there.</Empty>
       ) : null}
-      <ul aria-label="Triggers" className={pageStyles.list}>
-        {triggers.map((trigger) => (
-          <TriggerRow agentNames={agentNames} key={trigger.triggerID} trigger={trigger} />
+      {triggers.length > 0 && matches.size === 0 ? (
+        <Empty isSearch>No triggers match your search.</Empty>
+      ) : null}
+      <List aria-label="Triggers">
+        {rows.map((row) => (
+          <TriggerRow
+            key={row.trigger.triggerID}
+            matches={matches.has(row)}
+            name={row.name}
+            trigger={row.trigger}
+            wakes={row.wakes}
+          />
         ))}
-      </ul>
-    </main>
+      </List>
+    </Page>
   );
 }

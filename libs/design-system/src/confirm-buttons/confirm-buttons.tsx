@@ -1,0 +1,70 @@
+import type { ComponentProps, KeyboardEvent } from 'react';
+import { DialogAnswers } from '../dialog/dialog-answers.tsx';
+import { Pressable } from '../pressable/pressable.tsx';
+
+export interface ConfirmButtonsProps extends Omit<
+  ComponentProps<'div'>,
+  'aria-label' | 'children' | 'className' | 'role' | 'style'
+> {
+  readonly disabled: boolean;
+  readonly pending: boolean;
+  readonly cancelLabel: string;
+  readonly confirmLabel: string;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+}
+
+// The two answers to a question about something that can't be undone. The safe one has the focus, and
+// Escape gives it. The caller groups them with the question.
+export function ConfirmButtons(props: ConfirmButtonsProps) {
+  const {
+    disabled,
+    pending,
+    cancelLabel,
+    confirmLabel,
+    onCancel,
+    onConfirm,
+    onKeyDown,
+    ...divProps
+  } = props;
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(event);
+
+    if (event.key === 'Escape' && !pending) {
+      event.stopPropagation();
+
+      onCancel();
+    }
+  };
+
+  return (
+    <div {...divProps} onKeyDown={handleKeyDown}>
+      <DialogAnswers>
+        <Pressable
+          disabled={disabled}
+          kind="pink"
+          label={confirmLabel}
+          onClick={onConfirm}
+          size="medium"
+        />
+        <Pressable
+          disabled={pending}
+          data-dialog-focus=""
+          ref={focusCancel}
+          kind="plain"
+          label={cancelLabel}
+          onClick={onCancel}
+          size="medium"
+        />
+      </DialogAnswers>
+    </div>
+  );
+}
+
+function focusCancel(button: HTMLButtonElement | null) {
+  // A dialog takes focus on opening. A new choice inside an already open dialog takes its own.
+  if (button?.closest('dialog:not([open])') === null) {
+    button.focus();
+  }
+}

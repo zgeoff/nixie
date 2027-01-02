@@ -59,6 +59,9 @@ interface PastedKey {
 
   // What to paste and where to find it, in words for the user.
   readonly asks: string;
+
+  // The provider's own word for what to paste, such as a token.
+  readonly credentialName: string;
 }
 
 // A sign-in by a code that the user types on the provider's own page.

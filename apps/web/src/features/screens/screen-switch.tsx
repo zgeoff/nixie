@@ -1,16 +1,13 @@
+import { Pressable } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 
 export interface ScreenSwitchProps {
   // whether the screen is on now
   readonly isOn: boolean;
-
-  // for a page with a look of its own
-  readonly className?: string;
 
   // Hears whether the last press failed, for a page that hides this button on its own.
   readonly onFailedChange?: (hasFailed: boolean) => void;
@@ -32,19 +29,16 @@ export function ScreenSwitch(props: ScreenSwitchProps): ReactNode {
 
   return (
     <>
-      <button
-        className={props.className ?? pageStyles.button}
+      <Pressable
+        kind={props.isOn ? 'plain' : 'sky'}
+        size="medium"
+        label={props.isOn ? 'Switch off screen' : 'Switch on screen'}
         disabled={change.isPending}
         onClick={() => {
           change.mutate();
         }}
-        type="button"
-      >
-        {props.isOn ? 'Switch off screen' : 'Switch on screen'}
-      </button>
-      {change.isError ? (
-        <p role="alert">The screen did not switch. {describeRequestError(change.error)}</p>
-      ) : null}
+      />
+      <PressError error={change.error}>The screen did not switch.</PressError>
     </>
   );
 }

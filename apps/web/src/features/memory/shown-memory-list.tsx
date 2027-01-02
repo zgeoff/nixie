@@ -1,12 +1,13 @@
+import { Disclosure, List, Row } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { QueryFunctionContext } from '@tanstack/react-query';
 import { useQueries } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { cutText } from './cut-text.ts';
 import { formatScore } from './format-score.ts';
@@ -26,9 +27,6 @@ export interface ShownMemoryListProps {
 
 // The most versions one read takes.
 const batchSize = 100;
-const entries = css({ display: 'flex', flexDirection: 'column', gap: '2', marginTop: '2' });
-const words = css({ color: 'text', whiteSpace: 'pre-wrap' });
-const shortID = css({ fontVariantNumeric: 'tabular-nums' });
 
 // The memories that a turn was shown, each with its ID, its score and its first line. One opens to its
 // whole text as it was then.
@@ -80,28 +78,44 @@ export function ShownMemoryList(props: ShownMemoryListProps): ReactNode {
       .map((read) => [formatVersionKey(read), read]),
   );
 
+  const failed = reads.filter((read) => read.isError);
+
   return (
-    <ul aria-label="Memories in view" className={entries}>
-      {versions.map((version, index) => {
-        const key = formatVersionKey(version);
-        const read = reads[Math.floor(index / batchSize)];
-        const memory = found.get(key);
-        const id = memory?.shortID ?? version.itemID;
+    <>
+      <ReadProblem
+        read={{
+          isError: failed.length > 0,
+          isFetching: failed.some((read) => read.isFetching),
+          error: failed[0]?.error,
+          refetch: () => {
+            for (const read of failed) {
+              void read.refetch();
+            }
+          },
+        }}
+      >
+        The memories did not load.
+      </ReadProblem>
+      <List aria-label="Memories in view" density="compact">
+        {versions.map((version, index) => {
+          const key = formatVersionKey(version);
+          const read = reads[Math.floor(index / batchSize)];
+          const memory = found.get(key);
+          const id = memory?.shortID ?? version.itemID;
 
-        // A read that runs again, waits for the network or failed may still hold the words of a memory
-        // forgotten since.
-        const isCurrent = read?.isSuccess === true && read.fetchStatus === 'idle';
-        const text = isCurrent ? (memory?.text ?? null) : null;
-        const missing = read?.isError === true ? 'Its text did not load.' : 'Loading…';
+          // A read that runs again, waits for the network or failed may still hold the words of a
+          // memory forgotten since.
+          const isCurrent = read?.isSuccess === true && read.fetchStatus === 'idle';
+          const text = isCurrent ? (memory?.text ?? null) : null;
+          const missing = read?.isError === true ? 'Its text did not load.' : 'Loading…';
 
-        return (
-          <li aria-label={id} key={key}>
-            {text === null ? (
-              <p>
-                <span className={shortID}>{id}</span> {isCurrent ? 'Forgotten' : missing}
-              </p>
-            ) : (
-              <details
+          return text === null ? (
+            <Row aria-label={id} facts={id} key={key} title={isCurrent ? 'Forgotten' : missing} />
+          ) : (
+            <li aria-label={id} key={key}>
+              <Disclosure
+                detail={`${id} · ${formatScore(memory?.score ?? null)}`}
+                label={formatFirstLine(text)}
                 onToggle={(event) => {
                   const isOpen = event.currentTarget.open;
 
@@ -109,22 +123,16 @@ export function ShownMemoryList(props: ShownMemoryListProps): ReactNode {
                 }}
                 open={opened[key] === true}
               >
-                <summary className={css({ cursor: 'pointer' })}>
-                  <span className={shortID}>
-                    {id} · {formatScore(memory?.score ?? null)}
-                  </span>{' '}
-                  {formatFirstLine(text)}
-                </summary>
-                <p className={words}>{text}</p>
-                <Link className={pageStyles.link} search={{ item: version.itemID }} to="/memory">
+                <p className={css({ whiteSpace: 'pre-wrap' })}>{text}</p>
+                <InlineLink search={{ item: version.itemID }} to="/memory">
                   Open in memory
-                </Link>
-              </details>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+                </InlineLink>
+              </Disclosure>
+            </li>
+          );
+        })}
+      </List>
+    </>
   );
 }
 

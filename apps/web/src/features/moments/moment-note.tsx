@@ -1,14 +1,19 @@
+import { Note, Pressable, Section } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import type { ReadProblemProps } from '../../system/act/read-problem.tsx';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { MomentNoteForm } from './moment-note-form.tsx';
 import type { MomentPartProps } from './types.ts';
 
+interface MomentNoteProps extends MomentPartProps {
+  // the read of the moment, whose failure the open form covers on the page
+  readonly read: ReadProblemProps['read'] | undefined;
+}
+
 // Your own words about the moment, apart from what a model wrote.
-export function MomentNote(props: MomentPartProps): ReactNode {
+export function MomentNote(props: MomentNoteProps): ReactNode {
   const note = props.moment.note;
   const [isWriting, setWriting] = useState(false);
 
@@ -17,43 +22,36 @@ export function MomentNote(props: MomentPartProps): ReactNode {
   };
 
   return (
-    <section aria-label="Your note" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>Your note</h2>
+    <Section
+      actions={
+        <Pressable
+          kind="plain"
+          size="small"
+          label={note === null ? 'Add a note' : 'Edit the note'}
+          onClick={() => {
+            setWriting(true);
+          }}
+        />
+      }
+      size="group"
+      title="Your note"
+    >
       {note === null ? null : (
-        <div
-          className={css({
-            backgroundColor: 'bg.kept',
-            borderRadius: 'panel',
-            padding: '16px',
-            display: 'grid',
-            gap: '8px',
-          })}
-        >
+        <>
           <p className={css({ whiteSpace: 'pre-wrap' })}>{note.text}</p>
-          <p className={pageStyles.muted}>
+          <Note>
             Written <ShownTime atMs={note.atMs} />
-          </p>
-        </div>
+          </Note>
+        </>
       )}
       {isWriting ? (
         <MomentNoteForm
-          cancelLabel="Cancel"
           moment={props.moment}
-          onCancel={stopWriting}
+          onClose={stopWriting}
           onSaved={stopWriting}
+          {...(props.read === undefined ? {} : { read: props.read })}
         />
-      ) : (
-        <div>
-          <Pressable
-            kind="plain"
-            size="medium"
-            label={note === null ? 'Add a note' : 'Edit the note'}
-            onClick={() => {
-              setWriting(true);
-            }}
-          />
-        </div>
-      )}
-    </section>
+      ) : null}
+    </Section>
   );
 }

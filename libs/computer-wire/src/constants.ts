@@ -13,3 +13,4 @@ export const FILES_FOLDER = '/home/computer/files';
 
 // The command that connects to the desktop's guest, and starts one first when none runs.
 export const CONNECT_ARGV = ['bun', '/opt/nixie/guest.js', 'connect'] as const;
+export const PREVIEW_ARGV = ['bun', '/opt/nixie/guest.js', 'preview'] as const;

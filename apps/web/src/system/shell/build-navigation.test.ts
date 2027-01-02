@@ -56,3 +56,39 @@ test('it groups setup in Tinker only for features the installation includes', ()
     buildNavigation([{ name: 'studio', area: 'Stuff' }], '/settings/watering').current,
   ).toBeUndefined();
 });
+
+test('it groups related settings once and keeps the old pages when no group is installed', () => {
+  const page = { label: 'General', to: '/general', group: 'Assistant' };
+
+  const hours = {
+    name: 'hours',
+    area: 'Tinker',
+    nav: [{ label: 'Hours', to: '/hours' }],
+  } as const;
+
+  const limit = {
+    name: 'limit',
+    area: 'Yap',
+    settings: { label: 'Limit', to: '/limit' },
+  } as const;
+
+  const modules = [
+    {
+      ...hours,
+      settingsPanels: [{ page, from: '/hours', words: 'Quiet hours', Content: () => null }],
+    },
+    {
+      ...limit,
+      settingsPanels: [{ page, from: '/limit', words: 'Wake limit', Content: () => null }],
+    },
+  ];
+
+  const grouped = buildNavigation(modules, '/general');
+
+  expect(grouped.current?.label).toBe('Tinker');
+  expect(grouped.current?.entries).toStrictEqual([{ ...page, source: 'Quiet hours Wake limit' }]);
+
+  expect(
+    buildNavigation([hours, limit], '/limit').current?.entries.map((entry) => entry.to),
+  ).toStrictEqual(['/hours', '/limit']);
+});

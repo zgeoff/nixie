@@ -1,3 +1,4 @@
+import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useFullscreen } from './use-fullscreen.ts';
 
@@ -9,8 +10,11 @@ export function FullscreenButton(): ReactNode {
   }
 
   return (
-    <button onClick={fullscreen.toggle} type="button">
-      {fullscreen.isFullscreen ? 'Leave full screen' : 'Full screen'}
-    </button>
+    <Pressable
+      kind="plain"
+      size="medium"
+      onClick={fullscreen.toggle}
+      label={fullscreen.isFullscreen ? 'Leave full screen' : 'Full screen'}
+    />
   );
 }

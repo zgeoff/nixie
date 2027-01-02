@@ -1,18 +1,26 @@
+import {
+  Disclosure,
+  Empty,
+  List,
+  Loading,
+  Pressable,
+  Row,
+  Section,
+  Stack,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { FileChanges } from './file-changes.tsx';
 import { SkillFilesList } from './skill-files-list.tsx';
 import type { SkillChange, WrittenSkill } from './types.ts';
 
-export interface SkillHistoryProps {
+interface SkillHistoryProps {
   // the newest version of the skill
   readonly skill: WrittenSkill;
 }
@@ -22,9 +30,9 @@ export function SkillHistory(props: SkillHistoryProps): ReactNode {
   const actors = useActors();
 
   return (
-    <section aria-label="History">
-      <h2 className={pageStyles.subheading}>History</h2>
-      <ol className={pageStyles.list}>
+    <Section title="History">
+      {props.skill.history.length === 0 ? <Empty>No changes yet.</Empty> : null}
+      <List density="compact">
         {props.skill.history.map((change) => (
           <HistoryEntry
             change={change}
@@ -33,8 +41,8 @@ export function SkillHistory(props: SkillHistoryProps): ReactNode {
             who={formatActor(change.actorID, actors.youID, actors.labels)}
           />
         ))}
-      </ol>
-    </section>
+      </List>
+    </Section>
   );
 }
 
@@ -56,26 +64,30 @@ function HistoryEntry(props: HistoryEntryProps): ReactNode {
     .exhaustive();
 
   return (
-    <li aria-label={what} className={pageStyles.row}>
-      <span className={pageStyles.muted}>
-        {what} by {props.who} · <ShownTime atMs={change.atMs} />
-      </span>
-      {hasFiles ? (
-        <div className={pageStyles.actions}>
-          <button
+    <Row
+      aria-label={what}
+      end={
+        hasFiles ? (
+          <Pressable
             aria-expanded={isOpen}
-            className={pageStyles.button}
+            kind="plain"
+            label={isOpen ? 'Hide' : 'View'}
             onClick={() => {
               setOpen(!isOpen);
             }}
-            type="button"
-          >
-            {isOpen ? 'Hide' : 'View'}
-          </button>
-        </div>
-      ) : null}
+            size="small"
+          />
+        ) : null
+      }
+      facts={
+        <>
+          {props.who} · <ShownTime atMs={change.atMs} />
+        </>
+      }
+      title={what}
+    >
       {isOpen ? <VersionView skillID={props.skillID} version={change.version} /> : null}
-    </li>
+    </Row>
   );
 }
 
@@ -103,47 +115,32 @@ function VersionView(props: VersionViewProps): ReactNode {
     return <p role="alert">This version is gone, so it can't be shown.</p>;
   }
 
+  if (opened.isError) {
+    return <ReadProblem read={opened}>The version did not load.</ReadProblem>;
+  }
+
   if (opened.data === undefined) {
-    return opened.isError ? (
-      <p role="alert">The version did not load. {describeRequestError(opened.error)}</p>
-    ) : (
-      <p className={pageStyles.muted}>Loading the version…</p>
-    );
+    return <Loading>Loading the version…</Loading>;
   }
 
   const skill = opened.data;
   const before = isFirst ? [] : previous.data?.contents;
+  const hasFailed = !isFirst && previous.isError;
 
   return (
-    <div className={pageStyles.stack}>
-      {before === undefined ? (
-        <MissingVersion error={previous.error} isGone={previous.data === null} />
+    <Stack>
+      {!isFirst && previous.isPending ? <Loading>Loading the version before…</Loading> : null}
+      {previous.data === null ? (
+        <p>What came before it was forgotten, so its changes can't be shown.</p>
       ) : (
+        <ReadProblem read={previous}>The version before did not load.</ReadProblem>
+      )}
+      {before === undefined || hasFailed ? null : (
         <FileChanges after={skill.contents} before={before} label="Changed words" />
       )}
       <Disclosure label="All its files">
         <SkillFilesList files={skill.contents} label="All its files" />
       </Disclosure>
-    </div>
-  );
-}
-
-interface MissingVersionProps {
-  // whether nixie no longer has the version before
-  readonly isGone: boolean;
-
-  // why the version before did not load, or null while it loads
-  readonly error: unknown;
-}
-
-function MissingVersion(props: MissingVersionProps): ReactNode {
-  if (props.isGone) {
-    return <p>What came before it was forgotten, so its changes can't be shown.</p>;
-  }
-
-  return props.error === null ? (
-    <p className={pageStyles.muted}>Loading the version before…</p>
-  ) : (
-    <p role="alert">The version before did not load. {describeRequestError(props.error)}</p>
+    </Stack>
   );
 }

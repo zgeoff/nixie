@@ -1,17 +1,28 @@
+import {
+  Disclosure,
+  Inline,
+  List,
+  Pressable,
+  Row,
+  RowToggle,
+  Stack,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { css, cx } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { focusRingStyles } from '../../system/design/focus-ring/focus-ring-styles.ts';
-import { ListRow } from '../../system/design/list-row/list-row.tsx';
 import { formatFileSize } from '../../system/files/format-file-size.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { PressLink } from '../../system/links/press-link.ts';
 import { formatFileName } from '../../system/subjects/format-file-name.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { FileFailure } from './file-failure.tsx';
+import { isInlineImage } from './is-inline-image.ts';
 import { SentFile } from './sent-file.tsx';
+import type { NamedFile } from './types.ts';
+import { useFileDownload } from './use-file-download.ts';
 
 const firstPage: number | null = null;
 
@@ -27,39 +38,122 @@ export function RecentFiles(): ReactNode {
     getNextPageParam: (page) => page.next,
   });
 
-  const [page] = query.data?.pages ?? [];
+  const files = query.data?.pages[0]?.files ?? [];
 
-  if (query.isError) {
-    return (
-      <Link to="/files" className={pageStyles.link}>
-        Couldn’t load recent files. Open Files
-      </Link>
-    );
-  }
-
-  if (page === undefined || page.files.length === 0) {
+  if (files.length === 0 && !query.isError) {
     return null;
   }
 
   return (
-    <section>
-      <h3>Recent files</h3>
-      {page.files.map((file) => (
-        <div key={file.file}>
-          <button
-            type="button"
-            aria-expanded={opened === file.file}
-            aria-label={formatFileName(file.name)}
-            className={cx(focusRingStyles, css({ display: 'block', width: 'full' }))}
-            onClick={() => {
-              setOpened((current) => (current === file.file ? null : file.file));
-            }}
-          >
-            <ListRow label={formatFileName(file.name)} detail={formatFileSize(file.bytes)} />
-          </button>
-          {opened === file.file ? <SentFile file={file.file} /> : null}
-        </div>
-      ))}
+    <section aria-label="Recent files">
+      <Disclosure label="Recent files" open={query.isError || undefined}>
+        <Stack gap="tight">
+          <ReadProblem read={query}>The recent files did not load.</ReadProblem>
+          <List aria-label="Recent files" density="compact">
+            {files.map((file) => {
+              const named = { id: file.file, name: formatFileName(file.name) };
+              const isOpen = opened === file.file;
+              const nextOpened = isOpen ? null : file.file;
+
+              return isInlineImage(file.mediaType) ? (
+                <RecentPicture
+                  bytes={file.bytes}
+                  file={named}
+                  isOpen={isOpen}
+                  key={file.file}
+                  onToggle={() => {
+                    setOpened(nextOpened);
+                  }}
+                />
+              ) : (
+                <RecentDownload bytes={file.bytes} file={named} key={file.file} />
+              );
+            })}
+          </List>
+          <Inline>
+            <PressLink arrow kind="plain" label="All files" size="small" to="/files" />
+          </Inline>
+        </Stack>
+      </Disclosure>
     </section>
+  );
+}
+
+interface RecentFileProps {
+  readonly file: NamedFile;
+  readonly bytes: number;
+}
+
+interface RecentPictureProps extends RecentFileProps {
+  readonly isOpen: boolean;
+  readonly onToggle: () => void;
+}
+
+// The window is small, so the picture leaves room for the rows.
+const openPicture = css({ scrollMarginBlock: '2', '& button > img': { maxHeight: '25dvh' } });
+
+function RecentPicture(props: RecentPictureProps): ReactNode {
+  return (
+    <Row
+      facts={formatFileSize(props.bytes)}
+      title={
+        <RowToggle isOpen={props.isOpen} onToggle={props.onToggle}>
+          {props.file.name}
+        </RowToggle>
+      }
+    >
+      {props.isOpen ? (
+        <div className={openPicture} ref={handleOpenFile}>
+          <SentFile file={props.file.id} />
+        </div>
+      ) : null}
+    </Row>
+  );
+}
+
+// The file details can arrive after the row opens at the bottom of the window.
+function handleOpenFile(node: HTMLDivElement | null): (() => void) | undefined {
+  if (node === null) {
+    return undefined;
+  }
+
+  const observer = new ResizeObserver(() => {
+    if (node.closest('li')?.contains(node.ownerDocument.activeElement) === true) {
+      node.scrollIntoView({ block: 'nearest' });
+    }
+  });
+
+  node.scrollIntoView({ block: 'nearest' });
+  observer.observe(node);
+
+  return () => {
+    observer.disconnect();
+  };
+}
+
+function RecentDownload(props: RecentFileProps): ReactNode {
+  const download = useFileDownload(props.file);
+
+  return (
+    <Row
+      end={
+        <Pressable
+          aria-busy={download.isPending}
+          aria-label={`Download ${props.file.name}`}
+          disabled={download.isPending}
+          icon="download"
+          kind="plain"
+          onClick={download.start}
+          shape="round"
+          size="small"
+        />
+      }
+      facts={formatFileSize(props.bytes)}
+      title={props.file.name}
+    >
+      {download.failure === null ? null : (
+        <FileFailure failure={download.failure} sentence="The download did not finish." />
+      )}
+    </Row>
   );
 }

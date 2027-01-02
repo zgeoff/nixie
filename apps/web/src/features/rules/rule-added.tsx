@@ -1,8 +1,8 @@
+import { ErrorNote, Inline, Pressable, Stack, TickGroup, TickRow } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
@@ -13,21 +13,10 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import type { RuleAddedProps } from '../../system/modules/types.ts';
 import type { SavedRule } from '../../system/questions/find-rule-offer.ts';
 import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useRuleNames } from '../../system/questions/use-rule-names.ts';
 import { buildNarrowedRule } from './build-narrowed-rule.ts';
 import { collectRulePlaces } from './collect-rule-places.ts';
 import type { RuleInput } from './rule-form/types.ts';
-import { useRuleNames } from './use-rule-names.ts';
-
-const box = css({
-  alignItems: 'flex-start',
-  borderInlineStartWidth: '4px',
-  display: 'flex',
-  flexDirection: 'column',
-  fontSize: 'sm',
-  gap: '2',
-  paddingInlineStart: '3',
-});
 
 // The rule that Always allow added, with a way to take it back or to make it cover fewer places.
 export function RuleAdded(props: RuleAddedProps): ReactNode {
@@ -53,7 +42,7 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
 
   const isForgotten = listed.data?.some((rule) => rule.rule === held.rule) === false;
   const words = current?.words?.words ?? held.words;
-  const names = useRuleNames(words);
+  const names = useRuleNames(words, held.body);
 
   const readAgain = (): Promise<unknown> =>
     queryClient.invalidateQueries({ queryKey: buildOperationKey('rules.list') });
@@ -85,18 +74,14 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
   });
 
   if (isUndone || isForgotten) {
-    return (
-      <p className={box} role="status">
-        The rule is gone. nixie asks you again.
-      </p>
-    );
+    return <p role="status">The rule is gone. nixie asks you again.</p>;
   }
 
   const isPending = undo.isPending || narrow.isPending;
   const error = undo.error ?? narrow.error;
 
   return (
-    <div aria-label="Rule added" className={box} role="group">
+    <Stack aria-label="Rule added" gap="tight" role="group">
       <p role="status">
         {held.version === props.saved.version || current?.words?.words !== undefined ? (
           <>
@@ -107,83 +92,79 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
         )}
       </p>
       {unticked === null ? (
-        <div className={pageStyles.actions}>
-          <button
-            className={pageStyles.button}
+        <Inline>
+          <Pressable
             disabled={isPending}
+            kind="plain"
+            label="Undo"
             onClick={() => {
               undo.mutate();
             }}
-            type="button"
-          >
-            Undo
-          </button>
+            size="small"
+          />
           {places.length > 1 ? (
-            <button
-              className={pageStyles.button}
+            <Pressable
               disabled={isPending}
+              kind="plain"
+              label="Edit"
               onClick={() => {
                 setUnticked(new Set());
               }}
-              type="button"
-            >
-              Edit
-            </button>
+              size="small"
+            />
           ) : null}
-        </div>
+        </Inline>
       ) : (
         <>
-          {places.map((place) => (
-            <label className={pageStyles.check} key={place.text}>
-              <input
-                checked={!unticked.has(place.text)}
-                disabled={isPending}
-                onChange={(event) => {
+          <TickGroup legend="Places it covers">
+            {places.map((place) => (
+              <TickRow
+                isDisabled={isPending}
+                isTicked={!unticked.has(place.text)}
+                key={place.text}
+                label={place.text}
+                onTick={(checked) => {
                   const rest = [...unticked].filter((text) => text !== place.text);
-                  const next = event.target.checked ? rest : [...rest, place.text];
+                  const next = checked ? rest : [...rest, place.text];
 
                   setUnticked(new Set(next));
                 }}
-                type="checkbox"
               />
-              {place.text}
-            </label>
-          ))}
+            ))}
+          </TickGroup>
           {narrowed === null ? (
             <p>
               Keep at least one place, and a site when the rule names one. Without them the rule
               would cover more, so undo it instead.
             </p>
           ) : null}
-          <div className={pageStyles.actions}>
-            <button
-              className={pageStyles.button}
+          <Inline>
+            <Pressable
               disabled={isPending || narrowed === null || unticked.size === 0}
+              kind="sky"
+              label="Save"
               onClick={() => {
                 if (narrowed !== null) {
                   narrow.mutate(narrowed);
                 }
               }}
-              type="button"
-            >
-              Save
-            </button>
-            <button
-              className={pageStyles.button}
+              size="small"
+            />
+            <Pressable
               disabled={isPending}
+              kind="plain"
+              label="Cancel"
               onClick={() => {
                 setUnticked(null);
               }}
-              type="button"
-            >
-              Cancel
-            </button>
-          </div>
+              size="small"
+            />
+          </Inline>
         </>
       )}
       <PressWait press={press} />
-      {error === null ? null : <p role="alert">{describeChangeError(error)}</p>}
-    </div>
+      {error === null ? null : <ErrorNote>{describeChangeError(error)}</ErrorNote>}
+    </Stack>
   );
 }
 

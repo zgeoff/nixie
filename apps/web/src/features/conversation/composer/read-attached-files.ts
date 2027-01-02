@@ -27,6 +27,21 @@ const bigFileNotice = 'A file can be up to 50 MB.';
 const bigRecordingNotice = 'A recording can be up to 50 MB.';
 const recordingsNotice = 'A message takes 1 recording.';
 
+// Two drafts can join when an inbox link opens, even if each pick fit on its own.
+export function describeAttachmentLimits(files: readonly AttachedFile[]): string[] {
+  const notices: string[] = [];
+
+  if (files.filter((file) => file.kind === 'picture').length > PICTURE_LIMITS.count) {
+    notices.push(picturesNotice);
+  }
+
+  if (files.filter((file) => file.kind === 'recording').length > RECORDING_LIMITS.count) {
+    notices.push(recordingsNotice);
+  }
+
+  return notices;
+}
+
 // The files of a pick, a paste or a drop that the message has room for, each opened once. One that
 // doesn't open leaves its place to the next one.
 export async function readAttachedFiles(request: AttachRequest): Promise<Attached> {

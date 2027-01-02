@@ -206,6 +206,52 @@ test('it scrubs an added PIN of 3 digits only where it stands alone', () => {
   expect(scrub.scrubText('PIN 472, order 54721')).toBe('PIN [secret removed], order 54721');
 });
 
+test.each([
+  { text: 'SENT: ABCD', scrubbed: 'SENT: [secret removed]' },
+  {
+    text: String.raw`{"note":"code\nABCD\tnow"}`,
+    scrubbed: String.raw`{"note":"code\n[secret removed]\tnow"}`,
+  },
+  { text: 'c=%20ABCD%20now', scrubbed: 'c=%20[secret removed]%20now' },
+  { text: '“ABCD”—✓ABCD', scrubbed: '“[secret removed]”—✓[secret removed]' },
+  { text: 'code_ABCD', scrubbed: 'code_[secret removed]' },
+  { text: 'ABCDE 1ABCD ABCD2 éABCD ABCDé', scrubbed: 'ABCDE 1ABCD ABCD2 éABCD ABCDé' },
+])('it scrubs an added PIN of letters only as a whole word, in $text', (row) => {
+  const scrub = createSecretScrub();
+
+  scrub.add('ABCD', { hide: 'as-lone-digits' });
+
+  expect(scrub.scrubText(row.text)).toBe(row.scrubbed);
+});
+
+test('it keeps the gaps in a text when an added PIN is only spaces', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('  ', { hide: 'as-lone-digits' });
+
+  expect(scrub.scrubText('two  spaces')).toBe('two  spaces');
+});
+
+test('it scrubs an added PIN of digits and letters only as a whole word', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('4B', { hide: 'as-lone-digits' });
+
+  expect(scrub.scrubText('gate 4B, bed 4Beans, row 14B')).toBe(
+    'gate [secret removed], bed 4Beans, row 14B',
+  );
+});
+
+test('it leaves words alone that hold a PIN with no digit in it', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('x', { hide: 'as-lone-digits' });
+
+  expect(scrub.scrubText('The next box, at https://x.example')).toBe(
+    'The next box, at https://x.example',
+  );
+});
+
 test('it keeps the mark of a value when one that took its mark is named again', () => {
   const scrub = createSecretScrub();
 

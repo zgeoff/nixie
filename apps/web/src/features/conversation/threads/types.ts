@@ -31,3 +31,8 @@ export interface ThreadDraft {
   readonly draft: Draft;
   readonly membershipVersion: number | undefined;
 }
+
+export interface NewThreadChoices {
+  readonly agentID: string;
+  readonly model: string;
+}

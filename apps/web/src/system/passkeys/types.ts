@@ -35,6 +35,32 @@ export interface PasskeyPrompts {
   readonly makePasskey: (options: PasskeyOptions) => Promise<PromptEnd>;
 }
 
+export type PressChoice = 'continue' | 'cancel';
+
+// needs-replace: nixie takes a passkey here only when it removes the others.
+export type AddWithPasskeyEnd =
+  | { readonly kind: 'added'; readonly passkeyID: string }
+  | { readonly kind: 'needs-replace' }
+  | { readonly kind: 'not-added'; readonly sentence: string };
+
+// Adds a passkey that one you have allows, in place of a code. The browser may want another press
+// before it opens a sheet, which waitForPress asks for.
+export type AddWithPasskey = (
+  label: string | null,
+  waitForPress: () => Promise<PressChoice>,
+) => Promise<AddWithPasskeyEnd>;
+
+type KeyCopy = NonNullable<ContractInputs['session']['finishPasskey']['keyCopy']>;
+
+// Holds a key until a new passkey has its own copy of it.
+export interface KeyCopier {
+  // null when the new passkey can take no copy as it is made
+  readonly createCopy: (made: AnsweredPrompt) => Promise<KeyCopy | null>;
+
+  // Overwrites the key.
+  readonly close: () => void;
+}
+
 // Why a passkey can't open what a press needs, in a sentence for you.
 export interface TapClosed {
   readonly kind: 'lock-closed';

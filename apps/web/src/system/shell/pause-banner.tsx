@@ -1,40 +1,24 @@
+import { Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
+import { PressError } from '../act/press-error.tsx';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
-import { describePressError } from '../errors/describe-press-error.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { PageNotice } from './page-notice.tsx';
 import { PauseControl } from './pause-control.tsx';
 import { pickPause } from './pick-pause.ts';
 import { ShownTime } from './shown-time.tsx';
 
-const banner = css({
-  borderBottomWidth: '1px',
-  display: 'flex',
-  flexDirection: 'column',
-  fontSize: 'sm',
-  gap: '2',
+// on a phone the button stands in the menu
+const fromTablet = css({
+  display: { base: 'none', md: 'block' },
   marginInline: 'auto',
   maxWidth: '3xl',
-  paddingBlock: '2',
   paddingInline: '4',
-  width: 'full',
-});
-
-// on a phone the button stands in the menu
-const fromTablet = css({ display: { base: 'none', md: 'block' } });
-
-const button = css({
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
-  cursor: 'pointer',
-  _disabled: { cursor: 'default', opacity: 0.5 },
-  paddingBlock: '1',
-  paddingInline: '3',
 });
 
 // Says on every page that nixie is paused and since when, with the button that resumes it;
@@ -64,36 +48,38 @@ export function PauseBanner(): ReactNode {
   if (paused === null) {
     return (
       <div className={fromTablet}>
-        <div className={banner}>
-          <PauseControl holds={status.data.holds} />
-        </div>
+        <PauseControl holds={status.data.holds} />
       </div>
     );
   }
 
   return (
-    <section aria-label="nixie is paused" className={banner}>
-      <p role="status">
-        nixie is paused{paused.isRestore ? ' by a restore' : ''} since{' '}
-        <ShownTime atMs={paused.sinceMs} />.
-      </p>
-      {paused.isRestore ? <p>Approvals you gave before the restore will be asked again.</p> : null}
-      <div>
-        <button
-          className={button}
-          disabled={resume.isPending}
-          onClick={() => {
-            resume.mutate();
-          }}
-          type="button"
-        >
-          Resume nixie
-        </button>
-      </div>
-      <PressWait press={resumePress} />
-      {resume.isError ? (
-        <p role="alert">{describePressError('The resume did not finish.', resume.error)}</p>
-      ) : null}
+    <section aria-label="nixie is paused">
+      <PageNotice
+        action={
+          <Pressable
+            kind="sky"
+            label="Resume nixie"
+            size="small"
+            disabled={resume.isPending}
+            onClick={() => {
+              resume.mutate();
+            }}
+            type="button"
+          />
+        }
+        tone="plain"
+      >
+        <p role="status">
+          <strong>nixie is paused{paused.isRestore ? ' by a restore' : ''}</strong> since{' '}
+          <ShownTime atMs={paused.sinceMs} />.
+        </p>
+        {paused.isRestore ? (
+          <p>Approvals you gave before the restore will be asked again.</p>
+        ) : null}
+        <PressWait press={resumePress} />
+        <PressError error={resume.error}>The resume did not finish.</PressError>
+      </PageNotice>
     </section>
   );
 }

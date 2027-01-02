@@ -1,4 +1,5 @@
-import type { GuestAsk, GuestReply } from '@heynixie/computer-wire';
+import type { GuestAsk, GuestReply, Hello } from '@heynixie/computer-wire';
+import type { Guest } from '@heynixie/sandbox';
 import type { FoundPage } from '@heynixie/secrets';
 
 export interface AskOptions {
@@ -66,4 +67,14 @@ export interface DesktopRun {
   // Whether a guest said that its disk is new, and no result told the assistant yet. The guest says it
   // once, to whoever connects first, such as the live view.
   hasNewDisk: boolean;
+}
+
+export interface PreviewSource {
+  readonly sandbox: Pick<Guest, 'spawn'>;
+  readonly hello: Omit<Hello, 'kind'> & { readonly previewGuest: string };
+}
+
+export interface DesktopPreviews {
+  readonly offer: (source: PreviewSource) => () => void;
+  readonly subscribe: (listener: (source: PreviewSource | null) => void) => () => void;
 }

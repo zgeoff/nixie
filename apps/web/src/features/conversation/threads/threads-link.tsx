@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BackLink } from '../../../system/design/back-link/back-link.tsx';
+import { BackLink } from '../../../system/links/back-link.tsx';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 
 export function ThreadsLink(): ReactNode {

@@ -22,6 +22,7 @@ const helloSchema = z.strictObject({
 
   // A guest that another nixie started ends, and a new one takes its place.
   nixie: z.string(),
+  previewGuest: z.string().exactOptional(),
   timeZone: z.string(),
   locale: z.string().nullable(),
 

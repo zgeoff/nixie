@@ -18,7 +18,7 @@
     "apps/nixie/web/tsconfig.json": ["unlisted"]
   },
   "workspaces": {
-    // Vite loads the PostCSS config, which runs the style codegen, by its path, and the image build
+    // Vite loads the PostCSS config, which writes the styles, by its path, and the image build
     // names the config that builds the page of previews from its entry; the browser loads the
     // service worker by its path
     "apps/web": {
@@ -28,6 +28,11 @@
         "src/drawing.tsx!",
         "public/service-worker.js"
       ]
+    },
+    // the gallery's Vite config names the Panda config that builds its styles, and the browser
+    // test bundles the page of parts, each by its path
+    "libs/design-system": {
+      "entry": ["gallery/panda.config.ts", "src/test-utils/parts-page.tsx"]
     },
     // the kill tests of the restore and of an upgrade start each child by its path
     "adapters/store-sqlite": {

@@ -23,7 +23,10 @@ export interface CallSession {
   readonly start: (target: CallTarget) => Promise<void>;
 
   // Answers a ring of the thread with that ID.
-  readonly answer: (callID: string, threadID: string) => Promise<void>;
+  readonly answer: (callID: string, threadID: string, agentID: string | null) => Promise<void>;
+
+  // Starts the refused call again, or answers the same ring again.
+  readonly retry: () => Promise<void>;
 
   readonly hangUp: () => Promise<void>;
   readonly toggleMute: () => void;
@@ -62,6 +65,7 @@ const IDLE: CallSnapshot = {
   callID: null,
   threadID: null,
   parentThreadID: null,
+  agentID: null,
   isMuted: false,
   isUnstable: false,
   isMissed: false,
@@ -85,10 +89,14 @@ export function createCallSession(options: CallSessionOptions): CallSession {
   const listeners = new Set<() => void>();
 
   const nixie = options.nixie;
+  const lastingNixie = buildLastingNixie(nixie);
   const state: { snapshot: CallSnapshot } = { snapshot: IDLE };
 
   // Another object for each call, so an answer that comes after its end finds that the call is over.
   let parts = buildParts();
+
+  // the last start or answer, for another try
+  const last: { run: (() => Promise<void>) | null } = { run: null };
 
   const change = (patch: Partial<CallSnapshot>): void => {
     state.snapshot = { ...state.snapshot, ...patch };
@@ -124,7 +132,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     finish('dropped');
 
     if (callID !== null) {
-      void hangUpQuietly(nixie, callID);
+      void hangUpQuietly(lastingNixie, callID);
     }
   };
 
@@ -338,16 +346,22 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     change({ phase: 'refused', refusal });
   };
 
-  const run = async (parentThreadID: string, open: () => Promise<Opened>): Promise<void> => {
+  const run = async (
+    parentThreadID: string,
+    agentID: string | null,
+    open: () => Promise<Opened>,
+  ): Promise<void> => {
     if (state.snapshot.phase !== 'idle') {
       return;
     }
+
+    last.run = () => run(parentThreadID, agentID, open);
 
     const mine = parts;
 
     mine.stopTone = options.browser.startTone();
 
-    change({ phase: 'asking', parentThreadID });
+    change({ phase: 'asking', parentThreadID, agentID });
 
     try {
       const stream = await openMicrophone(options.microphone);
@@ -377,7 +391,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
     if (parts !== mine) {
       // you hung up before nixie said that the call had started
-      await hangUpQuietly(nixie, opened.callID);
+      await hangUpQuietly(lastingNixie, opened.callID);
 
       return;
     }
@@ -400,7 +414,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       if (parts === mine) {
         refuse(describeStartError(null));
 
-        await hangUpQuietly(nixie, opened.callID);
+        await hangUpQuietly(lastingNixie, opened.callID);
       }
     }
   };
@@ -447,7 +461,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
     try {
       const ended = await runPress(
-        nixie,
+        lastingNixie,
         'calls.hang-up',
         { callID },
         { clientActionID: crypto.randomUUID(), onRetry: () => {} },
@@ -469,7 +483,7 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     },
     readSnapshot: () => state.snapshot,
     start: (target) =>
-      run(target.threadID, async () => {
+      run(target.threadID, target.agentID, async () => {
         const ended = await runPress(
           nixie,
           'calls.start',
@@ -479,8 +493,8 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
         return readDone('calls.start', ended);
       }),
-    answer: (callID, threadID) =>
-      run(threadID, async () => {
+    answer: (callID, threadID, agentID) =>
+      run(threadID, agentID, async () => {
         const ended = await runPress(
           nixie,
           'calls.answer',
@@ -490,6 +504,13 @@ export function createCallSession(options: CallSessionOptions): CallSession {
 
         return readDone('calls.answer', ended);
       }),
+    retry: async () => {
+      if (state.snapshot.phase === 'refused') {
+        state.snapshot = IDLE;
+
+        await last.run?.();
+      }
+    },
     hangUp,
     toggleMute: () => {
       const isMuted = !state.snapshot.isMuted;
@@ -504,6 +525,19 @@ export function createCallSession(options: CallSessionOptions): CallSession {
         change({});
       }
     },
+  };
+}
+
+// The client for a hang-up, which goes on behind a lock as the call does, and ends with the session.
+function buildLastingNixie(nixie: NixieClient): NixieClient {
+  return {
+    ...nixie,
+    startTimer: (onTimeout, delayMs) =>
+      nixie.startLastingTimer(() => {
+        if (!nixie.sessionSignal.aborted) {
+          onTimeout();
+        }
+      }, delayMs),
   };
 }
 

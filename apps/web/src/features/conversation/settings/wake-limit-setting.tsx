@@ -1,20 +1,33 @@
+import {
+  Inline,
+  Loading,
+  Note,
+  Notice,
+  Pressable,
+  Section,
+  Stack,
+  TextField,
+} from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { useState } from 'react';
+import { ActionFailureError } from '../../../system/act/action-failure-error.ts';
+import { PressError } from '../../../system/act/press-error.tsx';
+import { InlineLink } from '../../../system/links/inline-link.ts';
 
 interface WakeLimitSettingProps {
   readonly limit: { readonly times: number; readonly isDamaged: boolean };
   readonly isCatchingUp: boolean;
+  readonly readFailure?: ReactNode;
   readonly writeLimit: (times: number) => Promise<void>;
   readonly waitingForPress?: ReactNode;
 }
 
 export function WakeLimitSetting(props: WakeLimitSettingProps): ReactNode {
-  const headingID = useId();
+  const current = props.limit.times;
   const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? String(props.limit.times);
+  const hasReadFailure = props.readFailure !== undefined && props.readFailure !== null;
+  const text = draft ?? (hasReadFailure ? '' : String(current));
   const times = parseWakeLimit(text);
 
   const write = useMutation({
@@ -24,20 +37,36 @@ export function WakeLimitSetting(props: WakeLimitSettingProps): ReactNode {
     },
   });
 
-  const canWrite = times !== null && !props.isCatchingUp && !write.isPending;
+  const hasChange = props.limit.isDamaged || times !== current;
+  const asked = write.error instanceof ActionFailureError && write.error.result.kind === 'asked';
+  const isReady = !props.isCatchingUp && !hasReadFailure;
+  const isSaved = write.isSuccess && !hasReadFailure && !props.limit.isDamaged;
+  const canWrite = times !== null && hasChange && isReady && !write.isPending && !asked;
 
   return (
-    <section aria-labelledby={headingID} className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading} id={headingID}>
-        Messages between agents
-      </h2>
-      <p className={pageStyles.muted}>
-        Agents can wake each other with messages. At the limit, nixie still saves their next message
-        and wakes nobody. Write 0 for no limit.
-      </p>
+    <Section title="Messages between agents">
+      {props.readFailure ?? (
+        <p>
+          Agents can wake each other <strong>{formatWakeLimit(current)}</strong>, even across
+          threads.
+          {current === 0 ? null : (
+            <>
+              {' '}
+              At the limit, nixie saves their next message without waking anyone. Your next message
+              starts a new count.
+            </>
+          )}
+        </p>
+      )}
+      {props.limit.isDamaged && !hasReadFailure ? (
+        <div role="alert">
+          <Notice tone="pink">
+            nixie can’t read the number you set, so it uses {current} until you set it again.
+          </Notice>
+        </div>
+      ) : null}
       <form
-        aria-labelledby={headingID}
-        className={pageStyles.form}
+        aria-label="Messages between agents"
         onSubmit={(event) => {
           event.preventDefault();
 
@@ -46,36 +75,51 @@ export function WakeLimitSetting(props: WakeLimitSettingProps): ReactNode {
           }
         }}
       >
-        {props.limit.isDamaged ? (
-          <p role="alert">
-            nixie can't read the number you set, so it uses {props.limit.times} until you set it
-            again.
-          </p>
-        ) : null}
-        <label>
-          Times in a row agents may wake each other{' '}
-          <input
-            disabled={write.isPending}
+        <Stack gap="tight">
+          <TextField
+            error={
+              times === null && !hasReadFailure
+                ? 'Write a whole number, or 0 for no limit.'
+                : undefined
+            }
+            hint="Enter 0 for no limit. Changes apply to new messages in all threads."
             inputMode="numeric"
+            label="Wake limit"
             onChange={(event) => {
               setDraft(event.target.value);
 
               write.reset();
             }}
+            readOnly={write.isPending}
             value={text}
           />
-        </label>
-        <button className={pageStyles.button} disabled={!canWrite} type="submit">
-          Save
-        </button>
-        {times === null ? <p role="status">Write a whole number, or 0 for no limit.</p> : null}
-        {props.waitingForPress}
-        {write.isSuccess ? <p role="status">Saved.</p> : null}
-        {write.isError ? (
-          <p role="alert">{describePressError('The setting did not change.', write.error)}</p>
-        ) : null}
+          <Inline>
+            <Pressable
+              disabled={!canWrite}
+              kind="sky"
+              label={write.isPending ? 'Saving…' : 'Save'}
+              size="medium"
+              type="submit"
+            />
+            {isSaved ? (
+              <Note role="status">
+                {write.variables === current
+                  ? 'Saved.'
+                  : 'The limit changed again. Check the current value above.'}
+              </Note>
+            ) : null}
+          </Inline>
+          {props.isCatchingUp && !hasReadFailure ? <Loading>Checking the limit…</Loading> : null}
+          {props.waitingForPress}
+          {asked && hasChange ? (
+            <p role="status">
+              Review this change in <InlineLink to="/approvals">Approvals</InlineLink>.
+            </p>
+          ) : null}
+          {asked ? null : <PressError error={write.error}>The setting did not change.</PressError>}
+        </Stack>
       </form>
-    </section>
+    </Section>
   );
 }
 
@@ -84,4 +128,12 @@ function parseWakeLimit(text: string): number | null {
   const times = Number(trimmed);
 
   return /^\d+$/u.test(trimmed) && Number.isSafeInteger(times) ? times : null;
+}
+
+function formatWakeLimit(times: number): string {
+  if (times === 0) {
+    return 'without a limit';
+  }
+
+  return times === 1 ? 'once' : `up to ${String(times)} times in a row`;
 }

@@ -36,7 +36,9 @@ export function buildMemoryEdit(
     ...(draft.text.trim() === held.text ? {} : { text: draft.text.trim() }),
     ...(draft.gist.trim() === held.gist ? {} : { gist: draft.gist.trim() }),
     ...(draft.topic.trim() === held.topic ? {} : { topic: draft.topic.trim() }),
-    ...(triggers.join('\n') === held.triggers ? {} : { triggers }),
+    ...(draft.triggers === held.triggers || triggers.join('\n') === held.triggers
+      ? {}
+      : { triggers }),
     ...(draft.until === held.until
       ? {}
       : { until: draft.until === '' ? null : new Date(draft.until).getTime() }),

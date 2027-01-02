@@ -1,20 +1,24 @@
+import { Badge, Empty, List, Row, TickBox } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useIsMutating } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useContext, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { MemoryRow as MemoryListRow } from '../../system/design/memory-row/memory-row.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgottenItemsContext } from './forgotten-items-context.ts';
+import { formatMemorySubject } from './format-memory-meta.ts';
 import { MemoryBulkActions } from './memory-bulk-actions.tsx';
 import type { MemoryRow, MemorySearch } from './types.ts';
 
 export interface MemoryRowsProps {
   readonly label: string;
+  readonly onPicked?: () => void;
+
+  // while another list loads in place of this one
+  readonly isWaiting: boolean;
   readonly rows: readonly MemoryRow[];
 
   // what the page shows now, which stays as an item opens
@@ -25,6 +29,7 @@ export interface MemoryRowsProps {
 }
 
 const selection = css({
+  _empty: { display: 'none' },
   bottom: '2',
   position: 'sticky',
   zIndex: '2',
@@ -39,6 +44,10 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
   const [tickedIDs, setTickedIDs] = useState<ReadonlySet<string>>(new Set());
   const [didForget, setForgot] = useState(false);
 
+  if (props.isWaiting && tickedIDs.size > 0) {
+    setTickedIDs(new Set());
+  }
+
   // a change of the ticks would take the forget they started off the page
   const isForgetting = useIsMutating({ mutationKey: MEMORY_FORGET_KEY }) > 0;
   const forgotten = useContext(ForgottenItemsContext);
@@ -52,47 +61,79 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
 
   return (
     <>
-      {visible.length === 0 ? <p className={pageStyles.muted}>{props.empty}</p> : null}
-      <ul aria-label={props.label} className={pageStyles.list}>
-        {visible.map((row) => (
-          <MemoryListRow
-            key={row.itemID}
-            label={row.shortID}
-            detail={[row.meta, ...formatOwnerParts(row.owned, owners)].join(' · ')}
-            isDisabled={isForgetting}
-            isPicked={tickedIDs.has(row.itemID)}
-            onPick={
-              row.held === null
-                ? undefined
-                : (picked) => {
-                    const next = new Set(tickedIDs);
+      {visible.length === 0 ? (
+        <Empty isSearch={props.search.query !== undefined}>{props.empty}</Empty>
+      ) : null}
+      <List aria-label={props.label}>
+        {visible.map((row) => {
+          const details = [
+            row.topic,
+            row.subject === null ? null : formatMemorySubject(row.subject),
+            row.meta,
+            ...formatOwnerParts(row.owned, owners),
+          ].filter(Boolean);
 
-                    if (picked) {
-                      next.add(row.itemID);
-                    } else {
-                      next.delete(row.itemID);
-                    }
+          return (
+            <Row
+              aria-label={row.shortID}
+              facts={
+                <>
+                  {row.preview === undefined ? null : (
+                    <p className={css({ lineClamp: '2' })}>{row.preview}</p>
+                  )}
+                  <p>{details.join(' · ')}</p>
+                </>
+              }
+              key={row.itemID}
+              lead={
+                row.held === null ? null : (
+                  <TickBox
+                    disabled={isForgetting}
+                    isTicked={tickedIDs.has(row.itemID)}
+                    label={`Pick ${row.shortID}`}
+                    onTick={(picked) => {
+                      const next = new Set(tickedIDs);
 
-                    setTickedIDs(next);
-                  }
-            }
-          >
-            {row.subject === null ? (
-              <span>{row.title}</span>
-            ) : (
-              <Link search={{ ...props.search, item: row.itemID }} to="/memory">
-                {row.title}
-              </Link>
-            )}
-          </MemoryListRow>
-        ))}
-      </ul>
+                      if (picked) {
+                        props.onPicked?.();
+                        next.add(row.itemID);
+                      } else {
+                        next.delete(row.itemID);
+                      }
+
+                      setTickedIDs(next);
+                    }}
+                  />
+                )
+              }
+              linkArea="row"
+              mark={row.held?.state === 'retired' ? <Badge tone="plain">Retired</Badge> : null}
+              title={
+                row.subject === null ? (
+                  row.title
+                ) : (
+                  <InlineLink
+                    data-memory-item={row.itemID}
+                    search={{ ...props.search, item: row.itemID }}
+                    to="/memory"
+                  >
+                    {row.title}
+                  </InlineLink>
+                )
+              }
+            />
+          );
+        })}
+      </List>
       {/* A tick or an untick closes an open confirmation, which speaks of the items ticked before it.
           A ticked item that leaves the list closes nothing, so what a change left stays in view. */}
       {tickedIDs.size === 0 ? null : (
         <div className={selection}>
           <MemoryBulkActions
             key={[...tickedIDs].join(' ')}
+            onClear={() => {
+              setTickedIDs(new Set());
+            }}
             onDone={(change) => {
               setTickedIDs(new Set());
               setForgot(change === 'forget');

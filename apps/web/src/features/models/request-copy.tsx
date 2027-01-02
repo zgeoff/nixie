@@ -1,13 +1,12 @@
 import type { OutputOf } from '@heynixie/contract';
+import { Pressable, Stack, errorWordsStyles } from '@heynixie/design-system';
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import type { ModelRequestProps } from '../../system/modules/types.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
 
@@ -36,22 +35,25 @@ export function RequestCopy(props: ModelRequestProps): ReactNode {
   const isGone = download.data === 'missing' || download.data === 'refused';
 
   return (
-    <div className={css({ marginTop: '1' })}>
-      <button
-        className={pageStyles.button}
-        disabled={download.isPending}
-        onClick={() => {
-          download.mutate();
-        }}
-        type="button"
-      >
-        Download the copy of this request
-      </button>
-      {isGone ? <p role="alert">nixie can't open this copy.</p> : null}
-      {download.isError ? (
-        <p role="alert">{describePressError('The copy did not download.', download.error)}</p>
+    <Stack gap="tight">
+      <div>
+        <Pressable
+          disabled={download.isPending}
+          kind="plain"
+          label="Download the copy of this request"
+          onClick={() => {
+            download.mutate();
+          }}
+          size="small"
+        />
+      </div>
+      {isGone ? (
+        <p className={errorWordsStyles} role="alert">
+          nixie can't open this copy.
+        </p>
       ) : null}
-    </div>
+      <PressError error={download.error}>The copy did not download.</PressError>
+    </Stack>
   );
 }
 

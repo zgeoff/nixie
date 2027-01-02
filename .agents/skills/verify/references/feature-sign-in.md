@@ -19,17 +19,29 @@ conversation.
 - After "Continue", the user can type in "Message" and find the device by name on the Devices page.
 - kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
   after nixie itself stopped and started again.
-- passkey: the user adds a passkey right after Enrol, on the Passkeys page, or at the first press
-  that needs one, and nixie asks for it again before later ones.
-- sign-out: "Sign out" ends the session, and the form comes back.
+- If the browser can't reach nixie to check its session, the browser keeps trying. Press "Try now"
+  to retry sooner. The preview can't simulate a lost connection.
+- When you return from signing in to a service, nixie finishes the sign-in and opens the page you
+  came from. If nixie couldn't reach the service, press "Try again".
+- passkey: after enrolment or when an action needs a passkey, press "Add a passkey" or "Not now".
+  The user can also add one on the Passkeys page. If "Passkey added" offers a next step, follow it
+  or press "Later".
+- sign-out: press "Sign out" and confirm with "Sign out now". If messages might still be waiting,
+  check how many copies you would remove. The button then reads "Sign out and remove them", or "it"
+  for one copy. Press "Stay signed in" or Escape to keep them.
 
 ## How a user reaches it
 
 - Open `/` in a browser with no session.
 - On the host, run `nixie enrol-code` for a code.
 - Open "Session controls" on any page and press "Sign out".
+- After you sign in to a service, the browser returns to `/sign-in/finish`.
 
 ## How to drive it
+
+On a preview, the browser signs in automatically. Open `/sign-in/finish` without a service return.
+Check that nixie takes you straight to the conversation. Use the local test build to check the
+enrolment form.
 
 Load the start page before the browser signs in, and read the form:
 
@@ -59,8 +71,8 @@ working directory holds the file in `data.endpoints.db` of `bun verify status`. 
 `kill -9`, and the harness starts it again on the same data.
 
 On a fresh local install, the harness adds, uses and revokes a passkey to connect a tool server. The
-Passkeys page can list that removed key beside "You have no passkey yet." You can test what happens
-when no live key remains. You can't test an install that never had a passkey.
+Passkeys page can list that removed key beside "You have no active passkeys." You can test what
+happens when no live key remains. You can't test an install that never had a passkey.
 
 Before adding a passkey, record the last event sequence number.
 
@@ -86,6 +98,7 @@ Sign out and check that you see the form again and the device has left the list.
 ```wringer
 bun verify browser click --role button --name 'Session controls'
 bun verify browser click --role button --name 'Sign out'
+bun verify browser click --role button --name 'Sign out now'
 bun verify browser snapshot --until-text 'heading "Enrol this browser"'
 bun verify http request --method POST --path /control/devices
 ```
@@ -108,5 +121,5 @@ bun verify http request --method POST --path /control/devices
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
   drops it and signs in again, so it never shows the form.
 - The harness signs in too, as a device named `verify harness`, so find yours by its device name.
-- Check this feature on `local`. A preview signs in each browser that opens a page, so you see the
-  form there only between pressing "Sign out" and loading the next page.
+- Check the enrolment form on `local`. A preview signs in each browser that opens a page. On a
+  preview, the form appears only between confirming sign-out and loading the next page.

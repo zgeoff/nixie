@@ -1,8 +1,7 @@
+import { Pressable, Select } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { css, cx } from '../../../styled-system/css';
-import { Pressable } from '../../../system/design/pressable/pressable.tsx';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { Message, ThreadID } from '../types.ts';
 import { InspectionContext } from './inspection-context.ts';
 import { ReplyInspector } from './reply-inspector.tsx';
@@ -26,12 +25,7 @@ interface RequestInspectionProps {
   readonly showsRecords?: boolean;
 }
 
-export function RequestInspection(props: RequestInspectionProps): ReactNode {
-  return <ThreadInspection key={props.threadID} {...props} />;
-}
-
 const split = css({
-  '--reply-panel-width': 'min(25vw, 26rem)',
   display: 'flex',
   flexDirection: { base: 'column', lg: 'row' },
   inset: '0',
@@ -39,7 +33,6 @@ const split = css({
 });
 
 const conversation = css({ flex: '1', minHeight: '0', minWidth: '0', position: 'relative' });
-const besideReply = css({ marginInlineEnd: { xl: 'var(--reply-panel-width)' } });
 
 const pane = css({
   borderColor: 'border',
@@ -60,7 +53,8 @@ const pane = css({
   scrollbarWidth: 'thin',
 });
 
-function ThreadInspection(props: RequestInspectionProps): ReactNode {
+// ThreadPage is keyed by the link. Resolving an inbox to its thread must not remount the composer.
+export function RequestInspection(props: RequestInspectionProps): ReactNode {
   const opener = useRef<HTMLElement | null>(null);
   const [isOn, setOn] = useState(false);
   const [selection, setSelection] = useState<InspectionSelection | null>(null);
@@ -69,10 +63,17 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
   const selectedReply = selection?.kind === 'reply' ? replies.get(selection.messageID) : undefined;
 
   const foldedTurns = new Set<string>();
+  const foldedActions = new Set<string>();
 
   if (!isOn && props.showsRecords !== true) {
     for (const reply of replies.values()) {
       foldedTurns.add(reply.turn.turnID);
+
+      for (const tool of reply.tools) {
+        if (tool.change !== undefined) {
+          foldedActions.add(tool.change.actionID);
+        }
+      }
     }
   }
 
@@ -102,6 +103,7 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
         isOn,
         replies,
         foldedTurns,
+        foldedActions,
         toggle: (button) => {
           opener.current = button;
 
@@ -122,9 +124,7 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
       }}
     >
       <div className={split}>
-        <div className={cx(conversation, !isOn && selectedReply !== undefined && besideReply)}>
-          {props.children}
-        </div>
+        <div className={conversation}>{props.children}</div>
         {!isOn && selectedReply !== undefined ? (
           <ReplyInspector
             reply={selectedReply}
@@ -180,31 +180,26 @@ function ThreadInspection(props: RequestInspectionProps): ReactNode {
               />
             </header>
             {props.turns.length === 0 ? null : (
-              <label
-                className={css({ display: 'grid', gap: '1', fontSize: 'sm', color: 'textMuted' })}
-              >
-                Turn without a final reply
-                <select
-                  className={pageStyles.select}
-                  value={selectedTurn?.turnID ?? ''}
-                  onChange={(event) => {
-                    const turn = props.turns.find((choice) => choice.turnID === event.target.value);
+              <Select
+                label="Turn without a final reply"
+                value={selectedTurn?.turnID ?? ''}
+                onChange={(event) => {
+                  const turn = props.turns.find((choice) => choice.turnID === event.target.value);
 
-                    if (turn !== undefined) {
-                      select({ kind: 'request', turnID: turn.turnID, requestID: turn.requestID });
-                    }
-                  }}
-                >
-                  <option value="" disabled>
-                    Choose a turn
+                  if (turn !== undefined) {
+                    select({ kind: 'request', turnID: turn.turnID, requestID: turn.requestID });
+                  }
+                }}
+              >
+                <option value="" disabled>
+                  Choose a turn
+                </option>
+                {props.turns.map((turn) => (
+                  <option key={turn.turnID} value={turn.turnID}>
+                    {turn.label}
                   </option>
-                  {props.turns.map((turn) => (
-                    <option key={turn.turnID} value={turn.turnID}>
-                      {turn.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                ))}
+              </Select>
             )}
             {selection === null ? (
               <p>Choose a reply or a turn.</p>

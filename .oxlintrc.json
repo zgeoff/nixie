@@ -6,10 +6,20 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": [".claude/**", ".reviews/**", ".worktrees/**", "apps/web/src/styled-system/**"],
+  "ignorePatterns": [
+    ".claude/**",
+    ".reviews/**",
+    ".worktrees/**",
+    "libs/design-system/src/styled-system/**"
+  ],
   "rules": {
     // a library contract fixes each name; the project-code-style skill gives the reasons
     "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery"] }],
+    // the gallery takes the default export of each section by the name of its file
+    "zgeoff/file-named-for-export": [
+      "error",
+      { "loaderFiles": [{ "files": ["libs/design-system/gallery/sections/*.tsx"] }] }
+    ],
     "zgeoff/seed-only": "error",
     "zgeoff/test-beside-seed": "error",
     // The edges say which package may import which. The modules entries give each outside system the
@@ -409,8 +419,17 @@
       "rules": { "nixie/used-setup": "error" }
     },
     {
-      "files": ["apps/web/src/**"],
+      "files": ["apps/web/src/**", "libs/design-system/src/**"],
       "rules": { "nixie/keep-forms": "error" }
+    },
+    {
+      "files": ["apps/web/**", "libs/design-system/**"],
+      "rules": { "nixie/use-shared-parts": "error" }
+    },
+    {
+      // No shared part is a whole picture that you press.
+      "files": ["apps/web/src/features/files/picture-button.tsx"],
+      "rules": { "nixie/use-shared-parts": "off" }
     },
     {
       // A package writes each line to the log it is given, which holds no words and no secret.

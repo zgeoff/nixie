@@ -51,6 +51,9 @@ type RecordSubjectType = `${string}.${string}`;
 
 export interface RecordPlaceQuery {
   readonly threadID?: string;
+
+  // Only what this inbox of the thread holds: what was delivered to it, and its own replies.
+  readonly inboxID?: string;
   readonly participantID?: string;
   readonly messageID?: string;
   readonly include?: readonly Speaker[];

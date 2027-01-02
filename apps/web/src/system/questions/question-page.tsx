@@ -1,9 +1,9 @@
+import { Loading, Page, ReadFailure } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { BackLink } from '../design/back-link/back-link.tsx';
 import { describeRequestError } from '../errors/describe-request-error.ts';
-import { pageStyles } from '../shell/page-styles.ts';
+import { BackLink } from '../links/back-link.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { isPutOff } from './is-put-off.ts';
 import { QuestionCard } from './question-card.tsx';
@@ -24,13 +24,13 @@ export function QuestionPage(props: QuestionPageProps): ReactNode {
   const closed = useQuery(buildOperationQuery(nixie, 'kernel.questions', input)).data?.[0];
 
   return (
-    <main className={pageStyles.page}>
+    <Page>
       <BackLink to="/approvals" label="Approvals" />
-      {!page.isRead && page.error === null ? (
-        <p className={pageStyles.muted}>Loading the action…</p>
-      ) : null}
+      {!page.isRead && page.error === null ? <Loading>Loading the action…</Loading> : null}
       {page.error === null ? null : (
-        <p role="alert">The action did not load. {describeRequestError(page.error)}</p>
+        <ReadFailure onRetry={page.readAgain} reason={describeRequestError(page.error)}>
+          The action did not load.
+        </ReadFailure>
       )}
       {card === undefined ? null : (
         <QuestionCard
@@ -54,6 +54,6 @@ export function QuestionPage(props: QuestionPageProps): ReactNode {
       {page.isRead && page.error === null && closed === undefined && card === undefined ? (
         <p role="alert">nixie has no action to approve with this ID.</p>
       ) : null}
-    </main>
+    </Page>
   );
 }

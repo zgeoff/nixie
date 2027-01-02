@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { MicrophoneContext } from '../../system/microphone/microphone-context.ts';
 import { buildStubMicrophone } from '../../system/test-utils/build-stub-microphone.ts';
@@ -42,7 +42,17 @@ function setupTest() {
 
   callSessions.set(nixie.client, session);
 
-  const modules = [{ name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` }];
+  const modules = [
+    {
+      name: 'agents',
+      useThreadAgents: () => ({
+        agents: [{ agentID: 'agent-fern', name: 'Fern', state: 'active' }],
+        isError: false,
+        refetch: () => {},
+      }),
+    },
+    { name: 'threads', linkThread: (threadID: string) => `/threads/${threadID}` },
+  ];
 
   return { sockets, sound, microphone, nixie, session, modules, user: userEvent.setup() };
 }
@@ -61,6 +71,11 @@ test('#CallBar shows the call on every page but that of its thread, with the way
 
   const back = await rendered.findByRole('link', { name: 'Back to the call' });
 
+  const region = rendered.getByRole('region', { name: 'Call in progress' });
+
+  expect(region.firstElementChild).toBe(back);
+
+  const name = rendered.getByText('Fern').textContent;
   const mutes = rendered.queryAllByRole('button', { name: 'Mute' }).length;
 
   await ctx.user.click(back);
@@ -70,10 +85,66 @@ test('#CallBar shows the call on every page but that of its thread, with the way
   });
 
   expect({
+    name,
     mutes,
     barsAfter: rendered.queryAllByRole('region', { name: 'Call in progress' }).length,
     phase: ctx.session.readSnapshot().phase,
-  }).toStrictEqual({ mutes: 1, barsAfter: 0, phase: 'connecting' });
+  }).toStrictEqual({ name: 'Fern', mutes: 1, barsAfter: 0, phase: 'connecting' });
+});
+
+test("#CallBar gives the focus to the page's heading once you hang up", async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone}>
+      <CallBar />
+      <h1>Notebook</h1>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie, modules: ctx.modules },
+  );
+
+  const hangUp = await rendered.findByRole('button', { name: 'Hang up' });
+
+  await ctx.user.click(hangUp);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('region', { name: 'Call in progress' })).toBeNull();
+  });
+
+  expect(rendered.getByRole('heading', { name: 'Notebook' })).toHaveFocus();
+});
+
+test('#CallBar leaves the focus where you put it when the call ends by itself', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone}>
+      <CallBar />
+      <h1>Notebook</h1>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie, modules: ctx.modules },
+  );
+
+  const mute = await rendered.findByRole('button', { name: 'Mute' });
+
+  await ctx.user.click(mute);
+  await ctx.user.click(rendered.getByRole('heading', { name: 'Notebook' }));
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+    ctx.sockets.opened[0]?.push('ready');
+    ctx.sockets.opened[0]?.push('ended:nixie');
+  });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('region', { name: 'Call in progress' })).toBeNull();
+  });
+
+  expect(document.body).toHaveFocus();
 });
 
 test('#CallBar shows nothing without a call', async () => {
@@ -125,4 +196,21 @@ test('#CallCover shows nothing for a call that has not connected', async () => {
   const rendered = render(<CallCover />, { nixie: ctx.nixie });
 
   expect(rendered.queryAllByRole('button')).toHaveLength(0);
+});
+
+test('#CallCover keeps the controls private and available while reconnecting', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
+
+  ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+  ctx.sockets.opened[0]?.push('ready');
+  ctx.sockets.opened[0]?.push('reconnecting');
+  const rendered = render(<CallCover />, { nixie: ctx.nixie, modules: ctx.modules });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Mute' }));
+
+  expect(rendered.getByRole('status')).toHaveTextContent('Reconnecting Muted');
+  expect(rendered.getByRole('button', { name: 'Hang up' })).toBeEnabled();
+  expect(rendered.getByRole('region')).not.toHaveTextContent(/Fern|garden|call-1/iu);
 });

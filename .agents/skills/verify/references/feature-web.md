@@ -8,8 +8,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- key: the page shows the key's fingerprint, with a form to save or replace the key and a button to
-  remove it. The assistant has no search tool until nixie holds a key.
+- key: after saving a key, look for its fingerprint, "Replace the key" and "Remove the key". If
+  nixie can't open the saved key, paste another one. The assistant has no search tool until nixie
+  holds a key.
 - key approval: the assistant can ask to connect with a key from chat. The card waits without the
   key on display.
 - search: each hit has a link ID, such as L1. The service can charge for a search. See the
@@ -27,8 +28,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open "Web search" in the main navigation to set the key.
-- Ask in the conversation for something that a page says.
+- In Tinker, open "Web search" to set the key.
+- In the conversation, ask for information from a web page.
 
 ## How to drive it
 
@@ -41,10 +42,20 @@ nixie to wait a minute, save `limited-key`. Searches work with any other key:
 
 ```wringer
 bun verify browser goto /web-search
-bun verify browser type --role textbox --name Key --value 'pear-pear-pear'
+bun verify browser click --role button --name 'Add a key'
+bun verify browser type --label 'Kagi API key' --value 'pear-pear-pear'
 bun verify browser click --role button --name 'Save the key'
-bun verify browser snapshot --until-text 'with the key'
 ```
+
+If the browser asks for a passkey, press "Add a passkey". Wait for the fingerprint.
+
+```wringer
+bun verify browser snapshot --until-text 'Key fingerprint'
+```
+
+Press "Replace the key", then "Cancel". Press "Remove the key". Choose "Keep" in the dialog and
+check that the fingerprint stayed the same. "Remove it" disables web search until the user saves a
+new key.
 
 To check the approval path on a fresh local test build, add a passkey first and queue a connection
 with an invented key:
@@ -85,7 +96,7 @@ To check a denied site, write a rule that refuses the harbour site, with the oth
 bun verify browser goto /rules/new
 bun verify browser type --role textbox --name Name --value 'no harbour'
 bun verify browser press End --role combobox --name 'What nixie does'
-bun verify browser type --role textbox --name 'Places, one a line, such as address sam@shop.example, or nowhere' --value 'host harbour.example'
+bun verify browser type --role textbox --name Places --value 'host harbour.example'
 bun verify browser type --role textbox --name Operation --value 'web.fetch'
 bun verify browser click --role button --name Test
 bun verify browser click --role button --name Save

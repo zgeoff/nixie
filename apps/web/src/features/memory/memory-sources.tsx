@@ -1,7 +1,6 @@
+import { List, Row, Section } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useSubjectNames } from '../../system/subjects/use-subject-names.ts';
 import type { MemorySource } from './types.ts';
 
@@ -10,7 +9,6 @@ export interface MemorySourcesProps {
 }
 
 const FILE_TYPE = 'files.file';
-const quoted = css({ whiteSpace: 'pre-wrap' });
 
 // What an item came from: the words of a message, a photo to look at, or the name of a record.
 export function MemorySources(props: MemorySourcesProps): ReactNode {
@@ -29,28 +27,24 @@ export function MemorySources(props: MemorySourcesProps): ReactNode {
   }
 
   return (
-    <div>
-      <p className={pageStyles.muted}>From</p>
-      <ul aria-label="Sources" className={pageStyles.list}>
-        {hidden === 0 ? null : <li className={pageStyles.muted}>a source that can't be opened</li>}
-        {sources.map((shown, index) => (
-          <li key={`${shown.source.type}/${shown.source.id}`}>
-            {shown.isForgotten ? (
-              <span className={pageStyles.muted}>a source that you forgot</span>
-            ) : (
-              <>
-                <span>{names[index]}</span>
-                {shown.words === null ? null : (
-                  <span className={quoted}>{`: “${shown.words}”`}</span>
-                )}
-                {shown.source.type === FILE_TYPE && FileView !== undefined ? (
-                  <FileView file={shown.source.id} />
-                ) : null}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Section level={3} size="label" title="From">
+      <List aria-label="Sources" density="compact">
+        {hidden === 0 ? null : <Row title="A source that can’t be opened" />}
+        {sources.map((shown, index) => {
+          const source = shown.source;
+          const showsFile = !shown.isForgotten && source.type === FILE_TYPE;
+
+          return (
+            <Row
+              facts={shown.isForgotten || shown.words === null ? null : `“${shown.words}”`}
+              key={`${source.type}/${source.id}`}
+              title={shown.isForgotten ? 'A source that you forgot' : names[index]}
+            >
+              {showsFile && FileView !== undefined ? <FileView file={source.id} /> : null}
+            </Row>
+          );
+        })}
+      </List>
+    </Section>
   );
 }

@@ -5,16 +5,15 @@ user's rules keep background work from. Each entry stays until it clears.
 
 ## Sub-features
 
-- list: what keeps failing, since when and why.
+- list: check when each failure began, why it happened and whether nixie will retry. For a send,
+  open "View action" to find it in [Activity](feature-activity.md).
 - refused-places: each address that the user's rules keep background work from.
 - issue: nixie opens a platform issue for work that it keeps trying and that has failed for 10
   minutes. Read about platform issues in the [health map](feature-health.md).
 
 ## How a user reaches it
 
-The main navigation has no direct link to `/failures`.
-
-- Open "Activity" in the main navigation, and press "What keeps failing".
+- Open "Gossip", then "Failures". In a build without groups, open "What keeps failing" in Activity.
 - Press the line that every page shows for a platform issue of background work.
 - Open `/failures` by its address.
 
@@ -37,7 +36,7 @@ requests:
 ```wringer
 bun verify browser goto /rules
 bun verify browser click --role link --name 'allow-reads'
-bun verify browser type --role textbox --name 'Places, one a line, such as address sam@shop.example, or nowhere' --value nowhere
+bun verify browser type --role textbox --name Places --value nowhere
 bun verify browser click --role button --name Save
 ```
 

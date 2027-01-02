@@ -70,7 +70,20 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     );
 
   const enrol = async (code: string): Promise<void> => {
-    await view.click('input[autocomplete=one-time-code]');
+    // A late font can move the field from under the click, and the code is then typed nowhere.
+    await waitFor(
+      async () => {
+        await view.click('input[autocomplete=one-time-code]');
+
+        const isReady: unknown = await view.evaluate(
+          "document.activeElement?.matches('input[autocomplete=one-time-code]') === true",
+        );
+
+        expect(isReady).toBe(true);
+      },
+      { label: 'the code field' },
+    );
+
     await view.type(code);
     await view.press('Enter');
   };
@@ -127,7 +140,9 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
   // keep it off. The window hears the click before the page's own handlers can stop it.
   const clickButton = async (label: string, timeoutMs?: number): Promise<void> => {
     const script = `(() => {
-      const button = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      // nothing behind a modal dialog takes a click
+      const dialog = [...document.querySelectorAll('dialog:modal')].at(-1);
+      const button = [...(dialog ?? document).querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
       document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
       globalThis.removeEventListener('click', globalThis.hearClickByTest, { capture: true });
       globalThis.isClickHeardByTest = false;
@@ -202,7 +217,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await waitForSelector('input[autocomplete=one-time-code]');
       await enrol(code);
       await clickButton('Add a passkey');
-      await waitForSelector('body:not(:has([role=dialog]))');
+      await waitForSelector('body:not(:has(dialog[open][aria-label="Add a passkey"]))');
       await continueToPage();
     },
 
@@ -212,6 +227,18 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         const readNow = Date.now.bind(Date);
         Date.now = () => readNow() + ${String(durationMs)};
       })()`);
+    },
+
+    // Presses a tick box by the words beside it.
+    clickTickBox: async (label: string) => {
+      await view.evaluate(`(() => {
+        document.querySelector('[data-ticked-by-test]')?.removeAttribute('data-ticked-by-test');
+        [...document.querySelectorAll('label')]
+          .find((row) => row.textContent === ${JSON.stringify(label)})
+          ?.setAttribute('data-ticked-by-test', '');
+      })()`);
+
+      await view.click('[data-ticked-by-test]');
     },
 
     // Counts the passkey sheets that this page opens from now on, for readSheetCount.
@@ -281,19 +308,22 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         const code = await readCode();
 
         await enrol(code);
-        await waitForSelector('[role=dialog][aria-label="Add a passkey"]');
-
-        await view.click('[role=dialog] button[type=button]');
+        await clickButton('Not now');
       }
 
       await continueToPage();
       await waitForSelector('textarea');
     },
     send: async (text: string) => {
-      await waitForSelector('form:has(textarea[aria-label="Message"]) button[type=submit]:enabled');
+      const field = 'textarea[aria-label="Message"]';
 
-      await view.click('textarea');
+      await waitForSelector(`${field}:enabled`);
+
+      await view.click(field);
       await view.type(text);
+
+      await waitForSelector(`form:has(${field}) button[type=submit]:enabled`);
+
       await view.press('Enter');
     },
 
@@ -396,7 +426,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await addScript(`(() => {
         globalThis.wasPressable = false;
         const look = () => {
-          globalThis.wasPressable ||= [...document.querySelectorAll('button')].some((b) => b.textContent === ${JSON.stringify(label)} && !b.disabled);
+          globalThis.wasPressable ||= [...document.querySelectorAll('button')].some((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && !b.matches(':disabled, [aria-disabled=true]'));
           requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
@@ -437,7 +467,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await waitFor(
         async () => {
           const isOn: unknown = await view.evaluate(
-            `[...document.querySelectorAll('button')].some((b) => b.textContent === ${JSON.stringify(label)} && !b.disabled)`,
+            `[...document.querySelectorAll('button')].some((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && !b.matches(':disabled, [aria-disabled=true]'))`,
           );
 
           expect(isOn).toBe(true);

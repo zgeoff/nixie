@@ -1,5 +1,7 @@
+import { Note, Pressable } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../../styled-system/css';
+import { formatFileSize } from '../../../system/files/format-file-size.ts';
 import { useBlobURL } from '../../../system/utils/use-blob-url.ts';
 import type { AttachedFile } from './types.ts';
 
@@ -8,19 +10,28 @@ export interface AttachedFilesProps {
   readonly onRemove: (id: string) => void;
 }
 
-const list = css({ display: 'flex', flexWrap: 'wrap', gap: '2' });
+const list = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '2',
+  maxHeight: 'max(4rem, 18dvh)',
+  overflowY: 'auto',
+  overscrollBehavior: 'contain',
+  scrollbarWidth: 'thin',
+});
 
 const item = css({
   alignItems: 'center',
+  backgroundColor: 'bg.card',
   borderColor: 'border',
+  borderRadius: 'panelField',
   borderWidth: '1px',
   display: 'flex',
-  gap: '2',
-  paddingInlineEnd: '2',
+  maxWidth: 'full',
+  padding: '1',
 });
 
-const takeOff = css({ minWidth: { _touch: '11' } });
-const name = css({ maxWidth: '48', paddingInlineStart: '2', truncate: true });
+const name = css({ minWidth: '0', maxWidth: '48', paddingInlineStart: '2', fontSize: 'sm' });
 
 export function AttachedFiles(props: AttachedFilesProps): ReactNode {
   if (props.files.length === 0) {
@@ -34,18 +45,29 @@ export function AttachedFiles(props: AttachedFilesProps): ReactNode {
           {attached.kind === 'picture' ? (
             <AttachedPicture file={attached.file} />
           ) : (
-            <span className={name}>{attached.file.name}</span>
+            <div className={name}>
+              <p
+                className={css({ truncate: true, fontWeight: 'medium' })}
+                title={attached.file.name}
+              >
+                {attached.file.name}
+              </p>
+              <Note>
+                {attached.kind === 'recording' ? 'Recording' : 'File'} ·{' '}
+                {formatFileSize(attached.file.size)}
+              </Note>
+            </div>
           )}
-          <button
+          <Pressable
             aria-label={`Take off ${attached.file.name}`}
-            className={takeOff}
+            icon="close"
+            kind="quiet"
             onClick={() => {
               props.onRemove(attached.id);
             }}
-            type="button"
-          >
-            ×
-          </button>
+            shape="round"
+            size="small"
+          />
         </li>
       ))}
     </ul>
@@ -56,7 +78,7 @@ interface AttachedPictureProps {
   readonly file: File;
 }
 
-const picture = css({ height: '16', objectFit: 'cover', width: '16' });
+const picture = css({ borderRadius: 'lg', height: '12', objectFit: 'cover', width: '12' });
 
 function AttachedPicture(props: AttachedPictureProps): ReactNode {
   const url = useBlobURL(props.file);

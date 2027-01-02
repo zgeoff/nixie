@@ -1,3 +1,4 @@
+import { Loading } from '@heynixie/design-system';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
@@ -5,11 +6,10 @@ import {
   buildOperationQuery,
 } from '../../../system/act/build-operation-query.ts';
 import { PressWait } from '../../../system/act/press-wait.tsx';
+import { ReadProblem } from '../../../system/act/read-problem.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useCatchingUp } from '../../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { WakeLimitSetting } from './wake-limit-setting.tsx';
 
@@ -21,30 +21,22 @@ export function ThreadSettings(): ReactNode {
   const isCatchingUp = useCatchingUp('conversation.read-wake-limit');
 
   if (read.isPending) {
-    return <p role="status">Loading thread settings…</p>;
+    return <Loading>Loading thread settings…</Loading>;
   }
 
+  const failure = read.isError ? (
+    <ReadProblem read={read}>The thread settings did not load.</ReadProblem>
+  ) : null;
+
   if (read.data === undefined) {
-    return (
-      <p role="alert">
-        The thread settings did not load. {describeRequestError(read.error)}{' '}
-        <button
-          className={pageStyles.button}
-          onClick={() => {
-            void read.refetch();
-          }}
-          type="button"
-        >
-          Load them again
-        </button>
-      </p>
-    );
+    return failure;
   }
 
   return (
     <WakeLimitSetting
       isCatchingUp={isCatchingUp}
       limit={read.data}
+      readFailure={failure}
       waitingForPress={<PressWait press={press} />}
       writeLimit={async (times) => {
         try {

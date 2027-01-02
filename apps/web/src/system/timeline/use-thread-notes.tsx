@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { Fragment } from 'react';
-import type { ShownThread, TimelineNotes } from '../modules/types.ts';
+import type { ShownThread, TimelineAction, TimelineNotes } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { placeTimelineNotes } from './place-timeline-notes.ts';
 import type { TimelineMessage } from './types.ts';
 
 export interface ThreadNotes {
   // Every module's notes for the turn that ends at the message, or null when it has none.
-  readonly renderAfter: (messageID: string) => ReactNode;
+  readonly renderAfter: (messageID: string, folded?: ReadonlySet<string>) => ReactNode;
+  readonly actions: ReadonlyMap<string, TimelineAction>;
 
   // whether the notes of a module did not load
   readonly isFailed: boolean;
@@ -34,12 +35,38 @@ export function useThreadNotes(
     placement: placeTimelineNotes(messages, set.notes),
   }));
 
-  return {
-    renderAfter: (messageID) => {
-      const placed = placements.flatMap((placedSet) => {
-        const notes = placedSet.placement.get(messageID);
+  const actions = new Map<string, TimelineAction>();
+  const seen = new Set<string>();
 
-        return notes === undefined
+  for (const set of sets) {
+    for (const note of set.notes) {
+      const action = note.action;
+
+      if (action === undefined) {
+        continue;
+      }
+
+      // When an action has several independent notices, keep every one on the timeline.
+      if (seen.has(action.actionID)) {
+        actions.delete(action.actionID);
+      } else {
+        actions.set(action.actionID, action);
+        seen.add(action.actionID);
+      }
+    }
+  }
+
+  return {
+    actions,
+    renderAfter: (messageID, folded) => {
+      const placed = placements.flatMap((placedSet) => {
+        const notes = placedSet.placement
+          .get(messageID)
+          ?.filter(
+            (note) => note.action === undefined || folded?.has(note.action.actionID) !== true,
+          );
+
+        return notes === undefined || notes.length === 0
           ? []
           : [<Fragment key={placedSet.set.module}>{placedSet.set.render(notes)}</Fragment>];
       });

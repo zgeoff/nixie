@@ -630,3 +630,114 @@ test('it ends once nobody has been connected for its wait', async () => {
 
   expect(ctx.desk.calls).toStrictEqual(['stopped', 'desktop stopping']);
 });
+
+test('it keeps request checks on the regular connection and closes the preview when that connection ends', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect(() => ({ kind: 'check-request', refusal: null }));
+
+  await client.greet();
+
+  const preview = ctx.connect(() => ({ kind: 'check-request', refusal: 'wrong connection' }));
+
+  preview.send({
+    kind: 'hello',
+    nixie: 'nixie-one',
+    timeZone: 'UTC',
+    locale: null,
+    firstTab: 1,
+    previewGuest: 'guest-one',
+  });
+
+  preview.send({ kind: 'watch' });
+
+  await waitFor(() => {
+    expect(ctx.desk.screens).toHaveLength(1);
+  });
+
+  const decision = await ctx.starts[0]?.checkRequest({ url: 'https://shop.example/', text: '' });
+
+  client.close();
+
+  await waitFor(() => {
+    expect(preview.isClosed()).toBeTrue();
+  });
+
+  expect({ decision, messages: preview.messages.map((message) => message.kind) }).toStrictEqual({
+    decision: null,
+    messages: ['ready'],
+  });
+});
+
+test('it opens no desktop for a preview that arrives before a regular connection', async () => {
+  const ctx = await setupTest();
+
+  const preview = ctx.connect();
+
+  preview.send({
+    kind: 'hello',
+    nixie: 'nixie-one',
+    timeZone: 'UTC',
+    locale: null,
+    firstTab: 1,
+    previewGuest: 'guest-one',
+  });
+
+  await waitFor(() => {
+    expect(preview.isClosed()).toBeTrue();
+  });
+
+  expect(ctx.starts).toHaveLength(0);
+});
+
+test('it leaves a newer guest running when a preview for an older one arrives', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const preview = ctx.connect();
+
+  preview.send({
+    kind: 'hello',
+    nixie: 'previous',
+    timeZone: 'UTC',
+    locale: null,
+    firstTab: 1,
+    previewGuest: 'guest-previous',
+  });
+
+  await waitFor(() => {
+    expect(preview.isClosed()).toBeTrue();
+  });
+
+  expect([client.isClosed(), ctx.ended, preview.messages]).toStrictEqual([false, [], []]);
+});
+
+test('it accepts no command from a preview', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const preview = ctx.connect();
+
+  preview.send({
+    kind: 'hello',
+    nixie: 'nixie-one',
+    timeZone: 'UTC',
+    locale: null,
+    firstTab: 1,
+    previewGuest: 'guest-one',
+  });
+
+  preview.startAsk(ctx.run);
+
+  await waitFor(() => {
+    expect(preview.isClosed()).toBeTrue();
+  });
+
+  expect(ctx.desk.calls).toStrictEqual([]);
+});

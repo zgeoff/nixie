@@ -1,17 +1,16 @@
+import { FieldGrid, Select, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { TextField } from '../../system/design/text-field/text-field.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AccountPicker } from './account-picker.tsx';
 import { buildChoice } from './build-choice.ts';
-import { fieldStyles } from './field-styles.ts';
 import { findShownModel } from './find-shown-model.ts';
 import { formatPrices } from './format-prices.ts';
-import type { ShownChoice, ShownProvider } from './types.ts';
+import type { ShownChoice, ShownModel, ShownProvider } from './types.ts';
 
-export interface ChoiceFieldsProps {
+interface ChoiceFieldsProps {
+  readonly children?: ReactNode;
   readonly providers: readonly ShownProvider[];
   readonly purpose: string;
+  readonly isDisabled: boolean;
 
   // The choice that nixie has, whose cache time and pinned provider belong to its model.
   readonly current: ShownChoice | null;
@@ -30,7 +29,10 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
   );
 
   const picked = props.picked;
+  const isDisabled = props.isDisabled;
   const found = picked === null ? null : findShownModel(providers, picked);
+  const hasModels = providers.some((provider) => provider.models.length > 0);
+  const prices = found?.model.prices ?? null;
 
   const updateModel = (value: string): void => {
     const option = providers
@@ -59,61 +61,48 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
 
   return (
     <>
-      <div className={fieldStyles.pair}>
-        <label className={pageStyles.field}>
-          Model
-          <select
-            className={pageStyles.select}
-            onChange={(event) => {
-              updateModel(event.target.value);
-            }}
-            value={picked === null ? '' : toValue(picked.provider, picked.model)}
-          >
-            <option disabled={props.none === null} value="">
-              {props.none ?? 'Choose a model'}
-            </option>
-            {picked !== null && found === null ? (
-              <option disabled value={toValue(picked.provider, picked.model)}>
-                {picked.model}, which is no longer offered
+      <Select
+        data-dialog-focus=""
+        disabled={isDisabled || (!hasModels && (props.none === null || picked === null))}
+        hint={found === null ? null : formatModelPrices(prices)}
+        label="Model"
+        missingOption={
+          picked !== null && found === null
+            ? {
+                label: `${picked.model} from ${picked.provider}, which is no longer offered`,
+                value: toValue(picked.provider, picked.model),
+              }
+            : undefined
+        }
+        onChange={(event) => {
+          updateModel(event.target.value);
+        }}
+        value={picked === null ? '' : toValue(picked.provider, picked.model)}
+      >
+        <option disabled={props.none === null} value="">
+          {props.none ?? (hasModels ? 'Choose a model' : 'No models available')}
+        </option>
+        {providers.map((provider) => (
+          <optgroup key={provider.id} label={provider.name}>
+            {provider.models.map((model) => (
+              <option
+                disabled={model.efforts.length === 0}
+                key={model.id}
+                value={toValue(provider.id, model.id)}
+              >
+                {model.name}
               </option>
-            ) : null}
-            {providers.map((provider) => (
-              <optgroup key={provider.id} label={provider.name}>
-                {provider.models.map((model) => (
-                  <option key={model.id} value={toValue(provider.id, model.id)}>
-                    {model.name}
-                  </option>
-                ))}
-              </optgroup>
             ))}
-          </select>
-        </label>
-        {picked === null || found === null ? null : (
-          <label className={pageStyles.field}>
-            Effort
-            <select
-              className={pageStyles.select}
-              onChange={(event) => {
-                props.onPick({ ...picked, effort: event.target.value });
-              }}
-              value={picked.effort}
-            >
-              {found.model.efforts.map((effort) => (
-                <option key={effort} value={effort}>
-                  {effort}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+          </optgroup>
+        ))}
+      </Select>
+      {props.children}
       {picked === null || found === null ? null : (
         <>
           {found.provider.connect === 'none' ? null : (
             <AccountPicker
-              purpose={props.purpose}
-              provider={picked.provider}
               connectionID={picked.connectionID ?? null}
+              isDisabled={isDisabled}
               onPick={(connectionID) => {
                 props.onPick(
                   buildChoice(props.current, {
@@ -124,44 +113,53 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
                   }),
                 );
               }}
+              provider={picked.provider}
+              purpose={props.purpose}
             />
           )}
-          {picked.connectionID === undefined && found.provider.connect !== 'none' ? (
-            <p className={pageStyles.muted}>Choose an account before this model can run.</p>
+          <FieldGrid>
+            <Select
+              disabled={isDisabled}
+              label="Effort"
+              onChange={(event) => {
+                props.onPick({ ...picked, effort: event.target.value });
+              }}
+              value={picked.effort}
+            >
+              {found.model.efforts.map((effort) => (
+                <option key={effort} value={effort}>
+                  {effort}
+                </option>
+              ))}
+            </Select>
+            <Select
+              disabled={isDisabled}
+              hint={`${formatCachePrices(prices, picked.cacheFor)}The provider may ignore this.`}
+              label="Prompt cache preference"
+              onChange={(event) => {
+                props.onPick({
+                  ...picked,
+                  cacheFor: event.target.value === 'hour' ? 'hour' : 'minutes',
+                });
+              }}
+              value={picked.cacheFor ?? 'minutes'}
+            >
+              <option value="minutes">Short</option>
+              <option value="hour">Long</option>
+            </Select>
+          </FieldGrid>
+          {found.model.canPinUpstream ? (
+            <TextField
+              disabled={isDisabled}
+              hint={`Leave it blank to let ${found.provider.name} choose. Prices can differ.`}
+              label="Upstream provider"
+              onChange={(event) => {
+                props.onPick(toPinned(picked, event.target.value));
+              }}
+              placeholder="Any"
+              value={picked.upstream ?? ''}
+            />
           ) : null}
-          <p className={pageStyles.muted}>{formatPrices(found.model.prices)}</p>
-          <Disclosure label="More settings">
-            <div className={pageStyles.stack}>
-              <label className={pageStyles.field}>
-                Keep the prompt cache for
-                <select
-                  className={pageStyles.select}
-                  onChange={(event) => {
-                    props.onPick({
-                      ...picked,
-                      cacheFor: event.target.value === 'hour' ? 'hour' : 'minutes',
-                    });
-                  }}
-                  value={picked.cacheFor ?? 'minutes'}
-                >
-                  <option value="minutes">Minutes</option>
-                  <option value="hour">An hour, which costs more to write</option>
-                </select>
-              </label>
-              {found.model.canPinUpstream ? (
-                <TextField
-                  hint="nixie counts the price that this page shows for the model, though this provider may ask another."
-                  label={`Only from this provider behind ${found.provider.name}`}
-                  onChange={(event) => {
-                    props.onPick(toPinned(picked, event.target.value));
-                  }}
-                  placeholder="Any"
-                  type="text"
-                  value={picked.upstream ?? ''}
-                />
-              ) : null}
-            </div>
-          </Disclosure>
         </>
       )}
     </>
@@ -170,6 +168,41 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
 
 function toValue(provider: string, model: string): string {
   return JSON.stringify([provider, model]);
+}
+
+function formatModelPrices(prices: ShownModel['prices']): string {
+  const long = prices?.longPrompt;
+
+  return long === undefined
+    ? formatPrices(prices)
+    : `${formatPrices(prices)}. A prompt over ${long.overTokens.toLocaleString('en')} tokens costs ${formatPrices(long)}.`;
+}
+
+function formatCachePrices(
+  prices: ShownModel['prices'],
+  duration: ShownChoice['cacheFor'],
+): string {
+  if (prices === null) {
+    return '';
+  }
+
+  const long = prices.longPrompt;
+
+  const longRates =
+    long === undefined
+      ? ''
+      : `, or ${formatCacheRates(long, duration)} for a prompt over ${long.overTokens.toLocaleString('en')} tokens`;
+
+  return `${formatCacheRates(prices, duration)} per million tokens${longRates}. `;
+}
+
+function formatCacheRates(
+  rates: Omit<NonNullable<ShownModel['prices']>, 'longPrompt'>,
+  duration: ShownChoice['cacheFor'],
+): string {
+  const write = duration === 'hour' ? rates.cacheWrite1h : rates.cacheWrite;
+
+  return `$${String(rates.cachedInput ?? rates.input)} to read and $${String(write ?? rates.input)} to write`;
 }
 
 function toPinned(choice: ShownChoice, text: string): ShownChoice {

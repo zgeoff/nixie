@@ -9,6 +9,7 @@ import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts'
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import type { WireEvent } from '../../system/types.ts';
 import { buildMomentsModule } from './build-moments-module.tsx';
@@ -117,6 +118,34 @@ test('it shows your note with its date apart from each reflection with its model
   expect(reflection).toHaveTextContent('The order matters.');
 });
 
+test('it leads with the conversation and keeps the exact words behind the message menu', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      entries: [
+        { messageID: 'm', who: 'user', atMs: 1, text: 'Keep the **blue** mug.', isCut: false },
+      ],
+    }),
+  );
+
+  const page = ctx.open();
+
+  const messages = await page.findByRole('list', { name: 'Conversation' });
+
+  const note = page.getByRole('region', { name: 'Your note' });
+
+  expect(messages.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(messages.querySelector('strong strong, p strong')).toHaveTextContent('blue');
+  expect(page.queryByRole('button', { name: 'Forget' })).toBeNull();
+
+  await ctx.user.click(within(messages).getByRole('button', { name: 'Message actions' }));
+  await ctx.user.click(page.getByRole('menuitem', { name: 'Show original' }));
+
+  expect(messages).toHaveTextContent('Keep the **blue** mug.');
+});
+
 test('it shows the conversation in order, and a gap where a message was forgotten', async () => {
   const ctx = setupTest();
   const atMs = Date.UTC(2026, 9, 1, 8);
@@ -155,9 +184,9 @@ test('it shows the conversation in order, and a gap where a message was forgotte
       .getAllByRole('listitem')
       .map((entry) => entry.textContent),
   ).toStrictEqual([
-    'YouWhich bed first?Forget',
+    expect.toStartWith('YouWhich bed first?'),
     'nixieThis part is gone. It was forgotten, and the moment keeps its place.',
-    'nixie · gardenThe plan is readyForget',
+    expect.toStartWith('nixie · gardenThe plan is ready'),
   ]);
 });
 
@@ -169,13 +198,46 @@ test('it opens a tool use to the words the moment kept, with a link to its activ
 
   await ctx.user.click(toolUse);
 
-  expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('{"bed":"ferns"}');
-  expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent('{"moisture":"dry"}');
+  expect(toolUse).toHaveAttribute('aria-expanded', 'true');
+  expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('Inputbedferns');
+
+  expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent(
+    'Result{ "moisture": "dry" }',
+  );
 
   expect(rendered.getByRole('link', { name: 'See it in the activity' })).toHaveAttribute(
     'href',
     '/activity?action=action-1',
   );
+});
+
+test('it says in words how a kept tool use ended', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      entries: [
+        {
+          actionID: null,
+          name: 'garden.read-beds',
+          outcome: 'over-limit',
+          atMs: 1,
+          input: null,
+          result: null,
+          isCut: false,
+        },
+      ],
+    }),
+  );
+
+  const rendered = ctx.open();
+
+  const toolUse = await rendered.findByRole('button', {
+    name: 'garden.read-beds → over its limit, so it did not run',
+  });
+
+  expect(toolUse).toBeVisible();
 });
 
 test('it says that the moment holds no words of a tool use that was forgotten', async () => {
@@ -205,6 +267,69 @@ test('it says that the moment holds no words of a tool use that was forgotten', 
   await ctx.user.click(toolUse);
 
   expect(rendered.getAllByText('The moment holds no words of this.')).toHaveLength(2);
+});
+
+test('it shows the kept words of a tool use as they are when nixie cut them short', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      entries: [
+        {
+          actionID: null,
+          name: 'garden.read-beds',
+          outcome: null,
+          atMs: 1,
+          input: '{"bed":"fer',
+          result: null,
+          isCut: true,
+        },
+      ],
+    }),
+  );
+
+  const rendered = ctx.open();
+
+  const toolUse = await rendered.findByRole('button', {
+    name: 'garden.read-beds → still running when saved',
+  });
+
+  await ctx.user.click(toolUse);
+
+  expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('Input{"bed":"fer');
+  expect(rendered.getByText(/Partially shown/u)).toBeVisible();
+  expect(rendered.queryByRole('link', { name: 'See it in the activity' })).toBeNull();
+});
+
+test('it asks for the rest of a moment again when that page did not load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ next: '7' }));
+
+  const rendered = ctx.open();
+
+  const more = await rendered.findByRole('button', { name: 'Show more' });
+
+  ctx.stub.updateResult('moments.read', { kind: 'unreachable', operation: 'moments.read' });
+
+  await ctx.user.click(more);
+
+  const alert = await rendered.findByRole('alert');
+
+  await ctx.user.click(more);
+
+  await waitFor(() => {
+    expect(ctx.listInputs('moments.read')).toStrictEqual([
+      { momentID: 'moment-1', include: 'all' },
+      { momentID: 'moment-1', include: 'all', after: '7' },
+      { momentID: 'moment-1', include: 'all', after: '7' },
+    ]);
+  });
+
+  expect(alert).toHaveTextContent('The rest of the conversation did not load.');
+  expect(rendered.getByText('Which bed gets water first?')).toBeVisible();
+  expect(rendered.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
 test('it shows more of a long moment when you ask', async () => {
@@ -488,7 +613,17 @@ test('it removes a reflection', async () => {
 
   const rendered = ctx.open();
 
-  const remove = await rendered.findByRole('button', { name: 'Remove this reflection' });
+  const actions = await rendered.findByRole('button', { name: /Reflection actions/u });
+
+  await ctx.user.click(actions);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Remove this reflection' }));
+
+  const dialog = within(rendered.getByRole('dialog', { name: 'Remove this reflection?' }));
+
+  expect(dialog.getByRole('button', { name: 'Keep' })).toHaveFocus();
+  expect(ctx.listInputs('moments.remove-reflection')).toHaveLength(0);
+
+  const remove = dialog.getByRole('button', { name: 'Remove' });
 
   ctx.stub.updateValue('moments.read', buildMockMomentRead({ version: 2 }));
 
@@ -527,7 +662,7 @@ test('it links a memory that you pick from a search, and leaves out one already 
   await ctx.user.click(pick);
 
   await ctx.user.type(
-    rendered.getByRole('textbox', { name: 'Words in the memory' }),
+    rendered.getByRole('searchbox', { name: 'Words in the memory' }),
     'garden{Enter}',
   );
 
@@ -562,7 +697,7 @@ test('it takes a memory out of the search once the memory is forgotten', async (
   await ctx.user.click(pick);
 
   await ctx.user.type(
-    rendered.getByRole('textbox', { name: 'Words in the memory' }),
+    rendered.getByRole('searchbox', { name: 'Words in the memory' }),
     'garden{Enter}',
   );
 
@@ -588,7 +723,7 @@ test('it says that a search for a memory failed, and links nothing once you clos
   const pick = await rendered.findByRole('button', { name: 'Link a memory' });
 
   await ctx.user.click(pick);
-  await ctx.user.type(rendered.getByRole('textbox', { name: 'Words in the memory' }), 'garden');
+  await ctx.user.type(rendered.getByRole('searchbox', { name: 'Words in the memory' }), 'garden');
   await ctx.user.click(rendered.getByRole('button', { name: 'Search' }));
 
   const alert = await rendered.findByRole('alert');
@@ -620,17 +755,26 @@ test('it shows a linked memory with its words and a link to it, and removes the 
 
   const rendered = ctx.open();
 
-  const linked = await rendered.findByRole('listitem', { name: 'mem_4k2p' });
+  const linked = await rendered.findByRole('listitem', { name: 'Waters the ferns first' });
 
   const damaged = rendered.getByRole('listitem', { name: 'mem_7q3n' }).textContent;
-  const href = within(linked).getByRole('link', { name: 'mem_4k2p' }).getAttribute('href');
+
+  const href = within(linked)
+    .getByRole('link', { name: 'Waters the ferns first' })
+    .getAttribute('href');
+
+  await ctx.user.click(within(linked).getByRole('button', { name: 'Remove the link' }));
+
+  const asked = within(rendered.getByRole('dialog', { name: 'Remove this link?' }));
+  const before = ctx.listInputs('moments.unlink');
 
   ctx.stub.updateValue('moments.read', buildMockMomentRead());
 
-  await ctx.user.click(within(linked).getByRole('button', { name: 'Remove the link' }));
+  await ctx.user.click(asked.getByRole('button', { name: 'Remove' }));
   await rendered.findByText('No memory links to this moment.');
 
-  expect(linked).toHaveTextContent('Waters the ferns first');
+  expect(before).toStrictEqual([]);
+  expect(linked).toHaveTextContent('mem_4k2p');
   expect(damaged).toContain('nixie cannot read this memory.');
   expect(href).toBe('/memory?item=item-1');
 
@@ -648,6 +792,63 @@ test('it leaves the linked memories out of a page whose session has no memory', 
   expect(rendered.queryByRole('region', { name: 'Linked memories' })).toBeNull();
 });
 
+test('it shows whole messages and blocks the save when the selected end precedes the start', async () => {
+  const ctx = setupTest();
+  const text = `${'Sow seeds. '.repeat(25)}Start here.`;
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'message-1', who: 'user', atMs: 1, text: 'Before.', isCut: false },
+      { messageID: 'message-2', who: 'assistant', atMs: 2, text: 'After.', isCut: false },
+      { messageID: 'message-3', who: 'user', atMs: 3, text, isCut: false },
+    ],
+    next: null,
+  });
+
+  const page = ctx.open();
+
+  const edit = await page.findByRole('button', { name: 'Edit message range' });
+
+  await ctx.user.click(edit);
+
+  const dialog = within(page.getByRole('dialog', { name: 'Edit message range' }));
+
+  const message = await dialog.findByText(/Start here\./u);
+
+  await ctx.user.click(
+    within(message.closest('li') ?? page.container).getByRole('radio', { name: 'First' }),
+  );
+
+  expect(dialog.getByRole('button', { name: 'Save range' })).toBeDisabled();
+  expect(dialog.getByRole('alert')).toHaveTextContent('The last message comes before the first.');
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(ctx.listInputs('moments.edit')).toHaveLength(0);
+  expect(edit).toHaveFocus();
+});
+
+test('it says that a message in the range has no text, and never guesses that it was forgotten', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'message-1', who: 'user', atMs: 1, text: null, isCut: false }],
+    next: null,
+  });
+
+  const page = ctx.open();
+
+  const edit = await page.findByRole('button', { name: 'Edit message range' });
+
+  await ctx.user.click(edit);
+
+  const dialog = within(page.getByRole('dialog', { name: 'Edit message range' }));
+
+  const words = await dialog.findByText('No text');
+
+  expect(words).toBeInTheDocument();
+});
+
 test('it moves the edges to the messages that you mark', async () => {
   const ctx = setupTest();
   const atMs = Date.UTC(2026, 9, 1, 8);
@@ -663,7 +864,7 @@ test('it moves the edges to the messages that you mark', async () => {
 
   const rendered = ctx.open();
 
-  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+  const move = await rendered.findByRole('button', { name: 'Edit message range' });
 
   await ctx.user.click(move);
 
@@ -672,8 +873,8 @@ test('it moves the edges to the messages that you mark', async () => {
   const row = roses.closest('li') ?? rendered.container;
 
   await ctx.user.click(within(row).getByRole('radio', { name: 'Last' }));
-  await ctx.user.click(rendered.getByRole('button', { name: 'Save the edges' }));
-  await rendered.findByRole('button', { name: 'Move the edges' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save range' }));
+  await rendered.findByRole('button', { name: 'Edit message range' });
 
   expect(ctx.listInputs('moments.edit')).toStrictEqual([
     {
@@ -701,6 +902,58 @@ test('it moves the edges to the messages that you mark', async () => {
   ]);
 });
 
+test('it marks the edges of a moment whose messages the thread keeps itself', async () => {
+  const ctx = setupTest();
+  const atMs = Date.UTC(2026, 9, 1, 8);
+  const edge = { subject: { type: 'conversation.message', id: 'message-7' }, atMs } as const;
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ first: edge, last: edge }));
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'message-7', who: 'user', atMs, text: 'Which bed?', isCut: false }],
+    next: null,
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Edit message range' });
+
+  await ctx.user.click(move);
+
+  const first = await rendered.findByRole('radio', { name: 'First' });
+
+  expect(first).toBeChecked();
+  expect(rendered.getByRole('radio', { name: 'Last' })).toBeChecked();
+});
+
+test('it says in words which messages the range takes in', async () => {
+  const ctx = setupTest();
+  const atMs = Date.UTC(2026, 9, 1, 8);
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'message-1', who: 'user', atMs, text: 'Which bed first?', isCut: false },
+      { messageID: 'message-2', who: 'assistant', atMs, text: 'The ferns.', isCut: false },
+      { messageID: 'message-3', who: 'user', atMs, text: 'And the roses?', isCut: false },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Edit message range' });
+
+  await ctx.user.click(move);
+
+  const picker = await rendered.findByRole('list', { name: 'Messages to pick from' });
+
+  expect(
+    within(picker)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent.includes('In the moment')),
+  ).toStrictEqual([true, true, false]);
+});
+
 test('it lets you mark a message that a feature sent as an edge, beside your words and those of nixie', async () => {
   const ctx = setupTest();
   const atMs = Date.UTC(2026, 9, 1, 8);
@@ -723,7 +976,7 @@ test('it lets you mark a message that a feature sent as an edge, beside your wor
 
   const rendered = ctx.open();
 
-  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+  const move = await rendered.findByRole('button', { name: 'Edit message range' });
 
   await ctx.user.click(move);
 
@@ -733,8 +986,8 @@ test('it lets you mark a message that a feature sent as an edge, beside your wor
   const report = rendered.getByText('The ferns are dry.').closest('li') ?? rendered.container;
 
   await ctx.user.click(within(report).getByRole('radio', { name: 'Last' }));
-  await ctx.user.click(rendered.getByRole('button', { name: 'Save the edges' }));
-  await rendered.findByRole('button', { name: 'Move the edges' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save range' }));
+  await rendered.findByRole('button', { name: 'Edit message range' });
 
   // the stand-in gives both reads the same page, so the order here means nothing
   expect(rows.map((row) => row.textContent)).toIncludeSameMembers([
@@ -758,7 +1011,7 @@ test('it shows earlier and later messages to pick from when you ask', async () =
 
   const rendered = ctx.open();
 
-  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+  const move = await rendered.findByRole('button', { name: 'Edit message range' });
 
   await ctx.user.click(move);
 
@@ -799,7 +1052,7 @@ test('it holds the edges you marked when another device moves them', async () =>
 
   const rendered = ctx.open();
 
-  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+  const move = await rendered.findByRole('button', { name: 'Edit message range' });
 
   await ctx.user.click(move);
 
@@ -820,7 +1073,7 @@ test('it holds the edges you marked when another device moves them', async () =>
   await ctx.pushEvent('moments.moment-edited');
   await rendered.findByRole('group', { name: 'The moment changed' });
 
-  expect(rendered.getByRole('button', { name: 'Save the edges' })).toBeDisabled();
+  expect(rendered.getByRole('button', { name: 'Save range' })).toBeDisabled();
   expect(within(row).getByRole('radio', { name: 'Last' })).toBeChecked();
 });
 
@@ -856,7 +1109,7 @@ test('it marks the edges that another device moved while you have marked none', 
 
   const rendered = ctx.open();
 
-  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+  const move = await rendered.findByRole('button', { name: 'Edit message range' });
 
   await ctx.user.click(move);
 
@@ -903,7 +1156,7 @@ test('it says why nixie refuses the edges you marked, and keeps them marked', as
 
   const rendered = ctx.open();
 
-  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+  const move = await rendered.findByRole('button', { name: 'Edit message range' });
 
   await ctx.user.click(move);
 
@@ -913,7 +1166,7 @@ test('it says why nixie refuses the edges you marked, and keeps them marked', as
   const first = within(row).getByRole<HTMLInputElement>('radio', { name: 'First' });
 
   await ctx.user.click(first);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Save the edges' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save range' }));
 
   const alert = await rendered.findByRole('alert');
 
@@ -931,9 +1184,17 @@ test('it forgets one message only after you confirm, and refreshes the moment', 
 
   const row = message.closest('li') ?? rendered.container;
 
-  await ctx.user.click(within(row).getByRole('button', { name: 'Forget' }));
+  await ctx.user.click(within(row).getByRole('button', { name: 'Message actions' }));
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
-  const asked = rendered.getByRole('group', { name: 'Forget this message' });
+  const asked = rendered.getByRole('dialog', { name: 'Forget this message?' });
+
+  expect(asked).toHaveTextContent(
+    'This erases the message text from the original conversation and this moment.',
+  );
+
+  expect(asked).not.toHaveTextContent('past conversations stay');
+
   const before = ctx.listInputs('kernel.forget');
 
   await ctx.user.click(within(asked).getByRole('button', { name: 'Forget for good' }));
@@ -956,11 +1217,14 @@ test('it shows what a forget of the moment takes, forgets the version it showed,
 
   const rendered = ctx.open();
 
-  const forget = await rendered.findByRole('button', { name: 'Forget this moment' });
+  const forget = await rendered.findByRole('button', { name: 'Moment actions' });
 
   await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget this moment' }));
 
-  const asked = rendered.getByRole('group', { name: 'Forget this moment' });
+  const asked = rendered.getByRole('dialog', { name: 'Forget this moment?' });
+
+  expect(asked).toHaveTextContent('The original conversation stays intact.');
 
   await ctx.user.click(within(asked).getByRole('button', { name: 'Forget for good' }));
 
@@ -986,9 +1250,10 @@ test('it uses the version on the page without loading the moment again', async (
   const ctx = setupTest();
   const rendered = ctx.open();
 
-  const forget = await rendered.findByRole('button', { name: 'Forget this moment' });
+  const forget = await rendered.findByRole('button', { name: 'Moment actions' });
 
   await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget this moment' }));
 
   const confirm = await rendered.findByRole('button', { name: 'Forget for good' });
 
@@ -1017,11 +1282,14 @@ test('it forgets nothing when the moment changed after you read what goes', asyn
 
   const rendered = ctx.open();
 
-  const forget = await rendered.findByRole('button', { name: 'Forget this moment' });
+  const forget = await rendered.findByRole('button', { name: 'Moment actions' });
 
   await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget this moment' }));
 
-  const asked = rendered.getByRole('group', { name: 'Forget this moment' });
+  const asked = rendered.getByRole('dialog', { name: 'Forget this moment?' });
+
+  expect(asked).toHaveTextContent('The original conversation stays intact.');
 
   await ctx.user.click(within(asked).getByRole('button', { name: 'Forget for good' }));
 
@@ -1055,11 +1323,50 @@ test('it hides the moment once a read finds it forgotten elsewhere', async () =>
     });
 
     expect(rendered.getByRole('alert')).toHaveTextContent(
-      'The moment did not load. There is no moment with that ID.',
+      'No moment has this ID. It may be forgotten.',
     );
   });
 
   expect(rendered.queryByRole('heading', { name: 'How the garden gets watered' })).toBeNull();
+});
+
+test('it keeps the note you write, and reads the moment again from the dialog, after a failed save', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  const box = rendered.getByRole('textbox', { name: 'Why this moment matters, in your words' });
+
+  await ctx.user.type(box, 'Pack the red notebook.');
+
+  ctx.stub.updateResult('moments.note', { kind: 'unreachable', operation: 'moments.note' });
+
+  ctx.stub.updateResult('moments.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'damaged' },
+    sentence: 'nixie cannot read the moment. It can still be forgotten.',
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+
+  const note = within(rendered.getByRole('dialog', { name: 'Your note' }));
+
+  await note.findByText(/^The moment did not load\./u);
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead());
+
+  await ctx.user.click(note.getByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => {
+    expect(rendered.queryByText(/^The moment did not load\./u)).toBeNull();
+  });
+
+  expect(box).toBeVisible();
+  expect(box).toHaveValue('Pack the red notebook.');
 });
 
 test('it still offers to forget a moment that nixie cannot read', async () => {
@@ -1075,7 +1382,7 @@ test('it still offers to forget a moment that nixie cannot read', async () => {
   const rendered = ctx.open();
 
   await expect(
-    rendered.findByRole('button', { name: 'Forget this moment' }),
+    rendered.findByRole('button', { name: 'Moment actions' }),
   ).resolves.toBeInTheDocument();
 });
 
@@ -1086,7 +1393,7 @@ test('it marks the moment system', async () => {
 
   const rendered = ctx.open();
 
-  const box = await rendered.findByRole('checkbox', { name: 'System' });
+  const box = await rendered.findByRole('switch', { name: 'Share with all agents' });
 
   await ctx.user.click(box);
 
@@ -1097,4 +1404,352 @@ test('it marks the moment system', async () => {
       clientActionID: expect.any(String),
     });
   });
+});
+
+test('it puts focus in your note when you start writing', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  expect(
+    rendered.getByRole('textbox', { name: 'Why this moment matters, in your words' }),
+  ).toHaveFocus();
+});
+
+test('it lets you retry a moment that did not load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('moments.read', { kind: 'unreachable', operation: 'moments.read' });
+
+  const rendered = ctx.open();
+
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead());
+
+  await ctx.user.click(retry);
+
+  const heading = await rendered.findByRole('heading', { level: 1 });
+
+  expect(heading).toHaveTextContent('How the garden gets watered');
+});
+
+test('it searches memories while you type and hides the old results when you clear', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'item-1' }, words: 'Use a long brush.' }],
+  });
+
+  const rendered = ctx.open();
+
+  const link = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(link);
+
+  const words = rendered.getByRole('searchbox', { name: 'Words in the memory' });
+
+  await ctx.user.type(words, 'brush');
+
+  act(() => {
+    ctx.timer.advance(300);
+  });
+
+  await rendered.findByText('Use a long brush.');
+  await ctx.user.clear(words);
+
+  expect(rendered.queryByText('Use a long brush.')).toBeNull();
+  expect(ctx.listInputs('moments.find-items')).toStrictEqual([{ query: 'brush' }]);
+});
+
+test.each(['earlier', 'later'])(
+  'it retries the %s page without replacing the messages already loaded',
+  async (direction) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateValue('threads.read', {
+      entries: [{ messageID: 'message-1', who: 'user', atMs: 1, text: 'Which bed?', isCut: false }],
+      next: 'more',
+    });
+
+    const rendered = ctx.open();
+
+    const move = await rendered.findByRole('button', { name: 'Edit message range' });
+
+    await ctx.user.click(move);
+
+    const more = await rendered.findByRole('button', { name: `Show ${direction} messages` });
+
+    ctx.stub.updateResult('threads.read', { kind: 'unreachable', operation: 'threads.read' });
+
+    await ctx.user.click(more);
+
+    const alert = await rendered.findByRole('alert');
+
+    ctx.stub.updateValue('threads.read', {
+      entries: [{ messageID: 'message-4', who: 'user', atMs: 4, text: 'The herbs.', isCut: false }],
+      next: null,
+    });
+
+    await ctx.user.click(rendered.getByRole('button', { name: `Show ${direction} messages` }));
+    await rendered.findByText('The herbs.');
+
+    expect(alert).toHaveTextContent('These messages did not load.');
+    expect(ctx.listInputs('threads.read').at(-1)).toMatchObject({ after: 'more' });
+    expect(rendered.getByText('Which bed?')).toBeVisible();
+  },
+);
+
+test('it keeps the old matches still but never links one while searching for another memory', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'item-1' }, words: 'A mug on the shelf.' }],
+  });
+
+  const page = ctx.open();
+
+  const add = await page.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(add);
+
+  const dialog = within(page.getByRole('dialog', { name: 'Link a memory' }));
+  const field = dialog.getByRole('searchbox', { name: 'Words in the memory' });
+
+  expect(field).toHaveFocus();
+
+  await ctx.user.type(field, 'mug{Enter}');
+
+  const pick = await dialog.findByRole('button', { name: 'Link this memory' });
+
+  const gate = ctx.stub.hold('moments.find-items');
+
+  ctx.stub.updateValue('moments.find-items', { items: [] });
+
+  await ctx.user.type(field, 's{Enter}');
+
+  await waitFor(() => {
+    expect(ctx.listInputs('moments.find-items')).toHaveLength(2);
+  });
+
+  expect(pick).toBeVisible();
+  expect(pick).toBeDisabled();
+
+  gate.resolve();
+
+  await dialog.findByText('No other memory matches.');
+
+  expect(dialog.queryByText('A mug on the shelf.')).toBeNull();
+  expect(ctx.listInputs('moments.link')).toHaveLength(0);
+});
+
+test('it keeps the last memories, with none to link, when a new search fails, until one is forgotten', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'item-1' }, words: 'A mug on the shelf.' }],
+  });
+
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(add);
+
+  const field = rendered.getByRole('searchbox', { name: 'Words in the memory' });
+
+  await ctx.user.type(field, 'mug{Enter}');
+
+  const memory = await rendered.findByText('A mug on the shelf.');
+
+  ctx.stub.updateResult('moments.find-items', {
+    kind: 'unreachable',
+    operation: 'moments.find-items',
+  });
+
+  await ctx.user.type(field, 's{Enter}');
+  await rendered.findByText(/^The search did not finish\./u);
+
+  expect(memory).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Link this memory' })).toBeDisabled();
+
+  await ctx.pushEvent('events.erased', { subject: { type: 'memory.item', id: 'item-1' } });
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(rendered.queryByText('A mug on the shelf.')).toBeNull();
+    expect(rendered.getByText(/^The search did not finish\./u)).toBeVisible();
+  });
+});
+
+test('it keeps a failed link visible after the memory search changes', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'rose' }, words: 'Water the roses.' }],
+  });
+
+  ctx.stub.updateResult('moments.link', { kind: 'unreachable', operation: 'moments.link' });
+
+  const gate = ctx.stub.hold('moments.link');
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(add);
+
+  const words = rendered.getByRole('searchbox', { name: 'Words in the memory' });
+
+  await ctx.user.type(words, 'rose{Enter}');
+
+  const link = await rendered.findByRole('button', { name: 'Link this memory' });
+
+  await ctx.user.click(link);
+  await ctx.user.clear(words);
+
+  gate.resolve();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The change did not save.');
+  expect(rendered.queryByText('Water the roses.')).toBeNull();
+});
+
+test.each([
+  {
+    title: 'keeps the memories it found when the same search fails again',
+    eventKind: 'garden.watered',
+    shown: 1,
+  },
+  {
+    title: 'drops the memories it found when the read after a forget fails',
+    eventKind: 'events.erased',
+    shown: 0,
+  },
+])('it $title', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'item-2' }, words: 'The roses need shade' }],
+  });
+
+  const rendered = ctx.open();
+
+  const pick = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(pick);
+
+  await ctx.user.type(
+    rendered.getByRole('searchbox', { name: 'Words in the memory' }),
+    'garden{Enter}',
+  );
+
+  await rendered.findByText('The roses need shade');
+
+  ctx.stub.updateResult('moments.find-items', {
+    kind: 'unreachable',
+    operation: 'moments.find-items',
+  });
+
+  await ctx.pushEvent(row.eventKind, {
+    subject: { type: 'memory.item', id: 'item-2' },
+  });
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    reconnectBrowser();
+
+    expect(rendered.getByText(/^The search did not finish\./u)).toBeVisible();
+  });
+
+  expect(rendered.queryAllByText('The roses need shade')).toHaveLength(row.shown);
+});
+
+test('it shows a kept message of a feature in the words that the feature has for you', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      entries: [
+        {
+          messageID: 'message-1',
+          who: 'others',
+          sentBy: { feature: 'beehive' },
+          atMs: 1,
+          text: 'hive hve_1 is full',
+          isCut: false,
+        },
+      ],
+    }),
+  );
+
+  const rendered = ctx.open([
+    ctx.moments,
+    { name: 'memory' },
+    { name: 'beehive', describeMessage: () => 'The hive is full.' },
+  ]);
+
+  const words = await rendered.findByText('The hive is full.');
+
+  expect(words).toBeVisible();
+  expect(rendered.queryByText('hive hve_1 is full')).toBeNull();
+});
+
+test('it names each agent, and words what a feature sent, in the messages to pick from', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      {
+        messageID: 'message-1',
+        who: 'assistant',
+        sentBy: { agentID: 'agent-moss' },
+        atMs: 1,
+        text: 'I watered the ferns.',
+        isCut: false,
+      },
+      {
+        messageID: 'message-2',
+        who: 'others',
+        sentBy: { feature: 'beehive' },
+        atMs: 2,
+        text: 'hive hve_1 is full',
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.open([
+    ctx.moments,
+    { name: 'memory' },
+    { name: 'beehive', describeMessage: () => 'The hive is full.' },
+    {
+      name: 'agents',
+      useThreadAgents: () => ({
+        agents: [
+          { agentID: 'agent-fern', name: 'Fern', state: 'active' },
+          { agentID: 'agent-moss', name: 'Moss', state: 'active' },
+        ],
+        isError: false,
+        refetch: () => {},
+      }),
+    },
+  ]);
+
+  const edit = await rendered.findByRole('button', { name: 'Edit message range' });
+
+  await ctx.user.click(edit);
+
+  const picker = await rendered.findByRole('list', { name: 'Messages to pick from' });
+
+  expect(within(picker).getByText('Moss')).toBeVisible();
+  expect(within(picker).getByText('The hive is full.')).toBeVisible();
+  expect(within(picker).queryByText('hive hve_1 is full')).toBeNull();
 });

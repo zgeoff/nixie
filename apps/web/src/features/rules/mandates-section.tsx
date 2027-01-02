@@ -1,8 +1,14 @@
+import {
+  Disclosure,
+  Empty,
+  List,
+  Loading,
+  Notice,
+  Pressable,
+  Section,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieZone } from '../../system/utils/use-nixie-zone.ts';
 import type { RuleGroups } from './collect-mandate-views.ts';
@@ -13,6 +19,9 @@ import type { StartedMandate } from './types.ts';
 export interface MandatesSectionProps {
   readonly groups: RuleGroups;
 
+  // the name of each rule, by its short ID
+  readonly names: ReadonlyMap<string, string>;
+
   // false once a later read failed, so the mandates may be old
   readonly isCurrent: boolean;
 }
@@ -22,30 +31,34 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
   const zone = useNixieZone();
   const [isOpen, setOpen] = useState(false);
   const [started, setStarted] = useState<StartedMandate | null>(null);
+  const [kept, setKept] = useState<readonly string[]>([]);
+  const inForce = props.groups.inForce;
   const others = props.groups.others;
   const hasEnded = others.some((view) => view.mandate.mandate === started?.mandate);
 
   return (
-    <section aria-label="Mandates" className={pageStyles.stack}>
-      <div className={pageStyles.rowHeader}>
-        <h2 className={pageStyles.subheading}>Mandates</h2>{' '}
+    <Section
+      actions={
         <Pressable
-          aria-expanded={isOpen}
+          aria-haspopup="dialog"
           kind="plain"
-          size="medium"
-          label={isOpen ? 'Close the form' : 'Start a mandate'}
+          label="Start a mandate"
           onClick={() => {
-            setOpen(!isOpen);
+            setOpen(true);
             setStarted(null);
           }}
-          type="button"
+          size="small"
         />
-      </div>
-      <p className={pageStyles.muted}>
-        A mandate lets nixie act under a set of temporary permissions. You can end it early.
-      </p>
+      }
+      detail="Permissions that end by themselves."
+      title="Mandates"
+    >
+      {isOpen && zone === null ? <Loading>Waiting for the time zone…</Loading> : null}
       {isOpen && zone !== null ? (
         <MandateForm
+          onClose={() => {
+            setOpen(false);
+          }}
           onStarted={(mandate) => {
             setOpen(false);
             setStarted(mandate);
@@ -53,15 +66,26 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
           zone={zone}
         />
       ) : null}
-      {props.isCurrent && props.groups.inForce.length === 0 ? (
-        <p className={pageStyles.muted}>No mandate is in force.</p>
-      ) : null}
-      {props.groups.inForce.length === 0 ? null : (
-        <ul aria-label="Mandates in force" className={pageStyles.list}>
-          {props.groups.inForce.map((view) => (
-            <MandateRow key={view.mandate.mandate ?? view.mandate.proposal} view={view} />
+      {kept.length === 0 ? null : (
+        <div role="alert">
+          <Notice tone="yellow">
+            These rules stayed in force after the mandate ended:{' '}
+            {kept.map((rule) => props.names.get(rule) ?? rule).join(', ')}.
+          </Notice>
+        </div>
+      )}
+      {props.isCurrent && inForce.length === 0 ? <Empty>No mandate is in force.</Empty> : null}
+      {inForce.length === 0 ? null : (
+        <List aria-label="Mandates in force">
+          {inForce.map((view) => (
+            <MandateRow
+              isCurrent={props.isCurrent}
+              key={view.mandate.mandate ?? view.mandate.proposal}
+              onEnded={setKept}
+              view={view}
+            />
           ))}
-        </ul>
+        </List>
       )}
       {started === null || hasEnded ? null : (
         <p role="status">
@@ -70,16 +94,16 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
       )}
       {others.length === 0 ? null : (
         <Disclosure label={`Other mandates (${String(others.length)})`}>
-          <ul aria-label="Other mandates" className={pageStyles.list}>
+          <List aria-label="Other mandates">
             {others.map((view, index) => (
               <MandateRow
                 key={view.mandate.mandate ?? view.mandate.proposal ?? index}
                 view={view}
               />
             ))}
-          </ul>
+          </List>
         </Disclosure>
       )}
-    </section>
+    </Section>
   );
 }

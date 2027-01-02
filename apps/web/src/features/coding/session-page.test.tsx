@@ -5,7 +5,7 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
@@ -42,12 +42,14 @@ function setupTest(session: OpenSession) {
 
   // Tells the page of an erase, as a forget in another tab does.
   const pushErase = (): void => {
-    streams.opened[0]?.push({
-      kind: 'event',
-      event: buildMockWireEvent({
-        eventKind: 'events.erased',
-        subject: { type: 'coding.session', id: 'subject-1' },
-      }),
+    act(() => {
+      streams.opened[0]?.push({
+        kind: 'event',
+        event: buildMockWireEvent({
+          eventKind: 'events.erased',
+          subject: { type: 'coding.session', id: 'subject-1' },
+        }),
+      });
     });
   };
 
@@ -60,7 +62,9 @@ function setupTest(session: OpenSession) {
     user: userEvent.setup(),
     pushErase,
     passBurst: () => {
-      timer.advance(burstQuietMs);
+      act(() => {
+        timer.advance(burstQuietMs);
+      });
     },
 
     // Tells the page of an erase, and waits until the page has read its session again.
@@ -82,10 +86,15 @@ function setupTest(session: OpenSession) {
         expect(streams.opened).toHaveLength(number);
       });
 
-      streams.opened.at(-1)?.push({ kind: 'opened', feedID: 'feed-1', headSeq: 1 });
+      act(() => {
+        streams.opened.at(-1)?.push({ kind: 'opened', feedID: 'feed-1', headSeq: 1 });
+      });
     },
 
-    openSession: (codingID: string) => router.navigate({ to: `/coding/${codingID}` }),
+    openSession: (codingID: string) =>
+      act(async () => {
+        await router.navigate({ to: `/coding/${codingID}` });
+      }),
     render: () =>
       render(
         <LiveProvider onRefused={() => {}}>
@@ -124,14 +133,13 @@ test('it shows what a session was asked, what it waits for and what happened in 
 
   await rendered.findByText('Measured the gate.');
 
-  const waits = rendered.getByRole('region', { name: 'What it waits for' });
-  const history = rendered.getByRole('region', { name: 'Its history' });
+  const waits = rendered.getByRole('region', { name: 'Question' });
+  const history = rendered.getByRole('region', { name: 'History' });
 
   expect({
     title: rendered.getByRole('heading', { level: 1 }).textContent,
     brief: rendered.queryByText('Make the gate close.') !== null,
-    state:
-      rendered.queryByText(/^Waiting for you · runs outside nixie, which started it/u) !== null,
+    state: rendered.queryByText('Waiting for you') !== null,
     waits: within(waits).queryByText('Oak or pine?') !== null,
     events: within(history)
       .getAllByRole('listitem')
@@ -142,8 +150,8 @@ test('it shows what a session was asked, what it waits for and what happened in 
     state: true,
     waits: true,
     events: [
-      expect.stringMatching(/^It waits for an answer .*Oak or pine\?$/u),
-      expect.stringMatching(/^It wrote a note on its progress .*Measured the gate\.$/u),
+      expect.stringMatching(/^Waiting for an answer.*Oak or pine\?$/u),
+      expect.stringMatching(/^Progress.*Measured the gate\.$/u),
     ],
   });
 });
@@ -163,41 +171,46 @@ test('it shows what you wrote to a session among what happened in it', async () 
 
   await rendered.findByText('Which hinge?');
 
-  const history = rendered.getByRole('region', { name: 'Its history' });
+  const history = rendered.getByRole('region', { name: 'History' });
 
   expect(
     within(history)
       .getAllByRole('listitem')
       .map((item) => item.textContent),
   ).toStrictEqual([
-    expect.stringMatching(/^You wrote a message, which did not arrive · .*Still there\?$/u),
-    expect.stringMatching(/^It answered a message · .*The upper one\.$/u),
-    expect.stringMatching(/^You wrote a message · .*Which hinge\?$/u),
+    expect.stringMatching(/^Message not delivered.*Still there\?$/u),
+    expect.stringMatching(/^Reply.*The upper one\.$/u),
+    expect.stringMatching(/^Message sent.*Which hinge\?$/u),
   ]);
 });
 
 test.each([
   {
     how: 'started',
-    question: 'Stop this session? This also stops it in the coding service.',
+    trigger: 'Stop',
+    question: 'This also stops the session in the coding service.',
     button: 'Stop the session',
   },
   {
     how: 'joined',
-    question: 'Stop following this session? nixie only lets it go, and it keeps running.',
-    button: 'Let it go',
+    trigger: 'Stop following',
+    question:
+      'The session keeps running in the coding service. You’ll stop receiving updates here.',
+    button: 'Stop following',
   },
 ] as const)('it says what a stop does to a session that is $how, then stops it', async (row) => {
   const ctx = setupTest(buildMockSession({ how: row.how }));
   const rendered = ctx.render();
 
-  const stop = await rendered.findByRole('button', { name: 'Stop' });
+  const stop = await rendered.findByRole('button', { name: row.trigger });
 
   await ctx.user.click(stop);
 
   const asked = rendered.queryByText(row.question) !== null;
 
-  await ctx.user.click(rendered.getByRole('button', { name: row.button }));
+  await ctx.user.click(
+    within(rendered.getByRole('dialog')).getByRole('button', { name: row.button }),
+  );
 
   await waitFor(() => {
     expect({ asked, presses: ctx.readPresses() }).toStrictEqual({
@@ -205,6 +218,25 @@ test.each([
       presses: [{ operation: 'coding.stop', input: { codingID: 'session-1' } }],
     });
   });
+});
+
+test('it keeps a joined session running when you dismiss the stop-following question', async () => {
+  const ctx = setupTest(buildMockSession({ how: 'joined' }));
+  const page = ctx.render();
+
+  const stop = await page.findByRole('button', { name: 'Stop following' });
+
+  await ctx.user.click(stop);
+
+  const dialog = page.getByRole('dialog', { name: 'Stop following this session?' });
+
+  expect(within(dialog).getByRole('button', { name: 'Keep following' })).toHaveFocus();
+  expect(dialog).toHaveTextContent('keeps running');
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(stop).toHaveFocus();
+  expect(ctx.readPresses()).toHaveLength(0);
 });
 
 test('it sends what you write as a message to the session', async () => {
@@ -215,7 +247,7 @@ test('it sends what you write as a message to the session', async () => {
 
   await ctx.user.type(box, 'Which hinge?');
   await ctx.user.click(rendered.getByRole('button', { name: 'Send' }));
-  await rendered.findByText('Sent. The answer comes into the history.');
+  await rendered.findByText('Sent. Replies appear in the history.');
 
   expect(ctx.readPresses()).toStrictEqual([
     { operation: 'coding.message', input: { codingID: 'session-1', text: 'Which hinge?' } },
@@ -271,9 +303,13 @@ test('it closes a session that ended on a press', async () => {
   const ctx = setupTest(buildMockSession({ state: 'ended', isFollowed: false }));
   const rendered = ctx.render();
 
-  const close = await rendered.findByRole('button', { name: 'Close' });
+  const close = await rendered.findByRole('button', { name: 'Remove from list' });
 
   await ctx.user.click(close);
+
+  expect(ctx.readPresses()).toHaveLength(0);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Remove' }));
 
   await waitFor(() => {
     expect(ctx.readPresses()).toStrictEqual([
@@ -311,10 +347,10 @@ test('it closes and forgets only a session that nixie no longer follows', async 
   const ctx = setupTest(buildMockSession({ state: 'ended', isFollowed: false }));
   const rendered = ctx.render();
 
-  await rendered.findByRole('button', { name: 'Close' });
+  await rendered.findByRole('button', { name: 'Remove from list' });
 
   expect({
-    forget: rendered.queryByRole('button', { name: 'Forget' }) !== null,
+    forget: rendered.queryByRole('button', { name: 'Session actions' }) !== null,
     stop: rendered.queryByRole('button', { name: 'Stop' }),
     pause: rendered.queryByRole('button', { name: 'Pause' }),
     box: rendered.queryByRole('textbox', { name: 'Message to the session' }),
@@ -347,7 +383,7 @@ test('it takes the words of a session away once you forget it in another tab', a
     ctx.passBurst();
 
     expect(rendered.getByRole('main').textContent).toBe(
-      'CodingNo session has this ID. It may be forgotten.',
+      'CodingSession goneNo session has this ID. It may be forgotten.',
     );
   });
 });
@@ -402,7 +438,7 @@ test('it keeps the words of a forgotten session away when a later read of it fai
   await ctx.readAgainAfterErase();
 
   expect(rendered.getByRole('main').textContent).toBe(
-    'CodingNo session has this ID. It may be forgotten.',
+    'CodingSession goneNo session has this ID. It may be forgotten.',
   );
 });
 
@@ -423,7 +459,7 @@ test('it takes the words of a session away once its earlier history finds it for
 
   await waitFor(() => {
     expect(rendered.getByRole('main').textContent).toBe(
-      'CodingNo session has this ID. It may be forgotten.',
+      'CodingSession goneNo session has this ID. It may be forgotten.',
     );
   });
 });
@@ -461,7 +497,7 @@ test('it keeps the words of a forgotten session away when an answer from before 
   await ctx.readAgainAfterErase();
 
   expect(rendered.getByRole('main').textContent).toBe(
-    'CodingNo session has this ID. It may be forgotten.',
+    'CodingSession goneNo session has this ID. It may be forgotten.',
   );
 });
 
@@ -471,7 +507,9 @@ test('it keeps the buttons of the next session on after one was forgotten while 
 
   await rendered.findByRole('heading', { name: 'Fix the gate' });
 
-  ctx.page.hide();
+  act(() => {
+    ctx.page.hide();
+  });
 
   ctx.stub.updateResult('coding.open', {
     kind: 'refused',
@@ -480,7 +518,9 @@ test('it keeps the buttons of the next session on after one was forgotten while 
     sentence: 'nixie knows no such coding session.',
   });
 
-  ctx.page.show();
+  act(() => {
+    ctx.page.show();
+  });
 
   await ctx.openStream(2);
   await rendered.findByText('No session has this ID. It may be forgotten.');
@@ -502,9 +542,10 @@ test('it shows none of the words of a session that you forgot here when you go b
   const ctx = setupTest(buildMockSession({ state: 'ended', isFollowed: false }));
   const rendered = ctx.render();
 
-  const open = await rendered.findByRole('button', { name: 'Forget' });
+  const open = await rendered.findByRole('button', { name: 'Session actions' });
 
   await ctx.user.click(open);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const forget = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -529,7 +570,7 @@ test('it shows none of the words of a session that you forgot here when you go b
   await ctx.openSession('session-1');
 
   await waitFor(() => {
-    expect(rendered.getByRole('main').textContent).toBe('CodingLoading the session…');
+    expect(rendered.getByRole('main').textContent).toBe('CodingCoding sessionLoading the session…');
   });
 });
 
@@ -554,7 +595,7 @@ test('it shows none of the words of a session forgotten in another tab when you 
   await ctx.openSession('session-1');
 
   await waitFor(() => {
-    expect(rendered.getByRole('main').textContent).toBe('CodingLoading the session…');
+    expect(rendered.getByRole('main').textContent).toBe('CodingCoding sessionLoading the session…');
   });
 });
 
@@ -584,7 +625,7 @@ test('it shows none of the words of a session that you left while nixie read it 
   await ctx.openSession('session-1');
 
   await waitFor(() => {
-    expect(rendered.getByRole('main').textContent).toBe('CodingLoading the session…');
+    expect(rendered.getByRole('main').textContent).toBe('CodingCoding sessionLoading the session…');
   });
 });
 
@@ -620,9 +661,10 @@ test('it says that a session had no event yet', async () => {
   const ctx = setupTest(buildMockSession({ lastEventAtMs: null }));
   const rendered = ctx.render();
 
-  const facts = await rendered.findByText(/runs outside nixie, which started it/u);
+  await rendered.findByText('Started by nixie');
 
-  expect(facts).toHaveTextContent(/ · on studio\/default · no event yet$/u);
+  expect(rendered.getByText('studio/default')).toBeVisible();
+  expect(rendered.getByText('No events yet')).toBeVisible();
 });
 
 test('it says that a joined session you let go may still run', async () => {
@@ -630,7 +672,7 @@ test('it says that a joined session you let go may still run', async () => {
   const rendered = ctx.render();
 
   await expect(
-    rendered.findByText(/^let go, and may still run outside nixie, which did not start it/u),
+    rendered.findByText('No longer followed. It may still be running.'),
   ).resolves.toBeInTheDocument();
 });
 
@@ -638,7 +680,7 @@ test('it shows no state for a session that nixie joined', async () => {
   const ctx = setupTest(buildMockSession({ how: 'joined', state: 'waiting' }));
   const rendered = ctx.render();
 
-  await rendered.findByText(/^runs outside nixie, which did not start it/u);
+  await rendered.findByText('Joined by nixie');
 
   expect(rendered.queryByText(/Waiting for you/u)).toBeNull();
 });
@@ -648,8 +690,10 @@ test('it shows a pending start without saying the session runs', async () => {
   const rendered = ctx.render();
 
   await expect(
-    rendered.findByText(/^Starting · outside nixie, awaiting confirmation from the service/u),
+    rendered.findByText('Awaiting confirmation from the service'),
   ).resolves.toBeInTheDocument();
+
+  expect(rendered.queryByText('nixie isn’t following this session.')).toBeNull();
 });
 
 test('it leaves a released session’s last question in history only', async () => {
@@ -664,11 +708,58 @@ test('it leaves a released session’s last question in history only', async () 
 
   const rendered = ctx.render();
 
-  await rendered.findByText(/let go, and may still run/u);
+  await rendered.findByText('No longer followed. It may still be running.');
 
   expect({
-    current: rendered.queryByText(/^Waiting for you ·/u),
-    question: rendered.queryByRole('region', { name: 'What it waits for' }),
+    current: rendered.queryByText('Waiting for you'),
+    question: rendered.queryByRole('region', { name: 'Question' }),
     copies: rendered.getAllByText(/Oak or pine/u).length,
   }).toStrictEqual({ current: null, question: null, copies: 1 });
+});
+
+test('it names an unnamed session just as the session list does', async () => {
+  const ctx = setupTest(buildMockSession({ name: '' }));
+  const rendered = ctx.render();
+
+  await expect(
+    rendered.findByRole('heading', { level: 1, name: 'Unnamed session' }),
+  ).resolves.toBeVisible();
+});
+
+test('it retries the missing page of earlier events and keeps recent events in view', async () => {
+  const ctx = setupTest(
+    buildMockSession({
+      next: 5,
+      history: [{ eventID: 'newer', what: 'progress', atMs: 2000, text: 'Set the latch.' }],
+    }),
+  );
+
+  const rendered = ctx.render();
+
+  const earlier = await rendered.findByRole('button', { name: 'Show earlier' });
+
+  ctx.stub.updateResult('coding.open', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await ctx.user.click(earlier);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('Earlier events did not load.');
+
+  ctx.stub.updateValue(
+    'coding.open',
+    buildMockSession({
+      history: [{ eventID: 'older', what: 'progress', atMs: 1000, text: 'Fit the frame.' }],
+    }),
+  );
+
+  await ctx.user.click(earlier);
+  await rendered.findByText('Fit the frame.');
+
+  expect(rendered.getByText('Set the latch.')).toBeVisible();
+  expect(ctx.stub.calls.at(-1)?.input).toStrictEqual({ codingID: 'session-1', before: 5 });
 });

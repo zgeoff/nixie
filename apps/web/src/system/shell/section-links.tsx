@@ -1,6 +1,7 @@
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
+import { BackLink } from '../links/back-link.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import type { Section } from './build-navigation.ts';
 
@@ -22,17 +23,16 @@ const link = css({
   paddingInline: '3',
   minHeight: '11',
   color: 'text',
-  _currentPage: { backgroundColor: 'slip', fontWeight: 'semibold', fontFamily: 'name' },
-  _hover: { backgroundColor: 'surface' },
+  _focusVisible: { outlineOffset: '-3px' },
+  _currentPage: { backgroundColor: 'bg.slip', textStyle: 'menuPlace' },
+  _hoverable: { _hover: { backgroundColor: 'bg.slip' } },
 });
 
 const groupLabel = css({
-  fontFamily: 'name',
-  fontWeight: 'semibold',
-  color: 'textMuted',
-  fontSize: 'sm',
+  color: 'text.muted',
   marginTop: '4',
   paddingInline: '3',
+  textStyle: 'menuGroup',
 });
 
 const mobileLinks = css({
@@ -52,11 +52,9 @@ const mobileLinks = css({
 });
 
 const heading = css({
-  fontFamily: 'name',
-  fontSize: 'xl',
-  fontWeight: 'semibold',
-  paddingInline: '3',
   marginBottom: '2',
+  paddingInline: '3',
+  textStyle: 'panelTitle',
 });
 
 interface SectionProps {
@@ -74,7 +72,9 @@ export function SectionLinks(props: SectionProps): ReactNode {
   const Sidebar = provider?.Sidebar;
 
   const entries = section.entries.filter(
-    (entry) => !Sidebar || (entry.to !== '/' && provider?.nav?.includes(entry) !== true),
+    (entry) =>
+      !Sidebar ||
+      (entry.to !== '/' && provider?.nav?.some((item) => item.to === entry.to) !== true),
   );
 
   const groups = Object.entries(Object.groupBy(entries, (entry) => entry.group ?? ''));
@@ -90,7 +90,7 @@ export function SectionLinks(props: SectionProps): ReactNode {
               key={entry.to}
               to={entry.to}
               className={link}
-              activeOptions={{ exact: entry.exact === true }}
+              activeOptions={{ exact: entry.exact === true, includeSearch: false }}
             >
               {entry.label}
             </Link>
@@ -111,12 +111,15 @@ export function PhoneLinks(props: SectionProps): ReactNode {
   return (
     <nav className={mobileLinks} aria-label={section.label}>
       {section.label === 'Tinker' ? (
-        <Link className={link} to="/tinker">
-          ← Tinker
-        </Link>
+        <BackLink label="Tinker" to="/tinker" />
       ) : (
         section.entries.map((entry) => (
-          <Link className={link} key={entry.to} to={entry.to}>
+          <Link
+            className={link}
+            key={entry.to}
+            to={entry.to}
+            activeOptions={{ exact: entry.exact === true, includeSearch: false }}
+          >
             {entry.label}
           </Link>
         ))

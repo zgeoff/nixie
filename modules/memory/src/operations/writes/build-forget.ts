@@ -4,8 +4,9 @@ import { requireReach } from '@heynixie/versions';
 import type { Reach } from '@heynixie/versions';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
-import { forgetInput } from '../../inputs/forget-input.ts';
+import { forgetInput, memoryInventory } from '../../inputs/forget-input.ts';
 import type { ForgetInput, ShownItem } from '../../inputs/forget-input.ts';
+import { buildInventory } from '../../items/build-inventory.ts';
 import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { toItemID } from '../../items/to-item-id.ts';
@@ -22,7 +23,13 @@ const forgottenOutput = z.object({
   itemIDs: z.array(field.id('memory.item')),
 
   // what a forget of everything has still to do, and what its next call takes
-  left: z.object({ items: z.int(), startedAtMs: field.time() }).exactOptional(),
+  left: z
+    .object({
+      items: z.int(),
+      startedAtMs: field.time(),
+      inventory: memoryInventory.exactOptional(),
+    })
+    .exactOptional(),
 });
 
 const FORGETS_MEMORY = {
@@ -73,10 +80,26 @@ export function buildForget(
 
         const own = new Set([...owned].flatMap(([id, item]) => (item.isOwn ? [id] : [])));
 
-        if (input.startedAtMs === undefined) {
-          const every = await readHeldItems(tx, null);
+        const expected = input.expectedInventory;
 
-          const ownIDs = [...every.keys()].filter((id) => own.has(id));
+        const checked =
+          expected === undefined && input.startedAtMs !== undefined
+            ? null
+            : await readHeldItems(tx, null);
+
+        if (checked !== null && expected !== undefined) {
+          const current = buildRemainingInventory(checked, own, null);
+
+          if (current.active !== expected.active || current.retired !== expected.retired) {
+            return refuse({
+              kind: 'stale-items',
+              message: 'Memory changed since the count. Count it again before forgetting more.',
+            });
+          }
+        }
+
+        if (input.startedAtMs === undefined && checked !== null) {
+          const ownIDs = [...checked.keys()].filter((id) => own.has(id));
 
           const forgottenAll = await writeForgets(tx, ownIDs);
 
@@ -93,7 +116,13 @@ export function buildForget(
 
         return done({
           ...forgottenOldest,
-          left: { items: oldest?.itemsAfter ?? 0, startedAtMs },
+          left: {
+            items: oldest?.itemsAfter ?? 0,
+            startedAtMs,
+            ...(checked === null
+              ? {}
+              : { inventory: buildRemainingInventory(checked, own, oldest?.itemID ?? null) }),
+          },
         });
       }
 
@@ -210,6 +239,21 @@ async function readHeldItems(
       { version: row.version, state: row.is_retired === 1 ? 'retired' : 'active' },
     ]),
   );
+}
+
+function buildRemainingInventory(
+  held: ReadonlyMap<string, HeldItem>,
+  own: ReadonlySet<string>,
+  removed: string | null,
+) {
+  const remaining = [...held].flatMap(([itemID, item]) =>
+    itemID !== removed && own.has(itemID) ? [{ itemID, ...item }] : [],
+  );
+
+  return {
+    active: buildInventory(remaining.filter((item) => item.state === 'active')),
+    retired: buildInventory(remaining.filter((item) => item.state === 'retired')),
+  };
 }
 
 async function writeForgets(

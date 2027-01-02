@@ -1,20 +1,33 @@
+import {
+  Empty,
+  LoadMore,
+  Loading,
+  Notice,
+  Page,
+  PageHeader,
+  SearchToolbar,
+  Section,
+  SegmentedControl,
+  Select,
+  Stack,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useCallback } from 'react';
-import { css } from '../../styled-system/css';
+import { useEffect, useRef } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildSearchOptions } from '../../system/act/build-search-options.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ImageDialog } from './image-dialog.tsx';
 import { ImageTile } from './image-tile.tsx';
-import { OlderImages } from './older-images.tsx';
 import type { ImagesSearch } from './types.ts';
 
-export interface ImagesPageProps {
+interface ImagesPageProps {
   readonly search: ImagesSearch;
   readonly onSearch: (search: ImagesSearch) => void;
 }
@@ -22,20 +35,10 @@ export interface ImagesPageProps {
 const pageSize = 30;
 const firstPage: string | null = null;
 
-const page = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4',
-  marginInline: 'auto',
-  maxWidth: '5xl',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-  padding: '4',
-});
-
 const grid = css({
   display: 'grid',
-  gap: '16px',
+  gap: '20px',
+  '& a': { scrollMarginBlock: '9rem' },
   gridTemplateColumns: 'repeat(auto-fill, minmax(min(12rem, 100%), 1fr))',
   _phone: { gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: '12px' },
   listStyleType: 'none',
@@ -44,10 +47,28 @@ const grid = css({
 // The pinned images, the newest first, or every image.
 export function ImagesPage(props: ImagesPageProps): ReactNode {
   const nixie = useNixieClient();
+  const gallery = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const settings = useQuery(buildOperationQuery(nixie, 'images.read-settings', {}));
   const isAll = props.search.all === true;
   const openID = props.search.image;
   const closed: ImagesSearch = isAll ? { all: true } : {};
+  const lastImage = useRef<string | undefined>(undefined);
+
+  const findTile = (imageID: string | undefined) =>
+    [...(gallery.current?.querySelectorAll<HTMLAnchorElement>('a[data-picture]') ?? [])].find(
+      (link) => link.dataset['picture'] === imageID,
+    );
+
+  // You may have gone on to other images since you opened the first one, so the last one shown takes
+  // the focus.
+  useEffect(() => {
+    if (openID === undefined && lastImage.current !== undefined) {
+      findTile(lastImage.current)?.focus();
+    }
+
+    lastImage.current = openID;
+  }, [openID]);
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('images.list'), 'pages', isAll],
@@ -60,91 +81,131 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
       }),
     initialPageParam: firstPage,
     getNextPageParam: (part) => part.next,
+    ...buildSearchOptions(),
   });
 
-  const fetchNextPage = listed.fetchNextPage;
-
-  const loadOlder = useCallback(() => {
-    void fetchNextPage();
-  }, [fetchNextPage]);
-
-  const parts = listed.data?.pages ?? [];
-  const images = parts.flatMap((part) => part.images);
+  const canDraw = settings.data?.providers.some((provider) => provider.isConnected) === true;
+  const matches = useKeptMatches(listed);
   const isListFailed = listed.isError && !listed.isFetchNextPageError;
+  const images = matches?.pages.flatMap((part) => part.images) ?? [];
+  const isWaiting = listed.isPending || (listed.isPlaceholderData && images.length === 0);
+  const hasAnswer = listed.isSuccess && !listed.isPlaceholderData;
+  const index = images.findIndex((image) => image.imageID === openID);
+
+  const dates = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
+
+  const months = Map.groupBy(images, (image) => dates.format(image.madeAtMs));
 
   return (
-    <main className={page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Images</h1>
-        <div className={pageStyles.actions}>
-          <label className={pageStyles.check}>
-            <TickBox
-              label="Show all"
-              isTicked={isAll}
-              onTick={(checked) => {
-                const next: ImagesSearch = checked ? { all: true } : {};
+    <Page>
+      <PageHeader
+        actions={
+          <PressLink kind="plain" label="Drawing settings" size="medium" to="/drawing-settings" />
+        }
+        title="Images"
+        titleRef={heading}
+      />
+      <SearchToolbar
+        isSticky
+        search={
+          <SegmentedControl
+            label="Image collection"
+            onChange={(all) => {
+              const search: ImagesSearch = all ? { all: true } : {};
 
-                props.onSearch(next);
-              }}
-            />
-            Show all
-          </label>
-          <Link to="/drawing-settings" className={pageStyles.sectionLink}>
-            Drawing settings
-          </Link>
-        </div>
-      </div>
-      {settings.data !== undefined &&
-      !settings.data.providers.some((provider) => provider.isConnected) ? (
-        <p className={pageStyles.muted}>
-          Connect a provider in Drawing settings to draw new images.
-        </p>
-      ) : null}
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the images…</p> : null}
-      {isListFailed ? (
-        <p role="alert">
-          The images did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void listed.refetch();
+              props.onSearch(search);
             }}
-            type="button"
+            options={[
+              { label: 'Pinned', value: false },
+              { label: 'All images', value: true },
+            ]}
+            value={isAll}
+          />
+        }
+      >
+        {months.size > 1 ? (
+          <Select
+            label="Jump to month"
+            labelPlacement="hidden"
+            onChange={(event) => {
+              const target = findTile(months.get(event.currentTarget.value)?.[0]?.imageID);
+
+              target?.focus();
+              target?.scrollIntoView({ block: 'start' });
+            }}
+            value=""
           >
-            Load them again
-          </button>
-        </p>
+            <option disabled value="">
+              Jump to month
+            </option>
+            {[...months.keys()].map((month) => (
+              <option key={month} value={month}>
+                {month}
+              </option>
+            ))}
+          </Select>
+        ) : null}
+      </SearchToolbar>
+      <ReadProblem read={settings}>The drawing settings did not load.</ReadProblem>
+      {settings.data !== undefined && !canDraw ? (
+        <Notice tone="plain">
+          {settings.data.providers.length === 0
+            ? 'No drawing providers are installed.'
+            : 'No account can draw. Connect one from Drawing settings.'}
+        </Notice>
       ) : null}
-      {listed.isSuccess && !listed.hasNextPage && images.length === 0 ? (
-        <p className={pageStyles.muted}>
+      {isWaiting ? <Loading>Loading the images…</Loading> : null}
+      {isListFailed ? (
+        <ReadProblem read={listed} showsEarlier={images.length > 0}>
+          The images did not load.
+        </ReadProblem>
+      ) : null}
+      {hasAnswer && !listed.hasNextPage && images.length === 0 ? (
+        <Empty>
           {isAll
-            ? 'No images yet. Images appear here when the assistant draws or imports one.'
-            : 'No image is pinned. The assistant pins an image when you ask it to. Tick Show all to see every image.'}
-        </p>
+            ? 'No images yet. They appear here once the assistant draws or imports one.'
+            : 'No image is pinned. Ask the assistant to pin one, or open All images.'}
+        </Empty>
       ) : null}
-      <ul aria-label="Images" className={grid}>
-        {images.map((image) => (
-          <ImageTile image={image} key={image.imageID} search={props.search} />
+      <Stack aria-busy={listed.isPlaceholderData} gap="loose" ref={gallery}>
+        {[...months].map(([month, pictures]) => (
+          <Section key={month} title={month}>
+            <ul aria-label={month} className={grid}>
+              {pictures.map((image) => (
+                <ImageTile image={image} key={image.imageID} search={props.search} />
+              ))}
+            </ul>
+          </Section>
         ))}
-      </ul>
-      {listed.hasNextPage ? (
-        <OlderImages
-          error={listed.isFetchNextPageError ? listed.error : null}
-          isReading={listed.isFetching}
-          key={`${String(isAll)}-${String(parts.length)}`}
-          onLoad={loadOlder}
+      </Stack>
+      {listed.hasNextPage && !isListFailed ? (
+        <LoadMore
+          failure={
+            listed.isFetchNextPageError
+              ? `The older images did not load. ${describeRequestError(listed.error)}`
+              : undefined
+          }
+          isLoading={listed.isFetching}
+          label="Show older images"
+          loadsOnScroll
+          onLoad={() => {
+            void listed.fetchNextPage();
+          }}
         />
       ) : null}
-
       {openID === undefined ? null : (
         <ImageDialog
           imageID={openID}
+          key={openID}
+          next={index === -1 ? undefined : images[index + 1]?.imageID}
           onClose={() => {
             props.onSearch(closed);
           }}
+          previous={index > 0 ? images[index - 1]?.imageID : undefined}
+          returnFocusTo={heading}
           search={props.search}
         />
       )}
-    </main>
+    </Page>
   );
 }

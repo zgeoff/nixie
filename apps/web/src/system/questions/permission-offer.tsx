@@ -1,46 +1,43 @@
+import { Disclosure, Pressable, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { cardDisclosure } from './card-disclosure.ts';
+import type { RuleOffer } from './find-rule-offer.ts';
 import { RuleSentence } from './rule-sentence.tsx';
+import { useRuleNames } from './use-rule-names.ts';
 
 export interface PermissionOfferProps {
-  // the rule in words
-  readonly words: string;
+  readonly offer: RuleOffer;
   readonly isDisabled: boolean;
   readonly onAllow: () => void;
 }
 
-const permission = css({
-  alignItems: 'flex-start',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '2',
-  marginTop: '3',
-});
-
 // The rule that would let nixie do this without asking, folded, so approving once stays the near press.
 export function PermissionOffer(props: PermissionOfferProps): ReactNode {
+  const offer = props.offer;
+  const names = useRuleNames(offer.words, offer.rule);
+
   return (
     <Disclosure
       label="Remember a permission"
       aria-label="Remember a permission"
       className={cardDisclosure}
     >
-      <p>Saving a permission also approves this request.</p>
-      <div className={permission}>
+      <Stack gap="tight">
+        <p>Saving a permission also approves this request.</p>
         <p>
-          <RuleSentence sentence={props.words} />
+          <RuleSentence names={names} sentence={offer.words} />
         </p>
-        <button
-          disabled={props.isDisabled}
-          name="always-allow"
-          onClick={props.onAllow}
-          type="button"
-        >
-          Always allow
-        </button>
-      </div>
+        <div>
+          <Pressable
+            disabled={props.isDisabled}
+            kind="plain"
+            label="Always allow"
+            name="always-allow"
+            onClick={props.onAllow}
+            size="small"
+          />
+        </div>
+      </Stack>
     </Disclosure>
   );
 }

@@ -1,10 +1,10 @@
+import { css } from '@heynixie/design-system/css';
 import { SCREEN_FILES_PATH, VIEW_TIMES, parseFrameMessage } from '@heynixie/screen-page';
 import type { FrameMessage, ScenePage } from '@heynixie/screen-page';
 import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import type { PageNotice, ScreenFeed } from './types.ts';
 
 export interface PageRegionProps {

@@ -163,6 +163,7 @@ function skipDropped(state: FilterState): Uint8Array | null {
 const PROTOCOL_VERSION = new TextEncoder().encode('RFB 003.008\n');
 
 const SECURITY_NONE = 1;
+const SHARED_SCREEN = 1;
 
 function takeHandshake(state: FilterState): Uint8Array | null {
   if (state.phase === 'version') {
@@ -190,8 +191,9 @@ function takeHandshake(state: FilterState): Uint8Array | null {
   }
 
   state.phase = 'messages';
+  state.buffer = state.buffer.subarray(1);
 
-  return takeBytes(state, 1, true);
+  return new Uint8Array([SHARED_SCREEN]);
 }
 
 // Takes a whole message of the size from the buffer, and returns it when it is to pass on.

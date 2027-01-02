@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { CodingConfirmation } from './coding-confirmation.tsx';
 import { CodingPressButton } from './coding-press-button.tsx';
 import { CODING_SUBJECT_TYPE } from './constants.ts';
@@ -15,10 +14,10 @@ export function SessionControls(props: SessionControlsProps): ReactNode {
   const isOpen = session.isFollowed || session.state === 'starting';
 
   return isOpen ? (
-    <div className={pageStyles.actions}>
+    <>
       <PauseButton session={session} />
       <StopButton session={session} />
-    </div>
+    </>
   ) : (
     <CloseButton session={session} />
   );
@@ -53,30 +52,25 @@ function PauseButton(props: SessionControlsProps): ReactNode {
 
 function StopButton(props: SessionControlsProps): ReactNode {
   const session = props.session;
+  const joined = session.how === 'joined';
 
   return (
     <CodingConfirmation
-      groupLabel="Stop this session"
-      keepLabel="Keep it going"
-      label="Stop"
+      heading={joined ? 'Stop following this session?' : 'Stop this session?'}
+      keepLabel={joined ? 'Keep following' : 'Keep it going'}
+      label={joined ? 'Stop following' : 'Stop'}
       question={
-        session.how === 'joined'
-          ? 'Stop following this session? nixie only lets it go, and it keeps running.'
-          : 'Stop this session? This also stops it in the coding service.'
+        joined
+          ? 'The session keeps running in the coding service. You’ll stop receiving updates here.'
+          : 'This also stops the session in the coding service.'
       }
-    >
-      {(onDone) => (
-        <CodingPressButton
-          failure="The session did not stop."
-          input={{ codingID: session.codingID }}
-          label={session.how === 'joined' ? 'Let it go' : 'Stop the session'}
-          onDone={onDone}
-          operation="coding.stop"
-          shown={session}
-          shownBy="coding.open"
-        />
-      )}
-    </CodingConfirmation>
+      failure="The session did not stop."
+      input={{ codingID: session.codingID }}
+      confirmLabel={joined ? 'Stop following' : 'Stop the session'}
+      operation="coding.stop"
+      shown={session}
+      shownBy="coding.open"
+    />
   );
 }
 
@@ -88,10 +82,14 @@ function CloseButton(props: SessionControlsProps): ReactNode {
   }
 
   return (
-    <CodingPressButton
+    <CodingConfirmation
+      heading="Remove this session from the list?"
+      confirmLabel="Remove"
+      keepLabel="Keep"
+      question="The session history stays available at this address."
       failure="The session did not close."
       input={{ codingID: session.codingID }}
-      label="Close"
+      label="Remove from list"
       operation="coding.close"
       shown={session}
       shownBy="coding.open"

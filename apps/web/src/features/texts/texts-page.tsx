@@ -1,41 +1,39 @@
+import { Loading, Page, PageHeader } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { ConnectForm } from './connect-form.tsx';
 import { ConnectedNumber } from './connected-number.tsx';
 
-// The assistant's own phone number: the form that connects one, or the one that is connected.
+// The assistant's own phone number.
 export function TextsPage(): ReactNode {
   const nixie = useNixieClient();
-  const connected = useQuery(buildOperationQuery(nixie, 'texts.read-number', {}));
+  const read = useQuery(buildOperationQuery(nixie, 'texts.read-number', {}));
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Texts</h1>
-      <p className={pageStyles.muted}>
-        The assistant sends and reads texts with a phone number of its own. A text to a number you
-        don't know asks you first.
-      </p>
-      {connected.isPending ? <p className={pageStyles.muted}>Loading the number…</p> : null}
-      {connected.isError ? (
-        <p role="alert">
-          The number did not load. {describeRequestError(connected.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void connected.refetch();
-            }}
-            type="button"
+    <Page>
+      <PageHeader
+        icon={
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 26 26"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
           >
-            Load it again
-          </button>
-        </p>
-      ) : null}
-      {connected.data === null ? <ConnectForm /> : null}
-      {connected.data ? <ConnectedNumber number={connected.data.number} /> : null}
-    </main>
+            <path d="M7 4h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-8l-6 4v-5a4 4 0 0 1-2-3V8a4 4 0 0 1 4-4Z" />
+            <path d="M8 10h10m-10 4h6" />
+          </svg>
+        }
+        title="Texts"
+      />
+      {read.isPending ? <Loading>Loading the number…</Loading> : null}
+      <ReadProblem read={read}>The number did not load.</ReadProblem>
+      {read.data === undefined ? null : <ConnectedNumber number={read.data?.number ?? null} />}
+    </Page>
   );
 }

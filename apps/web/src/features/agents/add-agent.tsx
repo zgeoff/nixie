@@ -7,7 +7,6 @@ import { useAgentChange } from './use-agent-change.ts';
 
 interface AddAgentProps {
   readonly agents: Agents;
-  readonly availableTools: readonly string[];
   readonly onClose: () => void;
 }
 
@@ -16,7 +15,6 @@ export function AddAgent(props: AddAgentProps): ReactNode {
 
   return (
     <AgentForm
-      availableTools={props.availableTools}
       base={NEW_AGENT}
       failure="Couldn’t add the agent."
       fields="create"

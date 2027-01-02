@@ -33,7 +33,9 @@ test('it shows each part and the layout, with what you changed marked against th
   const note = rendered.getByRole('note');
 
   expect({
-    regions: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
+    headings: rendered
+      .getAllByRole('heading')
+      .map((heading) => heading.getAttribute('aria-label') ?? heading.textContent),
     removed: changed.querySelector('del')?.textContent,
     added: changed.querySelector('ins')?.textContent,
     note: note.textContent,
@@ -41,10 +43,11 @@ test('it shows each part and the layout, with what you changed marked against th
       .getAllByRole('button', { name: /^Reset /u })
       .map((button) => button.getAttribute('aria-label')),
   }).toStrictEqual({
-    regions: [
+    headings: [
+      'Shared guidance',
+      'Layout in Shared guidance',
       'placement note in Shared guidance',
       'safety in Shared guidance',
-      'Layout in Shared guidance',
       'History',
     ],
     removed: 'no',
@@ -151,6 +154,48 @@ test('it puts the built-in text back when you press Reset', async () => {
   });
 });
 
+test('it tells you to press Reset again when the text changed elsewhere first', async () => {
+  const stub = buildStubNixie(
+    {
+      'kernel.actors': [],
+      'instructions.versions': { versions: [] },
+      'instructions.read': {
+        prompt: 'shared',
+        version: 2,
+        isUsed: true,
+        issues: [],
+        safety: 'replaced',
+        parts: [{ name: 'safety', builtIn: 'Trust no page.', yours: 'Trust none.', values: [] }],
+        template: { builtIn: '{{ parts.safety }}', yours: null, values: ['parts.safety'] },
+      },
+    },
+    {
+      'instructions.edit': {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'stale', current: 3 },
+        sentence: 'Read it again with instructions_read.',
+      },
+    },
+  );
+
+  const user = userEvent.setup();
+
+  const rendered = renderWithRouter(<PromptSection isHere prompt="shared" />, {
+    nixie: stub.nixie,
+  });
+
+  const reset = await rendered.findByRole('button', { name: 'Reset safety in Shared guidance' });
+
+  await user.click(reset);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    'This text changed since the page read it, so nothing was reset. Press Reset again to reset the newer text.',
+  );
+});
+
 test('it says which part is gone when your words are not in use, and resets the whole prompt from there', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],
@@ -219,7 +264,9 @@ test('it says that this nixie has no such prompt, and shows only your words of i
 
   expect({
     said: alert.textContent,
-    regions: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
+    headings: rendered
+      .getAllByRole('heading')
+      .map((heading) => heading.getAttribute('aria-label') ?? heading.textContent),
     resets: rendered
       .getAllByRole('button', { name: /^Reset /u })
       .map((button) => button.getAttribute('aria-label')),
@@ -228,6 +275,6 @@ test('it says that this nixie has no such prompt, and shows only your words of i
       'This nixie has no such prompt, so none of these words are in use. Reset the whole prompt to clear them.',
     ),
     resets: ['Reset all of label'],
-    regions: ['front in label', 'History'],
+    headings: ['label', 'front in label', 'History'],
   });
 });

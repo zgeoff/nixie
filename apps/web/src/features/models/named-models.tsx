@@ -1,58 +1,129 @@
+import {
+  Empty,
+  List,
+  Pressable,
+  SearchField,
+  SearchToolbar,
+  Section,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useRef, useState } from 'react';
+import type { ThreadAgent } from '../../system/modules/types.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
+import { findShownModel } from './find-shown-model.ts';
 import { NamedModelForm } from './named-model-form.tsx';
 import { NamedModelRow } from './named-model-row.tsx';
 import type { ModelsRead } from './types.ts';
 
 interface NamedModelsProps {
-  readonly addLabel: string;
-  readonly heading: string;
   readonly models: ModelsRead;
 }
 
 export function NamedModels(props: NamedModelsProps): ReactNode {
+  const models = props.models;
   const [isAdding, setAdding] = useState(false);
-  const headingID = useId();
+  const [search, setSearch] = useState('');
+  const addRef = useRef<HTMLButtonElement>(null);
+  const words = search.trim().toLowerCase();
+  const agents: ThreadAgent[] = [];
+
+  // This app's installed modules stay in the same order while it runs.
+  for (const module of useWebModules()) {
+    if (module.useThreadAgents !== undefined) {
+      agents.push(...(module.useThreadAgents().agents ?? []));
+    }
+  }
+
+  const entries = Object.entries(models.agentModels);
+
+  const matches = entries
+    .map(([name, model]) => {
+      const shown = findShownModel(models.providers, model.choice);
+
+      const account = models.connections.find(
+        (item) => item.connectionID === model.choice.connectionID,
+      );
+
+      const preferred = agents
+        .filter((agent) => agent.state === 'active' && agent.model === name)
+        .map((agent) => agent.name ?? 'Unnamed agent');
+
+      const fields = [
+        name,
+        model.about,
+        model.choice.model,
+        model.choice.provider,
+        shown?.model.name,
+        shown?.provider.name,
+        account?.label,
+        ...preferred,
+      ];
+
+      return {
+        name,
+        model,
+        preferred,
+        matches: fields.some((field) => field?.toLowerCase().includes(words) === true),
+      };
+    })
+    .filter((item) => item.matches)
+    .toSorted((left, right) => left.name.localeCompare(right.name));
 
   return (
-    <section aria-labelledby={headingID} className={pageStyles.stack}>
-      <h3 className={pageStyles.subheading} id={headingID}>
-        {props.heading}
-      </h3>
-      {Object.keys(props.models.agentModels).length > 0 ? (
-        <ul aria-labelledby={headingID} className={pageStyles.list}>
-          {Object.entries(props.models.agentModels).map(([name, model]) => (
-            <NamedModelRow
-              key={name}
-              addLabel={props.addLabel}
-              model={model}
-              models={props.models}
-              name={name}
+    <Section
+      actions={
+        <Pressable
+          icon="add"
+          kind="plain"
+          label="Add a model for agents"
+          onClick={() => {
+            setAdding(true);
+          }}
+          ref={addRef}
+          size="small"
+        />
+      }
+      detail="Name a model, then choose it for an agent or for one thread. A thread’s choice wins."
+      title="Agent and thread models"
+    >
+      {entries.length > 1 ? (
+        <SearchToolbar
+          isSticky
+          search={
+            <SearchField
+              label="Find a model"
+              onSearch={setSearch}
+              placeholder="Search by model, account or agent"
+              words={search}
             />
-          ))}
-        </ul>
+          }
+        />
       ) : null}
+      {entries.length === 0 ? <Empty>No named models yet.</Empty> : null}
+      {entries.length > 0 && matches.length === 0 ? (
+        <Empty isSearch>No models match your search.</Empty>
+      ) : null}
+      <List aria-label="Agent and thread models">
+        {matches.map((item) => (
+          <NamedModelRow
+            addRef={addRef}
+            key={item.name}
+            model={item.model}
+            models={models}
+            name={item.name}
+            preferred={item.preferred}
+          />
+        ))}
+      </List>
       {isAdding ? (
         <NamedModelForm
-          addLabel={props.addLabel}
-          models={props.models}
+          models={models}
           named={null}
           onClose={() => {
             setAdding(false);
           }}
         />
-      ) : (
-        <button
-          className={pageStyles.button}
-          onClick={() => {
-            setAdding(true);
-          }}
-          type="button"
-        >
-          {props.addLabel}
-        </button>
-      )}
-    </section>
+      ) : null}
+    </Section>
   );
 }

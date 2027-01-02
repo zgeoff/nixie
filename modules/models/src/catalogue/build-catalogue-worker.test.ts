@@ -39,7 +39,12 @@ async function setupTest(hasExecutor = true, policy: Policy = allowAll) {
           {
             id: 'garden',
             name: 'Garden',
-            connect: { kind: 'paste', sites: active, asks: 'Paste a key.' },
+            connect: {
+              kind: 'paste',
+              sites: active,
+              asks: 'Paste a key.',
+              credentialName: 'key',
+            },
             purposes: [
               {
                 id: 'pictures',

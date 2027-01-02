@@ -1,6 +1,8 @@
 import type { AnyRoute } from '@tanstack/react-router';
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import type { WebModule } from '../../system/modules/types.ts';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { InstructionsPage } from './instructions-page.tsx';
 import { isEditInput } from './is-edit-input.ts';
 import { nameInstructionsSubject } from './name-instructions-subject.ts';
@@ -18,7 +20,12 @@ export const instructionsModule: WebModule<'instructions'> = {
   nav: [{ label: 'Instructions', to: '/instructions' }],
   needs: ['instructions.list', 'instructions.read', 'instructions.versions'],
   routes: (root: AnyRoute) => [
-    createRoute({ getParentRoute: () => root, path: '/instructions', component: InstructionsPage }),
+    createRoute({
+      getParentRoute: () => root,
+      path: '/instructions',
+      component: InstructionsRoute,
+      validateSearch: readInstructionsSearch,
+    }),
   ],
   watches: [
     { eventKindPrefix: 'instructions.', operations: PROMPT_READS },
@@ -43,3 +50,23 @@ export const instructionsModule: WebModule<'instructions'> = {
   },
   subjects: { types: ['instructions.prompt'], name: nameInstructionsSubject },
 };
+
+function InstructionsRoute(): ReactNode {
+  const navigate = useNavigate();
+  const search = readInstructionsSearch(useSearch({ strict: false }));
+
+  return (
+    <InstructionsPage
+      agentID={search.agentID}
+      onAgentChange={(agentID) => {
+        void navigate({ to: '/instructions', search: { agentID }, replace: true });
+      }}
+    />
+  );
+}
+
+function readInstructionsSearch(search: unknown) {
+  const agentID = pickField(search, 'agentID');
+
+  return typeof agentID === 'string' ? { agentID } : {};
+}

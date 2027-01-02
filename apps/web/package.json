@@ -10,14 +10,13 @@
   },
   "scripts": {
     "build": "vite build",
-    "codegen": "panda codegen --silent",
-    "dev": "vite dev",
-    "postinstall": "panda codegen --silent"
+    "dev": "vite dev"
   },
   "dependencies": {
     "@fontsource/dm-sans": "catalog:",
     "@fontsource/gabarito": "catalog:",
     "@heynixie/contract": "workspace:*",
+    "@heynixie/design-system": "workspace:*",
     "@heynixie/screen-page": "workspace:*",
     "@novnc/novnc": "catalog:",
     "@orpc/client": "catalog:",
@@ -25,18 +24,18 @@
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@zgeoff/std": "catalog:",
+    "prettier": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-markdown": "catalog:",
     "remark-gfm": "catalog:",
+    "sugar-high": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
     "@babel/core": "catalog:",
     "@pandacss/dev": "catalog:",
-    "@pandacss/preset-base": "catalog:",
-    "@pandacss/preset-panda": "catalog:",
     "@rolldown/plugin-babel": "catalog:",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",

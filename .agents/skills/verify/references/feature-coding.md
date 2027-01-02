@@ -14,8 +14,11 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - start: the assistant starts a session from a repository. A start from a known host runs at once,
   and any other start asks on a card, which also offers to mark the host known.
 - join: the assistant finds a session that nixie did not start, and joins it after a card.
-- session: `/coding/<id>` shows the brief, the question that the session waits on and its history.
-  The user can write to the session there, pause it, stop it, close it and forget it.
+- session: open `/coding/<id>` to read the brief, answer a question or check earlier events in
+  "History". Pause and resume. For a joined session, "Stop following" leaves it running. On one that
+  nixie started, "Stop" also stops it in the coding service. Check each confirmation.
+- history: after a session ends, "Remove from list" keeps its history at the same address. Open
+  "Session actions" and choose "Forget" to erase it.
 - told: the assistant hears of each event it watches for, and of each answer to a message.
 - menu: the assistant reads the permission menu and answers with the option number and exact label.
 - service: a real coding service. Can't be driven: the build under test talks to the stand-in alone.

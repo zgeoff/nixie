@@ -1,83 +1,69 @@
+import { Empty, List, Loading, Page, PageHeader, Pressable } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ServerForm } from './server-form.tsx';
 import { ServerRow } from './server-row.tsx';
-import type { ServersRead } from './types.ts';
 
 // Where the user connects outside tool servers, signs in to them and sees what each one offers.
 export function ServersPage(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'mcp.list-servers', {}));
+  const [adding, setAdding] = useState(false);
+  const listed = read.data;
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Servers</h1>
-      <p className={pageStyles.muted}>
-        Agents can use the tools of each server here. nixie believes what a server says about its
-        tools, so connect only one that you trust.
-      </p>
-      {read.isPending ? <p className={pageStyles.muted}>Loading the servers…</p> : null}
-      {read.isError ? (
-        <p role="alert">
-          The servers did not load. {describeRequestError(read.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void read.refetch();
-            }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
-      ) : null}
-      {read.data === undefined ? null : <ShownServers read={read.data} />}
-    </main>
-  );
-}
-
-interface ShownServersProps {
-  readonly read: ServersRead;
-}
-
-function ShownServers(props: ShownServersProps): ReactNode {
-  const read = props.read;
-  const [isOpen, setOpen] = useState(false);
-  const isEmpty = read.servers.length === 0;
-
-  const closeForm = () => {
-    setOpen(false);
-  };
-
-  return (
-    <>
-      {isEmpty ? (
-        <p>No server is connected.</p>
-      ) : (
-        <ul className={pageStyles.list}>
-          {read.servers.map((server) => (
-            <ServerRow key={server.name} returnURL={read.returnURL} server={server} />
-          ))}
-        </ul>
+    <Page>
+      <PageHeader
+        actions={
+          listed === undefined ? null : (
+            <Pressable
+              kind="sky"
+              size="medium"
+              icon="add"
+              label="Connect a server"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setAdding(true);
+              }}
+            />
+          )
+        }
+        facts="Connect only MCP servers you trust. Each server reports which tools are read-only."
+        title="Servers"
+      />
+      {read.isPending ? <Loading>Loading the servers…</Loading> : null}
+      <ReadProblem read={read}>The servers did not load.</ReadProblem>
+      {listed === undefined ? null : (
+        <>
+          {listed.servers.length === 0 ? (
+            <Empty>No server is connected.</Empty>
+          ) : (
+            <List aria-label="Servers">
+              {listed.servers.map((server) => (
+                <ServerRow
+                  key={server.name}
+                  returnURL={listed.returnURL}
+                  server={server}
+                  isOnly={listed.servers.length === 1}
+                />
+              ))}
+            </List>
+          )}
+          {adding ? (
+            <ServerForm
+              onClose={() => {
+                setAdding(false);
+              }}
+              returnURL={listed.returnURL}
+              server={null}
+            />
+          ) : null}
+        </>
       )}
-      {isOpen || isEmpty ? (
-        <ServerForm onClose={isEmpty ? null : closeForm} returnURL={read.returnURL} server={null} />
-      ) : (
-        <button
-          className={pageStyles.button}
-          onClick={() => {
-            setOpen(true);
-          }}
-          type="button"
-        >
-          Connect a server
-        </button>
-      )}
-    </>
+    </Page>
   );
 }

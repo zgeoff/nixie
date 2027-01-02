@@ -54,6 +54,7 @@ async function setupTest() {
 
   return {
     ...started,
+    installedAtMs,
     site,
     browser,
 
@@ -271,7 +272,8 @@ test('it pays with a locked card once you tap for it, and no event, log line, fi
 
   expect(stored.value.purchases[0]?.status).toBe('paid');
   expect(sheets).toBe(1);
-  expect(wallet).toInclude('page total 12.50 EUR');
+  expect(wallet).toInclude('12.50 EUR');
+  expect(wallet).not.toInclude('No checkout total');
   expect(wallet).toInclude('seeds.example');
   expect(heard).toInclude('Thank you. You paid with');
   expect(shop.charges).toStrictEqual([['4000 0000 0000 0002', '09/31', '123']]);
@@ -328,7 +330,76 @@ test('it keeps an unconfirmed purchase marked as never charged after Wallet relo
   await ctx.readHeard();
   await ctx.browser.view.navigate(`${ctx.url}/wallet`);
   await ctx.browser.waitForText('Check your bank');
+
+  await ctx.browser.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  // Choose the month of the local shop's purchase even when the browser clock differs.
+  await ctx.browser.view.evaluate(`(() => {
+    const month = document.querySelector('input[type=month]');
+    month.valueAsDate = new Date(${String(ctx.installedAtMs)});
+    month.dispatchEvent(new Event('input', {bubbles:true}));
+  })()`);
+
+  await ctx.browser.clickButton('By shop');
+  await ctx.browser.waitForText('1 purchase has no figure in dollars');
+
+  const monthly = await ctx.browser.view.evaluate(`(() => {
+    const panel = document.querySelector('main section:has(input[type=month])');
+    return {
+      month: panel.querySelector('input').value,
+      group: panel.querySelector('button[aria-pressed=true]')?.textContent,
+      unpriced: panel.textContent.includes('1 purchase has no figure in dollars'),
+      shops: panel.querySelector('ul[aria-label="Spent per shop"]')?.childElementCount ?? 0
+    };
+  })()`);
+
+  expect(monthly).toStrictEqual({
+    month: new Date(ctx.installedAtMs).toISOString().slice(0, 7),
+    group: 'By shop',
+    unpriced: true,
+    shops: 0,
+  });
+
+  await ctx.browser.clickButton('By card');
+  await ctx.browser.waitForSelector('ul[aria-label="Spent per card"]');
+  await ctx.browser.view.scrollTo('button[aria-label="Actions for a packet of seeds"]');
+  await ctx.browser.view.click('button[aria-label="Actions for a packet of seeds"]');
+  await ctx.browser.clickButton('Forget item');
+  await ctx.browser.waitForButton('Keep');
+
+  const safeChoice = await ctx.browser.view.evaluate('document.activeElement.textContent');
+
+  expect(safeChoice).toBe('Keep');
+
+  await ctx.browser.view.press('Escape');
+  await ctx.browser.waitForSelector('button[aria-label="Actions for a packet of seeds"]:focus');
   await ctx.browser.clickButton('Never charged');
+  await ctx.browser.waitForButton('Cancel');
+  await ctx.browser.view.press('Escape');
+  await ctx.browser.waitForButton('Never charged');
+
+  const focused = await ctx.browser.view.evaluate('document.activeElement.textContent');
+
+  expect(focused).toBe('Never charged');
+
+  await ctx.browser.clickButton('Never charged');
+  await ctx.browser.waitForButton('Mark as never charged');
+  await ctx.browser.waitForPaint();
+
+  const fits = await ctx.browser.view
+    .evaluate(`[...document.querySelectorAll('main, main button, main input, main li')].every(node => {
+    const box = node.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth;
+  })`);
+
+  expect(fits).toBe(true);
+
+  await ctx.browser.clickButton('Mark as never charged');
   await ctx.browser.waitForText('You marked it as never charged');
   await ctx.browser.view.navigate(`${ctx.url}/wallet`);
 

@@ -9,17 +9,28 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- In Call settings, choose an account and a voice. Allow live speech on that account to start calls.
-  The cost stays unknown until you set a rate. Changing accounts or models clears the rate.
-- Press "Call", the phone button at the top of a thread. If several agents share the thread, choose
-  one. During the call, check the time, "Mute", "Hang up" and "Show the words". If live speech is
-  off or a call is in progress in another thread, expect a note with the reason and a link instead.
-- bar: every page but the call's thread shows the call's state, "Mute", "Hang up" and "Back to the
-  call".
-- ring: an agent rings, a notification comes, and its link opens the ringing agent's thread with
-  "Answer" and "Decline".
-- transcript: the report in the thread links to "Transcript". Each line there has a "Forget", and a
-  forgotten line shows "— forgotten" in its place.
+- setup: on `/call-settings`, choose an account and a voice. Allow live speech on that account to
+  start calls. The cost stays unknown until you set a rate. Change the account or the model and
+  check that "Dollars a minute" clears. Change it back and check the saved price.
+- disconnect: open the account on `/model-providers` and press "Disconnect". Check that you can read
+  what stops, then press "Keep" to stay connected.
+- incoming calls: change "Do not disturb" in "Session controls". Check the switch in "General" and
+  "Call settings". Check that a draft change to the voice stays.
+- call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
+  "Mute", "Hang up" and "Transcript". With several agents in the thread, "Call" asks who. While live
+  speech is off, or a call runs for another thread, it starts nothing and opens a note that says
+  why, with a link.
+- bar: during a call, visit another page in the same tab. Check the call status and agent name when
+  available. Press "Mute". Press "Back to the call" to return to the thread. Check that the
+  microphone stays muted.
+- ring: follow the notice to the ringing agent's thread. Look for the caller and time left to
+  answer. Press "Answer" or "Decline".
+- transcript: press "Transcript" on the call or its report. Use "Show more" for later lines or "Show
+  earlier words" during the call. Press "Read full line" on a shortened line. To erase a line, open
+  "Line actions", press "Forget", then "Forget for good". Reload and check the marker.
+- call log: during a call, open "Call log actions" and press "Mark interruption". Visit another
+  page, return with "Back to the call" and check the count. Press "Save call log" and check that the
+  download starts. Can't be driven: the browser reports the name and URL but can't read the file.
 - quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
   is in progress, or live speech is unavailable.
@@ -45,24 +56,24 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open "Call settings" in Tinker to connect the speech service and choose a voice.
+- Open "Model providers" in Tinker to connect the speech service, and "Call settings" to choose a
+  voice.
 - Open a thread and press "Call".
 - Ask in a thread to be rung, then open the notification.
 
 ## How to drive it
 
-On `local`, open `/call-settings`, expand "Connect an account" and press "Connect" beside xAI by
-ref. Follow the [account setup](feature-models.md#connect-an-account) with the speech stand-in's
-key. Pick the live speech model by ref before saving.
+On `local`, follow the [account setup](feature-models.md#connect-an-account) for xAI with the speech
+stand-in's key:
 
 ```wringer
 bun verify browser type --label 'Account name' --value 'Hillside'
-bun verify browser type --label Key --value a-stand-in-speech-key
-bun verify browser check --role checkbox --name 'Allow live speech'
+bun verify browser type --role textbox --name 'API key' --value a-stand-in-speech-key
 bun verify browser snapshot
 ```
 
-Press "Save the key". Check the selection under "Settings". To check the assistant's approval
+Press "Connect" in the dialog by its ref. Tick "Allow live speech", pick the live speech model by
+ref and press "Save". Check the account on `/call-settings`. To check the assistant's approval
 instead, leave live speech off. Ask for it with `calls_allow` and the account's `connectionID`.
 Check the [card](feature-approvals.md) for the destination and what the call sends.
 
@@ -142,7 +153,7 @@ call ended and how many minutes it was charged for, then press "Retire" on the r
 bun verify db query "select state, ended_by, minutes from calls_calls order by opened_seq desc limit 1"
 ```
 
-Before pressing "Hang up" or "Stop live speech", queue a reply for the report with
+Before pressing "Hang up" or turning live speech off, queue a reply for the report with
 `action script-reply --text`. If somebody spoke and the conversation model can summarise the call,
 queue the summary first. "Test model" can summarise calls.
 
@@ -166,7 +177,8 @@ bun verify db query "select call_id, state, ended_by from calls_calls order by o
 ```
 
 To miss a ring, run `bun verify action advance-clock --minutes 1`. The page at its link then shows
-"The call went unanswered." To have a ring refused, tick "Do not disturb" on `/call-settings` first.
+"The call went unanswered." To have a ring refused, turn on "Do not disturb" on `/call-settings`
+first.
 
 Set quiet hours to cover the current time as the [notifications map](feature-notifications.md)
 describes. Request a ring four times as above. Open each ring's link and decline the call before
@@ -177,9 +189,13 @@ model input.
 
 ## Gotchas
 
+- Allow live speech on an account before you start a call. If you leave the price blank, you can
+  still call, but "Spending" shows an unknown cost. After you change the account or the model, enter
+  the new price even if both models cost the same.
+
 - `browser goto` loads the page again, and the new page doesn't carry the call. Change pages with
   the links in the navigation while a call goes on.
-- To check the locked browser during a call, set "Minutes without a touch" to 1 on `/passkeys`.
+- To check the locked browser during a call, set "Minutes of inactivity" to 1 on `/this-browser`.
   Start a call and leave the page alone for over a minute. Keep the clock running at real speed
   because moving it without `--off` drops the browser's connection.
 - After a call, press "Close" to bring back "Call".

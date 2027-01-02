@@ -1,34 +1,20 @@
+import { CodeBlock, List, Row } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import type { SkillFile } from './types.ts';
 
-export interface SkillFilesListProps {
+interface SkillFilesListProps {
   readonly label: string;
-  readonly files: readonly SkillFile[];
+  readonly files: readonly { readonly path: string; readonly text: ReactNode }[];
 }
-
-const fileText = css({
-  fontFamily: 'mono',
-  fontSize: 'sm',
-  lineHeight: '1.65',
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
-  padding: '4',
-  backgroundColor: 'surface',
-  borderRadius: 'panel',
-});
 
 // Every file of a skill, to read.
 export function SkillFilesList(props: SkillFilesListProps): ReactNode {
   return (
-    <ul aria-label={props.label} className={pageStyles.list}>
+    <List aria-label={props.label} density="compact">
       {props.files.map((file) => (
-        <li className={pageStyles.row} aria-label={file.path} key={file.path}>
-          <h3 className={css({ textStyle: 'panelTitle' })}>{file.path}</h3>
-          <pre className={fileText}>{file.text}</pre>
-        </li>
+        <Row aria-label={file.path} key={file.path} title={file.path} titleLevel={3}>
+          <CodeBlock label={`Text of ${file.path}`}>{file.text}</CodeBlock>
+        </Row>
       ))}
-    </ul>
+    </List>
   );
 }

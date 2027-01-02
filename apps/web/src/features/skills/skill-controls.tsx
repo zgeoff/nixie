@@ -1,14 +1,14 @@
+import { ActionMenu, ConfirmDialog, Pressable } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { WrittenSkill } from './types.ts';
 import { useSkillReads } from './use-skill-reads.ts';
 
@@ -21,7 +21,7 @@ export interface SkillControlsProps {
 // Retire the skill in force, bring back a retired one, or forget it.
 export function SkillControls(props: SkillControlsProps): ReactNode {
   const skill = props.skill;
-  const [isForgetting, setForgetting] = useState(false);
+  const [confirm, setConfirm] = useState<'retire' | 'forget' | null>(null);
   const retire = usePress('skills.retire', skill);
   const restore = usePress('skills.restore', skill);
   const isCatchingUp = useCatchingUp('skills.open');
@@ -34,61 +34,85 @@ export function SkillControls(props: SkillControlsProps): ReactNode {
         .with('restore', () => runOperation(restore, { name: skill.name }))
         .exhaustive();
     },
+    onSuccess: () => {
+      setConfirm(null);
+    },
     onSettled: readAgain,
   });
 
   const isOff = change.isPending || isCatchingUp;
 
+  const close = () => {
+    change.reset();
+
+    setConfirm(null);
+  };
+
+  const actions = [
+    {
+      label: 'Forget',
+      disabled: isOff,
+      onSelect: () => {
+        setConfirm('forget');
+      },
+    },
+  ];
+
+  if (skill.state === 'in-force') {
+    actions.unshift({
+      label: 'Retire',
+      disabled: isOff,
+      onSelect: () => {
+        setConfirm('retire');
+      },
+    });
+  }
+
+  const failure = <PressError error={change.error}>The change did not finish.</PressError>;
+
   return (
     <>
-      <div className={pageStyles.actions}>
-        {skill.state === 'retired' ? (
-          <button
-            className={pageStyles.button}
-            disabled={isOff}
-            onClick={() => {
-              change.mutate('restore');
-            }}
-            type="button"
-          >
-            Bring back
-          </button>
-        ) : null}
-        {skill.state === 'in-force' ? (
-          <button
-            className={pageStyles.button}
-            disabled={isOff}
-            onClick={() => {
-              change.mutate('retire');
-            }}
-            type="button"
-          >
-            Retire
-          </button>
-        ) : null}
-        {isForgetting ? null : (
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              setForgetting(true);
-            }}
-            type="button"
-          >
-            Forget
-          </button>
-        )}
-      </div>
-      <PressWait press={retire} />
-      <PressWait press={restore} />
-      {change.isError ? (
-        <p role="alert">{describePressError('The change did not finish.', change.error)}</p>
+      {skill.state === 'retired' ? (
+        <Pressable
+          label="Bring back"
+          size="small"
+          kind="sky"
+          disabled={isOff}
+          onClick={() => {
+            change.mutate('restore');
+          }}
+          type="button"
+        />
       ) : null}
-      {isForgetting ? (
+      <ActionMenu label="Skill actions" items={actions} />
+      {confirm === 'retire' && skill.state === 'in-force' ? (
+        <ConfirmDialog
+          cancelLabel="Keep active"
+          confirmLabel="Retire skill"
+          heading={`Retire ${skill.name}?`}
+          isDisabled={isOff}
+          isPending={change.isPending && retire.openSheet === null}
+          onCancel={close}
+          onConfirm={() => {
+            change.mutate('retire');
+          }}
+          status={
+            <>
+              <PressWait press={retire} />
+              {failure}
+            </>
+          }
+        >
+          You can bring it back with its files and history.
+        </ConfirmDialog>
+      ) : (
+        failure
+      )}
+      <PressWait press={restore} />
+      {confirm === 'forget' ? (
         <ForgetConfirmation
           label="Forget this skill"
-          onClosed={() => {
-            setForgetting(false);
-          }}
+          onClosed={close}
           onForgotten={() => {
             props.onForgotten();
             void readAgain();

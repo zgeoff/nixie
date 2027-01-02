@@ -125,6 +125,14 @@ const refusal = z.strictObject({
   ]),
 });
 
+interface WordTypeQuery {
+  readonly omitsReferenceTypes: true;
+}
+
+// The types of message that hold words, known once the host starts. A reference type keeps its words
+// on another message, so a read whose lookup gives that message a place leaves the type out.
+export type ListWordTypes = (query?: WordTypeQuery) => readonly string[];
+
 type ReadRecordInput = z.input<typeof input> & Readonly<Record<string, unknown>>;
 
 export type ReadRecordOperation = Operation<
@@ -157,11 +165,10 @@ const DEFAULT_LIMIT = 20;
 const MIN_SIMILARITY = 0.3;
 
 // Reads what was said on a thread: the words it was sent and the words it said. Every thread whose
-// run holds the operation may read every other. listWordTypes gives the types of message that hold
-// words, known once the host starts.
+// run holds the operation may read every other.
 export function buildReadRecord(
   search: SearchQueries,
-  listWordTypes: () => readonly string[],
+  listWordTypes: ListWordTypes,
   scrubText: (text: string) => string,
   lookup?: OrdinaryRecordLookup,
 ): ReadRecordOperation {
@@ -194,7 +201,10 @@ export function buildReadRecord(
           {
             lookup,
             inboxSearch: search,
-            types: listWordTypes(),
+            types:
+              request.messageID === undefined
+                ? listWordTypes({ omitsReferenceTypes: true })
+                : listWordTypes(),
             readerID,
             cursor,
             vector,

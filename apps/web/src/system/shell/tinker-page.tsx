@@ -1,94 +1,90 @@
+import {
+  List,
+  ListHeading,
+  Note,
+  Page,
+  PageHeader,
+  Row,
+  SearchField,
+  SearchToolbar,
+  SlippedCard,
+  Stack,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { css } from '../../styled-system/css';
-import { SearchField } from '../design/search-field/search-field.tsx';
-import { SlippedCard } from '../design/slipped-card/slipped-card.tsx';
+import { useRef, useState } from 'react';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildNavigation } from './build-navigation.ts';
-import { pageStyles } from './page-styles.ts';
 
-const group = css({
-  paddingBlock: '1',
-  paddingInline: '4',
+const groupsGrid = css({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,18rem),1fr))',
+  gap: '6',
+  paddingInlineEnd: 'slipX',
+  paddingBottom: 'slipY',
 });
 
-const link = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  minHeight: '12',
-  borderColor: 'border',
-  '&:not(:last-child)': { borderBottomWidth: '1px' },
-  _hover: { color: 'link' },
-});
+// the line under the last row would double the edge of the card
+const groupCard = css({ paddingInline: '4', '& li:last-child': { borderBottomWidth: '0' } });
 
 export function TinkerPage(): ReactNode {
+  const title = useRef<HTMLHeadingElement>(null);
   const [query, setQuery] = useState('');
-  const needle = query.trim().toLowerCase();
+  const words = query.trim().toLowerCase().split(/\s+/u);
   const links = buildNavigation(useWebModules(), '/tinker').current?.entries ?? [];
 
-  const groups = Object.entries(
-    Object.groupBy(
-      links.filter((entry) =>
-        [entry.label, entry.group, entry.source].some(
-          (name) => name?.toLowerCase().includes(needle) === true,
-        ),
-      ),
-      (entry) => entry.group ?? 'Other',
-    ),
-  );
+  const matches = links.filter((entry) => {
+    const names = [entry.label, entry.group ?? 'Other', entry.source].join(' ').toLowerCase();
+
+    return words.every((word) => names.includes(word));
+  });
+
+  const groups = Object.entries(Object.groupBy(matches, (entry) => entry.group ?? 'Other'));
+  const count = matches.length === 1 ? '1 match' : `${String(matches.length)} matches`;
+
+  const status =
+    matches.length === 0 ? 'No settings match your search. Try a group or service name.' : count;
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Tinker</h1>
-      <SearchField label="Find a setting or service" words={query} onSearch={setQuery} />
-      {groups.length === 0 ? <p role="status">No settings match your search.</p> : null}
-      <div
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,18rem),1fr))',
-          gap: '6',
-          paddingInlineEnd: 'slipX',
-          paddingBottom: 'slipY',
-        })}
-      >
+    <Page>
+      <PageHeader title="Tinker" titleRef={title} />
+      <SearchToolbar
+        isSticky
+        search={
+          <Stack gap="tight">
+            <SearchField
+              label="Find a setting or service"
+              words={query}
+              onSearch={(value) => {
+                setQuery(value);
+                title.current?.scrollIntoView({ block: 'nearest' });
+              }}
+            />
+            <Note role="status">{query.trim() === '' ? null : status}</Note>
+          </Stack>
+        }
+      />
+      <div className={groupsGrid}>
         {groups.map(([name, entries]) => (
-          <section key={name}>
-            <h2
-              className={css({
-                textStyle: 'panelTitle',
-                paddingInlineStart: '2',
-                marginBlock: '2',
-              })}
-            >
-              {name}
-            </h2>
+          <Stack gap="tight" key={name}>
+            <ListHeading size="group" title={name} />
             <SlippedCard variant="panel">
-              <div className={group}>
-                {entries?.map((entry) => (
-                  <Link key={entry.to} className={link} to={entry.to}>
-                    {entry.label}
-                    <svg
-                      aria-hidden="true"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="m6 4 4 4-4 4" />
-                    </svg>
-                  </Link>
-                ))}
+              <div className={groupCard}>
+                <List aria-label={name} density="compact">
+                  {entries?.map((entry) => (
+                    <Row
+                      key={entry.to}
+                      linkArea="row"
+                      title={<Link to={entry.to}>{entry.label}</Link>}
+                    />
+                  ))}
+                </List>
               </div>
             </SlippedCard>
-          </section>
+          </Stack>
         ))}
       </div>
-    </main>
+    </Page>
   );
 }

@@ -40,6 +40,7 @@ test('it asks for the microphone once, stops every track at once, and shows voic
   const status = await rendered.findByRole('status');
 
   expect(status).toHaveTextContent('Voice typing on');
+  expect(rendered.getByText('Tap the microphone on your keyboard to dictate.')).toBeVisible();
   expect(stub.readRequests()).toStrictEqual([{ audio: true }]);
 
   expect(stub.readTracks()).toStrictEqual([
@@ -229,7 +230,7 @@ test('it reports a microphone that does not start, with a way to try again', asy
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert).toHaveTextContent('The microphone did not start. Try again');
+  expect(alert).toHaveTextContent(/^The microphone did not start\./u);
 });
 
 test('it says voice typing needs HTTPS when the page has no media devices', async () => {

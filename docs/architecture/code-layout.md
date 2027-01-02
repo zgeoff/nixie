@@ -80,6 +80,7 @@ inside a sandbox.
 | `modules/working-line`       | feature      | the working line: one short phrase about what the assistant is doing now, which a small model writes while a long turn goes on and somebody watches                    |                                                |
 | `libs/computer-wire`         | lib          | what nixie and the program on the assistant's desktop say to each other: requests, replies, questions and the screen's bytes                                           |                                                |
 | `libs/contract`              | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                                              | `./host`                                       |
+| `libs/design-system`         | lib          | the look that web clients share: components, style functions, design tokens and the Panda preset                                                                       | `./css`, `./panda`                             |
 | `libs/environment`           | lib          | a distribution's settings from the environment, with a refusal for each value it can't read and a list of the names it doesn't know                                    |                                                |
 | `libs/logger`                | lib          | the one log: a JSON line for each event, with no message of an error, known secrets cut, and the errors that the runtime would print                                   |                                                |
 | `libs/mail-text`             | lib          | reads a raw mail, whose every byte a stranger may have written, and writes one                                                                                         | `./test-utils`                                 |
@@ -183,7 +184,8 @@ stand-in from the feature's test utilities.
 
 ## Checks
 
-Run each check from the repo root. CI runs every one of them on each pull request.
+CI runs every one of these checks from the repo root on each pull request. Before you run one
+yourself, see which to leave to CI under "Toolchain" in [AGENTS.md](../../AGENTS.md).
 
 `bun run boundaries` refuses:
 
@@ -234,7 +236,11 @@ Run each check from the repo root. CI runs every one of them on each pull reques
   `'notebook.note'`, or the start of its event kinds, such as `'notebook.'`, in product code whose
   `package.json` doesn't list that package under `dependencies`. The rule, `nixie/declared-names`,
   reads the names from the code of the packages under `modules/`. A name inside a longer text
-  passes, and so does a feature's bare name, such as `'notebook'`, so check for that in review.
+  passes, and so does a feature's bare name, such as `'notebook'`, so check for that in review;
+- a control that a feature of the web client draws itself, such as a `<button>`, and a coloured
+  stripe down a left edge in the web client or the design system. The rule,
+  `nixie/use-shared-parts`, names the [shared part](#adding-a-shared-part) to use instead. It allows
+  an `<input>` that picks a file.
 
 The web client is one package, so for `nixie/declared-names` each folder under
 `apps/web/src/features/` stands for the package of the same name under `modules/`, and takes its
@@ -267,7 +273,20 @@ example, the kernel may write `time`, because a time is a kind of field there.
   Run `bun run contract:snapshot`, and review the diff for a break;
 - a change to the edges that lets through an import that
   [`import-edges.test.ts`](../../import-edges.test.ts) lists as refused;
-- a `core` zone that differs from the core packages in `reserved-kinds.ts`.
+- a `core` zone that differs from the core packages in `reserved-kinds.ts`;
+- a part that `libs/design-system/` exports and no section of its gallery shows.
+
+## Adding a shared part
+
+The design system in `libs/design-system/` draws each control and layout that the web client's
+screens share, so that every screen looks and works alike. When a part lacks something a screen
+needs, extend that part. The [lint check](#checks) refuses a feature that draws its own.
+
+1. Put a new part in a folder of its own under `libs/design-system/src/`, and export it from
+   `src/index.ts`.
+2. Show it in a section, a file in `libs/design-system/gallery/sections/`.
+3. Run `bun run --cwd libs/design-system gallery`, which serves a page that shows every part in the
+   light and dark themes.
 
 ## Removing a feature
 

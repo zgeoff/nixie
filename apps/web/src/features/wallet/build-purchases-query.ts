@@ -20,5 +20,6 @@ export function buildPurchasesQuery(nixie: NixieClient, visitID: string) {
       }),
     getNextPageParam: (page) => page.next,
     gcTime: 0,
+    meta: { hidesOldOnFailure: true },
   });
 }

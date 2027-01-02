@@ -1,8 +1,8 @@
+import { ErrorNote, Inline, Note, Pressable, SettingRow, TextField } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { useState } from 'react';
+import { PressError } from '../../../system/act/press-error.tsx';
 
 interface HeartbeatSettingProps {
   readonly minutes: number | null;
@@ -17,65 +17,84 @@ interface Draft {
 }
 
 export function HeartbeatSetting(props: HeartbeatSettingProps): ReactNode {
-  const headingID = useId();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const write = useMutation({ mutationFn: props.writeHeartbeat });
 
-  // What you wrote stands only over the minutes you saw as you wrote it.
+  // Keep the receipt when the read catches up with a save. A different interval retires it,
+  // even if a later change happens to put the old value back.
   if (draft !== null && draft.over !== props.minutes) {
-    setDraft(null);
+    const isOurSave = (write.isPending || write.isSuccess) && write.variables === props.minutes;
+    const current = isOurSave ? { text: String(props.minutes ?? ''), over: props.minutes } : null;
+
+    setDraft(current);
   }
 
   const text = draft?.text ?? String(props.minutes ?? '');
   const heartbeat = parseHeartbeat(text);
-  const write = useMutation({ mutationFn: props.writeHeartbeat });
-  const canWrite = heartbeat !== null && !props.isCatchingUp && !write.isPending;
+  const saved = draft !== null && write.isSuccess;
+
+  const canWrite =
+    heartbeat !== null && draft !== null && !saved && !props.isCatchingUp && !write.isPending;
 
   return (
-    <section aria-labelledby={headingID} className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading} id={headingID}>
-        Heartbeat
-      </h2>
-      <p className={pageStyles.muted}>
-        Each agent here gets a turn of its own once it has been idle this long. Leave it blank for
-        off.
-      </p>
-      <form
-        aria-labelledby={headingID}
-        className={pageStyles.form}
-        onSubmit={(event) => {
-          event.preventDefault();
+    <form
+      aria-label="Heartbeat"
+      onSubmit={(event) => {
+        event.preventDefault();
 
-          if (canWrite) {
-            write.mutate(heartbeat.minutes);
-          }
-        }}
+        if (canWrite) {
+          write.mutate(heartbeat.minutes);
+        }
+      }}
+    >
+      <SettingRow
+        control={(ids) => (
+          <Inline>
+            <TextField
+              aria-describedby={ids.describedBy}
+              aria-invalid={heartbeat === null}
+              aria-label="Minutes between heartbeats"
+              inputMode="numeric"
+              label="Heartbeat"
+              labelPlacement="hidden"
+              onChange={(event) => {
+                setDraft({ text: event.target.value, over: props.minutes });
+
+                write.reset();
+              }}
+              placeholder="Off"
+              readOnly={write.isPending}
+              size={4}
+              suffix="min"
+              value={text}
+            />
+            <Pressable
+              disabled={!canWrite}
+              kind="sky"
+              label={write.isPending ? 'Saving…' : 'Save'}
+              size="small"
+              type="submit"
+            />
+          </Inline>
+        )}
+        hint={
+          heartbeat === null ? (
+            <ErrorNote>
+              Write a whole number of minutes from 1, or leave it blank for off.
+            </ErrorNote>
+          ) : (
+            'Wake idle agents. Clear to turn off.'
+          )
+        }
+        label="Heartbeat"
       >
-        <label>
-          Minutes between heartbeats{' '}
-          <input
-            disabled={write.isPending}
-            inputMode="numeric"
-            onChange={(event) => {
-              setDraft({ text: event.target.value, over: props.minutes });
-
-              write.reset();
-            }}
-            value={text}
-          />
-        </label>
-        <button className={pageStyles.button} disabled={!canWrite} type="submit">
-          Save
-        </button>
-        {heartbeat === null ? (
-          <p role="status">Write a whole number of minutes from 1, or leave it blank for off.</p>
-        ) : null}
         {props.waitingForPress}
-        {write.isSuccess ? <p role="status">Saved.</p> : null}
-        {write.isError ? (
-          <p role="alert">{describePressError('The heartbeat did not change.', write.error)}</p>
-        ) : null}
-      </form>
-    </section>
+        {saved ? <Note role="status">Saved.</Note> : null}
+        {draft === null ? null : (
+          <PressError error={write.error}>The heartbeat did not change.</PressError>
+        )}
+      </SettingRow>
+    </form>
   );
 }
 

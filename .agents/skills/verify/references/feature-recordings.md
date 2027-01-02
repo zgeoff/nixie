@@ -9,8 +9,8 @@ behind "+" in the composer and needs no account.
 
 ## Sub-features
 
-- Attach a recording even before connecting a listening service. "Stop recordings" ends that
-  account's access to audio without disabling pictures.
+- Attach a recording even before connecting a listening service. Turn off an account's "Recordings
+  for" switch to end its access to audio and leave its pictures on.
 - Enter prices from $0 to $100. nixie caps each
   [price](../../../../modules/recordings/src/settings/build-recordings-settings.ts) to catch
   misplaced decimals. The total for a question can exceed $100. See the cost under "Listening to
@@ -25,7 +25,7 @@ behind "+" in the composer and needs no account.
 
 ## How a user reaches it
 
-- Open "Recordings" in the main navigation.
+- In Tinker, open "Recordings".
 - In the conversation, press "+", then "Recording".
 
 ## How to drive it
@@ -38,9 +38,10 @@ bun verify browser goto /recordings
 bun verify browser snapshot --until-text 'Model and prices'
 ```
 
-Press "Save" after choosing the account. Read why nixie can't listen yet. Press "Allow recordings"
-on that account and reload. To compare prices, change the price of a question to zero, then choose
-another account and check which prices the page keeps.
+Press "Save" after choosing the account. Read why nixie can't listen yet. Turn on the "Recordings
+for" switch with that account's name and reload. Change the price of a question to zero, press
+"Save" and wait for "Saved." Reload the page and check the saved price. Then choose another account
+and check that both prices clear.
 
 Send a file with `send-upload` because the browser commands can't pick a file. Use `bun -e` to write
 `buildMP3Bytes(12)` from

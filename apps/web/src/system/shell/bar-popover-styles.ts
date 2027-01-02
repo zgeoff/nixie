@@ -1,4 +1,4 @@
-import { css } from '../../styled-system/css';
+import { css } from '@heynixie/design-system/css';
 
 // What a control in the top bar of a thread opens. It lies over the messages, so they keep their
 // room and their place.
@@ -12,7 +12,7 @@ export const barPopoverStyles = css({
   flexDirection: 'column',
   gap: '2',
   insetInline: '3',
-  maxHeight: '60dvh',
+  maxHeight: 'min(36rem, max(9rem, var(--panel-room, 60dvh)))',
   overflowY: 'auto',
   overscrollBehavior: 'contain',
   paddingBlock: '4',

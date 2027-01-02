@@ -16,7 +16,8 @@ test.each([
   ],
   ['features/garden/bed.tsx', '../../system/act/run-operation.ts', []],
   ['features/garden/bed.tsx', './plot.ts', []],
-  ['system/shell/app-shell.tsx', '../../styled-system/css', []],
+  ['system/shell/app-shell.tsx', '../../start-web.tsx', []],
+  ['system/shell/app-shell.tsx', '@heynixie/design-system/css', []],
   ['index.ts', './features/garden/garden-module.ts', []],
 ])('it reads %s importing %s as %o', (path, specifier, expected) => {
   expect(collectCrossImports([{ path, imports: [specifier] }])).toStrictEqual(expected);

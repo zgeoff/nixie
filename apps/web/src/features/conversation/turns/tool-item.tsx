@@ -1,46 +1,52 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { css } from '../../../styled-system/css';
 import { ActionContents } from '../../../system/activity/action-contents.tsx';
+import { ToolRow } from '../../../system/activity/tool-row.tsx';
 import { formatToolOutcome } from './format-tool-outcome.ts';
+import { pickToolTone } from './pick-tool-tone.ts';
 import type { PlacedTool } from './types.ts';
 
 export interface ToolItemProps {
   readonly tool: PlacedTool;
+  readonly order?: number;
+  readonly transcript?: ReactNode;
+  readonly expanded?: boolean;
+  readonly onExpand?: (open: boolean) => void;
 }
 
-const opener = css({
-  cursor: 'pointer',
-  textAlign: 'start',
-  _before: { content: '"▸ "' },
-  _expanded: { _before: { content: '"▾ "' } },
-  _hover: { textDecoration: 'underline' },
-});
-
-// One tool of a turn. It opens in place to what it was given and what came back, which loads only
-// then. A tool that began no action has neither.
+// One tool of a turn. It opens to what it was given and what came back, which loads only then. The
+// transcript keeps the words of calls such as tool searches that began no action.
 export function ToolItem(props: ToolItemProps): ReactNode {
-  const [isOpen, setOpen] = useState(false);
-  const actionID = props.tool.actionID;
-  const words = formatToolOutcome(props.tool);
+  const tool = props.tool;
+  const result = tool.record?.result ?? tool.outcome;
+  const isSearch = tool.name === 'tool_search' && result === 'done';
 
-  if (actionID === null) {
-    return <li>{words}</li>;
-  }
+  const contents =
+    tool.actionID === null ? (
+      props.transcript
+    ) : (
+      <ActionContents
+        actionID={tool.actionID}
+        toolName={tool.name}
+        operation={tool.record?.operation}
+        offersForget
+        shows="input-and-result"
+      />
+    );
 
   return (
-    <li>
-      <button
-        aria-expanded={isOpen}
-        className={opener}
-        onClick={() => {
-          setOpen(!isOpen);
-        }}
-        type="button"
-      >
-        {words}
-      </button>
-      {isOpen ? <ActionContents actionID={actionID} offersForget shows="input-and-result" /> : null}
-    </li>
+    <ToolRow
+      isOpen={props.expanded}
+      label={tool.change?.label ?? (isSearch ? 'Searched for a tool' : formatToolOutcome(tool))}
+      onToggle={props.onExpand}
+      order={props.order}
+      tone={pickToolTone(tool)}
+    >
+      {contents === undefined ? undefined : (
+        <>
+          {tool.change?.details}
+          {contents}
+        </>
+      )}
+    </ToolRow>
   );
 }

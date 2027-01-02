@@ -5,14 +5,13 @@ tool or a model because of its cost.
 
 ## Sub-features
 
-- paid tools: each with what it cost today, this week and this month. "Show the charges" opens each
-  charge of the day, the week or the month. A search that the service didn't bill shows as given
-  back.
-- an unknown price: a charge reads "unknown price" when nixie knows no price for it. The total then
-  reads "at least", or "unknown" when the known charges add up to zero. To see an unknown price,
+- paid tools: open a tool's amount for today, this week or this month. Read that period's charges
+  newest first. Check for "Credited back" on refunded charges. The total excludes them.
+- an unknown price: for a charge with no price, look for "unknown price". Check for "at least" in
+  the total, or "unknown" when the known charges add up to zero. To see an unknown price,
   [start a call](feature-calls.md) without setting a price per minute.
-- models: what each model cost today and this month, by provider. A total reads "at least" when
-  nixie can't tell what one of its requests cost, and "unknown" when the others cost nothing.
+- models: what each model cost today and this month, by provider. Look for "at least" when nixie
+  can't tell what one of its requests cost, and "unknown" when the others cost nothing.
 - a second currency: each figure also shows about how much it is in the currency set in
   `NIXIE_DISPLAY_CURRENCY`, with the date of the rate. Can't be driven: the test build sets no
   second currency.
@@ -21,13 +20,18 @@ tool or a model because of its cost.
 
 ## How a user reaches it
 
-- Open "Spending" in the main navigation.
+- In "Tinker", open "Spending" under "Costs and health". To find it by group and page, type
+  `costs spending` in "Find a setting or service". The list narrows as you type.
+- Press "Clear the search" to bring back the other groups. Focus stays in the search field.
+- The search covers only the settings this browser can open. On a build without grouped navigation,
+  use the "Spending" link in the main navigation.
 
 ## How to drive it
 
 Check web charges only on `local` with the scripted model. On `preview`, a search can cost money.
-Follow the [web map](feature-web.md) to search. Then open the page and read the charge under "Web
-search".
+Follow the [web map](feature-web.md) to search. In Spending, open today's amount under "Web search".
+Switch to "This week" and compare the total with the charges. Follow "Spending" back to the original
+amount. Open a charge list again and reload to check that the link keeps the tool and period.
 
 ```wringer
 bun verify browser goto /spending

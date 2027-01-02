@@ -45,6 +45,11 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'agents',
+    summary: 'Choose an agent, its model and what it can use',
+    area: 'Conversation',
+  },
+  {
     name: 'instructions',
     summary: 'Write the persona, and change a prompt part by part',
     area: 'Conversation',

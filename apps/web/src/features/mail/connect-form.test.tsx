@@ -8,7 +8,7 @@ import { ConnectForm } from './connect-form.tsx';
 function setupTest() {
   const user = userEvent.setup();
   const stub = buildStubNixie({});
-  const page = render(<ConnectForm />, { nixie: stub.nixie });
+  const page = render(<ConnectForm isDisabled={false} />, { nixie: stub.nixie });
 
   return { user, stub, page };
 }

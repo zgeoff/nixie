@@ -1,7 +1,8 @@
+import { ActionMenu, ConfirmDialog, Empty, List, Row, Section } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useState } from 'react';
 import { ReplyText } from '../../system/text/reply-text.tsx';
+import { ChangeStatus } from './change-status.tsx';
 import { formatDay } from './format-day.ts';
 import type { MomentPartProps, MomentRead } from './types.ts';
 import { useMomentChange } from './use-moment-change.ts';
@@ -13,49 +14,72 @@ export interface MomentReflectionsProps extends MomentPartProps {
 
 export function MomentReflections(props: MomentReflectionsProps): ReactNode {
   const moment = props.moment;
-  const change = useMomentChange('moments.remove-reflection', moment);
+  const [asked, setAsked] = useState<{ reflectionID: string; version: number } | null>(null);
+
+  const close = () => {
+    setAsked(null);
+  };
+
+  const change = useMomentChange('moments.remove-reflection', moment, close);
 
   return (
-    <section aria-label="Reflections">
-      <h2 className={pageStyles.subheading}>Reflections</h2>
+    <Section size="group" title="Reflections">
       {props.reflections.length === 0 ? (
-        <p className={pageStyles.muted}>No model has reflected on this moment yet.</p>
+        <Empty>No model has reflected on this moment yet.</Empty>
       ) : (
-        <ul className={pageStyles.list}>
+        <List density="compact">
           {props.reflections.map((reflection) => {
             const label = `${reflection.model}, ${formatDay(reflection.atMs)}`;
 
             return (
-              <li
+              <Row
                 aria-label={`Reflection by ${label}`}
-                className={pageStyles.row}
+                end={
+                  <ActionMenu
+                    label={`Reflection actions for ${label}`}
+                    items={[
+                      {
+                        label: 'Remove this reflection',
+                        disabled: change.isOff,
+                        onSelect: () => {
+                          setAsked({
+                            reflectionID: reflection.reflectionID,
+                            version: moment.version,
+                          });
+                        },
+                      },
+                    ]}
+                  />
+                }
                 key={reflection.reflectionID}
+                title={label}
               >
-                <span className={pageStyles.muted}>{label}</span>
                 <ReplyText text={reflection.text} />
-                <div className={pageStyles.actions}>
-                  <button
-                    className={pageStyles.button}
-                    disabled={change.isOff}
-                    onClick={() => {
+                {asked?.reflectionID === reflection.reflectionID ? (
+                  <ConfirmDialog
+                    cancelLabel="Keep"
+                    confirmLabel="Remove"
+                    heading="Remove this reflection?"
+                    isDisabled={change.isOff}
+                    isPending={change.isBusy}
+                    onCancel={close}
+                    onConfirm={() => {
                       change.send({
                         momentID: moment.momentID,
-                        version: moment.version,
-                        reflectionID: reflection.reflectionID,
+                        version: asked.version,
+                        reflectionID: asked.reflectionID,
                       });
                     }}
-                    type="button"
+                    status={<ChangeStatus change={change} />}
                   >
-                    Remove this reflection
-                  </button>
-                </div>
-              </li>
+                    You’ll remove the reflection by {label}. Your note and the conversation stay.
+                  </ConfirmDialog>
+                ) : null}
+              </Row>
             );
           })}
-        </ul>
+        </List>
       )}
-      {change.failure === null ? null : <p role="alert">{change.failure}</p>}
-      <PressWait press={change.press} />
-    </section>
+    </Section>
   );
 }

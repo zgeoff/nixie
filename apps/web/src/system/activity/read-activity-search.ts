@@ -1,5 +1,5 @@
 export interface ActivitySearch {
-  // the one action to show, or none for the whole list
+  // the action where the timeline starts, or none for the latest activity
   readonly action?: string;
 }
 

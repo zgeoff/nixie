@@ -1,9 +1,12 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { buildMomentsModule } from './build-moments-module.tsx';
 import { MomentsPage } from './moments-page.tsx';
 import { buildMockMomentRead } from './test-utils/build-mock-moment-read.ts';
 import { buildMockMomentSummary } from './test-utils/build-mock-moment-summary.ts';
@@ -14,17 +17,19 @@ function setupTest() {
     'moments.find': { moments: [], next: null, isMeaningReady: true },
   });
 
+  const timer = buildStubTimer();
   const lock = buildStubLock();
   const onSearch = mock<(search: MomentsSearch) => void>();
 
   return {
     stub,
+    timer,
     lock,
     onSearch,
     user: userEvent.setup(),
     open: (search: MomentsSearch = {}) =>
       renderWithRouter(<MomentsPage onSearch={onSearch} search={search} />, {
-        nixie: stub.nixie,
+        nixie: { ...stub.nixie, startTimer: timer.startTimer },
         lock: lock.lock,
         modules: [
           {
@@ -121,7 +126,8 @@ test('it says who kept a moment, when it changed, its reflections and that it is
   const origin = await within(row).findByRole('link', { name: 'Garden plan' });
 
   expect(origin).toHaveAttribute('href', '/threads/garden-plan');
-  expect(row).toHaveTextContent(/Kept in Garden plan.* · edited .* · 2 reflections · retired$/u);
+  expect(row).toHaveTextContent(/Kept in Garden plan.* · edited .* · 2 reflections$/u);
+  expect(within(row).getByText('Retired')).toBeVisible();
   expect(times).toStrictEqual(['2026-10-01T09:00:00.000Z', new Date(editedAtMs).toISOString()]);
 });
 
@@ -150,6 +156,98 @@ test('it shows older moments when you ask for them', async () => {
   expect(rendered.getAllByRole('listitem')).toHaveLength(2);
   expect(rendered.queryByRole('button', { name: 'Show older moments' })).toBeNull();
   expect(ctx.stub.calls.at(-1)?.input).toStrictEqual({ limit: 50, after: '40' });
+});
+
+test('it asks for the older moments again when they did not load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary({ title: 'The ladder on the stairs' })],
+    next: '40',
+    isMeaningReady: true,
+  });
+
+  const rendered = ctx.open();
+
+  const older = await rendered.findByRole('button', { name: 'Show older moments' });
+
+  ctx.stub.updateResult('moments.find', { kind: 'unreachable', operation: 'moments.find' });
+
+  await ctx.user.click(older);
+
+  const alert = await rendered.findByRole('alert');
+
+  await ctx.user.click(older);
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.input)).toStrictEqual([
+      { limit: 50 },
+      { limit: 50, after: '40' },
+      { limit: 50, after: '40' },
+    ]);
+  });
+
+  expect(alert).toHaveTextContent('Older moments did not load.');
+  expect(rendered.getByRole('link', { name: 'The ladder on the stairs' })).toBeVisible();
+  expect(rendered.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+test('it keeps the moments in view while a filter changes', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary({ title: 'Herb bed' })],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  const rendered = renderLivePages({
+    module: buildMomentsModule({ memory: null }),
+    path: '/moments',
+    stub: ctx.stub,
+  });
+
+  const row = await rendered.findByRole('listitem', { name: 'Herb bed' });
+
+  const gate = ctx.stub.hold('moments.find');
+
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Show retired moments' }));
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.filter((call) => call.operation === 'moments.find')).toHaveLength(2);
+  });
+
+  expect(row).toBeVisible();
+
+  gate.resolve();
+});
+
+test('it keeps the last moments when a new search fails', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary({ title: 'The ladder on the stairs' })],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  const rendered = renderLivePages({
+    module: buildMomentsModule({ memory: null }),
+    path: '/moments?query=ladder',
+    stub: ctx.stub,
+  });
+
+  const row = await rendered.findByRole('listitem', { name: 'The ladder on the stairs' });
+
+  ctx.stub.updateResult('moments.find', { kind: 'unreachable', operation: 'moments.find' });
+
+  await ctx.user.type(rendered.getByRole('searchbox', { name: 'Words' }), 's{Enter}');
+
+  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
+    'The moments did not load. These are still the earlier results.',
+  );
+
+  expect(row).toBeVisible();
 });
 
 test('it searches for the words you type', async () => {
@@ -225,7 +323,7 @@ test('it loads the moments again after a read that failed', async () => {
 
   const rendered = ctx.open();
 
-  const again = await rendered.findByRole('button', { name: 'Load them again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   ctx.stub.updateValue('moments.find', { moments: [], next: null, isMeaningReady: true });
 
@@ -308,4 +406,95 @@ test('it saves nothing when the browser locks before the export ends', async () 
   await rendered.findByText(/^The export did not finish, so nothing was saved\./u);
 
   expect(createURL).not.toHaveBeenCalled();
+});
+
+test('it searches while you type without dropping the agent or retired filter', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open({ whose: 'system', retired: true });
+
+  const words = await rendered.findByRole('searchbox', { name: 'Words' });
+
+  await ctx.user.type(words, 'marsh');
+
+  act(() => {
+    ctx.timer.advance(300);
+  });
+
+  expect(ctx.onSearch).toHaveBeenCalledExactlyOnceWith({
+    query: 'marsh',
+    whose: 'system',
+    retired: true,
+  });
+});
+
+test('it keeps the filters on a moment link', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary({ title: 'First light' })],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  const rendered = ctx.open({ query: 'light', whose: 'system', retired: true });
+
+  const link = await rendered.findByRole('link', { name: 'First light' });
+
+  const search = new URL(link.getAttribute('href') ?? '', 'https://app.example').searchParams;
+
+  expect(Object.fromEntries(search)).toStrictEqual({
+    query: 'light',
+    whose: 'system',
+    retired: 'true',
+  });
+});
+
+test('it clears every filter when there is no match for the selected agent', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open({ whose: 'system', retired: true });
+
+  const clear = await rendered.findByRole('button', { name: 'Clear filters' });
+
+  await ctx.user.click(clear);
+
+  expect(ctx.onSearch).toHaveBeenCalledExactlyOnceWith({});
+});
+
+test('it keeps a moment in view during search and removes it when the result is empty', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary({ title: 'Herb bed' })],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  const rendered = renderLivePages({
+    module: buildMomentsModule({ memory: null }),
+    path: '/moments',
+    stub: ctx.stub,
+  });
+
+  const row = await rendered.findByRole('listitem', { name: 'Herb bed' });
+
+  const search = rendered.getByRole('searchbox', { name: 'Words' });
+  const gate = ctx.stub.hold('moments.find');
+
+  ctx.stub.updateValue('moments.find', { moments: [], next: null, isMeaningReady: true });
+
+  await ctx.user.type(search, 'rose{Enter}');
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.filter((call) => call.operation === 'moments.find')).toHaveLength(2);
+  });
+
+  expect(row).toBeVisible();
+  expect(search).toHaveFocus();
+  expect(rendered.queryByText('No moment matches the search.')).toBeNull();
+
+  gate.resolve();
+
+  await rendered.findByText('No moment matches the search.');
+
+  expect(row).not.toBeInTheDocument();
 });

@@ -8,22 +8,24 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- On Health, check plan sign-ins under "Models". A provider that refused a key or ended a sign-in
-  appears under "Not ready". Check that nixie omits the user's account name from the warning because
-  the warning can appear on a locked screen.
-- Under "Not ready", check which parts need attention. When all parts are ready, that heading
-  disappears.
-- platform issues: a line on every page for each one, which opens the page that fixes it. It shows
-  and goes without a reload. One that only the user can fix shows at the first check, and any other
-  after 10 minutes. A browser with notices on gets it in the notice of waiting cards.
-- issue triggers: an agent can set a trigger for platform issues, and then hears when one starts and
-  clears.
-- addresses: `/health/ready` answers one word to whatever runs nixie, and never names a part.
+- status: read how nixie is doing even when no checks appear. You can't tell whether nixie is ready
+  from the count alone.
+- checks: read the "Health checks" list below the summary. Look first for "Not ready" and the reason
+  beside each failed check. Ready checks with notes, such as plan sign-ins under "Models", come
+  next, followed by the other ready checks.
+- sign-in warnings: a provider that refused a key or ended a sign-in appears as "Not ready". Check
+  that nixie omits the user's account name from the warning, because the warning can appear on a
+  locked screen.
+- platform issues: look for a link to the affected page. Check that it appears and clears without
+  reloading. An issue only the user can fix appears at the first check. Others appear after ten
+  minutes. A browser with notices on includes the issue in the notice of waiting cards.
+- issue triggers: an agent can ask to hear when a platform issue starts or clears.
+- addresses: `/health/ready` reports only nixie's overall status as JSON.
 
 ## How a user reaches it
 
-- Press "Health" in the main navigation.
-- Read the line for a platform issue on any page, and press it.
+- Open "Tinker" and press "Health" under "Costs and health".
+- Open a platform issue from any page to reach the setting or thread it names.
 
 ## How to drive it
 
@@ -90,17 +92,16 @@ other command gives a whole store again.
 ## Gotchas
 
 - Read the open issues with `db query "select part, text, needs_user from health_issues"`.
-- After a change, open the page again with `browser goto /health` until it shows the change, because
-  the page never reads on a timer. nixie checks each part about twice a minute.
-- When nixie gives no answer, or says that it is stopping, the web client tries the read again for
-  at least eight minutes. Meanwhile a banner says "nixie is out of reach." or "nixie is stopping or
-  restarting." A page that you just opened says "Reading the health…". A page that had loaded keeps
-  its old report when you return to the tab. Once the tries end, both say that the health did not
-  load.
-- When nixie is still starting, or a proxy answers 502, the web client tries the read once more,
-  after about a second. Then the page says that the health did not load. No banner shows.
-- Each part shows as not checked yet for a moment after nixie starts. The store and the models can
-  stay so for a second or more, and nixie checks the two again each second meanwhile.
+- Press "Reload" to read a fresh report. nixie checks each part about twice a minute. The page
+  doesn't refresh on a timer.
+- When nixie doesn't respond or reports that it's stopping, the web client retries the request for
+  at least eight minutes. Look for a banner while nixie is out of reach, stopping or restarting. On
+  a first visit, look for the loading message. If a reload fails, read the warning above the
+  previous report. Press "Reload" to try again.
+- When nixie is still starting or a proxy returns 502, the web client retries once after about a
+  second. If that fails, look for a loading error on the page. No banner appears.
+- Just after nixie starts, each part briefly appears as not checked yet. The store and the models
+  can stay in that state for a second or more. Meanwhile, nixie checks both every second.
 - Read `/health/ready` with `http request --endpoint web --path /health/ready`. Without the
   endpoint, the request goes to the harness and gets a 404.
 - Set the disk, the sandbox host and the model's service back before you check another feature. Each

@@ -1,7 +1,7 @@
+import { Disclosure } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ActionContents } from '../activity/action-contents.tsx';
-import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import { cardDisclosure } from './card-disclosure.ts';
 
 export interface ProgramPartProps {

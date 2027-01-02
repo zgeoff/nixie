@@ -1,7 +1,7 @@
+import { Badge, ReadFailure } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
@@ -26,14 +26,28 @@ export function NoteImage(props: NoteImageProps): ReactNode {
 
   const opened = read.data?.kind === 'opened' ? read.data.file : undefined;
   const url = useBlobURL(opened);
+  const shown = url === null ? null : <img alt={props.alt} className={picture} src={url} />;
 
-  if (read.isError || (read.data !== undefined && read.data.kind !== 'opened')) {
-    return <span className={pageStyles.muted}>Picture unavailable</span>;
+  if (read.isError) {
+    return (
+      <>
+        {shown}
+        <ReadFailure
+          isRetrying={read.isFetching}
+          onRetry={() => {
+            void read.refetch();
+          }}
+          size="inline"
+        >
+          The picture did not load.
+        </ReadFailure>
+      </>
+    );
   }
 
-  return url === null ? (
-    <span className={pageStyles.muted}>Loading the picture…</span>
-  ) : (
-    <img alt={props.alt} className={picture} src={url} />
-  );
+  if (opened === undefined && !read.isPending) {
+    return <Badge tone="plain">Picture unavailable</Badge>;
+  }
+
+  return shown ?? <Badge tone="plain">Loading the picture…</Badge>;
 }

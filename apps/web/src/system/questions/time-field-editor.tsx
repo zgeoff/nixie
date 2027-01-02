@@ -1,10 +1,10 @@
+import { Loading, TextField } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { P, match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { describeRequestError } from '../errors/describe-request-error.ts';
+import { ReadProblem } from '../act/read-problem.tsx';
 import { pickField } from '../utils/pick-field.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { useNixieZone } from '../utils/use-nixie-zone.ts';
@@ -38,12 +38,10 @@ export function TimeFieldEditor(props: TimeFieldEditorProps): ReactNode {
     gcTime: 0,
   });
 
-  const failure = read.isError ? (
-    <p role="alert">The time did not load. {describeRequestError(read.error)}</p>
-  ) : null;
+  const failure = <ReadProblem read={read}>The time did not load.</ReadProblem>;
 
   if (read.data === undefined || zone === null) {
-    return failure ?? <p>Loading…</p>;
+    return read.isError ? failure : <Loading>Loading the time…</Loading>;
   }
 
   const input = read.data.input;
@@ -70,43 +68,26 @@ interface TimeFormProps extends TimeFieldEditorProps {
   readonly zone: string;
 }
 
-const form = css({ display: 'flex', flexDirection: 'column', gap: '1', marginTop: '2' });
-
-const picker = css({
-  backgroundColor: 'canvas',
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
-  maxWidth: 'full',
-  padding: '2',
-});
-
 function TimeForm(props: TimeFormProps): ReactNode {
   const own = formatLocalTime(props.atMs, props.zone);
   const [text, setText] = useState(() => pickStartText(props.draft, own, props.zone));
   const draft = buildDraft(text, own, props.zone);
 
   return (
-    <>
-      <label className={form}>
-        New time ({props.zone})
-        <input
-          aria-label={`${props.label}, on the clock of ${props.zone}`}
-          className={picker}
-          onChange={(event) => {
-            const next = buildDraft(event.target.value, own, props.zone);
+    <TextField
+      error={draft?.kind === 'invalid' ? draft.message : undefined}
+      label={`${props.label}, on the clock of ${props.zone}`}
+      onChange={(event) => {
+        const next = buildDraft(event.target.value, own, props.zone);
 
-            setText(event.target.value);
+        setText(event.target.value);
 
-            props.onDraft(next);
-          }}
-          readOnly={props.isReadOnly}
-          type="datetime-local"
-          value={text}
-        />
-      </label>
-      {draft?.kind === 'invalid' ? <p role="alert">{draft.message}</p> : null}
-    </>
+        props.onDraft(next);
+      }}
+      readOnly={props.isReadOnly}
+      type="datetime-local"
+      value={text}
+    />
   );
 }
 

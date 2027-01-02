@@ -84,7 +84,15 @@ const summarySchema = threadSchema.extend({
 
   // How long each agent sits idle before its heartbeat, or null for none.
   heartbeatMinutes: z.int().positive().nullable(),
+  hasCustomTitle: z.literal(true).exactOptional(),
 });
+
+const threadTitle = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[^\r\n\u2028\u2029]+$/u);
 
 const historyMessage = messageMetadata.omit({ sourceInboxID: true, sourceActionID: true }).extend({
   messageID: z.string(),
@@ -143,6 +151,7 @@ export const schemas = {
   participantSchema,
   threadSchema,
   summarySchema,
+  threadTitle,
   historyMessage: historyMessage.extend({ visibility: z.literal('transcript').exactOptional() }),
   modelHistoryPage,
 };

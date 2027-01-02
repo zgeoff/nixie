@@ -1,63 +1,56 @@
+import { CopyValue, Loading, Stack, TextLink, errorWordsStyles } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ShownConnection, ShownProvider } from './types.ts';
 
 interface CodeSignInProps {
-  readonly provider: ShownProvider;
-  readonly account: ShownConnection;
-}
+  readonly provider: Pick<ShownProvider, 'name'>;
+  readonly connectionID: string;
 
-const shownCode = css({ fontFamily: 'mono', fontSize: '2xl', userSelect: 'all' });
+  // undefined until nixie lists the account
+  readonly account: ShownConnection | undefined;
+}
 
 export function CodeSignIn(props: CodeSignInProps): ReactNode {
   const nixie = useNixieClient();
+  const provider = props.provider;
 
   // Dropped from memory once the code no longer shows.
   const read = useQuery({
-    ...buildOperationQuery(nixie, 'models.read-sign-in', {
-      connectionID: props.account.connectionID,
-    }),
+    ...buildOperationQuery(nixie, 'models.read-sign-in', { connectionID: props.connectionID }),
     gcTime: 0,
   });
 
   const waiting = read.data ?? null;
-  const reason = props.account.signIn?.reason ?? '';
+  const reason = props.account?.signIn?.reason ?? '';
 
   return (
-    <div aria-label={`Sign in to ${props.provider.name}`} className={pageStyles.stack} role="group">
-      {waiting === null ? (
-        <p role="status">Asking {props.provider.name} for a code…</p>
-      ) : (
+    <Stack aria-label={`Sign in to ${provider.name}`} gap="tight" role="group">
+      {waiting === null && !read.isError ? (
+        <Loading>{`Asking ${provider.name} for a code…`}</Loading>
+      ) : null}
+      {waiting === null ? null : (
         <>
           <p>
             Open{' '}
-            <a
-              className={pageStyles.link}
-              href={waiting.address}
-              rel="noreferrer noopener"
-              target="_blank"
-            >
+            <TextLink href={waiting.address} rel="noreferrer noopener" target="_blank">
               {waiting.address}
-            </a>{' '}
-            and type this code there.
+            </TextLink>{' '}
+            and type this code. It expires <ShownTime atMs={waiting.endsAtMs} />.
           </p>
-          <code className={shownCode}>{waiting.code}</code>
-          <p className={pageStyles.muted}>
-            It runs out <ShownTime atMs={waiting.endsAtMs} />. nixie goes on by itself once you have
-            typed it.
-          </p>
+          <CopyValue label="Code" value={waiting.code} />
         </>
       )}
-      {reason === '' ? null : <p role="alert">{reason}</p>}
-      {read.isError ? (
-        <p role="alert">The code did not load. {describeRequestError(read.error)}</p>
-      ) : null}
-    </div>
+      {reason === '' ? null : (
+        <p className={errorWordsStyles} role="alert">
+          {reason}
+        </p>
+      )}
+      <ReadProblem read={read}>The code did not load.</ReadProblem>
+    </Stack>
   );
 }

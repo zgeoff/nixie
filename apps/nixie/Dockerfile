@@ -28,8 +28,8 @@ COPY . .
 # client's styles come from Panda's codegen, which the install skips with its scripts
 RUN bun install --frozen-lockfile --ignore-scripts \
   && bun apps/nixie/src/release/run-release-build.ts /out/app \
+  && (cd libs/design-system && bun x panda codegen --silent) \
   && cd apps/web \
-  && bun x panda codegen --silent \
   && WEB_ENTRY=../nixie/web/main.ts bun x vite build --outDir /out/app/web --emptyOutDir --logLevel error \
   && bun x vite build --config vite.drawing.config.ts --outDir /out/app/web/drawing --logLevel error
 

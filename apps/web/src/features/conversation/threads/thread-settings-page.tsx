@@ -1,16 +1,16 @@
+import { Page, PageHeader } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { BackLink } from '../../../system/design/back-link/back-link.tsx';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { BackLink } from '../../../system/links/back-link.tsx';
 import { ThreadSettings } from '../settings/thread-settings.tsx';
 
 export function ThreadSettingsPage(): ReactNode {
   return (
-    <main className={pageStyles.page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Thread settings</h1>
-        <BackLink to="/threads" label="Back to threads" />
-      </div>
+    <Page width="narrow">
+      <PageHeader
+        back={<BackLink label="Back to threads" to="/threads" />}
+        title="Thread settings"
+      />
       <ThreadSettings />
-    </main>
+    </Page>
   );
 }

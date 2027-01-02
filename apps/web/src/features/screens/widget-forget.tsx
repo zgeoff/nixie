@@ -1,78 +1,111 @@
-import { useMutation } from '@tanstack/react-query';
+import type { InputOf } from '@heynixie/contract';
+import { ActionMenu, ConfirmDialog } from '@heynixie/design-system';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import type { OpenPress } from '../../system/act/open-presses.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { ListedWidget } from './types.ts';
 
 export interface WidgetForgetProps {
   readonly widget: ListedWidget;
 }
 
+interface WidgetQuestion {
+  readonly input: InputOf<'screens.forget-widget'>;
+  readonly names: readonly string[];
+}
+
 // Erases a retired widget for good, once you saw which instances go with it.
 export function WidgetForget(props: WidgetForgetProps): ReactNode {
   const widget = props.widget;
-  const press = usePress('screens.forget-widget', widget);
-  const [isAsking, setAsking] = useState(false);
+  const [presses] = useState(() => new Map<string, OpenPress>());
+  const press = usePress('screens.forget-widget', widget.widgetID, presses);
+  const [question, setQuestion] = useState<WidgetQuestion | null>(null);
+  const client = useQueryClient();
 
   const forget = useMutation({
-    mutationFn: () =>
-      runOperation(press, {
-        widgetID: widget.widgetID,
-        name: widget.name,
-        instanceIDs: widget.instances.map((instance) => instance.instanceID),
-      }),
+    gcTime: 0,
+    mutationFn: (input: WidgetQuestion['input']) => runOperation(press, input),
+    onSuccess: async (result, input) => {
+      setQuestion(null);
+
+      forget.reset();
+
+      const list = { queryKey: buildOperationKey('screens.list-widgets') };
+
+      if (result.kind === 'ran') {
+        await client.cancelQueries(list);
+
+        client.setQueriesData<readonly ListedWidget[]>(list, (items) =>
+          items?.filter((item) => item.widgetID !== input.widgetID),
+        );
+
+        client.removeQueries({
+          queryKey: [...buildOperationKey('screens.read-widget'), { widgetID: input.widgetID }],
+        });
+      }
+
+      void client.invalidateQueries(list);
+    },
   });
 
-  if (!isAsking) {
-    return (
-      <button
-        className={pageStyles.button}
-        onClick={() => {
-          setAsking(true);
-        }}
-        type="button"
-      >
-        Forget
-      </button>
-    );
-  }
+  const close = () => {
+    setQuestion(null);
 
-  const names = widget.instances.map((instance) => instance.name);
+    forget.reset();
+  };
 
   return (
-    <div aria-label={`Forget ${widget.name}`} className={pageStyles.confirmation} role="group">
-      <span>
-        This erases every revision of {widget.name} and its files for good.{' '}
-        {names.length === 0 ? null : `These instances go with it: ${names.join(', ')}. `}
-        What its pages sent and past messages stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
-      </span>
-      <button
-        disabled={forget.isPending}
-        onClick={() => {
-          forget.mutate();
-        }}
-        type="button"
-      >
-        Forget it for good
-      </button>
-      <button
-        disabled={forget.isPending}
-        onClick={() => {
-          setAsking(false);
-        }}
-        type="button"
-      >
-        Keep it
-      </button>
-      <PressWait press={press} />
-      {forget.isError ? (
-        <p role="alert">{describePressError(`${widget.name} is still there.`, forget.error)}</p>
-      ) : null}
-    </div>
+    <>
+      <ActionMenu
+        label={`Actions for ${widget.name}`}
+        items={[
+          {
+            label: 'Forget',
+            onSelect: () => {
+              setQuestion({
+                input: {
+                  widgetID: widget.widgetID,
+                  name: widget.name,
+                  instanceIDs: widget.instances.map((instance) => instance.instanceID),
+                },
+                names: widget.instances.map((instance) => instance.name),
+              });
+            },
+          },
+        ]}
+      />
+      {question === null ? null : (
+        <ConfirmDialog
+          cancelLabel="Keep it"
+          confirmLabel="Forget it for good"
+          heading={`Forget ${question.input.name}?`}
+          isDisabled={forget.isPending}
+          isPending={forget.isPending && press.openSheet === null}
+          onCancel={close}
+          onConfirm={() => {
+            forget.mutate(question.input);
+          }}
+          status={
+            <>
+              <PressWait press={press} />
+              <PressError error={forget.error}>{`${widget.name} is still there.`}</PressError>
+            </>
+          }
+        >
+          This erases every revision of {question.input.name} and its files for good.{' '}
+          {question.names.length === 0
+            ? null
+            : `These instances go with it: ${question.names.join(', ')}. `}
+          What its pages sent and past messages stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        </ConfirmDialog>
+      )}
+    </>
   );
 }

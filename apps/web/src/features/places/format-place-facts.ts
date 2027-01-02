@@ -1,9 +1,9 @@
 import { match } from 'ts-pattern';
 import type { ListedPlace } from './types.ts';
 
-// What the list says under a place: its kind, how nixie treats it, and who added it.
+// What the list says under a place: its kind, and who added it.
 export function formatPlaceFacts(place: ListedPlace): string {
-  return [formatKind(place.kind), formatLevel(place.level), formatAddedBy(place.addedBy)]
+  return [formatKind(place.kind), formatAddedBy(place.addedBy)]
     .filter((part) => part !== null)
     .join(' · ');
 }
@@ -17,7 +17,7 @@ function formatKind(kind: ListedPlace['kind']): string {
     .exhaustive();
 }
 
-function formatLevel(level: ListedPlace['level']): string {
+export function formatLevel(level: ListedPlace['level']): string {
   return match(level)
     .with('yours', () => 'Your own')
     .with('known', () => 'Known')

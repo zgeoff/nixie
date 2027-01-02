@@ -1,92 +1,124 @@
+import {
+  Dialog,
+  ErrorNote,
+  FormDialog,
+  Inline,
+  Loading,
+  Notice,
+  Pressable,
+  TextField,
+  TickRow,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { Fragment, createElement, useState } from 'react';
-import { css } from '../../styled-system/css';
+import { Fragment, createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { PasskeyAnswer, TypedPasskey } from './create-passkey-desk.ts';
+import { PasskeyStepContext } from './passkey-step-context.ts';
 import { readPasskeyNotes } from './read-passkey-notes.ts';
+import type { AddWithPasskey, PressChoice } from './types.ts';
 import { useAddPasskey } from './use-add-passkey.ts';
 import type { AddPasskey } from './use-add-passkey.ts';
+import { useAddWithPasskey } from './use-add-with-passkey.ts';
 
 export interface AddPasskeyDialogProps {
   // offer: you just signed in, and it shows only when this browser can add one with no code. press:
   // something you pressed waits for it.
   readonly asked: 'offer' | 'press';
 
-  // what you typed before it opened
+  // what you typed before it opened, and what the page that asked can add to it
   readonly typed?: TypedPasskey;
   readonly onEnd: (answer: PasskeyAnswer) => void;
 }
 
-const cover = css({
-  alignItems: 'center',
-  backgroundColor: 'canvas/80',
-  display: 'flex',
-  inset: '0',
-  justifyContent: 'center',
-  padding: '4',
-  position: 'fixed',
-  zIndex: '20',
-});
-
-const box = css({
-  backgroundColor: 'bg.card',
-  borderColor: 'border.slip',
-  borderRadius: 'card',
-  maxHeight: 'calc(100dvh - 2rem)',
-  overflowY: 'auto',
-  overflowWrap: 'anywhere',
-  borderWidth: '1px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '3',
-  maxWidth: 'md',
-  padding: { base: '4', md: '6' },
-  width: 'full',
-});
-
-// Adds a passkey to this browser, with the host's code that signed it in or with one you type.
+// Adds a passkey to this browser, with the host's code that signed it in, with one you type, or with a
+// passkey you have. What to do with it next follows in the same dialog.
 export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
   const nixie = useNixieClient();
   const modules = useWebModules();
+  const typed = props.typed;
+  const addWithPasskey = typed?.addWithPasskey;
 
-  // what the modules say to do next, once the new passkey is stored
-  const [notes, setNotes] = useState<readonly ReactNode[]>([]);
-  const typedCode = props.typed?.code ?? null;
-
-  const adding = useAddPasskey(nixie, typedCode, async () => {
-    const read = await readPasskeyNotes(modules, nixie);
-
-    if (read.length === 0) {
-      props.onEnd('added');
-    } else {
-      setNotes(read);
-    }
-  });
-
+  // what to do next, once the new passkey is stored
+  const [next, setNext] = useState<ReactNode>(null);
+  const [isNextDone, setNextDone] = useState(false);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const typedCode = typed?.code ?? null;
+  const [needsReplace, setNeedsReplace] = useState(false);
+  const canAllow = addWithPasskey !== undefined && typedCode === null && !needsReplace;
+  const approval = useAddWithPasskey();
   const [code, setCode] = useState(typedCode ?? '');
-  const [label, setLabel] = useState(props.typed?.label ?? '');
+  const [label, setLabel] = useState(typed?.label ?? '');
 
-  if (notes.length > 0) {
+  const finish = (): void => {
+    props.onEnd('added');
+  };
+
+  const readNext = async (passkeyID: string): Promise<ReactNode> => {
+    if (typed?.readNextStep !== undefined) {
+      return typed.readNextStep(passkeyID, finish);
+    }
+
+    const notes = await readPasskeyNotes(modules, nixie, passkeyID);
+
+    return notes.length === 0 ? null : createElement(Fragment, null, ...notes);
+  };
+
+  const showNext = async (passkeyID: string): Promise<void> => {
+    const step = await readNext(passkeyID);
+
+    if (step === null) {
+      finish();
+    } else {
+      setNext(step);
+    }
+  };
+
+  const adding = useAddPasskey(nixie, typedCode, canAllow, showNext);
+  const name = useRef<HTMLInputElement>(null);
+  const hasAnswered = useRef(false);
+
+  // The button that answered an extra press is gone or off by then, and the focus with it.
+  useEffect(() => {
+    if (!approval.isPending && hasAnswered.current) {
+      hasAnswered.current = false;
+      name.current?.form?.querySelector<HTMLButtonElement>('button[type=submit]')?.focus();
+    }
+  }, [approval.isPending]);
+
+  // the button that did the next step is gone by then
+  useLayoutEffect(() => {
+    if (isNextDone) {
+      closeButton.current?.focus();
+    }
+  }, [isNextDone]);
+
+  if (next !== null) {
     return (
-      <div className={cover}>
-        <div aria-label="Passkey added" aria-modal="true" className={box} role="dialog">
-          <h2 className={pageStyles.subheading}>Passkey added</h2>
-          {createElement(Fragment, null, ...notes)}
-          <div className={pageStyles.actions}>
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                props.onEnd('added');
-              }}
-              type="button"
-            >
-              Later
-            </button>
-          </div>
-        </div>
-      </div>
+      <Dialog
+        footer={
+          <Pressable
+            data-dialog-focus=""
+            kind="plain"
+            label={isNextDone ? 'Done' : 'Later'}
+            onClick={finish}
+            ref={closeButton}
+            size="medium"
+          />
+        }
+        heading="Passkey added"
+        key="added"
+        onDismiss={finish}
+        size="form"
+      >
+        <PasskeyStepContext
+          value={() => {
+            setNextDone(true);
+          }}
+        >
+          {next}
+        </PasskeyStepContext>
+      </Dialog>
     );
   }
 
@@ -94,84 +126,129 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
     return null;
   }
 
+  // An empty code has a passkey you have allow the new one.
+  const isCodeOptional = canAllow && adding.step === 'needs-code';
+  const usesPasskey = isCodeOptional && code.trim() === '';
+  const message = approval.message ?? adding.message;
+  const addLabel = usesPasskey ? 'Add with a passkey' : 'Add a passkey';
+  const answer = approval.answer;
+
+  const answerPress = (choice: PressChoice): void => {
+    hasAnswered.current = true;
+    answer?.(choice);
+  };
+
+  const submit = async (): Promise<void> => {
+    if (addWithPasskey === undefined || !usesPasskey) {
+      await adding.run({ code: code.trim(), label: label.trim() });
+
+      return;
+    }
+
+    const addAndShowNext: AddWithPasskey = async (given, waitForPress) => {
+      const added = await addWithPasskey(given, waitForPress);
+
+      if (added.kind === 'added') {
+        await showNext(added.passkeyID);
+      }
+
+      return added;
+    };
+
+    const end = await approval.run(addAndShowNext, label.trim());
+
+    if (end === 'needs-replace') {
+      setNeedsReplace(true);
+    }
+  };
+
   return (
-    <div className={cover}>
-      <form
-        aria-label="Add a passkey"
-        aria-modal="true"
-        className={box}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void adding.run({ code: code.trim(), label: label.trim() });
+    <FormDialog
+      canSubmit={
+        !approval.isPending &&
+        !adding.isPending &&
+        adding.step !== 'starting' &&
+        adding.step !== 'blocked'
+      }
+      cancelLabel={answer === null ? 'Not now' : 'Cancel'}
+      hasChanges={typedCode !== null || label !== ''}
+      heading="Add a passkey"
+      isPending={adding.isStoring || (approval.isPending && answer === null)}
+      onClose={() => {
+        if (answer === null) {
+          props.onEnd('left');
+        } else {
+          answerPress('cancel');
+        }
+      }}
+      onSubmit={() => {
+        void submit();
+      }}
+      startsAtCancel
+      status={
+        <>
+          {message === null ? null : <ErrorNote>{message}</ErrorNote>}
+          {approval.isPending && answer === null ? <Loading>Adding your passkey…</Loading> : null}
+          {answer === null ? null : (
+            <Inline>
+              <Pressable
+                autoFocus
+                kind="sky"
+                label="Use your passkey"
+                onClick={() => {
+                  answerPress('continue');
+                }}
+                size="small"
+              />
+            </Inline>
+          )}
+        </>
+      }
+      submitLabel={adding.endsOthers ? 'Remove them and add this one' : addLabel}
+      tone={adding.endsOthers ? 'destructive' : 'main'}
+    >
+      <p>You’ll need your passkey to unlock this browser or give nixie more freedom.</p>
+      {adding.step === 'needs-code' ? (
+        <TextField
+          autoComplete="one-time-code"
+          label="Code from nixie enrol-code"
+          hint={
+            isCodeOptional
+              ? 'Leave blank to approve with a passkey you have.'
+              : 'Run the command on the host.'
+          }
+          placeholder="Paste the enrolment code"
+          onChange={(event) => {
+            setCode(event.target.value);
+          }}
+          required={!isCodeOptional}
+          value={code}
+        />
+      ) : null}
+      <TextField
+        ref={name}
+        label="Name (optional)"
+        maxLength={64}
+        placeholder="My laptop"
+        onChange={(event) => {
+          setLabel(event.target.value);
         }}
-        role="dialog"
-      >
-        <h2 className={pageStyles.subheading}>Add a passkey</h2>
-        <p>
-          nixie asks for your passkey to open a browser you locked, and before you give it more
-          freedom, so nobody else can do that from a browser you left open.
-        </p>
-        {adding.step === 'needs-code' ? (
-          <label className={pageStyles.field}>
-            Code from nixie enrol-code, which you run on the host
-            <input
-              autoComplete="one-time-code"
-              onChange={(event) => {
-                setCode(event.target.value);
-              }}
-              required
-              value={code}
-            />
-          </label>
-        ) : null}
-        {adding.endsOthers ? (
-          <p>Adding one here removes every passkey that nixie holds now.</p>
-        ) : null}
-        <label className={pageStyles.field}>
-          Name (optional)
-          <input
-            maxLength={64}
-            onChange={(event) => {
-              setLabel(event.target.value);
-            }}
-            value={label}
-          />
-        </label>
-        {adding.mayHaveOthers ? (
-          <label className={pageStyles.check}>
-            <input
-              checked={adding.endsOthers}
-              disabled={adding.isChoiceFixed}
-              onChange={(event) => {
-                adding.updateEndsOthers(event.target.checked);
-              }}
-              type="checkbox"
-            />
-            Remove my other passkeys
-          </label>
-        ) : null}
-        {adding.message === null ? null : <p role="alert">{adding.message}</p>}
-        <div className={pageStyles.actions}>
-          <button
-            className={pageStyles.button}
-            disabled={adding.isPending || adding.step === 'starting' || adding.step === 'blocked'}
-            type="submit"
-          >
-            {adding.endsOthers ? 'Remove them and add this one' : 'Add a passkey'}
-          </button>
-          <button
-            className={pageStyles.button}
-            disabled={adding.isStoring}
-            onClick={() => {
-              props.onEnd('left');
-            }}
-            type="button"
-          >
-            Not now
-          </button>
+        value={label}
+      />
+      {adding.mayHaveOthers ? (
+        <TickRow
+          isDisabled={adding.isChoiceFixed}
+          isTicked={adding.endsOthers}
+          label="Remove my other passkeys"
+          onTick={adding.updateEndsOthers}
+        />
+      ) : null}
+      {adding.endsOthers ? (
+        <div role="status">
+          <Notice tone="pink">Adding one here removes every passkey that nixie holds now.</Notice>
         </div>
-      </form>
-    </div>
+      ) : null}
+    </FormDialog>
   );
 }
 

@@ -1,12 +1,12 @@
 import type { OutputOf } from '@heynixie/contract';
+import { Pressable } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
+import { PressError } from '../act/press-error.tsx';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
-import { Pressable } from '../design/pressable/pressable.tsx';
-import { describePressError } from '../errors/describe-press-error.ts';
 import { pickPause } from './pick-pause.ts';
 
 export interface PauseControlProps {
@@ -36,9 +36,12 @@ export function PauseControl(props: PauseControlProps): ReactNode {
     <>
       <div>
         <Pressable
+          aria-label="Pause nixie"
+          icon="pause"
           kind="plain"
-          label="Pause nixie"
+          shape="round"
           size="small"
+          title="Pause nixie"
           disabled={pause.isPending}
           onClick={() => {
             pause.mutate();
@@ -47,9 +50,7 @@ export function PauseControl(props: PauseControlProps): ReactNode {
         />
       </div>
       <PressWait press={press} />
-      {pause.isError ? (
-        <p role="alert">{describePressError('The pause did not finish.', pause.error)}</p>
-      ) : null}
+      <PressError error={pause.error}>The pause did not finish.</PressError>
     </>
   );
 }

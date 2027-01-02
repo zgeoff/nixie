@@ -360,3 +360,30 @@ test('it puts the words of an earlier version into the editor when you press Use
     read: 'instructions.read',
   });
 });
+
+test('it keeps the latest version visible when you hide older changes', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.read': { prompt: 'persona', version: 3, text: 'Speak slowly.' },
+    'instructions.versions': {
+      versions: [1, 2, 3].map((version) => ({
+        version,
+        atMs: 1_800_000_000_000 + version,
+        actorID: 'actor-helper',
+        reason: null,
+        isForgotten: false,
+      })),
+    },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<PersonaSection />, { nixie: stub.nixie });
+
+  const more = await rendered.findByRole('button', { name: 'Show earlier versions' });
+
+  await user.click(more);
+  await user.click(rendered.getByRole('button', { name: 'Hide earlier versions' }));
+
+  expect(rendered.getByRole('button', { name: 'Show what version 3 changed' })).toBeVisible();
+  expect(rendered.queryByRole('button', { name: 'Show what version 1 changed' })).toBeNull();
+});

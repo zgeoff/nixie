@@ -7,13 +7,14 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { reconnectBrowser } from '../../system/test-utils/reconnect-browser.ts';
 import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
@@ -140,30 +141,85 @@ test('it removes the full picture when its file is erased and keeps the image de
     }),
   });
 
-  await rendered.findByRole('button', { name: 'Open it again' });
+  await rendered.findByRole('button', { name: 'Try again' });
 
   expect(rendered.queryByRole('img')).toBeNull();
   expect(rendered.getByText('A heron')).toBeInTheDocument();
 });
 
-test('it asks for the pinned images alone until you tick Show all, which the address keeps', async () => {
+test('it browses the loaded images without changing the gallery scope or opening neighbours early', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', {
+    images: [ctx.buildListed('pond', 'Pond'), ctx.buildListed('lake', 'Lake')],
+    next: null,
+  });
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const page = ctx.show('/images?all=true&image=pond');
+
+  await page.findByRole('heading', { name: 'Pond' });
+
+  const next = await page.findByRole('link', { name: 'Next image' });
+
+  expect(ctx.openFile).toHaveBeenCalledTimes(1);
+  expect(page.queryByRole('link', { name: 'Previous image' })).toBeNull();
+
+  ctx.updateValue('images.read', ctx.buildShown('lake', 'Lake'));
+
+  await user.click(next);
+  await page.findByRole('heading', { name: 'Lake' });
+
+  expect(page.router.state.location.search).toStrictEqual({ all: true, image: 'lake' });
+  expect(page.getByRole('link', { name: 'Previous image' })).toBeVisible();
+  expect(page.queryByRole('link', { name: 'Next image' })).toBeNull();
+
+  const close = page.getByRole('button', { name: 'Close' });
+
+  close.focus();
+
+  await user.keyboard('{Alt>}{ArrowLeft}{/Alt}');
+
+  expect(page.router.state.location.search).toStrictEqual({ all: true, image: 'lake' });
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  await user.keyboard('{ArrowLeft}');
+  await page.findByRole('heading', { name: 'Pond' });
+
+  expect(page.router.state.location.search).toStrictEqual({ all: true, image: 'pond' });
+
+  ctx.updateValue('images.read', ctx.buildShown('lake', 'Lake'));
+
+  await user.keyboard('{ArrowRight}');
+  await page.findByRole('heading', { name: 'Lake' });
+  await user.click(page.getByRole('button', { name: 'Close' }));
+
+  await waitFor(() => {
+    expect(page.getByRole('link', { name: 'Open Lake' })).toHaveFocus();
+  });
+});
+
+test('it asks for the pinned images alone until you choose All images, which the address keeps', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
   const rendered = ctx.show('/images');
 
   await rendered.findByText(
-    'No image is pinned. The assistant pins an image when you ask it to. Tick Show all to see every image.',
+    'No image is pinned. Ask the assistant to pin one, or open All images.',
   );
 
-  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+  await user.click(rendered.getByRole('button', { name: 'All images' }));
 
   await rendered.findByText(
-    'No images yet. Images appear here when the assistant draws or imports one.',
+    'No images yet. They appear here once the assistant draws or imports one.',
   );
 
   const all = rendered.router.state.location.href;
 
-  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+  await user.click(rendered.getByRole('button', { name: 'Pinned' }));
   await rendered.findByText(/^No image is pinned/u);
 
   expect({
@@ -178,6 +234,33 @@ test('it asks for the pinned images alone until you tick Show all, which the add
       { isForgotten: false, limit: 30 },
     ],
   });
+});
+
+test('it keeps the pinned images on screen until all the images arrive', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+
+  const rendered = ctx.show('/images');
+
+  const tile = await rendered.findByRole('link', { name: 'Open Pond' });
+
+  const gate = ctx.hold('images.list');
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('lake', 'Lake')], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'All images' }));
+
+  expect(tile).toBeVisible();
+  expect(tile.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
+
+  gate.resolve();
+
+  const arrived = await rendered.findByRole('link', { name: 'Open Lake' });
+
+  expect(tile).not.toBeInTheDocument();
+  expect(arrived.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false');
 });
 
 test('it shows each image by its name or else its ID, with how it came and whether it is pinned', async () => {
@@ -201,7 +284,7 @@ test('it shows each image by its name or else its ID, with how it came and wheth
 
   await rendered.findByRole('listitem', { name: 'Pond' });
 
-  const marks = within(rendered.getByRole('list', { name: 'Images' }))
+  const marks = rendered
     .getAllByRole('listitem')
     .map((tile) => [tile.getAttribute('aria-label'), tile.lastElementChild?.textContent]);
 
@@ -247,7 +330,7 @@ test('it opens an image in full size with its name, its prompt and what it was e
 
   await user.click(tile);
 
-  const dialog = await rendered.findByRole('dialog', { name: 'Image' });
+  const dialog = await rendered.findByRole('dialog', { name: 'Pond' });
 
   await within(dialog).findByRole('img', { name: 'Pond' });
 
@@ -353,7 +436,7 @@ test('it says Forgotten of a forgotten image, keeps its link back, and offers no
   await rendered.findByRole('heading', { name: 'Forgotten' });
   await rendered.findByRole('link', { name: 'Forgotten' });
 
-  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Image actions' })).toBeNull();
   expect(ctx.openFile).not.toHaveBeenCalled();
 });
 
@@ -367,11 +450,12 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
 
   const rendered = ctx.show('/images?all=true&image=pond');
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: 'Image actions' });
 
   await user.click(forget);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
-  const question = rendered.getByRole('group', { name: 'Forget this picture' });
+  const question = rendered.getByRole('dialog', { name: 'Forget this picture?' });
   const confirm = within(question).getByRole('button', { name: 'Forget for good' });
 
   await waitFor(() => {
@@ -440,9 +524,10 @@ test('it takes a forgotten image and its tile off the page before it has read ei
 
   const rendered = ctx.show('/images?all=true&image=pond');
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: 'Image actions' });
 
   await user.click(forget);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const confirm = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -480,15 +565,16 @@ test('it takes the tile of a forgotten image off the list that you go back to', 
   const rendered = ctx.show('/images');
 
   await rendered.findByRole('listitem', { name: 'Pond' });
-  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+  await user.click(rendered.getByRole('button', { name: 'All images' }));
 
   const tile = await rendered.findByRole('link', { name: 'Open Pond' });
 
   await user.click(tile);
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: 'Image actions' });
 
   await user.click(forget);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
   const confirm = rendered.getByRole('button', { name: 'Forget for good' });
 
@@ -501,7 +587,7 @@ test('it takes the tile of a forgotten image off the list that you go back to', 
   await user.click(confirm);
   await rendered.findByText('Loading the image…');
   await user.click(rendered.getByRole('button', { name: 'Close' }));
-  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+  await user.click(rendered.getByRole('button', { name: 'Pinned' }));
 
   await waitFor(() => {
     expect(rendered.router.state.location.href).toBe('/images');
@@ -553,12 +639,13 @@ test('it keeps the image when you press Keep', async () => {
 
   const rendered = ctx.show('/images?image=pond');
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: 'Image actions' });
 
   await user.click(forget);
+  await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Keep' }));
 
-  expect(rendered.getByRole('button', { name: 'Forget' })).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Image actions' })).toBeVisible();
   expect(ctx.readInputs('images.forget')).toStrictEqual([]);
 });
 
@@ -571,7 +658,7 @@ test('it opens an image again on a press after it did not open', async () => {
 
   const rendered = ctx.show('/images?image=pond');
 
-  const again = await rendered.findByRole('button', { name: 'Open it again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   await user.click(again);
 
@@ -593,6 +680,7 @@ test('it says that an image did not load when nixie has none under that ID', asy
   const alert = await rendered.findByRole('alert');
 
   expect(alert).toHaveTextContent('The image did not load. No picture in the library has that ID.');
+  expect(rendered.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
 test('it loads the older images after the last one on a press', async () => {
@@ -630,6 +718,46 @@ test('it says nothing of no images while older ones are left to load', async () 
   expect(rendered.queryByText(/^No image is pinned/u)).toBeNull();
 });
 
+test('it keeps the images on screen when reading them again fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+
+  const rendered = ctx.show('/images');
+
+  const tile = await rendered.findByRole('link', { name: 'Open Pond' });
+
+  ctx.updateResult('images.list', { kind: 'unreachable', operation: 'images.list' });
+
+  reconnectBrowser();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The images did not load.');
+  expect(alert).toHaveTextContent('The images did not load. These are still the earlier results.');
+  expect(tile).toBeVisible();
+});
+
+test('it says that the pinned images are the earlier ones when all the images do not load', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+
+  const rendered = ctx.show('/images');
+
+  const tile = await rendered.findByRole('link', { name: 'Open Pond' });
+
+  ctx.updateResult('images.list', { kind: 'unreachable', operation: 'images.list' });
+
+  await user.click(rendered.getByRole('button', { name: 'All images' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The images did not load. These are still the earlier results.');
+  expect(tile).toBeVisible();
+});
+
 test('it loads the list again on a press after it did not load', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
@@ -642,13 +770,25 @@ test('it loads the list again on a press after it did not load', async () => {
 
   const rendered = ctx.show('/images?all=true');
 
-  const again = await rendered.findByRole('button', { name: 'Load them again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
 
   await user.click(again);
 
   await expect(rendered.findByRole('listitem', { name: 'Pond' })).resolves.toBeVisible();
+});
+
+test('it skips connection instructions when no provider is installed', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read-settings', { ...ctx.settings, providers: [] });
+
+  const rendered = ctx.show('/images');
+
+  await rendered.findByText('No drawing providers are installed.');
+
+  expect(rendered.queryByText(/Connect a provider/u)).toBeNull();
 });
 
 test('it explains how to start drawing without putting key forms in the gallery', async () => {
@@ -661,7 +801,7 @@ test('it explains how to start drawing without putting key forms in the gallery'
 
   const rendered = ctx.show('/images');
 
-  await rendered.findByText('Connect a provider in Drawing settings to draw new images.');
+  await rendered.findByText(/^No account can draw\./u);
 
   expect(rendered.queryByRole('form', { name: 'Orchard' })).toBeNull();
 
@@ -670,11 +810,7 @@ test('it explains how to start drawing without putting key forms in the gallery'
   await user.click(rendered.getByRole('link', { name: 'Drawing settings' }));
   await rendered.findByRole('heading', { name: 'Models' });
 
-  expect(
-    rendered.getByText(
-      'Choose an account and allow pictures before drawing. Your provider may charge for each picture.',
-    ),
-  ).toBeVisible();
+  expect(rendered.getByText(/^No account can draw yet\./u)).toBeVisible();
 });
 
 test('it opens the connected providers from the gallery and returns to the images', async () => {
@@ -690,10 +826,10 @@ test('it opens the connected providers from the gallery and returns to the image
   await rendered.findByRole('heading', { name: 'Models' });
 
   expect(rendered.router.state.location.pathname).toBe('/drawing-settings');
-  expect(rendered.queryByRole('checkbox', { name: 'Show all' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'All images' })).toBeNull();
 
   await user.click(rendered.getByRole('link', { name: 'Images' }));
-  await rendered.findByRole('checkbox', { name: 'Show all' });
+  await rendered.findByRole('button', { name: 'Pinned' });
 
   expect(rendered.router.state.location.pathname).toBe('/images');
 });
@@ -703,31 +839,32 @@ test('it saves a changed profile with the others as they were, and sends no pric
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('heading', { name: 'Models' });
+  const edit = await rendered.findByRole('button', { name: 'Edit second' });
 
-  const form = within(rendered.getByRole('form', { name: 'Profile second' }));
+  await user.click(edit);
 
-  await user.selectOptions(form.getByLabelText('Provider'), 'Orchard');
-  await user.clear(form.getByLabelText('Model'));
-  await user.type(form.getByLabelText('Model'), 'orchard-ink');
+  const dialog = within(rendered.getByRole('dialog', { name: 'Edit second' }));
 
-  expect(form.queryByLabelText(/dollars/u)).toBeNull();
+  await user.selectOptions(dialog.getByLabelText('Provider'), 'Orchard');
+  await user.clear(dialog.getByLabelText('Model'));
+  await user.type(dialog.getByLabelText('Model'), 'orchard-ink');
 
-  await user.click(form.getByRole('button', { name: 'Save' }));
+  expect(dialog.queryByLabelText(/dollars/u)).toBeNull();
+
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
-    expect(ctx.readInputs('images.change-settings')).toStrictEqual([
-      {
-        profiles: {
-          first: { provider: 'orchard', model: 'orchard-paint' },
-          second: {
-            provider: 'orchard',
-            model: 'orchard-ink',
-          },
-        },
-      },
-    ]);
+    expect(rendered.queryByRole('dialog')).toBeNull();
   });
+
+  expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+    {
+      profiles: {
+        first: { provider: 'orchard', model: 'orchard-paint' },
+        second: { provider: 'orchard', model: 'orchard-ink' },
+      },
+    },
+  ]);
 });
 
 test('it refuses an empty model identifier', async () => {
@@ -735,14 +872,16 @@ test('it refuses an empty model identifier', async () => {
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('heading', { name: 'Models' });
+  const edit = await rendered.findByRole('button', { name: 'Edit first' });
 
-  const form = within(rendered.getByRole('form', { name: 'Profile first' }));
+  await user.click(edit);
 
-  await user.clear(form.getByLabelText('Model'));
-  await user.click(form.getByRole('button', { name: 'Save' }));
+  const dialog = within(rendered.getByRole('dialog', { name: 'Edit first' }));
 
-  expect(form.getByRole('alert')).toHaveTextContent('Enter a model identifier and a profile name.');
+  await user.clear(dialog.getByLabelText('Model'));
+  await user.keyboard('{Enter}');
+
+  expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
   expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
 });
 
@@ -751,14 +890,16 @@ test('it shows a saved estimate, and neither asks you for a price nor sends one'
   const user = userEvent.setup();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('heading', { name: 'Models' });
+  const edit = await rendered.findByRole('button', { name: 'Edit first' });
 
-  const form = within(rendered.getByRole('form', { name: 'Profile first' }));
+  await user.click(edit);
 
-  expect(form.getByText(/Orchard · \$0.05–\$0.06/u)).toBeVisible();
-  expect(form.queryByLabelText(/dollars/u)).toBeNull();
+  const dialog = within(rendered.getByRole('dialog', { name: 'Edit first' }));
 
-  await user.click(form.getByRole('button', { name: 'Save' }));
+  expect(dialog.getByText(/Orchard · \$0.05–\$0.06/u)).toBeVisible();
+  expect(dialog.queryByLabelText(/dollars/u)).toBeNull();
+
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
     expect(ctx.readInputs('images.change-settings')).toStrictEqual([
@@ -777,14 +918,18 @@ test('it makes another profile the default on a press', async () => {
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('heading', { name: 'Models' });
-
-  const form = within(rendered.getByRole('form', { name: 'Profile second' }));
+  const actions = await rendered.findByRole('button', { name: 'Actions for second' });
 
   ctx.updateValue('images.read-settings', { ...ctx.settings, defaultProfile: 'second' });
 
-  await user.click(form.getByRole('button', { name: 'Make it the default' }));
-  await rendered.findByText('second, the default');
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: 'Make it the default' }));
+
+  await waitFor(() => {
+    const row = within(rendered.getByRole('listitem', { name: 'second' }));
+
+    expect(row.getByText('Default')).toBeVisible();
+  });
 
   expect(ctx.readInputs('images.change-settings')).toStrictEqual([{ defaultProfile: 'second' }]);
 });
@@ -801,7 +946,9 @@ test('it loads one image again on a press after it did not load', async () => {
 
   const rendered = ctx.show('/images?image=pond');
 
-  const again = await rendered.findByRole('button', { name: 'Load it again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
+
+  expect(rendered.getByRole('alert')).not.toContainElement(again);
 
   ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
 
@@ -813,38 +960,35 @@ test('it loads one image again on a press after it did not load', async () => {
 test('it keeps what you typed when the settings fail to load again, and loads them on a press', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
+  const failure = { kind: 'failed' as const, actionID: 'action-1', reason: 'the store is full' };
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('heading', { name: 'Models' });
+  const edit = await rendered.findByRole('button', { name: 'Edit first' });
 
-  const field = within(rendered.getByRole('form', { name: 'Profile first' })).getByLabelText(
-    'Model',
-  );
+  await user.click(edit);
+
+  const dialog = within(rendered.getByRole('dialog', { name: 'Edit first' }));
+  const field = dialog.getByLabelText('Model');
 
   await user.clear(field);
   await user.type(field, 'pear');
 
-  ctx.updateResult('images.read-settings', {
-    kind: 'failed',
-    actionID: 'action-1',
-    reason: 'the store is full',
-  });
+  ctx.updateResult('images.change-settings', failure);
+  ctx.updateResult('images.read-settings', failure);
 
-  const other = within(rendered.getByRole('form', { name: 'Profile second' }));
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
 
-  await user.click(other.getByRole('button', { name: 'Make it the default' }));
+  const again = await dialog.findByRole('button', { name: 'Try again' });
 
-  const again = await rendered.findByRole('button', { name: 'Load them again' });
-
-  // The forms can hold an old setting, so none of them saves until the settings load.
-  expect(other.getByRole('button', { name: 'Save' })).toBeDisabled();
+  // The form can hold an old setting, so it saves nothing until the settings load.
+  expect(dialog.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
 
   ctx.updateValue('images.read-settings', ctx.settings);
 
   await user.click(again);
 
   await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: 'Load them again' })).toBeNull();
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   expect(field).toHaveValue('pear');
@@ -855,20 +999,22 @@ test('it holds every Save while one change of the settings is under way', async 
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('heading', { name: 'Models' });
+  const actions = await rendered.findByRole('button', { name: 'Actions for second' });
 
-  const first = within(rendered.getByRole('form', { name: 'Profile first' }));
-  const second = within(rendered.getByRole('form', { name: 'Profile second' }));
   const answer = ctx.hold('images.change-settings');
 
-  await user.click(second.getByRole('button', { name: 'Make it the default' }));
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: 'Make it the default' }));
+  await user.click(rendered.getByRole('button', { name: 'Edit first' }));
 
-  expect(first.getByRole('button', { name: 'Save' })).toBeDisabled();
+  const save = rendered.getByRole('button', { name: 'Save' });
+
+  expect(save).toBeDisabled();
 
   answer.resolve();
 
   await waitFor(() => {
-    expect(first.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(save).toBeEnabled();
   });
 });
 
@@ -877,10 +1023,7 @@ test('it saves no setting while the read after a change waits or is under way', 
   const ctx = setupTest();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('heading', { name: 'Models' });
-
-  const first = within(rendered.getByRole('form', { name: 'Profile first' }));
-  const second = within(rendered.getByRole('form', { name: 'Profile second' }));
+  const actions = await rendered.findByRole('button', { name: 'Actions for second' });
 
   onTestFinished(() => {
     onlineManager.setOnline(true);
@@ -889,13 +1032,17 @@ test('it saves no setting while the read after a change waits or is under way', 
   // The change reaches nixie, and the browser then holds the read back.
   onlineManager.setOnline(false);
 
-  await user.click(second.getByRole('button', { name: 'Make it the default' }));
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: 'Make it the default' }));
+  await user.click(rendered.getByRole('button', { name: 'Edit first' }));
+
+  const save = rendered.getByRole('button', { name: 'Save' });
 
   await waitFor(() => {
     expect(ctx.readInputs('images.change-settings')).toHaveLength(1);
   });
 
-  const whileOffline = first.getByRole('button', { name: 'Save' }).matches(':disabled');
+  const whileOffline = save.matches(':disabled');
   const reading = ctx.hold('images.read-settings');
 
   onlineManager.setOnline(true);
@@ -904,12 +1051,12 @@ test('it saves no setting while the read after a change waits or is under way', 
     expect(ctx.readInputs('images.read-settings')).toHaveLength(2);
   });
 
-  const whileReading = first.getByRole('button', { name: 'Save' }).matches(':disabled');
+  const whileReading = save.matches(':disabled');
 
   reading.resolve();
 
   await waitFor(() => {
-    expect(first.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(save).toBeEnabled();
   });
 
   expect({ whileOffline, whileReading }).toStrictEqual({ whileOffline: true, whileReading: true });
@@ -942,6 +1089,7 @@ test('it filters the catalogue and adds the chosen model without copying prices 
           { ...ink, model: 'wash', name: 'Wash', description: 'Watercolour', edit: true },
         ],
       },
+      { id: 'meadow', name: 'Meadow', isConnected: false },
     ],
   });
 
@@ -978,18 +1126,17 @@ test('it removes only the confirmed profile and keeps the default', async () => 
   const user = userEvent.setup();
   const rendered = ctx.show('/drawing-settings');
 
-  await rendered.findByRole('heading', { name: 'Models' });
+  const actions = await rendered.findByRole('button', { name: 'Actions for second' });
 
-  const form = within(rendered.getByRole('form', { name: 'Profile second' }));
-
-  await user.click(form.getByText('Edit settings'));
-  await user.click(form.getByRole('button', { name: 'Remove' }));
-  await user.click(form.getByRole('button', { name: 'Cancel' }));
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: 'Remove' }));
+  await user.click(rendered.getByRole('button', { name: 'Keep' }));
 
   expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
 
-  await user.click(form.getByRole('button', { name: 'Remove' }));
-  await user.click(form.getByRole('button', { name: 'Confirm removal' }));
+  await user.click(actions);
+  await user.click(rendered.getByRole('menuitem', { name: 'Remove' }));
+  await user.click(rendered.getByRole('button', { name: 'Remove' }));
 
   await waitFor(() => {
     expect(ctx.readInputs('images.change-settings')).toStrictEqual([
@@ -1005,19 +1152,19 @@ test('it refuses a duplicate manual name and adds a new profile with unknown pri
 
   await rendered.findByRole('heading', { name: 'Models' });
   await user.click(rendered.getByRole('button', { name: 'Add model' }));
-  await user.click(rendered.getByRole('button', { name: 'Add a model manually' }));
+  await user.click(rendered.getByRole('button', { name: 'Add by hand' }));
 
-  const form = within(rendered.getByRole('form', { name: 'Profile' }));
+  const form = within(rendered.getByRole('dialog', { name: 'Add a model by hand' }));
 
-  await user.type(form.getByLabelText('Profile name'), 'first');
+  await user.type(form.getByLabelText('Name'), 'first');
   await user.type(form.getByLabelText('Model'), 'graphite');
   await user.selectOptions(form.getByLabelText('Picture inputs'), 'Edit only, up to 2 references');
-  await user.click(form.getByRole('button', { name: 'Save' }));
 
-  expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
+  expect(form.getByText('You already have a model with this name.')).toBeVisible();
+  expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
 
-  await user.clear(form.getByLabelText('Profile name'));
-  await user.type(form.getByLabelText('Profile name'), 'third');
+  await user.clear(form.getByLabelText('Name'));
+  await user.type(form.getByLabelText('Name'), 'third');
   await user.click(form.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
@@ -1035,4 +1182,207 @@ test('it refuses a duplicate manual name and adds a new profile with unknown pri
       },
     ]);
   });
+});
+
+test('it lets you retry when the browser cannot display the full picture', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('moon', 'Moon'));
+
+  const rendered = ctx.show('/images?image=moon');
+
+  const picture = await rendered.findByRole('img', { name: 'Moon' });
+
+  // The browser reports a decode failure without a user action.
+  fireEvent.error(picture);
+
+  expect(rendered.getByRole('button', { name: 'Try again' })).toBeEnabled();
+});
+
+test('it takes you to the first picture of a loaded month', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.list', {
+    images: [
+      ctx.buildListed('garden', 'Garden', { madeAtMs: new Date(2031, 7, 6).getTime() }),
+      ctx.buildListed('lake', 'Lake', { madeAtMs: new Date(2031, 6, 5).getTime() }),
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.show('/images?all=true');
+
+  const jump = await rendered.findByRole('combobox', { name: 'Jump to month' });
+
+  await user.selectOptions(
+    jump,
+    new Date(2031, 6, 5).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+  );
+
+  expect(rendered.getByRole('link', { name: 'Open Lake' })).toHaveFocus();
+});
+
+test('it follows an edit from the original without changing the gallery filter', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValueByInput('images.list', (input) => ({
+    images:
+      pickField(input, 'fromImageID') === 'lake'
+        ? [ctx.buildListed('dusk', 'Dusk', { fromImageID: 'lake' })]
+        : [],
+    next: null,
+  }));
+
+  ctx.updateValueByInput('images.read', (input) =>
+    pickField(input, 'imageID') === 'lake'
+      ? ctx.buildShown('lake', 'Lake')
+      : ctx.buildShown('dusk', 'Dusk', { fromImageID: 'lake' }),
+  );
+
+  const rendered = ctx.show('/images?all=true&image=lake');
+
+  const edits = await rendered.findByText('Edits');
+
+  await user.click(edits);
+
+  const link = await rendered.findByRole('link', { name: 'Dusk' });
+
+  await user.click(link);
+  await rendered.findByRole('heading', { name: 'Dusk' });
+
+  expect(rendered.router.state.location.href).toBe('/images?all=true&image=dusk');
+});
+
+test('it opens the original at its top when you follow an edit back to it', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValueByInput('images.read', (input) =>
+    pickField(input, 'imageID') === 'lake'
+      ? ctx.buildShown('lake', 'Lake')
+      : ctx.buildShown('dusk', 'Dusk', { fromImageID: 'lake' }),
+  );
+
+  const rendered = ctx.show('/images?image=dusk');
+
+  const link = await rendered.findByRole('link', { name: 'Lake' });
+
+  const scrolled = rendered.getByRole('dialog', { name: 'Dusk' });
+
+  await user.click(link);
+  await rendered.findByRole('dialog', { name: 'Lake' });
+
+  // A dialog that stays would keep the place you scrolled to.
+  expect(scrolled.isConnected).toBe(false);
+});
+
+test('it explains a settings failure without hiding saved images', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pool', 'Pool')], next: null });
+  ctx.updateResult('images.read-settings', { kind: 'stopped', hasBegun: false });
+
+  const rendered = ctx.show('/images');
+
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.updateValue('images.read-settings', ctx.settings);
+
+  await user.click(retry);
+
+  await waitFor(() => {
+    expect({
+      retry: rendered.queryByRole('button', { name: 'Try again' }),
+      name: rendered.getByRole('link', { name: 'Open Pool' }).getAttribute('aria-label'),
+    }).toStrictEqual({ retry: null, name: 'Open Pool' });
+  });
+});
+
+test('it focuses the gallery heading after closing an image opened from a direct link', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const button = await rendered.findByRole('button', { name: 'Close' });
+
+  await user.click(button);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('dialog')).toBeNull();
+  });
+
+  expect(rendered.getByRole('heading', { name: 'Images' })).toHaveFocus();
+});
+
+test('it keeps forgotten edit names out of view while reopening the list', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  ctx.updateValueByInput('images.list', (input) => ({
+    images:
+      pickField(input, 'fromImageID') === 'pond'
+        ? [ctx.buildListed('swan', 'Swan', { fromImageID: 'pond' })]
+        : [],
+    next: null,
+  }));
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const button = await rendered.findByText('Edits');
+
+  await user.click(button);
+  await rendered.findByRole('link', { name: 'Swan' });
+  await user.click(button);
+
+  ctx.updateValue('images.list', { images: [], next: null });
+
+  const gate = ctx.hold('images.list');
+
+  await user.click(button);
+
+  const stale = rendered.queryByRole('link', { name: 'Swan' });
+
+  gate.resolve();
+
+  await rendered.findByText('No saved edits of this image.');
+
+  expect(stale).toBeNull();
+});
+
+test('it keeps the edits of an image on screen when reading them again fails', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  ctx.updateValueByInput('images.list', (input) => ({
+    images:
+      pickField(input, 'fromImageID') === 'pond'
+        ? [ctx.buildListed('swan', 'Swan', { fromImageID: 'pond' })]
+        : [],
+    next: null,
+  }));
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const button = await rendered.findByText('Edits');
+
+  await user.click(button);
+  await rendered.findByRole('link', { name: 'Swan' });
+
+  ctx.updateResult('images.list', { kind: 'unreachable', operation: 'images.list' });
+
+  reconnectBrowser();
+
+  await rendered.findByText(/^The edits did not load\./u);
+
+  expect(rendered.getByRole('link', { name: 'Swan' })).toBeVisible();
 });

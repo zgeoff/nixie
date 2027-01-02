@@ -1,16 +1,23 @@
 import type { ShownConnection } from './types.ts';
 
-// Show broken connections first, then the connections in use.
+// The accounts that need the user come first, the worst at the top, and then each by its name.
 export function collectShownConnections(
   connections: readonly ShownConnection[],
 ): readonly ShownConnection[] {
-  return [
-    ...connections.filter((connection) => isBroken(connection)),
-    ...connections.filter((connection) => connection.state === 'connected'),
-    ...connections.filter((connection) => connection.state === 'not-connected'),
-  ];
+  return connections.toSorted(
+    (left, right) =>
+      pickPlace(left) - pickPlace(right) || left.label.localeCompare(right.label, 'en'),
+  );
 }
 
-function isBroken(connection: ShownConnection): boolean {
-  return connection.state === 'ended' || connection.state === 'key-refused';
+function pickPlace(connection: ShownConnection): number {
+  if (connection.state === 'ended' || connection.state === 'key-refused') {
+    return 0;
+  }
+
+  if (connection.signIn !== null) {
+    return 1;
+  }
+
+  return connection.state === 'not-connected' ? 2 : 3;
 }

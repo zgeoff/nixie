@@ -6,7 +6,7 @@ import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 type KeepScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['keepMoment']>;
 
-// The model reads the newest messages from the conversation's log, then keeps all from the oldest of
+// The model reads the newest messages from the log of the thread it answers, then keeps all from the oldest of
 // them to the newest, with the tool uses between.
 export function buildMomentReplies(script: KeepScript): ScriptedReply[] {
   return [
@@ -14,7 +14,6 @@ export function buildMomentReplies(script: KeepScript): ScriptedReply[] {
       toolUse: {
         name: 'log_read',
         input: {
-          threadID: 'conversation',
           include: ['user', 'assistant'],
           newestFirst: true,
           limit: script.messages,

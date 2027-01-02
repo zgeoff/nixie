@@ -1,7 +1,6 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { pageStyles } from '../shell/page-styles.ts';
+import { InlineLink } from '../links/inline-link.ts';
 import { pickField } from '../utils/pick-field.ts';
 import { AnsweredFrom } from './answered-from.tsx';
 import { formatAnswer } from './format-answer.ts';
@@ -121,9 +120,7 @@ function UnconfirmedOutcome(props: UnconfirmedOutcomeProps): ReactNode {
   return closed.followed === null ? (
     <p role="status">
       nixie did not confirm your answer, and this no longer waits.{' '}
-      <Link className={pageStyles.link} to="/activity">
-        See Activity for how it ended.
-      </Link>
+      <InlineLink to="/activity">See Activity for how it ended.</InlineLink>
     </p>
   ) : (
     <p role="status">{formatAnswer({ kind: 'answered', result: closed.followed }, 'approve')}</p>
@@ -147,9 +144,7 @@ function ReleasedOutcome(props: ReleasedOutcomeProps): ReactNode {
   return followed === null ? (
     <p role="status">
       {formatReleased(props.choice)}{' '}
-      <Link className={pageStyles.link} to="/activity">
-        See Activity for how it ended.
-      </Link>
+      <InlineLink to="/activity">See Activity for how it ended.</InlineLink>
     </p>
   ) : (
     <p role="status">{formatAnswer({ kind: 'answered', result: followed }, props.choice)}</p>

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import invariant from 'tiny-invariant';
 import { burstQuietMs } from '../live/create-burst-gatherer.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
@@ -9,6 +10,7 @@ import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
+import { pickField } from '../utils/pick-field.ts';
 import { ActivityPage } from './activity-page.tsx';
 
 function setupTest() {
@@ -99,7 +101,7 @@ test('it says that nothing has happened once a failed read loads again', async (
     isStoppedEarly: false,
   });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
   await rendered.findByText('Nothing has happened yet.');
 
   expect({ failed, after: rendered.queryByRole('alert') }).toStrictEqual({
@@ -208,6 +210,58 @@ test('it filters all loaded pages by who acted and keeps paging when the first p
   expect(rendered.getAllByRole('listitem')).toHaveLength(2);
 });
 
+test('it waits for a pause in typing before searching', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const search = await rendered.findByRole('searchbox', { name: 'Search activity' });
+
+  expect(search).toHaveAttribute('placeholder', 'Search summaries and results');
+
+  const lastInput = () =>
+    ctx.stub.calls.findLast((call) => call.operation === 'kernel.activity')?.input;
+
+  await rendered.findByText(/Run a program/u);
+  await ctx.user.type(search, '  orchard ');
+
+  expect(lastInput()).not.toHaveProperty('query');
+
+  await act(() => {
+    ctx.timer.advance(300);
+
+    return Promise.resolve();
+  });
+
+  expect(lastInput()).toHaveProperty('query', 'orchard');
+});
+
+test('it cancels a pending search when you clear the filters', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const search = await rendered.findByRole('searchbox', { name: 'Search activity' });
+
+  await rendered.findByText(/Run a program/u);
+  await ctx.user.type(search, 'orchard{Enter}');
+  await ctx.user.type(search, ' gate');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Clear filters' }));
+
+  await act(() => {
+    ctx.timer.advance(300);
+
+    return Promise.resolve();
+  });
+
+  const all = { newestFirst: true, limit: 200 };
+
+  const inputs = ctx.stub.calls
+    .filter((call) => call.operation === 'kernel.activity')
+    .map((call) => call.input);
+
+  expect(inputs).toStrictEqual([all, { ...all, query: 'orchard' }, all]);
+  expect(search).toHaveValue('');
+});
+
 test('it searches unfinished actions on the server and pages past an empty scan', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });
@@ -243,6 +297,189 @@ test('it searches unfinished actions on the server and pages past an empty scan'
     query: 'ferry',
     beforeSeq: 4,
   });
+});
+
+test('it opens a linked action in the timeline and reads earlier activity from its cursor', async () => {
+  const ctx = setupTest();
+  const linked = buildMockActionRecord({ summary: { sentence: 'Count seeds', fields: [] } });
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records:
+      pickField(input, 'actionID') === linked.id
+        ? [linked]
+        : [linked, buildMockActionRecord({ id: 'action-2' })],
+    nextAfterSeq: 80,
+    nextBeforeSeq: 80,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  const rendered = renderWithRouter(<ActivityPage actionID={linked.id} />, {
+    nixie: ctx.stub.nixie,
+    modules: [{ name: 'garden', area: 'Stuff' }],
+  });
+
+  const result = await rendered.findByRole('region', { name: 'Result' });
+
+  await rendered.findByRole('button', { name: /garden.water/u });
+
+  expect(result.querySelector('pre')?.textContent).toBe('nine\nten');
+  expect(rendered.getAllByRole('listitem')).toHaveLength(2);
+  expect(rendered.getByRole('link', { name: 'Latest' })).toHaveAttribute('href', '/activity');
+  expect(rendered.queryByRole('link', { name: 'What keeps failing' })).toBeNull();
+
+  expect(
+    ctx.stub.calls.filter((call) => call.operation === 'kernel.activity').map((call) => call.input),
+  ).toStrictEqual([{ actionID: 'action-1' }, { newestFirst: true, limit: 200, beforeSeq: 80 }]);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Still open' }));
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.findLast((call) => call.operation === 'kernel.activity')?.input,
+    ).toStrictEqual({
+      newestFirst: true,
+      limit: 200,
+      state: 'open',
+    });
+  });
+
+  expect(rendered.queryByRole('region', { name: 'Result' })).toBeNull();
+});
+
+test('it keeps the timeline available when the linked action is missing', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records: pickField(input, 'actionID') === undefined ? [buildMockActionRecord()] : [],
+    nextAfterSeq: 0,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  const rendered = renderWithRouter(<ActivityPage actionID="unavailable" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  await rendered.findByText('nixie has no record of this action.');
+  await rendered.findByRole('button', { name: /garden.water/u });
+
+  expect(rendered.queryByRole('region', { name: 'Result' })).toBeNull();
+});
+
+test('it retries a failed action link without replacing the timeline with an error page', async () => {
+  const ctx = setupTest();
+  const linked = buildMockActionRecord({ summary: { sentence: 'Sort the seeds', fields: [] } });
+
+  const page = {
+    records: [linked],
+    nextAfterSeq: 83,
+    nextBeforeSeq: 83,
+    hasMore: false,
+    isStoppedEarly: false,
+  };
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => {
+    if (pickField(input, 'actionID') !== undefined) {
+      throw new Error('Lost connection');
+    }
+
+    return page;
+  });
+
+  const rendered = renderWithRouter(<ActivityPage actionID={linked.id} />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const toggle = await rendered.findByRole('button', { name: /Sort the seeds/u });
+
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(rendered.getByRole('alert')).toHaveTextContent('The action did not load');
+
+  ctx.stub.updateValue('kernel.activity', page);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+  await rendered.findByRole('region', { name: 'Result' });
+
+  expect(rendered.queryByRole('alert')).toBeNull();
+  expect(rendered.getAllByRole('listitem')).toHaveLength(1);
+});
+
+test('it groups consecutive actions by day and reads an action in place', async () => {
+  const ctx = setupTest();
+
+  const noon = new Date(2025, 3, 11, 12).getTime();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({ id: 'action-1', atMs: noon }),
+      buildMockActionRecord({ id: 'action-2', atMs: noon - 60_000 }),
+      buildMockActionRecord({ id: 'action-3', atMs: noon - 86_400_000 }),
+    ],
+    nextAfterSeq: 3,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });
+
+  const rows = await rendered.findAllByRole('button', { name: /garden.water/u });
+
+  expect(rendered.getAllByRole('heading', { level: 2 })).toHaveLength(2);
+  expect(rows).toHaveLength(3);
+
+  const [first] = rows;
+
+  invariant(first, 'Missing first action');
+
+  await ctx.user.click(first);
+  await rendered.findByRole('region', { name: 'Result' });
+
+  expect(rendered.queryByRole('link', { name: 'Open action in new tab' })).toBeNull();
+});
+
+test('it requests a calendar day in local time from one midnight to the next', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });
+
+  await rendered.findByText(/Run a program/u);
+  await ctx.user.type(rendered.getByLabelText('Date'), '2026-09-06');
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.findLast((call) => call.operation === 'kernel.activity')?.input,
+    ).toMatchObject({
+      fromMs: new Date(2026, 8, 6).getTime(),
+      toMs: new Date(2026, 8, 7).getTime(),
+    });
+  });
+});
+
+test('it resets the submitted search, status and person together', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });
+
+  const search = await rendered.findByRole('searchbox', { name: 'Search activity' });
+
+  const who = rendered.getByRole('combobox', { name: 'Who' });
+
+  await ctx.user.type(search, 'orchard{Enter}');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Still open' }));
+  await ctx.user.selectOptions(who, 'You');
+
+  const date = rendered.getByLabelText('Date');
+
+  await ctx.user.type(date, '2026-04-06');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Clear filters' }));
+
+  expect(who).toHaveValue('');
+  expect(date).toHaveValue('');
+  expect(search).toHaveValue('');
+  expect(rendered.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+
+  await rendered.findByText(/Run a program/u);
 });
 
 test('it tells a screen reader whether a row is open', async () => {
@@ -310,6 +547,12 @@ test('it keeps unnamed records in the details of an action', async () => {
   expect(rendered.queryByText(/tray-166/u)).toBeNull();
 
   await ctx.user.click(row);
+
+  const records = rendered.getByText('Related records');
+
+  expect(records.closest('details')).not.toHaveAttribute('open');
+
+  await ctx.user.click(records);
 
   expect(rendered.getByText(/tray-166/u)).toBeVisible();
 });
@@ -381,6 +624,8 @@ test('it names a rule once when the reason names it, and each cause once', async
     );
   });
 
+  expect(rendered.getByText('garden.bed bed-1')).toBeInTheDocument();
+  expect(rendered.getByText('garden.visit visit-1')).toBeInTheDocument();
   expect(cause).toHaveTextContent(/^· for the bed “Kale”$/u);
 });
 
@@ -393,7 +638,7 @@ test('it offers no forget on an open row', async () => {
   await ctx.user.click(row);
   await rendered.findByRole('region', { name: 'Result' });
 
-  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Tool actions' })).toBeNull();
 });
 
 test('it reads what an action was given and returned only once you open its row, and shows it as text', async () => {
@@ -871,4 +1116,93 @@ test('it hides an open row at each erase of a burst, and reads it once after the
     duringBurst: 0,
     reads: 1,
   });
+});
+
+test('it keeps the last activity when a new search fails', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const entry = await rendered.findByText(/Run a program/u);
+
+  ctx.stub.updateResult('kernel.activity', { kind: 'unreachable', operation: 'kernel.activity' });
+
+  await ctx.user.type(
+    rendered.getByRole('searchbox', { name: 'Search activity' }),
+    'lantern{Enter}',
+  );
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The activity did not load. These are still the earlier results.',
+  );
+
+  expect(entry).toBeVisible();
+});
+
+test('it keeps the activity in view while a search or a change of status loads', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const entry = await rendered.findByText(/Run a program/u);
+
+  const search = rendered.getByRole('searchbox', { name: 'Search activity' });
+  const gate = ctx.stub.hold('kernel.activity');
+
+  await ctx.user.type(search, 'program{Enter}');
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.filter((call) => call.operation === 'kernel.activity')).toHaveLength(2);
+  });
+
+  expect(entry).toBeVisible();
+  expect(search).toHaveFocus();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Still open' }));
+
+  expect(entry).toBeVisible();
+
+  expect(rendered.getByRole('list', { name: 'Activity' }).parentElement).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  gate.resolve();
+
+  await rendered.findByText('No matching activity.');
+
+  expect(entry).not.toBeInTheDocument();
+});
+
+test('it keeps the activity in view until a chosen day arrives, and says that it is earlier when the day fails', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const entry = await rendered.findByText(/Run a program/u);
+
+  const gate = ctx.stub.hold('kernel.activity');
+
+  ctx.stub.updateResult('kernel.activity', { kind: 'stopped', hasBegun: false });
+
+  await ctx.user.type(rendered.getByLabelText('Date'), '2026-09-06');
+
+  expect(entry).toBeVisible();
+
+  gate.resolve();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The activity did not load. These are still the earlier results.',
+  );
+
+  expect(entry).toBeVisible();
 });

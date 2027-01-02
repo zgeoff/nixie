@@ -5,9 +5,12 @@ with starter rules, which you can read and change on the "Rules" page. For each 
 rule", fill in what the table lists, and leave the other fields empty. The last example has a form
 of its own. The names and places are invented.
 
-Before you save a rule, try it under "Test the draft": give an operation such as `mail.send`, and
-press "Test" to see what the draft would do. You need your passkey to save a rule that gives nixie
-more freedom.
+Under "Actions", enter one pattern per line or press "Find an action". Search by operation or
+effect. Tick an effect to include every operation listed under it, then press "Close action list".
+Leave "Actions" empty to match any action that meets the other conditions.
+
+Before you save a rule, enter an operation such as `mail.send` under "Test the draft". Press "Test"
+to see what the draft would do. You need your passkey to save a rule that gives nixie more freedom.
 
 ## Send mail to one person without asking
 
@@ -71,12 +74,12 @@ To keep nixie away from a site for good, add it as "Blocked" on the "Places" pag
 nixie can't undo a forget, so nixie asks before the assistant forgets a note. With this rule, the
 assistant can forget a note in the notebook without asking.
 
-| Field           | Value             |
-| --------------- | ----------------- |
-| Name            | `forget-notes`    |
-| What nixie does | Allow it          |
-| Actions         | `notebook.forget` |
-| Places          | `nowhere`         |
+| Field           | Value                         |
+| --------------- | ----------------------------- |
+| Name            | `forget-notes`                |
+| What nixie does | Allow it                      |
+| Actions         | `notebook.forget`             |
+| Places          | tick "No outside destination" |
 
 ## Let a tool server work
 
@@ -99,9 +102,13 @@ A mandate is a set of rules that ends by itself. On the "Rules" page, press "Sta
 | Actions | `mail.send`                                                                       |
 | Places  | `address bookings@hedges.example` and `address office@slates.example`, one a line |
 
-It ends at the next midnight. To choose another end, however far off, fill in "Ends", which is in
-your time zone. Then press "Start the mandate", and use your passkey. To stop it early, press "End
-now", or tell the assistant to end it.
+To pick a place that you saved on the "Places" page, press "Find a place". To allow another action
+with different limits, press "Add a rule". Switch between rules under "Mandate rule". Leave "Ends"
+blank for the next midnight or choose a time in your time zone. Press "Start the mandate" and use
+your passkey.
+
+To stop the mandate early, open the three dots by its title, choose "End now" and press "End
+mandate". You can also ask the assistant to end it.
 
 The assistant can propose a mandate for you to approve:
 

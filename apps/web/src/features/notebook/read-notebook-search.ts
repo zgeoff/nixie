@@ -10,6 +10,7 @@ export function readNotebookSearch(search: Record<string, unknown>): NotebookSea
     ...(query === undefined ? {} : { query }),
     ...(tags === undefined ? {} : { tags }),
     ...(search['retired'] === true ? { retired: true } : {}),
+    ...(search['self'] === true ? { self: true } : {}),
     ...(whose === undefined ? {} : { whose }),
   };
 }
@@ -17,10 +18,11 @@ export function readNotebookSearch(search: Record<string, unknown>): NotebookSea
 // The version of one note from the address bar.
 export function readNoteSearch(search: Record<string, unknown>): NoteSearch {
   const version = search['version'];
+  const filters = readNotebookSearch(search);
 
   return typeof version === 'number' && Number.isSafeInteger(version) && version > 0
-    ? { version }
-    : {};
+    ? { ...filters, version }
+    : filters;
 }
 
 function readText(value: unknown): string | undefined {

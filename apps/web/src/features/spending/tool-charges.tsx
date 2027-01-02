@@ -1,20 +1,30 @@
+import {
+  Badge,
+  Empty,
+  Inline,
+  List,
+  Loading,
+  Note,
+  Row,
+  SegmentedControl,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { buildSearchOptions } from '../../system/act/build-search-options.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PERIOD_LABELS } from './constants.ts';
-import { formatAmount } from './format-amount.ts';
-import type { Period, Shown } from './types.ts';
+import { CostFigure } from './cost-figure.tsx';
+import type { Period, Shown, ShownTool } from './types.ts';
 
 export interface ToolChargesProps {
-  readonly tool: string;
-  readonly label: string;
+  readonly tool: ShownTool;
+  readonly period: Period;
   readonly day: string;
   readonly shown: Shown;
 }
@@ -22,96 +32,85 @@ export interface ToolChargesProps {
 // Each charge of a tool in the day, the week or the month that runs now.
 export function ToolCharges(props: ToolChargesProps): ReactNode {
   const nixie = useNixieClient();
-  const headingID = useId();
-  const [period, setPeriod] = useState<Period>('day');
-  const charges = buildOperationQuery(nixie, 'spending.list-charges', { tool: props.tool, period });
+  const period = props.period;
+  const tool = props.tool;
+  const navigate = useNavigate();
+  const charges = buildOperationQuery(nixie, 'spending.list-charges', { tool: tool.tool, period });
 
   // Each period runs until a midnight, so a new day reads its own charges.
-  const read = useQuery({ ...charges, queryKey: [...charges.queryKey, props.day] });
+  const read = useQuery({
+    ...charges,
+    ...buildSearchOptions(tool.tool),
+    queryKey: [...charges.queryKey, props.day],
+  });
+
+  const matches = useKeptMatches(read, tool.tool);
+  const hasNone = matches?.charges.length === 0;
 
   return (
-    <section
-      aria-labelledby={headingID}
-      className={css({
-        padding: { base: '12px', md: '18px' },
-        backgroundColor: 'bg.card',
-        borderRadius: 'panel',
-        marginTop: '12px',
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0,1fr)',
-        gap: '12px',
-        '& h4': { textStyle: 'panelTitle' },
-      })}
-    >
-      <h4 id={headingID}>Charges of {props.label}</h4>
-      <div className={pageStyles.actions}>
-        {PERIOD_LABELS.map((row) => (
-          <button
-            aria-pressed={row.period === period}
-            className={css({
-              borderRadius: 'round',
-              paddingInline: '12px',
-              minHeight: '44px',
-              textStyle: 'menuItem',
-              _hover: { backgroundColor: 'bg.slip' },
-              '&[aria-pressed=true]': { backgroundColor: 'bright.sky', color: 'text.onBright' },
-            })}
-            key={row.period}
-            onClick={() => {
-              setPeriod(row.period);
-            }}
-            type="button"
-          >
-            {row.label}
-          </button>
-        ))}
-      </div>
-      {read.isPending ? <p className={pageStyles.muted}>Loading the charges…</p> : null}
-      {read.isError ? (
-        <p role="alert">
-          The charges did not load. {describeRequestError(read.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void read.refetch();
-            }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
+    <>
+      <Inline gap="loose">
+        <SegmentedControl<Period>
+          label="Charge period"
+          options={PERIOD_LABELS}
+          value={period}
+          onChange={(next) => {
+            void navigate({
+              to: '/spending',
+              search: { tool: tool.tool, period: next },
+              replace: true,
+            });
+          }}
+        />
+        <CostFigure
+          dollars={tool.used[period]}
+          unpriced={tool.unpriced[period]}
+          shown={props.shown}
+          unit="charge"
+        />
+      </Inline>
+      <Note>Totals exclude credited charges. Weeks start on Monday.</Note>
+      {read.isPending || (read.isPlaceholderData && matches?.charges[0] === undefined) ? (
+        <Loading>Loading the charges…</Loading>
       ) : null}
-      {read.data === undefined ? null : (
+      <ReadProblem read={read} showsEarlier={matches?.charges[0] !== undefined}>
+        The charges did not load.
+      </ReadProblem>
+      {matches === undefined ? null : (
         <>
-          {read.data.charges.length === 0 ? <p>No charges.</p> : null}
-          {read.data.isCut ? <p>Only the newest charges are here.</p> : null}
-          <ol className={pageStyles.list}>
-            {read.data.charges.map((charge) => (
-              <li
+          {hasNone && read.data !== undefined && !read.isPlaceholderData ? (
+            <Empty>No charges.</Empty>
+          ) : null}
+          {matches.isCut ? <p>Only the newest charges are here.</p> : null}
+          <List
+            aria-busy={read.isPlaceholderData}
+            aria-label={`Charges for ${tool.label}, newest first`}
+            density="compact"
+          >
+            {matches.charges.toReversed().map((charge) => (
+              <Row
+                end={
+                  charge.dollars === null ? (
+                    'unknown price'
+                  ) : (
+                    <div className={css({ textAlign: 'end' })}>
+                      <CostFigure
+                        dollars={charge.dollars}
+                        unpriced={0}
+                        shown={props.shown}
+                        unit="charge"
+                      />
+                    </div>
+                  )
+                }
                 key={charge.key}
-                className={css({
-                  fontVariantNumeric: 'tabular-nums',
-                  paddingBlock: '10px',
-                  borderBottomWidth: '1px',
-                  borderColor: 'border.hairline',
-                })}
-              >
-                <ShownTime atMs={charge.atMs} />:{' '}
-                {charge.dollars === null
-                  ? 'unknown price'
-                  : formatAmount(charge.dollars, props.shown)}
-                {charge.isCredited ? ', given back' : ''}
-              </li>
+                mark={charge.isCredited ? <Badge tone="plain">Credited back</Badge> : null}
+                title={<ShownTime atMs={charge.atMs} />}
+              />
             ))}
-          </ol>
-          <p className={pageStyles.muted}>
-            <Link className={pageStyles.link} to="/activity">
-              Activity
-            </Link>{' '}
-            shows what each use did.
-          </p>
+          </List>
         </>
       )}
-    </section>
+    </>
   );
 }

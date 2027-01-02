@@ -22,19 +22,19 @@ conversation on the account you choose.
    For [pictures](connect-services.md#drawing), [recordings](recordings.md#connect-gemini) or
    [live speech](voice-calls.md#connect-the-speech-service), follow the guide for that use.
 
-3. Press **Connect** beside the provider. Give the account a name that distinguishes it from others,
-   such as **Illustrations**.
-4. Read what each use sends and where. Tick only the uses you want. For a first conversation, tick
-   **Allow conversation** and choose a **Conversation model**.
-5. Complete the sign-in. Use your passkey when prompted.
+3. Press **Connect** and pick the provider. Give the account a name that distinguishes it from
+   others, such as **Illustrations**.
+4. Complete the sign-in. Use your passkey when prompted.
 
    - For a ChatGPT plan, press **Get a code**. Keep the setup page open. Open the address in another
      tab or on another device, sign in and enter the code.
-   - For a key or token, paste it in **Key**. If it expires, enter its last day. Press **Save the
-     key**. Keep the key out of messages because the conversation keeps what you send.
+   - For a key or token, paste it in the field named for it. If it expires, enter its last day.
+     Press **Connect**. Keep the key out of messages because the conversation keeps what you send.
 
+5. Read what each use sends and where. Tick only the uses you want. For a first conversation, tick
+   **Allow conversation** and choose a **Conversation model**. Press **Save**.
 6. Check **Accounts**. If a step failed, press **Try this step again**. If you left during sign-in,
-   finish setting permissions and choosing models on the connected account.
+   open the account to turn on its uses, then [choose its models](#choose-what-runs-on-it).
 
 Track expiry dates yourself. When a transcript opens near the last day you entered for the
 conversation account, nixie asks the assistant to warn you. The assistant can miss the warning.
@@ -44,44 +44,49 @@ the list prices of requests even when your plan covers them.
 
 ## Change what an account can do
 
-In Friends, open **Models**. Under **Accounts**, find the account by name. Check which models use it
-and what each use sends. You can change these permissions independently.
+In Tinker, open **Model providers** and press the account under **Accounts**. Check what runs on it
+and what each use sends. Under **Uses**, you can turn each one on or off by itself.
 
-| What nixie can do                                       | Button                   |
-| ------------------------------------------------------- | ------------------------ |
-| Send messages, attachments and tool results for a reply | **Allow conversation**   |
-| Describe what the assistant is doing during a long turn | **Allow activity lines** |
-| Send call transcripts for written summaries             | **Allow call summaries** |
-| Send prompts and pictures to draw or edit               | **Allow pictures**       |
-| Send a whole audio file to answer a question about it   | **Allow recordings**     |
-| Send microphone audio and context during a call         | **Allow live speech**    |
+| What nixie can do                                       | Switch             |
+| ------------------------------------------------------- | ------------------ |
+| Send messages, attachments and tool results for a reply | **Conversation**   |
+| Describe what the assistant is doing during a long turn | **Activity lines** |
+| Send call transcripts for written summaries             | **Call summaries** |
+| Send prompts and pictures to draw or edit               | **Pictures**       |
+| Send a whole audio file to answer a question about it   | **Recordings**     |
+| Send microphone audio and context during a call         | **Live speech**    |
 
-To end one permission, press its **Stop** button. For example, **Stop recordings** leaves pictures
-alone. nixie stops work using that permission. It can’t take back data the provider received.
+When you turn a use off, nixie stops the work that needs it. For example, if you turn off
+**Recordings**, **Pictures** stays on. nixie can’t take back data the provider received.
 
 ## Choose what runs on it
 
-On **Models**, under **Default models**, choose a model and its account. Press **Use it**. If
-**Permission off** appears, nixie saves your choice but waits for you to allow that use on the
-account. Choosing a model grants no access.
+On **Models**, under **Default models**, choose a model and its account. Press **Save**. Agents use
+the new model on their next reply. If the use is off for that account, nixie saves your choice but
+waits for you to turn the use on. Choosing a model grants no access.
 
-- Under **Conversation**, choose the default for agents and threads. Call summaries use this same
-  choice when you allow them.
-- Under **Small requests**, choose a model for activity lines. Choose **Off** to skip those requests
-  even if the account has permission.
-- Under **Models that agents can choose**, press **Add a model for agents**. Pick the named model on
-  the agent’s card or [in one thread](threads.md#use-a-model-in-one-thread). A choice in the thread
-  takes precedence over the agent’s choice.
+- Under **Conversation**, choose the model agents use when neither the thread nor the agent has a
+  named choice. Call summaries use this same choice when you allow them.
+- Under **Working updates**, choose a model to describe what the assistant is doing during a long
+  turn. Choose **Off** to skip those requests even if the account has permission.
 
-If the provider offers a text model that’s missing, open **Models and prices** under that provider
-in **Model providers**. Press **Add a model**. Enter the model ID and context window, then press
-**Save it**. Each account at that provider can use the entry with its own permissions.
+Choose **Short** or **Long** under **Prompt cache preference**. Each provider decides how long it
+can keep a prompt. If you see **Upstream provider**, you can choose one or let the provider pick.
+
+Under **Agent and thread models**, press **Add a model for agents** and pick a model. Keep or edit
+the suggested name, describe when to use it and press **Save model**. Choose it in an agent's
+settings or [in one thread](threads.md#use-a-model-in-one-thread). The thread's choice takes
+priority.
+
+If the provider offers a text model that’s missing, open **Model providers** and press that provider
+under **Providers**. Press **Add a model**. Enter the model ID and context window, then press **Save
+model**. Each account at that provider can use the entry with its own permissions.
 
 ## Replace a key or switch accounts
 
-Use **Replace the key** or **Sign in again** only for the same account. Check every permitted use
-before confirming. When the replacement succeeds, nixie closes pending approvals for the account.
-Approved work that was waiting uses the new credential.
+Use **Replace the API key**, **Replace the token** or **Sign in again** only for the same account.
+Check every permitted use before confirming. When the replacement succeeds, nixie closes pending
+approvals for the account. Approved work that was waiting uses the new credential.
 
 To change who gets the data or the bill, connect another account. Do the same if nixie can’t confirm
 that a sign-in belongs to the original account. Allow the uses you want and change each choice. A

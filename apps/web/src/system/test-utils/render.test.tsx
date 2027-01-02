@@ -30,5 +30,8 @@ test('it gives a page the modules, and the answers of the stand-in nixie', async
   const asker = await rendered.findByText(/The gardener/u);
   const cause = await rendered.findByText('the tomato bed');
 
-  expect([asker.tagName, cause.tagName]).toStrictEqual(['P', 'LI']);
+  expect(asker).toBeVisible();
+  expect(asker.closest('details')).toBeNull();
+  expect(cause.closest('li')).toBeInTheDocument();
+  expect(cause.closest('details')).toHaveTextContent('Technical details');
 });

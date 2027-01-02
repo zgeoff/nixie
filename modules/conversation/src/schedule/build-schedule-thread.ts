@@ -119,10 +119,12 @@ export function buildScheduleThread(
 
       const agent =
         input.agentID ??
-        `The agent who asked, or ${defaultAgentID ?? 'no available default agent'} if you asked.`;
+        (defaultAgentID === null
+          ? 'The requesting agent. You have no available default agent.'
+          : `The requesting agent. Your requests use the default agent (${defaultAgentID}).`);
 
       return {
-        sentence: 'Schedule fresh threads',
+        sentence: 'Schedule a thread',
         ...(input.agentID === undefined ? { basis: JSON.stringify(defaultAgentID) } : {}),
         fields: [
           { label: 'Message', value: input.message, edit: { kind: 'text', path: ['message'] } },

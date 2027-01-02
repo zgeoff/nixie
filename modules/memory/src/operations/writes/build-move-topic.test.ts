@@ -86,6 +86,7 @@ test('it gives one notice for a move, which has no undo', async () => {
     notices: [
       {
         noticeID,
+        actionID: noticeID,
         seq: expect.any(Number),
         atMs: 1_000_000,
         actorID: 'assistant',
@@ -145,4 +146,69 @@ test('it leaves an item that joined the topic after the card was made', async ()
     'The cafe opens at eight': ['Town', 'active'],
     'The market is on Fridays': ['Places', 'active'],
   });
+});
+
+test('it leaves every selected item in place when one changed after selection', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.remember('The ferry runs on Fridays', 'Harbour');
+  const second = await ctx.remember('The pier opens at six', 'Harbour');
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', { itemID: second.itemID, version: 1, topic: 'Docks' }),
+  );
+
+  const moved = await ctx.owner.act('memory.move-topic', {
+    items: [first.itemID, second.itemID],
+    expected: [
+      { itemID: first.itemID, version: 1, state: 'active' },
+      { itemID: second.itemID, version: 1, state: 'active' },
+    ],
+    to: { topic: 'Travel', subject: 'shared' },
+  });
+
+  expect({ moved, topics: await ctx.readTopics([first.itemID, second.itemID]) }).toStrictEqual({
+    moved: expect.objectContaining({
+      kind: 'refused',
+      refusal: expect.objectContaining({ kind: 'stale-items', items: [second.itemID] }),
+    }),
+    topics: [
+      ['Harbour', 'owner', 'active'],
+      ['Docks', 'owner', 'active'],
+    ],
+  });
+});
+
+test('it refuses a move when the item was retired after selection', async () => {
+  const ctx = await setupTest();
+  const ferry = await ctx.remember('The ferry runs on Fridays', 'Harbour');
+
+  const itemID = ferry.itemID;
+
+  await readDoneValue(ctx.owner.act('memory.retire', { itemID, version: 1 }));
+
+  const moved = await ctx.owner.act('memory.move-topic', {
+    items: [itemID],
+    expected: [{ itemID, version: 1, state: 'active' }],
+    to: { topic: 'Travel', subject: 'shared' },
+  });
+
+  expect(moved).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'stale-items', items: [itemID] },
+  });
+});
+
+test('it moves a selection when the version and state still match', async () => {
+  const ctx = await setupTest();
+  const ferry = await ctx.remember('The ferry runs on Fridays', 'Harbour');
+
+  const itemID = ferry.itemID;
+
+  const moved = await ctx.owner.act('memory.move-topic', {
+    items: [itemID],
+    expected: [{ itemID, version: 1, state: 'active' }],
+    to: { topic: 'Travel', subject: 'shared' },
+  });
+
+  expect(readDone(moved)).toStrictEqual({ kind: 'moved', active: 1, retired: 0 });
 });

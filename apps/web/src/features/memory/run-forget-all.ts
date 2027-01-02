@@ -6,7 +6,11 @@ export interface ForgetProgress {
   readonly left: number;
 }
 
+export type Inventory = NonNullable<NonNullable<OutputOf<'memory.forget'>['left']>['inventory']>;
+
 export interface RunForgetAllOptions {
+  readonly inventory: Inventory;
+
   // Told after each item that goes.
   readonly onProgress: (progress: ForgetProgress) => void;
 
@@ -24,8 +28,13 @@ export async function runForgetAll(
   let left: OutputOf<'memory.forget'>['left'];
 
   while (left?.items !== 0 && !options.signal.aborted) {
+    const expectedInventory = left === undefined ? options.inventory : left.inventory;
+
+    invariant(expectedInventory !== undefined, 'each forget checks the remaining inventory');
+
     const answer: OutputOf<'memory.forget'> = await forget({
       all: true,
+      expectedInventory,
       startedAtMs: left?.startedAtMs ?? null,
     });
 

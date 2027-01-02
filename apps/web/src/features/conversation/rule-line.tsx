@@ -1,5 +1,5 @@
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 
 export interface RuleLineProps {
   // names the line, such as: fresh start
@@ -14,9 +14,9 @@ const line = css({
   _after: { borderTopWidth: '1px', content: '""', flex: '1' },
   _before: { borderTopWidth: '1px', content: '""', flex: '1' },
   alignItems: 'center',
-  color: 'textMuted',
+  color: 'text.muted',
   display: 'flex',
-  fontSize: 'xs',
+  textStyle: 'note',
   gap: '2',
   paddingBlock: '1',
 });

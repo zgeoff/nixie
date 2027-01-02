@@ -30,7 +30,7 @@ test('it fills separate expiry fields from a locked card using its existing part
   const added = await host.you.act('vault.add', {
     kind: 'card',
     label: 'Garden shop fixture',
-    number: '0000000000000039',
+    number: '4111111111111111',
     expiry: '06/2038',
     code: '518',
   });
@@ -60,7 +60,7 @@ test('it fills separate expiry fields from a locked card using its existing part
       opening: {
         kind: 'opened',
         values: [
-          { control: 'E1', value: '0000000000000039' },
+          { control: 'E1', value: '4111111111111111' },
           { control: 'E4', value: '06' },
           { control: 'E5', value: '38' },
           { control: 'E3', value: '518' },

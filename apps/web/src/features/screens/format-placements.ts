@@ -20,7 +20,7 @@ export function formatPlacements(
     .filter((place) => place.layout !== null)
     .map((place) => `${place.layout ?? ''} of ${place.words}`);
 
-  const onScreens = shown.length === 0 ? 'On no screen' : `On ${list.format(shown)}`;
+  const onScreens = shown.length === 0 ? 'Not displayed' : `On ${list.format(shown)}`;
 
   if (saved.length === 0) {
     return onScreens;

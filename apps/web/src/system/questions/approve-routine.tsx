@@ -1,6 +1,6 @@
+import { ErrorNote, Pressable, SelectionBar } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { NoAnswerError } from '../act/no-answer-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
@@ -8,15 +8,12 @@ import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { formatAnswer } from './format-answer.ts';
 import { isDoneOutcome } from './is-done-outcome.ts';
 import { openApprovedSignIn } from './open-approved-sign-in.ts';
 import type { PageAnswer } from './pick-question-cards.ts';
 import type { AnswerResult, Question } from './types.ts';
-
-const wide = css({ flexBasis: 'full', fontSize: 'sm' });
 
 // An answer that ran nothing, with why.
 export interface IdleAnswer {
@@ -27,7 +24,11 @@ export interface IdleAnswer {
 export interface ApproveRoutineProps {
   // the routine questions that wait, as their cards show them
   readonly questions: readonly Question[];
-  readonly selectedIDs: ReadonlySet<string>;
+
+  // Keep the toolbar in place when you start editing or answering one of the waiting cards.
+  readonly waitingCount: number;
+  readonly selected: readonly Question[];
+  readonly onSelectAll: (questions: readonly Question[]) => void;
   readonly isDisabled: boolean;
 
   // told which questions the press answers as it starts, and none once it ends
@@ -44,7 +45,8 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
   const press = usePress('kernel.answer', null);
   const queryClient = useQueryClient();
   const modules = useWebModules();
-  const selected = props.questions.filter((question) => props.selectedIDs.has(question.id));
+  const selected = props.selected;
+  const allSelected = selected.length > 0 && selected.length === props.questions.length;
 
   const markIdle = (question: Question, reason: string): void => {
     props.onIdle({ questionID: question.id, text: `${readSentence(question)}: ${reason}` });
@@ -88,38 +90,47 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
 
   return (
     <>
-      {props.questions.length > 1 || selected.length > 0 || approve.isPending ? (
-        <div className={pageStyles.actions}>
-          <button
-            className={pageStyles.button}
+      {props.waitingCount > 1 || selected.length > 0 || approve.isPending ? (
+        <SelectionBar
+          busy={approve.isPending}
+          clearLabel="Clear selection"
+          onClear={
+            selected.length === 0
+              ? undefined
+              : () => {
+                  props.onSelectAll([]);
+                }
+          }
+          title={selected.length === 0 ? 'None selected' : `${selected.length} selected`}
+        >
+          <Pressable
+            disabled={
+              props.isDisabled || approve.isPending || allSelected || props.questions.length < 2
+            }
+            kind="plain"
+            label={`Select all ${props.questions.length}`}
+            onClick={() => {
+              props.onSelectAll(props.questions);
+            }}
+            size="small"
+          />
+          <Pressable
             disabled={props.isDisabled || approve.isPending || selected.length === 0}
+            kind="sky"
+            label="Approve selected"
             onClick={() => {
               approve.mutate(selected);
             }}
-            type="button"
-          >
-            Approve selected
-          </button>
-          {props.questions.length > 1 || approve.isPending ? (
-            <button
-              className={pageStyles.button}
-              disabled={props.isDisabled || approve.isPending}
-              onClick={() => {
-                approve.mutate(props.questions);
-              }}
-              type="button"
-            >
-              Approve all {props.questions.length} routine
-            </button>
-          ) : null}
-        </div>
+            size="small"
+          />
+        </SelectionBar>
       ) : null}
       <PressWait press={press} />
       {approve.isError ? (
-        <p className={wide} role="alert">
+        <ErrorNote>
           nixie did not answer, so some of these may still wait. Check each action before you
           approve it again.
-        </p>
+        </ErrorNote>
       ) : null}
     </>
   );

@@ -1,10 +1,11 @@
+import { Loading, Page, PageHeader, ReadFailure } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect } from 'react';
 import invariant from 'tiny-invariant';
 import { describeRequestError } from '../errors/describe-request-error.ts';
-import { pageStyles } from '../shell/page-styles.ts';
+import { PressLink } from '../links/press-link.ts';
 import { describeSignInRefusal } from './describe-sign-in-refusal.ts';
 import { SignInFinishContext } from './sign-in-finish-context.ts';
 
@@ -25,7 +26,8 @@ export function FinishSignInPage(): ReactNode {
   });
 
   const finished = finishing.data;
-  const to = finished?.kind === 'finished' ? finished.to : null;
+  const fallback = finished === null ? '/' : null;
+  const to = finished?.kind === 'finished' ? finished.to : fallback;
 
   useEffect(() => {
     if (to !== null) {
@@ -34,35 +36,35 @@ export function FinishSignInPage(): ReactNode {
   }, [navigate, to]);
 
   const refusal = finished?.kind === 'refused' ? finished.reason : null;
-  const canTryAgain = finishing.isError || refusal === 'try-again';
+  const isFinishing = finishing.isPending || finishing.isFetching || to !== null;
+  const canRetry = finishing.isError || refusal === 'try-again';
+
+  const problem =
+    finishing.isError || refusal === null
+      ? `The sign-in did not finish. ${describeRequestError(finishing.error)}`
+      : describeSignInRefusal(refusal);
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Finish signing in</h1>
-      {finishing.isPending || to !== null ? (
-        <p className={pageStyles.muted}>Finishing the sign-in…</p>
-      ) : null}
-      {refusal === null ? null : <p role="alert">{describeSignInRefusal(refusal)}</p>}
-      {finishing.isError ? (
-        <p role="alert">The sign-in did not finish. {describeRequestError(finishing.error)}</p>
-      ) : null}
-      {canTryAgain ? (
-        <button
-          className={pageStyles.button}
-          disabled={finishing.isFetching}
-          onClick={() => {
+    <Page>
+      <PageHeader title="Finish signing in" />
+      {isFinishing ? <Loading>Finishing the sign-in…</Loading> : null}
+      {!isFinishing && canRetry ? (
+        <ReadFailure
+          onRetry={() => {
             void finishing.refetch();
           }}
-          type="button"
         >
-          Try again
-        </button>
+          {problem}
+        </ReadFailure>
       ) : null}
-      {refusal === null || canTryAgain ? null : (
-        <Link className={pageStyles.link} to="/">
-          Go to the first page
-        </Link>
+      {isFinishing || canRetry ? null : (
+        <>
+          <p role="alert">{problem}</p>
+          <div>
+            <PressLink arrow kind="plain" label="Go to the first page" size="medium" to="/" />
+          </div>
+        </>
       )}
-    </main>
+    </Page>
   );
 }

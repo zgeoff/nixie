@@ -1,7 +1,9 @@
+import { Disclosure, Dot, Inline, Note } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
+import { pickField } from '../utils/pick-field.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { CardCauses } from './card-causes.tsx';
@@ -17,6 +19,7 @@ import type { CardNames } from './use-card-names.ts';
 export interface CardIntroProps {
   readonly question: Question;
   readonly names: CardNames;
+  readonly original: { readonly label: string; readonly value: string } | undefined;
 
   // whether nixie could draw what the action does
   readonly isDescribed: boolean;
@@ -26,15 +29,15 @@ export interface CardIntroProps {
   readonly isWaiting: boolean;
 }
 
-const meta = css({ color: 'text.muted', textStyle: 'reason' });
-
-const mark = css({
-  borderColor: 'borderStrong',
-  borderRadius: 'full',
-  borderWidth: '1px',
-  fontSize: 'xs',
-  paddingBlock: '0.5',
-  paddingInline: '2',
+const dates = css({
+  textStyle: 'note',
+  display: 'flex',
+  flexWrap: 'wrap',
+  columnGap: '5',
+  rowGap: '2',
+  '& > div': { display: 'grid', minWidth: '0', gap: '0.5' },
+  '& dt': { textStyle: 'noteStrong' },
+  '& time': { color: 'text.muted', fontVariantNumeric: 'tabular-nums' },
 });
 
 // Why nixie asks, who asked, what it came from and how long the card has left.
@@ -52,55 +55,72 @@ export function CardIntro(props: CardIntroProps): ReactNode {
     setNowMs(nixie.now());
   });
 
+  const reason = question.reason;
+  const detail = reason.kind === 'ruling' ? reason.reason.detail : undefined;
+  const takes = pickField(detail, 'answerTakes');
+  const noRule = pickField(pickField(detail, 'held'), 'by') === 'no-rule';
+  const needsTap = isTapWait(question) || takes === 'every-time';
+  const asks = takes === 'recent' ? 'Needs a recent passkey tap' : 'Always asks';
+
   return (
-    <div>
-      <p className={meta}>
-        {isKindKnown &&
-        question.reason.kind === 'ruling' &&
-        !isRoutineQuestion(question) &&
-        !isTapWait(question) ? (
-          <>
-            <strong className={mark}>Always asks</strong>{' '}
-          </>
-        ) : null}
-        {formatSentenceStart(formatQuestionReason(question.reason))} {names.asker} at{' '}
-        <time dateTime={new Date(question.raisedAtMs).toISOString()}>
-          {formatTime(question.raisedAtMs)}
-        </time>
-        .
-        {question.laterUntilMs === null || !props.isPutOff ? null : (
-          <>
-            {' '}
-            You put it off until{' '}
-            <time dateTime={new Date(question.laterUntilMs).toISOString()}>
-              {formatTime(question.laterUntilMs)}
+    <div className={css({ display: 'grid', gap: '2.5', minWidth: '0' })}>
+      {isKindKnown && reason.kind === 'ruling' && !isRoutineQuestion(question) ? (
+        <Inline gap="tight">
+          <Dot tone="pink" />
+          <p className={css({ textStyle: 'tapLabel' })}>{needsTap ? 'Needs your tap' : asks}</p>
+        </Inline>
+      ) : null}
+      <p className={css({ textStyle: 'reason' })}>
+        {formatSentenceStart(formatQuestionReason(reason))}
+      </p>
+      <dl className={dates}>
+        <div>
+          <dt>{names.asker}</dt>
+          <dd>
+            <time dateTime={new Date(question.raisedAtMs).toISOString()}>
+              {formatTime(question.raisedAtMs)}
             </time>
-            .
-          </>
+          </dd>
+        </div>
+        {question.laterUntilMs === null || !props.isPutOff || !props.isWaiting ? null : (
+          <div>
+            <dt>Put off until</dt>
+            <dd>
+              <time dateTime={new Date(question.laterUntilMs).toISOString()}>
+                {formatTime(question.laterUntilMs)}
+              </time>
+            </dd>
+          </div>
         )}
         {question.expiry === null || !props.isWaiting ? null : (
-          <>
-            {' '}
-            {formatLapsesIn(question.expiry.atMs, nowMs)}, on{' '}
-            <time dateTime={new Date(question.expiry.atMs).toISOString()}>
-              {formatTime(question.expiry.atMs)}
-            </time>
-            .
-          </>
+          <div>
+            <dt>{formatLapsesIn(question.expiry.atMs, nowMs)}</dt>
+            <dd>
+              <time dateTime={new Date(question.expiry.atMs).toISOString()}>
+                {formatTime(question.expiry.atMs)}
+              </time>
+            </dd>
+          </div>
         )}
-      </p>
-      <CardCauses causes={names.causes} />
+      </dl>
+      <Disclosure label="Technical details" className={css({ minWidth: '0', textStyle: 'note' })}>
+        <CardCauses question={question} causes={names.causes} original={props.original} />
+        {noRule && reason.kind === 'ruling' ? (
+          <p className={css({ marginTop: '2' })}>{reason.reason.text}</p>
+        ) : null}
+      </Disclosure>
       <SendChecks reason={question.reason} />
-      {props.isDescribed ? (
-        <p className={meta}>{question.operation}</p>
-      ) : (
-        <p className={meta}>The details of this action are gone, so nixie can only reject it.</p>
+      {props.isDescribed ? null : (
+        <Note>The details of this action are gone, so nixie can only reject it.</Note>
       )}
       {names.credits.length === 0 ? null : (
-        <p className={meta}>Asked because of {names.credits.join(', ')}.</p>
+        <Note>Asked because of {names.credits.join(', ')}.</Note>
       )}
       {failedConditions.length === 0 ? null : (
-        <ul aria-label="Conditions that failed" className={meta}>
+        <ul
+          aria-label="Conditions that failed"
+          className={css({ color: 'text.muted', textStyle: 'note' })}
+        >
           {failedConditions.map((failed, index) => (
             <li key={index}>
               The condition of the rule <code>{failed.rule}</code> failed with the error{' '}

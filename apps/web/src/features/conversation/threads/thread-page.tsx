@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
+import { readRefusalKind } from '../../../system/act/read-refusal-kind.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
 import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
@@ -17,22 +17,12 @@ import type { ThreadID } from '../types.ts';
 import { useOutbox } from '../use-outbox.ts';
 import { ThreadHeartbeat } from './thread-heartbeat.tsx';
 import { ThreadParticipantControls } from './thread-participant-controls.tsx';
-import { ThreadsLink } from './threads-link.tsx';
 import { toThreadMessage } from './to-thread-message.ts';
 import type { Participant } from './types.ts';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 import { useThreadHistory } from './use-thread-history.ts';
 import { useThreadPreviews } from './use-thread-previews.ts';
-
-const heading = css({
-  flex: '1',
-  textStyle: 'listTitle',
-  _phone: { textStyle: 'listTitlePhone' },
-  lineClamp: '2',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-});
 
 const noParticipants: readonly Participant[] = [];
 
@@ -42,8 +32,7 @@ export interface ThreadPageProps {
 }
 
 export function ThreadPage(props: ThreadPageProps): ReactNode {
-  const threadID = props.threadID;
-  const isOriginal = threadID === CONVERSATION_THREAD_ID;
+  const linkedThreadID = props.threadID;
   const linkedMessageID = props.linkedMessageID;
   const queryClient = useQueryClient();
   const actors = useActors();
@@ -58,14 +47,24 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     setErased((current) => (current.includes(messageID) ? current : [...current, messageID]));
   }, []);
 
-  const read = useThreadHistory(threadID, onErased);
+  const read = useThreadHistory(linkedThreadID, onErased);
   const history = read.history;
   const thread = history.data?.pages[0]?.thread;
+
+  // A link can name a participant's inbox. Only the history read takes an inbox as an alias.
+  const threadID = thread?.threadID ?? linkedThreadID;
+  const isOriginal = threadID === CONVERSATION_THREAD_ID;
   const participants = thread?.participants ?? noParticipants;
   const [member] = participants;
   const membershipVersion = thread?.membershipVersion;
   const inboxID = member?.inboxID ?? (isOriginal ? CONVERSATION_THREAD_ID : null);
-  const draft = useThreadDraft(threadID, membershipVersion);
+  const departed = history.data?.pages[0]?.departedParticipants ?? noParticipants;
+
+  const draft = useThreadDraft(threadID, membershipVersion, [
+    linkedThreadID,
+    ...[...participants, ...departed].map((each) => each.inboxID),
+  ]);
+
   const draftMembershipVersion = draft.draftMembershipVersion;
   const currentFields = membershipVersion === undefined ? undefined : { membershipVersion };
 
@@ -170,9 +169,12 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
         refreshed.current.add(entry.message.clientActionID);
       }
 
-      void readAgain(queryClient, [...buildOperationKey('conversation.read-thread'), threadID]);
+      void readAgain(queryClient, [
+        ...buildOperationKey('conversation.read-thread'),
+        linkedThreadID,
+      ]);
     }
-  }, [pendingEntries, queryClient, threadID]);
+  }, [pendingEntries, queryClient, linkedThreadID]);
 
   const entries = outbox.entries.filter(
     (entry) =>
@@ -204,7 +206,8 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
 
   const loadedStatus = thread === undefined ? 'pending' : 'ready';
   const isFailed = history.isError && !isFetchNextPageError;
-  const status = isFailed ? 'failed' : loadedStatus;
+  const failedStatus = readRefusalKind(history.error) === 'unknown-thread' ? 'missing' : 'failed';
+  const status = isFailed ? failedStatus : loadedStatus;
 
   // Who can be called shows only in the list of agents. When it fails to load, the server decides.
   const hasPanels = thread !== undefined && (agents.agents !== undefined || agents.isError);
@@ -255,23 +258,21 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
           void readOn();
         },
       }}
-      header={
-        <>
-          <ThreadsLink />
-          {thread === undefined ? null : <h1 className={heading}>{thread.subject}</h1>}
-        </>
-      }
+      thread={thread}
       participants={
-        thread === undefined ? undefined : (
-          <ThreadParticipantControls
-            agents={agents.agents}
-            hasAgentsError={agents.isError}
-            messages={visibleMessages.filter((message) => !erased.includes(message.messageID))}
-            onChanged={readMembership}
-            onRetryAgents={agents.refetch}
-            thread={thread}
-          />
-        )
+        thread === undefined
+          ? undefined
+          : (working) => (
+              <ThreadParticipantControls
+                agents={agents.agents}
+                hasAgentsError={agents.isError}
+                messages={visibleMessages.filter((message) => !erased.includes(message.messageID))}
+                onChanged={readMembership}
+                onRetryAgents={agents.refetch}
+                thread={thread}
+                workingInboxIDs={working}
+              />
+            )
       }
       settings={
         thread === undefined ? undefined : <ThreadHeartbeat key={threadID} thread={thread} />

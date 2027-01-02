@@ -13,7 +13,7 @@ export interface BridgeOptions {
   readonly lockPath: string;
 
   // starts the guest apart from this process, and returns at once
-  readonly startGuest: () => void;
+  readonly startGuest: (() => void) | null;
 
   // how long a guest gets to end and the next one to listen
   readonly startWaitMs: number;
@@ -34,6 +34,10 @@ export async function runBridge(options: BridgeOptions): Promise<void> {
   const deadlineMs = options.clock.now() + options.startWaitMs;
 
   const guest = await connectAsNixie(opened.hello, options, deadlineMs);
+
+  if (guest === null) {
+    return;
+  }
 
   if (opened.rest.byteLength > 0) {
     guest.socket.write(opened.rest);
@@ -101,9 +105,18 @@ async function connectAsNixie(
   hello: Uint8Array,
   options: BridgeOptions,
   deadlineMs: number,
-): Promise<GreetedGuest> {
+): Promise<GreetedGuest | null> {
+  const startGuest = options.startGuest;
+
   for (;;) {
-    const socket = await openGuest(options, deadlineMs);
+    const socket =
+      startGuest === null
+        ? await openSocket(options.socketPath)
+        : await openGuest(options, startGuest, deadlineMs);
+
+    if (socket === null) {
+      return null;
+    }
 
     socket.write(hello);
 
@@ -113,15 +126,43 @@ async function connectAsNixie(
       return { socket, first };
     }
 
+    if (startGuest === null) {
+      return null;
+    }
+
     if (options.clock.now() >= deadlineMs) {
       throw new Error('the guest ended at each hello');
     }
   }
 }
 
+// Null when nothing listens there.
+function openSocket(path: string): Promise<Socket | null> {
+  const opened = Promise.withResolvers<Socket | null>();
+  const socket = connect({ path });
+
+  // nothing is read before the first look at what the guest sends
+  socket.pause();
+
+  socket.once('connect', () => {
+    opened.resolve(socket);
+  });
+
+  socket.on('error', () => {
+    socket.destroy();
+    opened.resolve(null);
+  });
+
+  return opened.promise;
+}
+
 const RETRY_MS = 50;
 
-async function openGuest(options: BridgeOptions, deadlineMs: number): Promise<Socket> {
+async function openGuest(
+  options: BridgeOptions,
+  startGuest: () => void,
+  deadlineMs: number,
+): Promise<Socket> {
   const locked = await withFileLock(
     options.lockPath,
     async () => {
@@ -131,7 +172,7 @@ async function openGuest(options: BridgeOptions, deadlineMs: number): Promise<So
         return running;
       }
 
-      options.startGuest();
+      startGuest();
 
       while (options.clock.now() < deadlineMs) {
         await options.clock.sleep(RETRY_MS);
@@ -153,26 +194,6 @@ async function openGuest(options: BridgeOptions, deadlineMs: number): Promise<So
   }
 
   return locked.value;
-}
-
-// Null when nothing listens there.
-function openSocket(path: string): Promise<Socket | null> {
-  const opened = Promise.withResolvers<Socket | null>();
-  const socket = connect({ path });
-
-  // nothing is read before the first look at what the guest sends
-  socket.pause();
-
-  socket.once('connect', () => {
-    opened.resolve(socket);
-  });
-
-  socket.on('error', () => {
-    socket.destroy();
-    opened.resolve(null);
-  });
-
-  return opened.promise;
 }
 
 function readFirstBytes(socket: Socket): Promise<Uint8Array | null> {

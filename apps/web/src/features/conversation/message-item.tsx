@@ -1,16 +1,16 @@
-import { Link } from '@tanstack/react-router';
+import { Inline, MessageBubble, Reply } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
-import { MessageBubble } from '../../system/design/message-bubble/message-bubble.tsx';
-import { Reply } from '../../system/design/reply/reply.tsx';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
+import { InlineLink } from '../../system/links/inline-link.ts';
+import { describeSentMessage } from '../../system/messages/describe-sent-message.ts';
+import { MessageActions } from '../../system/messages/message-actions.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
@@ -27,8 +27,8 @@ export interface MessageItemProps {
   readonly onForgotten: (messageID: string) => void;
 }
 
-const speaker = css({
-  color: 'textMuted',
+export const speaker = css({
+  color: 'text.muted',
   display: 'block',
   fontFamily: 'name',
   fontSize: 'sm',
@@ -36,11 +36,12 @@ const speaker = css({
   marginBottom: '1',
 });
 
-const reply = css({
+export const replyStyles = css({
   textStyle: 'reply',
   _phone: { textStyle: 'replyPhone' },
   minWidth: '0',
   overflowWrap: 'anywhere',
+  position: 'relative',
 });
 
 const yours = css({
@@ -48,16 +49,14 @@ const yours = css({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'flex-end',
-  '@media (hover: hover) and (pointer: fine)': {
-    '& > button:last-child': { marginBottom: '-18px' },
-  },
+  position: 'relative',
   marginInlineStart: 'auto',
   maxWidth: '90%',
   minWidth: '0',
   overflowWrap: 'anywhere',
 });
 
-const muted = css({ color: 'textMuted' });
+const muted = css({ color: 'text.muted' });
 const plainText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
 export function MessageItem(props: MessageItemProps): ReactNode {
@@ -73,6 +72,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
 
   // set by a forget on this page, and kept past it, when the message has lost its words
   const [forgotten, setForgotten] = useState<true | null>(null);
+  const [isOriginal, setOriginal] = useState(false);
   const about = message.about;
 
   const aboutLink =
@@ -86,8 +86,35 @@ export function MessageItem(props: MessageItemProps): ReactNode {
     return <FreshStartLine atMs={message.atMs} messageID={message.messageID} />;
   }
 
+  const actions =
+    message.state === 'present' ? (
+      <MessageForgetControl
+        call={{ operation: 'conversation.forget', input: { messageID: message.messageID } }}
+        shownBy="conversation.read-thread"
+        renderActions={(onForget, disabled) => (
+          <MessageActions
+            disabled={disabled}
+            onForget={onForget}
+            atMs={message.atMs}
+            original={
+              isYours && message.text !== ''
+                ? { isShown: isOriginal, onChange: setOriginal }
+                : undefined
+            }
+          />
+        )}
+        messageID={message.messageID}
+        noun={isModelMessage(message) ? 'reply' : 'message'}
+        onForgotten={() => {
+          setForgotten(true);
+
+          props.onForgotten(message.messageID);
+        }}
+      />
+    ) : null;
+
   return (
-    <li className={isYours ? yours : reply} id={toMessageAnchor(message.messageID)}>
+    <li className={isYours ? yours : replyStyles} id={toMessageAnchor(message.messageID)}>
       <strong className={isYours ? css({ srOnly: true }) : speaker}>
         {formatSpeaker(message, props.actors)}
       </strong>{' '}
@@ -97,32 +124,25 @@ export function MessageItem(props: MessageItemProps): ReactNode {
       {message.scheduleID === undefined || !canOpenSchedule ? null : (
         <>
           {' '}
-          <Link
-            className={pageStyles.link}
-            search={{ schedule: message.scheduleID }}
-            to={SCHEDULED_THREADS_PATH}
-          >
+          <InlineLink search={{ schedule: message.scheduleID }} to={SCHEDULED_THREADS_PATH}>
             Schedule
-          </Link>
+          </InlineLink>
         </>
       )}
       {aboutLink === undefined ? null : (
         <>
-          <Link className={pageStyles.link} to={aboutLink.to}>
-            {aboutLink.label}
-          </Link>{' '}
+          <InlineLink to={aboutLink.to}>{aboutLink.label}</InlineLink>{' '}
         </>
       )}
       {message.replyTo === undefined || message.state !== 'present' ? null : (
         <>
-          <Link
-            className={muted}
+          <InlineLink
             hash={toMessageAnchor(message.replyTo)}
             search={{ message: message.replyTo }}
             to="."
           >
             In reply
-          </Link>{' '}
+          </InlineLink>{' '}
         </>
       )}
       {match(message)
@@ -133,61 +153,41 @@ export function MessageItem(props: MessageItemProps): ReactNode {
           // the words of a file that nixie sent are its caption, which goes under it
           const isCaption = !isYours && (present.files ?? []).length > 0;
           const isModels = isModelMessage(present);
-          const text = isYours ? present.text : formatOutsideText(present.text);
 
-          // Words that the model didn't write show as they came, so a code keeps its stars and a link
-          // shows its address.
+          const described =
+            present.author.kind === 'sender'
+              ? describeSentMessage(modules, present.author.sender, present.text)
+              : null;
+
+          const text = isYours ? present.text : formatOutsideText(described ?? present.text);
+
+          // Outside messages stay literal so a code keeps its stars and a link shows its address.
           const words =
             isYours && text !== '' ? (
-              <MessageBubble>{text}</MessageBubble>
+              <MessageBubble>
+                {isOriginal ? text : <ReplyText text={text} preserveLines />}
+              </MessageBubble>
             ) : (
               <span className={plainText}>{text}</span>
             );
 
-          const forget = (
-            <MessageForgetControl
-              call={{
-                operation: 'conversation.forget',
-                input: { messageID: present.messageID },
-              }}
-              messageID={present.messageID}
-              noun={isModels ? 'reply' : 'message'}
-              shownBy="conversation.read-thread"
-              onForgotten={() => {
-                setForgotten(true);
-
-                props.onForgotten(present.messageID);
-              }}
-            />
+          const footer = isYours ? null : (
+            <Inline gap="loose">
+              {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
+              {actions}
+            </Inline>
           );
+
+          const inReply = isModels && !isCaption;
 
           return (
             <>
-              {isModels && !isCaption ? (
-                <Reply
-                  summary={
-                    <div
-                      className={css({
-                        display: 'flex',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '2',
-                      })}
-                    >
-                      <InspectReplyButton messageID={present.messageID} />
-                      {forget}
-                    </div>
-                  }
-                >
+              {inReply ? (
+                <Reply summary={footer}>
                   <ReplyText text={text} />
                 </Reply>
-              ) : (
-                <>
-                  {isCaption ? null : words}
-                  {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
-                  {forget}
-                </>
-              )}
+              ) : null}
+              {!inReply && !isCaption ? words : null}
               {(present.files ?? []).length === 0 ? null : (
                 <div
                   className={css({
@@ -214,6 +214,8 @@ export function MessageItem(props: MessageItemProps): ReactNode {
                 </div>
               )}
               {isCaption ? words : null}
+              {isYours ? actions : null}
+              {inReply ? null : footer}
             </>
           );
         })

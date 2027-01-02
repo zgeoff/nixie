@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { fireEvent, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -51,22 +51,26 @@ test('it saves over your own save when the page has not read the item again', as
 
   const rendered = render(<MemoryEditForm item={buildMockMemoryItem()} />, { nixie: stub.nixie });
   const gist = rendered.getByLabelText('In one line');
-  const save = rendered.getByRole('button', { name: 'Save' });
+
+  expect(rendered.queryByRole('button', { name: 'Save' })).toBeNull();
 
   await user.type(gist, ' plan');
+
+  const save = rendered.getByRole('button', { name: 'Save' });
+
   await user.click(save);
 
   await waitFor(() => {
-    expect(save).toBeDisabled();
+    expect(rendered.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
   await user.type(gist, 's');
 
-  await waitFor(() => {
-    expect(save).toBeEnabled();
-  });
+  const nextSave = await rendered.findByRole('button', { name: 'Save' });
 
-  await user.click(save);
+  expect(nextSave).toBeEnabled();
+
+  await user.click(nextSave);
 
   await waitFor(() => {
     expect(stub.calls.map((call) => call.input)).toStrictEqual([
@@ -85,4 +89,37 @@ test('it opens an item that has a blank line in one of its phrases', () => {
   expect(rendered.getByLabelText('Phrases that bring it up, one on each line')).toHaveValue(
     'frost\n\nsnow',
   );
+});
+
+test('it discards changes to the words and labels without saving', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({});
+  const item = buildMockMemoryItem();
+  const rendered = render(<MemoryEditForm item={item} />, { nixie: stub.nixie });
+  const words = rendered.getByLabelText('What nixie remembers');
+  const topic = rendered.getByLabelText('Topic');
+
+  await user.type(words, ' Outdoors.');
+  await user.clear(topic);
+  await user.click(rendered.getByRole('button', { name: 'Discard changes' }));
+
+  expect({ words, topic, changes: stub.calls }).toStrictEqual({
+    words: expect.objectContaining({ value: item.text }),
+    topic: expect.objectContaining({ value: item.topic }),
+    changes: [],
+  });
+});
+
+test('it blocks submission of a blank correction even from the form', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({});
+  const rendered = render(<MemoryEditForm item={buildMockMemoryItem()} />, { nixie: stub.nixie });
+
+  await user.clear(rendered.getByLabelText('What nixie remembers'));
+
+  fireEvent.submit(rendered.getByRole('form', { name: 'Edit memory' }));
+
+  await user.tab();
+
+  expect(stub.calls).toStrictEqual([]);
 });

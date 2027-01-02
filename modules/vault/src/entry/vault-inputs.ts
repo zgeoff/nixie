@@ -1,5 +1,7 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
+import { isCardNumber } from '../card/is-card-number.ts';
+import { parseCardExpiry } from '../card/parse-card-expiry.ts';
 import { ENTRY_SUBJECT_TYPE, GROUP_SUBJECT_TYPE } from '../constants.ts';
 
 const site = z
@@ -13,7 +15,7 @@ const entryID = field.id(ENTRY_SUBJECT_TYPE).describe('The ID of the vault entry
 
 // A field of the other kind of entry, which this kind refuses.
 const none = z.never().exactOptional();
-const label = z.string().min(1).max(200);
+const label = z.string().min(1).max(200, 'Use at most 200 characters.');
 const username = z.string().min(1).max(320);
 
 const passwordEntry = z.strictObject({
@@ -34,9 +36,22 @@ const passwordEntry = z.strictObject({
 const cardEntry = z.strictObject({
   kind: z.literal('card'),
   label,
-  number: z.string().min(1).max(64),
-  expiry: z.string().min(1).max(16),
-  code: z.string().min(1).max(16),
+  number: z
+    .string()
+    .max(64)
+    .refine(isCardNumber, 'Check the card number. A digit is missing or wrong.'),
+  expiry: z
+    .string()
+    .max(16)
+    .refine(
+      (text) => parseCardExpiry(text) !== null,
+      'Write the expiry as a month and a year, such as 04/31.',
+    ),
+
+  // Digits alone, because nixie cuts the code out of a text wherever it stands apart.
+  code: z
+    .string()
+    .refine((text) => /^\d{3,4}$/u.test(text), 'Write the 3 or 4 digits of the security code.'),
   groupID: groupID.exactOptional(),
   password: none,
 });
@@ -59,7 +74,9 @@ export const vaultInputs = {
         .optional()
         .describe('For a login, whether you made the account.'),
       number: cardEntry.shape.number.optional().describe('For a payment card, its number.'),
-      expiry: cardEntry.shape.expiry.optional().describe('For a payment card, its expiry.'),
+      expiry: cardEntry.shape.expiry
+        .optional()
+        .describe('For a payment card, its expiry as MM/YY, such as 04/31.'),
       code: cardEntry.shape.code.optional().describe('For a payment card, its security code.'),
       groupID: z
         .string()

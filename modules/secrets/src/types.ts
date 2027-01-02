@@ -10,8 +10,8 @@ export type BoundFetch = (url: string, init?: RequestInit) => Promise<Response>;
 type HttpMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 // How the scrub looks for a text. as-text: in every form of it, once it is long enough. as-lone-digits:
-// however short it is, and only where no digit stands beside it. never: not at all, for one that reads
-// like too many other texts.
+// however short it is, and only where no digit stands beside it, nor a letter once it holds one.
+// never: not at all, for one that reads like too many other texts.
 export type PartHiding = 'as-text' | 'as-lone-digits' | 'never';
 
 // The parts of a value that is a JSON object of texts, by the name of each. Only its feature knows

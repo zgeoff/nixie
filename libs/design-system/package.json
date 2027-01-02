@@ -1,0 +1,39 @@
+{
+  "name": "@heynixie/design-system",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the look that web clients share: components, style functions, design tokens and the Panda preset",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./css": "./src/css.ts",
+    "./panda": "./src/panda/index.ts"
+  },
+  "scripts": {
+    "codegen": "panda codegen --silent",
+    "gallery": "vite --config gallery/vite.config.ts",
+    "postinstall": "panda codegen --silent"
+  },
+  "dependencies": {
+    "@pandacss/dev": "catalog:",
+    "@pandacss/preset-base": "catalog:",
+    "@pandacss/preset-panda": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "react": "catalog:",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@fontsource/dm-sans": "catalog:",
+    "@fontsource/gabarito": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@zgeoff/bun-test-react": "catalog:",
+    "@zgeoff/testing": "catalog:",
+    "react-dom": "catalog:",
+    "tiny-invariant": "catalog:",
+    "vite": "catalog:"
+  }
+}

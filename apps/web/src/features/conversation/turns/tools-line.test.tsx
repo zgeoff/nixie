@@ -28,6 +28,7 @@ function setupTest() {
             key: 'turn-1/tools-0',
             atMs: 1000,
             kind: 'tools',
+            turnID: 'turn-1',
             totals: null,
             tools: [
               { name: 'garden_soil', outcome: 'done', actionID: 'action-1', record: null },
@@ -136,11 +137,15 @@ test('it forgets what a tool was given and what came back, and says what stays',
 
   await ctx.user.click(tool);
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const menu = await rendered.findByRole('button', { name: 'Tool actions' });
+
+  await ctx.user.click(menu);
+
+  const forget = rendered.getByRole('menuitem', { name: 'Forget' });
 
   await ctx.user.click(forget);
 
-  const question = await rendered.findByRole('group', { name: 'Forget this action' });
+  const question = await rendered.findByRole('dialog', { name: 'Forget this action?' });
 
   expect(question).toHaveTextContent('withdraws any pending questions and abandons pending sends');
   expect(question).toHaveTextContent('Other records and past conversations stay.');
@@ -174,7 +179,7 @@ test('it forgets what a tool was given and what came back, and says what stays',
 
   expect(line).toBeVisible();
   expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('This was forgotten.');
-  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Tool actions' })).toBeNull();
 
   expect(calls.map((call) => call.input)).toStrictEqual([
     { subject: { type: 'kernel.action', id: 'action-1' } },
@@ -198,7 +203,7 @@ test('it reads the contents of a tool again on a press when they did not load', 
 
   await ctx.user.click(tool);
 
-  const retry = await rendered.findByRole('button', { name: 'Load it again' });
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
 
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'action-1', value: 'dry', sources: [] },

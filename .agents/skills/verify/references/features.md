@@ -23,6 +23,7 @@
 - [recordings](feature-recordings.md): Send a recording, and let the assistant ask about it
 - [mail](feature-mail.md): Connect a mailbox, send a mail, and wake on its reply
 - [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
+- [agents](feature-agents.md): Choose an agent, its model and what it can use
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Read notes, find the assistant's own notes, and forget a note

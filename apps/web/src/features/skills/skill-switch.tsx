@@ -1,11 +1,11 @@
+import { Switch } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useSkillReads } from './use-skill-reads.ts';
 
 export interface SkillSwitchProps {
@@ -28,24 +28,16 @@ export function SkillSwitch(props: SkillSwitchProps): ReactNode {
 
   return (
     <>
-      <button
-        type="button"
-        role="switch"
-        className={pageStyles.toggle}
-        aria-label={`Use ${skill.name}`}
-        aria-checked={enabled}
+      <Switch
+        label={`Use ${skill.name}`}
+        isOn={enabled}
         disabled={change.isPending || isCatchingUp}
-        onClick={() => {
-          change.mutate(!enabled);
+        onChange={(isOn) => {
+          change.mutate(isOn);
         }}
-      >
-        {enabled ? 'On' : 'Off'}
-        <span />
-      </button>
+      />
       <PressWait press={press} />
-      {change.isError ? (
-        <p role="alert">{describePressError('The switch did not change.', change.error)}</p>
-      ) : null}
+      <PressError error={change.error}>The switch did not change.</PressError>
     </>
   );
 }

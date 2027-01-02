@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
+import { $ } from 'bun';
 import invariant from 'tiny-invariant';
 
 export interface RemovalPlan {
@@ -60,6 +61,13 @@ async function runRemoval(folder: string, dataPath: string): Promise<boolean> {
     const failed = removed.find((result) => result.status === 'rejected');
 
     if (failed === undefined) {
+      // This folder is also the cleanup process's working directory. Keep it until Docker exits.
+      const image = process.env['NIXIE_TEST_COMPUTER_IMAGE'];
+
+      if (image !== undefined && /^nixie-verify-computer:[\da-f-]{36}$/u.test(image)) {
+        await $`docker image rm ${image}`.quiet();
+      }
+
       await rm(folder, { recursive: true, force: true });
 
       return true;

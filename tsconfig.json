@@ -6,5 +6,5 @@
   "files": ["apps/nixie/web/operations.ts"],
   // git ignores build output; tsconfig.web.json checks the web client and the web entries, which are
   // browser code
-  "exclude": ["**/dist", "apps/web", "apps/nixie/web"]
+  "exclude": ["**/dist", "apps/web", "apps/nixie/web", "libs/design-system"]
 }

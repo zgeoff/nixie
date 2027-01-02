@@ -283,6 +283,87 @@ function setupTest() {
   };
 }
 
+test.each([
+  ['shows while the card waits', null, true],
+  ['leaves out once the card is answered', { kind: 'gone' }, false],
+] as const)('it %s the time you put a card off to', async (_case, outcome, isShown) => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <QuestionCard
+      areNamesSettled
+      isPutOff
+      onSettled={() => {}}
+      outcome={outcome}
+      question={buildMockQuestion({ laterUntilMs: 1_900_000_000_000 })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByText('Water the tomato bed');
+
+  expect(rendered.queryByText('Put off until') !== null).toBe(isShown);
+});
+
+test('it names a thing in an offered rule that the action holds by its full ID', async () => {
+  const ctx = setupTest();
+  const bedID = '4db99b0b-55c3-4491-bd9f-5315149310d7';
+  const goneID = '9f0c11aa-02d4-4c1e-8a55-7b0d3e6f2c18';
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              always: {
+                name: 'always garden.water',
+                ruling: 'allow',
+                checks: [
+                  { arg: 'bedID', op: 'eq', value: bedID },
+                  { arg: 'otherID', op: 'eq', value: goneID },
+                ],
+                uses: [{ type: 'garden.bed', in: ['bed_4k2p'] }],
+              },
+              alwaysWords: `**Allow** \`garden.water\` when \`bedID\` is \`${bedID}\` and \`otherID\` is \`${goneID}\`.`,
+            },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    {
+      nixie: ctx.nixie,
+      modules: [
+        {
+          name: 'garden',
+          nav: [],
+          subjects: {
+            types: ['garden.bed'],
+            name: (subject) => {
+              const name = subject.id === bedID ? 'the bed “North”' : null;
+
+              return Promise.resolve(name);
+            },
+          },
+        },
+      ],
+    },
+  );
+
+  const named = await rendered.findByText('the bed “North”');
+
+  expect(named.closest('p')).toHaveTextContent(
+    `Allow garden.water when bedID is the bed “North” and otherID is ${goneID}.`,
+  );
+});
+
 test('it folds the rule in words under the card, with a value as code and no ID', () => {
   const ctx = setupTest();
 
@@ -356,6 +437,45 @@ test('it shows each line of the card in full while it offers to save a rule', ()
 
   expect(rendered.getByLabelText('Remember a permission')).toBeInTheDocument();
   expect(rendered.getByText('The spare key is with Ola.')).toBeVisible();
+});
+
+test('it disables one-time and permanent approval while you choose a time to answer', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        choices: [
+          { choice: 'approve', label: 'Water' },
+          { choice: 'later', label: 'Later' },
+        ],
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              always: { name: 'water the garden', ruling: 'allow' },
+              alwaysWords: '**Allow** `garden.water`.',
+            },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByText('Remember a permission'));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
+
+  expect({
+    once: rendered.getByRole('button', { name: 'Water' }).hasAttribute('disabled'),
+    always: rendered.getByRole('button', { name: 'Always allow' }).hasAttribute('disabled'),
+  }).toStrictEqual({ once: true, always: true });
 });
 
 test('it saves the rule as it came, beside the approval', async () => {
@@ -607,11 +727,11 @@ test('it turns every button of the card off while the page catches up', () => {
     .filter((button) => button.hasAttribute('disabled'));
 
   expect(off.map((button) => button.textContent)).toStrictEqual([
-    'Water',
-    'Reject',
+    'Always allow',
     'Edit',
     'Later',
-    'Always allow',
+    'Reject',
+    'Water',
   ]);
 });
 
@@ -660,10 +780,12 @@ test('it keeps the HTML of a mail off the card once you approved your own text',
   await ctx.user.click(rendered.getByRole('button', { name: 'Send' }));
   await rendered.findByText('Approved. nixie ran it.');
 
-  expect(rendered.getAllByRole('definition').map((line) => line.textContent)).toStrictEqual([
-    'Does 10 suit you?!',
-    'Bring gloves',
-  ]);
+  expect(
+    rendered
+      .getAllByRole('definition')
+      .filter((line) => line.closest('dl[aria-label="Request fields"]') !== null)
+      .map((line) => line.textContent),
+  ).toStrictEqual(['Does 10 suit you?!', 'Bring gloves']);
 });
 
 test('it keeps the HTML of a mail off while the card shows your text after another browser answered', async () => {
@@ -1107,7 +1229,10 @@ test.each(['instructions.edit', 'skills.edit'])(
     await ctx.user.click(rendered.getByRole('button', { name: 'Approve' }));
     await rendered.findByText('Approved. nixie ran it.');
 
-    const shown = rendered.getAllByRole('definition').map((line) => line.textContent);
+    const shown = rendered
+      .getAllByRole('definition')
+      .filter((line) => line.closest('dl[aria-label="Request fields"]') !== null)
+      .map((line) => line.textContent);
 
     expect({ boxes, answers: ctx.readAnswers(), shown }).toStrictEqual({
       boxes: ['misty dew', 'shade'],
@@ -1350,6 +1475,36 @@ test('it opens a note when you press Reject, sends both on the second press, and
   });
 });
 
+test('it can still reject when the drawing disappears while choosing Later', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    choices: [
+      { choice: 'approve', label: 'Water' },
+      { choice: 'reject', label: 'Reject' },
+      { choice: 'later', label: 'Later' },
+    ],
+  });
+
+  const rendered = render(
+    <QuestionCard areNamesSettled onSettled={() => {}} outcome={null} question={question} />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
+
+  rendered.rerender(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={{ ...question, description: { kind: 'failed' } }}
+    />,
+  );
+
+  expect(rendered.getByRole('button', { name: 'Reject' })).toBeEnabled();
+});
+
 test('it keeps Reject alone on a card whose details are gone, and says so', () => {
   const ctx = setupTest();
 
@@ -1376,6 +1531,54 @@ test('it keeps Reject alone on a card whose details are gone, and says so', () =
   }).toStrictEqual({ buttons: ['Reject'], isTold: true });
 });
 
+test('it keeps the decision separate from the underlying rule, IDs and full chain', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        cause: [
+          { type: 'garden.bed', id: 'bed-1' },
+          { type: 'garden.patch', id: 'patch-2' },
+        ],
+        expiry: { atMs: 1_800_000_000_000 + 3 * 86_400_000, source: 'policy' },
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: { held: { by: 'no-rule' } },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  const explanation = rendered.getByText('No rule allows this action yet.');
+  const details = rendered.getByText('Technical details').closest('details');
+  const card = rendered.getByRole('region');
+
+  expect(explanation.closest('details')).toBeNull();
+  expect(details).not.toHaveAttribute('open');
+  expect(details).toHaveTextContent('garden.water');
+  expect(details).toHaveTextContent('garden.bed bed-1');
+  expect(details).toHaveTextContent('garden.patch patch-2');
+  expect(details).toHaveTextContent('action-1');
+  expect(card.querySelectorAll('time')).toHaveLength(2);
+  expect(card.querySelector('time')?.parentElement).not.toBe(explanation.parentElement);
+
+  await user.click(rendered.getByText('Technical details'));
+
+  expect(details).toHaveAttribute('open');
+  expect(rendered.getByRole('button', { name: 'Water' })).toBeEnabled();
+});
+
 test('it marks a card that always asks, and says how long it has left by the clock it is given', () => {
   const ctx = setupTest();
 
@@ -1391,9 +1594,7 @@ test('it marks a card that always asks, and says how long it has left by the clo
     { nixie: ctx.nixie },
   );
 
-  expect(rendered.getByRole('region')).toHaveTextContent(
-    /Always asks.*Lapses in 3 days, on Jan 18/u,
-  );
+  expect(rendered.getByRole('region')).toHaveTextContent(/Always asks.*Expires in 3 daysJan 18/u);
 });
 
 test('it lists each step from the starting message to the plan that asked, by name', async () => {
@@ -1430,7 +1631,10 @@ test('it lists each step from the starting message to the plan that asked, by na
 
   const steps = rendered.getAllByRole('listitem', { hidden: true }).map((step) => step.textContent);
 
-  expect(steps).toStrictEqual(['the message message-1', 'the plan plan-1']);
+  expect(steps).toStrictEqual([
+    'the message message-1garden.message message-1',
+    'the plan plan-1garden.plan plan-1',
+  ]);
 });
 
 test('it lists no steps for a card with no cause', () => {
@@ -1446,7 +1650,7 @@ test('it lists no steps for a card with no cause', () => {
     { nixie: ctx.nixie },
   );
 
-  expect(rendered.queryByText('How this came about')).toBeNull();
+  expect(rendered.queryByText('Source records')).toBeNull();
 });
 
 test('it runs what the card offers beside the action, then approves the card', async () => {

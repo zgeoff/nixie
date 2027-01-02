@@ -4,20 +4,17 @@ import { buildMockListedPlace } from './test-utils/build-mock-listed-place.ts';
 import type { ListedPlace } from './types.ts';
 
 test.each<[Partial<ListedPlace>, string]>([
-  [{ kind: 'site', level: 'known', addedBy: 'you' }, 'Site · Known · Added by you'],
-  [
-    { kind: 'address', level: 'blocked', addedBy: 'card' },
-    'Email address · Blocked · Added from a card',
-  ],
+  [{ kind: 'site', level: 'known', addedBy: 'you' }, 'Site · Added by you'],
+  [{ kind: 'address', level: 'blocked', addedBy: 'card' }, 'Email address · Added from a card'],
   [
     { kind: 'mail-domain', level: 'known', addedBy: 'proposal' },
-    'Mail domain · Known · Added by the assistant',
+    'Mail domain · Added by the assistant',
   ],
-])('it says the kind, the level and who added %j', (overrides, expected) => {
+])('it says the kind, and who added %j', (overrides, expected) => {
   expect(formatPlaceFacts(buildMockListedPlace(overrides))).toBe(expected);
 });
 
-test('it says that a place is your own, which nobody added', () => {
+test('it leaves out the source for your own places', () => {
   const facts = formatPlaceFacts({
     placeID: null,
     place: '+447700900123',
@@ -27,5 +24,5 @@ test('it says that a place is your own, which nobody added', () => {
     addedAtMs: null,
   });
 
-  expect(facts).toBe('Phone number · Your own');
+  expect(facts).toBe('Phone number');
 });

@@ -1,40 +1,39 @@
 # notebook
 
 Ask the assistant to write a note or checklist, then open it in "Notebook". The user can read and
-forget a note. Only the assistant edits its text. Find the assistant's own notes below the other
-notes.
+forget a note. Only the assistant edits its text. Tick "Notes to self" to find the notes that agents
+marked for themselves.
 
 Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
 [How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
 
 ## Sub-features
 
-- list: `/notebook` lists the notes, 20 to a page, with the textboxes "Words" and "Tags", the button
-  "Search" and the checkbox "Show retired". Each entry shows its tags, how many notes link to it and
-  when it was edited.
+- list: search by "Words" and "Tags". Type part of a tag and press ArrowDown and Enter to pick a
+  suggestion. You can also type a full tag and press Enter. Remove it and check the list again.
 - note-page: a note's page shows its text, its links by type under "Links", the notes that link to
   it under "Linked from", and its versions under "History".
 - checklist: a checklist's page groups its items by section, and hides the checked ones until the
   user ticks "Show checked". Removing an item leaves the other item numbers in place.
-- versions: each version in "History" opens at its own address. A version after the first shows the
-  words that changed under "Changes since the version before".
-- own notes: open one of the assistant's own notes from its section or from search results. Search
-  results mark the assistant's own notes.
+- versions: pick an earlier entry beside the note. On a phone, press "History" to open the list.
+  Check the address, the changes and the way back to the current note.
+- own notes: open a note marked for the agent itself. Return to the list and check that you kept
+  your search, tags and filters. Try "Show retired".
 - broken-links: `/notebook/check` lists each link to something the user forgot.
-- system: a note belongs to the agent that wrote it. Tick "System" on its page to let every agent
-  see it. Its row then says "System".
+- system: a note belongs to the agent that wrote it. Turn on "Share with all agents" on its page.
+  Its row then says "System".
 - whose: with two or more agents, each row names its agent. Pick in the combobox "Whose" to list
   every agent's notes, one agent's or the system ones. With one agent, the page shows neither the
   names nor the combobox.
-- forget: press "Forget this note", read what goes and what stays, and press "Forget for good" or
-  "Keep". nixie doesn't tell the assistant.
+- forget: in "Note actions", choose "Forget this note". Check what goes and what stays. Press
+  "Forget for good" or "Keep". nixie doesn't tell the assistant.
 - forget-asked: the assistant asks to forget a note, and the user presses "Forget note" or "Reject"
   on the card in "Approvals".
 
 ## How a user reaches it
 
-- Open "Notebook" in the main navigation, then a note's title.
-- Open "Check" on the notebook page, for the broken links.
+- Open "Notebook" in Stuff, then a note's title.
+- Open "Broken links" on the notebook page.
 
 ## How to drive it
 
@@ -88,7 +87,8 @@ to. Forget a note from its page, and read its events in the log before and after
 a forget in [Drive this app](../SKILL.md#drive-this-app):
 
 ```wringer
-bun verify browser click --role button --name 'Forget this note'
+bun verify browser click --role button --name 'Note actions'
+bun verify browser press Enter
 bun verify browser snapshot --until-text 'Forget for good'
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'The note is forgotten.'

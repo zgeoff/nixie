@@ -1,6 +1,5 @@
+import { Disclosure, ErrorNote, TickRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
-import { Disclosure } from '../design/disclosure/disclosure.tsx';
 import type { ListTicks } from './collect-list-ticks.ts';
 
 export interface TickedListProps {
@@ -15,17 +14,6 @@ export interface TickedListProps {
   readonly onTick: (index: number, isOn: boolean) => void;
 }
 
-const list = css({ display: 'grid', gap: '1' });
-
-const line = css({
-  alignItems: 'baseline',
-  cursor: 'pointer',
-  display: 'grid',
-  gap: '2',
-  gridTemplateColumns: 'auto minmax(0, 1fr)',
-  paddingBlock: '1',
-});
-
 // The items of a list, each with a tick to take off when you want it left out.
 export function TickedList(props: TickedListProps): ReactNode {
   const lines = props.ticks.lines;
@@ -33,19 +21,17 @@ export function TickedList(props: TickedListProps): ReactNode {
   const keptCount = lines.length - off.size;
 
   const ticked = (
-    <div aria-label={props.label} className={list} role="group">
+    <div aria-label={props.label} role="group">
       {lines.map((text, index) => (
-        <label className={line} key={index}>
-          <input
-            checked={!off.has(index)}
-            disabled={props.isReadOnly || props.ticks.items === null}
-            onChange={(event) => {
-              props.onTick(index, event.target.checked);
-            }}
-            type="checkbox"
-          />
-          <span>{text}</span>
-        </label>
+        <TickRow
+          isDisabled={props.isReadOnly || props.ticks.items === null}
+          isTicked={!off.has(index)}
+          key={index}
+          label={text}
+          onTick={(isTicked) => {
+            props.onTick(index, isTicked);
+          }}
+        />
       ))}
     </div>
   );
@@ -65,7 +51,7 @@ export function TickedList(props: TickedListProps): ReactNode {
       ) : (
         ticked
       )}
-      {keptCount === 0 ? <p role="alert">Tick at least one to approve.</p> : null}
+      {keptCount === 0 ? <ErrorNote>Tick at least one to approve.</ErrorNote> : null}
     </>
   );
 }

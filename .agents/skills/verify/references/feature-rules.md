@@ -4,15 +4,20 @@ nixie decides by rules which of the assistant's calls go ahead, which wait for t
 never happen. The user writes a rule in a form, tests it on a call, and gives nixie more freedom for
 a while with a mandate, a set of allow rules that ends by itself.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
-- list: `/rules` shows the mandates in force, then each rule in words. The user can show the retired
-  rules too.
-- form: the user writes a rule at `/rules/new`, or changes one on its page, and ticks the agents it
-  is for under "Agents".
+- list: check the mandates in force, then the standing rules in name order. Search by name, action
+  or condition. Filter by decision or tick "Show retired rules". Open "Full rule" if the patterns
+  are folded. Check the conditions and each pattern in its group.
+- form: write a rule at `/rules/new`, or open a rule to edit it. Tick the agents it covers under
+  "Agents". Check "Advanced settings" for any extra agent IDs.
 - test: the user tests a call beside the form, and sees what the draft would rule on it.
 - save: the user saves a rule, with a passkey when it gives nixie more freedom.
-- retire: the user retires, restores or forgets a rule on its page.
+- retire: open a rule, press "Retire" or "Restore" and confirm. To erase every version, open "Rule
+  actions" and choose "Forget".
 - mandate: the user starts a mandate on `/rules` and ends it there, or approves one that the
   assistant proposed. Its rules show under the mandate.
 - proposal: the assistant proposes a lasting rule, which waits on a card.
@@ -27,11 +32,16 @@ a while with a mandate, a set of allow rules that ends by itself.
 
 ## How a user reaches it
 
-- Open "Rules" in the main navigation, then "New rule", a rule's name or "Start a mandate".
+- In Tinker, open "Rules". Choose "New rule", a rule's name or "Start a mandate".
 - Ask in the conversation for a rule or a mandate, then answer the card there or in "Approvals".
 - Run `nixie proposals list` on nixie's machine.
 
 ## How to drive it
+
+In a rule or mandate, press "Find an action" and search by operation or effect. Tick an effect to
+include every operation listed under it. Press "Close action list" and check the exact names in
+"Actions". You can also enter patterns there, one per line. A blank Actions field can match any
+action.
 
 Write a rule that lets the assistant forget a note without asking, and test it before you save. A
 new rule opens on its own page once nixie has it. Untick "Can be undone", because a forget can't be,
@@ -40,7 +50,7 @@ and a starter rule allows a change that can:
 ```wringer
 bun verify browser goto /rules/new
 bun verify browser type --role textbox --name Name --value 'forget notes'
-bun verify browser type --role textbox --name 'Actions, one a line, such as mail.send or mail.*' --value 'notebook.forget'
+bun verify browser type --role textbox --name Actions --value 'notebook.forget'
 bun verify browser type --role textbox --name Operation --value 'notebook.forget'
 bun verify browser uncheck --role checkbox --name 'Can be undone'
 bun verify browser click --role button --name Test
@@ -70,21 +80,25 @@ To check the refusal, queue a rule that names an ID no agent has, and send a mes
 bun verify action script-reply --rule-write '{"name":"no mail","ruling":"deny","effects":["mail.send"],"agents":["agn_9kx3"]}' --text 'Refused.'
 ```
 
-To read why, open the line "rules change" in the conversation, then "rules.change → refused".
+To read why, open the counts below the reply and inspect the refused `rules.change` call.
 
 When a thread proposes a mandate, nixie tells that thread when the mandate starts and ends. When you
 start one from the "Rules" page, nixie tells no thread.
 
-Start a mandate. It ends at the next midnight, or when you press "End now":
+Open "Start a mandate". Limit each rule by action, place or another condition. A price alone isn't
+enough. Use "Add a rule" for another rule and switch between rules with "Mandate rule". Leave "Ends"
+blank for the next midnight.
 
 ```wringer
 bun verify browser goto /rules
 bun verify browser click --role button --name 'Start a mandate'
 bun verify browser type --role textbox --name Title --value 'Clear out the notebook'
-bun verify browser type --role textbox --name 'Actions, one a line, such as mail.send or mail.*' --value 'notebook.forget'
+bun verify browser type --role textbox --name Actions --value 'notebook.forget'
 bun verify browser click --role button --name 'Start the mandate'
-bun verify browser click --role button --name 'End now'
 ```
+
+To end it early, open the three dots beside the title. Choose "End now" and confirm with "End
+mandate". Check "Other mandates" and any warning about rules still in force.
 
 Queue one of the first two replies, and send a message as the [chat map](feature-chat.md) says. The
 first proposes a lasting rule. The second proposes a mandate whose rule holds a condition. Then
