@@ -211,6 +211,23 @@ test('it turns off only the named permission and leaves the selected account vis
   ]);
 });
 
+test.each([
+  { models: [], warning: 'The first refresh failed.' },
+  { models: ['stem'], warning: 'Using the last list for pictures.' },
+])('it explains a failed refresh with the saved models $models', async (row) => {
+  const ctx = setupTest('/models', {
+    connections: [
+      buildMockConnection({
+        catalogues: [{ purpose: 'pictures', isStale: true, models: row.models }],
+      }),
+    ],
+  });
+
+  const alert = await ctx.page.findByRole('alert');
+
+  expect(alert).toHaveTextContent(row.warning);
+});
+
 test('it takes you from model choices to first-time setup and back', async () => {
   const ctx = setupTest('/models', {});
 

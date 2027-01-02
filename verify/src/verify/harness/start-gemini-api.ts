@@ -19,8 +19,9 @@ export function startGeminiAPI(standIns: GeminiStandIns): GeminiAPI {
     const body = await request.bytes();
 
     const isDrawing =
-      url.pathname === '/v1beta/interactions' &&
-      !new TextDecoder().decode(body).includes('"type":"audio"');
+      url.pathname === '/v1beta/models' ||
+      (url.pathname === '/v1beta/interactions' &&
+        !new TextDecoder().decode(body).includes('"type":"audio"'));
 
     const headers = new Headers(request.headers);
 

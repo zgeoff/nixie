@@ -121,8 +121,10 @@ function AccountRow(props: AccountRowProps): ReactNode {
           .filter((item) => item.isStale)
           .map((item) => (
             <p key={item.purpose} role="alert">
-              Using the last list for {namePurpose(item.purpose).toLowerCase()}. Check this account
-              before the next daily refresh.
+              {item.models.length === 0
+                ? 'The first refresh failed. Using the built-in list.'
+                : `Using the last list for ${namePurpose(item.purpose).toLowerCase()}.`}{' '}
+              Check this account before the next daily refresh.
             </p>
           ))}
         {account.choices.map((choice) => {
