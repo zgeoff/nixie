@@ -7,7 +7,7 @@ interface SendChecksProps {
   readonly reason: Question['reason'];
 }
 
-const list = css({ color: 'textMuted', fontSize: 'sm' });
+const list = css({ color: 'text.muted', textStyle: 'note' });
 
 // Each time that nixie checked whether a send happened, and what it found.
 export function SendChecks(props: SendChecksProps): ReactNode {

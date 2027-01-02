@@ -301,7 +301,7 @@ test('it forgets what you bought only after confirmation and keeps the shop and 
   await ctx.user.click(rendered.getByRole('button', { name: 'Actions for Replacement kettle' }));
   await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget item' }));
 
-  expect(rendered.getByRole('group', { name: 'Forget item' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Forget item?' })).toHaveTextContent(
     'The shop, date and amounts stay.',
   );
 

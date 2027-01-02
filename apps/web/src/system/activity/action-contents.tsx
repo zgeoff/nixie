@@ -1,11 +1,12 @@
+import { Empty, Loading, Section, Stack } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
+import { ReadProblem } from '../act/read-problem.tsx';
 import { runRead } from '../act/run-read.ts';
-import { describeRequestError } from '../errors/describe-request-error.ts';
 import { AfterForgetLines } from '../forget/after-forget-lines.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { CardFieldList } from '../questions/card-field-list.tsx';
@@ -38,9 +39,6 @@ export interface ActionContentsProps {
   // The conversation alone lets you forget what a tool was given and what came back.
   readonly offersForget?: boolean;
 }
-
-const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
-const muted = css({ color: 'textMuted' });
 
 const tool = css({
   display: 'flex',
@@ -99,23 +97,11 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   const isWaiting = isAsked && record.isSuccess && record.data.records[0]?.result === 'asked';
 
   if (read.isError) {
-    return (
-      <p role="alert">
-        This did not load. {describeRequestError(read.error)}{' '}
-        <button
-          onClick={() => {
-            void read.refetch();
-          }}
-          type="button"
-        >
-          Load it again
-        </button>
-      </p>
-    );
+    return <ReadProblem read={read}>This did not load.</ReadProblem>;
   }
 
   if (read.data === undefined || (isAsked && !record.isFetchedAfterMount)) {
-    return <p className={muted}>Loading…</p>;
+    return <Loading>Loading…</Loading>;
   }
 
   const standing = isAsked && !isWaiting ? { ...read.data, result: null } : read.data;
@@ -139,7 +125,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
         });
 
   return (
-    <div className={contents}>
+    <Stack>
       {props.offersForget === true ? (
         <div className={tool}>
           <span>Tool</span>
@@ -173,7 +159,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
           );
         })}
       {forgotten === null ? null : <AfterForgetLines />}
-    </div>
+    </Stack>
   );
 }
 
@@ -198,14 +184,14 @@ interface RecordedToolProps {
 // Calls without actions have no kernel.result or independent Forget operation.
 export function RecordedTool(props: RecordedToolProps): ReactNode {
   return (
-    <div className={contents}>
+    <Stack>
       <div className={tool}>
         <span>Tool</span>
         <code className={code}>{props.name}</code>
       </div>
       <ContentsSection contents={formatToolInput(props.input)} title="Input" />
       <ContentsSection contents={formatValue(props.result)} title="Result" />
-    </div>
+    </Stack>
   );
 }
 
@@ -215,9 +201,7 @@ interface ContentsSectionProps {
   readonly scriptField?: string | undefined;
 }
 
-const section = css({ display: 'flex', flexDirection: 'column', gap: '2', minWidth: '0' });
-const title = css({ fontWeight: 'semibold' });
-
+// A short value stands beside its name, and a long one under it.
 const field = css({
   display: 'flex',
   flexWrap: 'wrap',
@@ -231,43 +215,43 @@ const field = css({
     paddingBlock: '1',
     paddingInline: '2',
   },
-  '& > button': { flexBasis: 'full', textAlign: 'start' },
+  '& > div': { flexBasis: 'full' },
 });
 
 const fieldLabel = css({
-  color: 'textMuted',
+  color: 'text.muted',
   fontFamily: 'mono',
   fontSize: 'sm',
   overflowWrap: 'anywhere',
 });
 
 function ContentsSection(props: ContentsSectionProps): ReactNode {
-  if (props.contents.kind === 'json') {
-    return (
-      <section aria-label={props.title} className={section}>
-        <p className={title}>{props.title}</p>
-        <ClippedText language="json" text={props.contents.text} />
-      </section>
-    );
-  }
+  const textLabel = `${props.title} text`;
 
   return (
-    <section aria-label={props.title} className={section}>
-      <p className={title}>{props.title}</p>
-      {props.contents.kind === 'sentence' ? (
-        <p>{props.contents.text}</p>
-      ) : (
-        props.contents.parts.map((part) =>
-          part.label === props.scriptField ? (
-            <ScriptText key={part.label} text={part.text} />
-          ) : (
-            <div key={part.label ?? ''} className={field}>
-              {part.label === null ? null : <code className={fieldLabel}>{part.label}</code>}
-              {part.text === '' ? <p className={muted}>empty</p> : <ClippedText text={part.text} />}
-            </div>
+    <Section level={3} size="label" title={props.title}>
+      {match(props.contents)
+        .with({ kind: 'json' }, (json) => (
+          <ClippedText label={textLabel} language="json" text={json.text} />
+        ))
+        .with({ kind: 'sentence' }, (sentence) => <p>{sentence.text}</p>)
+        .with({ kind: 'parts' }, (parted) =>
+          parted.parts.map((part) =>
+            part.label === props.scriptField ? (
+              <ScriptText key={part.label} text={part.text} />
+            ) : (
+              <div key={part.label ?? ''} className={field}>
+                {part.label === null ? null : <code className={fieldLabel}>{part.label}</code>}
+                {part.text === '' ? (
+                  <Empty>empty</Empty>
+                ) : (
+                  <ClippedText label={part.label ?? textLabel} text={part.text} />
+                )}
+              </div>
+            ),
           ),
         )
-      )}
-    </section>
+        .exhaustive()}
+    </Section>
   );
 }

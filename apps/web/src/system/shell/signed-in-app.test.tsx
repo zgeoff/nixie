@@ -51,7 +51,7 @@ test('it reaches failures from activity when the distribution has no Gossip menu
 
   await user.click(link);
 
-  const page = await rendered.findByText('Nothing keeps failing.');
+  const page = await rendered.findByText('Nothing keeps failing');
 
   expect(page).toBeInTheDocument();
 });
@@ -273,7 +273,7 @@ test('it never pops up a card that came and was answered while you were on the p
   const approvals = await rendered.findByRole('link', { name: 'Approvals' });
 
   await user.click(approvals);
-  await rendered.findByText('Nothing waits for your approval.');
+  await rendered.findByText('Nothing waits for your approval');
 
   stub.updateValue('kernel.questions', [question]);
 
@@ -780,7 +780,7 @@ test('it says how many messages nixie may not have before you sign out, and remo
 
   await user.click(signOut);
 
-  const asked = rendered.getByRole('group', { name: 'Sign out' });
+  const asked = rendered.getByRole('dialog', { name: 'Sign out' });
   const text = asked.textContent;
   const before = onSignedOut.mock.calls.length;
 
@@ -841,7 +841,7 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
   await user.click(rendered.getByRole('button', { name: 'Stay signed in' }));
 
   expect({
-    isAsking: rendered.queryByRole('group', { name: 'Sign out' }) !== null,
+    isAsking: rendered.queryByRole('dialog', { name: 'Sign out' }) !== null,
     kept: globalThis.localStorage.length,
   }).toStrictEqual({ isAsking: false, kept: 1 });
 });

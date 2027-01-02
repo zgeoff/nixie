@@ -1010,7 +1010,7 @@ test('it forgets one message only after you confirm, and refreshes the moment', 
   await ctx.user.click(within(row).getByRole('button', { name: 'Message actions' }));
   await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
-  const asked = rendered.getByRole('group', { name: 'Forget this message' });
+  const asked = rendered.getByRole('dialog', { name: 'Forget this message?' });
 
   expect(asked).toHaveTextContent(
     'This erases the message text from the original conversation and this moment.',
@@ -1045,7 +1045,7 @@ test('it shows what a forget of the moment takes, forgets the version it showed,
   await ctx.user.click(forget);
   await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget this moment' }));
 
-  const asked = rendered.getByRole('group', { name: 'Forget this moment' });
+  const asked = rendered.getByRole('dialog', { name: 'Forget this moment?' });
 
   expect(asked).toHaveTextContent('The original conversation stays intact.');
 
@@ -1110,7 +1110,7 @@ test('it forgets nothing when the moment changed after you read what goes', asyn
   await ctx.user.click(forget);
   await ctx.user.click(rendered.getByRole('menuitem', { name: 'Forget this moment' }));
 
-  const asked = rendered.getByRole('group', { name: 'Forget this moment' });
+  const asked = rendered.getByRole('dialog', { name: 'Forget this moment?' });
 
   expect(asked).toHaveTextContent('The original conversation stays intact.');
 

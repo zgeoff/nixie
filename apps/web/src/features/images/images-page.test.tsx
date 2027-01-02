@@ -427,7 +427,7 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
   await user.click(forget);
   await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
-  const question = rendered.getByRole('group', { name: 'Forget this picture' });
+  const question = rendered.getByRole('dialog', { name: 'Forget this picture?' });
   const confirm = within(question).getByRole('button', { name: 'Forget for good' });
 
   await waitFor(() => {

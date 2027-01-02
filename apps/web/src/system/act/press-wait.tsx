@@ -1,5 +1,5 @@
+import { Loading, Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../shell/page-styles.ts';
 import type { Press } from './types.ts';
 
 export interface PressWaitProps {
@@ -13,7 +13,7 @@ export function PressWait(props: PressWaitProps): ReactNode {
   const openSheet = props.press.openSheet;
 
   if (state === 'retrying') {
-    return <p role="status">nixie has not answered. Trying again…</p>;
+    return <Loading>nixie has not answered. Trying again…</Loading>;
   }
 
   if (state !== 'waiting-for-tap') {
@@ -23,8 +23,8 @@ export function PressWait(props: PressWaitProps): ReactNode {
   return openSheet === null ? (
     <p role="status">This waits for your passkey.</p>
   ) : (
-    <button className={pageStyles.button} onClick={openSheet} type="button">
-      Use your passkey
-    </button>
+    <div>
+      <Pressable kind="sky" label="Use your passkey" onClick={openSheet} size="small" />
+    </div>
   );
 }

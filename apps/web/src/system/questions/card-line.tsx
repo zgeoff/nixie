@@ -1,4 +1,4 @@
-import { ApprovalBar } from '@heynixie/design-system';
+import { Note, RowToggle, TickBox } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { ShownTime } from '../shell/shown-time.tsx';
@@ -28,25 +28,39 @@ export interface CardLineProps {
   readonly fold: CardFold;
 }
 
-const summary = css({
-  color: 'text.muted',
-  textStyle: 'note',
-  marginTop: '-3',
-  marginInlineStart: '3',
-  paddingBottom: '1',
-  '&[data-selectable]': { marginInlineStart: '9' },
+const line = css({
+  alignItems: 'center',
+  columnGap: '3',
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  '&[data-selectable]': { gridTemplateColumns: 'auto minmax(0, 1fr)' },
+  '& > p': { gridColumnEnd: '-1' },
 });
 
 export function CardLine(props: CardLineProps): ReactNode {
+  const selection = props.fold.selection;
+
   return (
-    <>
-      <ApprovalBar {...props.fold} title={props.sentence} />
+    <div className={line} data-selectable={selection === undefined ? undefined : ''}>
+      {selection === undefined ? null : (
+        <TickBox
+          disabled={selection.isDisabled}
+          isTicked={selection.isSelected}
+          label={`Select: ${props.sentence}`}
+          onTick={selection.onSelect}
+        />
+      )}
+      <div className={css({ minWidth: '0', textStyle: 'waitingTitle' })}>
+        <RowToggle isOpen={props.fold.isOpen} onToggle={props.fold.onToggle}>
+          {props.sentence}
+        </RowToggle>
+      </div>
       {props.isWaiting && !props.fold.isOpen ? (
-        <p className={summary} data-selectable={props.fold.selection !== undefined || undefined}>
+        <Note>
           {props.asker} <CardTime question={props.question} isPutOff={props.isPutOff} />
-        </p>
+        </Note>
       ) : null}
-    </>
+    </div>
   );
 }
 

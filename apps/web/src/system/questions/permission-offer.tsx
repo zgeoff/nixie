@@ -1,7 +1,5 @@
-import { Disclosure } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Disclosure, Pressable, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../shell/page-styles.ts';
 import { cardDisclosure } from './card-disclosure.ts';
 import { RuleSentence } from './rule-sentence.tsx';
 
@@ -12,14 +10,6 @@ export interface PermissionOfferProps {
   readonly onAllow: () => void;
 }
 
-const permission = css({
-  alignItems: 'flex-start',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '2',
-  marginTop: '3',
-});
-
 // The rule that would let nixie do this without asking, folded, so approving once stays the near press.
 export function PermissionOffer(props: PermissionOfferProps): ReactNode {
   return (
@@ -28,21 +18,22 @@ export function PermissionOffer(props: PermissionOfferProps): ReactNode {
       aria-label="Remember a permission"
       className={cardDisclosure}
     >
-      <p>Saving a permission also approves this request.</p>
-      <div className={permission}>
+      <Stack gap="tight">
+        <p>Saving a permission also approves this request.</p>
         <p>
           <RuleSentence sentence={props.words} />
         </p>
-        <button
-          className={pageStyles.button}
-          disabled={props.isDisabled}
-          name="always-allow"
-          onClick={props.onAllow}
-          type="button"
-        >
-          Always allow
-        </button>
-      </div>
+        <div>
+          <Pressable
+            disabled={props.isDisabled}
+            kind="plain"
+            label="Always allow"
+            name="always-allow"
+            onClick={props.onAllow}
+            size="small"
+          />
+        </div>
+      </Stack>
     </Disclosure>
   );
 }

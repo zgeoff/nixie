@@ -159,13 +159,14 @@ test('it signs you out, and removes the messages nixie may not have once you agr
   await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
 
   const asked = rendered.getByRole('status').textContent;
+  const dialog = rendered.getByRole('dialog', { name: 'Sign out' });
 
-  expect(rendered.getByRole('dialog', { name: 'Sign out' })).toBeVisible();
+  expect(dialog).toBeVisible();
 
   const before = ctx.stub.signOuts.count;
   const confirm = rendered.getByRole('button', { name: 'Sign out and remove it' });
 
-  expect(confirm).toHaveAccessibleDescription(
+  expect(dialog).toHaveAccessibleDescription(
     'One message might not have reached Nixie. Signing out deletes the copy on this device.',
   );
 

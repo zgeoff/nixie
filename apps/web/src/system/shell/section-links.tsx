@@ -1,6 +1,7 @@
 import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { BackLink } from '../links/back-link.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import type { Section } from './build-navigation.ts';
 
@@ -23,17 +24,15 @@ const link = css({
   minHeight: '11',
   color: 'text',
   _focusVisible: { outlineOffset: '-3px' },
-  _currentPage: { backgroundColor: 'slip', fontWeight: 'semibold', fontFamily: 'name' },
-  _hover: { backgroundColor: 'surface' },
+  _currentPage: { backgroundColor: 'bg.slip', textStyle: 'menuPlace' },
+  _hoverable: { _hover: { backgroundColor: 'bg.slip' } },
 });
 
 const groupLabel = css({
-  fontFamily: 'name',
-  fontWeight: 'semibold',
-  color: 'textMuted',
-  fontSize: 'sm',
+  color: 'text.muted',
   marginTop: '4',
   paddingInline: '3',
+  textStyle: 'menuGroup',
 });
 
 const mobileLinks = css({
@@ -53,11 +52,9 @@ const mobileLinks = css({
 });
 
 const heading = css({
-  fontFamily: 'name',
-  fontSize: 'xl',
-  fontWeight: 'semibold',
-  paddingInline: '3',
   marginBottom: '2',
+  paddingInline: '3',
+  textStyle: 'panelTitle',
 });
 
 interface SectionProps {
@@ -114,9 +111,7 @@ export function PhoneLinks(props: SectionProps): ReactNode {
   return (
     <nav className={mobileLinks} aria-label={section.label}>
       {section.label === 'Tinker' ? (
-        <Link className={link} to="/tinker">
-          ← Tinker
-        </Link>
+        <BackLink label="Tinker" to="/tinker" />
       ) : (
         section.entries.map((entry) => (
           <Link

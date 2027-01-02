@@ -6,7 +6,7 @@ import { useReachFailure } from '../session/use-reach-failure.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 
 const notice = css({
-  color: 'textMuted',
+  color: 'text.muted',
   flexShrink: '0',
   fontSize: 'sm',
   marginInlineEnd: 'auto',

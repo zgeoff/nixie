@@ -1,72 +1,124 @@
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef } from 'react';
-import { css } from '../styled-system/css';
+import { cva } from '../styled-system/css';
 import { restoreFocus } from './restore-focus.ts';
-import type { DialogSize, FocusTarget } from './types.ts';
+import type { DialogPlacement, DialogSize, FocusTarget } from './types.ts';
 
 interface DialogFrameProps {
   readonly heading: string;
   readonly describedBy?: string;
   readonly size: DialogSize;
+
+  // centre, when left out
+  readonly placement?: DialogPlacement;
   readonly closesOnOutsidePress: boolean;
   readonly onDismiss: (() => void) | null;
   readonly returnFocusTo: FocusTarget | undefined;
   readonly children: ReactNode;
 }
 
-const dialog = css({
-  backgroundColor: 'transparent',
-  borderWidth: '0',
-  color: 'text',
-  margin: 'auto',
-  maxHeight: 'calc(100dvh - 1.5rem)',
-  maxWidth: 'calc(100% - 1.5rem)',
-  overflow: 'hidden',
-  overflowWrap: 'anywhere',
-  padding: '0',
-  paddingInlineEnd: 'slipX',
-  paddingBottom: 'slipY',
-  width: '28rem',
-  '&[open]': { display: 'flex' },
-  '&[data-size=form]': { width: '42rem' },
-  '&[data-size=wide]': { width: '60rem' },
-  _backdrop: { backgroundColor: 'scrim' },
-});
+const dialog = cva({
+  base: {
+    backgroundColor: 'transparent',
+    borderWidth: '0',
+    color: 'text',
+    overflow: 'hidden',
+    overflowWrap: 'anywhere',
+    padding: '0',
+    '&[open]': { display: 'flex' },
+    _backdrop: { backgroundColor: 'scrim' },
+  },
+  variants: {
+    placement: {
+      anchor: {
+        bottom: 'auto',
+        insetInlineEnd: '3',
+        insetInlineStart: 'auto',
+        margin: '0',
+        maxHeight: 'calc(100dvh - 5rem)',
+        maxWidth: 'calc(100vw - 1.5rem)',
+        paddingBottom: 'slipY',
+        paddingInlineEnd: 'slipX',
+        position: 'fixed',
+        top: '4rem',
+        width: '19rem',
+        '@supports (position-anchor: --any)': {
+          insetInlineEnd: 'clamp(12px, anchor(right), max(12px, calc(100vw - 19rem - 12px)))',
+          maxHeight: 'calc(100dvh - anchor(bottom) - 16px)',
+          top: 'min(calc(anchor(bottom) + 8px), 25dvh)',
+        },
+      },
+      centre: {
+        margin: 'auto',
+        maxHeight: 'calc(100dvh - 1.5rem)',
+        paddingBottom: 'slipY',
+        paddingInlineEnd: 'slipX',
+        width: '28rem',
 
-const outline = css({
-  display: 'flex',
-  flex: '1',
-  minHeight: '0',
-  minWidth: '0',
-  position: 'relative',
-  _before: {
-    content: '""',
-    position: 'absolute',
-    inset: 0,
-    transform: 'translate(4px, 4px)',
-    borderRadius: 'panel',
-    borderWidth: 'thin',
-    borderColor: 'border.card',
-    backgroundColor: 'bg.slip',
-    pointerEvents: 'none',
+        // stronger than a width that the dialog's parent sets on each of its children
+        '&[open]': { maxWidth: 'calc(100% - 1.5rem)' },
+        '&[data-size=form]': { width: '42rem' },
+        '&[data-size=wide]': { width: '60rem' },
+      },
+      start: {
+        height: '100dvh',
+        insetInlineStart: '0',
+        margin: '0',
+        maxHeight: '100dvh',
+        maxWidth: '85vw',
+        width: '18rem',
+        _open: {
+          transition: 'inset-inline-start 200ms ease-out',
+          _motionReduce: { transition: 'none' },
+          _starting: { insetInlineStart: '-100%' },
+        },
+      },
+    },
   },
 });
 
-const card = css({
-  position: 'relative',
-  borderWidth: 'block',
-  borderColor: 'border.card',
-  borderRadius: 'panel',
-  backgroundColor: 'bg.card',
-  display: 'flex',
-  flex: '1',
-  flexDirection: 'column',
-  minHeight: '0',
-  minWidth: '0',
-  overflow: 'hidden',
-  textAlign: 'start',
-  textStyle: 'listWords',
-  _phone: { textStyle: 'listWordsPhone' },
+const outline = cva({
+  base: { display: 'flex', flex: '1', minHeight: '0', minWidth: '0', position: 'relative' },
+  variants: {
+    isRaised: {
+      false: {},
+      true: {
+        _before: {
+          content: '""',
+          position: 'absolute',
+          inset: 0,
+          transform: 'translate(4px, 4px)',
+          borderRadius: 'panel',
+          borderWidth: 'thin',
+          borderColor: 'border.card',
+          backgroundColor: 'bg.slip',
+          pointerEvents: 'none',
+        },
+      },
+    },
+  },
+});
+
+const card = cva({
+  base: {
+    position: 'relative',
+    borderColor: 'border.card',
+    display: 'flex',
+    flex: '1',
+    flexDirection: 'column',
+    minHeight: '0',
+    minWidth: '0',
+    overflow: 'hidden',
+    textAlign: 'start',
+    textStyle: 'listWords',
+    _phone: { textStyle: 'listWordsPhone' },
+  },
+  variants: {
+    isRaised: {
+      false: { backgroundColor: 'canvas', borderInlineEndWidth: '1px' },
+      true: { backgroundColor: 'bg.card', borderRadius: 'panel', borderWidth: 'block' },
+    },
+  },
 });
 
 // The box that every dialog stands in. It opens when it mounts and closes when it unmounts, so the
@@ -75,6 +127,8 @@ export function DialogFrame(props: DialogFrameProps): ReactNode {
   const ref = useRef<HTMLDialogElement>(null);
   const hasPressBegunInside = useRef(false);
   const onDismiss = props.onDismiss;
+  const placement = props.placement ?? { kind: 'centre' };
+  const isRaised = placement.kind !== 'start';
   const returnFocusTo = props.returnFocusTo;
 
   useLayoutEffect(() => {
@@ -100,9 +154,10 @@ export function DialogFrame(props: DialogFrameProps): ReactNode {
     <dialog
       aria-describedby={props.describedBy}
       aria-label={props.heading}
-      className={dialog}
+      className={dialog({ placement: placement.kind })}
       data-size={props.size}
       ref={ref}
+      style={placement.kind === 'anchor' ? { positionAnchor: placement.name } : undefined}
       onCancel={(event) => {
         // A file field's own cancel event bubbles up to here.
         if (event.target === event.currentTarget) {
@@ -144,8 +199,8 @@ export function DialogFrame(props: DialogFrameProps): ReactNode {
         }
       }}
     >
-      <div className={outline}>
-        <div className={card}>{props.children}</div>
+      <div className={outline({ isRaised })}>
+        <div className={card({ isRaised })}>{props.children}</div>
       </div>
     </dialog>
   );
