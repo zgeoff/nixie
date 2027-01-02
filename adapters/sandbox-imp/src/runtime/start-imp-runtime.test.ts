@@ -212,7 +212,10 @@ test('it restarts the same guest when impd reports a failed boot on open', async
   const guest = await runtime.open('desk-1', ctx.specOf('none'), null);
 
   expect(guest).not.toBeNull();
-  expect(ctx.readInputs('imps/wake')).toStrictEqual([{ name, restartError: true }]);
+
+  expect(ctx.readInputs('imps/wake')).toStrictEqual([
+    { name, restartError: true, waitSeconds: 25 },
+  ]);
 
   const state = await ctx.readState('desk-1');
 
