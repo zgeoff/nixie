@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.223.0](https://github.com/zgeoff/nixie/compare/v0.222.0...v0.223.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* Start fresh, Pause, Stop, "Queued sends and timers" and Retry work in every thread, and for each agent of a group, and a stopped thread reads "Paused". conversation.start-fresh and conversation.stop now require a threadID, and conversation.retry requires a threadID and takes an agentID to name one of several agents. An open page gets a refusal until you reload it.
+
+### Features
+
+* control any thread from its options ([#3193](https://github.com/zgeoff/nixie/issues/3193)) ([30084ac](https://github.com/zgeoff/nixie/commit/30084ac35888b8a3aed03fdaee17186f95128c29))
+
 ## [0.222.0](https://github.com/zgeoff/nixie/compare/v0.221.0...v0.222.0) (2027-01-01)
 
 
