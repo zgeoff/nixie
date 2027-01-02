@@ -1,4 +1,4 @@
-import { Icon } from '@heynixie/design-system';
+import { Inline, Pressable, SlippedCard, TextField } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useId, useRef, useState } from 'react';
@@ -46,49 +46,28 @@ export function NoteTagFilter(props: NoteTagFilterProps): ReactNode {
   };
 
   return (
-    <div
-      className={css({
-        display: 'flex',
-        gap: '1',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        maxWidth: 'full',
-        minWidth: '0',
-        flex: '1 1 11rem',
-      })}
-    >
+    <Inline gap="tight">
       {props.selected.map((tag, position) => (
-        <button
-          key={position}
-          type="button"
+        <Pressable
           aria-label={`Remove ${tag}`}
-          className={css({
-            minHeight: '11',
-            display: 'inline-flex',
-            gap: '1',
-            alignItems: 'center',
-            paddingInline: '3',
-            backgroundColor: 'bg.slip',
-            borderRadius: 'round',
-            cursor: 'pointer',
-            textStyle: 'noteStrong',
-            overflowWrap: 'anywhere',
-          })}
+          icon="close"
+          key={position}
+          kind="plain"
+          label={tag}
           onClick={() => {
             input.current?.focus();
             setOpen(false);
 
             props.onChange(props.selected.filter((_, itemIndex) => itemIndex !== position));
           }}
-        >
-          {tag}
-          <Icon name="close" size="17" />
-        </button>
+          size="small"
+        />
       ))}
       <div className={css({ position: 'relative', flex: '1 1 9rem', minWidth: '0' })}>
-        <input
+        <TextField
           ref={input}
-          aria-label="Tags"
+          label="Tags"
+          labelPlacement="hidden"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={shown}
@@ -98,14 +77,6 @@ export function NoteTagFilter(props: NoteTagFilterProps): ReactNode {
           placeholder="Add a tag"
           value={props.draft}
           enterKeyHint="done"
-          className={css({
-            minWidth: '0',
-            width: 'full',
-            minHeight: '11',
-            borderRadius: 'round',
-            backgroundColor: 'canvas',
-            paddingInline: '4',
-          })}
           onFocus={() => {
             setOpen(true);
           }}
@@ -149,56 +120,61 @@ export function NoteTagFilter(props: NoteTagFilterProps): ReactNode {
           }}
         />
         {shown ? (
-          <ul
-            id={id}
-            role="listbox"
-            aria-label="Tags in these notes"
+          <div
             className={css({
               position: 'absolute',
               zIndex: '5',
               top: 'calc(100% + 4px)',
               left: '0',
               width: 'full',
-              listStyleType: 'none',
-              borderRadius: 'panelField',
-              borderWidth: 'block',
-              borderColor: 'border.card',
-              padding: '1',
-              backgroundColor: 'bg.card',
-              boxShadow: '3px 3px 0 {colors.bg.slip}',
-              '& li': {
-                textStyle: 'noteStrong',
-                paddingInline: '3',
-                display: 'flex',
-                alignItems: 'center',
-                minHeight: '11',
-                cursor: 'pointer',
-                overflowWrap: 'anywhere',
-                borderRadius: 'panelField',
-                _hover: { backgroundColor: 'bg.slip' },
-                '&[aria-selected=true]': { backgroundColor: 'bright.sky', color: 'text.onBright' },
-              },
             })}
           >
-            {choices.map((tag, itemIndex) => (
-              <li
-                key={tag}
-                role="option"
-                id={`${id}-${itemIndex}`}
-                aria-selected={itemIndex === index}
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                }}
-                onClick={() => {
-                  addTag(tag);
-                }}
+            <SlippedCard variant="panel">
+              <ul
+                id={id}
+                role="listbox"
+                aria-label="Tags in these notes"
+                className={css({
+                  listStyleType: 'none',
+                  padding: '1',
+                  '& li': {
+                    textStyle: 'noteStrong',
+                    paddingInline: '3',
+                    display: 'flex',
+                    alignItems: 'center',
+                    minHeight: '11',
+                    cursor: 'pointer',
+                    overflowWrap: 'anywhere',
+                    borderRadius: 'panelField',
+                    _hover: { backgroundColor: 'bg.slip' },
+                    '&[aria-selected=true]': {
+                      backgroundColor: 'bright.sky',
+                      color: 'text.onBright',
+                    },
+                  },
+                })}
               >
-                {tag}
-              </li>
-            ))}
-          </ul>
+                {choices.map((tag, itemIndex) => (
+                  <li
+                    key={tag}
+                    role="option"
+                    id={`${id}-${itemIndex}`}
+                    aria-selected={itemIndex === index}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                    }}
+                    onClick={() => {
+                      addTag(tag);
+                    }}
+                  >
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+            </SlippedCard>
+          </div>
         ) : null}
       </div>
-    </div>
+    </Inline>
   );
 }

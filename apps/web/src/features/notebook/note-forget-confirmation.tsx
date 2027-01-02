@@ -1,18 +1,17 @@
-import { ConfirmButtons, ConfirmationDialog, Pressable } from '@heynixie/design-system';
+import { ConfirmDialog, Dialog, Pressable } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   PROVIDER_KEEPS_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NOTEBOOK_READS } from './constants.ts';
 import { formatForgetQuestion } from './format-forget-question.ts';
 import type { ReadNote } from './types.ts';
@@ -58,53 +57,53 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
     },
   });
 
-  const hasChanged = asked !== null && asked.newestVersion !== props.newestVersion;
+  // nothing is under way while the page offers the passkey button
+  const isBusy = forget.isPending && press.openSheet === null;
+
+  if (asked !== null && asked.newestVersion !== props.newestVersion) {
+    return (
+      <Dialog
+        footer={
+          <Pressable
+            data-dialog-focus=""
+            disabled={isBusy}
+            kind="plain"
+            label="Keep"
+            onClick={props.onClosed}
+            size="medium"
+          />
+        }
+        heading="Forget this note?"
+        onDismiss={isBusy ? null : props.onClosed}
+      >
+        <p role="alert">
+          The note changed since you pressed Forget. Press Keep and read it again before you forget
+          it.
+        </p>
+      </Dialog>
+    );
+  }
 
   return (
-    <ConfirmationDialog
+    <ConfirmDialog
+      cancelLabel="Keep"
+      confirmLabel="Forget for good"
       heading="Forget this note?"
-      onDismiss={forget.isPending ? null : props.onClosed}
+      isDisabled={isCatchingUp || forget.isPending}
+      isPending={isBusy}
+      onCancel={props.onClosed}
+      onConfirm={() => {
+        forget.mutate();
+      }}
+      status={
+        <>
+          <PressWait press={press} />
+          <PressError error={forget.error}>The forget did not finish.</PressError>
+        </>
+      }
     >
-      <div aria-label="Forget this note" className={pageStyles.stack} role="group">
-        {hasChanged ? (
-          <>
-            <p role="alert">
-              The note changed since you pressed Forget. Press Keep and read it again before you
-              forget it.
-            </p>
-            <Pressable
-              data-dialog-focus=""
-              kind="plain"
-              size="medium"
-              label="Keep"
-              disabled={forget.isPending}
-              onClick={props.onClosed}
-              type="button"
-            />
-          </>
-        ) : (
-          <>
-            <span>
-              {formatForgetQuestion(asked)} {REPEATS_KEEP_FORGOTTEN_TEXT}{' '}
-              {PROVIDER_KEEPS_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
-            </span>
-            <ConfirmButtons
-              confirmLabel="Forget for good"
-              cancelLabel="Keep"
-              disabled={isCatchingUp || forget.isPending}
-              pending={forget.isPending}
-              onCancel={props.onClosed}
-              onConfirm={() => {
-                forget.mutate();
-              }}
-            />
-          </>
-        )}
-        <PressWait press={press} />
-        {forget.isError && !hasChanged ? (
-          <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
-        ) : null}
-      </div>
-    </ConfirmationDialog>
+      {formatForgetQuestion(asked)} {REPEATS_KEEP_FORGOTTEN_TEXT} {PROVIDER_KEEPS_FORGOTTEN_TEXT}{' '}
+      {BACKUPS_KEEP_FORGOTTEN_TEXT}
+    </ConfirmDialog>
   );
 }

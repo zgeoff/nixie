@@ -1,17 +1,27 @@
 import type { InputOf } from '@heynixie/contract';
-import { Pressable, SlippedCard, VersionLabel, VersionLayout } from '@heynixie/design-system';
-import { css, cx } from '@heynixie/design-system/css';
+import {
+  Empty,
+  Loading,
+  Notice,
+  Page,
+  PageHeader,
+  SlippedCard,
+  Stack,
+  VersionLabel,
+  VersionLayout,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { BackLink } from '../../system/links/back-link.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
 import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { OWN_NOTES_LABEL } from './constants.ts';
 import { NoteForgetControl } from './note-forget-control.tsx';
@@ -27,6 +37,9 @@ export interface NotePageProps {
   readonly linkedRecords: readonly LinkedRecord[];
   readonly search: NoteSearch;
 }
+
+// the name of the page while it shows no note
+const NO_TITLE = 'Note';
 
 // One note, which you can read and forget.
 export function NotePage(props: NotePageProps): ReactNode {
@@ -68,71 +81,67 @@ export function NotePage(props: NotePageProps): ReactNode {
 
   if (forgotten !== null) {
     return (
-      <main className={pageStyles.page}>
-        {back}
+      <Page>
+        <PageHeader back={back} title={NO_TITLE} />
         <p role="status">The note is forgotten.</p>
         <AfterForgetLines />
-      </main>
+      </Page>
     );
   }
 
   const found = checking || read.isError ? null : (read.data ?? null);
-  const isGone = read.data === null;
-  const hasNoVersion = readRefusalKind(read.error) === 'no-version';
 
-  const forget = (
-    <NoteForgetControl
-      noteID={props.noteID}
-      note={found}
-      onForgotten={() => {
-        setForgotten(true);
-      }}
-    />
-  );
-
-  return (
-    <main className={cx(pageStyles.page, css({ lg: { maxWidth: '76rem' } }))}>
-      <div className={pageStyles.rowHeader}>
-        {back}
-        {requested === undefined || isGone || found !== null ? null : (
-          <Link
-            to="/notebook/$noteID"
-            params={{ noteID: props.noteID }}
-            search={filters}
-            className={pageStyles.sectionLink}
-          >
-            Latest version
-          </Link>
-        )}
-      </div>
-      {checking || read.isPending ? <p className={pageStyles.muted}>Loading the note…</p> : null}
-      {isGone ? <p role="alert">No note has this ID. It may be forgotten.</p> : null}
-      {hasNoVersion ? <p role="alert">The note has no such version.</p> : null}
-      {read.isError && !isGone && !hasNoVersion ? (
-        <p role="alert">
-          The note did not load. {describeRequestError(read.error)}{' '}
-          <Pressable
-            label="Try again"
-            size="small"
-            kind="plain"
-            onClick={() => {
-              void read.refetch();
-            }}
-          />
-        </p>
-      ) : null}
-      {found === null ? null : (
+  if (found !== null) {
+    return (
+      <Page width="split">
         <NoteView
           checkAccess={checkAccess}
           autoCompare={checkedVersion !== found.version && found.isPrivate}
+          back={back}
           filters={filters}
           requested={requested}
-          forget={forget}
           linkedRecords={props.linkedRecords}
           note={found}
+          onForgotten={() => {
+            setForgotten(true);
+          }}
         />
+      </Page>
+    );
+  }
+
+  const isGone = read.data === null;
+  const hasNoVersion = readRefusalKind(read.error) === 'no-version';
+
+  return (
+    <Page width="split">
+      <PageHeader
+        actions={
+          requested === undefined || isGone ? null : (
+            <PressLink
+              kind="plain"
+              label="Latest version"
+              params={{ noteID: props.noteID }}
+              search={filters}
+              size="small"
+              to="/notebook/$noteID"
+            />
+          )
+        }
+        back={back}
+        title={NO_TITLE}
+      />
+      {checking || read.isPending ? <Loading>Loading the note…</Loading> : null}
+      {isGone || hasNoVersion ? (
+        <div role="alert">
+          <Empty>
+            {isGone ? 'No note has this ID. It may be forgotten.' : 'The note has no such version.'}
+          </Empty>
+        </div>
+      ) : (
+        <ReadProblem read={read}>The note did not load.</ReadProblem>
       )}
-    </main>
+    </Page>
   );
 }
 
@@ -144,7 +153,8 @@ interface NoteViewProps {
 
   readonly filters: NotebookSearch;
   readonly requested: number | undefined;
-  readonly forget: ReactNode;
+  readonly back: ReactNode;
+  readonly onForgotten: () => void;
 }
 
 function NoteView(props: NoteViewProps): ReactNode {
@@ -165,99 +175,70 @@ function NoteView(props: NoteViewProps): ReactNode {
   );
 
   return (
-    <article aria-label={note.title} className={pageStyles.stack}>
-      <header className={css({ display: 'grid', gap: '1', gridTemplateColumns: 'minmax(0,1fr)' })}>
-        <div className={pageStyles.rowHeader}>
-          <h1 className={pageStyles.heading}>{note.title}</h1>
-          {props.forget}
-        </div>
-        <p className={pageStyles.muted}>
-          {[
-            ...formatOwnerParts(note, owners),
-            note.isPrivate ? OWN_NOTES_LABEL : null,
-            note.isRetired ? 'Retired' : null,
-            note.shortID,
-          ]
-            .filter((part) => part !== null)
-            .join(' · ')}
-          {' · edited '}
-          <ShownTime atMs={note.versionAtMs} />
-        </p>
-        <NoteTags tags={note.tags} />
-        <p className={pageStyles.muted}>
-          {note.readAtMs === null ? (
-            'nixie has not read it.'
-          ) : (
-            <>
-              nixie last read it <ShownTime atMs={note.readAtMs} />.
-            </>
-          )}
-        </p>
-      </header>
-      <VersionLayout
-        version={note.version}
-        latest={note.newestVersion}
-        older={note.version > first ? link('Older', note.version - 1) : null}
-        newer={note.version < note.newestVersion ? link('Newer', note.version + 1) : null}
-        current={props.requested === undefined ? null : link('Latest version')}
-        history={
-          <NoteHistory noteID={note.noteID} shownVersion={note.version} filters={props.filters} />
-        }
-      >
-        <SlippedCard variant="panel">
-          <div
-            className={css({
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4',
-              minWidth: '0',
-              padding: { base: '4', md: '6' },
-              '& > *': { minWidth: '0' },
-            })}
-          >
-            <NoteText
-              key={note.version}
-              note={note}
-              autoCompare={props.autoCompare}
-              checkAccess={props.checkAccess}
-            />
-          </div>
-        </SlippedCard>
-        {note.version < note.newestVersion ? (
-          <p className={pageStyles.muted}>You’re seeing the current links in both directions.</p>
-        ) : null}
-        <div
-          className={css({
-            display: 'grid',
-            gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'repeat(2,minmax(0,1fr))' },
-            gap: '5',
-            paddingTop: '3',
-          })}
-        >
-          <NoteLinks linkedRecords={props.linkedRecords} note={note} />
-        </div>
-        <div
-          className={css({
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            gap: '3',
-            paddingBlock: '3',
-            borderBlockWidth: '1px',
-            borderColor: 'border.hairline',
-          })}
-        >
-          <div>
-            <NoteSystemSwitch note={note} />
-            {note.version < note.newestVersion ? (
-              <p className={pageStyles.muted}>
-                Sharing applies to every version, including the latest one.
+    <article aria-label={note.title}>
+      <Stack>
+        <PageHeader
+          actions={
+            <NoteForgetControl note={note} noteID={note.noteID} onForgotten={props.onForgotten} />
+          }
+          back={props.back}
+          facts={
+            <Stack gap="tight">
+              <p>
+                {[
+                  ...formatOwnerParts(note, owners),
+                  note.isPrivate ? OWN_NOTES_LABEL : null,
+                  note.isRetired ? 'Retired' : null,
+                  note.shortID,
+                ]
+                  .filter((part) => part !== null)
+                  .join(' · ')}
+                {' · edited '}
+                <ShownTime atMs={note.versionAtMs} />
               </p>
-            ) : null}
-          </div>
-        </div>
-      </VersionLayout>
+              <NoteTags tags={note.tags} />
+              <p>
+                {note.readAtMs === null ? (
+                  'nixie has not read it.'
+                ) : (
+                  <>
+                    nixie last read it <ShownTime atMs={note.readAtMs} />.
+                  </>
+                )}
+              </p>
+            </Stack>
+          }
+          title={note.title}
+        />
+        <VersionLayout
+          version={note.version}
+          latest={note.newestVersion}
+          older={note.version > first ? link('Older', note.version - 1) : null}
+          newer={note.version < note.newestVersion ? link('Newer', note.version + 1) : null}
+          current={props.requested === undefined ? null : link('Latest version')}
+          history={
+            <NoteHistory noteID={note.noteID} shownVersion={note.version} filters={props.filters} />
+          }
+        >
+          <SlippedCard variant="panel">
+            <div className={css({ padding: { base: '4', md: '6' } })}>
+              <Stack>
+                <NoteText
+                  key={note.version}
+                  note={note}
+                  autoCompare={props.autoCompare}
+                  checkAccess={props.checkAccess}
+                />
+              </Stack>
+            </div>
+          </SlippedCard>
+          {note.version < note.newestVersion ? (
+            <Notice tone="plain">You’re seeing the current links in both directions.</Notice>
+          ) : null}
+          <NoteLinks linkedRecords={props.linkedRecords} note={note} />
+          <NoteSystemSwitch note={note} />
+        </VersionLayout>
+      </Stack>
     </article>
   );
 }

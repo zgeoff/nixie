@@ -1,11 +1,8 @@
-import { ConfirmationDialog, Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { FormDialog, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import type { Press } from '../../system/act/types.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { AgentChangeStatus } from './agent-change-status.tsx';
+import type { AgentChangeStatusProps } from './agent-change-status.tsx';
 import { AgentFields } from './agent-fields.tsx';
 import type { AgentValues } from './types.ts';
 
@@ -19,11 +16,9 @@ interface AgentFormProps {
   readonly isSendable?: (values: AgentValues) => boolean;
   readonly onSubmit: (values: AgentValues) => void;
   readonly onCancel: () => void;
-  readonly saving: {
-    readonly press: Pick<Press<never>, 'state' | 'openSheet'>;
+  readonly saving: AgentChangeStatusProps['change'] & {
     readonly isPending: boolean;
-    readonly waitsForApproval: boolean;
-    readonly error: Error | null;
+    readonly isBusy: boolean;
   };
   readonly failure: string;
 }
@@ -32,44 +27,22 @@ export function AgentForm(props: AgentFormProps): ReactNode {
   const [typed, setTyped] = useState<Partial<AgentValues>>({});
   const values = { ...props.base, ...typed };
   const saving = props.saving;
-
-  const isSendable =
-    !saving.waitsForApproval && values.name.trim() !== '' && (props.isSendable?.(values) ?? true);
+  const isSent = saving.isPending || saving.questionID !== null;
 
   return (
-    <ConfirmationDialog
+    <FormDialog
+      canSubmit={!isSent && values.name.trim() !== '' && (props.isSendable?.(values) ?? true)}
       heading={props.label}
-      {...(props.fields === 'clone' ? {} : { size: 'form' as const })}
-      onDismiss={
-        saving.isPending && saving.press.state !== 'waiting-for-tap' ? null : props.onCancel
-      }
+      isPending={saving.isBusy}
+      onClose={props.onCancel}
+      onSubmit={() => {
+        props.onSubmit(values);
+      }}
+      status={<AgentChangeStatus change={saving}>{props.failure}</AgentChangeStatus>}
+      submitLabel={props.submitLabel}
     >
-      <form
-        aria-label={props.label}
-        className={css({
-          minWidth: '0',
-          gridTemplateColumns: 'minmax(0,1fr)',
-          display: 'grid',
-          gap: '5',
-          '& input, & select, & textarea': { scrollMarginBottom: '6rem' },
-          width: 'full',
-          '& fieldset': { gap: '16px', minWidth: '0' },
-          '& input:not([type=checkbox]):not([type=search]), & textarea, & select': {
-            backgroundColor: 'canvas',
-          },
-        })}
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          if (isSendable && !saving.isPending) {
-            props.onSubmit(values);
-          }
-        }}
-      >
-        <fieldset
-          className={pageStyles.stack}
-          disabled={saving.isPending || saving.waitsForApproval}
-        >
+      <fieldset disabled={isSent}>
+        <Stack>
           <AgentFields
             agentID={props.agentID}
             fields={props.fields}
@@ -79,47 +52,8 @@ export function AgentForm(props: AgentFormProps): ReactNode {
             values={values}
           />
           {props.children}
-        </fieldset>
-        <div
-          className={css({
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '2',
-            position: 'sticky',
-            bottom: '0',
-            backgroundColor: 'bg.card',
-            zIndex: '1',
-            '& p': { flexBasis: 'full', textStyle: 'note', maxHeight: '20dvh', overflowY: 'auto' },
-            paddingBlock: '3',
-            borderTopWidth: '1px',
-            borderColor: 'border.hairline',
-          })}
-        >
-          <Pressable
-            kind="sky"
-            size="medium"
-            label={props.submitLabel}
-            disabled={!isSendable || saving.isPending}
-            type="submit"
-          />
-          <Pressable
-            kind="plain"
-            size="medium"
-            label="Cancel"
-            disabled={saving.isPending && saving.press.state !== 'waiting-for-tap'}
-            onClick={props.onCancel}
-            type="button"
-          />
-          <PressWait press={saving.press} />
-          {saving.waitsForApproval ? (
-            <p role="status">Open Approvals to review this request.</p>
-          ) : null}
-          {saving.error === null ? null : (
-            <p role="alert">{describePressError(props.failure, saving.error)}</p>
-          )}
-        </div>
-      </form>
-    </ConfirmationDialog>
+        </Stack>
+      </fieldset>
+    </FormDialog>
   );
 }

@@ -1,5 +1,11 @@
-import { Disclosure, Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  Disclosure,
+  FieldGrid,
+  Pressable,
+  Select,
+  Stack,
+  TextField,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
@@ -31,46 +37,41 @@ export function CustomPlace(props: CustomPlaceProps): ReactNode {
 
   return (
     <Disclosure label="Add another place">
-      <div
-        className={css({
-          paddingTop: '2',
-          display: 'flex',
-          gap: '2',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          '& input': { flex: '1 1 12rem', minWidth: '0' },
-        })}
-      >
-        <select
-          aria-label="Kind of place"
-          value={kind}
-          onChange={(event) => {
-            setKind(event.currentTarget.value);
-          }}
-        >
-          {kinds.map((item) => (
-            <option key={item.name} value={item.name}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-        <input
-          aria-label="Destination"
-          placeholder={kinds.find((item) => item.name === kind)?.example}
-          value={target}
-          onChange={(event) => {
-            setTarget(event.currentTarget.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
+      <Stack>
+        <FieldGrid>
+          <Select
+            label="Kind of place"
+            onChange={(event) => {
+              setKind(event.currentTarget.value);
+            }}
+            value={kind}
+          >
+            {kinds.map((item) => (
+              <option key={item.name} value={item.name}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
+          <TextField
+            label="Destination"
+            onChange={(event) => {
+              setTarget(event.currentTarget.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
 
-              add();
-            }
-          }}
-        />
-        <Pressable kind="plain" size="small" label="Add place" disabled={!canAdd} onClick={add} />
-      </div>
+                add();
+              }
+            }}
+            placeholder={kinds.find((item) => item.name === kind)?.example}
+            value={target}
+          />
+        </FieldGrid>
+        <div>
+          <Pressable disabled={!canAdd} kind="plain" label="Add place" onClick={add} size="small" />
+        </div>
+      </Stack>
     </Disclosure>
   );
 }

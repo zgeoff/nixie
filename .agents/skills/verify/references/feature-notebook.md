@@ -33,7 +33,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## How a user reaches it
 
 - Open "Notebook" in Stuff, then a note's title.
-- Open "Check" on the notebook page, for the broken links.
+- Open "Broken links" on the notebook page.
 
 ## How to drive it
 

@@ -4,16 +4,27 @@ type ReadInstructions = OutputOf<'instructions.read'>;
 
 export type PromptRead = Extract<ReadInstructions, { readonly parts: unknown }>;
 
-export type PreviewDraft = Extract<
+type PreviewDraft = Extract<
   NonNullable<InputOf<'instructions.render'>['draft']>,
   { readonly prompt: string }
 >;
 
-export type OnPromptPreview = (
-  editor: HTMLTextAreaElement,
-  draft: PreviewDraft | null,
-  agentID?: string,
-) => void;
+// What you are writing in one open editor, as the preview tries it out.
+export interface PreviewEdit {
+  // undefined for a text that every agent shares
+  readonly agentID: string | undefined;
+  readonly label: string;
+  readonly draft: PreviewDraft;
+}
+
+// How an editor reaches the prompt preview of its page.
+export interface PreviewJoin {
+  readonly isShown: boolean;
+
+  // Takes null once the editor closes or holds nothing new. Keep it the same between renders.
+  readonly onEdit: (editor: HTMLTextAreaElement, edit: PreviewEdit | null) => void;
+  readonly onOpen: () => void;
+}
 
 // One text of a prompt as the page shows it: a part, the layout, or the persona.
 export interface ShownText {

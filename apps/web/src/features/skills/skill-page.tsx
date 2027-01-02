@@ -1,24 +1,21 @@
-import { Pressable } from '@heynixie/design-system';
+import { Loading, Page, PageHeader, Section } from '@heynixie/design-system';
 import { ORPCError } from '@orpc/client';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { NoAnswerError } from '../../system/act/no-answer-error.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { BackLink } from '../../system/links/back-link.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import { formatSkillPlace } from './format-skill-place.ts';
-import { formatVersion } from './format-version.ts';
+import { formatSkillFacts } from './format-skill-facts.ts';
 import { SkillControls } from './skill-controls.tsx';
 import { SkillEditor } from './skill-editor.tsx';
 import { SkillFilesList } from './skill-files-list.tsx';
 import { SkillHistory } from './skill-history.tsx';
 import { SkillSwitch } from './skill-switch.tsx';
-import type { OpenedSkill } from './types.ts';
 
-export interface SkillPageProps {
+interface SkillPageProps {
   // its ID, or the name of one that comes with nixie, such as screens:widgets
   readonly skillID: string;
 }
@@ -34,48 +31,64 @@ export function SkillPage(props: SkillPageProps): ReactNode {
   });
 
   const isGone = opened.data === null;
+  const isHidden = forgotten !== null || (opened.isError && !isTemporaryFailure(opened.error));
+  const skill = isHidden ? null : (opened.data ?? null);
 
-  if (forgotten !== null) {
-    return (
-      <main className={pageStyles.page}>
-        <p role="status">The skill is forgotten.</p>
-        <AfterForgetLines />
-        <BackLink to="/skills" label="Back to the skills" />
-      </main>
-    );
-  }
+  // nixie names a skill of its own by its name alone
+  const written =
+    skill === null || skill.skillID === null ? null : { ...skill, skillID: skill.skillID };
 
   return (
-    <main className={pageStyles.page}>
-      <BackLink to="/skills" label="Skills" />
-      {opened.isPending ? <p className={pageStyles.muted}>Loading the skill…</p> : null}
-      {isGone ? <p role="alert">No skill has this ID. It may be forgotten.</p> : null}
-      {opened.isError && !isGone ? (
-        <p role="alert">
-          The skill did not load. {describeRequestError(opened.error)}{' '}
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Try again"
-            onClick={() => {
-              void opened.refetch();
-            }}
-          />
-        </p>
-      ) : null}
-      {opened.data === undefined ||
-      opened.data === null ||
-      (opened.isError && !isTemporaryFailure(opened.error)) ? null : (
-        <div hidden={opened.isError}>
-          <SkillView
-            onForgotten={() => {
-              setForgotten(true);
-            }}
-            skill={opened.data}
-          />
+    <Page>
+      <PageHeader
+        actions={
+          skill === null ? null : (
+            <>
+              {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
+              {written === null ? null : (
+                <SkillControls
+                  key={`${written.skillID}/${written.version}/${written.state}`}
+                  onForgotten={() => {
+                    setForgotten(true);
+                  }}
+                  skill={written}
+                />
+              )}
+            </>
+          )
+        }
+        back={<BackLink label="Back to skills" to="/skills" />}
+        facts={skill === null ? null : formatSkillFacts(skill)}
+        title={skill?.name ?? 'Skill'}
+      />
+      {forgotten === null ? (
+        <>
+          {opened.isPending ? <Loading>Loading the skill…</Loading> : null}
+          {isGone ? (
+            <p role="alert">No skill has this ID. It may be forgotten.</p>
+          ) : (
+            <ReadProblem read={opened}>The skill did not load.</ReadProblem>
+          )}
+        </>
+      ) : (
+        <div>
+          <p role="status">The skill is forgotten.</p>
+          <AfterForgetLines />
         </div>
       )}
-    </main>
+      {skill === null ? null : <p>{skill.description}</p>}
+      {skill === null || written !== null ? null : (
+        <Section detail="You can read this built-in skill and turn it on or off." title="Files">
+          <SkillFilesList files={skill.contents} label="Files" />
+        </Section>
+      )}
+      {written === null ? null : (
+        <>
+          <SkillEditor skill={written} />
+          <SkillHistory skill={written} />
+        </>
+      )}
+    </Page>
   );
 }
 
@@ -105,52 +118,4 @@ function isTemporaryFailure(error: unknown): boolean {
   }
 
   return error instanceof TypeError || error instanceof NoAnswerError;
-}
-
-interface SkillViewProps {
-  readonly skill: OpenedSkill;
-  readonly onForgotten: () => void;
-}
-
-function SkillView(props: SkillViewProps): ReactNode {
-  const skill = props.skill;
-  const skillID = skill.skillID;
-  const place = formatSkillPlace(skill);
-  const written = skillID === null ? null : { ...skill, skillID };
-
-  return (
-    <article aria-label={skill.name} className={pageStyles.stack}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>{skill.name}</h1>
-        <div className={pageStyles.actions}>
-          {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
-          {written === null ? null : (
-            <SkillControls
-              key={`${written.skillID}/${written.version}/${written.state}`}
-              onForgotten={props.onForgotten}
-              skill={written}
-            />
-          )}
-        </div>
-      </div>
-      <p>{skill.description}</p>
-      <p className={pageStyles.muted}>
-        {place === null ? null : `${place} · `}Version {formatVersion(skill.version)}
-      </p>
-      {written === null ? (
-        <section aria-label="Files" className={pageStyles.stack}>
-          <h2 className={pageStyles.subheading}>Files</h2>
-          <p className={pageStyles.muted}>
-            You can read this built-in skill and turn it on or off.
-          </p>
-          <SkillFilesList files={skill.contents} label="Files" />
-        </section>
-      ) : (
-        <>
-          <SkillEditor skill={written} />
-          <SkillHistory skill={written} />
-        </>
-      )}
-    </article>
-  );
 }

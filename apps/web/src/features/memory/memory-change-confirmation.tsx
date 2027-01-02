@@ -1,25 +1,30 @@
-import { ConfirmButtons, ConfirmationDialog } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   PROVIDER_KEEPS_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ChangeDialog } from './change-dialog.tsx';
 import type { MemoryChange, MemoryItem } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
-const questions = {
-  retire: 'Retire this item? Recalls stop finding it, and you can restore it.',
-  restore: 'Restore this item? Recalls find it again.',
-  forget: `Forget this item for good? You cannot undo it. Its text goes from every version. ${REPEATS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT} ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
+const headings = {
+  retire: 'Retire this item?',
+  restore: 'Restore this item?',
+  forget: 'Forget this item for good?',
+} as const satisfies Record<MemoryChange, string>;
+
+const consequences = {
+  retire: 'Recalls stop finding it, and you can restore it.',
+  restore: 'Recalls find it again.',
+  forget: `You cannot undo it. Its text goes from every version. ${REPEATS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT} ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
 } as const satisfies Record<MemoryChange, string>;
 
 const confirmLabels = {
@@ -73,31 +78,29 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
   });
 
   return (
-    <ConfirmationDialog
-      heading={confirmLabels[props.change]}
-      onDismiss={write.isPending ? null : props.onClosed}
+    <ChangeDialog
+      cancelLabel="Keep it as it is"
+      change={props.change}
+      confirmLabel={confirmLabels[props.change]}
+      heading={headings[props.change]}
+      isDisabled={isCatchingUp || write.isPending}
+      isPending={write.isPending && presses.every((press) => press.openSheet === null)}
+      onCancel={props.onClosed}
+      onConfirm={() => {
+        write.mutate(props.change);
+      }}
+      status={
+        <>
+          {presses.map((press) => (
+            <PressWait key={press.name} press={press} />
+          ))}
+          <PressError error={write.error}>The change did not finish.</PressError>
+        </>
+      }
     >
-      <div className={pageStyles.stack} role="group" aria-label={confirmLabels[props.change]}>
-        <span>
-          {questions[props.change]} It applies to version {props.version}.
-        </span>
-        <ConfirmButtons
-          confirmLabel={confirmLabels[props.change]}
-          cancelLabel="Keep it as it is"
-          onCancel={props.onClosed}
-          onConfirm={() => {
-            write.mutate(props.change);
-          }}
-          disabled={isCatchingUp || write.isPending}
-          pending={write.isPending}
-        />
-        {presses.map((press) => (
-          <PressWait key={press.name} press={press} />
-        ))}
-        {write.isError ? (
-          <p role="alert">{describePressError('The change did not finish.', write.error)}</p>
-        ) : null}
-      </div>
-    </ConfirmationDialog>
+      <p>
+        {consequences[props.change]} It applies to version {props.version}.
+      </p>
+    </ChangeDialog>
   );
 }

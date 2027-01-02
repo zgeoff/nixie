@@ -1,5 +1,4 @@
-import { TickBox } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Empty, Inline, TickRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { NoteImage } from './note-image.tsx';
@@ -22,23 +21,12 @@ export function NoteBody(props: NoteBodyProps): ReactNode {
   return (
     <>
       {checked === null ? null : (
-        <label
-          className={css({
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '3',
-            minHeight: '44px',
-            width: 'fit-content',
-            textStyle: 'noteStrong',
-            cursor: 'pointer',
-          })}
-        >
-          <TickBox label="Show checked" isTicked={checked.isShown} onTick={checked.onChange} />
-          Show checked
-        </label>
+        <Inline>
+          <TickRow isTicked={checked.isShown} label="Show checked" onTick={checked.onChange} />
+        </Inline>
       )}
       {props.text === '' && checked !== null ? (
-        <p>All items are checked.</p>
+        <Empty>All items are checked.</Empty>
       ) : (
         <ReplyText
           renderStoredImage={(file, alt) => <NoteImage alt={alt} file={file} />}

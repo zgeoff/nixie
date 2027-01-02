@@ -280,6 +280,64 @@ test('it shows the next notes below the first ones on "Load more"', async () => 
   }).toStrictEqual({ titles: ['Garden plan', 'Shed plan'], more: null });
 });
 
+test('it keeps the notes it has when the next ones fail, and asks for those again', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  const note = {
+    shortID: 'nte1',
+    agentID: 'agent-1',
+    isSystem: false,
+    version: 1,
+    editedAtMs: 1_800_000_000_000,
+    isPrivate: false,
+    isRetired: false,
+    linkedFromCount: 0,
+    tags: [],
+    isChecklist: false,
+  };
+
+  stub.updateValue('notebook.list', {
+    notes: [{ ...note, noteID: 'note-1', title: 'Garden plan' }],
+    next: 'page-2',
+  });
+
+  const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const more = await rendered.findByRole('button', { name: 'Load more' });
+
+  stub.updateResult('notebook.list', { kind: 'unreachable', operation: 'notebook.list' });
+
+  await user.click(more);
+
+  const alert = await rendered.findByRole('alert');
+
+  const failed = alert.textContent;
+  const kept = rendered.queryByRole('link', { name: 'Garden plan' });
+
+  stub.updateValue('notebook.list', {
+    notes: [{ ...note, noteID: 'note-2', title: 'Shed plan' }],
+    next: null,
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Load more' }));
+  await rendered.findByRole('link', { name: 'Shed plan' });
+
+  expect({
+    failed,
+    kept: kept?.textContent,
+    asked: stub.calls
+      .filter((call) => call.operation === 'notebook.list')
+      .map((call) => pickField(call.input, 'after')),
+  }).toStrictEqual({
+    failed: expect.stringMatching(/did not load/u),
+    kept: 'Garden plan',
+    asked: [undefined, 'page-2', 'page-2'],
+  });
+});
+
 test('it searches for the words and tags you type, without the spaces around them', async () => {
   const user = userEvent.setup();
   const searches: NotebookSearch[] = [];
@@ -336,7 +394,7 @@ test('it says that the notes did not load, and loads them on a press', async () 
 
   stub.updateValue('notebook.list', { notes: [], next: null });
 
-  await user.click(rendered.getByRole('button', { name: 'Load them again' }));
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
   await rendered.findByText('No note matches.');
 
   expect({ ...said, after: rendered.queryByRole('alert') }).toStrictEqual({
@@ -463,6 +521,69 @@ test('it keeps notes visible while waiting for matches from the first search', a
 
   expect(link).toBeVisible();
   expect(search).toHaveFocus();
+
+  gate.resolve();
+
+  await rendered.findByText('No note matches.');
+
+  expect(link).not.toBeInTheDocument();
+});
+
+test.each([
+  { filter: 'Show retired', empty: 'No notes to show.' },
+  { filter: 'Notes to self', empty: 'No notes to show.' },
+])('it keeps the notes on screen until "$filter" has its answer', async (row) => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const rendered = renderLivePages({
+    module: buildNotebookModule({ linkedRecords: [] }),
+    path: '/notebook',
+    stub: ctx,
+  });
+
+  const link = await rendered.findByRole('link', { name: 'Shed plan' });
+
+  const gate = ctx.hold('notebook.list');
+
+  ctx.updateValue('notebook.list', { notes: [], next: null });
+
+  await user.click(rendered.getByRole('checkbox', { name: row.filter }));
+
+  await waitFor(() => {
+    expect(ctx.calls.filter((call) => call.operation === 'notebook.list')).toHaveLength(2);
+  });
+
+  expect(link).toBeVisible();
+  expect(rendered.queryByText(row.empty)).toBeNull();
+
+  gate.resolve();
+
+  await rendered.findByText(row.empty);
+
+  expect(link).not.toBeInTheDocument();
+});
+
+test('it keeps the notes on screen while it looks for a tag', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const rendered = renderLivePages({
+    module: buildNotebookModule({ linkedRecords: [] }),
+    path: '/notebook',
+    stub: ctx,
+  });
+
+  const link = await rendered.findByRole('link', { name: 'Shed plan' });
+
+  const gate = ctx.hold('notebook.list');
+
+  ctx.updateValue('notebook.list', { notes: [], next: null });
+
+  await user.type(rendered.getByRole('combobox', { name: 'Tags' }), 'garden{Enter}');
+  await rendered.findByRole('button', { name: 'Remove garden' });
+
+  expect(link).toBeVisible();
 
   gate.resolve();
 

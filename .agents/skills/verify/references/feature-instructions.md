@@ -55,9 +55,10 @@ Press "Edit safety in Shared guidance" to replace the safety part, and "Reset sa
 guidance" to put it back.
 
 Choose a thread the agent takes part in. On a wide screen, read the saved prompt next to the editor.
-On a phone, press "Preview full prompt". Change the agent's instructions and press "Preview edit".
-Choose "Back to edit" to check the cursor returns to your draft. Save it and send a message in that
-thread. Compare the preview with the request in `bun verify model input --in-system`.
+On a phone, press "Preview full prompt". Change the agent's instructions. On a wide screen, check
+that the preview follows when you stop typing. On a phone, press "Preview edit". Choose "Back to
+edit" to check the cursor returns to your draft. Save it and send a message in that thread. Compare
+the preview with the request in `bun verify model input --in-system`.
 
 ## Gotchas
 

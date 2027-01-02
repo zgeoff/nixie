@@ -1,15 +1,14 @@
-import { TextAction } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Inline, Stack, TextAction } from '@heynixie/design-system';
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { pickAskingThreadID } from '../../system/questions/pick-asking-thread-id.ts';
 import { useSubjectNames } from '../../system/subjects/use-subject-names.ts';
 import { ChangeNotice } from '../../system/timeline/change-notice.tsx';
@@ -20,7 +19,7 @@ import { formatVersion } from './format-version.ts';
 import type { SkillFile, SkillNotice as SkillNoticeData } from './types.ts';
 import { useSkillReads } from './use-skill-reads.ts';
 
-export interface SkillNoticeProps {
+interface SkillNoticeProps {
   readonly notice: SkillNoticeData;
   readonly isInTool?: boolean;
 }
@@ -68,21 +67,11 @@ export function SkillNotice(props: SkillNoticeProps): ReactNode {
   }
 
   return (
-    <ChangeNotice role="note" summary={summary} tone="yellow">
+    <ChangeNotice role="note" summary={summary} tone="sky">
       <NoticeChange notice={notice} />
     </ChangeNotice>
   );
 }
-
-const block = css({ display: 'flex', flexDirection: 'column', gap: '2' });
-
-const actions = css({
-  display: 'flex',
-  alignItems: 'center',
-  columnGap: '24px',
-  flexWrap: 'wrap',
-  minHeight: '44px',
-});
 
 function NoticeChange(props: SkillNoticeProps): ReactNode {
   const notice = props.notice;
@@ -106,24 +95,18 @@ function NoticeChange(props: SkillNoticeProps): ReactNode {
   const before = notice.isNew ? [] : previous.data?.contents;
 
   return (
-    <div className={block}>
+    <Stack gap="tight">
       <p>
         Version <code>{formatVersion(notice.version)}</code>
       </p>
-      {opened.isError ? (
-        <p role="alert">The change did not load. {describeRequestError(opened.error)}</p>
-      ) : null}
+      <ReadProblem read={opened}>The change did not load.</ReadProblem>
       {opened.data === null ? <p>This version was forgotten.</p> : null}
-      {previous.isError ? (
-        <p role="alert">
-          The previous version did not load. {describeRequestError(previous.error)}
-        </p>
-      ) : null}
+      <ReadProblem read={previous}>The previous version did not load.</ReadProblem>
       {previous.data === null ? <p>The previous version was forgotten.</p> : null}
       {opened.data && before !== undefined ? (
         <FileChanges after={opened.data.contents} before={before} label="Skill changes" />
       ) : null}
-      <div className={actions}>
+      <Inline gap="loose">
         <NoticeUndo
           before={before}
           canUndo={
@@ -132,11 +115,11 @@ function NoticeChange(props: SkillNoticeProps): ReactNode {
           notice={notice}
           retires={retires}
         />
-        <Link params={{ skillID: notice.skillID }} to="/skills/$skillID">
+        <InlineLink params={{ skillID: notice.skillID }} to="/skills/$skillID">
           Open the skill
-        </Link>
-      </div>
-    </div>
+        </InlineLink>
+      </Inline>
+    </Stack>
   );
 }
 
@@ -182,7 +165,7 @@ function NoticeUndo(props: NoticeUndoProps): ReactNode {
 
   return (
     <>
-      <p className={css({ display: 'flex', alignItems: 'center', gap: '16px', minHeight: '44px' })}>
+      <p>
         {props.retires ? 'Undo retires the skill.' : 'Undo puts back the previous version.'}{' '}
         <TextAction
           size="detail"
@@ -196,9 +179,7 @@ function NoticeUndo(props: NoticeUndoProps): ReactNode {
       </p>
       <PressWait press={retire} />
       <PressWait press={write} />
-      {undo.isError ? (
-        <p role="alert">{describePressError('The undo did not finish.', undo.error)}</p>
-      ) : null}
+      <PressError error={undo.error}>The undo did not finish.</PressError>
     </>
   );
 }

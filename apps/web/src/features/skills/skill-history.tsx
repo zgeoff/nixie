@@ -1,19 +1,26 @@
-import { Disclosure, Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  Disclosure,
+  Empty,
+  List,
+  Loading,
+  Pressable,
+  Row,
+  Section,
+  Stack,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { FileChanges } from './file-changes.tsx';
 import { SkillFilesList } from './skill-files-list.tsx';
 import type { SkillChange, WrittenSkill } from './types.ts';
 
-export interface SkillHistoryProps {
+interface SkillHistoryProps {
   // the newest version of the skill
   readonly skill: WrittenSkill;
 }
@@ -23,15 +30,9 @@ export function SkillHistory(props: SkillHistoryProps): ReactNode {
   const actors = useActors();
 
   return (
-    <section
-      aria-label="History"
-      className={css({ paddingTop: '4', borderTopWidth: '1px', borderColor: 'border.hairline' })}
-    >
-      <h2 className={pageStyles.subheading}>History</h2>
-      {props.skill.history.length === 0 ? (
-        <p className={pageStyles.muted}>No changes yet.</p>
-      ) : null}
-      <ol className={pageStyles.list}>
+    <Section title="History">
+      {props.skill.history.length === 0 ? <Empty>No changes yet.</Empty> : null}
+      <List density="compact">
         {props.skill.history.map((change) => (
           <HistoryEntry
             change={change}
@@ -40,8 +41,8 @@ export function SkillHistory(props: SkillHistoryProps): ReactNode {
             who={formatActor(change.actorID, actors.youID, actors.labels)}
           />
         ))}
-      </ol>
-    </section>
+      </List>
+    </Section>
   );
 }
 
@@ -63,31 +64,30 @@ function HistoryEntry(props: HistoryEntryProps): ReactNode {
     .exhaustive();
 
   return (
-    <li aria-label={what} className={pageStyles.row}>
-      <div className={pageStyles.rowHeader}>
-        <div className={css({ display: 'grid', gap: '1', flex: '1 1 10rem' })}>
-          <strong>{what}</strong>
-          <span className={pageStyles.muted}>
-            {props.who} · <ShownTime atMs={change.atMs} />
-          </span>
-        </div>
-        {hasFiles ? (
-          <div className={pageStyles.actions}>
-            <Pressable
-              aria-expanded={isOpen}
-              kind="plain"
-              size="small"
-              label={isOpen ? 'Hide' : 'View'}
-              onClick={() => {
-                setOpen(!isOpen);
-              }}
-              type="button"
-            />
-          </div>
-        ) : null}
-      </div>
+    <Row
+      aria-label={what}
+      end={
+        hasFiles ? (
+          <Pressable
+            aria-expanded={isOpen}
+            kind="plain"
+            label={isOpen ? 'Hide' : 'View'}
+            onClick={() => {
+              setOpen(!isOpen);
+            }}
+            size="small"
+          />
+        ) : null
+      }
+      facts={
+        <>
+          {props.who} · <ShownTime atMs={change.atMs} />
+        </>
+      }
+      title={what}
+    >
       {isOpen ? <VersionView skillID={props.skillID} version={change.version} /> : null}
-    </li>
+    </Row>
   );
 }
 
@@ -116,68 +116,31 @@ function VersionView(props: VersionViewProps): ReactNode {
   }
 
   if (opened.isError) {
-    return (
-      <p role="alert">
-        The version did not load. {describeRequestError(opened.error)}{' '}
-        <Pressable
-          size="small"
-          kind="plain"
-          label="Try again"
-          onClick={() => {
-            void opened.refetch();
-          }}
-        />
-      </p>
-    );
+    return <ReadProblem read={opened}>The version did not load.</ReadProblem>;
   }
 
   if (opened.data === undefined) {
-    return <p className={pageStyles.muted}>Loading the version…</p>;
+    return <Loading>Loading the version…</Loading>;
   }
 
   const skill = opened.data;
   const before = isFirst ? [] : previous.data?.contents;
+  const hasFailed = !isFirst && previous.isError;
 
   return (
-    <div className={pageStyles.stack}>
-      {before === undefined || (!isFirst && previous.isError) ? (
-        <MissingVersion
-          error={previous.error}
-          isGone={previous.data === null}
-          retry={() => {
-            void previous.refetch();
-          }}
-        />
+    <Stack>
+      {!isFirst && previous.isPending ? <Loading>Loading the version before…</Loading> : null}
+      {previous.data === null ? (
+        <p>What came before it was forgotten, so its changes can't be shown.</p>
       ) : (
+        <ReadProblem read={previous}>The version before did not load.</ReadProblem>
+      )}
+      {before === undefined || hasFailed ? null : (
         <FileChanges after={skill.contents} before={before} label="Changed words" />
       )}
       <Disclosure label="All its files">
         <SkillFilesList files={skill.contents} label="All its files" />
       </Disclosure>
-    </div>
-  );
-}
-
-interface MissingVersionProps {
-  // whether nixie no longer has the version before
-  readonly isGone: boolean;
-  readonly retry: () => void;
-
-  // why the version before did not load, or null while it loads
-  readonly error: unknown;
-}
-
-function MissingVersion(props: MissingVersionProps): ReactNode {
-  if (props.isGone) {
-    return <p>What came before it was forgotten, so its changes can't be shown.</p>;
-  }
-
-  return props.error === null ? (
-    <p className={pageStyles.muted}>Loading the version before…</p>
-  ) : (
-    <p role="alert">
-      The version before did not load. {describeRequestError(props.error)}{' '}
-      <Pressable label="Try again" kind="plain" size="small" onClick={props.retry} />
-    </p>
+    </Stack>
   );
 }

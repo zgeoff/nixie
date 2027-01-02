@@ -33,7 +33,9 @@ test('it shows each part and the layout, with what you changed marked against th
   const note = rendered.getByRole('note');
 
   expect({
-    regions: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
+    headings: rendered
+      .getAllByRole('heading')
+      .map((heading) => heading.getAttribute('aria-label') ?? heading.textContent),
     removed: changed.querySelector('del')?.textContent,
     added: changed.querySelector('ins')?.textContent,
     note: note.textContent,
@@ -41,7 +43,8 @@ test('it shows each part and the layout, with what you changed marked against th
       .getAllByRole('button', { name: /^Reset /u })
       .map((button) => button.getAttribute('aria-label')),
   }).toStrictEqual({
-    regions: [
+    headings: [
+      'Shared guidance',
       'Layout in Shared guidance',
       'placement note in Shared guidance',
       'safety in Shared guidance',
@@ -219,7 +222,9 @@ test('it says that this nixie has no such prompt, and shows only your words of i
 
   expect({
     said: alert.textContent,
-    regions: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
+    headings: rendered
+      .getAllByRole('heading')
+      .map((heading) => heading.getAttribute('aria-label') ?? heading.textContent),
     resets: rendered
       .getAllByRole('button', { name: /^Reset /u })
       .map((button) => button.getAttribute('aria-label')),
@@ -228,6 +233,6 @@ test('it says that this nixie has no such prompt, and shows only your words of i
       'This nixie has no such prompt, so none of these words are in use. Reset the whole prompt to clear them.',
     ),
     resets: ['Reset all of label'],
-    regions: ['front in label', 'History'],
+    headings: ['label', 'front in label', 'History'],
   });
 });

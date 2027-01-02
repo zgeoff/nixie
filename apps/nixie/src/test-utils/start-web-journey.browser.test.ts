@@ -971,30 +971,31 @@ test('it opens a full agent form without moving the roster on a desktop', async 
 
   expect(visible).toBe(true);
 
-  await ctx.updateOption('dialog select[aria-label="Tools access"]', 'choose');
+  await ctx.updateLabelled('Tools access', 'choose');
 
-  const search = 'dialog input[aria-label="Find a tool"]';
+  const search = 'dialog input[type=search]';
+  const picker = 'dialog fieldset fieldset input[type=checkbox]';
 
   await ctx.waitForPaint();
 
   const tool = await ctx.view.evaluate<string>(
-    `document.querySelector('dialog h4 + div input[type="checkbox"]')?.getAttribute('aria-label')`,
+    `document.querySelector('${picker}')?.labels[0].textContent.trim()`,
   );
 
   expect(tool).toBeTruthy();
 
   await ctx.writeField(search, tool);
   await ctx.waitForPaint();
-
-  const picker = `dialog input[type="checkbox"][aria-label="${tool}"]`;
-
   await ctx.view.evaluate(`document.querySelector('${picker}').focus()`);
   await ctx.view.press(' ');
   await ctx.waitForPaint();
 
-  const selected = await ctx.view.evaluate(`document.querySelector('${picker}').checked`);
+  const selected = await ctx.view.evaluate(`(() => {
+    const picked = document.querySelector('${picker}');
+    return { name: picked.labels[0].textContent.trim(), checked: picked.checked };
+  })()`);
 
-  expect(selected).toBe(true);
+  expect(selected).toStrictEqual({ name: tool, checked: true });
 
   await ctx.view.evaluate(`document.querySelector('${search}').focus()`);
   await ctx.view.press('Escape');
@@ -1067,16 +1068,8 @@ test('it returns from the phone preview to the agent instructions you were editi
   const ctx = await setupTest({ conversation: [] });
 
   await ctx.openPage('Agents');
-
-  const link = 'main a[aria-label^="Instructions for "]';
-
-  await ctx.waitForSelector(link);
-
-  const label = await ctx.view.evaluate<string>(
-    `document.querySelector('${link}').getAttribute('aria-label')`,
-  );
-
-  await ctx.openPageLink(label);
+  await ctx.waitForSelector('main a[href^="/instructions?"]');
+  await ctx.openPageLink('Instructions');
   await ctx.waitForSelector('main select');
 
   const agent = await ctx.view.evaluate(`(() => {
@@ -1138,7 +1131,7 @@ test('it focuses the new file path and fits both skill files on a phone', async 
   });
 
   await ctx.clickButton('Add a skill');
-  await ctx.writeField('textarea[aria-label="Text of SKILL.md"]', 'Sort the shopping list.');
+  await ctx.writeField('dialog[aria-label="Add a skill"] textarea', 'Sort the shopping list.');
   await ctx.clickButton('Import folder');
   await ctx.waitForButton('Choose folder');
   await ctx.waitForSelector('dialog[aria-label="Add a skill"]:not(:has(textarea))');
@@ -1157,10 +1150,10 @@ test('it focuses the new file path and fits both skill files on a phone', async 
   })()`);
 
   await ctx.updateLabelled('File', '0');
-  await ctx.waitForSelector('textarea[aria-label="Text of SKILL.md"]');
+  await ctx.waitForSelector('dialog[aria-label="Add a skill"] textarea');
 
   const words = await ctx.view.evaluate<string>(
-    'document.querySelector(\'textarea[aria-label="Text of SKILL.md"]\').value',
+    'document.querySelector(\'dialog[aria-label="Add a skill"] textarea\').value',
   );
 
   expect({ added, words }).toStrictEqual({
@@ -1892,12 +1885,12 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   await ctx.waitForText('The sun is too strong after nine.');
 
   const memory = await ctx.view.evaluate(
-    'document.querySelector(\'textarea[aria-label="What nixie remembers"]\').value',
+    'document.querySelector(\'form[aria-label="Edit memory"] textarea\').value',
   );
 
   expect(memory).toBe('Waters before nine');
 
-  await ctx.clickButton('Close');
+  await ctx.openPageLink('Back to memory');
   await ctx.waitForSelector('a[data-memory-item]:focus');
 
   await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
@@ -1915,7 +1908,7 @@ test('it remembers what you tell it, and shows on the Memory page which words of
     expect(query).toBe('morning');
   });
 
-  await ctx.waitForSelector('section[aria-label="Search results"]');
+  await ctx.waitForText('Items that match “morning”');
 
   const search: unknown = await ctx.view.evaluate(`(() => ({
     focus: document.activeElement === document.querySelector('main input[type=search]'),
@@ -1930,17 +1923,17 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   await ctx.waitForSelector('dialog[aria-label="History"] button[aria-current=true]:focus');
   await ctx.view.press('Escape');
   await ctx.waitForSelector('body:not(:has(dialog[open]))');
-  await ctx.writeField('textarea[aria-label="What nixie remembers"]', 'Waters before eight');
+  await ctx.writeField('form[aria-label="Edit memory"] textarea', 'Waters before eight');
   await ctx.clickButton('Discard changes');
   await ctx.waitForPaint();
 
   const unchanged = await ctx.view.evaluate(
-    `document.querySelector('textarea[aria-label="What nixie remembers"]').value`,
+    `document.querySelector('form[aria-label="Edit memory"] textarea').value`,
   );
 
   expect(unchanged).toBe('Waters before nine');
 
-  await ctx.clickButton('Close');
+  await ctx.openPageLink('Back to memory');
   await ctx.waitForSelector('a[data-memory-item]:focus');
 
   const restoredSearch = await ctx.view.evaluate(

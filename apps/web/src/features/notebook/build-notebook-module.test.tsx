@@ -191,7 +191,7 @@ test('it clears a pending search and all filters from the address', async () => 
   const words = await rendered.findByRole('searchbox', { name: 'Words' });
 
   await user.type(words, 'ash');
-  await user.click(rendered.getByRole('button', { name: 'Reset filters' }));
+  await user.click(rendered.getByRole('button', { name: 'Clear filters' }));
   await rendered.findByText('No notes to show.');
 
   expect(ctx.router.state.location.search).toStrictEqual({});

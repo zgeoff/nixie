@@ -1,17 +1,109 @@
-import type { InputOf, OutputOf } from '@heynixie/contract';
-import { Disclosure, Pressable, SlippedCard } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
-import { useQuery } from '@tanstack/react-query';
+import type { OutputOf } from '@heynixie/contract';
+import {
+  Badge,
+  CodeBlock,
+  Disclosure,
+  Inline,
+  List,
+  Loading,
+  Notice,
+  Pressable,
+  Row,
+  Section,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { formatPartName } from './format-part-name.ts';
-import { textBox } from './text-box.ts';
+import type { DraftPreviewOptions } from './use-draft-preview.ts';
+import { useDraftPreview } from './use-draft-preview.ts';
 
-type Part = OutputOf<'instructions.render'>['parts'][number];
+interface PromptPreviewProps extends DraftPreviewOptions {
+  readonly agentName: string;
+  readonly threadName: string | undefined;
+
+  // How often you asked for the preview. Each time it takes the focus and your latest words.
+  readonly previewRequest: number;
+  readonly onBack: () => void;
+}
+
+// The whole prompt of one agent, with what you are writing in place of the saved words.
+export function PromptPreview(props: PromptPreviewProps): ReactNode {
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (props.previewRequest > 0) {
+      heading.current?.focus();
+    }
+  }, [props.previewRequest]);
+
+  return (
+    <Section
+      actions={
+        props.edit === null ? null : (
+          <Pressable kind="plain" label="Back to edit" onClick={props.onBack} size="small" />
+        )
+      }
+      detail={`${props.agentName} · ${props.threadName ?? 'No thread'}`}
+      ref={heading}
+      tabIndex={-1}
+      title="Prompt preview"
+    >
+      <PreviewContent
+        agentID={props.agentID}
+        edit={props.edit}
+        key={JSON.stringify([props.agentID, props.threadID, props.previewRequest])}
+        threadID={props.threadID}
+      />
+    </Section>
+  );
+}
+
+function PreviewContent(props: DraftPreviewOptions): ReactNode {
+  const preview = useDraftPreview(props);
+  const read = preview.read;
+  const shown = preview.shown;
+
+  return (
+    <>
+      {props.edit === null && !preview.isBehind ? null : (
+        <Inline>
+          {shown === null ? null : (
+            <span>
+              {shown.edit === null
+                ? 'Previewing saved text'
+                : `Previewing unsaved text of ${shown.edit.label}`}
+            </span>
+          )}
+          {preview.isBehind ? <Badge tone="yellow">Before your latest changes</Badge> : null}
+          {props.edit === null || (shown?.edit === null && !preview.isComparing) ? null : (
+            <Pressable
+              kind="plain"
+              label={preview.isComparing ? 'Show draft' : 'Show saved prompt'}
+              onClick={preview.toggleCompare}
+              size="small"
+            />
+          )}
+        </Inline>
+      )}
+      {read.isFetching ? (
+        <Loading>{shown === null ? 'Rendering the prompt…' : 'Updating the preview…'}</Loading>
+      ) : null}
+      <ReadProblem read={read}>
+        {shown === null ? 'The preview did not load.' : 'The preview did not update.'}
+      </ReadProblem>
+      {shown === null ? null : <RenderedPrompt prompt={shown.prompt} />}
+    </>
+  );
+}
+
+type Rendered = OutputOf<'instructions.render'>;
+
+interface RenderedPromptProps {
+  readonly prompt: Rendered;
+}
+
+type Part = Rendered['parts'][number];
 
 const sourceNames: Readonly<Record<Part['source'], string>> = {
   'built-in': 'Built in',
@@ -28,123 +120,41 @@ const scopeNames: Readonly<Record<Part['affects'], string>> = {
   'this-thread': 'This thread',
 };
 
-interface PromptPreviewProps {
-  readonly agentName: string;
-  readonly threadName: string | undefined;
-  readonly hasEditor: boolean;
-  readonly previewRequest: number;
-  readonly onBack: () => void;
-  readonly input: InputOf<'instructions.render'>;
-  readonly onCompare: () => void;
-}
-
-export function PromptPreview(props: PromptPreviewProps): ReactNode {
-  const nixie = useNixieClient();
-  const input = props.input;
-  const heading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    if (props.previewRequest > 0) {
-      heading.current?.focus();
-    }
-  }, [props.previewRequest]);
-
-  const rendered = useQuery({
-    ...buildOperationQuery(nixie, 'instructions.render', input),
-    gcTime: 0,
-    retry: false,
-  });
-
-  const preview = rendered.isFetching ? undefined : rendered.data;
+function RenderedPrompt(props: RenderedPromptProps): ReactNode {
+  const prompt = props.prompt;
 
   return (
-    <SlippedCard variant="panel">
-      <section
-        aria-label="Prompt preview"
-        className={css({
-          display: 'flex',
-          flexDirection: 'column',
-          padding: { base: '14px', md: '22px' },
-          gap: '16px',
-        })}
-      >
-        <div className={pageStyles.rowHeader}>
-          <h2 ref={heading} tabIndex={-1} className={css({ textStyle: 'panelTitle' })}>
-            Prompt preview
-          </h2>
-          {props.hasEditor ? (
-            <Pressable kind="sky" size="small" label="Back to edit" onClick={props.onBack} />
-          ) : null}
-        </div>
-        <p className={pageStyles.muted}>
-          {props.agentName} · {props.threadName ?? 'No thread'}
-        </p>
-        {props.hasEditor ? (
-          <div className={pageStyles.actions}>
-            <span>
-              {input.draft === undefined ? 'Previewing saved text' : 'Previewing unsaved text'}
-            </span>
-            <Pressable
-              kind="plain"
-              size="medium"
-              label={input.draft === undefined ? 'Show draft' : 'Show saved prompt'}
-              onClick={props.onCompare}
-            />
-          </div>
-        ) : null}
-        {rendered.isFetching ? <p role="status">Rendering the prompt…</p> : null}
-        {rendered.isError ? (
-          <div role="alert" className={pageStyles.actions}>
-            {describeRequestError(rendered.error)}{' '}
-            <Pressable
-              label="Try again"
-              kind="plain"
-              size="small"
-              onClick={() => {
-                void rendered.refetch();
-              }}
-            />
-          </div>
-        ) : null}
-        {preview === undefined || rendered.isError ? null : (
-          <>
-            {preview.warnings.map((warning) => (
-              <p key={warning}>{warning}</p>
-            ))}
-            <pre aria-label="Full system prompt" tabIndex={0} className={textBox}>
-              {preview.system}
-            </pre>
-            <Disclosure label="Prompt sources">
-              <ol className={pageStyles.list}>
-                {preview.parts.map((part, position) => (
-                  <li className={pageStyles.row} key={`${part.id}:${position}`}>
-                    <span>{formatPartName(part.id.slice(part.id.indexOf('.') + 1))}</span>
-                    <span className={pageStyles.muted}>
-                      {sourceNames[part.source]} · {scopeNames[part.affects]}
-                      {part.editable ? '' : ' · Read only'}
-                    </span>
-                    {part.leftOut === null ? (
-                      <pre className={textBox}>{part.text}</pre>
-                    ) : (
-                      <span>{part.leftOut}</span>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </Disclosure>
-            <Disclosure label={`Available tools (${preview.tools.length})`}>
-              <ul className={pageStyles.list}>
-                {preview.tools.map((tool) => (
-                  <li className={pageStyles.row} key={tool.name}>
-                    <code>{tool.name}</code>
-                    <span>{tool.description}</span>
-                  </li>
-                ))}
-              </ul>
-            </Disclosure>
-          </>
-        )}
-      </section>
-    </SlippedCard>
+    <>
+      {prompt.warnings.map((warning) => (
+        <Notice key={warning} tone="plain">
+          {warning}
+        </Notice>
+      ))}
+      <CodeBlock label="Full system prompt">{prompt.system}</CodeBlock>
+      <Disclosure label="Prompt sources">
+        <List aria-label="Prompt sources" density="compact">
+          {prompt.parts.map((part, position) => {
+            const name = formatPartName(part.id.slice(part.id.indexOf('.') + 1));
+
+            return (
+              <Row
+                facts={`${sourceNames[part.source]} · ${scopeNames[part.affects]}${part.editable ? '' : ' · Read only'}`}
+                key={`${part.id}:${position}`}
+                title={name}
+              >
+                {part.leftOut ?? <CodeBlock label={`Text of ${name}`}>{part.text}</CodeBlock>}
+              </Row>
+            );
+          })}
+        </List>
+      </Disclosure>
+      <Disclosure label={`Available tools (${prompt.tools.length})`}>
+        <List aria-label="Available tools" density="compact">
+          {prompt.tools.map((tool) => (
+            <Row facts={tool.description} key={tool.name} title={<code>{tool.name}</code>} />
+          ))}
+        </List>
+      </Disclosure>
+    </>
   );
 }

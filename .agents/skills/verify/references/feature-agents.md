@@ -38,9 +38,11 @@ selection before you press "Add agent". If asked, use a [passkey](feature-sign-i
 
 ```wringer
 bun verify browser goto /agents
-bun verify browser click --role link --name 'Instructions for Orchard guide'
-bun verify browser snapshot --until-text 'Agent instructions'
+bun verify browser snapshot --until-text 'Orchard guide'
 ```
+
+Click "Instructions" in that agent's row by its ref, because every row has a link of that name.
+Check that "Agent" shows the same agent.
 
 ## Gotchas
 

@@ -1,22 +1,37 @@
-import { Pressable, SlippedCard } from '@heynixie/design-system';
-import { css, cx } from '@heynixie/design-system/css';
+import type { OutputOf } from '@heynixie/contract';
+import {
+  Empty,
+  FieldGrid,
+  Loading,
+  Page,
+  PageHeader,
+  Pressable,
+  Select,
+  Stack,
+} from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PersonaSection } from './persona-section.tsx';
 import { PromptPreview } from './prompt-preview.tsx';
 import { PromptSection } from './prompt-section.tsx';
-import type { OnPromptPreview, PreviewDraft } from './types.ts';
+import type { PreviewEdit, PreviewJoin } from './types.ts';
 
 interface InstructionsPageProps {
   readonly agentID?: string | undefined;
   readonly onAgentChange?: (agentID: string) => void;
 }
 
+interface OpenEdit {
+  readonly editor: HTMLTextAreaElement;
+  readonly edit: PreviewEdit;
+}
+
+// What every agent and one agent are told, beside the whole prompt that it makes.
 export function InstructionsPage(props: InstructionsPageProps): ReactNode {
   const nixie = useNixieClient();
   const listed = useQuery(buildOperationQuery(nixie, 'instructions.list', {}));
@@ -26,18 +41,12 @@ export function InstructionsPage(props: InstructionsPageProps): ReactNode {
   const [chosenThread, setThread] = useState<string | null>(null);
   const [previewRequest, setPreviewRequest] = useState(0);
 
-  const [draft, setDraft] = useState<
-    | {
-        readonly editor: HTMLTextAreaElement;
-        readonly agentID: string | undefined;
-        readonly edit: PreviewDraft;
-        readonly showSaved: boolean;
-      }
-    | 'saved'
-    | null
-  >(() => (globalThis.matchMedia('(min-width: 64rem)').matches ? 'saved' : null));
+  // the one you typed in last at the end
+  const [edits, setEdits] = useState<readonly OpenEdit[]>([]);
 
-  const isPreviewing = draft !== null;
+  const [isPreviewing, setPreviewing] = useState(
+    () => globalThis.matchMedia('(min-width: 64rem)').matches,
+  );
 
   const agent =
     chosenAgent === undefined
@@ -45,163 +54,124 @@ export function InstructionsPage(props: InstructionsPageProps): ReactNode {
         selection?.agents[0])
       : selection?.agents.find((item) => item.agentID === chosenAgent);
 
-  const editing =
-    draft !== null &&
-    draft !== 'saved' &&
-    (draft.agentID === agent?.agentID || draft.edit.prompt === 'shared')
-      ? draft
-      : null;
-
   const thread = agent?.threads.find((item) => item.threadID === chosenThread);
 
-  const preview: OnPromptPreview = useCallback((editor, edit, agentID) => {
-    if (edit !== null) {
-      setPreviewRequest((count) => count + 1);
-      setDraft({ editor, edit, agentID, showSaved: false });
+  const editing = edits.findLast(
+    (item) => item.edit.agentID === undefined || item.edit.agentID === agent?.agentID,
+  );
 
-      return;
-    }
-
-    setDraft((current) => (current !== 'saved' && current?.editor === editor ? null : current));
+  const onEdit = useCallback((editor: HTMLTextAreaElement, edit: PreviewEdit | null) => {
+    setEdits((open) => [
+      ...open.filter((item) => item.editor !== editor),
+      ...(edit === null ? [] : [{ editor, edit }]),
+    ]);
   }, []);
 
+  const openPreview = (): void => {
+    setPreviewRequest((count) => count + 1);
+    setPreviewing(true);
+  };
+
+  const preview: PreviewJoin = { isShown: isPreviewing, onEdit, onOpen: openPreview };
+  const hasPreview = agent !== undefined && isPreviewing;
+
+  const agentTexts =
+    agent === undefined
+      ? null
+      : selection?.agents.flatMap((item) =>
+          (['persona', 'instructions'] as const).map((field) => (
+            <PersonaSection
+              agentID={item.agentID}
+              agentName={item.name}
+              field={field}
+              hidden={item.agentID !== agent.agentID}
+              key={`${field}:${item.agentID}`}
+              preview={preview}
+            />
+          )),
+        );
+
+  const ownTexts = listed.data !== undefined && selection === undefined ? <PersonaSection /> : null;
+  const prompts = listed.data?.prompts ?? [];
+  const hasShared = prompts.some((prompt) => isLeadPrompt(prompt));
+
   return (
-    <main
-      className={cx(
-        pageStyles.page,
-        agent !== undefined && isPreviewing && css({ lg: { maxWidth: '82rem' } }),
-      )}
-    >
-      <h1 className={pageStyles.heading}>Instructions</h1>
-      {listed.data !== undefined && selection === undefined ? <PersonaSection /> : null}
-      {selection?.agents.length === 0 ? (
-        <p className={pageStyles.muted}>No agent is available to preview.</p>
-      ) : null}
+    <Page width={hasPreview ? 'split' : 'wide'}>
+      <PageHeader
+        actions={
+          agent === undefined ? null : (
+            <Pressable
+              aria-expanded={isPreviewing}
+              kind="plain"
+              label={isPreviewing ? 'Hide preview' : 'Preview full prompt'}
+              onClick={() => {
+                if (isPreviewing) {
+                  setPreviewing(false);
+                } else {
+                  openPreview();
+                }
+              }}
+              size="medium"
+            />
+          )
+        }
+        title="Instructions"
+      />
+      {listed.isPending ? <Loading>Loading the prompts…</Loading> : null}
+      <ReadProblem read={listed}>The prompts did not load.</ReadProblem>
+      {selection?.agents.length === 0 ? <Empty>No agent is available to preview.</Empty> : null}
       {selection === undefined || selection.agents.length === 0 ? null : (
-        <>
-          <SlippedCard variant="panel">
-            <div
-              className={css({
-                padding: '4',
-                display: 'grid',
-                gap: '3',
-                minWidth: '0',
-                gridTemplateColumns: 'minmax(0,1fr)',
-              })}
+        <FieldGrid>
+          <Select
+            error={
+              agent === undefined ? 'This agent is unavailable. Choose another agent.' : undefined
+            }
+            label="Agent"
+            missingOption={
+              agent === undefined ? { value: '', label: 'Choose an agent' } : undefined
+            }
+            onChange={(event) => {
+              (props.onAgentChange ?? setAgent)(event.target.value);
+              setThread(null);
+            }}
+            value={agent?.agentID ?? ''}
+          >
+            {selection.agents.map((item) => (
+              <option key={item.agentID} value={item.agentID}>
+                {item.name}
+              </option>
+            ))}
+          </Select>
+          {agent === undefined ? null : (
+            <Select
+              hint="The thread changes only the preview."
+              label="Thread"
+              onChange={(event) => {
+                setThread(event.target.value || null);
+              }}
+              value={thread?.threadID ?? ''}
             >
-              <div
-                className={css({
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'flex-end',
-                  gap: '16px',
-                  '& > button': { flexShrink: '0' },
-                  '& label': {
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '7px',
-                    flex: '1 1 13rem',
-                    minWidth: '0',
-                    textStyle: 'noteStrong',
-                  },
-                  '& select': {
-                    minWidth: '0',
-                    width: 'full',
-                    textOverflow: 'ellipsis',
-                    textStyle: 'field',
-                    backgroundColor: 'canvas',
-                  },
-                })}
-              >
-                <label>
-                  Agent{' '}
-                  <select
-                    value={agent?.agentID ?? ''}
-                    onChange={(event) => {
-                      if (props.onAgentChange === undefined) {
-                        setAgent(event.target.value);
-                      } else {
-                        props.onAgentChange(event.target.value);
-                      }
-
-                      setThread(null);
-
-                      if (editing !== null && editing.edit.prompt !== 'shared') {
-                        setDraft('saved');
-                      }
-                    }}
-                  >
-                    {agent === undefined ? (
-                      <option value="" disabled>
-                        Choose an agent
-                      </option>
-                    ) : null}
-                    {selection.agents.map((item) => (
-                      <option key={item.agentID} value={item.agentID}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {agent === undefined ? (
-                  <p role="alert">This agent is unavailable. Choose another agent.</p>
-                ) : (
-                  <>
-                    <label>
-                      Thread{' '}
-                      <select
-                        value={thread?.threadID ?? ''}
-                        onChange={(event) => {
-                          setThread(event.target.value || null);
-                        }}
-                      >
-                        <option value="">No thread</option>
-                        {agent.threads.map((item) => (
-                          <option key={item.threadID} value={item.threadID}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <Pressable
-                      kind="sky"
-                      size="medium"
-                      label={isPreviewing ? 'Hide preview' : 'Preview full prompt'}
-                      aria-expanded={isPreviewing}
-                      onClick={() => {
-                        const next = isPreviewing ? null : 'saved';
-
-                        if (next === 'saved') {
-                          setPreviewRequest((count) => count + 1);
-                        }
-
-                        setDraft(next);
-                      }}
-                      type="button"
-                    />
-                  </>
-                )}
-              </div>
-              {agent === undefined ? null : (
-                <p className={pageStyles.muted}>
-                  Your edits apply across threads. The thread only changes the preview.
-                </p>
-              )}
-            </div>
-          </SlippedCard>
-        </>
+              <option value="">No thread</option>
+              {agent.threads.map((item) => (
+                <option key={item.threadID} value={item.threadID}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FieldGrid>
       )}
       <div
         className={css({
           display: 'grid',
-          gap: '5',
+          gap: '6',
           alignItems: 'start',
           gridTemplateColumns: 'minmax(0,1fr)',
           '&[data-preview=true]': { lg: { gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' } },
         })}
-        data-preview={agent !== undefined && isPreviewing}
+        data-preview={hasPreview}
       >
-        {isPreviewing && agent !== undefined ? (
+        {hasPreview ? (
           <div
             className={css({
               minWidth: '0',
@@ -210,6 +180,7 @@ export function InstructionsPage(props: InstructionsPageProps): ReactNode {
                 top: '4',
                 gridColumn: '2',
                 gridRow: '1',
+                margin: '-2',
                 maxHeight: 'calc(100dvh - 8rem)',
                 overflowY: 'auto',
                 padding: '2',
@@ -217,68 +188,41 @@ export function InstructionsPage(props: InstructionsPageProps): ReactNode {
             })}
           >
             <PromptPreview
-              input={{
-                agentID: agent.agentID,
-                ...(thread === undefined ? {} : { threadID: thread.threadID }),
-                ...(editing === null || editing.showSaved ? {} : { draft: editing.edit }),
-              }}
+              agentID={agent.agentID}
               agentName={agent.name}
-              threadName={thread?.name}
-              hasEditor={editing !== null}
-              previewRequest={previewRequest}
-              onCompare={() => {
-                if (editing !== null) {
-                  setDraft({ ...editing, showSaved: !editing.showSaved });
-                }
-              }}
+              edit={editing?.edit ?? null}
               onBack={() => {
-                setDraft(null);
+                setPreviewing(false);
                 editing?.editor.focus();
               }}
+              previewRequest={previewRequest}
+              threadID={thread?.threadID}
+              threadName={thread?.name}
             />
           </div>
         ) : null}
-
-        <div className={css({ display: 'flex', flexDirection: 'column', gap: '4', minWidth: '0' })}>
-          {agent === undefined
-            ? null
-            : selection?.agents.flatMap((item) =>
-                (['persona', 'instructions'] as const).map((field) => (
-                  <PersonaSection
-                    key={`${field}:${item.agentID}`}
-                    agentID={item.agentID}
-                    agentName={item.name}
-                    hidden={item.agentID !== agent.agentID}
-                    field={field}
-                    onPreview={preview}
-                  />
-                )),
-              )}
-          {listed.isPending ? <p className={pageStyles.muted}>Loading the prompts…</p> : null}
-          {listed.isError ? (
-            <p role="alert">
-              The prompts did not load. {describeRequestError(listed.error)}{' '}
-              <Pressable
-                label="Load them again"
-                size="small"
-                kind="plain"
-                onClick={() => {
-                  void listed.refetch();
-                }}
-                type="button"
+        <Stack gap="loose">
+          {hasShared ? null : (agentTexts ?? ownTexts)}
+          {prompts
+            .toSorted((left, right) => Number(isLeadPrompt(right)) - Number(isLeadPrompt(left)))
+            .map((prompt) => (
+              <PromptSection
+                afterLayout={isLeadPrompt(prompt) ? (agentTexts ?? ownTexts) : undefined}
+                isHere={prompt.isHere}
+                key={prompt.prompt}
+                preview={agent !== undefined && prompt.prompt === 'shared' ? preview : undefined}
+                prompt={prompt.prompt}
               />
-            </p>
-          ) : null}
-          {(listed.data?.prompts ?? []).map((prompt) => (
-            <PromptSection
-              isHere={prompt.isHere}
-              key={prompt.prompt}
-              onPreview={agent !== undefined && prompt.prompt === 'shared' ? preview : undefined}
-              prompt={prompt.prompt}
-            />
-          ))}
-        </div>
+            ))}
+        </Stack>
       </div>
-    </main>
+    </Page>
   );
+}
+
+type ListedPrompt = OutputOf<'instructions.list'>['prompts'][number];
+
+// Whether the prompt's layout puts the texts of every agent together, so that you read it first.
+function isLeadPrompt(prompt: ListedPrompt): boolean {
+  return prompt.prompt === 'shared' && prompt.isHere;
 }

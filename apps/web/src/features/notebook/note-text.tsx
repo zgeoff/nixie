@@ -1,12 +1,11 @@
-import { Pressable } from '@heynixie/design-system';
+import { Empty, Inline, Loading, Pressable, Section } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { ORPCError } from '@orpc/client';
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useState } from 'react';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { WordDiff } from '../../system/text/word-diff.tsx';
 import { NoteBody } from './note-body.tsx';
 import type { ReadNote } from './types.ts';
@@ -79,23 +78,13 @@ export function NoteText(props: NoteTextProps): ReactNode {
         text={isShown ? (withChecked ?? note.body) : note.body}
       />
       {(isShown || showChanges) && note.checkedCount > 0 && whole.isPending ? (
-        <p role="status">Loading checked items…</p>
+        <Loading>Loading checked items…</Loading>
       ) : null}
-      {(isShown || showChanges) && (whole.isError || whole.data === null) ? (
-        <p role="alert">
-          The checked items did not load. {whole.isError ? describeRequestError(whole.error) : null}{' '}
-          <Pressable
-            label="Retry checked items"
-            kind="plain"
-            size="small"
-            onClick={() => {
-              void whole.refetch();
-            }}
-          />
-        </p>
+      {isShown || showChanges ? (
+        <ReadProblem read={whole}>The checked items did not load.</ReadProblem>
       ) : null}
       {hasPrevious ? (
-        <div className={pageStyles.actions}>
+        <Inline>
           <Pressable
             kind="plain"
             size="small"
@@ -105,33 +94,19 @@ export function NoteText(props: NoteTextProps): ReactNode {
               setCompare(!compare);
             }}
           />
-        </div>
+        </Inline>
       ) : null}
       {showChanges ? (
-        <section aria-label="Changes since the version before" className={pageStyles.stack}>
-          <h2 className={pageStyles.subheading}>Changes since the version before</h2>
-          {previous.isPending ? <p role="status">Loading the previous version…</p> : null}
-          {previous.isError || previous.data === null ? (
-            <p role="alert">
-              The previous version did not load.{' '}
-              {previous.isError ? describeRequestError(previous.error) : null}{' '}
-              <Pressable
-                kind="plain"
-                size="small"
-                label="Retry comparison"
-                onClick={() => {
-                  void previous.refetch();
-                }}
-              />
-            </p>
-          ) : null}
-          {before !== null && before === after ? <p>The text is unchanged.</p> : null}
+        <Section title="Changes since the version before">
+          {previous.isPending ? <Loading>Loading the previous version…</Loading> : null}
+          <ReadProblem read={previous}>The previous version did not load.</ReadProblem>
+          {before !== null && before === after ? <Empty>The text is unchanged.</Empty> : null}
           {before !== null && after !== null && before !== after ? (
             <p className={diff}>
               <WordDiff after={after} before={before} />
             </p>
           ) : null}
-        </section>
+        </Section>
       ) : null}
     </>
   );

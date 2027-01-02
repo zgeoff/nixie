@@ -1,9 +1,10 @@
 import type { InputOf } from '@heynixie/contract';
-import { Pressable, VersionList, VersionRow } from '@heynixie/design-system';
+import { LoadMore, Loading, VersionList, VersionRow } from '@heynixie/design-system';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
@@ -53,20 +54,17 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
 
   return (
     <>
-      {versions.isPending ? <p role="status">Loading history…</p> : null}
-      {versions.isError ? (
-        <p role="alert">
-          The history did not load. {describeRequestError(versions.error)}{' '}
-          <Pressable
-            label="Retry history"
-            kind="plain"
-            size="small"
-            onClick={() => {
-              void loadHistory(versions.isFetchNextPageError);
-            }}
-          />
-        </p>
-      ) : null}
+      {versions.isPending ? <Loading>Loading history…</Loading> : null}
+      <ReadProblem
+        read={{
+          error: versions.error,
+          isError: versions.isError && !versions.isFetchNextPageError,
+          isFetching: versions.isFetching,
+          refetch: () => loadHistory(false),
+        }}
+      >
+        The history did not load.
+      </ReadProblem>
       <VersionList>
         {listed.map((version) => (
           <VersionRow
@@ -99,13 +97,16 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
           </VersionRow>
         ))}
       </VersionList>
-      {versions.hasNextPage && !versions.isFetchNextPageError ? (
-        <Pressable
-          label={versions.isFetchingNextPage ? 'Loading…' : 'Load older versions'}
-          kind="plain"
-          size="medium"
-          disabled={versions.isFetchingNextPage}
-          onClick={() => {
+      {versions.hasNextPage ? (
+        <LoadMore
+          failure={
+            versions.isFetchNextPageError
+              ? `The older versions did not load. ${describeRequestError(versions.error)}`
+              : undefined
+          }
+          isLoading={versions.isFetching}
+          label="Load older versions"
+          onLoad={() => {
             void loadHistory(true);
           }}
         />

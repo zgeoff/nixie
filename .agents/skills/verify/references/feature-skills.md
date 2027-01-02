@@ -12,7 +12,7 @@ the assistant can edit, retire or restore the same skill and share its history.
   before replacing it. Can't be driven: "Choose folder" opens the browser's own file picker.
 - page: open a skill to see its files and history. Open "Skill actions" to retire or forget it.
   Check the confirmation before you act. Use "Bring back" on a retired skill.
-- history: open "History" to check who made each change. Press "View" to see what changed from the
+- history: check under "History" who made each change. Press "View" to see what changed from the
   preceding version.
 - notice: under the reply, press the counts, expand the tool calls and open the skill change. Check
   the rule that allowed it, the version and the changed files. When there is no matching reply,
@@ -41,8 +41,8 @@ bun verify action script-reply --skill-edit '{"name":"kites","find":"the wind be
 To undo the first version before editing it, open that change and press "Undo". Find the retired
 skill under "Show retired skills".
 
-To check the shared history, open the skill the assistant wrote. Press "Edit", change the text and
-press "Save". Ask the assistant to edit it again, then open "History" to see who made each change.
+To check the shared history, open the skill the assistant wrote. Change its text and press "Save".
+Ask the assistant to edit it again, then check under "History" who made each change.
 
 To check whether the model gets the skill text as instructions, queue a reply with
 `--skill-read '{"names":["kites"]}'` and send a message. Look for the text in `model input`. Turn

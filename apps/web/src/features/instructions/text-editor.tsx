@@ -1,19 +1,18 @@
-import { Pressable, SlippedCard } from '@heynixie/design-system';
+import { Inline, Notice, Pressable, Stack, TextArea } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { pickStaleVersion } from './pick-stale-version.ts';
-import type { OnPromptPreview, TextDraft } from './types.ts';
+import type { PreviewJoin, TextDraft } from './types.ts';
 import { useInstructionsEdit } from './use-instructions-edit.ts';
 
 export interface TextEditorProps {
   readonly prompt: string;
   readonly agentID?: string | undefined;
-  readonly onPreview?: OnPromptPreview | undefined;
+  readonly preview?: PreviewJoin | undefined;
   readonly part: string | null;
   readonly label: string;
   readonly values: readonly string[];
@@ -23,35 +22,18 @@ export interface TextEditorProps {
   readonly onSaved: (version: number) => void;
 }
 
-const draftBox = css({
-  borderColor: 'borderStrong',
-  borderWidth: '1px',
-  fontFamily: 'mono',
-  fontSize: '16px',
-  lineHeight: '1.55',
-  borderRadius: 'panelField',
-  backgroundColor: 'canvas',
-  padding: '14px',
-  resize: 'vertical',
-  minHeight: '9rem',
-  height: 'clamp(9rem, 36dvh, 25rem)',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-  width: 'full',
-});
-
 // Writes the whole text of one part, or of the persona. A save after someone else changed the part
 // is refused, and the draft stays for you to save over the newer version.
 export function TextEditor(props: TextEditorProps): ReactNode {
-  const draft = {
-    prompt: props.prompt,
-    ...(props.part === null ? {} : { part: props.part }),
-    version: props.draft.base,
-    body: props.draft.text,
-  };
-
+  const agentID = props.agentID;
+  const draft = props.draft;
+  const label = props.label;
+  const part = props.part;
+  const preview = props.preview;
+  const prompt = props.prompt;
   const field = useRef<HTMLTextAreaElement>(null);
-  const onPreview = props.onPreview;
+  const onEdit = preview?.onEdit;
+  const isChanged = draft.source !== undefined || draft.text !== draft.start;
 
   useEffect(() => {
     const editor = field.current;
@@ -60,127 +42,118 @@ export function TextEditor(props: TextEditorProps): ReactNode {
 
     return () => {
       if (editor !== null) {
-        onPreview?.(editor, null);
+        onEdit?.(editor, null);
       }
     };
-  }, [onPreview]);
+  }, [onEdit]);
 
-  const change = useInstructionsEdit(props.draft.base, (version) => {
-    props.onSaved(version);
-  });
+  useEffect(() => {
+    const edited = isChanged
+      ? { agentID, label, draft: buildEdit(prompt, part, draft.base, draft.text) }
+      : null;
 
+    if (field.current !== null) {
+      onEdit?.(field.current, edited);
+    }
+  }, [agentID, draft.base, draft.text, isChanged, label, onEdit, part, prompt]);
+
+  const change = useInstructionsEdit(draft.base, props.onSaved);
   const edit = change.edit;
   const isReading = useCatchingUp('instructions.read');
   const isReadingHistory = useCatchingUp('instructions.versions');
 
   const isSavingBlocked =
-    edit.isPending || isReading || (props.draft.source !== undefined && isReadingHistory);
+    edit.isPending || isReading || (draft.source !== undefined && isReadingHistory);
 
   const stale = edit.isError ? pickStaleVersion(edit.error) : null;
 
   const writeDraft = (base: number | null): void => {
     edit.mutate({
-      ...draft,
-      ...(props.agentID === undefined ? {} : { agentID: props.agentID }),
-      version: base,
+      ...buildEdit(prompt, part, base, draft.text),
+      ...(agentID === undefined ? {} : { agentID }),
     });
   };
 
   return (
-    <SlippedCard variant="panel">
-      <div
-        className={css({
-          padding: { base: '14px', md: '20px' },
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-          minWidth: '0',
-        })}
-      >
-        <div className={pageStyles.rowHeader}>
-          <strong className={css({ textStyle: 'menuGroup' })}>Editing {props.label}</strong>
-          {props.draft.source === undefined ? null : (
-            <span className={pageStyles.muted}>From version {props.draft.source.version}</span>
-          )}
-        </div>
-        <textarea
-          ref={field}
-          readOnly={edit.isPending}
-          aria-label={`New text of ${props.label}`}
-          className={draftBox}
-          onChange={(event) => {
-            onPreview?.(event.currentTarget, null);
-            props.onChange({ ...props.draft, text: event.target.value });
+    <Stack>
+      <TextArea
+        aria-label={`New text of ${label}`}
+        font="code"
+        hint={
+          props.values.length === 0
+            ? null
+            : `You can use ${props.values.map((value) => `{{ ${value} }}`).join(', ')}`
+        }
+        label={
+          draft.source === undefined ? 'New text' : `New text, from version ${draft.source.version}`
+        }
+        onChange={(event) => {
+          props.onChange({ ...draft, text: event.target.value });
+        }}
+        readOnly={edit.isPending}
+        ref={field}
+        rows={12}
+        value={draft.text}
+      />
+      <Inline>
+        <Pressable
+          disabled={isSavingBlocked}
+          kind="sky"
+          label={edit.isPending ? 'Saving…' : 'Save'}
+          onClick={() => {
+            writeDraft(draft.base);
           }}
-          placeholder={`Write the new text for ${props.label}`}
-          rows={12}
-          value={props.draft.text}
+          size="medium"
         />
-        {props.values.length === 0 ? null : (
-          <p className={pageStyles.muted}>
-            You can use {props.values.map((value) => `{{ ${value} }}`).join(', ')}
-          </p>
-        )}
-        <div className={pageStyles.actions}>
-          {props.onPreview === undefined ? null : (
+        {preview === undefined ? null : (
+          <div className={preview.isShown ? css({ lg: { display: 'none' } }) : undefined}>
             <Pressable
-              size="medium"
+              disabled={!isChanged}
               kind="plain"
               label="Preview edit"
-              onClick={() => {
-                if (field.current !== null) {
-                  onPreview?.(field.current, draft, props.agentID);
-                }
-              }}
-              type="button"
-            />
-          )}
-          <Pressable
-            kind="sky"
-            size="medium"
-            label={edit.isPending ? 'Saving…' : 'Save'}
-            disabled={isSavingBlocked}
-            onClick={() => {
-              writeDraft(props.draft.base);
-            }}
-            type="button"
-          />
-          <Pressable
-            size="medium"
-            kind="plain"
-            label="Cancel"
-            disabled={edit.isPending}
-            onClick={() => {
-              props.onClosed();
-            }}
-            type="button"
-          />
-        </div>
-        <PressWait press={change.press} />
-        {edit.isError && stale === null ? (
-          <p role="alert">{describePressError('The text was not saved.', edit.error)}</p>
-        ) : null}
-        {stale === null ? null : (
-          <div className={pageStyles.stack} role="alert">
-            <span>
-              This text changed while you edited it, so nothing was saved. Your draft is kept. Read
-              what changed in the history, then save your draft over it.
-            </span>
-            <Pressable
-              kind="pink"
+              onClick={preview.onOpen}
               size="medium"
-              label="Save over it"
-              disabled={isSavingBlocked}
-              onClick={() => {
-                props.onChange({ ...props.draft, start: null, base: stale.current });
-
-                writeDraft(stale.current);
-              }}
-              type="button"
             />
           </div>
         )}
-      </div>
-    </SlippedCard>
+        <Pressable
+          disabled={edit.isPending}
+          kind="plain"
+          label="Cancel"
+          onClick={props.onClosed}
+          size="medium"
+        />
+      </Inline>
+      <PressWait press={change.press} />
+      {stale === null ? (
+        <PressError error={edit.error}>The text was not saved.</PressError>
+      ) : (
+        <div role="alert">
+          <Notice
+            action={
+              <Pressable
+                disabled={isSavingBlocked}
+                kind="pink"
+                label="Save over it"
+                onClick={() => {
+                  props.onChange({ ...draft, start: null, base: stale.current });
+
+                  writeDraft(stale.current);
+                }}
+                size="small"
+              />
+            }
+            tone="pink"
+          >
+            This text changed while you edited it, so nothing was saved. Your draft is kept. Read
+            what changed in the history, then save your draft over it.
+          </Notice>
+        </div>
+      )}
+    </Stack>
   );
+}
+
+function buildEdit(prompt: string, part: string | null, version: number | null, body: string) {
+  return { prompt, ...(part === null ? {} : { part }), version, body };
 }

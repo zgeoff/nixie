@@ -1,7 +1,7 @@
+import { Badge } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
@@ -28,11 +28,11 @@ export function NoteImage(props: NoteImageProps): ReactNode {
   const url = useBlobURL(opened);
 
   if (read.isError || (read.data !== undefined && read.data.kind !== 'opened')) {
-    return <span className={pageStyles.muted}>Picture unavailable</span>;
+    return <Badge tone="plain">Picture unavailable</Badge>;
   }
 
   return url === null ? (
-    <span className={pageStyles.muted}>Loading the picture…</span>
+    <Badge tone="plain">Loading the picture…</Badge>
   ) : (
     <img alt={props.alt} className={picture} src={url} />
   );

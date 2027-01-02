@@ -458,17 +458,18 @@ test('it lists each version with its writer, its source and the words it changed
 
   expect(changes.closest('details')?.querySelector('del')?.textContent).toBe('Mondays');
   expect(changes.closest('details')?.querySelector('ins')?.textContent).toBe('Fridays');
-  expect(rendered.getByText(/Written by you/u)).toBeInTheDocument();
+  expect(rendered.getByText('Written by').nextSibling).toHaveTextContent('You');
 
   const picker = rendered.getByRole('region', { name: 'History' });
 
   expect(within(picker).getByText('Version 1 was removed.')).toBeVisible();
 
   await user.click(within(picker).getByRole('button', { name: 'Version 2' }));
-  await rendered.findByText(/Written by nixie in Fern care/u);
+  await rendered.findByText(/^nixie in Fern care/u);
 
   expect(rendered.queryByRole('textbox')).toBeNull();
   expect(rendered.queryByRole('button', { name: 'Memory actions' })).toBeNull();
+  expect(rendered.getByText('Read only')).toBeVisible();
   expect(rendered.getByText('Waters the ferns on Mondays')).toBeVisible();
   expect(rendered.getByText(/stub-model-1/u)).toBeVisible();
   expect(rendered.getByText(/Mondays are fern days/u)).toBeVisible();
@@ -551,8 +552,8 @@ test('it opens each source to its words, and a forgotten one to none', async () 
       .getAllByRole('listitem')
       .map((item) => item.textContent),
   ).toStrictEqual([
-    'threads.message message-1: “I water the ferns on Mondays.”',
-    'a source that you forgot',
+    'threads.message message-1“I water the ferns on Mondays.”',
+    'A source that you forgot',
   ]);
 });
 

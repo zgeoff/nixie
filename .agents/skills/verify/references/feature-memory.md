@@ -46,8 +46,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## How a user reaches it
 
 - The model saves a fact during a turn of the conversation, as the [chat map](feature-chat.md) says.
-- Open "Brain" in the main navigation. Try `/memory?query=bees` and open a fact. After you close it,
-  check the search term and keyboard focus.
+- Open "Brain" in the main navigation. Try `/memory?query=bees` and open a fact. Press "Back to
+  memory", then check the search term and keyboard focus.
 
 ## How to drive it
 

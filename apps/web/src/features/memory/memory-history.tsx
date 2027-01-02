@@ -1,4 +1,4 @@
-import { VersionList, VersionRow } from '@heynixie/design-system';
+import { TextAction, VersionList, VersionRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { formatActor } from '../../system/actors/format-actor.ts';
@@ -34,15 +34,15 @@ export function MemoryHistory(props: MemoryHistoryProps): ReactNode {
               <VersionRow
                 key={`version-${version.version}`}
                 title={
-                  <button
-                    type="button"
+                  <TextAction
+                    size="note"
                     aria-current={props.version === version.version ? 'true' : undefined}
                     onClick={() => {
                       props.onVersion(version.version);
                     }}
                   >
                     Version {version.version}
-                  </button>
+                  </TextAction>
                 }
                 selected={props.version === version.version}
                 when={<ShownTime atMs={version.atMs} />}

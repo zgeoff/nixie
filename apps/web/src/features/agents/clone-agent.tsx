@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAccess } from './agent-access.tsx';
 import { AgentForm } from './agent-form.tsx';
 import { NEW_AGENT } from './constants.ts';
@@ -30,7 +29,7 @@ export function CloneAgent(props: CloneAgentProps): ReactNode {
       saving={saving}
       submitLabel="Clone agent"
     >
-      <p className={pageStyles.muted}>
+      <p>
         You’ll copy {props.name}’s settings. The new agent can see only the memories, notes and
         moments marked system.
       </p>

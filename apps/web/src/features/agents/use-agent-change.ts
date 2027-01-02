@@ -15,18 +15,36 @@ export function useAgentChange<Name extends OperationName>(
 
   const change = useMutation({
     mutationFn: (input: InputOf<Name>) => runOperation(press, input),
-    onSuccess: onDone,
-    onSettled: () => client.invalidateQueries({ queryKey: buildOperationKey('agents.list') }),
+    onError: () => client.invalidateQueries({ queryKey: buildOperationKey('agents.list') }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: buildOperationKey('agents.list') });
+
+      // react-query tells the page of a read a task later. A dialog that closed before it would hand
+      // the focus back to a row that is about to go.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
+      onDone();
+    },
   });
 
-  const waitsForApproval =
-    change.error instanceof ActionFailureError && change.error.result.kind === 'asked';
+  const error = change.error;
+
+  const questionID =
+    error instanceof ActionFailureError && error.result.kind === 'asked'
+      ? error.result.questionID
+      : null;
 
   return {
     press,
     mutate: change.mutate,
     isPending: change.isPending,
-    waitsForApproval,
-    error: waitsForApproval ? null : change.error,
+
+    // Nothing may close the dialog while nixie or the passkey sheet has the press. One that waits for
+    // another press of the user's can still be left.
+    isBusy: change.isPending && press.openSheet === null,
+    questionID,
+    error: questionID === null ? error : null,
   };
 }

@@ -110,13 +110,13 @@ test('it groups the links by type, with each reason, item and record that is gon
       .map((item) => item.textContent),
     linkedFrom: within(linkedFrom).getByRole('listitem').textContent,
   }).toStrictEqual({
-    cites: ['Item 2 · Shed plan — the size'],
+    cites: ['Shed planItem 2 · the size'],
     target: '/notebook/note-2',
     related: [
       'you, 3 May 2031 14:02: "Where is the key?"',
-      "Gone (a memory) — its reason can't be read",
+      "Gone (a memory)its reason can't be read",
     ],
-    linkedFrom: 'Garden plan · Part of this — The beds go with the plan.',
+    linkedFrom: 'Garden planPart of this · The beds go with the plan.',
   });
 });
 
@@ -576,7 +576,7 @@ test('it keeps the words of a forgotten note away when a later read of it fails'
   await rendered.readAgainAfterErase('notebook.read');
 
   expect(rendered.getByRole('main').textContent).toBe(
-    'NotebookNo note has this ID. It may be forgotten.',
+    'NotebookNoteNo note has this ID. It may be forgotten.',
   );
 });
 
@@ -663,7 +663,7 @@ test('it shows none of the words of a note forgotten in another tab when you go 
   });
 
   await waitFor(() => {
-    expect(rendered.getByRole('main').textContent).toBe('NotebookLoading the note…');
+    expect(rendered.getByRole('main').textContent).toBe('NotebookNoteLoading the note…');
   });
 });
 
@@ -920,7 +920,7 @@ test('it reloads the history independently after a failure', async () => {
     ],
   });
 
-  await user.click(rendered.getByRole('button', { name: 'Retry history' }));
+  await user.click(rendered.getByRole('button', { name: 'Try again' }));
 
   const version = await rendered.findByRole('link', { name: 'Version 1' });
 
@@ -975,7 +975,7 @@ test('it hides the note if retrying the comparison finds access denied', async (
 
   await user.click(compare);
 
-  const retry = await rendered.findByRole('button', { name: 'Retry comparison' });
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
 
   ctx.updateResult('notebook.read', {
     kind: 'denied',
