@@ -5,7 +5,7 @@ const partsByElement = new Map([
   ['select', 'Select'],
   ['textarea', 'TextArea'],
   ['dialog', 'Dialog'],
-  ['input', 'TextField or TickRow'],
+  ['input', 'TextField, TickRow or Radio'],
 ]);
 
 const leftBorders = new Set([

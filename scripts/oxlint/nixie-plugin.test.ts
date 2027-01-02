@@ -599,9 +599,15 @@ test.each([
   { drawn: '<select />', data: { element: 'select', part: 'Select' } },
   { drawn: '<textarea />', data: { element: 'textarea', part: 'TextArea' } },
   { drawn: '<dialog />', data: { element: 'dialog', part: 'Dialog' } },
-  { drawn: '<input />', data: { element: 'input', part: 'TextField or TickRow' } },
-  { drawn: '<input type="checkbox" />', data: { element: 'input', part: 'TextField or TickRow' } },
-  { drawn: '<input type={kind} />', data: { element: 'input', part: 'TextField or TickRow' } },
+  { drawn: '<input />', data: { element: 'input', part: 'TextField, TickRow or Radio' } },
+  {
+    drawn: '<input type="checkbox" />',
+    data: { element: 'input', part: 'TextField, TickRow or Radio' },
+  },
+  {
+    drawn: '<input type={kind} />',
+    data: { element: 'input', part: 'TextField, TickRow or Radio' },
+  },
 ])('it refuses a feature that draws its own $drawn', async (row) => {
   const ctx = await setupTest();
 

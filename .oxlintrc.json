@@ -427,11 +427,8 @@
       "rules": { "nixie/use-shared-parts": "error" }
     },
     {
-      // No shared part is a whole picture that you press, or a choice of one row in a long list.
-      "files": [
-        "apps/web/src/features/files/picture-button.tsx",
-        "apps/web/src/features/moments/moment-edges.tsx"
-      ],
+      // No shared part is a whole picture that you press.
+      "files": ["apps/web/src/features/files/picture-button.tsx"],
       "rules": { "nixie/use-shared-parts": "off" }
     },
     {

@@ -9,6 +9,7 @@ import {
   MessageBubble,
   Note,
   Pressable,
+  Radio,
   Row,
   Stack,
 } from '@heynixie/design-system';
@@ -278,15 +279,6 @@ interface EdgeRowProps {
   readonly onLast: (message: SubjectRef) => void;
 }
 
-const choice = css({
-  alignItems: 'center',
-  cursor: 'pointer',
-  display: 'inline-flex',
-  gap: '2',
-  minHeight: '44px',
-  textStyle: 'noteStrong',
-});
-
 function EdgeRow(props: EdgeRowProps): ReactNode {
   const message = props.message;
   const subject = { type: MESSAGE_SUBJECT_TYPE, id: message.messageID };
@@ -295,28 +287,22 @@ function EdgeRow(props: EdgeRowProps): ReactNode {
     <Row
       end={
         <Inline gap="loose">
-          <label className={choice}>
-            <input
-              checked={props.isFirst}
-              name="first"
-              onChange={() => {
-                props.onFirst(subject);
-              }}
-              type="radio"
-            />
-            First
-          </label>
-          <label className={choice}>
-            <input
-              checked={props.isLast}
-              name="last"
-              onChange={() => {
-                props.onLast(subject);
-              }}
-              type="radio"
-            />
-            Last
-          </label>
+          <Radio
+            isPicked={props.isFirst}
+            label="First"
+            name="first"
+            onPick={() => {
+              props.onFirst(subject);
+            }}
+          />
+          <Radio
+            isPicked={props.isLast}
+            label="Last"
+            name="last"
+            onPick={() => {
+              props.onLast(subject);
+            }}
+          />
         </Inline>
       }
       facts={
