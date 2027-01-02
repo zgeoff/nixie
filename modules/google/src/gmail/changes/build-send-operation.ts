@@ -371,10 +371,6 @@ export function buildSendOperation<Input>(
           await tx.append({ ...gone, subject });
         }
 
-        if (!isDone) {
-          return;
-        }
-
         const seen =
           sent === null || isErased
             ? null
@@ -412,13 +408,15 @@ export function buildSendOperation<Input>(
 
         const waitID = untilMs === null ? null : intent.waitID;
 
-        return done({
-          accountID: accountIDSchema.parse(intent.accountID),
-          messageID: seen?.messageID ?? sendOutput.shape.messageID.parse(intent.messageID),
-          threadID: seen?.threadID ?? null,
-          replyTriggerID: sendOutput.shape.replyTriggerID.parse(waitID),
-          replyWakesUntilMs: untilMs,
-        });
+        return isDone
+          ? done({
+              accountID: accountIDSchema.parse(intent.accountID),
+              messageID: seen?.messageID ?? sendOutput.shape.messageID.parse(intent.messageID),
+              threadID: seen?.threadID ?? null,
+              replyTriggerID: sendOutput.shape.replyTriggerID.parse(waitID),
+              replyWakesUntilMs: untilMs,
+            })
+          : undefined;
       },
     },
   };

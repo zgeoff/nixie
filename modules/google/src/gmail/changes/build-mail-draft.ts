@@ -1,5 +1,5 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { ActionOrigin, Operation, ProbeResult, ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, Operation, ProbeResult, ReadTx, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
@@ -202,25 +202,10 @@ export function buildMailDraft(
         return { kind: 'landed', sent: { ...draft, draftGoogleID } };
       },
       foundID: (sent) => sent.draftGoogleID,
-      record: async (tx, intent, outcome) => {
-        if (outcome.kind !== 'done') {
-          return;
-        }
-
-        const written = outcome.sent;
-
-        const draftID =
-          written === null
-            ? null
-            : await writeSeenDraft(tx, {
-                accountID: intent.accountID,
-                googleID: written.draftGoogleID,
-                raw: written.raw,
-                facts: buildDraftFacts(written),
-              });
-
-        return done({ accountID: accountIDSchema.parse(intent.accountID), draftID });
-      },
+      record: (tx, intent, outcome) =>
+        outcome.kind === 'done'
+          ? writeDraftDone(tx, intent.accountID, outcome.sent)
+          : Promise.resolve(),
     },
   };
 }
@@ -235,4 +220,23 @@ function toAsk(input: DraftInput): OutgoingAsk {
     subject: input.subject,
     words: input,
   };
+}
+
+// Keeps the draft that Gmail holds now, and answers with its ID. A draft that nobody read back has none.
+async function writeDraftDone(
+  tx: WriteTx<GoogleScope>,
+  accountID: string,
+  written: WrittenDraft | null,
+) {
+  const draftID =
+    written === null
+      ? null
+      : await writeSeenDraft(tx, {
+          accountID,
+          googleID: written.draftGoogleID,
+          raw: written.raw,
+          facts: buildDraftFacts(written),
+        });
+
+  return done({ accountID: accountIDSchema.parse(accountID), draftID });
 }
