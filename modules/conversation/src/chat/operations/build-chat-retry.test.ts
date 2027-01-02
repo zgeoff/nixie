@@ -74,6 +74,19 @@ async function setupTest() {
       });
     },
 
+    // The inbox that each retry so far went to.
+    readRetried: async () => {
+      const log = await host.readOpenedLog();
+
+      return log
+        .filter(
+          (event) =>
+            event.envelope.clear['type'] === 'conversation.retried' &&
+            event.envelope.clear['threadID'] !== undefined,
+        )
+        .map((event) => event.envelope.clear['threadID']);
+    },
+
     // How each turn of an agent of the thread ended, oldest first.
     readOutcomes: async (
       threadID: ReturnType<typeof schemas.threadIDInput.parse>,
@@ -120,16 +133,9 @@ test('it retries the failed turn of the named agent of a group, and no other', a
   await ctx.addAgent(threadID);
   await ctx.failTurns(threadID);
 
-  // Held, so that the other agent has heard no reply of this turn when its turns are read.
-  const trying = ctx.scriptHeld({ text: 'Trying again.' });
+  ctx.script({ text: 'Trying again.' });
 
   const retried = await ctx.you().act('conversation.retry', { threadID, agentID: 'orchard-agent' });
-
-  await trying.entered;
-
-  const other = await ctx.readOutcomes(threadID, 'shed-agent');
-
-  trying.release();
 
   await waitFor(async () => {
     const outcomes = await ctx.readOutcomes(threadID, 'orchard-agent');
@@ -137,9 +143,18 @@ test('it retries the failed turn of the named agent of a group, and no other', a
     expect(outcomes).toStrictEqual(['failed', 'finished']);
   });
 
-  expect({ retried: retried.kind, other }).toStrictEqual({
+  const read = await ctx.you().act('conversation.read-thread', { threadID });
+
+  const named = pickDoneValue(read).thread.participants.find(
+    (participant) => participant.agentID === 'orchard-agent',
+  );
+
+  invariant(named !== undefined, 'the named agent takes part');
+
+  // The reply can wake the other agent in turn, so what tells them apart is where the retry went.
+  expect({ retried: retried.kind, woken: await ctx.readRetried() }).toStrictEqual({
     retried: 'done',
-    other: ['finished', 'failed'],
+    woken: [named.inboxID],
   });
 });
 
