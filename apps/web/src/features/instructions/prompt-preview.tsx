@@ -76,7 +76,7 @@ function PreviewContent(props: DraftPreviewOptions): ReactNode {
             </span>
           )}
           {preview.isBehind ? <Badge tone="yellow">Before your latest changes</Badge> : null}
-          {props.edit === null ? null : (
+          {props.edit === null || (shown?.edit === null && !preview.isComparing) ? null : (
             <Pressable
               kind="plain"
               label={preview.isComparing ? 'Show draft' : 'Show saved prompt'}

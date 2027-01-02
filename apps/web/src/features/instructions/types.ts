@@ -4,7 +4,7 @@ type ReadInstructions = OutputOf<'instructions.read'>;
 
 export type PromptRead = Extract<ReadInstructions, { readonly parts: unknown }>;
 
-export type PreviewDraft = Extract<
+type PreviewDraft = Extract<
   NonNullable<InputOf<'instructions.render'>['draft']>,
   { readonly prompt: string }
 >;

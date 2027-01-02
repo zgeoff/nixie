@@ -180,6 +180,7 @@ export function InstructionsPage(props: InstructionsPageProps): ReactNode {
                 top: '4',
                 gridColumn: '2',
                 gridRow: '1',
+                margin: '-2',
                 maxHeight: 'calc(100dvh - 8rem)',
                 overflowY: 'auto',
                 padding: '2',

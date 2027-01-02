@@ -408,6 +408,7 @@ test('it keeps the preview while you type, marked as older, and updates it once 
     prompt: rendered.getByLabelText('Full system prompt').textContent,
     holds: rendered.queryByText('Previewing saved text') !== null,
     isMarked: rendered.queryByText('Before your latest changes') !== null,
+    offersSaved: rendered.queryByRole('button', { name: 'Show saved prompt' }) !== null,
   };
 
   ctx.stopTyping();
@@ -424,7 +425,7 @@ test('it keeps the preview while you type, marked as older, and updates it once 
       .filter((call) => call.operation === 'instructions.render')
       .map((call) => pickField(pickField(call.input, 'draft'), 'body')),
   }).toStrictEqual({
-    typing: { prompt: 'Saved words', holds: true, isMarked: true },
+    typing: { prompt: 'Saved words', holds: true, isMarked: true, offersSaved: false },
     settled: { prompt: 'Speak clearly.', isMarked: false },
     drafts: [undefined, 'Speak clearly.'],
   });
