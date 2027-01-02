@@ -1,17 +1,24 @@
-import { Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  Inline,
+  Loading,
+  Note,
+  Notice,
+  Pressable,
+  Section,
+  Stack,
+  TextField,
+} from '@heynixie/design-system';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useBrowserLock } from '../../system/lock/use-browser-lock.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 interface AutoLockProps {
@@ -25,65 +32,36 @@ export function AutoLock(props: AutoLockProps): ReactNode {
   const passkeys = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
   const hasPasskey = passkeys.data?.some((passkey) => passkey.endedAtMs === null) === true;
   const isSet = lock.data !== undefined && lock.data.afterMinutes !== null;
+  const isStranding = isSet && passkeys.isSuccess && !hasPasskey;
 
   if (!hasPasskey && !isSet && !lock.isError) {
     if (passkeys.isPending || lock.isPending) {
-      return (
-        <p className={pageStyles.muted} role="status">
-          Checking auto-lock…
-        </p>
-      );
+      return <Loading>Checking auto-lock…</Loading>;
     }
 
-    if (passkeys.isError) {
-      return (
-        <div className={pageStyles.actions}>
-          <p role="alert">Couldn’t check passkeys. {describeRequestError(passkeys.error)}</p>
-          <Pressable
-            label="Retry"
-            kind="plain"
-            size="small"
-            onClick={() => {
-              void passkeys.refetch();
-            }}
-          />
-        </div>
-      );
+    if (passkeys.data === undefined) {
+      return <ReadProblem read={passkeys}>Couldn’t check passkeys.</ReadProblem>;
     }
 
     return (
-      <div className={pageStyles.rowHeader}>
-        <div>
-          <h2 className={pageStyles.subheading}>Auto-lock</h2>
-          <p className={pageStyles.muted}>Add a passkey to turn on auto-lock.</p>
-        </div>
-        {props.isOnPasskeysPage === true ? null : (
-          <Link className={pageStyles.sectionLink} to="/passkeys">
-            Passkeys
-          </Link>
-        )}
-      </div>
+      <Section
+        actions={
+          props.isOnPasskeysPage === true ? null : (
+            <PressLink kind="plain" label="Passkeys" size="small" to="/passkeys" />
+          )
+        }
+        title="Auto-lock"
+      >
+        <ReadProblem read={passkeys}>Couldn’t check passkeys.</ReadProblem>
+        <p>Add a passkey to turn on auto-lock.</p>
+      </Section>
     );
   }
 
   return (
-    <div className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>Auto-lock this browser</h2>
-      {lock.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
-      {lock.isError ? (
-        <p role="alert">
-          The setting did not load. {describeRequestError(lock.error)}{' '}
-          <Pressable
-            kind="plain"
-            size="medium"
-            label="Load the setting again"
-            disabled={lock.isFetching}
-            onClick={() => {
-              void lock.refetch();
-            }}
-          />
-        </p>
-      ) : null}
+    <Section title="Auto-lock this browser">
+      {lock.isPending ? <Loading>Loading the setting…</Loading> : null}
+      <ReadProblem read={lock}>The setting did not load.</ReadProblem>
       {lock.isSuccess ? (
         <p role="status">
           {lock.data.afterMinutes === null
@@ -91,19 +69,19 @@ export function AutoLock(props: AutoLockProps): ReactNode {
             : `It locks once nobody has touched it for ${formatMinutes(lock.data.afterMinutes)}.`}
         </p>
       ) : null}
-      {isSet && passkeys.isSuccess && !hasPasskey ? (
-        <p role="alert">
-          Add a passkey before this browser locks. Otherwise you’ll need to sign out and enrol it
-          again.
-        </p>
+      {isStranding ? (
+        <div role="alert">
+          <Notice tone="pink">
+            Add a passkey before this browser locks. Otherwise you’ll need to sign out and enrol it
+            again.
+          </Notice>
+        </div>
       ) : null}
       {lock.data === undefined ? null : (
         <AutoLockForm afterMinutes={lock.data.afterMinutes} key={lock.data.lockNumber} />
       )}
-      <p className={css({ maxWidth: '70ch', textStyle: 'note', color: 'text.muted' })}>
-        Auto-lock covers all nixie tabs in this browser. Calls keep playing.
-      </p>
-    </div>
+      <Note>Auto-lock covers all nixie tabs in this browser. Calls keep playing.</Note>
+    </Section>
   );
 }
 
@@ -138,22 +116,21 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
   });
 
   return (
-    <>
-      <form
-        aria-label="Auto-lock this browser"
-        className={pageStyles.form}
-        onSubmit={(event) => {
-          event.preventDefault();
+    <form
+      aria-label="Auto-lock this browser"
+      onSubmit={(event) => {
+        event.preventDefault();
 
-          if (canSave && !save.isPending) {
-            save.mutate(duration);
-          }
-        }}
-      >
+        if (canSave && !save.isPending) {
+          save.mutate(duration);
+        }
+      }}
+    >
+      <Stack>
         <TextField
-          label="Minutes of inactivity"
           disabled={save.isPending}
           hint="Choose a whole number from 1 to 1,440."
+          label="Minutes of inactivity"
           max={1440}
           min={1}
           onChange={(event) => {
@@ -164,29 +141,29 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
           type="number"
           value={minutes}
         />
-        <Pressable
-          kind="sky"
-          size="medium"
-          type="submit"
-          disabled={!canSave || save.isPending}
-          label="Save"
-        />
-        {props.afterMinutes === null ? null : (
+        <Inline>
           <Pressable
-            kind="plain"
+            disabled={!canSave || save.isPending}
+            kind="sky"
+            label="Save"
             size="medium"
-            label="Never lock by itself"
-            disabled={save.isPending}
-            onClick={() => {
-              save.mutate(null);
-            }}
+            type="submit"
           />
-        )}
-      </form>
-      <PressWait press={press} />
-      {save.isError ? (
-        <p role="alert">{describePressError('Saving did not finish.', save.error)}</p>
-      ) : null}
-    </>
+          {props.afterMinutes === null ? null : (
+            <Pressable
+              disabled={save.isPending}
+              kind="plain"
+              label="Never lock by itself"
+              onClick={() => {
+                save.mutate(null);
+              }}
+              size="medium"
+            />
+          )}
+        </Inline>
+        <PressWait press={press} />
+        <PressError error={save.error}>Saving did not finish.</PressError>
+      </Stack>
+    </form>
   );
 }

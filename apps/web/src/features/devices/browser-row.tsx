@@ -1,18 +1,17 @@
-import { ConfirmButtons, ConfirmationDialog, Ground, Pressable } from '@heynixie/design-system';
+import { ConfirmDialog, Pressable, Row, Stack } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { use, useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { RequestSignOutContext } from '../../system/session/request-sign-out-context.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { collectEndedSessions } from './collect-ended-sessions.ts';
 import { describeSignOut } from './describe-sign-out.ts';
+import { TapStatus } from './tap-status.tsx';
 import type { Session } from './types.ts';
 
 export interface BrowserRowProps {
@@ -45,122 +44,53 @@ export function BrowserRow(props: BrowserRowProps): ReactNode {
     .exhaustive();
 
   return (
-    <li
+    <Row
       aria-label={name}
-      className={css({
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0,1fr)',
-        gap: '2',
-        paddingTop: '3',
-        minWidth: '0',
-        '&[data-current=false]': {
-          paddingBottom: '3',
-          borderBottomWidth: '1px',
-          borderColor: 'border.hairline',
-        },
-      })}
-      data-current={session.isThisOne}
-    >
-      <div className={css({ display: 'flex', alignItems: 'center', gap: '3' })}>
-        <svg
-          aria-hidden="true"
-          width="42"
-          height="36"
-          viewBox="0 0 42 36"
-          fill="none"
-          className={css({
-            flexShrink: 0,
-            '&[data-current=true]': { color: 'text.onBright', transform: 'rotate(-5deg)' },
-          })}
-          data-current={session.isThisOne}
-        >
-          <rect
-            x="2"
-            y="3"
-            width="38"
-            height="26"
-            rx="5"
-            className={css({
-              fill: session.isThisOne ? 'bright.sky' : 'bg.slip',
-              stroke: session.isThisOne ? 'border.block' : 'currentColor',
-            })}
-            strokeWidth="1.8"
-          />
-          <path
-            d={session.sessionKind === 'screen' ? 'M21 29v5m-9 0h18' : 'M2 11h38M7 7h1m3 0h1'}
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-          {session.isThisOne ? (
-            <path
-              d="m16 20 3.5 3.5 7-7"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+      end={
+        <>
+          {start === null ? null : (
+            <Pressable
+              aria-haspopup="dialog"
+              aria-label={session.isThisOne ? 'Sign out this browser' : `Sign out ${name}`}
+              kind="plain"
+              label="Sign out"
+              onClick={start}
+              size="small"
+            />
+          )}
+          {confirming ? (
+            <SignOutConfirmation
+              {...props}
+              name={name}
+              onClose={() => {
+                setConfirming(false);
+              }}
             />
           ) : null}
-        </svg>
-        <div className={css({ flex: '1', minWidth: '0' })}>
-          <strong className={css({ textStyle: 'panelTitle' })}>{name}</strong>
-          <p className={css({ textStyle: 'noteStrong' })}>
-            {session.isThisOne ? 'This browser' : state}
-          </p>
-        </div>
-        {start === null ? null : (
-          <div className={css({ flexShrink: 0 })}>
-            <Pressable
-              aria-label={session.isThisOne ? 'Sign out this browser' : `Sign out ${name}`}
-              aria-haspopup="dialog"
-              kind="plain"
-              size="small"
-              onClick={start}
-              label="Sign out"
-            />
-          </div>
-        )}
-      </div>
-      <p
-        className={css({
-          paddingInlineStart: { md: '54px' },
-          textStyle: 'note',
-          color: 'text.muted',
-        })}
-      >
-        {session.isThisOne ? (
+        </>
+      }
+      facts={
+        session.isThisOne ? (
           <>
-            Signed in <ShownTime atMs={session.createdAtMs} />
+            This browser · Signed in <ShownTime atMs={session.createdAtMs} />
           </>
         ) : (
           <>
-            Last used <ShownTime atMs={session.lastUsedAtMs} />
+            {state} · Last used <ShownTime atMs={session.lastUsedAtMs} />
           </>
-        )}
-      </p>
-      {consequences.map((sentence) => (
-        <p
-          key={sentence}
-          className={css({
-            maxWidth: '64ch',
-            textStyle: 'note',
-            paddingInlineStart: { md: '54px' },
-          })}
-        >
-          {sentence}
-        </p>
-      ))}
-      {session.isThisOne ? <Ground /> : null}
-      {confirming ? (
-        <SignOutConfirmation
-          {...props}
-          name={name}
-          onClose={() => {
-            setConfirming(false);
-          }}
-        />
-      ) : null}
-    </li>
+        )
+      }
+      lead={<BrowserPicture session={session} />}
+      title={name}
+    >
+      {consequences.length === 0 ? null : (
+        <Stack gap="tight">
+          {consequences.map((sentence) => (
+            <p key={sentence}>{sentence}</p>
+          ))}
+        </Stack>
+      )}
+    </Row>
   );
 }
 
@@ -211,34 +141,73 @@ function SignOutConfirmation(props: SignOutConfirmationProps): ReactNode {
     onSettled: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('devices.list') }),
   });
 
-  const pending = signOut.isPending && press.openSheet === null;
-
   return (
-    <ConfirmationDialog
+    <ConfirmDialog
+      cancelLabel="Keep it signed in"
+      confirmLabel="Sign it out"
       heading={`Sign out ${props.name}?`}
-      onDismiss={pending ? null : props.onClose}
+      isDisabled={signOut.isPending}
+      isPending={signOut.isPending && press.openSheet === null}
+      onCancel={props.onClose}
+      onConfirm={() => {
+        signOut.mutate();
+      }}
+      status={
+        <TapStatus error={signOut.error} press={press}>
+          It was not signed out.
+        </TapStatus>
+      }
     >
       {listSentences(props).map((sentence) => (
         <p key={sentence}>{sentence}</p>
       ))}
-      <ConfirmButtons
-        key={press.openSheet === null ? 'confirm' : 'extra-press'}
-        disabled={pending}
-        pending={pending}
-        confirmLabel={press.openSheet === null ? 'Sign it out' : 'Use your passkey'}
-        cancelLabel="Keep it signed in"
-        onConfirm={
-          press.openSheet ??
-          (() => {
-            signOut.mutate();
-          })
-        }
-        onCancel={props.onClose}
+    </ConfirmDialog>
+  );
+}
+
+function BrowserPicture(props: Pick<BrowserRowProps, 'session'>): ReactNode {
+  const session = props.session;
+
+  return (
+    <svg
+      aria-hidden="true"
+      width="42"
+      height="36"
+      viewBox="0 0 42 36"
+      fill="none"
+      className={css({
+        flexShrink: 0,
+        '&[data-current=true]': { color: 'text.onBright', transform: 'rotate(-5deg)' },
+      })}
+      data-current={session.isThisOne}
+    >
+      <rect
+        x="2"
+        y="3"
+        width="38"
+        height="26"
+        rx="5"
+        className={css({
+          fill: session.isThisOne ? 'bright.sky' : 'bg.slip',
+          stroke: session.isThisOne ? 'border.block' : 'currentColor',
+        })}
+        strokeWidth="1.8"
       />
-      {press.openSheet === null ? <PressWait press={press} /> : null}
-      {signOut.isError ? (
-        <p role="alert">{describePressError('It was not signed out.', signOut.error)}</p>
+      <path
+        d={session.sessionKind === 'screen' ? 'M21 29v5m-9 0h18' : 'M2 11h38M7 7h1m3 0h1'}
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      {session.isThisOne ? (
+        <path
+          d="m16 20 3.5 3.5 7-7"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       ) : null}
-    </ConfirmationDialog>
+    </svg>
   );
 }

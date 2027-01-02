@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router';
+import { Page, PageHeader } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AutoLock } from './auto-lock.tsx';
 import { PasskeyList } from './passkey-list.tsx';
 
@@ -11,17 +11,17 @@ export function PasskeysPage(): ReactNode {
     .find((panel) => panel.Content === AutoLock);
 
   return (
-    <main className={pageStyles.page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Passkeys</h1>
-        {lock === undefined ? null : (
-          <Link to={lock.page.to} className={pageStyles.sectionLink}>
-            Auto-lock
-          </Link>
-        )}
-      </div>
+    <Page>
+      <PageHeader
+        actions={
+          lock === undefined ? null : (
+            <PressLink kind="plain" label="Auto-lock" size="medium" to={lock.page.to} />
+          )
+        }
+        title="Passkeys"
+      />
       <PasskeyList />
       {lock === undefined ? <AutoLock isOnPasskeysPage /> : null}
-    </main>
+    </Page>
   );
 }

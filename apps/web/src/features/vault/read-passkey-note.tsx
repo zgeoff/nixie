@@ -1,21 +1,31 @@
 import type { ReactNode } from 'react';
 import { runRead } from '../../system/act/run-read.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { NixieClient } from '../../system/types.ts';
+import { PasskeyAccess } from './passkey-access.tsx';
 
-// What to do next after this browser added a passkey with a code from the host, or null when you have
-// no locks. Such a code never opens a lock, so the passkey has no copy of the key yet.
+// What to do next after this browser added a passkey, or null when it opens your locks already or you
+// have none.
 export async function readPasskeyNote(nixie: NixieClient): Promise<ReactNode> {
-  const read = await runRead(nixie, 'vault.read-lock', {});
+  const [read, listed] = await Promise.all([
+    runRead(nixie, 'vault.read-lock', {}),
+    runRead(nixie, 'devices.list-passkeys', {}),
+  ]);
 
-  return read.lock === null ? null : (
-    <div className={pageStyles.stack}>
-      <p>Use your recovery code in Vault to open locked secrets with this passkey.</p>
-      <div>
-        <a className={pageStyles.sectionLink} href="/vault#locked-secrets-heading">
-          Open Vault
-        </a>
-      </div>
-    </div>
+  const view = read.lock;
+  const added = listed.findLast((passkey) => passkey.endedAtMs === null);
+
+  if (
+    view === null ||
+    added === undefined ||
+    view.copies.some((copy) => copy.passkeyID === added.passkeyID)
+  ) {
+    return null;
+  }
+
+  return (
+    <PasskeyAccess
+      passkey={{ passkeyID: added.passkeyID, name: added.label ?? 'The new passkey' }}
+      view={view}
+    />
   );
 }

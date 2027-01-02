@@ -16,9 +16,8 @@ own, the user sees every passkey, adds one and removes one.
 - second-passkey: the user adds one more passkey. Can't be driven: a tab's virtual authenticator
   refuses to make a second one for nixie.
 - replace-the-others: with ten passkeys, or once nixie's address changed, the user is warned in a
-  dialog that adding one removes every other one. The dialog keeps the name and the code that the
-  user typed on the page. Can't be driven: a tab's virtual authenticator refuses to make a second
-  passkey for nixie.
+  dialog that adding one removes every other one. Can't be driven: a tab's virtual authenticator
+  refuses to make a second passkey for nixie.
 - automatic-lock: the user sets when the browser in use locks itself. It shows once nixie holds a
   passkey, and the [lock map](feature-lock.md) drives it.
 - host-commands: with nobody signed in, the user lists and changes the same things with
@@ -49,9 +48,11 @@ bun verify browser click --role button --name 'Sign it out'
 - To run a host command, take `cli` and `db` from `data.endpoints` of `bun verify status`, and run
   `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> sessions`. To sign a wall screen in, run
   `enrol-code screen` the same way, and type its code as the [screens map](feature-screens.md) says.
-- To add a passkey, open `/passkeys` and press "Add a passkey". Get a code with `enrol-code` on the
-  host. Try a made-up code first to check the error. Use `browser type` to enter the code in "Code
-  from nixie enrol-code". Press "Add with the code".
+- To add the first passkey, open `/passkeys` and press "Add a passkey". Press "Add a passkey" in the
+  dialog. If it asks for a code, get one with `enrol-code` on the host.
+- To check a refused code, press "Add a passkey" again once the page lists a passkey. Use
+  `browser type` to enter a made-up code in "Code from nixie enrol-code". Press "Add a passkey" in
+  the dialog by its ref, and check the error.
 - To cancel removal, press "Remove" beside a passkey. Choose "Keep it". Check that the passkey stays
   under "Active".
 - To remove the passkey, press "Remove" again. Press "Remove the passkey". The test browser taps for

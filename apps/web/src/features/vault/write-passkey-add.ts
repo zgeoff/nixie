@@ -1,99 +1,164 @@
-import { runRead } from '../../system/act/run-read.ts';
+import type { ContractOutputs } from '@heynixie/contract';
+import { P, match } from 'ts-pattern';
 import { describePasskeyRefusal } from '../../system/passkeys/describe-passkey-refusal.ts';
+import type {
+  AddWithPasskeyEnd,
+  AnsweredPrompt,
+  AskedTap,
+  PressChoice,
+  PromptEnd,
+} from '../../system/passkeys/types.ts';
 import type { NixieClient } from '../../system/types.ts';
-import { askPasskey } from './ask-passkey.ts';
-import { createLockCopy } from './create-lock-copy.ts';
-import { LockStepError } from './lock-step-error.ts';
-import { openPasskeyCopy } from './open-passkey-copy.ts';
-import type { KeyBytes, LockView, WaitForPress } from './types.ts';
+import { openKeyCopier } from './open-key-copier.ts';
+import type { KeyCopier } from './open-key-copier.ts';
 
-// Adds a passkey that one you have allows, in 2 prompts. The first also opens the private half when
-// that passkey holds a copy, so the new one gets its own copy as nixie stores it.
+// Adds a passkey that a tap of one you have allows, and gives it a copy of the locks' key when that one
+// holds a copy. The browser may want another press before it opens a sheet, which waitForPress asks for.
 export async function writePasskeyAdd(
   nixie: NixieClient,
-  waitForPress: WaitForPress,
-): Promise<void> {
-  const session = nixie.client.session;
 
-  const asked = await session.askTap({ purpose: { kind: 'add-passkey' } });
+  // null names the passkey after this browser
+  label: string | null,
+  waitForPress: () => Promise<PressChoice>,
+): Promise<AddWithPasskeyEnd> {
+  const tapped = await readTap(nixie, waitForPress);
 
-  if (asked.kind !== 'asked') {
-    throw new LockStepError('nixie holds no passkey that could allow another. Add one first.');
+  if (tapped.kind !== 'tapped') {
+    return tapped;
   }
 
-  const allowed = await askPasskey(nixie, asked.options, waitForPress);
-
-  const opened =
-    asked.tapKey === undefined
-      ? null
-      : await openPasskeyCopy(asked.passkeys, asked.tapKey, allowed);
-
-  const privateKey = opened?.kind === 'opened' ? opened.privateKey : null;
+  const copier = await openKeyCopier(nixie, tapped.asked, tapped.answered);
 
   try {
-    const begun = await session.beginPasskey({
-      by: { kind: 'tap', evidence: allowed.response },
-      endsOthers: false,
-    });
-
-    if (begun.kind === 'refused') {
-      throw new LockStepError(describePasskeyRefusal(begun.why));
-    }
-
-    let made = await nixie.passkeys.prompts.makePasskey(begun.options);
-
-    while (made.kind === 'needs-press') {
-      await waitForPress();
-
-      made = await nixie.passkeys.prompts.makePasskey(begun.options);
-    }
-
-    if (made.kind !== 'answered') {
-      const sentence =
-        made.kind === 'cancelled'
-          ? 'No passkey was added.'
-          : 'This browser could not make a passkey here, so nothing was added.';
-
-      throw new LockStepError(sentence);
-    }
-
-    // Read now, because a page may be older than the locks that the first prompt opened.
-    const read = privateKey === null ? null : await runRead(nixie, 'vault.read-lock', {});
-    const view = read?.lock ?? null;
-
-    const copy = await createNewCopy(privateKey, view, made.credentialID, made.derived);
-
-    const added = await session.finishPasskey({
-      clientActionID: crypto.randomUUID(),
-      response: made.response,
-      label: null,
-      ...(copy === null || view === null
-        ? {}
-        : { keyCopy: { publicKeyDigest: view.publicKeyDigest, copy } }),
-    });
-
-    if (added.kind === 'refused') {
-      throw new LockStepError(describePasskeyRefusal(added.why));
-    }
+    return await writeAllowedPasskey(
+      nixie,
+      { label, allowedBy: tapped.answered, copier },
+      waitForPress,
+    );
   } finally {
-    privateKey?.fill(0);
+    copier?.close();
   }
 }
 
-// null when the passkey that allowed it opens no locks, and when the browser gives the new one's key
-// only at a later tap. The page then offers to add the copy.
-function createNewCopy(
-  privateKey: KeyBytes | null,
-  view: LockView | null,
-  credentialID: string,
-  derived: KeyBytes | null,
-): Promise<string | null> {
-  return privateKey === null || view === null || derived === null
-    ? Promise.resolve(null)
-    : createLockCopy(privateKey, {
-        material: derived,
-        salt: view.salt,
-        credentialID,
-        publicKey: view.publicKey,
-      });
+interface AnsweredTap {
+  readonly kind: 'tapped';
+  readonly asked: AskedTap;
+  readonly answered: AnsweredPrompt;
+}
+
+async function readTap(
+  nixie: NixieClient,
+  waitForPress: () => Promise<PressChoice>,
+): Promise<AnsweredTap | AddWithPasskeyEnd> {
+  const asked = await nixie.client.session.askTap({ purpose: { kind: 'add-passkey' } });
+
+  if (asked.kind === 'no-passkey') {
+    return { kind: 'needs-replace' };
+  }
+
+  if (asked.kind === 'invalid') {
+    return {
+      kind: 'not-added',
+      sentence: 'nixie could not check the passkey. Reload the page and try again.',
+    };
+  }
+
+  const tapped = await readPrompt(() => nixie.passkeys.prompts.tap(asked.options), waitForPress);
+
+  return match(tapped)
+    .with({ kind: 'answered' }, (answered) => ({
+      kind: 'tapped' as const,
+      asked,
+      answered,
+    }))
+    .with({ kind: 'skipped' }, () => ({
+      kind: 'not-added' as const,
+      sentence: 'No passkey was added.',
+    }))
+    .with({ kind: 'cancelled' }, () => ({
+      kind: 'not-added' as const,
+      sentence: 'You closed the passkey sheet, so nothing changed.',
+    }))
+    .with({ kind: 'failed' }, () => ({
+      kind: 'not-added' as const,
+      sentence:
+        'This browser could not use a passkey here. Try a code from nixie enrol-code on the host.',
+    }))
+    .exhaustive();
+}
+
+async function readPrompt(
+  open: () => Promise<PromptEnd>,
+  waitForPress: () => Promise<PressChoice>,
+): Promise<Exclude<PromptEnd, { kind: 'needs-press' }> | { readonly kind: 'skipped' }> {
+  const end = await open();
+
+  if (end.kind !== 'needs-press') {
+    return end;
+  }
+
+  if ((await waitForPress()) === 'cancel') {
+    return { kind: 'skipped' };
+  }
+
+  return readPrompt(open, waitForPress);
+}
+
+interface AllowedAdd {
+  readonly label: string | null;
+  readonly allowedBy: AnsweredPrompt;
+  readonly copier: KeyCopier | null;
+}
+
+async function writeAllowedPasskey(
+  nixie: NixieClient,
+  add: AllowedAdd,
+  waitForPress: () => Promise<PressChoice>,
+): Promise<AddWithPasskeyEnd> {
+  const session = nixie.client.session;
+
+  const begun = await session.beginPasskey({
+    by: { kind: 'tap', evidence: add.allowedBy.response },
+    endsOthers: false,
+  });
+
+  if (begun.kind === 'refused') {
+    return pickRefusedEnd(begun.why);
+  }
+
+  const made = await readPrompt(
+    () => nixie.passkeys.prompts.makePasskey(begun.options),
+    waitForPress,
+  );
+
+  if (made.kind !== 'answered') {
+    const sentence =
+      made.kind === 'failed'
+        ? 'This browser could not make a passkey here. Try another browser or device.'
+        : 'No passkey was added.';
+
+    return { kind: 'not-added', sentence };
+  }
+
+  const keyCopy = add.copier === null ? null : await add.copier.createCopy(made);
+
+  const added = await session.finishPasskey({
+    clientActionID: crypto.randomUUID(),
+    response: made.response,
+    label: add.label,
+    ...(keyCopy === null ? {} : { keyCopy }),
+  });
+
+  return added.kind === 'refused' ? pickRefusedEnd(added.why) : { kind: 'added' };
+}
+
+type Refusal = Extract<ContractOutputs['session']['beginPasskey'], { kind: 'refused' }>['why'];
+
+function pickRefusedEnd(why: Refusal): AddWithPasskeyEnd {
+  return match(why)
+    .with(P.union('other-address', 'too-many'), () => ({ kind: 'needs-replace' as const }))
+    .otherwise((other) => ({
+      kind: 'not-added' as const,
+      sentence: describePasskeyRefusal(other),
+    }));
 }

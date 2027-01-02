@@ -7,6 +7,7 @@ import { createLockKeyPair } from './cipher/create-lock-key-pair.ts';
 import { deriveWrapKey } from './cipher/derive-wrap-key.ts';
 import { openLockCopy } from './cipher/open-lock-copy.ts';
 import { createLockCopy } from './create-lock-copy.ts';
+import { openKeyCopier } from './open-key-copier.ts';
 import { writePasskeyAdd } from './write-passkey-add.ts';
 
 // Locks that the desk's passkey opens, and a browser that adds a phone's passkey.
@@ -86,16 +87,18 @@ async function setupTest() {
 
   return {
     stub,
+    nixie,
+    allowing,
     pair,
     view,
     asked,
     making,
     prompts,
     add: () =>
-      writePasskeyAdd(nixie, () => {
+      writePasskeyAdd(nixie, null, () => {
         prompts.push('press');
 
-        return Promise.resolve();
+        return Promise.resolve('continue');
       }),
   };
 }
@@ -243,9 +246,9 @@ test('it adds nothing when you close the sheet of the new passkey', async () => 
 
   ctx.making.push({ kind: 'cancelled' });
 
-  await expect(ctx.add()).rejects.toMatchObject({
-    name: 'LockStepError',
-    message: 'No passkey was added.',
+  await expect(ctx.add()).resolves.toStrictEqual({
+    kind: 'not-added',
+    sentence: 'No passkey was added.',
   });
 
   expect(ctx.stub.passkeyAdds.finished).toStrictEqual([]);
@@ -256,10 +259,7 @@ test('it opens no sheet when nixie holds no passkey that could allow another', a
 
   ctx.stub.updateAskedTap({ kind: 'no-passkey' });
 
-  await expect(ctx.add()).rejects.toMatchObject({
-    name: 'LockStepError',
-    message: 'nixie holds no passkey that could allow another. Add one first.',
-  });
+  await expect(ctx.add()).resolves.toStrictEqual({ kind: 'needs-replace' });
 
   expect(ctx.prompts).toStrictEqual([]);
 });
@@ -269,10 +269,7 @@ test('it makes no passkey when nixie holds as many as it takes', async () => {
 
   ctx.stub.updateBegunPasskey({ kind: 'refused', why: 'too-many' });
 
-  await expect(ctx.add()).rejects.toMatchObject({
-    name: 'LockStepError',
-    message: 'nixie holds 10 passkeys already, which is as many as it takes.',
-  });
+  await expect(ctx.add()).resolves.toStrictEqual({ kind: 'needs-replace' });
 
   expect(ctx.prompts).toStrictEqual(['tap']);
 });
@@ -289,8 +286,27 @@ test('it says why nixie refused the passkey that was made', async () => {
     derived: null,
   });
 
-  await expect(ctx.add()).rejects.toMatchObject({
-    name: 'LockStepError',
-    message: 'That took too long, so nothing was added. Try again.',
+  await expect(ctx.add()).resolves.toStrictEqual({
+    kind: 'not-added',
+    sentence: 'That took too long, so nothing was added. Try again.',
   });
+});
+
+test('it makes no copy once it overwrote the key', async () => {
+  const ctx = await setupTest();
+
+  const made = {
+    kind: 'answered' as const,
+    response: { id: 'cred-phone' },
+    credentialID: 'cred-phone',
+    derived: new Uint8Array(32).fill(8),
+  };
+
+  const copier = await openKeyCopier(ctx.nixie, ctx.asked, ctx.allowing);
+
+  invariant(copier !== null);
+
+  copier.close();
+
+  await expect(copier.createCopy(made)).resolves.toBeNull();
 });

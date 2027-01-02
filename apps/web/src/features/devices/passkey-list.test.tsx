@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import userEvent from '@testing-library/user-event';
+import { createPasskeyDesk } from '../../system/passkeys/create-passkey-desk.ts';
+import { PasskeyGate } from '../../system/passkeys/passkey-gate.tsx';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildMockPasskey } from '../../system/test-utils/build-mock-passkey.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -203,7 +205,16 @@ test('it waits for the list before offering the add dialog, then restores focus 
   const user = userEvent.setup();
   const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey({ label: 'Phone' })] });
   const gate = stub.hold('devices.list-passkeys');
-  const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+  const desk = createPasskeyDesk();
+  const nixie = { ...stub.nixie, passkeys: { ...stub.nixie.passkeys, request: desk.request } };
+
+  const rendered = renderWithRouter(
+    <>
+      <PasskeyList />
+      <PasskeyGate desk={desk} isNewlySignedIn={false} />
+    </>,
+    { nixie },
+  );
 
   await rendered.findByText('Loading the passkeys…');
 
@@ -219,8 +230,8 @@ test('it waits for the list before offering the add dialog, then restores focus 
   const add = rendered.getByRole('button', { name: 'Add a passkey' });
 
   await user.click(add);
+  await rendered.findByRole('dialog', { name: 'Add a passkey' });
 
-  expect(rendered.getByRole('dialog', { name: 'Add a passkey' })).toBeInTheDocument();
   expect(rendered.getByRole('button', { name: 'Add with a passkey' })).toBeEnabled();
 
   await user.keyboard('{Escape}');
@@ -229,21 +240,79 @@ test('it waits for the list before offering the add dialog, then restores focus 
   expect(rendered.queryByRole('dialog')).toBeNull();
 });
 
-test('it counts no removed passkey as one that can allow another', async () => {
-  const stub = buildStubNixie({
-    'devices.list-passkeys': [buildMockPasskey({ endedAtMs: 1_800_000_000_000 })],
-  });
-
-  const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+test('it adds a passkey that one you have allows, with no access to anything locked, and says so', async () => {
   const user = userEvent.setup();
+  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey({ label: 'Phone' })] });
+  const desk = createPasskeyDesk();
+
+  const prompts = {
+    tap: () =>
+      Promise.resolve({
+        kind: 'answered' as const,
+        credentialID: 'cred-old',
+        derived: null,
+        response: { id: 'cred-old' },
+      }),
+    makePasskey: () =>
+      Promise.resolve({
+        kind: 'answered' as const,
+        credentialID: 'cred-new',
+        derived: null,
+        response: { id: 'cred-new' },
+      }),
+  };
+
+  const nixie = { ...stub.nixie, passkeys: { prompts, request: desk.request } };
+
+  const rendered = renderWithRouter(
+    <>
+      <PasskeyList />
+      <PasskeyGate desk={desk} isNewlySignedIn={false} />
+    </>,
+    { nixie },
+  );
 
   const add = await rendered.findByRole('button', { name: 'Add a passkey' });
 
   await user.click(add);
 
-  await expect(
-    rendered.findByRole('button', { name: 'Add with the code' }),
-  ).resolves.toBeDisabled();
+  const allow = await rendered.findByRole('button', { name: 'Add with a passkey' });
+
+  await user.click(allow);
+  await rendered.findByText('The passkey was added.');
+
+  expect({ askedTaps: stub.askedTaps, ...stub.passkeyAdds }).toStrictEqual({
+    askedTaps: [{ kind: 'add-passkey' }],
+    begun: [{ by: { kind: 'tap', evidence: { id: 'cred-old' } }, endsOthers: false }],
+    finished: [{ clientActionID: expect.any(String), response: { id: 'cred-new' }, label: null }],
+  });
+});
+
+test('it counts no removed passkey as one that can allow another', async () => {
+  const stub = buildStubNixie({
+    'devices.list-passkeys': [buildMockPasskey({ endedAtMs: 1_800_000_000_000 })],
+  });
+
+  const desk = createPasskeyDesk();
+  const nixie = { ...stub.nixie, passkeys: { ...stub.nixie.passkeys, request: desk.request } };
+
+  const rendered = renderWithRouter(
+    <>
+      <PasskeyList />
+      <PasskeyGate desk={desk} isNewlySignedIn={false} />
+    </>,
+    { nixie },
+  );
+
+  const user = userEvent.setup();
+
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
+
+  await user.click(add);
+  await rendered.findByRole('dialog', { name: 'Add a passkey' });
+
+  expect(rendered.queryByRole('button', { name: 'Add with a passkey' })).toBeNull();
+  expect(stub.askedTaps).toStrictEqual([]);
 });
 
 test('it says that the passkeys did not load, and never that you have none, then loads them again', async () => {
@@ -251,7 +320,7 @@ test('it says that the passkeys did not load, and never that you have none, then
   const stub = buildStubNixie({});
   const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
 
-  const again = await rendered.findByRole('button', { name: 'Load them again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   const alert = rendered.getByRole('alert').textContent;
   const empties = rendered.queryAllByText('You have no passkey yet.').length;
@@ -357,7 +426,16 @@ test.each(['{Escape}', '{Enter}'])(
 test('it leaves confirmation closed when a passkey becomes removable again', async () => {
   const user = userEvent.setup();
   const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey({ label: 'Desk' })] });
-  const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+  const desk = createPasskeyDesk();
+  const nixie = { ...stub.nixie, passkeys: { ...stub.nixie.passkeys, request: desk.request } };
+
+  const rendered = renderWithRouter(
+    <>
+      <PasskeyList />
+      <PasskeyGate desk={desk} isNewlySignedIn={false} />
+    </>,
+    { nixie },
+  );
 
   const trigger = await rendered.findByRole('button', { name: 'Remove Desk' });
 
@@ -375,7 +453,7 @@ test('it leaves confirmation closed when a passkey becomes removable again', asy
 
   await user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
 
-  const name = rendered.getByLabelText('Name (optional)');
+  const name = await rendered.findByLabelText('Name (optional)');
 
   await user.click(name);
 

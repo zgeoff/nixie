@@ -1,64 +1,77 @@
-import { Disclosure, ListHeading, Pressable } from '@heynixie/design-system';
-import { useQuery } from '@tanstack/react-query';
+import { Disclosure, Empty, List, Loading, Pressable, Section } from '@heynixie/design-system';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
+import type { AddWithPasskey } from '../../system/passkeys/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { PasskeyAddForm } from './passkey-add-form.tsx';
 import { PasskeyRow } from './passkey-row.tsx';
+import { writePasskeyAdd } from './write-passkey-add.ts';
 
 export function PasskeyList(): ReactNode {
   const nixie = useNixieClient();
-  const listed = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
+  const queryClient = useQueryClient();
+  const query = buildPasskeysQuery(nixie);
+  const listed = useQuery(query);
   const passkeys = listed.data ?? [];
   const live = passkeys.filter((passkey) => passkey.endedAtMs === null);
   const removed = passkeys.filter((passkey) => passkey.endedAtMs !== null);
 
+  const addWithPasskey: AddWithPasskey = (label, waitForPress) =>
+    writePasskeyAdd(nixie, label, waitForPress);
+
+  const add = useMutation({
+    mutationFn: () =>
+      nixie.passkeys.request({
+        code: null,
+        label: null,
+        ...(live.length === 0 ? {} : { addWithPasskey }),
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: query.queryKey }),
+  });
+
   return (
     <>
-      {listed.data === undefined ? null : <PasskeyAddForm hasLivePasskey={live.length > 0} />}
-      {listed.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading the passkeys…
-        </p>
-      ) : null}
-      {listed.isError ? (
-        <p role="alert">
-          The passkeys did not load. {describeRequestError(listed.error)}{' '}
-          <Pressable
-            kind="plain"
-            size="medium"
-            label="Load them again"
-            disabled={listed.isFetching}
-            onClick={() => {
-              void listed.refetch();
-            }}
-          />
-        </p>
-      ) : null}
-      {listed.isSuccess && live.length === 0 ? (
-        <p className={pageStyles.muted}>
-          {removed.length === 0 ? 'You have no passkey yet.' : 'You have no active passkeys.'}
-        </p>
-      ) : null}
-      {live.length === 0 ? null : (
-        <div>
-          <ListHeading title="Active" detail={live.length} />
-          <ul aria-label="Passkeys" className={pageStyles.list}>
-            {live.map((passkey) => (
-              <PasskeyRow key={passkey.passkeyID} passkey={passkey} isLast={live.length === 1} />
-            ))}
-          </ul>
-        </div>
+      {listed.isPending ? <Loading>Loading the passkeys…</Loading> : null}
+      <ReadProblem read={listed}>The passkeys did not load.</ReadProblem>
+      {listed.data === undefined ? null : (
+        <Section
+          actions={
+            <Pressable
+              aria-haspopup="dialog"
+              icon="add"
+              kind="sky"
+              label="Add a passkey"
+              onClick={() => {
+                add.mutate();
+              }}
+              size="medium"
+            />
+          }
+          detail={live.length}
+          title="Active"
+        >
+          {add.data === 'added' ? <p role="status">The passkey was added.</p> : null}
+          {live.length === 0 ? (
+            <Empty>
+              {removed.length === 0 ? 'You have no passkey yet.' : 'You have no active passkeys.'}
+            </Empty>
+          ) : (
+            <List aria-label="Passkeys">
+              {live.map((passkey) => (
+                <PasskeyRow isLast={live.length === 1} key={passkey.passkeyID} passkey={passkey} />
+              ))}
+            </List>
+          )}
+        </Section>
       )}
       {removed.length === 0 ? null : (
-        <Disclosure label="Removed passkeys" detail={removed.length}>
-          <ul aria-label="Removed passkeys" className={pageStyles.list}>
+        <Disclosure detail={removed.length} label="Removed passkeys">
+          <List aria-label="Removed passkeys">
             {removed.map((passkey) => (
-              <PasskeyRow key={passkey.passkeyID} passkey={passkey} isLast={false} />
+              <PasskeyRow isLast={false} key={passkey.passkeyID} passkey={passkey} />
             ))}
-          </ul>
+          </List>
         </Disclosure>
       )}
     </>

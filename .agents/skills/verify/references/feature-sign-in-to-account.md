@@ -6,9 +6,9 @@ use the [locked-secrets map](feature-locked-secrets.md).
 
 ## Sub-features
 
-- entries: search by label, site, username or group. Press the pencil to change a password or group.
-  Press "Cancel" to discard an edit. Reveal and lock controls stay on the row. Open the three dots
-  to forget an entry.
+- entries: search by label, site, username or group. Reveal and lock controls stay on the row. Open
+  the three dots and choose "Edit" to change a password or group, or "Forget" to forget the entry.
+  Press "Cancel" to discard an edit.
 - groups: press "Add a group", enter a name and press "Add group". In the new group's menu, pick
   "Make default" or "Remove". You can remove only an empty group that isn’t the default. Forgotten
   entries still count. Check the name and press "Keep" or "Remove group" in the dialog.

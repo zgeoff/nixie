@@ -9,37 +9,34 @@ import { runForValue } from '../../system/act/run-for-value.ts';
 import type { Press } from '../../system/act/types.ts';
 import { usePress } from '../../system/act/use-press.ts';
 
-export const ADD_ITEM_KEY = ['vault.add'] as const;
-
 export interface EntryAdd {
-  readonly form: RefObject<HTMLFormElement | null>;
+  readonly fields: RefObject<HTMLFieldSetElement | null>;
+
+  // The key of the fields. It changes once nixie has the entry, which empties them.
+  readonly round: number;
   readonly press: Press<'vault.add'>;
   readonly onChange: () => void;
   readonly add: UseMutationResult<OutputOf<'vault.add'>, Error, void>;
 }
 
-// Adds an entry from a form, which it empties once nixie has the entry. It reads the form as it sends,
+// Adds an entry from its fields, which it empties once nixie has the entry. It reads them as it sends,
 // so no value sits in the page's state or in a cache.
 export function useEntryAdd(
-  readInput: (form: HTMLFormElement | null) => InputOf<'vault.add'>,
+  readInput: (fields: HTMLFieldSetElement | null) => InputOf<'vault.add'>,
 ): EntryAdd {
   const queryClient = useQueryClient();
 
-  // An open press holds the entry's secrets, so a change of the form drops it.
+  // An open press holds the entry's secrets, so a change of the fields drops it.
   const [presses] = useState(() => new Map<string, OpenPress>());
   const press = usePress('vault.add', null, presses);
-  const form = useRef<HTMLFormElement>(null);
+  const fields = useRef<HTMLFieldSetElement>(null);
+  const [round, setRound] = useState(0);
 
   const add = useMutation({
     gcTime: 0,
-    mutationKey: ADD_ITEM_KEY,
-    mutationFn: () => {
-      const input = readInput(form.current);
-
-      return runForValue(press, input);
-    },
+    mutationFn: () => runForValue(press, readInput(fields.current)),
     onSuccess: () => {
-      form.current?.reset();
+      setRound((past) => past + 1);
     },
 
     // Not awaited: the save would keep the password until the list had read itself again.
@@ -49,7 +46,8 @@ export function useEntryAdd(
   });
 
   return {
-    form,
+    fields,
+    round,
     press,
     add,
     onChange: () => {
