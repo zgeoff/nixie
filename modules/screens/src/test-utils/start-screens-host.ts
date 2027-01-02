@@ -1,7 +1,7 @@
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
-import { allowAll, createKernelPorts } from '@heynixie/kernel';
+import { allowAll } from '@heynixie/kernel';
 import type { Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import {
   buildSubjectsService,
@@ -13,7 +13,7 @@ import type { SandboxesOptions } from '@heynixie/sandboxes';
 import type { PageMessage, Scene, ScreenMessage } from '@heynixie/screen-page';
 import { screenMessage } from '@heynixie/screen-page';
 import { threads } from '@heynixie/threads';
-import { buildBench } from '@heynixie/threads/test-utils';
+import { buildBench, openActionThreads } from '@heynixie/threads/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -107,7 +107,6 @@ export interface TestTab {
 // A nixie with wall screens, files and one conversation, a wall screen that somebody signed in in the
 // hall, and a browser of the user's on the desk.
 export async function startScreensHost(options: ScreensHostOptions = {}) {
-  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'owner', label: 'you' };
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
   const screen: Actor = { id: 'screen', label: 'a wall screen' };
@@ -128,6 +127,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     ['ses-desk', { name: 'Desk browser', isLive: true, isOpen: true }],
   ]);
 
+  const actions = openActionThreads();
   const renderer = createFakeRenderer();
   const library = createFakeLibrary();
   const clocks: { host: Clock | null } = { host: null };
@@ -154,7 +154,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     });
 
     const threading = threads.create({
-      capability: kernelPorts.capability,
+      capability: actions.ports.capability,
       worker: assistant.id,
       isUserMessage: (id) => id === user.id,
       operationsFor: () => ['screens.list'],
@@ -164,7 +164,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     });
 
     const screens = createScreens({
-      threadID: 'conversation',
+      readActionThread: actions.readActionThread,
       pickSessionID: (cause) => cause.find((one) => one.type === 'devices.session')?.id ?? null,
       screenActorID: screen.id,
       isSessionOpen: (_wired, id) => Promise.resolve(sessions.get(id)?.isOpen ?? false),
@@ -214,7 +214,6 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const first = createParts();
 
   const testHost = await startTestHost({
-    ports: kernelPorts,
     features: first.features,
     services: first.services,
     actors: [user, assistant, screen],
@@ -229,6 +228,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
           });
     },
     network: outside.network,
+    ports: actions.ports,
     startMs: options.startMs ?? Date.UTC(2030, 0, 1),
   });
 
@@ -236,9 +236,10 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
 
   clocks.host = testHost.clock;
 
-  await testHost.host.writePorts((wired) =>
-    first.bench.work.open(wired, { id: 'conversation', cause: [] }),
-  );
+  await testHost.host.writePorts(async (wired) => {
+    await first.bench.work.open(wired, { id: 'conversation', cause: [] });
+    await first.bench.work.open(wired, { id: 'allotment', cause: [] });
+  });
 
   const actAs = (actor: Actor, cause: SubjectRef, name: string, input: unknown) =>
     running.host.host.capability(actor, REACH, { cause: [cause] }).actByName(name, input);
@@ -259,6 +260,9 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const hall = buildCaller(screen, { type: 'devices.session', id: 'ses-hall' });
   const desk = buildCaller(user, { type: 'devices.session', id: 'ses-desk' });
   const conversation = buildCaller(assistant, { type: 'threads.thread', id: 'conversation' });
+
+  // The assistant in a second thread.
+  const allotment = buildCaller(assistant, { type: 'threads.thread', id: 'allotment' });
 
   const serve = () =>
     running.parts.screens.serve({
@@ -333,6 +337,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     hall,
     desk,
     conversation,
+    allotment,
     sessions,
     last,
 
@@ -442,10 +447,14 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       );
     },
 
-    // Every message of the conversation, in order.
-    readMessages: async () => {
+    // Every message of one thread, the conversation unless another is named, in order.
+    // Ends a thread, as the feature that opened it does when its work is done.
+    finishThread: (threadID: 'allotment' | 'conversation') =>
+      running.host.host.writePorts((wired) => running.parts.bench.work.finish(wired, threadID)),
+
+    readMessages: async (threadID: 'allotment' | 'conversation' = 'conversation') => {
       const shown = await running.host.read(running.parts.bench.feature, (tx) =>
-        running.parts.bench.work.readRecord(tx.wired, 'conversation', { limit: 100 }),
+        running.parts.bench.work.readRecord(tx.wired, threadID, { limit: 100 }),
       );
 
       return shown.map((message) => ({

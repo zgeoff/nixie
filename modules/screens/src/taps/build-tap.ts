@@ -11,6 +11,7 @@ import { readScreenName } from '../operations/read-screen-name.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
 import type { ScreensParts, ScreensWrite } from '../types.ts';
 import { readRevision } from '../widgets/read-revision.ts';
+import { readTapThread } from './read-tap-thread.ts';
 import type { tappedMessage } from './tapped-message.ts';
 
 const input = z.strictObject({
@@ -29,7 +30,7 @@ const refusalSchema = z.discriminatedUnion('kind', [
   refusals.notDeclared,
 ]);
 
-// Records one event of a page, and gives it to the thread that hears them.
+// Records one event of a page, and gives it to the thread that the page came from.
 export function buildTap(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description: 'Passes on what a page on the screen of this session sent.',
@@ -78,7 +79,9 @@ export function buildTap(kit: ScreensKit, parts: ScreensParts) {
         return refuse({ kind: 'too-many' });
       }
 
-      const hasWoken = given.wantsWake;
+      const threadID = await readTapThread(tx.wired, parts.options.readActionThread, page);
+
+      const hasWoken = given.wantsWake && threadID !== null;
       const data = formatData(given.data);
       const instance = { type: INSTANCE_TYPE, id: page.instance.instanceID } as const;
 
@@ -107,13 +110,16 @@ export function buildTap(kit: ScreensKit, parts: ScreensParts) {
         data,
       };
 
-      await writeTap(tx, parts, {
-        eventID: event.eventID,
-        isWall: row.is_wall === 1,
-        hasWoken,
-        action: tx.action,
-        value,
-      });
+      if (threadID !== null) {
+        await writeTap(tx, parts, {
+          threadID,
+          eventID: event.eventID,
+          isWall: row.is_wall === 1,
+          hasWoken,
+          action: tx.action,
+          value,
+        });
+      }
 
       return done({ hasWoken });
     },
@@ -129,6 +135,7 @@ type Origin = Pick<ActionOrigin, 'actor' | 'cause'> & { readonly id: string };
 type TappedValue = z.infer<typeof tappedMessage.value>;
 
 interface Tap {
+  readonly threadID: string;
   readonly eventID: string;
   readonly isWall: boolean;
   readonly hasWoken: boolean;
@@ -139,7 +146,7 @@ interface Tap {
 async function writeTap(tx: ScreensWrite, parts: ScreensParts, tap: Tap): Promise<void> {
   // On a browser of yours the session is yours, so the message says only that a page sent it. It never
   // reads as something that you wrote.
-  await parts.deliver(tx.wired, parts.options.threadID, 'tapped', {
+  await parts.deliver(tx.wired, tap.threadID, 'tapped', {
     key: tap.eventID,
     value: tap.value,
 

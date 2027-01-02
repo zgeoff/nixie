@@ -19,10 +19,11 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 - card: when a rule asks before a press or a typed text, the user finds the site, the text and the
   control on the card. Only the card for a click on the screen has a picture.
 - live-view: the "Computer" page shows the desktop live. The user's keys and pointer do nothing
-  there until they take over. The assistant hears of the view opening and closing, each in a new
-  turn.
+  there until they take over. The thread that asked, or else the thread that used the computer last,
+  hears of the view opening and closing, each in a new turn.
 - take-over: the user takes the desktop for that page with "Take over", and returns it with "Hand
-  back". The assistant hears of the hand-back in a new turn.
+  back". The same thread hears of the hand-back in a new turn. With no ask and no thread that used
+  the computer, no thread hears of it.
 - ask: the assistant asks the user to take over. The user reads the reason in a line on every page,
   which has its own "Take over" button.
 - shell: the assistant runs commands in the terminal, and writes, reads and exports files.
@@ -40,6 +41,9 @@ On `local`, build the computer image from the same worktree as the app with
 `NIXIE_VERIFY_COMPUTER=computer:local bun verify up --restart` and set the variable again on each
 later restart. Use only `tide-shop.example` and `tide-signin.example` because the test build can
 send requests to other hosts on the public web. Use invented accounts and files.
+
+To check which thread hears, have a second thread use the computer last, then take over and hand
+back, and read both threads. To open a second thread, follow the [chat map](feature-chat.md).
 
 Queue a reply for each turn. They start in order when you send a message, answer the card, open the
 live view, hand back the desktop and close the live view. For each `--computer` step, name the tool

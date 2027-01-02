@@ -1,4 +1,5 @@
 import type {
+  ActionID,
   AnsweredAsk,
   KernelPorts,
   PolicyInput,
@@ -10,7 +11,9 @@ import type {
 } from '@heynixie/kernel';
 import { defineFeature, done } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
+import type { ReadActionThread } from '@heynixie/threads';
 import { versioned } from '@heynixie/versions';
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { collectWorkerIDs } from './callers/collect-worker-ids.ts';
 import { readCallers } from './callers/read-callers.ts';
@@ -118,8 +121,9 @@ export interface RulesOptions {
     readonly leavesOut: readonly string[];
   };
 
-  // the thread that hears when a mandate starts and ends; left out, nobody does
-  readonly news?: { readonly threadID: string };
+  // the thread that an action came from, which hears when the mandate it proposed starts and ends;
+  // left out, nobody does
+  readonly readActionThread?: ReadActionThread;
 }
 
 // The rules feature: each rule a versioned item with no undo, its operations, and the policy the
@@ -128,7 +132,7 @@ export function createRules(options: RulesOptions) {
   const consent = options.consent;
   const placeLists = options.placeLists ?? {};
   const readZone = options.readZone;
-  const news = options.news ?? null;
+  const readActionThread = options.readActionThread ?? null;
 
   const starterRules = (options.starterRules ?? []).map((rule) => {
     const stored = toStoredRule(rule, { agents: [], system: options.callers?.system ?? [] });
@@ -169,7 +173,10 @@ export function createRules(options: RulesOptions) {
       buildSuggestionsMigration(),
       buildMandatesMigration(),
     ],
-    uses: news === null ? {} : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
+    uses:
+      readActionThread === null
+        ? {}
+        : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
   });
 
   const readUseNames = kit.policyPort(async (tx): Promise<UseNames> => {
@@ -267,11 +274,17 @@ export function createRules(options: RulesOptions) {
       return new Map(heads.map((head) => [head.item.id, head.version]));
     },
     tellNews: async (wired, told) => {
-      if (messages === null || news === null) {
+      if (messages === null || readActionThread === null) {
         return;
       }
 
-      await messages.deliver(wired, news.threadID, 'mandate-news', {
+      const threadID = await readActionThread(wired, toTagged<ActionID>(told.actionID));
+
+      if (threadID === null) {
+        return;
+      }
+
+      await messages.deliver(wired, threadID, 'mandate-news', {
         key: `${told.mandateID}:${toMandateMoment(told.event)}`,
         value: {
           mandate: told.mandateID,

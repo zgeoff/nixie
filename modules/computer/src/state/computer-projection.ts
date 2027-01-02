@@ -59,6 +59,7 @@ async function writeView(db: ComputerDb, event: EventEnvelope): Promise<void> {
       text_id: clear.text,
       picture_id: clear.picture,
       viewed_at_ms: event.atMs,
+      action_id: clear.action,
     })
     .execute();
 }

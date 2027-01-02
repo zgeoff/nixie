@@ -48,4 +48,10 @@ export const COMPUTER_MIGRATIONS: readonly Migration[] = [
         ask_seq INTEGER NOT NULL) STRICT`.execute(db);
     },
   },
+  {
+    name: 'add-view-action',
+    up: async (db) => {
+      await sql`ALTER TABLE computer_views ADD COLUMN action_id TEXT`.execute(db);
+    },
+  },
 ];

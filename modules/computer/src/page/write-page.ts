@@ -54,6 +54,7 @@ export async function writePage(
     kind: COMPUTER_KINDS.viewed,
     subject: view,
     clear: {
+      action: write.by.actionID,
       kind: 'page',
       guest: opened.guest,
       tab: page.tab,

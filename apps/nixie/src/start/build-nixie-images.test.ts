@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import type { JsonObject } from '@heynixie/kernel';
@@ -18,6 +19,7 @@ import type { HeldHost } from '../loop/test-utils/make-stop-host.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
@@ -175,7 +177,12 @@ async function setupTest() {
 
       const widgetID = z.array(z.object({ widgetID: z.string() })).parse(listed)[0]?.widgetID;
 
-      await act('screens.publish-widget', { widgetID, revision: 1 });
+      // The assistant publishes, so a tap on the page that you place goes back to the conversation.
+      await nixie.host
+        .capability(getTestAgent(nixie), ['screens.publish-widget'], {
+          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+        })
+        .actByName('screens.publish-widget', { widgetID, revision: 1 });
 
       const added = await act('screens.add-instance', { widgetID, name: 'Pond', inputs: {} });
 

@@ -23,9 +23,11 @@ import { buildTakeOver } from './control/build-take-over.ts';
 import { buildWatch, watchOutput } from './control/build-watch.ts';
 import { COMPUTER_MESSAGE_TYPES } from './control/computer-message-types.ts';
 import { createLiveDesk } from './control/create-live-desk.ts';
+import { makeHearerPorts } from './control/make-hearer-ports.ts';
 import { createPagePorts } from './ports/create-page-ports.ts';
 import { readBrowserView } from './ports/read-browser-view.ts';
 import { readWaitingAsks } from './ports/read-waiting-asks.ts';
+import { COMPUTER_EVENT_MIGRATIONS } from './schema/computer-event-migrations.ts';
 import { COMPUTER_MIGRATIONS } from './schema/computer-migrations.ts';
 import { buildScreenClick } from './screen/build-screen-click.ts';
 import { buildScreenScroll } from './screen/build-screen-scroll.ts';
@@ -83,6 +85,7 @@ export function createComputer(options: ComputerOptions) {
       files: files.use(),
       messages: threads.messages.use(COMPUTER_MESSAGE_TYPES),
     },
+    eventMigrations: COMPUTER_EVENT_MIGRATIONS,
   });
 
   const live = createLiveDesk();
@@ -110,13 +113,19 @@ export function createComputer(options: ComputerOptions) {
     desktop,
   };
 
+  const hearer = makeHearerPorts({
+    deliver: kit.uses.messages.deliver,
+    isSiteDenied: options.isSiteDenied,
+    readNewsInbox: options.readNewsInbox,
+  });
+
   const control = {
     live,
     desktop,
-    deliver: kit.uses.messages.deliver,
-    threadID: options.threadID,
+    deliver: hearer.deliver,
+    readActionThread: options.readActionThread,
     ownerName: options.ownerName,
-    isSiteDenied: options.isSiteDenied,
+    isSiteDenied: hearer.isSiteDenied,
     lapsesAfterMs: options.handOverLapsesAfterMs,
     handBackAfterMs: options.handBackAfterMs,
   };

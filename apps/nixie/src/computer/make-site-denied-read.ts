@@ -1,26 +1,32 @@
 import type { ComputerOptions } from '@heynixie/computer';
-import type { Actor, Policy, WiredReadPort } from '@heynixie/kernel';
-import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
+import type { Policy, SubjectRef } from '@heynixie/kernel';
+import type { ThreadsService } from '@heynixie/threads';
+import { readInboxWorker } from '../agents/read-inbox-worker.ts';
 
 const READ = 'computer.browser-read';
 
-// Whether the rules deny the assistant a read of a site that is open already. It is judged as the
-// assistant's own read, because an act of the user meets no rule, such as the one that hands the
-// computer back.
+type ToldAgentReads = Parameters<typeof readInboxWorker>[3] & Pick<ThreadsService, 'readCause'>;
+
 export function makeSiteDeniedRead(
   policy: Policy,
-  readWorker: WiredReadPort<[threadID: string], Actor | null>,
+  reads: ToldAgentReads,
 ): ComputerOptions['isSiteDenied'] {
   return async (wired, site) => {
-    const worker = await readWorker(wired, site.threadID);
+    const cause = await reads.readCause(wired, site.threadID);
 
-    if (worker === null) {
+    if (cause.length === 0) {
+      return true;
+    }
+
+    const worker = await readInboxWorker(wired, site.threadID, cause, reads);
+
+    if (worker.kind !== 'active') {
       return true;
     }
 
     const ruling = await policy(wired, {
       check: { kind: 'reach', work: READ },
-      actor: worker,
+      actor: { id: worker.actorID, label: worker.label },
       operation: READ,
       input: {},
       inputDigest: '',
@@ -33,11 +39,26 @@ export function makeSiteDeniedRead(
         widensAccess: false,
       },
       effects: [READ],
-      cause: [{ type: THREAD_SUBJECT_TYPE, id: site.threadID }],
+      cause: collectStepCause(worker, cause),
       presence: null,
       atMs: site.atMs,
     });
 
     return ruling.kind === 'deny';
   };
+}
+
+type ActiveWorker = Extract<Awaited<ReturnType<typeof readInboxWorker>>, { kind: 'active' }>;
+
+function collectStepCause(
+  worker: ActiveWorker,
+  cause: readonly SubjectRef[],
+): readonly SubjectRef[] {
+  const binding = [worker.membership, worker.subject].filter((subject) => subject !== undefined);
+
+  const added = binding.filter(
+    (subject) => !cause.some((other) => other.type === subject.type && other.id === subject.id),
+  );
+
+  return [...added, ...cause, worker.grant];
 }

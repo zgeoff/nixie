@@ -1,6 +1,5 @@
 import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
 import { createATCCoding } from '@heynixie/coding-atc';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import { ACCOUNT_SUBJECT_TYPE } from '@heynixie/google';
@@ -24,7 +23,6 @@ import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import { createWallet } from '@heynixie/wallet';
-import invariant from 'tiny-invariant';
 import { buildAgentModelAccess } from '../agents/build-agent-model-access.ts';
 import { readAgentPlaces } from '../agents/read-agent-places.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
@@ -40,7 +38,8 @@ import { buildSystemCallers } from '../rules/build-system-callers.ts';
 import { makeShippedNoteCheck } from '../rules/make-shipped-note-check.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
-import type { NixieRuntime } from '../types.ts';
+import { makeActionThreadRead } from '../threads/make-action-thread-read.ts';
+import { makeNewsInboxRead } from '../threads/make-news-inbox-read.ts';
 import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { makeTranscriptRead } from '../web-pages/make-transcript-read.ts';
 import { buildNixieCalls } from './build-nixie-calls.ts';
@@ -67,6 +66,7 @@ import {
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
+import { pickSandboxRuntime } from './pick-sandbox-runtime.ts';
 import { pickTextsSettings } from './pick-texts-settings.ts';
 import type { Actors, NixieParts } from './types.ts';
 
@@ -182,6 +182,12 @@ export function buildNixieFeatures(
     scrubText: secretsService.scrubText,
   });
 
+  // Screens, the computer and rules send their news back to the thread that caused it.
+  const readActionThread = makeActionThreadRead({
+    readActionWork: ports.readActionWork,
+    readAskingCall: (wired, action) => calls.readAskingCall(wired, action),
+  });
+
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
   const starterRules = buildNixieStarterRules(CAPSOLVER_HOST);
 
@@ -211,7 +217,7 @@ export function buildNixieFeatures(
         : Promise.resolve([]),
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
-    news: { threadID: CONVERSATION_THREAD_ID },
+    readActionThread,
 
     // A card about a push would otherwise send the next push.
     waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
@@ -310,12 +316,18 @@ export function buildNixieFeatures(
     computer: parts.computer,
     settings: parts.computerSettings,
     clock: parts.clock,
-    threadID: CONVERSATION_THREAD_ID,
+    readActionThread,
+    readNewsInbox: makeNewsInboxRead((wired, action) => calls.readAskingCall(wired, action)),
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     scanText: secretsService.scanText,
     pageChecks: secretsService.unsealing.pageChecks,
     readLinkAddress: (wired, action, linkID) => web.readLinkAddress(wired, action, linkID),
-    isSiteDenied: makeSiteDeniedRead(ruling.policy, assistant.readWorker),
+    isSiteDenied: makeSiteDeniedRead(ruling.policy, {
+      readCallParent: (wired, threadID) => calls.readCallParent(wired, threadID),
+      readCause: assistant.threads.readCause,
+      registry: assistant.agents,
+      readParticipation: assistant.readParticipation,
+    }),
     timeZone: () => parts.homeZone,
   });
 
@@ -374,7 +386,7 @@ export function buildNixieFeatures(
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
-    threadID: CONVERSATION_THREAD_ID,
+    readActionThread,
     pickSessionID: (cause) =>
       cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE)?.id ?? null,
     screenActorID: actors.screen.id,
@@ -516,30 +528,4 @@ export function buildNixieFeatures(
       assistant.agent,
     ] as const,
   };
-}
-
-// The one service runs the sandboxes of the model, of its code, of the computer, of its scripts, of
-// the previews and of the pages it reads, so all name one runtime.
-function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'computer' | 'render' | 'scripts' | 'pages'>,
-): NixieRuntime | null {
-  const users = [
-    parts.model?.sandboxes,
-    parts.code,
-    parts.computer,
-    parts.render,
-    parts.scripts,
-    parts.pages,
-  ];
-
-  const named = users.flatMap((user) => (user === undefined ? [] : [user.runtime]));
-
-  const runtimes = new Set(named);
-
-  invariant(
-    runtimes.size <= 1,
-    'the model, its code, the computer, its scripts, the previews and its pages run on one sandbox runtime',
-  );
-
-  return named[0] ?? null;
 }

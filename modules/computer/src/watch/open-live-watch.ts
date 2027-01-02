@@ -145,6 +145,7 @@ export function openLiveWatch(
         guest: desktop.guest,
         releaseInput: () => send(stream, filter.collectReleases()),
         tell,
+        usedSeq: expected.usedSeq,
       });
 
       live.opening.delete(run.connectionID);

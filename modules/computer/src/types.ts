@@ -1,6 +1,7 @@
 import type { ActionOrigin, Clock, WiredReadPort } from '@heynixie/kernel';
 import type { SandboxLimits } from '@heynixie/sandbox';
 import type { SecretsService } from '@heynixie/secrets';
+import type { ReadActionThread } from '@heynixie/threads';
 import type { ChallengeSolver } from './challenge/types.ts';
 
 export type PageChecks = SecretsService['unsealing']['pageChecks'];
@@ -22,8 +23,12 @@ export interface ComputerOptions {
   // Says when the last input of a take-over was, and when a view was opened.
   readonly clock: Clock;
 
-  // The thread that hears of the desktop when no other asked, such as the conversation's.
-  readonly threadID: string;
+  // The thread that an action came from, which hears of the desktop that it asked about or used.
+  readonly readActionThread: ReadActionThread;
+
+  // The thread that takes the news of a thread: itself, or for a call that ended, the inbox of the
+  // agent in the thread that the call came from.
+  readonly readNewsInbox: WiredReadPort<[threadID: string], string>;
 
   // What a typed text or an address must not hold, and what the browser may let out of a page.
   readonly scanText: SecretsService['scanText'];
@@ -34,7 +39,7 @@ export interface ComputerOptions {
     string | null
   >;
 
-  // Whether a rule keeps the assistant, in that thread, from reading a site. It answers for a page that
+  // Whether a rule keeps the agent of that thread from reading a site. It answers for a page that
   // somebody else opened.
   readonly isSiteDenied: WiredReadPort<[site: ShownSite], boolean>;
 
@@ -74,6 +79,9 @@ interface ViewsTable {
   text_id: string | null;
   picture_id: string | null;
   viewed_at_ms: number;
+
+  // the action that made the view, or null for a view that says none
+  action_id: string | null;
 }
 
 // Each finished action that opened the desktop by itself. A row stays when its action is forgotten.
@@ -101,7 +109,7 @@ interface ControlTable {
   held_by: string | null;
   held_since_ms: number | null;
 
-  // the thread whose ask the take-over answered, or null
+  // the thread that heard of the take-over, or null when none did
   held_thread: string | null;
 
   // of the newest take-over or hand-back, or 0

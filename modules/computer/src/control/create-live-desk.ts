@@ -7,7 +7,7 @@ export function createLiveDesk(): LiveDesk {
     watches: new Map(),
     pendingConnection: null,
     holder: null,
-    isToldWatched: false,
+    toldWatched: null,
     handedBackAtMs: null,
   };
 }

@@ -41,6 +41,15 @@ trigger when the agent leaves or is retired.
 A trigger can carry a note. When it fires, nixie posts one message to the thread with the note and
 who set it, and wakes the agents with the news in the same step.
 
+## News goes back to its thread
+
+Some news is about work that one thread did, such as a tap on a page that the thread put on a
+screen, a take-over of the computer it used, or the start of a permission it proposed. That news
+goes to the thread whose action caused it, and to no other. No thread is special, so when no thread
+caused the news, such as when the user made the page, nixie tells nobody. A call's own thread stops
+being read once the call ends, so later news of it goes to the agent's inbox in the thread the call
+came from.
+
 ## Who gets the next step
 
 When nixie opens an inbox, it records which agent the inbox belongs to, even if the first message

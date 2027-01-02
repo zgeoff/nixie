@@ -7,7 +7,7 @@ import type { ReadCallParent } from '../types.ts';
 import type { buildNixieAgents } from './build-nixie-agents.ts';
 
 interface InboxAgents {
-  readonly registry: ReturnType<typeof buildNixieAgents>;
+  readonly registry: Pick<ReturnType<typeof buildNixieAgents>, 'resolveWorker'>;
   readonly readCallParent: ReadCallParent;
   readonly readParticipation: (
     wired: WiredRead,
@@ -16,12 +16,14 @@ interface InboxAgents {
   ) => Promise<Participant | null>;
 }
 
+type InboxWorker = ThreadWorker & Awaited<ReturnType<InboxAgents['registry']['resolveWorker']>>;
+
 export async function readInboxWorker(
   wired: WiredRead,
   inboxID: string,
   cause: readonly SubjectRef[],
   agents: InboxAgents,
-): Promise<ThreadWorker> {
+): Promise<InboxWorker> {
   const asking = findAskingThread(cause) ?? inboxID;
   const call = cause.some((subject) => subject.type === 'calls.call');
   const parent = call ? await agents.readCallParent(wired, asking) : null;

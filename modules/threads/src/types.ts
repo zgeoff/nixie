@@ -1,4 +1,5 @@
 import type {
+  ActionID,
   ActionOrigin,
   Reach,
   ReadTx,
@@ -6,6 +7,7 @@ import type {
   SubjectRef,
   UseLimit,
   WiredRead,
+  WiredReadPort,
   WiredTx,
 } from '@heynixie/kernel';
 import type { z } from 'zod';
@@ -14,6 +16,11 @@ import type { FileRefusal, Text } from './messages/types.ts';
 import type { ForgetMessage, ReadRecord } from './record/types.ts';
 import type { InterruptOptions } from './runs/write-interrupted.ts';
 import type { Step, StepEnd } from './steps/types.ts';
+
+// Gives the inbox of the agent whose thread acted, which is what a delivery takes. For a call that
+// ended, that is the inbox of the agent in the thread it came from, and a call that still runs
+// answers for itself. null: no thread caused the action.
+export type ReadActionThread = WiredReadPort<[actionID: ActionID], string | null>;
 
 // ---------------------------------------------------------------------------------------------
 // Messages.

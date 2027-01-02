@@ -162,6 +162,7 @@ export function agents(options: AgentsOptions) {
         subject: { type: AGENT_SUBJECT_TYPE, id: identity.agentID },
         agentID: identity.agentID,
         actorID: identity.actor.id,
+        label: identity.actor.label,
         grant: identity.grant,
         model: profile.model,
         memory: profile.hasMemory,

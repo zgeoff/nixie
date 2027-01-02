@@ -487,7 +487,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }
       }
     },
-    readWorker: profilePorts.readWorker,
     readParticipation: inboxes.readParticipation,
     threads: threading,
     agent: running,

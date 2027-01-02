@@ -45,17 +45,6 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
 
   return {
     model,
-    readWorker: async (wired: WiredRead, threadID: string) => {
-      const member = await readMember(wired, threadID);
-
-      if (member === null) {
-        return null;
-      }
-
-      const worker = await needs.registry.readAgent(wired, member.agentID);
-
-      return worker.kind === 'active' ? worker.identity.actor : null;
-    },
     readContextAccess: async (wired: WiredRead, threadID: string) => {
       const member = await readMember(wired, threadID);
 

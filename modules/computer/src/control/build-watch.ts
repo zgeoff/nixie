@@ -3,6 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { DesktopPlan } from '../session/open-desktop.ts';
 import { readDesktopFacts } from '../session/read-desktop-facts.ts';
+import { readLastUse } from '../state/read-last-use.ts';
 import type { ComputerScope } from '../types.ts';
 import { controlRefusal } from './control-refusal.ts';
 import type { ControlRefusal } from './control-refusal.ts';
@@ -53,6 +54,7 @@ export function buildWatch(
       const connectionID = tx.newID();
 
       const facts = await readDesktopFacts(tx, plan.desktop.run);
+      const lastUse = await readLastUse(tx);
 
       tx.afterCommit(() => {
         for (const [id, expected] of live.expected) {
@@ -61,7 +63,7 @@ export function buildWatch(
           }
         }
 
-        live.expected.set(connectionID, { atMs: tx.nowMs, facts });
+        live.expected.set(connectionID, { atMs: tx.nowMs, facts, usedSeq: lastUse?.seq ?? 0 });
       });
 
       return done({ connectionID, actionID: tx.action.id });
