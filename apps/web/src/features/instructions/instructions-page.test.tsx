@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { act } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
@@ -42,7 +43,20 @@ function setupTest() {
     };
   });
 
-  return { user: userEvent.setup(), stub };
+  const timer = buildStubTimer();
+
+  return {
+    user: userEvent.setup(),
+    stub,
+    nixie: { ...stub.nixie, startTimer: timer.startTimer },
+
+    // lets the time pass that nixie waits after the last key
+    stopTyping: () => {
+      act(() => {
+        timer.advance(500);
+      });
+    },
+  };
 }
 
 test('it previews the linked agent without first reading another agent’s instructions', async () => {
@@ -87,11 +101,10 @@ test('it asks you to choose an agent when the linked one has disappeared', async
   expect(agent).toHaveValue('two');
 });
 
-test('it shows the persona first, then each prompt in the order nixie lists them', async () => {
+test('it shows the shared layout first, then the agent’s own texts, then each prompt in the order nixie lists them', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],
     'instructions.versions': { versions: [] },
-    'instructions.read': { prompt: 'persona', version: null, text: '' },
     'instructions.list': {
       prompts: [
         { prompt: 'shared', version: null, isHere: true, isUsed: true, safety: 'built-in' },
@@ -104,16 +117,42 @@ test('it shows the persona first, then each prompt in the order nixie lists them
     },
   });
 
+  stub.updateValueByInput('instructions.read', (input) => {
+    const prompt = pickField(input, 'prompt');
+
+    return prompt === 'persona' || prompt === 'instructions'
+      ? { prompt, version: null, text: '' }
+      : {
+          prompt: prompt === 'shared' ? 'shared' : 'compaction',
+          version: null,
+          isUsed: true,
+          issues: [],
+          safety: 'built-in',
+          parts: [{ name: 'tone', builtIn: 'Be kind.', yours: null, values: [] }],
+          template: { builtIn: '{{ parts.tone }}', yours: null, values: [] },
+        };
+  });
+
   const rendered = renderWithRouter(<InstructionsPage />, { nixie: stub.nixie });
 
+  await rendered.findByRole('button', { name: 'Edit Layout in Summaries' });
   await rendered.findByRole('button', { name: 'Edit Persona' });
 
-  expect(
-    rendered.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-  ).toStrictEqual(['Persona', 'Agent instructions', 'Shared guidance', 'Summaries']);
+  expect({
+    sections: rendered
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent)
+      .filter((name) => name !== 'Prompt preview'),
+    layouts: rendered
+      .getAllByRole('button', { name: /^Edit Layout/u })
+      .map((button) => button.getAttribute('aria-label')),
+  }).toStrictEqual({
+    sections: ['Layout', 'Persona', 'Agent instructions', 'Shared guidance', 'Summaries'],
+    layouts: ['Edit Layout in Shared guidance', 'Edit Layout in Summaries'],
+  });
 });
 
-test('it reads the prompts again when you press Load them again', async () => {
+test('it reads the prompts again when you press Try again', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],
     'instructions.versions': { versions: [] },
@@ -122,11 +161,14 @@ test('it reads the prompts again when you press Load them again', async () => {
 
   const rendered = renderWithRouter(<InstructionsPage />, { nixie: stub.nixie });
 
-  const again = await rendered.findByRole('button', { name: 'Load them again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   stub.updateValue('instructions.list', {
     prompts: [{ prompt: 'call', version: null, isHere: true, isUsed: true, safety: 'built-in' }],
-    selection: { defaultAgentID: null, agents: [] },
+    selection: {
+      defaultAgentID: 'bee',
+      agents: [{ agentID: 'bee', name: 'Bee', threads: [] }],
+    },
   });
 
   await act(() => {
@@ -260,7 +302,7 @@ test('it previews another agent without the first agent’s draft or thread', as
   expect({
     prompt: prompt.textContent,
     agent: stub.calls.findLast((call) => call.operation === 'instructions.render')?.input,
-    draft: rendered.queryByText('Previewing unsaved text'),
+    draft: rendered.queryByText(/^Previewing unsaved text/u),
   }).toStrictEqual({
     prompt: 'Keep a shopping list.',
     agent: { agentID: 'finch' },
@@ -352,23 +394,145 @@ test('it returns focus from an unsaved preview to the edited words', async () =>
   expect(rendered.queryByLabelText('Full system prompt')).toBeNull();
 });
 
-test('it stops showing a draft preview when the words change', async () => {
+test('it keeps the preview while you type, marked as older, and updates it once you stop', async () => {
   const ctx = setupTest();
-  const rendered = renderWithRouter(<InstructionsPage />, { nixie: ctx.stub.nixie });
+  const rendered = renderWithRouter(<InstructionsPage />, { nixie: ctx.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await rendered.findByText('Saved words');
+  await ctx.user.click(edit);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Speak clearly.');
+
+  const typing = {
+    prompt: rendered.getByLabelText('Full system prompt').textContent,
+    holds: rendered.queryByText('Previewing saved text') !== null,
+    isMarked: rendered.queryByText('Before your latest changes') !== null,
+  };
+
+  ctx.stopTyping();
+
+  await rendered.findByText('Previewing unsaved text of Persona');
+
+  expect({
+    typing,
+    settled: {
+      prompt: rendered.getByLabelText('Full system prompt').textContent,
+      isMarked: rendered.queryByText('Before your latest changes') !== null,
+    },
+    drafts: ctx.stub.calls
+      .filter((call) => call.operation === 'instructions.render')
+      .map((call) => pickField(pickField(call.input, 'draft'), 'body')),
+  }).toStrictEqual({
+    typing: { prompt: 'Saved words', holds: true, isMarked: true },
+    settled: { prompt: 'Speak clearly.', isMarked: false },
+    drafts: [undefined, 'Speak clearly.'],
+  });
+});
+
+test('it keeps the earlier preview when the new one fails, and asks again when you press Try again', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<InstructionsPage />, { nixie: ctx.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await rendered.findByText('Saved words');
+  await ctx.user.click(edit);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Hum.');
+
+  ctx.stub.updateResult('instructions.render', {
+    kind: 'unreachable',
+    operation: 'instructions.render',
+  });
+
+  ctx.stopTyping();
+
+  const alert = await rendered.findByText(/^The preview did not update\./u);
+
+  const failed = {
+    hasRetryInside: alert.querySelector('button') !== null,
+    prompt: rendered.getByLabelText('Full system prompt').textContent,
+    isMarked: rendered.queryByText('Before your latest changes') !== null,
+  };
+
+  ctx.stub.updateValue('instructions.render', {
+    system: 'Hum.',
+    parts: [],
+    tools: [],
+    warnings: [],
+    versions: [],
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+  await rendered.findByText('Previewing unsaved text of Persona');
+
+  expect({
+    failed,
+    prompt: rendered.getByLabelText('Full system prompt').textContent,
+    isMarked: rendered.queryByText('Before your latest changes') !== null,
+  }).toStrictEqual({
+    failed: { hasRetryInside: false, prompt: 'Saved words', isMarked: true },
+    prompt: 'Hum.',
+    isMarked: false,
+  });
+});
+
+test('it keeps no forgotten words in the preview of a draft that failed', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: instructionsModule,
+    path: '/instructions',
+  });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await rendered.findByText('Saved words');
+
+  const updateSaved = (system: string) => {
+    ctx.stub.updateValueByInput('instructions.render', (input) => {
+      if (pickField(input, 'draft') !== undefined) {
+        throw new Error('the draft does not render');
+      }
+
+      return { system, parts: [], tools: [], warnings: [], versions: [] };
+    });
+  };
+
+  updateSaved('Saved words');
+
+  await ctx.user.click(edit);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Hum.');
+
+  // Three forgets take longer than nixie waits after the last key.
+  await rendered.readAgainAfterErase('instructions.render');
+  await rendered.readAgainAfterErase('instructions.render');
+  await rendered.readAgainAfterErase('instructions.render');
+  await rendered.findByText(/^The preview did not update\./u);
+
+  updateSaved('Later words');
+
+  await rendered.readAgainAfterErase('instructions.render');
+  await rendered.findByText('Later words');
+
+  expect(rendered.queryByText('Saved words')).toBeNull();
+});
+
+test('it previews your open draft again when you come back to its agent', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<InstructionsPage />, { nixie: ctx.nixie });
 
   const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
 
   await ctx.user.click(edit);
+  await ctx.user.type(rendered.getByRole('textbox'), 'Count the bees.');
+  await ctx.user.selectOptions(rendered.getByLabelText('Agent'), 'two');
+  await rendered.findByText('Saved words');
+  await ctx.user.selectOptions(rendered.getByLabelText('Agent'), 'one');
+  await rendered.findByText('Previewing unsaved text of Persona');
 
-  const words = rendered.getByRole('textbox');
-
-  await ctx.user.type(words, 'Speak clearly.');
-  await ctx.user.click(rendered.getByRole('button', { name: 'Preview edit' }));
-  await rendered.findByLabelText('Full system prompt');
-  await ctx.user.type(words, ' Be brief.');
-
-  expect(rendered.queryByText('Previewing unsaved text')).toBeNull();
-  expect(words).toHaveValue('Speak clearly. Be brief.');
+  expect(rendered.getByLabelText('Full system prompt')).toHaveTextContent('Count the bees.');
 });
 
 test('it lets you compare the saved prompt with a draft without retyping it', async () => {

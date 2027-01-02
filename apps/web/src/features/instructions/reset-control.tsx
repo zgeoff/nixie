@@ -1,7 +1,7 @@
-import { Pressable } from '@heynixie/design-system';
+import { Inline, Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useInstructionsEdit } from './use-instructions-edit.ts';
 
 export interface ResetControlProps {
@@ -21,7 +21,7 @@ export function ResetControl(props: ResetControlProps): ReactNode {
   const edit = change.edit;
 
   return (
-    <>
+    <Inline>
       <Pressable
         aria-label={`Reset ${props.label}`}
         label={edit.isPending ? 'Resetting…' : 'Reset'}
@@ -37,12 +37,9 @@ export function ResetControl(props: ResetControlProps): ReactNode {
             reset: true,
           });
         }}
-        type="button"
       />
       <PressWait press={change.press} />
-      {edit.isError ? (
-        <p role="alert">{describePressError('The text was not reset.', edit.error)}</p>
-      ) : null}
-    </>
+      <PressError error={edit.error}>The text was not reset.</PressError>
+    </Inline>
   );
 }

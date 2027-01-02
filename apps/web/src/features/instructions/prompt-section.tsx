@@ -1,13 +1,12 @@
-import { Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Badge, Loading, Notice, Section } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { TEMPLATE_PART } from './constants.ts';
 import { formatPromptName } from './format-prompt-name.ts';
 import { isForgottenDraft } from './is-forgotten-draft.ts';
 import { listShownTexts } from './list-shown-texts.ts';
@@ -15,21 +14,29 @@ import { PromptHistory } from './prompt-history.tsx';
 import { ResetControl } from './reset-control.tsx';
 import { SavedNote } from './saved-note.tsx';
 import { TextSection } from './text-section.tsx';
-import type { OnPromptPreview, PromptRead, TextDraft } from './types.ts';
+import type { PreviewJoin, PromptRead, ShownText, TextDraft } from './types.ts';
 
 export interface PromptSectionProps {
   readonly prompt: string;
-  readonly onPreview?: OnPromptPreview | undefined;
+  readonly preview?: PreviewJoin | undefined;
 
   // false for a prompt you changed that this nixie no longer has
   readonly isHere: boolean;
+
+  // Given, the layout gets a section of its own above it.
+  readonly afterLayout?: ReactNode;
 }
 
 // One prompt with its layout, parts and history.
 export function PromptSection(props: PromptSectionProps): ReactNode {
   const nixie = useNixieClient();
   const [drafts, setDrafts] = useState<Readonly<Record<string, TextDraft | null>>>({});
-  const [saved, setSaved] = useState<number | null>(null);
+
+  const [saved, setSaved] = useState<{
+    readonly part: string | null;
+    readonly version: number;
+  } | null>(null);
+
   const read = useQuery(buildOperationQuery(nixie, 'instructions.read', { prompt: props.prompt }));
   const shown = read.data !== undefined && 'parts' in read.data ? read.data : null;
   const name = formatPromptName(props.prompt);
@@ -61,95 +68,117 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
     }
   }
 
+  const texts =
+    shown === null
+      ? []
+      : listShownTexts(shown).filter((text) => props.isHere || text.yours !== null);
+
+  const layout = texts.find((text) => text.part === TEMPLATE_PART);
+  const isLayoutApart = props.afterLayout !== undefined;
+  const scope = props.isHere ? <Badge tone="plain">Every agent</Badge> : null;
+
+  const readState = (
+    <>
+      {read.isPending ? <Loading>Loading the prompt…</Loading> : null}
+      <ReadProblem read={read}>The prompt did not load.</ReadProblem>
+    </>
+  );
+
+  const drawText = (text: ShownText): ReactNode => (
+    <TextSection
+      canReset={props.isHere}
+      draft={drafts[text.part ?? ''] ?? null}
+      name={`${text.label} in ${name}`}
+      onDraft={(draft) => {
+        updateDraft(text.part ?? '', draft);
+      }}
+      onSaved={(version) => {
+        setSaved({ part: text.part, version });
+      }}
+      preview={props.preview}
+      prompt={props.prompt}
+      saved={saved !== null && saved.part === text.part ? saved.version : null}
+      text={text}
+      version={shown?.version ?? null}
+    />
+  );
+
   return (
-    <article
-      aria-label={name}
-      className={css({
-        display: 'flex',
-        flexDirection: 'column',
-        minWidth: '0',
-        gap: '16px',
-        paddingBlock: '20px',
-        borderTopWidth: '1px',
-        borderColor: 'border.hairline',
-      })}
-    >
-      <div className={pageStyles.rowHeader}>
-        <h2 className={css({ textStyle: 'panelTitle' })}>{name}</h2>
-        {props.isHere ? (
-          <span
-            className={css({
-              textStyle: 'noteStrong',
-              backgroundColor: 'bg.slip',
-              borderRadius: 'round',
-              paddingInline: '3',
-              paddingBlock: '1',
-            })}
-          >
-            Every agent
-          </span>
-        ) : null}
-      </div>
-      {read.isPending ? <p className={pageStyles.muted}>Loading the prompt…</p> : null}
-      {read.isError ? (
-        <p role="alert">
-          The prompt did not load. {describeRequestError(read.error)}{' '}
-          <Pressable
-            type="button"
-            label="Try again"
-            kind="plain"
-            size="small"
-            onClick={() => {
-              void read.refetch();
-            }}
-          />
-        </p>
+    <>
+      {isLayoutApart ? (
+        <Section
+          aria-label={`Layout in ${name}`}
+          detail={
+            <>
+              {scope} {layout === undefined ? null : describeSource(layout)}
+            </>
+          }
+          title="Layout"
+        >
+          {readState}
+          {layout === undefined ? null : drawText(layout)}
+        </Section>
       ) : null}
-      {shown === null ? null : (
-        <>
-          <UnusedNote isHere={props.isHere} name={name} onSaved={setSaved} read={shown} />
-          <SafetyNote safety={shown.safety} />
-          <SavedNote version={saved} />
-          {listShownTexts(shown).map((text) =>
-            props.isHere || text.yours !== null ? (
-              <TextSection
-                canReset={props.isHere}
-                draft={drafts[text.part ?? ''] ?? null}
-                key={text.part}
-                name={`${text.label} in ${name}`}
-                onDraft={(draft) => {
-                  updateDraft(text.part ?? '', draft);
-                }}
-                onSaved={setSaved}
-                onPreview={props.onPreview}
-                prompt={props.prompt}
-                text={text}
-                version={shown.version}
-              />
-            ) : null,
-          )}
-          <PromptHistory
-            isEditing={(part) => (drafts[part ?? ''] ?? null) !== null}
-            onUse={(change, source) => {
-              updateDraft(change.part ?? '', {
-                source,
-                text: change.after,
-                start: change.after,
-                base: shown.version,
-                yours: findYours(shown, change.part ?? ''),
-              });
-            }}
-            prompt={props.prompt}
-          />
-        </>
-      )}
-    </article>
+      {props.afterLayout}
+      <Section detail={scope} title={name}>
+        {isLayoutApart ? null : readState}
+        {shown === null ? null : (
+          <>
+            <UnusedNote
+              isHere={props.isHere}
+              name={name}
+              onSaved={(version) => {
+                setSaved({ part: null, version });
+              }}
+              read={shown}
+            />
+            <SafetyNote safety={shown.safety} />
+            <SavedNote version={saved !== null && saved.part === null ? saved.version : null} />
+            {texts
+              .filter((text) => !isLayoutApart || text !== layout)
+              .map((text) => (
+                <Section
+                  aria-label={`${text.label} in ${name}`}
+                  detail={describeSource(text)}
+                  key={text.part}
+                  level={3}
+                  size="group"
+                  title={text.label}
+                >
+                  {drawText(text)}
+                </Section>
+              ))}
+            <PromptHistory
+              isEditing={(part) => (drafts[part ?? ''] ?? null) !== null}
+              onUse={(change, source) => {
+                updateDraft(change.part ?? '', {
+                  source,
+                  text: change.after,
+                  start: change.after,
+                  base: shown.version,
+                  yours: findYours(shown, change.part ?? ''),
+                });
+              }}
+              prompt={props.prompt}
+            />
+          </>
+        )}
+      </Section>
+    </>
   );
 }
 
 // Your words for one part of the prompt, or null for none.
 function findYours(read: PromptRead, part: string): string | null {
   return listShownTexts(read).find((text) => (text.part ?? '') === part)?.yours ?? null;
+}
+
+function describeSource(text: ShownText): string {
+  if (text.builtIn === null) {
+    return 'Yours, for a part that this nixie no longer has';
+  }
+
+  return text.yours === null ? 'Built in' : 'Yours';
 }
 
 interface UnusedNoteProps {
@@ -169,62 +198,55 @@ function UnusedNote(props: UnusedNoteProps): ReactNode {
   }
 
   return (
-    <div className={pageStyles.stack} role="alert">
-      {props.isHere ? (
-        <>
-          <p>
-            nixie uses its built-in words for this prompt, because yours name something that is
-            gone. Change what is wrong, or reset the whole prompt.
-          </p>
-          <ul className={pageStyles.list}>
+    <div role="alert">
+      <Notice
+        action={
+          <ResetControl
+            label={`all of ${props.name}`}
+            onDone={props.onSaved}
+            prompt={read.prompt}
+            version={read.version}
+          />
+        }
+        tone="pink"
+      >
+        {props.isHere ? (
+          <>
+            <p>
+              nixie uses its built-in words for this prompt, because yours name something that is
+              gone. Change what is wrong, or reset the whole prompt.
+            </p>
             {read.issues.map((issue) => (
-              <li key={`${issue.path.join('.')} ${issue.message}`}>{issue.message}</li>
+              <p key={`${issue.path.join('.')} ${issue.message}`}>{issue.message}</p>
             ))}
-          </ul>
-        </>
-      ) : (
-        <p>
-          This nixie has no such prompt, so none of these words are in use. Reset the whole prompt
-          to clear them.
-        </p>
-      )}
-      <div className={pageStyles.actions}>
-        <ResetControl
-          label={`all of ${props.name}`}
-          onDone={props.onSaved}
-          prompt={read.prompt}
-          version={read.version}
-        />
-      </div>
+          </>
+        ) : (
+          <p>
+            This nixie has no such prompt, so none of these words are in use. Reset the whole prompt
+            to clear them.
+          </p>
+        )}
+      </Notice>
     </div>
   );
 }
-
-const warning = css({
-  borderInlineStartWidth: '4px',
-  borderColor: 'bright.yellow',
-  paddingInlineStart: '3',
-  textStyle: 'listDetail',
-});
 
 interface SafetyNoteProps {
   readonly safety: PromptRead['safety'];
 }
 
 function SafetyNote(props: SafetyNoteProps): ReactNode {
-  return match(props.safety)
-    .with('replaced', () => (
-      <p role="note" className={warning}>
-        Your words stand in for the safety part, which keeps text from outside from steering the
-        assistant.
-      </p>
-    ))
-    .with('left-out', () => (
-      <p role="note" className={warning}>
-        Your changes leave out the safety part, which keeps text from outside from steering the
-        assistant.
-      </p>
-    ))
+  const change = match(props.safety)
+    .with('replaced', () => 'Your words stand in for')
+    .with('left-out', () => 'Your changes leave out')
     .with('built-in', null, () => null)
     .exhaustive();
+
+  return change === null ? null : (
+    <Notice tone="yellow">
+      <p role="note">
+        {change} the safety part, which keeps text from outside from steering the assistant.
+      </p>
+    </Notice>
+  );
 }

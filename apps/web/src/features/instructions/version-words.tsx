@@ -1,16 +1,15 @@
 import type { OutputOf } from '@heynixie/contract';
-import { Pressable } from '@heynixie/design-system';
+import { CodeBlock, Empty, Loading, Pressable, Stack } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { WordDiff } from '../../system/text/word-diff.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { VersionChange } from './collect-version-changes.ts';
 import { collectVersionChanges } from './collect-version-changes.ts';
 import { listShownTexts } from './list-shown-texts.ts';
-import { TextDifference } from './text-difference.tsx';
 import type { ShownText } from './types.ts';
 
 export interface VersionWordsProps {
@@ -49,79 +48,63 @@ export function VersionWords(props: VersionWordsProps): ReactNode {
     enabled: before !== null,
   });
 
-  const error = now.error ?? earlier.error;
+  const failed = [now, earlier].filter((read) => read.isError);
 
-  if (error !== null) {
+  if (failed.length > 0) {
     return (
-      <p role="alert">
-        The version did not load. {describeRequestError(error)}{' '}
-        <Pressable
-          kind="plain"
-          size="small"
-          label="Try again"
-          onClick={() => {
-            if (now.isError) {
-              void now.refetch();
-            }
-
-            if (before !== null && earlier.isError) {
-              void earlier.refetch();
-            }
-          }}
-        />
-      </p>
+      <ReadProblem
+        read={{
+          isError: true,
+          isFetching: failed.some((read) => read.isFetching),
+          error: failed[0]?.error,
+          refetch: () => Promise.all(failed.map((read) => read.refetch())),
+        }}
+      >
+        The version did not load.
+      </ReadProblem>
     );
   }
 
   if (now.data === undefined || (before !== null && earlier.data === undefined)) {
-    return <p className={pageStyles.muted}>Loading the version…</p>;
+    return <Loading>Loading the version…</Loading>;
   }
 
   const was = before === null || earlier.data === undefined ? [] : listTexts(earlier.data);
   const changes = collectVersionChanges(was, listTexts(now.data));
 
   return (
-    <>
-      {changes.length === 0 ? <p className={pageStyles.muted}>The text is unchanged.</p> : null}
+    <Stack>
+      {changes.length === 0 ? <Empty>The text is unchanged.</Empty> : null}
       {changes.map((change) => (
-        <div className={pageStyles.stack} key={change.part}>
+        <Stack gap="tight" key={change.part}>
           <strong>{change.label}</strong>
-          <TextDifference
-            after={change.after}
-            before={change.before}
-            label={`What version ${String(props.version)} changed in ${change.label}`}
-          />
+          <CodeBlock label={`What version ${props.version} changed in ${change.label}`}>
+            <WordDiff after={change.after} before={change.before} />
+          </CodeBlock>
           {match(change.became)
             .with('yours', () =>
               props.isEditing(change.part) ? (
-                <p className={pageStyles.muted}>
-                  Save or cancel your edit of this text to use these words.
-                </p>
+                <p>Save or cancel your edit of this text to use these words.</p>
               ) : (
-                <div className={pageStyles.actions}>
+                <div>
                   <Pressable
                     aria-label={`Use this text of ${change.label}`}
+                    kind="plain"
                     label="Use this text"
-                    size="small"
-                    kind="sky"
                     onClick={() => {
                       props.onUse(change);
                     }}
-                    type="button"
+                    size="small"
                   />
                 </div>
               ),
             )
-            .with('built-in', () => (
-              <p className={pageStyles.muted}>It went back to the built-in text.</p>
-            ))
-            .with('gone', () => (
-              <p className={pageStyles.muted}>This nixie no longer has this part.</p>
-            ))
+            .with('built-in', () => <p>It went back to the built-in text.</p>)
+            .with('gone', () => <p>This nixie no longer has this part.</p>)
             .exhaustive()}
-        </div>
+        </Stack>
       ))}
-    </>
+    </Stack>
   );
 }
 
