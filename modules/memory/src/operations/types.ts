@@ -17,7 +17,6 @@ export interface MemoryParts extends Pick<
   | 'readMomentsOf'
   | 'probeOwnMessage'
   | 'probeOwnTurn'
-  | 'readOwnNotesGrant'
   | 'scrubText'
 > {
   readonly items: MemoryItems;

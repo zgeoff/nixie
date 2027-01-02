@@ -2,6 +2,7 @@ import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, DescriptionField, Operation, ReadTx } from '@heynixie/kernel';
 import { requireReach } from '@heynixie/versions';
 import type { Reach } from '@heynixie/versions';
+import invariant from 'tiny-invariant';
 import type { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { editInput } from '../../inputs/edit-input.ts';
@@ -16,7 +17,6 @@ import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import type { FoundItem } from '../../items/read-memory-items.ts';
-import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
@@ -50,13 +50,7 @@ export function buildEdit(
     check: async (input, tx) => {
       const found = await readEditable(tx, parts, input, tx.action);
 
-      if (found.kind === 'refused') {
-        return found;
-      }
-
-      const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, listTouched(found));
-
-      return ownNotes === null ? undefined : refuse(ownNotes);
+      return found.kind === 'refused' ? found : undefined;
     },
     impact: async (input, tx) => {
       const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
@@ -94,12 +88,6 @@ export function buildEdit(
 
       if (editable.kind === 'refused') {
         return editable;
-      }
-
-      const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, listTouched(editable));
-
-      if (ownNotes !== null) {
-        return refuse(ownNotes);
       }
 
       const edited = await writeNextVersion(tx, parts, editable);
@@ -142,14 +130,11 @@ async function readEditable(
 
   const stale = pickItemRefusal(lookup, input.version, parts.ownerName);
 
-  if (stale !== null || lookup.kind !== 'found') {
-    return refuse(
-      stale ?? {
-        kind: 'not-found',
-        message: 'No memory item has that ID. Find it with memory_recall.',
-      },
-    );
+  if (stale !== null) {
+    return refuse(stale);
   }
+
+  invariant(lookup.kind === 'found', 'an item that is missing or damaged was refused');
 
   const merged = await readMergedSources(tx, parts, input.mergedItemIDs ?? [], reach);
   const rows = await readLabelRows(tx, parts, { reach });
@@ -254,10 +239,6 @@ function isSameBody(next: StoredBody, current: StoredBody): boolean {
     JSON.stringify(next) ===
     JSON.stringify({ ...current, sources: collectUniqueSources(current.sources) })
   );
-}
-
-function listTouched(edit: Edit) {
-  return [edit.found.item.body.subject, edit.next.subject];
 }
 
 const SUBJECT_WORDS = {
