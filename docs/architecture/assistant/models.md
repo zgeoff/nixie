@@ -64,8 +64,8 @@ on the profile. A failed catalogue refresh leaves the last successful list avail
 nixie records what a request cost when it records how the request ended. Saving the two together
 keeps a restart from counting the same reply twice. A request the provider refused for free counts
 as zero. A request cut short by a restart can lack usage, and a model can lack a price. nixie counts
-those unknown charges separately so the user can tell when the dollar total is incomplete. A charge
-keeps its total when its account is unknown.
+those unknown charges separately so the user can tell when the dollar total is incomplete. nixie
+keeps the total of an earlier charge even when it cannot tell which account paid.
 
 A plan can cover a request that has a list price. The user can compare the work on two models at
 those prices even when the provider bills a fixed fee. nixie keeps the price apart from the user's
