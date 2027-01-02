@@ -189,7 +189,7 @@ export const RULE_SETTINGS = {
   lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
 } as const satisfies RuleSettings;
 
-// The settings of Google that a deployment leaves out: 2 minutes and 2 days.
+// The settings of Google that a deployment leaves out: 2 minutes.
 export const GOOGLE_SETTINGS = {
   gmailPollIntervalMs: 2 * 60 * 1000,
 } as const satisfies GoogleSettings;

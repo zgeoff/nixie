@@ -199,8 +199,6 @@ export interface RuleSettings {
 export interface GoogleSettings {
   // how often nixie looks for new mail in each account
   readonly gmailPollIntervalMs: number;
-
-  // how long an account stays broken before the assistant hears of it again
 }
 
 // How the waits for news from outside behave, whichever feature the news comes from.

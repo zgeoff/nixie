@@ -1459,6 +1459,52 @@ test('it sends no second try while a call is live, and tells the browser afterwa
   expect([during, ctx.posted.length]).toStrictEqual([1, 2]);
 });
 
+test('it brings new words after a call that held them back', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'roses', text: 'The roses are dry.' });
+  await ctx.pass(30);
+
+  const sinceMs = ctx.world.beds[0]?.sinceMs ?? 0;
+
+  ctx.answers.set(
+    PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  ctx.world.beds = [
+    {
+      subject: { type: 'garden.bed', id: 'roses' },
+      sinceMs,
+      rewordedAtMs: ctx.now(),
+      level: 'alert',
+      text: 'The roses need a gardener.',
+    },
+  ];
+
+  await ctx.touchBeds();
+  await ctx.pass(30);
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  ctx.world.isCallLive = true;
+
+  await ctx.pass(90);
+
+  ctx.world.isCallLive = false;
+
+  await ctx.pass(90);
+
+  expect(ctx.listReceived(phone).at(-1)).toStrictEqual({
+    text: 'The roses need a gardener.',
+    link: `${NIXIE_ORIGIN}/approvals`,
+    isLoud: false,
+  });
+});
+
 test('it never repeats a push that the push service refuses for good', async () => {
   const ctx = await setupTest();
 
