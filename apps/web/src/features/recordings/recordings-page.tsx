@@ -1,67 +1,34 @@
-import { ConnectionHeading, Icon, Pressable } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Icon, Loading, Notice, Page, PageHeader } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { AccountControls } from '../../system/modules/account-controls.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { AccountsLink } from '../../system/modules/accounts-link.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ListenerForm } from './listener-form.tsx';
 
-// Whether nixie can listen to a recording, who listens, and what a question costs.
+// Who listens to a recording, and what a question costs.
 export function RecordingsPage(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'recordings.read', {}));
   const recordings = read.data;
 
   return (
-    <main className={pageStyles.page}>
-      <ConnectionHeading
+    <Page>
+      <PageHeader
+        actions={<AccountsLink />}
+        icon={<Icon name="mic" size="26" />}
         title="Recordings"
-        needsSetup={recordings === undefined ? undefined : !recordings.isConnected}
-      >
-        <Icon name="mic" size="26" />
-      </ConnectionHeading>
-      {read.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading how nixie listens…
-        </p>
-      ) : null}
-      {read.isError ? (
-        <p role="alert">
-          This page did not load. {describeRequestError(read.error)}{' '}
-          <Pressable
-            label="Load it again"
-            kind="plain"
-            size="medium"
-            onClick={() => {
-              void read.refetch();
-            }}
-          />
-        </p>
-      ) : null}
-      {recordings === undefined ? null : (
-        <>
-          <div className={css({ display: 'grid', gap: '2', maxWidth: '68ch' })}>
-            <h2 className={pageStyles.subheading}>{recordings.listener}</h2>
-            <p className={css({ textStyle: 'lead' })}>
-              {recordings.isConnected
-                ? 'The assistant can answer questions about recordings you attach.'
-                : `nixie can’t listen to recordings yet. ${recordings.unavailable?.message ?? 'Choose an account and allow recordings before asking about one.'}`}
-            </p>
-            <p className={pageStyles.muted}>
-              You can attach recordings and use voice typing without an account.
-            </p>
-            <p className={css({ textStyle: 'reason' })}>
-              When the assistant asks about a recording, nixie sends the recording to{' '}
-              {recordings.listener}, at {new URL(recordings.origin).host}.
-            </p>
-          </div>
-          <AccountControls purposes={['recordings']} />
-          <ListenerForm recordings={recordings} />
-        </>
+      />
+      {read.isPending ? <Loading>Loading the recording settings…</Loading> : null}
+      <ReadProblem read={read}>The recording settings did not load.</ReadProblem>
+      {recordings === undefined || recordings.isConnected ? null : (
+        <Notice title="The assistant can’t listen to recordings yet" tone="pink">
+          {recordings.unavailable?.message ?? 'Choose an account and allow recordings for it.'} You
+          can still attach recordings and use voice typing.
+        </Notice>
       )}
-    </main>
+      {recordings === undefined ? null : <ListenerForm recordings={recordings} />}
+    </Page>
   );
 }

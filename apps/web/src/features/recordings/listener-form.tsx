@@ -1,22 +1,21 @@
 import type { InputOf } from '@heynixie/contract';
-import { Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { FieldGrid, Inline, Pressable, Section, Stack, TextField } from '@heynixie/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { AccountControls } from '../../system/modules/account-controls.tsx';
 import { AccountPicker } from '../../system/modules/account-picker.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatPrice } from './format-price.ts';
 import { parsePrice } from './parse-price.ts';
 import type { RecordingsRead } from './types.ts';
 
-export interface ListenerFormProps {
+interface ListenerFormProps {
   readonly recordings: RecordingsRead;
 }
 
@@ -118,148 +117,124 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
 
   const hasChanges = changes === null || Object.keys(changes).length > 0;
   const canSave = !change.isPending && model.trim() !== '' && hasChanges;
+  const refusal = 'Enter a price in dollars, such as 0 or 0.009.';
 
   return (
-    <form
-      aria-label="Model and prices"
-      className={pageStyles.stack}
-      onSubmit={(event) => {
-        event.preventDefault();
+    <>
+      <Section title="Model and prices">
+        <form
+          aria-label="Model and prices"
+          onSubmit={(event) => {
+            event.preventDefault();
 
-        if (!canSave) {
-          return;
-        }
+            if (!canSave) {
+              return;
+            }
 
-        if (changes === null) {
-          setRefused(true);
+            if (changes === null) {
+              setRefused(true);
 
-          return;
-        }
+              return;
+            }
 
-        change.mutate(changes, {
-          onSuccess: () => {
-            setDraft((current) => dropSaved(current, draft));
-          },
-        });
-      }}
-    >
-      <div
-        className={css({
-          borderTopWidth: '1px',
-          borderColor: 'border.hairline',
-          paddingTop: '4',
-          display: 'grid',
-          gap: '2',
-        })}
-      >
-        <h2 className={pageStyles.subheading}>Model and prices</h2>
-        <p className={pageStyles.muted}>
-          Another account or model clears your prices. Leave a price blank to use the suggested one.
-          In Spending you’ll see the cost of each question plus the seconds of audio the assistant
-          sends.
-        </p>
-      </div>
-      <AccountPicker
-        purpose="recordings"
-        connectionID={connectionID}
-        onPick={(id, product, suggested) => {
-          editChoice({
-            connectionID: id,
-            ...(product === null ? {} : { provider: product }),
-            ...(product !== provider && suggested !== null ? { model: suggested } : {}),
-          });
-        }}
-      />
-      <div
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,12rem),1fr))',
-          gap: '4',
-          alignItems: 'end',
-        })}
-      >
-        <TextField
-          label="Model"
-          placeholder="Model ID"
-          autoCapitalize="none"
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(event) => {
-            editChoice({ model: event.target.value });
+            change.mutate(changes, {
+              onSuccess: () => {
+                setDraft((current) => dropSaved(current, draft));
+              },
+            });
           }}
-          value={model}
-        />
-        <TextField
-          label="Dollars per second"
-          aria-invalid={isRefused && dollarsPerSecond === undefined}
-          aria-describedby={
-            isRefused && dollarsPerSecond === undefined ? 'recording-price-error' : undefined
-          }
-          placeholder="0.009"
-          autoComplete="off"
-          inputMode="decimal"
-          onBlur={(event) => {
-            edit('dollarsPerSecond', event.target.value, true);
-          }}
-          onChange={(event) => {
-            edit('dollarsPerSecond', event.target.value);
-            setRefused(false);
-          }}
-          value={second}
-        />
-        <TextField
-          label="Dollars per question"
-          aria-invalid={isRefused && dollarsPerQuestion === undefined}
-          aria-describedby={
-            isRefused && dollarsPerQuestion === undefined ? 'recording-price-error' : undefined
-          }
-          placeholder="0.01"
-          autoComplete="off"
-          inputMode="decimal"
-          onBlur={(event) => {
-            edit('dollarsPerQuestion', event.target.value, true);
-          }}
-          onChange={(event) => {
-            edit('dollarsPerQuestion', event.target.value);
-            setRefused(false);
-          }}
-          value={question}
-        />
-      </div>
-      <div className={pageStyles.actions}>
-        <Pressable
-          kind="sky"
-          size="medium"
-          type="submit"
-          disabled={!canSave}
-          label={change.isPending ? 'Saving…' : 'Save changes'}
-        />
-        {hasChanges ? (
-          <Pressable
-            kind="plain"
-            size="medium"
-            disabled={change.isPending}
-            label="Cancel"
-            onClick={() => {
-              setDraft({});
-              setRefused(false);
+        >
+          <Stack>
+            <FieldGrid>
+              <AccountPicker
+                connectionID={connectionID}
+                onPick={(id, product, suggested) => {
+                  editChoice({
+                    connectionID: id,
+                    ...(product === null ? {} : { provider: product }),
+                    ...(product !== provider && suggested !== null ? { model: suggested } : {}),
+                  });
+                }}
+                purpose="recordings"
+              />
+              <TextField
+                autoCapitalize="none"
+                autoComplete="off"
+                hint="Another account or model clears the prices."
+                label="Model"
+                onChange={(event) => {
+                  editChoice({ model: event.target.value });
+                }}
+                placeholder="Model ID"
+                spellCheck={false}
+                value={model}
+              />
+              <TextField
+                autoComplete="off"
+                error={isRefused && dollarsPerSecond === undefined ? refusal : undefined}
+                hint="Blank takes the suggested price."
+                inputMode="decimal"
+                label="Dollars per second"
+                onBlur={(event) => {
+                  edit('dollarsPerSecond', event.target.value, true);
+                }}
+                onChange={(event) => {
+                  edit('dollarsPerSecond', event.target.value);
+                  setRefused(false);
+                }}
+                placeholder="0.009"
+                value={second}
+              />
+              <TextField
+                autoComplete="off"
+                error={isRefused && dollarsPerQuestion === undefined ? refusal : undefined}
+                hint="Blank takes the suggested price."
+                inputMode="decimal"
+                label="Dollars per question"
+                onBlur={(event) => {
+                  edit('dollarsPerQuestion', event.target.value, true);
+                }}
+                onChange={(event) => {
+                  edit('dollarsPerQuestion', event.target.value);
+                  setRefused(false);
+                }}
+                placeholder="0.01"
+                value={question}
+              />
+            </FieldGrid>
+            <Inline>
+              <Pressable
+                disabled={!canSave}
+                kind="sky"
+                label={change.isPending ? 'Saving…' : 'Save'}
+                size="medium"
+                type="submit"
+              />
+              {hasChanges ? (
+                <Pressable
+                  disabled={change.isPending}
+                  kind="plain"
+                  label="Cancel"
+                  onClick={() => {
+                    setDraft({});
+                    setRefused(false);
 
-              change.reset();
-            }}
-          />
-        ) : null}
-        {change.isSuccess && !hasChanges ? <p role="status">Model and prices saved.</p> : null}
-      </div>
-      {isRefused ? (
-        <p id="recording-price-error" role="alert">
-          Enter a price in dollars, such as 0 or 0.009.
-        </p>
-      ) : null}
-      <PressWait press={press} />
-      {change.isError ? (
-        <p role="alert">{describePressError('Nothing was changed.', change.error)}</p>
-      ) : null}
-    </form>
+                    change.reset();
+                  }}
+                  size="medium"
+                />
+              ) : null}
+              {change.isSuccess && !hasChanges ? <p role="status">Saved.</p> : null}
+            </Inline>
+            <PressWait press={press} />
+            <PressError error={change.error}>Nothing was changed.</PressError>
+          </Stack>
+        </form>
+      </Section>
+      {connectionID === null ? null : (
+        <AccountControls account={{ connectionID }} purpose="recordings" />
+      )}
+    </>
   );
 }
 
