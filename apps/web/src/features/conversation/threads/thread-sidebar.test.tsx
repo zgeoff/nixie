@@ -675,3 +675,30 @@ test.each([
 
   expect(rendered.getByRole('link', { name: 'Rock garden' })).toBe(link);
 });
+
+test('it keeps the focus on the pin of a thread that moves between the lists', async () => {
+  const stub = buildStubNixie({
+    'conversation.list': {
+      items: ['loft', 'roof'].map((threadID) => ({
+        threadID,
+        subject: `The ${threadID}`,
+        heartbeatMinutes: null,
+        participants: [],
+        membershipVersion: 1,
+        messageID: null,
+      })),
+      next: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<ThreadSidebar />, { nixie: stub.nixie });
+  const user = userEvent.setup();
+
+  const pin = await rendered.findByRole('button', { name: 'Pin The loft' });
+
+  await user.click(pin);
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Unpin The loft' })).toHaveFocus();
+  });
+});

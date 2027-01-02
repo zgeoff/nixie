@@ -134,7 +134,9 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
                     : controls[control].hint}
                 </span>
               }
-              key={control}
+
+              // Pause and Resume take turns in one row, so the button you pressed keeps the focus.
+              key={control === 'stop' || state === 'paused-by-nixie' ? control : 'hold'}
               title={controls[control].title}
             />
           ))}

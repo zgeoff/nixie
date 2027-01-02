@@ -2,10 +2,12 @@ import { Empty, ListHeading, Loading, SearchForm } from '@heynixie/design-system
 import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useRef } from 'react';
 import { ReadProblem } from '../../../system/act/read-problem.tsx';
 import { useListSearch } from '../../../system/act/use-list-search.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import { useKeptFocus } from '../../../system/utils/use-kept-focus.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
 import { HomeTitleProblem } from './home-title-problem.tsx';
 import { MoreThreads } from './more-threads.tsx';
@@ -79,12 +81,16 @@ export function ThreadSidebar(): ReactNode {
 
   const pinned = new Set(pins.ids);
 
+  const area = useRef<HTMLDivElement>(null);
+
+  useKeptFocus(area);
+
   const visible = [...rows.keys()].filter((id) =>
     id === CONVERSATION_THREAD_ID ? searching && hasConversation : searching || !pinned.has(id),
   );
 
   return (
-    <div className={sidebar}>
+    <div className={sidebar} ref={area}>
       <div className={toolbar}>
         <SearchForm
           label="Find a thread"

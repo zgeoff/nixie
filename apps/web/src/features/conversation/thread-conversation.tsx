@@ -2,7 +2,7 @@ import { Ground, Loading, Note, ReadFailure } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -15,6 +15,7 @@ import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import type { InboxID } from '../../system/types.ts';
+import { useKeptFocus } from '../../system/utils/use-kept-focus.ts';
 import { collectTurnReply } from './collect-turn-reply.ts';
 import { Composer } from './composer/composer.tsx';
 import type { Draft } from './composer/types.ts';
@@ -149,6 +150,9 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const members = props.members;
   const departedMembers = props.departedMembers;
   const isGroup = (members?.length ?? 0) > 1;
+  const page = useRef<HTMLElement>(null);
+
+  useKeptFocus(page);
 
   const inboxIDs = useMemo(
     () => members?.map((member) => member.inboxID) ?? (inboxID === null ? [] : [inboxID]),
@@ -322,7 +326,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   // The composer and the unsent messages stay while the conversation loads or fails to, so a
   // slow or lost connection never hides words the owner has not sent.
   const content = (
-    <main className={layout}>
+    <main className={layout} ref={page}>
       {inboxIDs
         .filter((id) => id !== CONVERSATION_THREAD_ID)
         .map((id) => (

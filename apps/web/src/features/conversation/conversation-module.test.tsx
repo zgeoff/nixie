@@ -94,6 +94,10 @@ test('it shows a message that nixie gave up on before it could go as not sent, f
   await user.click(rendered.getByRole('button', { name: 'Discard' }));
 
   expect(rendered.queryByText('Order the bulbs')).toBeNull();
+
+  await waitFor(() => {
+    expect(document.body).not.toHaveFocus();
+  });
 });
 
 test('it shows the line of a fresh start below the old message once you press the button, and drops the failure notice', async () => {
