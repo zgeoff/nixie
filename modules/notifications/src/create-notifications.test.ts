@@ -254,6 +254,15 @@ async function setupTest(options: NotificationsOptions = {}) {
     },
     touchBeds,
 
+    // Says that what waits changed, as a source that wakes on no subject type has to.
+    noteWaitingChanged: async () => {
+      await ctx.kernel.write(readParts().garden, (tx) =>
+        readParts().notifications.noteWaitingChanged(tx.wired),
+      );
+
+      await waitForQuiet();
+    },
+
     // Moves the clock a second at a time, so each worker wakes at its own time.
     pass: async (seconds: number) => {
       for (let second = 0; second < seconds; second += 1) {
@@ -368,6 +377,28 @@ test('it gives a line to what waits in every source', async () => {
 
   expect(ctx.listReceived(phone)).toStrictEqual([
     { text: 'roses\ngravel', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+  ]);
+});
+
+test('it reads the sources again when told that what waits changed', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  ctx.world.paths.push({
+    subject: { type: 'garden.bed', id: 'gravel' },
+    sinceMs: ctx.now(),
+    level: 'alert',
+    text: 'gravel',
+  });
+
+  await ctx.noteWaitingChanged();
+  await ctx.pass(30);
+
+  expect(ctx.listReceived(phone)).toStrictEqual([
+    { text: 'gravel', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
   ]);
 });
 

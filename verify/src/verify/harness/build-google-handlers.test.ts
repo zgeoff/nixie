@@ -40,6 +40,22 @@ test('it refuses a mail to an account that the stand-in does not know', () => {
   ).toThrow('has no account reed@example.org, only fern@example.org, moss@example.org');
 });
 
+test('it ends the sign-in of the account that the check names', async () => {
+  const ctx = setupTest();
+
+  const ended = await ctx.handlers.endGoogleSignIn({ account: 'moss@example.org' });
+
+  expect(ended).toStrictEqual({ account: 'moss@example.org' });
+});
+
+test('it refuses to end the sign-in of an account that the stand-in does not know', () => {
+  const ctx = setupTest();
+
+  expect(() => ctx.handlers.endGoogleSignIn({ account: 'reed@example.org' })).toThrow(
+    'has no account reed@example.org, only fern@example.org, moss@example.org',
+  );
+});
+
 test('it lists the mail that an account sent, and leaves out the mail that came', async () => {
   const ctx = setupTest();
   const mailbox = ctx.google.gmail.open('fern@example.org');

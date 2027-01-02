@@ -10,6 +10,7 @@ import {
   buildEditSchedule,
   buildListSchedules,
   buildScheduleThread,
+  readHeldSchedules,
   writeDueSchedule,
   writeRetiredAgentSchedules,
 } from './index.ts';
@@ -372,6 +373,7 @@ test('it holds an unavailable opening and cancels it on retirement', async () =>
   await ctx.host.runWorker('timers.due-timers');
 
   const held = await ctx.owner.act('conversation.list-schedules', {});
+  const checked = await ctx.host.read(ctx.feature, (tx) => readHeldSchedules(tx));
 
   ctx.state.unavailable = false;
 
@@ -383,6 +385,7 @@ test('it holds an unavailable opening and cancels it on retirement', async () =>
 
   expect({
     held,
+    checked,
     retired: await ctx.owner.act('conversation.list-schedules', {}),
     opened: await ctx.host.readKindPayloads('conversation.fixture-opened'),
   }).toMatchObject({
@@ -392,6 +395,7 @@ test('it holds an unavailable opening and cancels it on retirement', async () =>
         items: [{ state: 'held', nextAtMs: null, reason: 'The cataloguer is unavailable.' }],
       },
     },
+    checked: [{ reason: 'The cataloguer is unavailable.' }],
     retired: { kind: 'done', value: { items: [{ state: 'cancelled', nextAtMs: null }] } },
     opened: [],
   });

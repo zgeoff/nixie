@@ -15,7 +15,15 @@ async function setupTest() {
   // What the check of the pump reports, which a test changes.
   const pump: { report: PartReport } = { report: { isReady: true } };
 
+  // How many commits said that what is open changed.
+  const said = { changes: 0 };
+
   const health = createHealth({
+    onIssuesChanged: () => {
+      said.changes += 1;
+
+      return Promise.resolve();
+    },
     checks: [
       {
         part: 'pump',
@@ -59,6 +67,7 @@ async function setupTest() {
   });
 
   return {
+    said,
     pump,
     pass: async (): Promise<void> => {
       host.clock.advance(60_000);
@@ -116,4 +125,40 @@ test('it tells each thread that waits for platform issues when one starts and wh
     started: heard.filter((words) => words.includes('started')).length,
     cleared: heard.filter((words) => words.includes('cleared')).length,
   }).toStrictEqual({ started: 2, cleared: 2 });
+});
+
+test('it says that what is open changed once for each open, text change and close', async () => {
+  const ctx = await setupTest();
+
+  const counts: number[] = [];
+
+  ctx.pump.report = {
+    isReady: false,
+    issues: [{ key: 'pump', text: 'The pump is dry.', needsUser: true }],
+  };
+
+  await ctx.pass();
+
+  counts.push(ctx.said.changes);
+
+  await ctx.pass();
+
+  counts.push(ctx.said.changes);
+
+  ctx.pump.report = {
+    isReady: false,
+    issues: [{ key: 'pump', text: 'The pump is stuck.', needsUser: true }],
+  };
+
+  await ctx.pass();
+
+  counts.push(ctx.said.changes);
+
+  ctx.pump.report = { isReady: true };
+
+  await ctx.pass();
+
+  counts.push(ctx.said.changes);
+
+  expect(counts).toStrictEqual([1, 1, 2, 3]);
 });
