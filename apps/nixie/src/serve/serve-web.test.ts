@@ -344,6 +344,17 @@ async function setupTest() {
 
       return started.nixie;
     },
+
+    // nixie makes the key of its notifications after the start, which writes to the log.
+    readStartedHeadSeq: async (nixie: NixieHost) => {
+      await waitFor(async () => {
+        const read = await nixie.you.act('notifications.read', {});
+
+        expect(read).toMatchObject({ kind: 'done', value: { publicKey: expect.any(String) } });
+      });
+
+      return nixie.host.readHeadSeq();
+    },
   };
 }
 
@@ -730,7 +741,7 @@ test('it runs no other operation for a reader token, and notes no refusal of it'
 
   ctx.attach(nixie);
 
-  const headSeq = await nixie.host.readHeadSeq();
+  const headSeq = await ctx.readStartedHeadSeq(nixie);
 
   const posted = await ctx
     .buildClient('dashboard-token')
@@ -797,7 +808,7 @@ test('it adds nothing to the log for a code nixie never made', async () => {
 
   ctx.attach(nixie);
 
-  const headSeq = await nixie.host.readHeadSeq();
+  const headSeq = await ctx.readStartedHeadSeq(nixie);
 
   const refused = await toSettledResult(
     ctx.buildClient(null).session.enrol({
