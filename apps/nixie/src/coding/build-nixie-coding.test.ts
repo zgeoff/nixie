@@ -57,6 +57,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   return {
     outside,
+    openThread: testHost.openThread,
     requests: testHost.scripted.requests,
     you,
     host: testHost.nixie.host,
@@ -244,6 +245,7 @@ test('it offers every coding tool once a service is connected, in words that nam
 
 test('it brings the memories that bear on a start before the next request', async () => {
   const ctx = await setupTest([
+    { text: 'Morning.' },
     {
       toolUses: [
         {
@@ -262,6 +264,12 @@ test('it brings the memories that bear on a start before the next request', asyn
 
   await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
 
+  const desk = await ctx.openThread();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
   // A memory comes only when its words are rare enough among the rest.
   const facts = [
     'The orchard gate hangs on brass hinges',
@@ -275,12 +283,12 @@ test('it brings the memories that bear on a start before the next request', asyn
   ];
 
   for (const text of facts) {
-    const kept = await buildAssistantMemory(ctx).act('memory.remember', {
+    const kept = await buildAssistantMemory(ctx, desk).act('memory.remember', {
       text,
       gist: 'a fact',
       topic: 'Home',
       subject: 'owner',
-      sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
+      sourceIDs: [{ type: 'threads.thread', id: desk.inboxID }],
     });
 
     invariant(kept.kind === 'done', JSON.stringify(kept));
@@ -289,12 +297,12 @@ test('it brings the memories that bear on a start before the next request', asyn
   await postTestMessage(ctx.you, { message: 'Go on, please.' });
 
   await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
+    expect(ctx.requests).toHaveLength(3);
   });
 
   const holding = ctx.requests.map((request) =>
     JSON.stringify(request.messages).includes('The orchard gate hangs on brass hinges'),
   );
 
-  expect(holding).toStrictEqual([false, true]);
+  expect(holding).toStrictEqual([false, false, true]);
 });

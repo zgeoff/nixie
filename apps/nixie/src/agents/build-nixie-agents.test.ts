@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field as inputField } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import type { RuleInput } from '@heynixie/rules';
@@ -17,8 +16,10 @@ import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../start/test-utils/stop-test-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { openTestThread } from '../test-utils/open-test-thread.ts';
 import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
+import { readTestThread } from '../test-utils/read-test-thread.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
 interface NewAgent {
@@ -975,11 +976,13 @@ test('it lets an agent with memory off use its memory tools on its own memories 
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
-  const thread = { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] };
+
+  const thread = await openTestThread(nixie.you);
+
   const fact = { topic: 'Home', subject: 'owner' } as const;
 
   const sources = {
-    sourceIDs: [{ type: 'threads.thread' as const, id: CONVERSATION_THREAD_ID }],
+    sourceIDs: [{ type: 'threads.thread' as const, id: thread.inboxID }],
   };
 
   const original = nixie.host.capability(getTestAgent(nixie), ['memory.remember'], thread);
@@ -1054,10 +1057,14 @@ test('it gives the original agent the notes and moments saved without a mark, re
 
   invariant(posted.kind === 'done');
 
+  const desk = await readTestThread(nixie.you);
+
+  invariant(desk !== null, 'the post opened a thread');
+
   const reach = ['notebook.write', 'notebook.read', 'moments.keep', 'moments.read'] as const;
-  const thread = { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] };
+  const thread = { cause: desk.cause };
   const original = nixie.host.capability(getTestAgent(nixie), [...reach], thread);
-  const said = { type: 'threads.message', id: posted.value.messageID } as const;
+  const said = { type: 'conversation.message', id: posted.value.messageID } as const;
 
   const written = await original.act('notebook.write', { title: 'Beds', body: 'Water.' });
   const kept = await original.act('moments.keep', { first: said, last: said, title: 'Beds' });
@@ -1115,6 +1122,9 @@ test('it gives neither agent private items made by a different actor', async () 
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
+
+  const desk = await openTestThread(nixie.you);
+
   const yours = nixie.host.capability(nixie.actors.owner, ['memory.remember']);
 
   const remembered = await yours.act('memory.remember', {
@@ -1122,7 +1132,7 @@ test('it gives neither agent private items made by a different actor', async () 
     gist: 'where the shed key is',
     topic: 'Home',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
+    sourceIDs: [{ type: 'threads.thread', id: desk.inboxID }],
   });
 
   invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
@@ -1153,7 +1163,10 @@ test("it refuses to forget another agent's system memory without asking you firs
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
-  const thread = { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] };
+
+  const desk = await openTestThread(nixie.you);
+
+  const thread = { cause: desk.cause };
 
   const remembered = await nixie.host
     .capability(getTestAgent(nixie), ['memory.remember'], thread)
@@ -1162,7 +1175,7 @@ test("it refuses to forget another agent's system memory without asking you firs
       gist: 'greenhouse key',
       topic: 'Home',
       subject: 'owner',
-      sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
+      sourceIDs: [{ type: 'threads.thread', id: desk.inboxID }],
       isSystem: true,
     });
 
@@ -1189,10 +1202,12 @@ test('it names each memory on the card that asks you before an agent forgets it'
 
   const nixie = ctx.readRunning().nixie;
 
+  const desk = await openTestThread(nixie.you);
+
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['memory.remember', 'memory.forget'],
-    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
+    { cause: desk.cause },
   );
 
   const remembered = await assistant.act('memory.remember', {
@@ -1200,7 +1215,7 @@ test('it names each memory on the card that asks you before an agent forgets it'
     gist: 'greenhouse key',
     topic: 'Home',
     subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
+    sourceIDs: [{ type: 'threads.thread', id: desk.inboxID }],
   });
 
   invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
@@ -1230,18 +1245,19 @@ test('it lets you read, mark and forget what a retired agent saved', async () =>
 
   const nixie = ctx.readRunning().nixie;
 
+  const desk = await openTestThread(nixie.you);
   const second = await ctx.createAgent({ tools: ['memory_remember'], memory: true });
 
   const remembered = await nixie.host
     .capability(second.actor, ['memory.remember'], {
-      cause: [{ type: 'threads.thread', id: 'garden-inbox' }],
+      cause: desk.cause,
     })
     .act('memory.remember', {
       text: 'The roses need shade.',
       gist: 'where the roses go',
       topic: 'Garden',
       subject: 'owner',
-      sourceIDs: [{ type: 'threads.thread', id: 'garden-inbox' }],
+      sourceIDs: [{ type: 'threads.thread', id: desk.inboxID }],
     });
 
   invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
@@ -1282,6 +1298,10 @@ test.each(['notebook', 'moments'] as const)(
 
     invariant(posted.kind === 'done');
 
+    const desk = await readTestThread(nixie.you);
+
+    invariant(desk !== null, 'the post opened a thread');
+
     await nixie.you.act('rules.change', {
       kind: 'write',
       body: { name: 'ask before an edit', ruling: 'ask', effects: [`${feature}.edit`] },
@@ -1290,10 +1310,10 @@ test.each(['notebook', 'moments'] as const)(
     const assistant = nixie.host.capability(
       getTestAgent(nixie),
       ['notebook.write', 'notebook.mark-system', 'moments.keep', 'moments.mark-system'],
-      { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
+      { cause: desk.cause },
     );
 
-    const said = { type: 'threads.message', id: posted.value.messageID } as const;
+    const said = { type: 'conversation.message', id: posted.value.messageID } as const;
 
     const marks = {
       notebook: async () => {

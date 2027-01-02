@@ -114,16 +114,19 @@ async function setupTest(
       nixie.you.act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] }),
     post: (text: string) => postTestMessage(nixie.you, { message: text }),
     openThread: (message: string) => nixie.you.act('conversation.create-thread', { message }),
-    remember: (text: string) =>
-      nixie.host
-        .capability(getTestAgent(nixie), ['memory.remember'], { cause })
+    remember: async (text: string) => {
+      const desk = await testHost.openThread();
+
+      return nixie.host
+        .capability(getTestAgent(nixie), ['memory.remember'], { cause: desk.cause })
         .act('memory.remember', {
           gist: 'a note',
           topic: 'Misc',
-          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          sourceIDs: [{ type: 'threads.thread', id: desk.inboxID }],
           text,
           subject: 'owner',
-        }),
+        });
+    },
     actAsAssistant: (
       operation:
         | 'notebook.retire'
