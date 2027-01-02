@@ -1,6 +1,6 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runRead } from '../../../system/act/run-read.ts';
@@ -51,10 +51,11 @@ const batchDelayMs = 1000;
 export function useTurns(
   windows: readonly TurnWindow[],
   isReady: boolean,
-  thread: InboxID | readonly InboxID[] = CONVERSATION_THREAD_ID,
+  threadID: string,
+
+  // the inbox of each agent of the thread, those that left included
+  inboxIDs: readonly InboxID[],
 ): TurnsView {
-  const threadIDs = useMemo(() => (typeof thread === 'string' ? [thread] : thread), [thread]);
-  const isOriginal = threadIDs.includes(CONVERSATION_THREAD_ID);
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const feed = useLiveFeed();
@@ -65,25 +66,25 @@ export function useTurns(
   const sinceMs = windows[0]?.sinceMs;
 
   const history = useQuery({
-    queryKey: [...stopsKey, sinceMs],
-    queryFn: () => readStops(nixie, sinceMs),
+    queryKey: [...stopsKey, threadID, inboxIDs, sinceMs],
+    queryFn: () => readStops(nixie, { threadID, inboxIDs, sinceMs }),
     meta: { hasLiveReader: true },
     gcTime: 0,
-    enabled: isReady && isOriginal,
+    enabled: isReady,
     refetchOnWindowFocus: false,
   });
 
-  const reads = threadIDs.flatMap((threadID) =>
-    windows.map((window, index) => ({ threadID, window, isNewest: index === windows.length - 1 })),
+  const reads = inboxIDs.flatMap((inboxID) =>
+    windows.map((window, index) => ({ inboxID, window, isNewest: index === windows.length - 1 })),
   );
 
   const turnReads = useQueries({
     queries: reads.map((read) => ({
-      queryKey: [...turnsKey, read.threadID, read.window],
+      queryKey: [...turnsKey, read.inboxID, read.window],
       queryFn: async (context) => {
         const signal = context.signal;
 
-        const turns = await readTurns(nixie, read.window, read.threadID);
+        const turns = await readTurns(nixie, read.window, read.inboxID);
 
         signal.throwIfAborted();
 
@@ -103,15 +104,13 @@ export function useTurns(
       const key = read.isNewest ? newestActionsKey : earlierActionsKey;
 
       return {
-        queryKey: [...key, read.threadID, read.window, range],
+        queryKey: [...key, read.inboxID, read.window, range],
 
         // Taking the signal before the read starts lets a page that closes cancel it, so the words it
         // holds don't wait for the read to end.
         queryFn: async (context) => {
           const signal = context.signal;
-
-          const records =
-            range === null ? [] : await readThreadActions(nixie, range, read.threadID);
+          const records = range === null ? [] : await readThreadActions(nixie, range, read.inboxID);
 
           signal.throwIfAborted();
 
@@ -134,10 +133,10 @@ export function useTurns(
       read: () => readChangedWhenIdle(queryClient),
     });
 
-    const pickTurnKey = (threadID: string, event: WireEvent | null) =>
+    const pickTurnKey = (inboxID: string, event: WireEvent | null) =>
       event === null || event.eventKind === ERASED_EVENT_KIND
-        ? [...turnsKey, threadID]
-        : [...turnsKey, threadID, newest.current];
+        ? [...turnsKey, inboxID]
+        : [...turnsKey, inboxID, newest.current];
 
     const stops = [
       batcher.stop,
@@ -150,18 +149,18 @@ export function useTurns(
         isReading: () => queryClient.isFetching({ queryKey: stopsKey, type: 'active' }) > 0,
         read: () => readAgain(queryClient, stopsKey),
       }),
-      ...threadIDs.map((threadID) =>
+      ...inboxIDs.map((inboxID) =>
         feed.addReader({
           operation: 'agent.turns',
           shouldRead: (event) =>
             (event.eventKind === ERASED_EVENT_KIND &&
               event.subject.type === 'agent.thread' &&
-              event.subject.id === threadID) ||
-            (event.subject.id === threadID && event.eventKind.startsWith('agent.')),
+              event.subject.id === inboxID) ||
+            (event.subject.id === inboxID && event.eventKind.startsWith('agent.')),
           shouldBatch: () => true,
           isReading: (event) =>
-            queryClient.isFetching({ queryKey: pickTurnKey(threadID, event), type: 'active' }) > 0,
-          read: (event) => readAgain(queryClient, pickTurnKey(threadID, event)),
+            queryClient.isFetching({ queryKey: pickTurnKey(inboxID, event), type: 'active' }) > 0,
+          read: (event) => readAgain(queryClient, pickTurnKey(inboxID, event)),
         }),
       ),
       feed.addReader({
@@ -191,7 +190,7 @@ export function useTurns(
         stop();
       }
     };
-  }, [feed, nixie, queryClient, threadIDs]);
+  }, [feed, nixie, queryClient, inboxIDs]);
 
   // a turn that began in one stretch and ended in the next is in both
   const turns = new Map(
@@ -200,14 +199,14 @@ export function useTurns(
 
   const inboxes = new Map(
     reads.flatMap((read, index) =>
-      (turnReads[index]?.data ?? []).map((turn) => [turn.turnID, read.threadID] as const),
+      (turnReads[index]?.data ?? []).map((turn) => [turn.turnID, read.inboxID] as const),
     ),
   );
 
   const failed = [history, ...turnReads, ...actionReads].filter((read) => read.isError);
 
   return {
-    stops: isOriginal ? (history.data ?? []) : [],
+    stops: history.data ?? [],
     turns: [...turns.values()].toSorted((first, second) => first.startedAtMs - second.startedAtMs),
     inboxes,
     actions: new Map(
@@ -222,17 +221,27 @@ export function useTurns(
   };
 }
 
-async function readStops(
-  nixie: NixieClient,
-  sinceMs: number | undefined,
-): Promise<readonly Stop[]> {
+interface StopRead {
+  readonly threadID: string;
+  readonly inboxIDs: readonly InboxID[];
+  readonly sinceMs: number | undefined;
+}
+
+// The words that nixie describes a cancel of queued sends with, which stops no turn.
+const CANCEL_WORDS = 'Cancel queued sends in the conversation';
+
+// The stops and cancels of the thread. The activity can't be read by thread, so each one's input
+// names its own.
+async function readStops(nixie: NixieClient, read: StopRead): Promise<readonly Stop[]> {
+  const sinceMs = read.sinceMs;
   const stops: Stop[] = [];
   let approvals: Map<string, string[]> | undefined;
   let beforeSeq: number | undefined;
 
   while (true) {
     const page = await runRead(nixie, 'kernel.activity', {
-      query: 'Stop the conversation',
+      // the words that a stop and a cancel are both described with
+      query: 'the conversation',
       newestFirst: true,
       limit: 200,
       ...(sinceMs === undefined ? {} : { fromMs: sinceMs }),
@@ -243,23 +252,33 @@ async function readStops(
       if (record.operation === 'conversation.stop' && record.result === 'done') {
         const contents = await runRead(nixie, 'kernel.result', { actionID: record.id });
 
-        const ids =
-          contents.input.kind === 'present' ? pickField(contents.input.value, 'sendIDs') : null;
+        const input = contents.input.kind === 'present' ? contents.input.value : null;
+
+        // A stop with no thread is from an earlier release, which stopped the conversation alone.
+        if ((pickField(input, 'threadID') ?? CONVERSATION_THREAD_ID) !== read.threadID) {
+          continue;
+        }
+
+        const ids = pickField(input, 'sendIDs');
 
         const sendIDs = Array.isArray(ids)
           ? ids.filter((id): id is string => typeof id === 'string')
           : [];
 
-        approvals ??= await readStoppedApprovals(nixie);
+        approvals ??= await readStoppedApprovals(nixie, read.inboxIDs);
 
         const names = [
-          ...(await readStoppedSends(nixie, sendIDs, record.atMs)),
+          ...(await readStoppedSends(nixie, read.inboxIDs, sendIDs, record.atMs)),
           ...(approvals.get(record.id) ?? []),
         ];
 
-        const text = names.length === 0 ? 'Stopped.' : `Stopped. Cancelled ${names.join(', ')}.`;
+        const cancelledText = names.length === 0 ? null : `Cancelled ${names.join(', ')}.`;
+        const stoppedText = cancelledText === null ? 'Stopped.' : `Stopped. ${cancelledText}`;
+        const text = record.summary?.sentence === CANCEL_WORDS ? cancelledText : stoppedText;
 
-        stops.push({ id: record.id, atMs: record.atMs, text });
+        if (text !== null) {
+          stops.push({ id: record.id, atMs: record.atMs, text });
+        }
       }
     }
 
@@ -272,15 +291,22 @@ async function readStops(
 }
 
 // The question names the action that rejected it, even when approval came after the preview.
-async function readStoppedApprovals(nixie: NixieClient): Promise<Map<string, string[]>> {
-  const questions = await runRead(nixie, 'kernel.questions', {
-    cause: { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
-    state: 'answered',
-  });
+async function readStoppedApprovals(
+  nixie: NixieClient,
+  inboxIDs: readonly InboxID[],
+): Promise<Map<string, string[]>> {
+  const answered = await Promise.all(
+    inboxIDs.map((inboxID) =>
+      runRead(nixie, 'kernel.questions', {
+        cause: { type: 'threads.thread', id: inboxID },
+        state: 'answered',
+      }),
+    ),
+  );
 
   const names = new Map<string, string[]>();
 
-  for (const question of questions) {
+  for (const question of answered.flat()) {
     const state = question.state;
 
     if (
@@ -302,39 +328,45 @@ async function readStoppedApprovals(nixie: NixieClient): Promise<Map<string, str
 // A send can predate the oldest visible turn. Read back until every listed ID has a name.
 async function readStoppedSends(
   nixie: NixieClient,
+  inboxIDs: readonly InboxID[],
   ids: readonly string[],
   atMs: number,
 ): Promise<readonly string[]> {
   const remaining = new Set(ids);
 
   const names: string[] = [];
-  let beforeSeq: number | undefined;
 
-  while (remaining.size > 0) {
-    const page = await runRead(nixie, 'kernel.activity', {
-      about: { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
-      newestFirst: true,
-      toMs: atMs + 1,
-      limit: 200,
-      ...(beforeSeq === undefined ? {} : { beforeSeq }),
-    });
+  for (const inboxID of inboxIDs) {
+    let beforeSeq: number | undefined;
+    let hasMore = true;
 
-    for (const record of page.records) {
-      for (const send of record.sends) {
-        if (remaining.delete(send.sendID)) {
-          names.push(record.operation);
-        }
-      }
+    while (hasMore && remaining.size > 0) {
+      const page = await runRead(nixie, 'kernel.activity', {
+        about: { type: 'threads.thread', id: inboxID },
+        newestFirst: true,
+        toMs: atMs + 1,
+        limit: 200,
+        ...(beforeSeq === undefined ? {} : { beforeSeq }),
+      });
+
+      names.push(...collectSentNames(page.records, remaining));
+
+      beforeSeq = page.nextBeforeSeq ?? undefined;
+      hasMore = page.hasMore && beforeSeq !== undefined;
     }
-
-    if (!page.hasMore || page.nextBeforeSeq === null) {
-      break;
-    }
-
-    beforeSeq = page.nextBeforeSeq;
   }
 
   return names;
+}
+
+// Takes each ID it names out of remaining, so a record that two inboxes list names its send once.
+function collectSentNames(
+  records: readonly ActionRecord[],
+  remaining: Set<string>,
+): readonly string[] {
+  return records.flatMap((record) =>
+    record.sends.flatMap((send) => (remaining.delete(send.sendID) ? [record.operation] : [])),
+  );
 }
 
 const unfinishedResults: ReadonlySet<ActionRecord['result']> = new Set([

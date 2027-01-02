@@ -7,6 +7,7 @@ import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { schemas } from '../ordinary/schemas.ts';
 import { buildPlainSurface } from './build-plain-surface.ts';
 import { buildYard, createYardJobs } from './build-yard.ts';
 import { createTestConversation } from './create-test-conversation.ts';
@@ -102,9 +103,9 @@ export async function startTalkHost(
 
   const you = () => testHost.capability();
 
-  const readTurnViews = async () => {
+  const readTurnViews = async (inboxID: string = CONVERSATION_THREAD_ID) => {
     const read = await you().actByName('agent.turns', {
-      threadID: CONVERSATION_THREAD_ID,
+      threadID: inboxID,
       sinceMs: 0,
     });
 
@@ -170,8 +171,8 @@ export async function startTalkHost(
         'text' in message ? message.text : message.state,
       );
     },
-    readTurns: async () => {
-      const turns = await readTurnViews();
+    readTurns: async (inboxID?: string) => {
+      const turns = await readTurnViews(inboxID);
 
       return turns.map((turn) => ({
         outcome: turn.outcome,
@@ -216,13 +217,16 @@ export async function startTalkHost(
 
       pickDoneValue(held);
 
-      const ended = await you().act('conversation.stop', { sendIDs });
+      const ended = await you().act('conversation.stop', {
+        threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+        sendIDs,
+      });
 
       return pickDoneValue(ended).stopped;
     },
 
-    // What the page does on Restart.
-    pressRestart: async () => {
+    // What the page does on Resume.
+    pressResume: async () => {
       const ended = await you().act('kernel.resume', { only: THREAD });
 
       pickDoneValue(ended);

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Changed } from '@heynixie/agent';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field, toBroughtReach } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { buildRecent } from '@heynixie/threads/test-utils';
@@ -253,7 +254,10 @@ test('it tries again after a failed turn once the user presses Retry, and adds n
   ctx.script({ fail: { error: 'billing', detail: 'HTTP 402' } }, { text: 'Here now.' });
 
   await ctx.post({ text: 'Are you there?' });
-  await ctx.act('conversation.retry', {});
+
+  await ctx.act('conversation.retry', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
 
   const asked = ctx.requests
     .at(-1)
@@ -276,7 +280,9 @@ test('it tries at once when the user presses Retry while a turn waits for its mo
 
   const waiting = await ctx.readTexts();
 
-  await ctx.act('conversation.retry', {});
+  await ctx.act('conversation.retry', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
 
   expect({ waiting, texts: await ctx.readTexts() }).toStrictEqual({
     waiting: ['Are you there?'],
@@ -294,7 +300,11 @@ test('it sends the model nothing from before a fresh start, and keeps every old 
   );
 
   await ctx.post({ text: 'The beans are in the shed.' });
-  await ctx.act('conversation.start-fresh', {});
+
+  await ctx.act('conversation.start-fresh', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
+
   await ctx.post({ text: 'Hi.' });
 
   const first = JSON.stringify(ctx.requests[1]?.messages);
@@ -413,7 +423,12 @@ test('it never wakes the conversation for a timer that a stop ended', async () =
   const [wait] = z.array(z.object({ triggerID: z.string() })).parse(listed);
 
   await ctx.act('kernel.pause', { only: conversation });
-  await ctx.act('conversation.stop', { sendIDs: [] });
+
+  await ctx.act('conversation.stop', {
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    sendIDs: [],
+  });
+
   await ctx.act('threads.stop-wait', { triggerID: wait?.triggerID });
   await ctx.act('kernel.resume', { only: conversation });
 

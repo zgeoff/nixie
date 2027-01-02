@@ -168,7 +168,10 @@ test.each([
   });
 
   await ctx.owner.act('conversation.post', { text: 'The newest plan names the orchard.' });
-  await ctx.owner.act('conversation.start-fresh', {});
+
+  await ctx.owner.act('conversation.start-fresh', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+  });
 
   const chat = await ctx.host.read(ctx.feature, (tx) =>
     ctx.ordinary.readRecentChat(tx.wired, {
@@ -187,7 +190,9 @@ test('it pages forwards past owner-only rows through mixed native and canonical 
   const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
 
   for (let index = 0; index < 52; index += 1) {
-    await ctx.owner.act('conversation.start-fresh', {});
+    await ctx.owner.act('conversation.start-fresh', {
+      threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+    });
   }
 
   const native = await ctx.owner.act('conversation.post', { text: 'The old plan names the kiln.' });

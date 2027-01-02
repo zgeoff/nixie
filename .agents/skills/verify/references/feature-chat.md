@@ -29,17 +29,17 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - heartbeat: under "Heartbeat" in "Options", enter minutes and press "Save". Each agent in the
   thread then gets a turn of its own once it has been idle that long. Clear the field and press
   "Save" to turn it off.
-- pause: open "Options" and press "Pause", and your messages wait until you press "Resume". The
-  pause holds every agent in the conversation. When all of nixie is paused, you can also press
-  "Resume" here to let the conversation through. After a restore, press "Resume nixie" on the
-  banner.
+- pause: open "Options" and press "Pause", and your messages in that thread wait until you press
+  "Resume". The pause holds every agent in the thread and no other thread. When all of nixie is
+  paused, you can also press "Resume" here to let the thread through. After a restore, press "Resume
+  nixie" on the banner.
 - stop: the button "Stop" stands beside "Pause". Press it, then press "Stop the conversation", or
-  "Keep it running" to change nothing. The stop interrupts the running turn of every agent and
-  pauses the conversation. Its timers and queued sends stay. A stopped conversation offers only
-  "Restart", also after a reload, and your messages wait until you press it.
+  "Keep it running" to change nothing. The stop interrupts the running turn of every agent in the
+  thread and pauses the thread. The thread then reads "Paused" and offers "Resume", also after a
+  reload. Its timers and queued sends stay.
 - cancel: open "Queued sends and timers" in "Options", and press "Cancel queued send" or "Cancel
-  timer". The list leaves out a send that has started, and a trigger that waits for something other
-  than a time, such as a mail.
+  timer". The list holds the sends and timers of the thread on the page. It leaves out a send that
+  has started, and a trigger that waits for something other than a time, such as a mail.
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
 - plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
@@ -51,8 +51,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, read why in the message after "nixie · conversation".
-  In the original conversation, at `/`, press "Retry" in the alert above the composer. When several
-  agents take part, or in any other thread, there is no "Retry", so send a message to go on.
+  In any thread, press "Retry" in the alert above the composer. When several agents take part, each
+  agent that failed has an alert with its name and its own "Retry". A retired agent has neither.
 - forget: each message and reply has a "Forget" button. When you press it, nixie says what text
   stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
   as "— forgotten". Open a tool to find its own "Forget" button, which erases the action's input and
@@ -60,10 +60,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
   yours at nixie’s request." Type the curved apostrophe when you wait for that text.
-- start-fresh: open "Options" and press "Start fresh", or ask the assistant to start fresh. After a
-  press, the list shows the line "Started fresh at" with the time, and the model's next turn reads
-  none of the messages before it. The button is off with no messages, right after a fresh start, and
-  while "Interrupt" shows.
+- start-fresh: in any thread, open "Options" and press "Start fresh", or ask the assistant to start
+  fresh. After a press, the list shows the line "Started fresh at" with the time, and the next turn
+  of each agent in the thread reads none of the messages before it. The button is off with no
+  messages, right after a fresh start, and while "Interrupt" shows.
 - composer: the textbox "Message", the button "Send", and "+". Press "+" for "Photos", "Camera",
   "Recording", "File" and voice typing. What you paste or drop reaches the model marked as pasted.
   Can't be driven: the commands can't paste or pick a file.
@@ -136,8 +136,7 @@ bun verify model received --text 'Where did the heron go?'
 ```
 
 To see a failed turn, send a message with no reply queued. Then queue a reply, and press "Retry".
-With several agents, or in a thread other than the original conversation, send another message in
-place of "Retry".
+With several agents, press the "Retry" under the failed agent's name.
 
 To cut in on an answer, hold a reply open, and queue the reply to the message that cuts in:
 
@@ -199,12 +198,12 @@ event that nixie stored:
 bun verify browser click --text Options
 bun verify browser click --role button --name Stop
 bun verify browser click --role button --name 'Stop the conversation'
-bun verify browser snapshot --until-text 'button "Restart"'
+bun verify browser snapshot --until-text 'button "Resume"'
 bun verify db query "select kind, clear from events_log where kind = 'conversation.stopped' order by seq desc limit 1"
 ```
 
-While it is stopped, queue a reply and send a message, and read that no reply comes. Press
-"Restart", and read the reply. To check a pause, do the same with "Pause" and "Resume".
+While it is stopped, queue a reply and send a message, and read that no reply comes. Press "Resume",
+and read the reply. To check a pause, do the same with "Pause" and "Resume".
 
 To cancel a timer, queue a reply that sets one, and send a message. Read the conversation's triggers
 before and after you cancel it, and check that the timer's row is gone:

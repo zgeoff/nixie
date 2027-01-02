@@ -15,7 +15,7 @@ test('it reads the turns of the window, oldest first', async () => {
     buildMockTurn({ turnID: 'turn-1', startedAtMs: 1000 }),
   ]);
 
-  const turns = await readTurns(ctx.stub.nixie, { sinceMs: 500, untilMs: 3000 });
+  const turns = await readTurns(ctx.stub.nixie, { sinceMs: 500, untilMs: 3000 }, 'conversation');
 
   expect({ turns: turns.map((turn) => turn.turnID), calls: ctx.stub.calls }).toStrictEqual({
     turns: ['turn-1', 'turn-2'],
@@ -38,7 +38,7 @@ test('it reads on before the oldest turn while a read comes back full', async ()
     ),
   );
 
-  const turns = await readTurns(ctx.stub.nixie, {});
+  const turns = await readTurns(ctx.stub.nixie, {}, 'conversation');
 
   // the stub answers the same turns again, which ends the read
   expect({ count: turns.length, inputs: ctx.stub.calls.map((call) => call.input) }).toStrictEqual({

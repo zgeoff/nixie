@@ -10,6 +10,23 @@ You can keep writing in the thread while an approval card waits. Answer the requ
 While the agent is writing a reply, press **Interrupt** to stop its turn. If the thread has several
 participants, press the button that names the agent, such as **Interrupt Fern**.
 
+## Pause, stop or start a thread fresh
+
+In the thread, open **Options**. Each button acts on every agent in that thread and on no other
+thread.
+
+- To hold the agents' turns, press **Pause**. To let them go on, press **Resume**.
+- To end the running turns and hold the thread, press **Stop**, then **Stop the conversation**. The
+  thread reads **Paused** until you press **Resume**.
+- While a thread is paused or stopped, a queued send that has not started waits until you press
+  **Resume**. A send that has started can still finish.
+- To cancel a queued send or a timer, open **Queued sends and timers** and cancel it there.
+- To have each agent skip the earlier messages from its next turn, press **Start fresh**. Every
+  message stays on the page.
+
+When an agent fails to answer, press **Retry** above the box where you write. In a thread with
+several agents, each agent that failed has its own **Retry**.
+
 ## Add or remove an agent
 
 1. Open **Options**, press **Add agent** and choose the agent you want to bring in.

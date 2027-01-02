@@ -1,17 +1,16 @@
 import { runRead } from '../../../system/act/run-read.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { InboxID, NixieClient } from '../../../system/types.ts';
 import type { Turn, TurnWindow } from './types.ts';
 
 // The most turns that one read answers, which are the newest.
 const mostTurns = 200;
 
-// Every turn of the conversation in the window, oldest first. It reads on for as long as a read comes
+// Every turn of the inbox in the window, oldest first. It reads on for as long as a read comes
 // back full.
 export async function readTurns(
   nixie: NixieClient,
   window: TurnWindow,
-  threadID: InboxID = CONVERSATION_THREAD_ID,
+  threadID: InboxID,
 ): Promise<readonly Turn[]> {
   const turns = new Map<string, Turn>();
 

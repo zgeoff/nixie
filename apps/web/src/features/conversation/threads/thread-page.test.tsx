@@ -21,6 +21,7 @@ import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { buildMockThreadMessage } from '../test-utils/build-mock-thread-message.ts';
 import { buildMockThreadRead } from '../test-utils/build-mock-thread-read.ts';
+import { buildMockTranscriptRecord } from '../test-utils/build-mock-transcript-record.ts';
 import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
 import { ThreadDraftsProvider } from './thread-drafts-provider.tsx';
 import { ThreadPage } from './thread-page.tsx';
@@ -76,6 +77,13 @@ function setupTest(
     },
     'agent.transcript': [],
     'agent.turns': [],
+    'kernel.activity': {
+      records: [],
+      nextAfterSeq: 0,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
     'models.list': { models: [{ name: 'deep', about: 'Takes a closer look.' }] },
     'agent.interrupt': { kind: 'interrupted' },
     'kernel.actors': [],
@@ -2597,4 +2605,275 @@ test('it shows a heartbeat that an agent set while the thread is open', async ()
   });
 
   await ctx.rendered.findByDisplayValue('45');
+});
+
+test('it pauses an ordinary thread from its options by the ID of that thread', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  ctx.stub.updateValue('kernel.pause', null);
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const button = await ctx.rendered.findByRole('button', { name: 'Pause' });
+
+  await ctx.user.click(button);
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.filter((call) => call.operation === 'kernel.pause').map((call) => call.input),
+    ).toStrictEqual([{ only: { type: 'conversation.thread', id: 'orchard' } }]);
+  });
+});
+
+test('it shows one note in a group for the stop of its thread, and none for another', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        heartbeatMinutes: null,
+        membershipVersion: 4,
+        participants: [
+          {
+            threadID: 'orchard',
+            inboxID: 'orchard-inbox',
+            agentID: 'agent-larch',
+            membershipID: 'orchard-member',
+            model: null,
+          },
+          {
+            threadID: 'orchard',
+            inboxID: 'aspen-inbox',
+            agentID: 'agent-aspen',
+            membershipID: 'aspen-member',
+            model: null,
+          },
+        ],
+      },
+      messages: [
+        buildMockThreadMessage({
+          messageID: 'msg-1',
+          atMs: 1_800_000_000_000,
+          text: 'Prune the pear.',
+        }),
+      ],
+    }),
+  );
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: ['orchard', 'kitchen'].map((threadID, index) =>
+      buildMockActionRecord({
+        id: threadID,
+        operation: 'conversation.stop',
+        atMs: 1_800_000_001_000 + index,
+      }),
+    ),
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  ctx.stub.updateValueByInput('kernel.result', (input) => ({
+    result: { kind: 'done', actionID: 'stop', value: { stopped: [] }, sources: [] },
+    input: { kind: 'present', value: { threadID: pickField(input, 'actionID'), sendIDs: [] } },
+  }));
+
+  await ctx.rendered.findByText('Prune the pear.');
+
+  const notes = await ctx.rendered.findAllByText('Stopped.');
+
+  expect(notes).toHaveLength(1);
+});
+
+test('it retries the failed agent of a group by its ID', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.retry', { kind: 'retrying' });
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        heartbeatMinutes: null,
+        membershipVersion: 4,
+        participants: [
+          {
+            threadID: 'orchard',
+            inboxID: 'orchard-inbox',
+            agentID: 'agent-larch',
+            membershipID: 'orchard-member',
+            model: null,
+          },
+          {
+            threadID: 'orchard',
+            inboxID: 'aspen-inbox',
+            agentID: 'agent-aspen',
+            membershipID: 'aspen-member',
+            model: null,
+          },
+        ],
+      },
+      messages: [],
+    }),
+  );
+
+  ctx.stub.updateValueByInput('agent.transcript', (input) =>
+    pickField(input, 'threadID') === 'aspen-inbox'
+      ? [buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } })]
+      : [],
+  );
+
+  const button = await ctx.rendered.findByRole('button', { name: 'Retry' });
+
+  await ctx.user.click(button);
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls
+        .filter((call) => call.operation === 'conversation.retry')
+        .map((call) => call.input),
+    ).toStrictEqual([{ threadID: 'orchard', agentID: 'agent-aspen' }]);
+  });
+});
+
+test.each(['retired', 'held'])(
+  'it offers no retry for the failed turn of a %s agent of a group',
+  async (state) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateValue('agents.list', {
+      defaultAgentID: 'agent-larch',
+      agents: [
+        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
+        { agentID: 'agent-birch', name: 'Birch', state, isOriginal: false },
+      ],
+    });
+
+    ctx.stub.updateValue(
+      'conversation.read-thread',
+      buildMockThreadRead({
+        thread: {
+          threadID: 'orchard',
+          subject: 'Orchard layout',
+          heartbeatMinutes: null,
+          membershipVersion: 4,
+          participants: ['larch', 'birch'].map((name) => ({
+            threadID: 'orchard',
+            inboxID: `${name}-inbox`,
+            agentID: `agent-${name}`,
+            membershipID: `${name}-member`,
+            model: null,
+          })),
+        },
+        messages: [],
+      }),
+    );
+
+    ctx.stub.updateValue('agent.transcript', [
+      buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } }),
+    ]);
+
+    await ctx.rendered.findByRole('button', { name: 'Retry' });
+
+    await waitFor(() => {
+      expect(ctx.rendered.getAllByRole('alert').map((alert) => alert.textContent)).toStrictEqual([
+        'Larch Failed to answer. It waits until you retry or send a message.',
+      ]);
+    });
+  },
+);
+
+test('it offers no retry in a thread whose only agent is retired', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    defaultAgentID: 'agent-aspen',
+    agents: [
+      { agentID: 'agent-larch', name: 'Larch', state: 'retired', isOriginal: false },
+      { agentID: 'agent-aspen', name: 'Aspen', state: 'active', isOriginal: true },
+    ],
+  });
+
+  // The failed summary's line shows once the records load, with or without a retry.
+  ctx.stub.updateValue('agent.transcript', [
+    buildMockTranscriptRecord({
+      kind: 'request-ended',
+      detail: { purpose: 'compaction', outcome: 'failed', error: 'overloaded' },
+    }),
+    buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } }),
+  ]);
+
+  await ctx.rendered.findByText(/failed to summarize the conversation/u);
+
+  expect(ctx.rendered.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
+
+test('it says a pause of a group is requested while the turn of any of its agents runs', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [
+      {
+        subject: { type: 'conversation.thread', id: 'orchard' },
+        reason: 'kernel.paused',
+        sinceMs: 1000,
+      },
+    ],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        heartbeatMinutes: null,
+        membershipVersion: 4,
+        participants: [
+          {
+            threadID: 'orchard',
+            inboxID: 'orchard-inbox',
+            agentID: 'agent-larch',
+            membershipID: 'orchard-member',
+            model: null,
+          },
+          {
+            threadID: 'orchard',
+            inboxID: 'aspen-inbox',
+            agentID: 'agent-aspen',
+            membershipID: 'aspen-member',
+            model: null,
+          },
+        ],
+      },
+      messages: [],
+    }),
+  );
+
+  ctx.stub.updateValueByInput('agent.turns', (input) =>
+    pickField(input, 'threadID') === 'aspen-inbox' ? [buildMockTurn({ endedAtMs: null })] : [],
+  );
+
+  const line = await ctx.rendered.findByText(
+    'Pause requested. Open Options to resume the conversation.',
+  );
+
+  expect(line).toBeVisible();
 });

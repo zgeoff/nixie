@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
+import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import { schemas } from '../../ordinary/schemas.ts';
 import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { readLogEvents } from '../../test-utils/read-log-events.ts';
 import { startChatHost } from '../../test-utils/start-chat-host.ts';
@@ -95,7 +97,9 @@ test('it reports an unknown message as not found when asked to forget it', async
 test('it reports the line of a fresh start as not found, and leaves it in place', async () => {
   const ctx = await setupTest();
 
-  await ctx.owner.act('conversation.start-fresh', {});
+  await ctx.owner.act('conversation.start-fresh', {
+    threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID),
+  });
 
   const before = await ctx.owner.act('conversation.read', {});
 

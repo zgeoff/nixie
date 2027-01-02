@@ -32,7 +32,7 @@ function setupTest() {
 
   const Records = (props: RecordsProps): ReactNode => {
     const [pageStarts, setPageStarts] = useState(props.pageStarts);
-    const view = useTurnRecords(false, pageStarts);
+    const view = useTurnRecords(false, pageStarts, 'conversation');
     const hasRebuilt = view.records.some((record) => record.eventID === rebuilt.eventID);
 
     return (

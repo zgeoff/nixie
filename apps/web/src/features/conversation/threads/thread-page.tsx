@@ -280,6 +280,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       isSendDisabled={membershipVersion === undefined}
       members={thread === undefined ? undefined : participants}
       departedMembers={history.data?.pages[0]?.departedParticipants}
+      inactiveAgentIDs={inactive}
       names={names}
       previews={previews}
       erasedMessageIDs={erased}

@@ -25,6 +25,8 @@ test.each([
 ])('it is off while $name', (row) => {
   const rendered = render(
     <StartFreshControl
+      isShown
+      threadID="conversation"
       hasTurn={row.hasTurn}
       messages={row.messages}
       onStarted={() => Promise.resolve()}
@@ -42,6 +44,8 @@ test('it starts fresh once, and stays off while the page still lacks the line af
 
   const rendered = render(
     <StartFreshControl
+      isShown
+      threadID="conversation"
       hasTurn={false}
       messages={[buildMockMessage()]}
       onStarted={() => {
@@ -64,7 +68,11 @@ test('it starts fresh once, and stays off while the page still lacks the line af
   expect(button).toBeDisabled();
 
   expect(stub.calls).toStrictEqual([
-    { operation: 'conversation.start-fresh', clientActionID: expect.any(String), input: {} },
+    {
+      operation: 'conversation.start-fresh',
+      clientActionID: expect.any(String),
+      input: { threadID: 'conversation' },
+    },
   ]);
 });
 
@@ -73,6 +81,8 @@ test('it says so when the fresh start does not go through, and can be pressed ag
 
   const rendered = render(
     <StartFreshControl
+      isShown
+      threadID="conversation"
       hasTurn={false}
       messages={[buildMockMessage()]}
       onStarted={() => Promise.resolve()}
@@ -99,6 +109,8 @@ test('it says so at once when you press it offline', async () => {
 
   const rendered = render(
     <StartFreshControl
+      isShown
+      threadID="conversation"
       hasTurn={false}
       messages={[buildMockMessage()]}
       onStarted={() => Promise.resolve()}

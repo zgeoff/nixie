@@ -17,7 +17,9 @@ test.each([
     clear,
   });
 
-  expect(shouldReadTrouble(event, { failedTurnEventID: null, failedSummaries: 0 })).toBe(expected);
+  expect(
+    shouldReadTrouble(event, { failedTurnEventID: null, failedSummaries: 0 }, 'conversation'),
+  ).toBe(expected);
 });
 
 test.each([
@@ -30,7 +32,9 @@ test.each([
     subject: { type: 'agent.thread', id: 'conversation' },
   });
 
-  expect(shouldReadTrouble(event, { failedTurnEventID: null, failedSummaries: 1 })).toBe(true);
+  expect(
+    shouldReadTrouble(event, { failedTurnEventID: null, failedSummaries: 1 }, 'conversation'),
+  ).toBe(true);
 });
 
 test("it reads nothing for a task's failed turn", () => {
@@ -40,7 +44,7 @@ test("it reads nothing for a task's failed turn", () => {
     clear: { outcome: 'failed' },
   });
 
-  expect(shouldReadTrouble(event, { failedTurnEventID: 'event-1', failedSummaries: 0 })).toBe(
-    false,
-  );
+  expect(
+    shouldReadTrouble(event, { failedTurnEventID: 'event-1', failedSummaries: 0 }, 'conversation'),
+  ).toBe(false);
 });

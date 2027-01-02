@@ -7,6 +7,7 @@ import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 test('it shows nothing while the turns go well', () => {
   const rendered = render(
     <TurnTroubleNotice
+      threadID="conversation"
       retryWait={null}
       trouble={{ failedTurnEventID: null, failedSummaries: 0 }}
     />,
@@ -22,6 +23,7 @@ test('it says that a failed turn waits for you, and tries again when you press R
 
   const rendered = render(
     <TurnTroubleNotice
+      threadID="conversation"
       retryWait={null}
       trouble={{ failedTurnEventID: 'event-1', failedSummaries: 0 }}
     />,
@@ -34,13 +36,20 @@ test('it says that a failed turn waits for you, and tries again when you press R
 
   expect({ alert, calls: stub.calls }).toStrictEqual({
     alert: 'nixie failed to answer. It waits until you retry or send a message.',
-    calls: [{ operation: 'conversation.retry', clientActionID: expect.any(String), input: {} }],
+    calls: [
+      {
+        operation: 'conversation.retry',
+        clientActionID: expect.any(String),
+        input: { threadID: 'conversation' },
+      },
+    ],
   });
 });
 
 test('it offers Retry while a turn waits for its model', () => {
   const rendered = render(
     <TurnTroubleNotice
+      threadID="conversation"
       retryWait={{ reason: 'overloaded', nextAtMs: 1_800_000_000_000 }}
       trouble={{ failedTurnEventID: null, failedSummaries: 0 }}
     />,
@@ -57,6 +66,7 @@ test('it offers Retry while a turn waits for its model', () => {
 test('it says what a turn waits for, and offers no Retry, while the sandbox host is not ready', () => {
   const rendered = render(
     <TurnTroubleNotice
+      threadID="conversation"
       retryWait={{ waitsFor: { kind: 'sandbox-host' } }}
       trouble={{ failedTurnEventID: null, failedSummaries: 0 }}
     />,
@@ -75,6 +85,7 @@ test('it says so when the retry does not go through', async () => {
 
   const rendered = render(
     <TurnTroubleNotice
+      threadID="conversation"
       retryWait={null}
       trouble={{ failedTurnEventID: 'event-1', failedSummaries: 0 }}
     />,
@@ -99,7 +110,11 @@ test.each([
   ],
 ])('it says that the last %p summaries failed', (failedSummaries, text) => {
   const rendered = render(
-    <TurnTroubleNotice retryWait={null} trouble={{ failedTurnEventID: null, failedSummaries }} />,
+    <TurnTroubleNotice
+      threadID="conversation"
+      retryWait={null}
+      trouble={{ failedTurnEventID: null, failedSummaries }}
+    />,
     { nixie: buildStubNixie({}).nixie },
   );
 
@@ -115,7 +130,11 @@ test.each([
 
   for (const failedTurnEventID of ['event-1', row.next]) {
     const rendered = render(
-      <TurnTroubleNotice retryWait={null} trouble={{ failedTurnEventID, failedSummaries: 0 }} />,
+      <TurnTroubleNotice
+        threadID="conversation"
+        retryWait={null}
+        trouble={{ failedTurnEventID, failedSummaries: 0 }}
+      />,
       { nixie: stub.nixie },
     );
 
@@ -140,6 +159,7 @@ test('it retries again under the same ID when a reconnect tells of the same wait
   for (const nextAtMs of [1_800_000_000_000, 1_800_000_000_000]) {
     const rendered = render(
       <TurnTroubleNotice
+        threadID="conversation"
         retryWait={{ reason: 'overloaded', nextAtMs }}
         trouble={{ failedTurnEventID: null, failedSummaries: 0 }}
       />,
@@ -155,4 +175,29 @@ test('it retries again under the same ID when a reconnect tells of the same wait
   const ids = stub.calls.map((call) => call.clientActionID);
 
   expect({ presses: ids.length, names: new Set(ids).size }).toStrictEqual({ presses: 2, names: 1 });
+});
+
+test('it retries the agent of a group that the notice names, in its own thread', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'conversation.retry': { kind: 'retrying' } });
+
+  const rendered = render(
+    <TurnTroubleNotice
+      agentID="agent-wren"
+      agentLabel="Wren"
+      retryWait={null}
+      threadID="orchard"
+      trouble={{ failedTurnEventID: 'event-1', failedSummaries: 0 }}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const alert = rendered.getByRole('alert').textContent;
+
+  await user.click(rendered.getByRole('button', { name: 'Retry' }));
+
+  expect({ alert, inputs: stub.calls.map((call) => call.input) }).toStrictEqual({
+    alert: 'Wren Failed to answer. It waits until you retry or send a message.',
+    inputs: [{ threadID: 'orchard', agentID: 'agent-wren' }],
+  });
 });

@@ -13,7 +13,6 @@ import { Disclosure } from '../../../system/design/disclosure/disclosure.tsx';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { readThreadActions } from '../turns/read-thread-actions.ts';
@@ -22,6 +21,7 @@ import { isConversationAction } from './is-conversation-action.ts';
 
 interface PendingConversationWorkProps {
   readonly disabled: boolean;
+  readonly threadID: string;
 
   // the inbox of each agent whose sends may wait
   readonly inboxIDs: readonly InboxID[];
@@ -61,7 +61,7 @@ export function PendingConversationWork(props: PendingConversationWorkProps): Re
     mutationFn: async (target: CancellationTarget) => {
       await match(target.kind)
         .with('send', async () => {
-          await runOperation(cancelSend, { sendIDs: [target.id] });
+          await runOperation(cancelSend, { threadID: props.threadID, sendIDs: [target.id] });
         })
         .with('timer', async () => {
           await runOperation(cancelWait, { triggerID: target.id });
@@ -74,7 +74,7 @@ export function PendingConversationWork(props: PendingConversationWorkProps): Re
   const timerTriggers = new Set<string>(modules.flatMap((module) => module.timerTriggers ?? []));
 
   const timers = (waits.data ?? []).filter(
-    (wait) => wait.threadID === CONVERSATION_THREAD_ID && timerTriggers.has(wait.on),
+    (wait) => wait.threadID === props.threadID && timerTriggers.has(wait.on),
   );
 
   // Two agents can both have a part in one action, which then comes back from each of their reads.

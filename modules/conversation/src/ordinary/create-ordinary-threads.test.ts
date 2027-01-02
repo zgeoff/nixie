@@ -1257,8 +1257,8 @@ test('it removes a retired agent from a thread whose agents are all retired', as
 });
 
 test.each([
-  { operation: 'conversation.post', input: { text: 'Are you there?' } },
-  { operation: 'conversation.retry', input: {} },
+  { operation: 'conversation.post', input: { text: 'Are you there?' }, kind: 'agent-left' },
+  { operation: 'conversation.retry', input: { threadID: 'conversation' }, kind: 'several-agents' },
 ])(
   'it refuses $operation once two agents replaced the original, and writes nothing',
   async (row) => {
@@ -1284,15 +1284,15 @@ test.each([
     const result = await ctx.owner.actByName(row.operation, row.input);
     const after = await ctx.readWritten();
 
-    expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'agent-left' } });
+    expect(result).toMatchObject({ kind: 'refused', refusal: { kind: row.kind } });
     expect(after).toStrictEqual(before);
   },
 );
 
 test.each([
   { operation: 'conversation.post', input: { text: 'Are you there?' } },
-  { operation: 'conversation.retry', input: {} },
-  { operation: 'conversation.start-fresh', input: {} },
+  { operation: 'conversation.retry', input: { threadID: 'conversation' } },
+  { operation: 'conversation.start-fresh', input: { threadID: 'conversation' } },
 ])('it refuses $operation once the original agent is retired, and writes nothing', async (row) => {
   const ctx = await setupTest();
 
@@ -1325,7 +1325,7 @@ test('it starts every current agent fresh once the original left, and shows one 
     membershipID: field.id('conversation.membership').parse(original.membershipID),
   });
 
-  const started = await ctx.owner.act('conversation.start-fresh', {});
+  const started = await ctx.owner.act('conversation.start-fresh', { threadID });
   const log = await ctx.host.readOpenedLog();
   const read = await ctx.owner.act('conversation.read-thread', { threadID });
 
@@ -1363,7 +1363,7 @@ test('it wakes the one agent left when you retry after the original left', async
     membershipID: field.id('conversation.membership').parse(original.membershipID),
   });
 
-  const retried = await ctx.owner.act('conversation.retry', {});
+  const retried = await ctx.owner.act('conversation.retry', { threadID });
   const log = await ctx.host.readOpenedLog();
   const read = await ctx.owner.act('conversation.read-thread', { threadID });
 

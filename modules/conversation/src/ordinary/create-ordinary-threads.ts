@@ -386,16 +386,18 @@ export function createOrdinaryThreads(deps: Dependencies) {
       return current === null || (await options.readAgentName(tx.wired, original.agentID)) === null;
     }),
 
-    // The inbox of each agent that can take a turn in the conversation. While no agent took part yet,
-    // the inbox it began with.
-    readTurnInboxIDs: kit.readPort(async (tx): Promise<readonly string[]> => {
-      const original = await readParticipation(tx, CONVERSATION_THREAD_ID, 'historical');
+    // The inbox of each agent that can take a turn in the thread. While no agent took part in the
+    // conversation yet, the inbox it began with.
+    readTurnInboxIDs: kit.readPort(async (tx, threadID: string): Promise<readonly string[]> => {
+      if (threadID === CONVERSATION_THREAD_ID) {
+        const original = await readParticipation(tx, CONVERSATION_THREAD_ID, 'historical');
 
-      if (original === null) {
-        return [CONVERSATION_THREAD_ID];
+        if (original === null) {
+          return [CONVERSATION_THREAD_ID];
+        }
       }
 
-      return readActiveInboxIDs(tx, CONVERSATION_THREAD_ID);
+      return readActiveInboxIDs(tx, threadID);
     }),
     readHeartbeatMs: kit.readPort((tx, inboxID: string) =>
       readHeartbeatMs(tx, inboxID, options.readAgentName),

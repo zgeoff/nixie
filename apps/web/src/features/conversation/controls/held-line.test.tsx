@@ -15,7 +15,6 @@ test.each([
     true,
     'Pause requested. Open Options to resume the conversation.',
   ],
-  ['Stop the conversation', false, 'This conversation is stopped. Open Options to restart it.'],
 ] as const)(
   'it says where to let the conversation go on after "%s", with a turn under way: %s',
   async (sentence, hasTurn, words) => {
@@ -41,10 +40,35 @@ test.each([
       },
     });
 
-    const rendered = render(<HeldLine hasTurn={hasTurn} />, { nixie: stub.nixie });
+    const rendered = render(<HeldLine hasTurn={hasTurn} threadID="conversation" />, {
+      nixie: stub.nixie,
+    });
 
     const line = await rendered.findByText(words);
 
     expect(line).toBeVisible();
   },
 );
+
+test('it says that an ordinary thread is paused', async () => {
+  const stub = buildStubNixie({
+    'kernel.status': {
+      holds: [
+        {
+          subject: { type: 'conversation.thread', id: 'orchard' },
+          reason: 'kernel.paused',
+          sinceMs: 1000,
+        },
+      ],
+      failing: [],
+      leftOut: [],
+      refusedPlaces: [],
+    },
+  });
+
+  const rendered = render(<HeldLine hasTurn={false} threadID="orchard" />, { nixie: stub.nixie });
+
+  const line = await rendered.findByText('This conversation is paused. Open Options to resume it.');
+
+  expect(line).toBeVisible();
+});
