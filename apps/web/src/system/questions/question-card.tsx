@@ -27,6 +27,7 @@ import { DescriptionChanges } from './description-changes.tsx';
 import type { RuleOffer, SavedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
+import { formatCardTitle } from './format-card-title.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
 import { hasClearingEdit } from './has-clearing-edit.ts';
 import { isApprovedOutcome } from './is-approved-outcome.ts';
@@ -261,7 +262,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   // The same headline folded and open, so the card you opened is the one you pressed.
   const preview = description === null ? null : (presentation?.preview(description.fields) ?? null);
-  const sentence = preview ?? description?.sentence ?? question.operation;
+  const sentence = formatCardTitle(modules, question.operation, description);
   const hasChanged = isStale || pickDrawingVersion(first) !== version;
 
   const changes =
