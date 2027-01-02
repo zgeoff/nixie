@@ -1,5 +1,6 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { ACCOUNT_KINDS } from '../accounts/accounts-projection.ts';
@@ -71,21 +72,11 @@ export function buildConnect(
     apply: async (tx, given) => {
       const product = find(given.provider);
 
-      if (
-        product === undefined ||
-        (product.connect.kind !== 'none' &&
-          !product.purposes.some((use) => isInstalled(tx.wired, use)))
-      ) {
+      if (product === undefined || !product.purposes.some((use) => isInstalled(tx.wired, use))) {
         return refuse({ kind: 'no-provider', provider: given.provider } as const);
       }
 
-      const credential = deps.credentials[product.id];
-
-      if (
-        credential === undefined ||
-        product.connect.kind === 'none' ||
-        (product.connect.kind === 'code' && given.key !== undefined)
-      ) {
+      if (product.connect.kind === 'code' && given.key !== undefined) {
         return refuse({ kind: 'takes-no-key', name: product.name } as const);
       }
 
@@ -96,6 +87,10 @@ export function buildConnect(
           asks: product.connect.asks,
         } as const);
       }
+
+      const credential = deps.credentials[product.id];
+
+      invariant(credential !== undefined, 'each product has a credential');
 
       const subject = tx.newSubject('models.connection');
       const connectionID = subject.id;

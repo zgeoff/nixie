@@ -57,7 +57,7 @@ test('it keeps the words of a tool use once its action is forgotten, live and af
   expect(rebuilt).toStrictEqual(live);
 });
 
-test("it gives a task's report as words that somebody else passed on, whoever reads", async () => {
+test("it gives a helper's report as words that somebody else passed on, whoever reads", async () => {
   const ctx = await startMomentHost();
   const report = await ctx.report('the beans died');
   const kept = await ctx.keep(report, report);
@@ -70,7 +70,7 @@ test("it gives a task's report as words that somebody else passed on, whoever re
       who: 'others',
       sentBy: { feature: 'garden' },
       atMs: 0,
-      text: 'The task reports: the beans died',
+      text: 'The helper reports: the beans died',
       isCut: false,
     },
   ]);

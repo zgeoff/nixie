@@ -57,9 +57,9 @@ creates a distinct permission, so old work cannot resume on the strength of a la
 
 ## What counts as spending
 
-For a drawing, nixie uses the price saved on the profile for that size, then the account's catalogue
-price, then the provider's published default. Changing the model or account clears the price saved
-on the profile. A failed catalogue refresh leaves the last successful list available with a warning.
+For a drawing, nixie uses the price for that size in the account's catalogue, then the provider's
+published default. A failed catalogue refresh leaves the last successful list available with a
+warning.
 
 nixie records what a request cost when it records how the request ended. Saving the two together
 keeps a restart from counting the same reply twice. A request the provider refused for free counts

@@ -3,14 +3,7 @@ import { INSTRUCTIONS_NAME, PERSONA_NAME, TEMPLATE_PART } from '../constants.ts'
 import type { AddedPrompt, InstructionsOptions, PromptRegistry, PromptShape } from '../types.ts';
 import { sharedPrompt } from './shared-prompt.ts';
 
-// Saved edits can name session and task, so no added prompt may take either.
-const OWN_NAMES: ReadonlySet<string> = new Set([
-  PERSONA_NAME,
-  INSTRUCTIONS_NAME,
-  'shared',
-  'session',
-  'task',
-]);
+const OWN_NAMES: ReadonlySet<string> = new Set([PERSONA_NAME, INSTRUCTIONS_NAME, 'shared']);
 
 export function buildPromptRegistry(options: Pick<InstructionsOptions, 'prompts'>): PromptRegistry {
   const added = Object.entries(options.prompts ?? {});

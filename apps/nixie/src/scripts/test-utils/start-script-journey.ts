@@ -24,8 +24,9 @@ import type { PickedSurfaces } from '../../start/test-utils/types.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { readTestChoice } from '../../test-utils/read-test-choice.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../../test-utils/write-scripted-store.ts';
 import { createPostOffice } from './create-post-office.ts';
 
 // Use the process sandbox for guest and lifecycle checks. In-process replay runs the same
@@ -42,7 +43,7 @@ export async function startScriptJourney(
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const store = await writeInstalledStore(folder);
+  const store = await writeScriptedStore(folder);
 
   const runtime = replay === 'guest' ? setupProcessSandboxes(stack) : createFakeRuntime().runtime;
   const guestScript = replay === 'guest' ? await readScriptGuest() : null;
@@ -158,7 +159,7 @@ export async function startScriptJourney(
 
     // What became of the one script.
     readScript: async () => {
-      const read = await current.nixie.you.act('kernel.activity', {});
+      const read = await current.nixie.you.act('kernel.activity', { newestFirst: true });
 
       invariant(read.kind === 'done', `the activity read ended ${read.kind}`);
 
@@ -224,6 +225,16 @@ export async function startScriptJourney(
         seenDescriptionVersion: question.description.version,
         ...(edits.length === 0 ? {} : { edits }),
       });
+    },
+
+    // Has the assistant load tools by search, as it does on a model that can.
+    chooseSearchingModel: async (): Promise<void> => {
+      const you = current.nixie.you;
+
+      const conversation = await readTestChoice(you, 'shed');
+      const chosen = await you.act('models.choose', { conversation });
+
+      invariant(chosen.kind === 'done', () => `the choice ended ${JSON.stringify(chosen)}`);
     },
 
     // Stops nixie and starts it again on the same store, in another zone when one is given.

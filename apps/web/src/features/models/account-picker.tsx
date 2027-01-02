@@ -15,16 +15,10 @@ export function AccountPicker(props: AccountPickerProps): ReactNode {
         provider.purposes.some((use) => use.id === props.purpose),
     ) ?? [];
 
-  const fixed = offered.length === 1 && offered[0]?.connect === 'none';
-
   const accounts =
     models?.connections.filter((account) =>
       offered.some((provider) => provider.id === account.provider),
     ) ?? [];
-
-  if (fixed) {
-    return null;
-  }
 
   const current = accounts.find((account) => account.connectionID === props.connectionID);
   const missing = models !== undefined && props.connectionID !== null && current === undefined;

@@ -26,6 +26,7 @@ import { startModelHost } from '../start/test-utils/start-model-host.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { connectTestModels } from './connect-test-models.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
 import { getTestAgent } from './get-test-agent.ts';
 import { openBrowserPage } from './open-browser-page.ts';
@@ -2462,13 +2463,15 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
     }),
   ]);
 
+  const model = provider.buildDirect();
+
   const seeded = await startTestNixie({
     config: { ...ctx.store, homeZone: 'UTC' },
     deps: {
       clock: ctx.clock,
       ids: systemIDs,
       log: throwHookFailure,
-      model: provider.buildDirect(),
+      model,
     },
   });
 
@@ -2476,6 +2479,9 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
 
   const nixie = seeded.nixie;
   const you = nixie.you;
+
+  await connectTestModels(you, model);
+
   const threadIDField = field.id('conversation.thread');
   const original = threadIDField.parse('conversation');
 

@@ -24,9 +24,8 @@ export interface ChoiceFieldsProps {
 
 // Picks a model, its effort and what belongs to the model alone.
 export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
-  const providers = props.providers.filter(
-    (product) =>
-      product.connect === 'none' || product.purposes.some((use) => use.id === props.purpose),
+  const providers = props.providers.filter((product) =>
+    product.purposes.some((use) => use.id === props.purpose),
   );
 
   const picked = props.picked;
@@ -109,24 +108,22 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
       </div>
       {picked === null || found === null ? null : (
         <>
-          {found.provider.connect === 'none' ? null : (
-            <AccountPicker
-              purpose={props.purpose}
-              provider={picked.provider}
-              connectionID={picked.connectionID ?? null}
-              onPick={(connectionID) => {
-                props.onPick(
-                  buildChoice(props.current, {
-                    provider: picked.provider,
-                    model: picked.model,
-                    effort: picked.effort,
-                    ...(connectionID === null ? {} : { connectionID }),
-                  }),
-                );
-              }}
-            />
-          )}
-          {picked.connectionID === undefined && found.provider.connect !== 'none' ? (
+          <AccountPicker
+            purpose={props.purpose}
+            provider={picked.provider}
+            connectionID={picked.connectionID ?? null}
+            onPick={(connectionID) => {
+              props.onPick(
+                buildChoice(props.current, {
+                  provider: picked.provider,
+                  model: picked.model,
+                  effort: picked.effort,
+                  ...(connectionID === null ? {} : { connectionID }),
+                }),
+              );
+            }}
+          />
+          {picked.connectionID === undefined ? (
             <p className={pageStyles.muted}>Choose an account before this model can run.</p>
           ) : null}
           <p className={pageStyles.muted}>{formatPrices(found.model.prices)}</p>

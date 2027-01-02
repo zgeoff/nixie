@@ -266,10 +266,16 @@ test('it tells the model that a turn moves to after a restart where the turn sta
   await ctx.settle();
   await ctx.say('Is it dug?');
   await ctx.settle();
+
+  ctx.model.isSet = false;
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
   await ctx.restart();
 
   ctx.script({ text: 'It is dug.' });
 
+  ctx.model.isSet = true;
   ctx.model.provider = 'orchard';
 
   await ctx.connect('orchard');

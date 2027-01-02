@@ -92,6 +92,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       SIGN_INS_MIGRATION,
       PENDING_SIGN_INS_MIGRATION,
       TRANSFERS_MIGRATION,
+      {
+        name: 'drop-removal-time',
+        up: (db) => db.schema.alterTable('secrets_removals').dropColumn('at_ms').execute(),
+      },
     ],
   });
 

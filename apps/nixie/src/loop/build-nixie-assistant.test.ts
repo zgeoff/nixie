@@ -26,6 +26,7 @@ import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { readTestChoice } from '../test-utils/read-test-choice.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
@@ -131,15 +132,23 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     readYou,
     readHost: () => nixie,
     usedModels: testHost.usedModels,
-    chooseSmallModel: () =>
-      readYou().act('models.choose', {
-        conversation: { provider: 'shed', model: 'orchard-small' },
-      }),
+    chooseSmallModel: async () => {
+      const conversation = await readTestChoice(readYou(), 'shed');
+
+      return readYou().act('models.choose', { conversation });
+    },
+    chooseUsualModel: async () => {
+      const conversation = await readTestChoice(readYou(), 'home');
+
+      return readYou().act('models.choose', { conversation });
+    },
     writeAgentModel: async (name: string) => {
+      const choice = await readTestChoice(readYou(), 'shed');
+
       const written = await readYou().act('models.choose', {
         agentModels: {
           [name]: {
-            choice: { provider: 'shed', model: 'orchard-small' },
+            choice,
             about: 'For the garden.',
           },
         },
@@ -2431,6 +2440,9 @@ test('it keeps transcript results after forgetting model settings twice', async 
 
   const settingsID = await ctx.readModelSettingsID();
   const initial = await ctx.forgetSubject('models.settings', settingsID);
+
+  await ctx.chooseUsualModel();
+
   const first = await ctx.callTool('actions_list', { newestFirst: true, limit: 10 });
 
   await ctx.writeAgentModel('marker-quince');

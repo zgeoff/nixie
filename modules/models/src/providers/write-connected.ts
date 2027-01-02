@@ -32,7 +32,6 @@ export async function writeConnected(tx: WriteTx<ModelsScope>, connection: NewCo
     clear: {
       ref: put.ref,
       revision: connection.revision + 1,
-      actionID: connection.actionID,
       fingerprint: tx.fingerprint(connection.key).slice(0, 8),
       lastDay: connection.lastDay ?? null,
       refusedAtMs: null,

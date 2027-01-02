@@ -49,9 +49,10 @@ export interface ControlProgramOptions {
   readonly nixiePort: number;
   readonly controlPort: number;
 
-  // A store keeps the address of the tool server, so a store that outlives this program needs a port
-  // of its own.
+  // A store keeps the address of the tool server and of the model, so a store that outlives this
+  // program needs a port of its own for each.
   readonly toolServerPort: number;
+  readonly modelPort: number;
   readonly fixtureURLs?: ControlFixtureURLs;
 
   // The address of the real model's API and the model to ask for, or null where replies are scripted.
@@ -121,6 +122,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   const model = startModelAPI({
     model: firstModel,
+    port: options.modelPort,
     realURL: options.realModel?.url ?? null,
     onRefused: (reason) => {
       writeRecord('scripted-model.refused', reason);

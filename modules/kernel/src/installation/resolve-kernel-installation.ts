@@ -50,7 +50,7 @@ export async function resolveKernelInstallation(
     return resolveInstallation(
       tx,
       log,
-      { step, declared: held.roles, nowMs: held.clock.now(), ids: held.ids },
+      { step, declared: held.roles, ids: held.ids },
       check.kind === 'matched',
     );
   });

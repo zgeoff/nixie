@@ -23,6 +23,7 @@ test('it replaces every profile', async () => {
       sketch: {
         provider: 'second',
         model: 'model-s',
+        editReferences: 2,
       },
     },
   });
@@ -35,114 +36,12 @@ test('it replaces every profile', async () => {
       sketch: {
         provider: 'second',
         model: 'model-s',
-      },
-    },
-    providers: [
-      { id: 'main', name: 'Main Pictures', isConnected: true },
-      { id: 'second', name: 'Second Pictures', isConnected: true },
-    ],
-  });
-});
-
-test('it keeps each saved price when an edit keeps the model', async () => {
-  const ctx = await setupTest();
-
-  await ctx.seedProfiles({
-    main: {
-      connectionID: 'main',
-      provider: 'main',
-      model: 'model-k',
-      dollars: { '1024x1024': 0.11, '1536x1024': 0.13, '1024x1536': null },
-    },
-    poster: {
-      provider: 'second',
-      model: 'model-p',
-      dollars: { '1024x1024': 0.17, '1536x1024': 0.19, '1024x1536': 0.19 },
-    },
-  });
-
-  await ctx.you('images.change-settings', {
-    profiles: {
-      main: { connectionID: 'main', provider: 'main', model: 'model-k', editReferences: 2 },
-      poster: { provider: 'second', model: 'model-p' },
-    },
-  });
-
-  const read = await ctx.you('images.read-settings', {});
-
-  expect(ctx.readValue(read)).toStrictEqual({
-    defaultProfile: 'main',
-    profiles: {
-      main: {
-        connectionID: 'main',
-        provider: 'main',
-        model: 'model-k',
         editReferences: 2,
-        dollars: { '1024x1024': 0.11, '1536x1024': 0.13, '1024x1536': null },
-      },
-      poster: {
-        provider: 'second',
-        model: 'model-p',
-        dollars: { '1024x1024': 0.17, '1536x1024': 0.19, '1024x1536': 0.19 },
       },
     },
     providers: [
-      { id: 'main', name: 'Main Pictures', isConnected: true },
-      { id: 'second', name: 'Second Pictures', isConnected: true },
-    ],
-  });
-});
-
-test('it charges the saved price for a draw after an edit that sends none', async () => {
-  const ctx = await setupTest();
-
-  await ctx.seedProfiles({
-    main: {
-      connectionID: 'main',
-      provider: 'main',
-      model: 'model-k',
-      dollars: { '1024x1024': 0.11, '1536x1024': 0.13, '1024x1536': 0.13 },
-    },
-  });
-
-  await ctx.you('images.change-settings', {
-    profiles: {
-      main: { connectionID: 'main', provider: 'main', model: 'model-k' },
-      poster: { provider: 'second', model: 'model-p' },
-    },
-  });
-
-  await ctx.draw({ prompt: 'a cove' });
-
-  expect(ctx.spending.listCharges()).toStrictEqual([0.11]);
-});
-
-test.each([
-  { change: 'model', name: 'main', provider: 'main', model: 'model-z' },
-  { change: 'provider', name: 'main', provider: 'second', model: 'model-k' },
-  { change: 'name', name: 'poster', connectionID: 'main', provider: 'main', model: 'model-k' },
-])('it drops the saved price when the $change changes', async (row) => {
-  const ctx = await setupTest();
-
-  const dollars = { '1024x1024': 0.11, '1536x1024': 0.13, '1024x1536': 0.13 };
-
-  await ctx.seedProfiles({
-    main: { connectionID: 'main', provider: 'main', model: 'model-k', dollars },
-  });
-
-  await ctx.you('images.change-settings', {
-    defaultProfile: row.name,
-    profiles: { [row.name]: { provider: row.provider, model: row.model } },
-  });
-
-  const read = await ctx.you('images.read-settings', {});
-
-  expect(ctx.readValue(read)).toStrictEqual({
-    defaultProfile: row.name,
-    profiles: { [row.name]: { provider: row.provider, model: row.model } },
-    providers: [
-      { id: 'main', name: 'Main Pictures', isConnected: true },
-      { id: 'second', name: 'Second Pictures', isConnected: true },
+      { id: 'main', name: 'Main Pictures', isConnected: true, models: expect.any(Array) },
+      { id: 'second', name: 'Second Pictures', isConnected: true, models: expect.any(Array) },
     ],
   });
 });

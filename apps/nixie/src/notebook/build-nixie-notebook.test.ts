@@ -664,7 +664,7 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
     `the forget ended ${JSON.stringify(forgot)}`,
   );
 
-  const activity = await ctx.you.act('kernel.activity', {});
+  const activity = await ctx.you.act('kernel.activity', { limit: 100 });
 
   invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
 

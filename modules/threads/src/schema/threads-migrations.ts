@@ -120,4 +120,16 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await db.schema.alterTable('threads_threads').addColumn('assignment', 'text').execute();
     },
   },
+  {
+    name: 'drop-unread-columns',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_threads DROP COLUMN operations`.execute(db);
+      await sql`ALTER TABLE threads_threads DROP COLUMN withheld`.execute(db);
+      await sql`ALTER TABLE threads_threads DROP COLUMN inherited_uses`.execute(db);
+      await sql`ALTER TABLE threads_threads DROP COLUMN only_uses`.execute(db);
+      await sql`ALTER TABLE threads_messages DROP COLUMN about_thread_id`.execute(db);
+      await sql`ALTER TABLE threads_waits DROP COLUMN operations`.execute(db);
+      await sql`ALTER TABLE threads_waits DROP COLUMN ceiling_withheld`.execute(db);
+    },
+  },
 ];

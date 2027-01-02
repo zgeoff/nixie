@@ -186,11 +186,7 @@ export function buildProposeMandate(
         await tx.append({
           kind: MANDATE_RULE_WRITTEN_KIND,
           subject: { type: 'rules.rule', id: written.item.id },
-          clear: {
-            actionID: tx.action.id,
-            version: written.version,
-            expiresAtMs: end.expiresAtMs,
-          },
+          clear: { actionID: tx.action.id, version: written.version },
         });
 
         ruleIDs.push(written.item.id);

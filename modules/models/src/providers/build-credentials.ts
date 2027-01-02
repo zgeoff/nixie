@@ -8,25 +8,20 @@ export function buildCredentials(
   readGrant: WiredReadPort<[string, string, string], Sites | null>,
 ) {
   return Object.fromEntries(
-    products.flatMap((product) => {
+    products.map((product) => {
       const id = product.id;
       const connect = product.connect;
-      const purposes = product.purposes;
 
-      return connect.kind === 'none'
-        ? []
-        : [
-            [
-              id,
-              secrets.scoped.use({
-                type: id,
-                sites: connect.sites,
-                bindings: Object.fromEntries(purposes.map((use) => [use.id, use.sites])),
-                readGrant,
-                ...(connect.kind === 'code' ? { signIn: connect.renewal } : {}),
-              }),
-            ] as const,
-          ];
+      return [
+        id,
+        secrets.scoped.use({
+          type: id,
+          sites: connect.sites,
+          bindings: Object.fromEntries(product.purposes.map((use) => [use.id, use.sites])),
+          readGrant,
+          ...(connect.kind === 'code' ? { signIn: connect.renewal } : {}),
+        }),
+      ] as const;
     }),
   );
 }

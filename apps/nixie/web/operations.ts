@@ -2811,11 +2811,6 @@ declare module '@heynixie/contract' {
               readonly provider: string;
               readonly model: string;
               readonly editReferences?: number;
-              readonly dollars?: {
-                readonly '1024x1024': number | null;
-                readonly '1536x1024': number | null;
-                readonly '1024x1536': number | null;
-              };
             }
           >
         >;
@@ -6210,7 +6205,7 @@ declare module '@heynixie/contract' {
         readonly providers: readonly {
           readonly id: string;
           readonly name: string;
-          readonly connect: 'paste' | 'code' | 'none';
+          readonly connect: 'paste' | 'code';
           readonly isPlainHTTP: boolean;
           readonly asks: string | null;
           readonly pricesFrom: string | null;

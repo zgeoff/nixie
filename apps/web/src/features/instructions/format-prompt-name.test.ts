@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { formatPromptName } from './format-prompt-name.ts';
 
 test.each([
-  ['session', 'The conversation'],
+  ['shared', 'Shared guidance'],
   ['compaction', 'Summaries'],
   ['call', 'Calls'],
   ['label', 'label'],

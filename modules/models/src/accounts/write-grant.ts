@@ -18,7 +18,7 @@ export async function writeGrant(tx: WriteTx<ModelsScope>, grant: Grant) {
   await tx.append({
     kind: ACCOUNT_KINDS.allowed,
     subject,
-    clear: { ...clear, importedEventID: null },
+    clear,
     payload: { sites: z.json().parse(sites) },
   });
 

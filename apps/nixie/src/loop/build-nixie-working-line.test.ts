@@ -4,6 +4,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { readTestChoice } from '../test-utils/read-test-choice.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 // A whole nixie with one page on the conversation, which keeps each line that nixie sends it.
@@ -44,10 +45,11 @@ async function setupTest() {
       testHost.scripted.push({ text, when: isAsk });
     },
     listAsks: () => testHost.scripted.requests.filter((request) => isAsk(request)),
-    chooseSmallModel: () =>
-      you.act('models.choose', {
-        small: { provider: 'shed', model: 'orchard-small', effort: 'low' },
-      }),
+    chooseSmallModel: async () => {
+      const choice = await readTestChoice(you, 'shed');
+
+      return you.act('models.choose', { small: { ...choice, effort: 'low' } });
+    },
     chooseAnotherDefault: async () => {
       const added = await you.act('agents.create', {
         name: 'Reed',

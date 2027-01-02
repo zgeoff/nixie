@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../../test-utils/write-scripted-store.ts';
 
 export interface CallHostPlan {
   // Holds the store and its root key. The first start puts an installed store there.
@@ -46,7 +46,7 @@ export async function startCallHost(plan: CallHostPlan) {
   };
 
   if (!existsSync(config.dataPath)) {
-    await writeInstalledStore(plan.folder);
+    await writeScriptedStore(plan.folder);
   }
 
   const started = await startTestNixie({

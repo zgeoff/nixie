@@ -18,7 +18,6 @@ interface Options {
 
 export function buildNixieModels(options: Options) {
   const parts = options.parts;
-  const first = parts.model?.first;
 
   const requestCopies =
     parts.requestCopies === undefined
@@ -46,7 +45,6 @@ export function buildNixieModels(options: Options) {
     media: options.media,
     readSelections: options.readSelections,
     providers: [...listShippedProviders(), ...(parts.model?.providers ?? [])],
-    ...(first === undefined ? {} : { first }),
     ...(requestCopies === undefined ? {} : { copies: requestCopies }),
     ...(keyWarnDays === undefined ? {} : { warnDays: keyWarnDays }),
     readAgentModelAccess: options.readAgentModelAccess,

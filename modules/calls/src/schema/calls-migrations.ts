@@ -7,4 +7,5 @@ export const CALLS_MIGRATIONS: readonly Migration[] = [
   { name: 'create-calls', up: createCallsTables },
   { name: 'create-tool-uses', up: createToolUsesTable },
   { name: 'add-speech-account', up: addSpeechAccount },
+  { name: 'drop-speech-key', up: (db) => db.schema.dropTable('calls_speech').execute() },
 ];

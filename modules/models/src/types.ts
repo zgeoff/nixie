@@ -114,7 +114,7 @@ export interface Provider<Profile> {
   // Kept with the user's choice, so it never changes. It is also the type of its secrets use.
   readonly id: string;
   readonly name: string;
-  readonly connect: PastedKey | CodeSignIn | { readonly kind: 'none' };
+  readonly connect: PastedKey | CodeSignIn;
 
   // Where its model requests go.
   readonly reaches: { readonly origin: string; readonly within?: string };
@@ -140,11 +140,6 @@ export interface Provider<Profile> {
     usage: ModelUsage,
     added?: Pick<AddedModel, 'prices'>,
   ) => number | null;
-}
-
-// What the distribution sets nixie up with, until the user chooses.
-export interface FirstModel {
-  readonly choice: ModelChoice;
 }
 
 export interface NamedModel {
@@ -199,7 +194,6 @@ export interface ModelsDeps<Profile> {
   readonly providers: readonly Provider<Profile>[];
   readonly credentials: Credentials;
   readonly products: readonly Product[];
-  readonly first: FirstModel | null;
 
   // How many days before a key's last one the assistant hears of it.
   readonly warnDays: number;
@@ -237,10 +231,8 @@ export interface ModelsScope {
   readonly tables: ModelsTables;
   readonly subjects:
     | 'models.settings'
-    | 'models.provider'
     | 'models.sign-in'
     | 'models.copy'
     | 'models.connection'
-    | 'models.permission'
-    | 'models.import';
+    | 'models.permission';
 }

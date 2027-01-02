@@ -54,7 +54,7 @@ export function buildRunScript(
         kind: SCRIPT_KINDS.started,
         subject: script,
 
-        clear: { actionID: tx.action.id, starterID, startedAtMs: tx.nowMs, cause },
+        clear: { starterID, startedAtMs: tx.nowMs, cause },
         payload: { code: input.code },
       });
 

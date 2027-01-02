@@ -30,7 +30,6 @@ async function writeEvent(
         .insertInto('scripts_scripts')
         .values({
           script_id: scriptID,
-          action_id: stored.clear.actionID,
           starter_id: stored.clear.starterID,
           cause: JSON.stringify(stored.clear.cause),
           started_at_ms: stored.clear.startedAtMs,

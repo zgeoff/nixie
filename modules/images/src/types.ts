@@ -73,7 +73,9 @@ interface ImageModel {
   readonly generate: boolean;
   readonly edit: boolean;
   readonly maxReferences: number;
-  readonly dollars: NonNullable<ImageProfile['dollars']>;
+
+  // what one picture of each size costs, or null for a price that nobody knows
+  readonly dollars: Readonly<Record<ImageSize, number | null>>;
   readonly extraReference?: number;
   readonly includedReferences?: number;
   readonly promptLimit?: number;
@@ -145,9 +147,6 @@ export interface ImageProfile {
   // a provider's ID
   readonly provider: string;
   readonly model: string;
-
-  // what one picture of each size costs, or null for a price that nobody has set
-  readonly dollars?: Readonly<Record<ImageSize, number | null>> | undefined;
 }
 
 export interface ImagesSettings {

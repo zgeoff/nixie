@@ -54,7 +54,7 @@ async function setupTest(program: string) {
 
     // How each code run ended, as nixie's record of its actions holds it.
     readRunResults: async (you: NixieClient) => {
-      const activity = await you.act('kernel.activity', {});
+      const activity = await you.act('kernel.activity', { newestFirst: true });
 
       invariant(activity.kind === 'done', `nixie read no activity: ${JSON.stringify(activity)}`);
 

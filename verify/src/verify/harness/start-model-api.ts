@@ -27,6 +27,8 @@ export interface ModelAPI {
 interface ModelAPIOptions {
   readonly model: ModelKind;
 
+  readonly port: number;
+
   // where the real model answers, or null when there is none
   readonly realURL: string | null;
 
@@ -96,7 +98,7 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
 
   const server = Bun.serve({
     hostname: '127.0.0.1',
-    port: 0,
+    port: options.port,
 
     // a model can think for minutes between two parts of its answer
     idleTimeout: 0,
@@ -213,9 +215,17 @@ async function sendToReal(request: Request, text: string, realURL: string): Prom
   });
 }
 
-// what belongs to one connection, and never to the next
-const connectionHeaders = new Set(['host', 'connection', 'content-length', 'transfer-encoding']);
+// What belongs to one connection, and never to the next. The key that nixie sends is made up, so the
+// real model gets its credential from whatever stands between the two.
+const ownHeaders = new Set([
+  'host',
+  'connection',
+  'content-length',
+  'transfer-encoding',
+  'authorization',
+  'x-api-key',
+]);
 
 function collectPassedHeaders(headers: Headers): [string, string][] {
-  return [...headers].filter(([name]) => !connectionHeaders.has(name));
+  return [...headers].filter(([name]) => !ownHeaders.has(name));
 }

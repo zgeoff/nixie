@@ -9,7 +9,7 @@ import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../../test-utils/write-scripted-store.ts';
 
 // An installed store in a folder of its own, and the real start on it. null starts with no model, so
 // nothing answers.
@@ -21,7 +21,7 @@ export async function startInstalledNixie() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const store = await writeInstalledStore(folder);
+  const store = await writeScriptedStore(folder);
 
   const start = async (replies: readonly ScriptedReply[] | null) => {
     const scripted = buildScriptedProvider(replies ?? []);

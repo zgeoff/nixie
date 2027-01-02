@@ -23,7 +23,7 @@ import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { buildStandInNetwork } from '../../test-utils/recover/build-stand-in-network.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../../test-utils/write-scripted-store.ts';
 
 type SiteAnswer = () => Response | Promise<Response>;
 
@@ -112,7 +112,7 @@ export async function startWebJourney(
     },
   );
 
-  const store = await writeInstalledStore(folder);
+  const store = await writeScriptedStore(folder);
 
   const programs = createFakeCodeRuntime((_program, files) => ({
     stdout: [...files.values()].join('\n'),

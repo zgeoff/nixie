@@ -116,7 +116,7 @@ const purposeOutput = z.object({
 const providerOutput = z.object({
   id: z.string(),
   name: z.string(),
-  connect: z.enum(['paste', 'code', 'none']),
+  connect: z.enum(['paste', 'code']),
   isPlainHTTP: z.boolean(),
   asks: z.string().nullable(),
   pricesFrom: z.string().nullable(),
@@ -245,10 +245,7 @@ function listProviders<Profile>(
   wired: WiredRead,
 ): ProviderOutput[] {
   return deps.products
-    .filter(
-      (product) =>
-        product.connect.kind === 'none' || product.purposes.some((use) => isInstalled(wired, use)),
-    )
+    .filter((product) => product.purposes.some((use) => isInstalled(wired, use)))
     .map((product) => {
       const provider = deps.providers.find((candidate) => candidate.id === product.id);
 

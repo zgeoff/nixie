@@ -101,16 +101,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       }),
     readGuestScript: plan.readGuestScript ?? readGuestProgram,
     mounted: { readText: (path) => readFile(path, 'utf8'), secrets: mountedSecrets },
-    ...(providers.length === 0
-      ? {}
-      : {
-          model: {
-            providers,
-            ...(plan.isNew === true
-              ? {}
-              : { first: { choice: { provider: 'home', model: homeModel, effort: 'medium' } } }),
-          },
-        }),
+    ...(providers.length === 0 ? {} : { model: { providers } }),
   });
 
   const web =

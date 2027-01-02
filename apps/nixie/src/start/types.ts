@@ -70,11 +70,8 @@ export interface HostRefusal {
   readonly detail: string;
 }
 
-// How a request to a model goes out, and what the deployment sets up until the user chooses a model.
-export interface NixieModelDeps extends Pick<
-  Partial<ModelsOptions<ProviderProfile>>,
-  'providers' | 'first'
-> {
+// How a request to a model goes out, and the providers beside those that nixie ships with.
+export interface NixieModelDeps extends Pick<Partial<ModelsOptions<ProviderProfile>>, 'providers'> {
   readonly harness: Harness<ProviderProfile>;
 
   // The sandboxes the harness sends from. Left out for a harness that opens none.

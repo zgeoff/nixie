@@ -17,7 +17,7 @@ import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
-import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../test-utils/write-scripted-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 import type { MediaAdapters } from './types.ts';
@@ -34,7 +34,7 @@ async function setupTest(hasRecordings = true, media?: MediaAdapters) {
 
   stack.defer(() => gemini.stop());
 
-  const installed = await writeInstalledStore(folder);
+  const installed = await writeScriptedStore(folder);
 
   const clock = buildJourneyClock(Date.parse('2030-11-04T10:00:00Z'));
   const scripted = buildScriptedProvider([]);
@@ -360,7 +360,9 @@ test('it refuses a choice on an account that cannot serve that purpose before sa
     ),
   ).toStrictEqual(['unsupported', 'unsupported', 'unsupported', 'unsupported']);
 
-  expect(unchanged.value.connections[0]?.choices).toStrictEqual([]);
+  const kept = unchanged.value.connections.find((item) => item.connectionID === connectionID);
+
+  expect(kept?.choices).toStrictEqual([]);
 });
 
 test('it offers only pictures and refuses permission to upload audio when recordings are omitted', async () => {
@@ -408,7 +410,7 @@ test('it lists each selection and its price on the account even when the permiss
 
   invariant(shown.kind === 'done', shown.kind);
 
-  expect(shown.value.connections).toMatchObject([
+  expect(shown.value.connections.filter((item) => item.provider === 'gemini')).toMatchObject([
     {
       connectionID,
       permissions: [],
@@ -470,7 +472,10 @@ test('it shares a Gemini key without sharing permission to upload recordings', a
   const gone = await ctx.you.act('recordings.read', {});
 
   expect(gone).toMatchObject({ value: { unavailable: { kind: 'missing' } } });
-  expect(listed.value.connections.map((item) => item.permissions)).toStrictEqual([['pictures']]);
+
+  const listeners = listed.value.connections.filter((item) => item.provider === 'gemini');
+
+  expect(listeners.map((item) => item.permissions)).toStrictEqual([['pictures']]);
 });
 
 test('it lets the assistant answer from a part of a recording that you sent', async () => {
@@ -648,7 +653,9 @@ test('it records a refused key on only the listener account that made the reques
 
   invariant(read.kind === 'done');
 
-  expect(read.value.connections.map((item) => [item.connectionID, item.state])).toStrictEqual([
+  const listeners = read.value.connections.filter((item) => item.provider === 'gemini');
+
+  expect(listeners.map((item) => [item.connectionID, item.state])).toStrictEqual([
     [refused, 'key-refused'],
     [other.value.connectionID, 'connected'],
   ]);

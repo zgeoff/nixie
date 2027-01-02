@@ -1,11 +1,8 @@
 import { createAnthropicKey } from '@heynixie/model-provider';
 import { createTestProvider } from '@heynixie/model-provider/test-utils';
-import type { NixieModelDeps } from '../start/types.ts';
-import type { TestModelOptions } from './types.ts';
+import type { TestModelOptions, TestModels } from './types.ts';
 
-export function buildTestModel(
-  options: TestModelOptions,
-): Required<Pick<NixieModelDeps, 'providers' | 'first'>> {
+export function buildTestModel(options: TestModelOptions): TestModels {
   const listed = createAnthropicKey().models.find((model) => model.id === options.model);
 
   const provider = createTestProvider({
@@ -23,6 +20,6 @@ export function buildTestModel(
 
   return {
     providers: [provider],
-    first: { choice: { provider: provider.id, model: options.model, effort: options.effort } },
+    choice: { provider: provider.id, model: options.model, effort: options.effort },
   };
 }

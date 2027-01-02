@@ -21,7 +21,7 @@ import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
-import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../test-utils/write-scripted-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 import { startImageAPIs } from './test-utils/start-image-apis.ts';
@@ -36,7 +36,7 @@ async function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const files = await writeInstalledStore(folder);
+  const files = await writeScriptedStore(folder);
 
   const scripted = buildScriptedProvider();
   const clock = buildJourneyClock(Date.parse('2030-11-04T10:00:00Z'));
@@ -371,7 +371,11 @@ test('it lets the assistant request permission on the chosen account and revoke 
 
   const accounts = await ctx.act('models.read', {});
 
-  expect(accounts).toMatchObject({ connections: [{ connectionID, permissions: ['pictures'] }] });
+  expect(accounts).toMatchObject({
+    connections: expect.arrayContaining([
+      expect.objectContaining({ connectionID, permissions: ['pictures'] }),
+    ]),
+  });
 });
 
 test.each([
@@ -395,7 +399,12 @@ test.each([
 
     const shown = await ctx.act('models.read', {});
 
-    expect(shown).toMatchObject({ connections: [{ connectionID, state: 'key-refused' }] });
+    expect(shown).toMatchObject({
+      connections: expect.arrayContaining([
+        expect.objectContaining({ connectionID, state: 'key-refused' }),
+      ]),
+    });
+
     expect(ctx.apis.requests).toHaveLength(1);
   },
 );
@@ -451,23 +460,18 @@ test('it shows the prices of sizes as well as resolutions when they differ on on
   const connectionID = await ctx.connect('openai-key', 'pool-gate-rafters');
   const models = await ctx.act('models.read', {});
 
-  expect(models).toMatchObject({
-    connections: [
-      {
-        connectionID,
-        choices: [
-          expect.objectContaining({
-            purpose: 'pictures',
-            rates: expect.arrayContaining([
-              { unit: '1536x1024', dollars: 0.05 },
-              { unit: '1K', dollars: 0.06 },
-              { unit: '2K', dollars: 0.12 },
-            ]),
-          }),
-        ],
-      },
-    ],
+  const rates = expect.arrayContaining([
+    { unit: '1536x1024', dollars: 0.05 },
+    { unit: '1K', dollars: 0.06 },
+    { unit: '2K', dollars: 0.12 },
+  ]);
+
+  const account = expect.objectContaining({
+    connectionID,
+    choices: [expect.objectContaining({ purpose: 'pictures', rates })],
   });
+
+  expect(models).toMatchObject({ connections: expect.arrayContaining([account]) });
 });
 
 test('it explains a disabled account on a drawing profile while another can draw', async () => {

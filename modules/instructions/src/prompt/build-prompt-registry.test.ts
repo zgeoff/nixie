@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildPromptRegistry } from './build-prompt-registry.ts';
 
-test.each(['persona', 'session', 'task'])(
+test.each(['persona', 'instructions', 'shared'])(
   'it refuses an added prompt named %s, which is its own',
   (name) => {
     expect(() =>

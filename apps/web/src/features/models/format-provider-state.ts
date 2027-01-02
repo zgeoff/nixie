@@ -1,13 +1,11 @@
 import { match } from 'ts-pattern';
-import type { ShownConnection, ShownProvider } from './types.ts';
+import type { ShownConnection } from './types.ts';
 
-type ProviderStanding = Pick<ShownConnection, 'state' | 'account' | 'fingerprint' | 'lastDay'> &
-  Pick<ShownProvider, 'connect'>;
+type ProviderStanding = Pick<ShownConnection, 'state' | 'account' | 'fingerprint' | 'lastDay'>;
 
 // How the provider stands, in one line under its name.
 export function formatProviderState(provider: ProviderStanding): string {
   const state = match(provider)
-    .with({ state: 'connected', connect: 'none' }, () => 'Set up in the settings of this nixie')
     .with({ state: 'connected' }, () => 'Connected')
     .with({ state: 'not-connected' }, () => 'Not connected')
     .with({ state: 'ended' }, () => 'The sign-in ended')

@@ -6,9 +6,11 @@ import invariant from 'tiny-invariant';
 import type { CommandIO } from '../run-nixie-command.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
 import { buildTestModel } from './build-test-model.ts';
+import { connectStoredModels } from './connect-stored-models.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
 import { readGuestProgram } from './read-guest-program.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
+import type { InstalledStore } from './write-installed-store.ts';
 
 type JourneyAnswer = Parameters<typeof buildMessagesStream>[0];
 
@@ -31,6 +33,10 @@ export interface JourneyModel {
   // The model choice, process sandboxes for its requests, and the guest the release build writes.
   readonly ports: Pick<CommandIO, 'openRuntime' | 'readGuestScript'> &
     Required<Pick<CommandIO, 'model'>>;
+
+  // Connects an account at this model's address in a store that no nixie runs on, and does nothing for
+  // a store that it connected before.
+  readonly connect: (store: InstalledStore, nowMs: number) => Promise<void>;
 
   // The body of each request the model got, in order.
   readonly requests: readonly string[];
@@ -60,8 +66,8 @@ function startJourneyModel(
 
   const answerBrokerRequest = (request: Request): Promise<Response> => {
     invariant(
-      !request.headers.has('x-api-key') && !request.headers.has('authorization'),
-      'the broker sent a credential to the scripted model',
+      request.headers.get('x-api-key') === 'home-test-key' && !request.headers.has('authorization'),
+      'the broker sent the scripted model something other than its own key',
     );
 
     return responder.answerRequest(request);
@@ -78,6 +84,15 @@ function startJourneyModel(
 
   const origin = `http://127.0.0.1:${String(server.port)}`;
 
+  const model = buildTestModel({
+    baseURL: origin,
+    model: responder.model,
+    effort: 'medium',
+    contextWindow: responder.contextWindow,
+  });
+
+  const connected = new Set<string>();
+
   return {
     origin,
     env: {
@@ -88,12 +103,7 @@ function startJourneyModel(
       ...(code === undefined ? {} : { NIXIE_CODE_IMAGE: TEST_IMAGE }),
     },
     ports: {
-      model: buildTestModel({
-        baseURL: origin,
-        model: responder.model,
-        effort: 'medium',
-        contextWindow: responder.contextWindow,
-      }),
+      model,
       openRuntime: (_settings, images) => {
         const runtime =
           code === undefined
@@ -107,6 +117,13 @@ function startJourneyModel(
         return Promise.resolve(runtime);
       },
       readGuestScript: readGuestProgram,
+    },
+    connect: async (store, nowMs) => {
+      if (!connected.has(store.dataPath)) {
+        await connectStoredModels(store, model, nowMs);
+
+        connected.add(store.dataPath);
+      }
     },
     requests: responder.requests,
   };

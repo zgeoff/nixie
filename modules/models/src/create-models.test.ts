@@ -3,7 +3,6 @@ import type { ModelChoice, PricedRequest } from '@heynixie/agent';
 import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
-import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
@@ -186,7 +185,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
   };
 }
 
-test('it waits for a choice when nothing is chosen or set up', async () => {
+test('it waits for a choice when nothing is chosen', async () => {
   const ctx = await setupTest();
 
   expect([
@@ -198,7 +197,7 @@ test('it waits for a choice when nothing is chosen or set up', async () => {
 test('it uses the conversation model once you select its permitted account', async () => {
   const choice = { provider: 'orchard', model: 'pear-1', effort: 'high' };
 
-  const ctx = await setupTest({ first: { choice } });
+  const ctx = await setupTest();
   const connected = await ctx.connect('orchard', 'garden-key-1');
 
   invariant('actionID' in connected, 'the provider did not connect');
@@ -235,42 +234,6 @@ test('it uses the conversation model once you select its permitted account', asy
       send: expect.any(Function),
     })),
   );
-});
-
-test('it runs the first model at its usual effort when it no longer offers the configured effort', async () => {
-  const ctx = await setupTest({
-    first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'max' } },
-  });
-
-  await ctx.connect('orchard', 'garden-key-1');
-
-  await ctx.restart({
-    first: {
-      choice: {
-        provider: 'orchard',
-        model: 'pear-1',
-        effort: 'max',
-        connectionID: ctx.account('orchard'),
-      },
-    },
-  });
-
-  const model = await ctx.readModel({ role: 'conversation' });
-
-  invariant(model?.kind === 'ready');
-
-  const expected = { provider: 'orchard', model: 'pear-1', effort: 'medium' };
-
-  expect({ choice: model.choice, profile: model.profile }).toStrictEqual({
-    choice: {
-      ...expected,
-      connectionID: ctx.account('orchard'),
-      grantID: expect.any(String),
-      accountPurpose: 'conversation',
-      priceBasis: '{"input":2,"output":10}',
-    },
-    profile: expected,
-  });
 });
 
 test('it runs the saved model at medium when its catalog drops high on restart', async () => {
@@ -329,34 +292,6 @@ test('it resumes the saved high effort when the catalog offers it again', async 
 
   await ctx.readModel({ role: 'conversation' });
   await ctx.restart({});
-
-  const model = await ctx.readModel({ role: 'conversation' });
-
-  invariant(model?.kind === 'ready');
-
-  expect(model.choice).toStrictEqual({
-    ...conversation,
-    connectionID: ctx.account(conversation.provider),
-    grantID: expect.any(String),
-    accountPurpose: 'conversation',
-    priceBasis: '{"input":2,"output":10}',
-  });
-});
-
-test('it keeps your choice across a restart when the first model no longer offers its configured effort', async () => {
-  const ctx = await setupTest();
-
-  const conversation = { provider: 'meadow', model: 'pear-1', effort: 'high' };
-
-  await ctx.connect('meadow', 'meadow-key-2222');
-
-  await ctx.act('models.choose', {
-    conversation: { ...conversation, connectionID: ctx.account(conversation.provider) },
-  });
-
-  await ctx.restart({
-    first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'max' } },
-  });
 
   const model = await ctx.readModel({ role: 'conversation' });
 
@@ -536,36 +471,6 @@ test('it turns tool loading off for a model pinned to one upstream', async () =>
   expect(
     models.map((model) => (model?.kind === 'ready' ? model.canLoadTools : null)),
   ).toStrictEqual([false, true]);
-});
-
-test('it runs a provider that no longer needs a key after its old key was refused', async () => {
-  const ctx = await setupTest();
-
-  await ctx.connect('orchard', 'sample-token');
-  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
-  await ctx.endRequest('orchard');
-
-  await ctx.restart({
-    providers: [buildTestProvider({ id: 'orchard', connect: { kind: 'none' } })],
-  });
-
-  const model = await ctx.readModel({ role: 'conversation' });
-
-  expect(model?.kind).toBe('ready');
-});
-
-test('it records no key refusal for a provider that takes no key', async () => {
-  const ctx = await setupTest({
-    providers: [buildTestProvider({ id: 'orchard', connect: { kind: 'none' } })],
-  });
-
-  const before = await ctx.readHeadSeq();
-
-  await ctx.endRequest('orchard');
-
-  const after = await ctx.readHeadSeq();
-
-  expect(after).toBe(before);
 });
 
 test('it makes a refused key wait for an hour, or until the provider is connected again', async () => {
@@ -828,9 +733,7 @@ test('#readStoredFingerprint reads a new fingerprint once the key is replaced', 
 });
 
 test('it shows no last day for a key that you connected without one', async () => {
-  const ctx = await setupTest({
-    first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } },
-  });
+  const ctx = await setupTest();
 
   await ctx.connect('orchard', 'garden-key-1');
 
@@ -869,37 +772,6 @@ test('it shows no last day for a key that you connected without one', async () =
     contextWindows: { conversation: null },
     copies: null,
     issues: [],
-  });
-});
-
-test('it sends no stand-in for a key to a provider that takes none', async () => {
-  const ctx = await setupTest({
-    providers: [buildTestProvider({ id: 'home', connect: { kind: 'none' } })],
-    first: { choice: { provider: 'home', model: 'pear-1', effort: 'high' } },
-  });
-
-  const model = await ctx.readModel({ role: 'conversation' });
-
-  await ctx.send(model, { authorization: `Bearer ${CREDENTIAL_STAND_IN}` });
-
-  expect(ctx.sent).toStrictEqual([{ url: 'https://home.test/v1', authorization: null }]);
-});
-
-test('it keeps a provider that you disconnected apart from the first choice across a restart', async () => {
-  const first = { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } };
-
-  const ctx = await setupTest({ first });
-
-  await ctx.connect('orchard', 'garden-key-1');
-  await ctx.act('models.disconnect', { connectionID: ctx.account('orchard') });
-  await ctx.restart({ first });
-
-  const model = await ctx.readModel({ role: 'conversation' });
-
-  expect(model).toStrictEqual({
-    kind: 'waiting',
-    provider: 'orchard',
-    text: 'Choose an account for The orchard.',
   });
 });
 
@@ -1069,22 +941,6 @@ test('it takes no window of nothing', async () => {
   expect(result.kind).toBe('invalid');
 });
 
-test("it keeps following the distribution's model when you set a window alone", async () => {
-  const ctx = await setupTest({
-    first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } },
-  });
-
-  await ctx.act('models.choose', { contextWindows: { conversation: 60_000 } });
-
-  await ctx.restart({
-    first: { choice: { provider: 'meadow', model: 'pear-1', effort: 'high' } },
-  });
-
-  const model = await ctx.readModel({ role: 'conversation' });
-
-  expect(model?.provider).toBe('meadow');
-});
-
 test('it refuses two providers with one ID', () => {
   expect(() =>
     createModels({
@@ -1101,27 +957,19 @@ test('it approves the private range that a distribution provider uses for model 
     reaches: place,
   };
 
-  const ctx = await setupTest({
-    providers: [provider],
-    first: { choice: { provider: provider.id, model: 'pear-1', effort: 'medium' } },
-  });
-
+  const ctx = await setupTest({ providers: [provider] });
   const connected = await ctx.connect(provider.id, 'garden-key-1');
+  const rulings = await ctx.readConnectionRulings();
 
-  await ctx.restart({
-    providers: [provider],
-    first: {
-      choice: {
-        provider: provider.id,
-        model: 'pear-1',
-        effort: 'medium',
-        connectionID: ctx.account(provider.id),
-      },
+  await ctx.act('models.choose', {
+    conversation: {
+      connectionID: ctx.account(provider.id),
+      provider: provider.id,
+      model: 'pear-1',
     },
   });
 
   const model = await ctx.readModel({ role: 'conversation' });
-  const rulings = await ctx.readConnectionRulings();
 
   invariant('actionID' in connected && model?.kind === 'ready', 'the provider did not connect');
 

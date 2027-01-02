@@ -215,8 +215,6 @@ test('#createInstallation mints an actor for each role, builds the plan for them
     installation: {
       installationID: created.kind === 'created' ? created.id : 'none',
       state: 'active',
-      createdAtMs: 0,
-      activatedAtMs: 0,
     },
     closes: ['closed'],
   });

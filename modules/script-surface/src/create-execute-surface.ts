@@ -18,6 +18,7 @@ import { readOutcome } from './outcome/read-outcome.ts';
 import { settledMessage } from './outcome/settled-message.ts';
 import { writeScriptEnd } from './outcome/write-script-end.ts';
 import type { Ending } from './outcome/write-script-end.ts';
+import { dropStartAction } from './schema/drop-start-action.ts';
 import { SCRIPTS_MIGRATIONS } from './schema/scripts-migrations.ts';
 import { readScript } from './state/read-script.ts';
 import type { StoredScript } from './state/read-script.ts';
@@ -73,6 +74,7 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
       outcome: { shortIDPrefix: 'sco', forget: 'plain' },
     },
     migrations: SCRIPTS_MIGRATIONS,
+    eventMigrations: [dropStartAction],
     uses: {
       surface: bound,
       work: threads.runners.use<ScriptsScope>({

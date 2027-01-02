@@ -1,17 +1,8 @@
 import { z } from 'zod';
 
-// Far above what a picture costs, so a price typed without its point is refused.
-const MOST_DOLLARS = 100;
 const MOST_PROFILES = 20;
 
-const dollars = z
-  .number()
-  .nonnegative('A price cannot be negative.')
-  .max(MOST_DOLLARS)
-  .nullable()
-  .describe('What one picture of this size costs, in dollars, such as 0.04, or null when unknown.');
-
-export const profileSchema = z.strictObject({
+const profileSchema = z.strictObject({
   connectionID: z
     .string()
     .min(1)
@@ -34,21 +25,12 @@ export const profileSchema = z.strictObject({
     .describe(
       "For an unlisted editor, how many references it takes beside the source. Leave out for the provider's usual inputs.",
     ),
-  dollars: z
-    .strictObject({ '1024x1024': dollars, '1536x1024': dollars, '1024x1536': dollars })
-    .optional(),
 });
 
 export const defaultProfileField = z.string().trim().min(1).max(64);
-export const profilesField = buildProfilesField(profileSchema);
 
-// The profiles as a change sends them, which name no price.
-export const unpricedProfilesField = buildProfilesField(profileSchema.omit({ dollars: true }));
-
-function buildProfilesField<Profile extends z.ZodObject>(profile: Profile) {
-  return z
-    .record(z.string().trim().min(1).max(64), profile)
-    .refine((profiles) => Object.keys(profiles).length <= MOST_PROFILES, {
-      error: `keep at most ${String(MOST_PROFILES)} profiles`,
-    });
-}
+export const profilesField = z
+  .record(z.string().trim().min(1).max(64), profileSchema)
+  .refine((profiles) => Object.keys(profiles).length <= MOST_PROFILES, {
+    error: `keep at most ${String(MOST_PROFILES)} profiles`,
+  });

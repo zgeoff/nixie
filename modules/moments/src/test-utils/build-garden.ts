@@ -10,10 +10,10 @@ interface GardenTables {
 
 const IMPACT = { changesData: true, undoable: true, destinations: [], widensAccess: false };
 
-// What a task tells the conversation, in a sentence that its type writes.
+// What a helper tells the conversation, in a sentence that its type writes.
 const report = threads.messages.type({
   value: z.object({ words: z.string() }),
-  formatWords: (shown) => `The task reports: ${shown.words}`,
+  formatWords: (shown) => `The helper reports: ${shown.words}`,
 });
 
 // A line that the user's page alone draws, with no words.

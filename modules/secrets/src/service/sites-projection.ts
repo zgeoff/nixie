@@ -14,7 +14,7 @@ interface SitesTables {
 
   // the event that seals where a secret may go, for one that doesn't use its feature's default
   readonly secrets_sites: { ref: string; event_id: string; subject_id: string; seq: number };
-  readonly secrets_removals: { ref: string; outcome: RemovalOutcome; at_ms: number };
+  readonly secrets_removals: { ref: string; outcome: RemovalOutcome };
 
   // the last action that signed in or changed the sign-in, which its renewals name to the rules
   readonly secrets_sign_ins: { ref: string; action_id: ActionID };
@@ -81,7 +81,7 @@ export const SITES_PROJECTION: Projection<ServiceTables> = {
 
     await db
       .insertInto('secrets_removals')
-      .values({ ref: removal.ref, outcome: removal.outcome, at_ms: event.atMs })
+      .values({ ref: removal.ref, outcome: removal.outcome })
       .execute();
   },
 

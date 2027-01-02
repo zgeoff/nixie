@@ -27,6 +27,15 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
       await db.schema.alterTable('kernel_actions').addColumn('work', 'text').execute();
     },
   },
+  {
+    name: 'drop-installation-times',
+    up: async (db) => {
+      await sql`ALTER TABLE kernel_installation DROP COLUMN summary`.execute(db);
+      await sql`ALTER TABLE kernel_installation DROP COLUMN created_at_ms`.execute(db);
+      await sql`ALTER TABLE kernel_installation DROP COLUMN activated_at_ms`.execute(db);
+      await sql`ALTER TABLE kernel_actors DROP COLUMN created_at_ms`.execute(db);
+    },
+  },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {

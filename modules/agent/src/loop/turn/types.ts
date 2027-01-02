@@ -83,7 +83,6 @@ export interface Definitions extends ToolList {
 }
 
 export interface LoopRuntime {
-  readonly pinsTurns?: boolean;
   readonly actorID?: string;
 
   // Read before each step of an open turn, outside any transaction, with the choice that the turn's

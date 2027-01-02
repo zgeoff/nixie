@@ -2,7 +2,7 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import type { Feature, KernelPlan } from '../types.ts';
 import type { InstallationRefusal } from './types.ts';
 
-export type ActivationPlan = Pick<KernelPlan<readonly Feature[]>, 'store' | 'clock' | 'actors'>;
+export type ActivationPlan = Pick<KernelPlan<readonly Feature[]>, 'store' | 'actors'>;
 
 export type Activation =
   | { readonly kind: 'activated'; readonly installationID: string }
@@ -43,14 +43,7 @@ export function activateInstallation(
       return refuse('actors', `the installation has no actor for the role ${missing.role}`);
     }
 
-    await db
-      .updateTable('kernel_installation')
-      .set({
-        state: 'active',
-        activated_at_ms: plan.clock.now(),
-      })
-      .execute();
-
+    await db.updateTable('kernel_installation').set({ state: 'active' }).execute();
     await points.beforeCommit?.();
 
     return { kind: 'activated', installationID: row.installation_id };

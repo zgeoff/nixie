@@ -3,7 +3,6 @@ import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import type { Migration, OwnerSchema } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
-import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { readStoreRefusal } from '../host/read-store-refusal.ts';
 import { startHost } from '../host/start-host.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
@@ -72,28 +71,6 @@ async function setupTest() {
         roles,
         build: () => ({ plan: buildTestPlan({ features: [] }) }),
       }),
-    installCoreBaseline: async () => {
-      const baseline = listOwnerSchemas([]).map((owner) => ({
-        name: owner.name,
-        migrations: owner.migrations.slice(0, 1),
-      }));
-
-      const baselineStore = {
-        ...store,
-        readMigrations: () => store.readMigrations(baseline),
-        runMigrations: (_owners, atMs) => store.runMigrations(baseline, atMs),
-      } satisfies typeof store;
-
-      const created = await createInstallation(baselineStore, {
-        ...platform,
-        roles,
-        build: () => ({ plan: buildTestPlan({ features: [] }) }),
-      });
-
-      invariant(created.kind === 'created', () => JSON.stringify(created));
-
-      return created;
-    },
     buildStoreUpgrade: () => {
       const next: Migration = {
         name: 'add-plot-count',
@@ -212,9 +189,11 @@ test('#openInstallation refuses a store with no installation, and one that anoth
   ]);
 });
 
-test('#readStoreRefusal admits an active core baseline with the right key before upgrading it', async () => {
+test('#readStoreRefusal admits an active store with the right key before upgrading it', async () => {
   const ctx = await setupTest();
-  const created = await ctx.installCoreBaseline();
+  const created = await ctx.installEmpty();
+
+  invariant(created.kind === 'created', () => JSON.stringify(created));
 
   const upgrade = ctx.buildStoreUpgrade();
   const before = ctx.store.readBytes();
@@ -245,17 +224,17 @@ test('#readStoreRefusal admits an active core baseline with the right key before
   }).toStrictEqual({
     refusal: null,
     afterRead: before,
-    pending: { ran: 2, pending: declared - 2, refusal: null },
+    pending: { ran: declared - 1, pending: 1, refusal: null },
     id: created.id,
     actors: created.actors,
     migrated: { ran: declared, pending: 0, refusal: null },
   });
 });
 
-test('#openInstallation leaves the core baseline readable when its root key does not match', async () => {
+test('#openInstallation leaves a store that waits for an upgrade readable when its root key does not match', async () => {
   const ctx = await setupTest();
 
-  await ctx.installCoreBaseline();
+  await ctx.installEmpty();
 
   const upgrade = ctx.buildStoreUpgrade();
   const before = ctx.store.readBytes();

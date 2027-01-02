@@ -75,7 +75,6 @@ export interface UsageTable {
   readonly searches: number;
   readonly triggers: number;
   readonly related: number;
-  readonly named: number;
   readonly first_at_ms: number;
   readonly last_at_ms: number | null;
 }

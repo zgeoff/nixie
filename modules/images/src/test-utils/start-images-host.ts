@@ -12,7 +12,6 @@ import { createTestAccounts } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createImages } from '../create-images.ts';
-import { buildImagesSettings } from '../settings/build-images-settings.ts';
 import type { Drawing, ImageProfile, ImageProvider, ImagesSettings } from '../types.ts';
 import { createScriptedProvider } from './create-scripted-provider.ts';
 import { createShelf } from './create-shelf.ts';
@@ -107,9 +106,20 @@ export async function startImagesHost(
       {
         ...main.provider,
         keySites: release.keySites,
-        ...(options.models === undefined ? {} : { models: options.models }),
+        models: options.models ?? [buildListedModel('model-a')],
       },
-      second.provider,
+      {
+        ...second.provider,
+        get models() {
+          return [
+            {
+              ...buildListedModel('model-b'),
+              edit: second.takes.source,
+              maxReferences: second.takes.references ? 4 : 0,
+            },
+          ];
+        },
+      },
     ];
 
     const accounts = createTestAccounts(providers.map((provider) => provider.keySites));
@@ -322,16 +332,6 @@ export async function startImagesHost(
       return writeFile(source, bytes);
     },
 
-    // Saves profiles with their prices, which images.change-settings takes from nobody.
-    seedProfiles: async (profiles: ImagesSettings['profiles']) => {
-      const settings = buildImagesSettings(defaults);
-
-      const saved = await running.host.write(current.parts.images.feature, (tx) =>
-        settings.change(tx, { profiles }),
-      );
-
-      invariant(saved.kind === 'applied', `saving the profiles ended ${saved.kind}`);
-    },
     forget: (subject: Subject) => you('kernel.forget', { subject }),
 
     // The ID that the assistant reads for a picture. Fails the test when it has none.
@@ -394,6 +394,17 @@ function buildProfile(provider: string, model: string): ImageProfile {
     provider,
     connectionID: provider,
     model,
+  };
+}
+
+function buildListedModel(model: string): NonNullable<ImageProvider['models']>[number] {
+  return {
+    model,
+    name: model,
+    description: '',
+    generate: true,
+    edit: true,
+    maxReferences: 4,
     dollars: { '1024x1024': 0.04, '1536x1024': 0.06, '1024x1536': 0.06 },
   };
 }

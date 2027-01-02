@@ -41,7 +41,7 @@ export interface NixieModelPorts {
   readonly mounted: MountedFiles;
 
   // Model options supplied by the caller, such as a scripted provider in tests.
-  readonly model?: Pick<NixieModelDeps, 'providers' | 'first'>;
+  readonly model?: Pick<NixieModelDeps, 'providers'>;
 }
 
 // Each request goes out from a sandbox, and gets the provider's key on its way out of nixie.

@@ -30,9 +30,7 @@ export async function readChosenModel<Profile>(
   const now = pickAskedChoice(read.choices, asked);
 
   const picked =
-    asked.inTurn === undefined
-      ? now
-      : ({ kind: 'chosen', choice: await readTurnChoice(tx, asked.inTurn) } as const);
+    asked.inTurn === undefined ? now : ({ kind: 'chosen', choice: asked.inTurn } as const);
 
   return match(picked)
     .returnType<Promise<ReadModel<Profile> | null>>()
@@ -60,25 +58,6 @@ export async function readChosenModel<Profile>(
       }),
     )
     .exhaustive();
-}
-
-async function readTurnChoice(tx: ReadTx<ModelsScope>, choice: ModelChoice): Promise<ModelChoice> {
-  if (choice.connectionID !== undefined) {
-    return choice;
-  }
-
-  const original = await tx.db
-    .selectFrom('models_imports as i')
-    .innerJoin('models_grants as g', 'g.connection_id', 'i.connection_id')
-    .select(['g.connection_id', 'g.grant_id'])
-    .where('i.slot', '=', `text/${choice.provider}`)
-    .where('g.purpose', '=', 'conversation')
-    .where('g.imported_event_id', 'is not', null)
-    .executeTakeFirst();
-
-  return original === undefined
-    ? choice
-    : { ...choice, connectionID: original.connection_id, grantID: original.grant_id };
 }
 
 function buildWait(provider: string | null, text: string): WaitingModel {
@@ -111,23 +90,22 @@ async function readReady<Profile>(
     return buildWait(provider.id, `${provider.name} doesn't offer ${choice.model}.`);
   }
 
-  if (provider.connect.kind !== 'none' && choice.connectionID === undefined) {
+  const connectionID = choice.connectionID;
+
+  if (connectionID === undefined) {
     return facts.inTurn
       ? buildLostPermission(provider.id)
       : buildWait(provider.id, `Choose an account for ${provider.name}.`);
   }
 
-  const connection =
-    choice.connectionID === undefined
-      ? null
-      : await resolveAccount(tx, deps, {
-          connectionID: choice.connectionID,
-          purpose: facts.purpose,
-          model: choice.model,
-          ...(choice.grantID === undefined ? {} : { grantID: choice.grantID }),
-        });
+  const connection = await resolveAccount(tx, deps, {
+    connectionID,
+    purpose: facts.purpose,
+    model: choice.model,
+    ...(choice.grantID === undefined ? {} : { grantID: choice.grantID }),
+  });
 
-  if (connection !== null && connection.kind !== 'ready') {
+  if (connection.kind !== 'ready') {
     if (facts.inTurn && (connection.kind === 'missing' || connection.kind === 'disallowed')) {
       return buildLostPermission(provider.id);
     }
@@ -135,23 +113,18 @@ async function readReady<Profile>(
     return buildWait(provider.id, connection.message);
   }
 
-  if (connection !== null && connection.provider !== provider.id) {
+  if (connection.provider !== provider.id) {
     return buildWait(provider.id, 'Choose an account at the selected provider.');
   }
 
-  const actionID = connection?.actionID ?? null;
-  const connectedSeq = connection?.connectedSeq ?? null;
+  const actionID = connection.actionID;
 
   const effectiveChoice = {
     ...choice,
     effort: pickEffort(choice, model),
-    ...(connection === null
-      ? {}
-      : {
-          grantID: connection.route.grantID,
-          accountPurpose: facts.purpose,
-          priceBasis: choice.priceBasis ?? JSON.stringify(model.prices),
-        }),
+    grantID: connection.route.grantID,
+    accountPurpose: facts.purpose,
+    priceBasis: choice.priceBasis ?? JSON.stringify(model.prices),
   };
 
   // A pinned upstream may not know the provider's tool search.
@@ -163,7 +136,7 @@ async function readReady<Profile>(
     choice: effectiveChoice,
     model: model.id,
     contextWindow: Math.min(model.contextWindow, facts.mostTokens ?? Infinity),
-    ...(connectedSeq === null ? {} : { connectedSeq }),
+    connectedSeq: connection.connectedSeq,
     profile: provider.buildProfile(effectiveChoice, findAdded(facts.added, choice)),
     ...(model.pictures === undefined ? {} : { pictures: model.pictures }),
     ...(canLoadTools === undefined ? {} : { canLoadTools }),
@@ -171,23 +144,19 @@ async function readReady<Profile>(
     reaches: [
       {
         ...provider.reaches,
-        ...(connection === null
-          ? {}
-          : {
-              scope: {
-                uses: connection.uses,
-                input: {
-                  connectionID: connection.route.connectionID,
-                  purpose: facts.purpose,
-                  provider: connection.provider,
-                  model: choice.model,
-                },
-              },
-            }),
+        scope: {
+          uses: connection.uses,
+          input: {
+            connectionID: connection.route.connectionID,
+            purpose: facts.purpose,
+            provider: connection.provider,
+            model: choice.model,
+          },
+        },
         ...(actionID === null ? {} : { coveredBy: actionID }),
       },
     ],
-    send: makeSend(connection?.secret ?? null),
+    send: makeSend(connection.secret),
   };
 }
 

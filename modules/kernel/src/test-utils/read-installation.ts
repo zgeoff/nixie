@@ -4,8 +4,6 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 export interface Installation {
   readonly installationID: string;
   readonly state: 'staged' | 'active';
-  readonly createdAtMs: number;
-  readonly activatedAtMs: number | null;
 }
 
 // The store's installation, or null on a store with none. Call it after a start or a staging has
@@ -24,8 +22,6 @@ export function readInstallation(store: Store): Promise<Installation | null> {
     return {
       installationID: row.installation_id,
       state: row.state,
-      createdAtMs: row.created_at_ms,
-      activatedAtMs: row.activated_at_ms,
     };
   });
 }

@@ -12,10 +12,12 @@ import type { NixieHost } from '../start/open-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildAssistantMemory } from './build-assistant-memory.ts';
+import { connectTestModels } from './connect-test-models.ts';
+import type { TestModels } from './types.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 
 export interface MemoryJourneyOptions {
-  readonly model: NixieModelDeps;
+  readonly model: NixieModelDeps & TestModels;
   readonly clock: Clock;
 }
 
@@ -68,6 +70,8 @@ export async function startMemoryJourney(
     const nixie = started.nixie;
 
     held.nixie = nixie;
+
+    await connectTestModels(nixie.you, options.model);
 
     return {
       you: nixie.you,

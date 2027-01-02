@@ -18,9 +18,8 @@ export function ModelsPage(): ReactNode {
 
   const needsSetup =
     models?.conversation.choice === null &&
-    models.providers.some((provider) => provider.connect !== 'none') &&
-    !models.connections.some((account) => account.state === 'connected') &&
-    !models.providers.some((provider) => provider.connect === 'none');
+    models.providers.length > 0 &&
+    !models.connections.some((account) => account.state === 'connected');
 
   return (
     <main className={pageStyles.page}>

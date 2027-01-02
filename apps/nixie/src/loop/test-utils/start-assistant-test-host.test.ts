@@ -7,6 +7,7 @@ import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { signInDevice } from '../../start/test-utils/sign-in-device.ts';
+import { readTestChoice } from '../../test-utils/read-test-choice.ts';
 import { startAssistantTestHost } from './start-assistant-test-host.ts';
 
 function setupTest() {
@@ -53,11 +54,12 @@ test('it previews the same original conversation prompt the model receives', asy
 
 test('it starts ordinary chat with thread list, find and send and returns the signed pages to the model', async () => {
   const ctx = await setupTest();
+  const choice = await readTestChoice(ctx.nixie.you, 'shed');
 
   const models = await ctx.nixie.you.act('models.choose', {
     agentModels: {
       quick: {
-        choice: { provider: 'shed', model: 'orchard-small' },
+        choice,
         about: 'Short questions',
       },
     },

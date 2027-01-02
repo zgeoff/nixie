@@ -11,8 +11,10 @@ import { serveWeb } from '../serve/serve-web.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
+import { connectStoredModels } from './connect-stored-models.ts';
 import { getTestAgent } from './get-test-agent.ts';
 import { buildStandInNetwork } from './recover/build-stand-in-network.ts';
+import type { TestModels } from './types.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 
 export interface NotifiedJourneyPlan {
@@ -23,7 +25,7 @@ export interface NotifiedJourneyPlan {
   readonly webDir: string;
 
   // The model that answers; left out, nixie runs none.
-  readonly model?: NixieModelDeps;
+  readonly model?: NixieModelDeps & TestModels;
 
   // The address of the stand-in for each origin that has one, such as a speech service.
   readonly standIns?: Readonly<Record<string, string>>;
@@ -77,6 +79,10 @@ export async function startNotifiedJourney(plan: NotifiedJourneyPlan) {
 
     const url = `http://localhost:${String(listening.port)}`;
     const live = createLiveFeeds(io);
+
+    if (plan.model !== undefined) {
+      await connectStoredModels(plan.store, plan.model, plan.clock.now());
+    }
 
     const started = await startTestNixie({
       config: { ...plan.store, homeZone: 'UTC' },

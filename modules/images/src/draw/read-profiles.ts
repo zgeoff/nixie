@@ -48,8 +48,7 @@ export async function readProfiles(
         spec?.maxReferences ??
         facts.editReferences ??
         (provider?.takes.references === true ? 4 : 0),
-      dollars: facts.dollars ??
-        spec?.dollars ?? { '1024x1024': null, '1536x1024': null, '1024x1536': null },
+      dollars: spec?.dollars ?? { '1024x1024': null, '1536x1024': null, '1024x1536': null },
       model: facts.model,
       isConnected: account !== undefined,
       isDefault: profile === read.values.defaultProfile,

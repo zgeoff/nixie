@@ -11,7 +11,7 @@ interface PondOperations {
 
 function setupTest() {
   return defineCapabilities<PondOperations>([])({
-    'pond.feed': ['you', 'tasks'],
+    'pond.feed': ['you', 'helpers'],
     'pond.drain': ['you'],
     'pond.open': ['sign-in'],
   });
@@ -19,11 +19,11 @@ function setupTest() {
 
 test('it lists what each caller may ask for, in the order of the rows', () => {
   const capabilities = setupTest();
-  const tasks = capabilities.for('tasks');
+  const helpers = capabilities.for('helpers');
 
-  expectTypeOf(tasks).toEqualTypeOf<readonly ('pond.feed' | BroughtReach)[]>();
+  expectTypeOf(helpers).toEqualTypeOf<readonly ('pond.feed' | BroughtReach)[]>();
 
-  expect([capabilities.for('you'), tasks, capabilities.forKind('sign-in')]).toStrictEqual([
+  expect([capabilities.for('you'), helpers, capabilities.forKind('sign-in')]).toStrictEqual([
     ['pond.feed', 'pond.drain'],
     ['pond.feed'],
     ['pond.open'],
@@ -33,7 +33,7 @@ test('it lists what each caller may ask for, in the order of the rows', () => {
 test('it has nothing for a kind of thread that no row names', () => {
   const capabilities = setupTest();
 
-  expect(capabilities.forKind('taks')).toStrictEqual([]);
+  expect(capabilities.forKind('helprs')).toStrictEqual([]);
 });
 
 test('it types a row for every installed operation, and no row for any other', () => {
@@ -51,7 +51,7 @@ test('it types a row for every installed operation, and no row for any other', (
   expectTypeOf<WithExtra['pond.skim']>().toBeNever();
 
   expectTypeOf<Parameters<typeof capabilities.for>[0]>().toEqualTypeOf<
-    'you' | 'tasks' | 'sign-in'
+    'you' | 'helpers' | 'sign-in'
   >();
 
   expect(
@@ -61,7 +61,7 @@ test('it types a row for every installed operation, and no row for any other', (
 
 test('it gives what a feature brings to the callers its usableBy names, with no row for it', () => {
   const kit = defineFeature<object>()({ name: 'market', subjects: {}, migrations: [] });
-  const market = kit.feature({ operations: {}, features: () => [], usableBy: ['you', 'tasks'] });
+  const market = kit.feature({ operations: {}, features: () => [], usableBy: ['you', 'helpers'] });
 
   const capabilities = defineCapabilities<Pick<PondOperations, 'pond.feed'>>([market])({
     'pond.feed': ['you', 'sign-in'],
@@ -69,17 +69,17 @@ test('it gives what a feature brings to the callers its usableBy names, with no 
 
   expect({
     you: capabilities.for('you'),
-    tasks: capabilities.forKind('tasks'),
+    helpers: capabilities.forKind('helpers'),
     signIn: capabilities.for('sign-in'),
     rows: capabilities.rows,
     callers: capabilities.callers,
     bringers: capabilities.bringers,
   }).toStrictEqual({
     you: ['pond.feed', 'what market brings'],
-    tasks: ['what market brings'],
+    helpers: ['what market brings'],
     signIn: ['pond.feed'],
     rows: ['pond.feed'],
     callers: ['you', 'sign-in'],
-    bringers: [{ name: 'market', usableBy: ['you', 'tasks'] }],
+    bringers: [{ name: 'market', usableBy: ['you', 'helpers'] }],
   });
 });

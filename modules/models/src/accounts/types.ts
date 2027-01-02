@@ -50,7 +50,6 @@ export interface AccountRow {
   ref: string | null;
   revision: number;
   retired: number;
-  action_id: string | null;
   account_event_id: string | null;
   last_day: string | null;
   fingerprint: string | null;
@@ -73,17 +72,11 @@ export interface GrantRow {
   purpose: string;
   event_id: string;
   action_id: string | null;
-  imported_event_id: string | null;
 }
 
 export interface AccountTables {
   readonly models_connections: AccountRow;
   readonly models_grants: GrantRow;
-  readonly models_imports: {
-    slot: string;
-    connection_id: string | null;
-    subject_id: string | null;
-  };
 }
 
 interface Route {

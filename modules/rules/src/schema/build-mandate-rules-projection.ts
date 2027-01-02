@@ -3,7 +3,7 @@ import { MANDATE_RULE_WRITTEN_KIND } from '../mandate/constants.ts';
 import { parseMandateRuleClear } from './parse-mandate-rule-clear.ts';
 import type { RulesTables } from './rules-tables.ts';
 
-// Reads only the envelope, so a forget leaves the mandate's state and end in place.
+// Reads only the envelope, so a forget leaves each rule's mandate in place.
 export function buildMandateRulesProjection(): Projection<RulesTables> {
   return {
     name: 'rule-mandate-rules',
@@ -28,7 +28,6 @@ async function insertRow(db: ProjectionDB, event: EventEnvelope): Promise<void> 
       item_id: event.subject.id,
       action_id: clear.actionID,
       version: clear.version,
-      expires_at_ms: clear.expiresAtMs,
     })
     .onConflict((conflict) =>
       conflict

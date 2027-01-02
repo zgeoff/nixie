@@ -152,10 +152,7 @@ test('it shows in execute what the regular tools start with, each with the same 
   });
 
   // This model loads a tool by search, so it starts with only those that start loaded.
-  await journey.act('models.choose', {
-    conversation: { provider: 'shed', model: 'orchard-small' },
-  });
-
+  await journey.chooseSearchingModel();
   await journey.act('conversation.post', { text: 'What of the marrows?' });
   await journey.waitForReply('No marrows.');
 

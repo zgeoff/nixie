@@ -1,5 +1,6 @@
 import { buildProvider } from '../providers/build-provider.ts';
-import type { ModelSource } from '../providers/types.ts';
+import { buildSites } from '../providers/build-sites.ts';
+import type { ModelSource, PastedKey } from '../providers/types.ts';
 import type { Effort, ModelPrices, ProviderProfile } from '../types.ts';
 
 interface TestProviderOptions {
@@ -12,15 +13,19 @@ interface TestProviderOptions {
 
 const EFFORTS = ['medium', 'low', 'high', 'xhigh', 'max'] as const satisfies readonly Effort[];
 
-export function createTestProvider(
-  options: TestProviderOptions,
-): ModelSource<{ readonly kind: 'none' }> {
+export function createTestProvider(options: TestProviderOptions): ModelSource<PastedKey> {
   const profile = options.profile;
 
-  const provider = buildProvider<{ readonly kind: 'none' }>({
+  const route = {
+    api: profile.api,
+    baseURL: profile.baseURL,
+    credential: profile.credential,
+  };
+
+  const provider = buildProvider<PastedKey>({
     id: options.id ?? 'home',
     name: options.name ?? 'Test model',
-    connect: { kind: 'none' },
+    connect: { kind: 'paste', sites: buildSites(route), asks: 'Paste any words as the key.' },
     models: [
       {
         id: profile.model,
@@ -30,7 +35,7 @@ export function createTestProvider(
         rates: options.prices ?? null,
       },
     ],
-    route: { api: profile.api, baseURL: profile.baseURL, credential: profile.credential },
+    route,
     pricesFrom: '2027-03-01',
   });
 

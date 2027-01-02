@@ -1,7 +1,7 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ENTRY_KINDS, GROUP_KINDS, PAGE_KINDS } from '../constants.ts';
+import { ENTRY_KINDS, GROUP_KINDS } from '../constants.ts';
 
 const id = z.string().min(1);
 
@@ -30,13 +30,11 @@ const entryWords = z.object({
 const changedSites = z.object({ sites: entryWords.shape.sites.exactOptional() });
 const groupName = z.object({ name: z.string().min(1) });
 
-// The one reader of what the vault's entries, groups and pages keep. It throws for what doesn't fit.
+// The one reader of what the vault's entries and groups keep. It throws for what doesn't fit.
 export const parseVaultEvent = {
   // what an event keeps in the clear
   entryAdded: (clear: JsonObject) => parseStored(ENTRY_KINDS.added, entryAdded, clear),
   entryChanged: (clear: JsonObject) => parseStored(ENTRY_KINDS.changed, entryChanged, clear),
-  pageKept: (clear: JsonObject) =>
-    parseStored(PAGE_KINDS.kept, z.object({ fileID: id }), clear).fileID,
 
   // what it seals
   entryWords: (payload: JsonObject) => parseStored(ENTRY_KINDS.added, entryWords, payload),

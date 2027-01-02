@@ -21,6 +21,7 @@ import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { buildSwitchedSite } from '../build-switched-site.ts';
 import { buildTestModel } from '../build-test-model.ts';
+import { connectStoredModels } from '../connect-stored-models.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
 import { buildRecordedPushNetwork } from './build-recorded-push-network.ts';
 import { buildStandInNetwork } from './build-stand-in-network.ts';
@@ -88,6 +89,7 @@ const stopRequested = new Promise<void>((resolve) => {
 watchNixieFaults({ process, print });
 
 const argv = process.argv.slice(2);
+const models = testModel === undefined ? null : buildTestModel(parseTestModel(testModel));
 
 process.exitCode = await runNixieCommand({
   argv,
@@ -96,7 +98,7 @@ process.exitCode = await runNixieCommand({
   print,
   stopRequested,
   clock,
-  ...(testModel === undefined ? {} : { model: buildTestModel(parseTestModel(testModel)) }),
+  ...(models === null ? {} : { model: models }),
   toolServerOrigins: toolServerOrigin === undefined ? [] : [toolServerOrigin],
   readVolume: makeSwitchedVolumeReader(diskFullPath),
   openNetwork: (settings) => {
@@ -170,15 +172,22 @@ process.exitCode = await runNixieCommand({
   readGuestScript: (program) => readFile(join(import.meta.dir, `${program}.js`)),
 });
 
-if (process.exitCode === 0 && toolServer !== undefined && argv[0] === 'install') {
+const store = {
+  dataPath: env['NIXIE_DATA_PATH'] ?? '',
+  rootKeyPath: env['NIXIE_ROOT_KEY_PATH'] ?? '',
+};
+
+const isInstalled = process.exitCode === 0 && argv[0] === 'install';
+
+if (isInstalled && models !== null) {
+  await connectStoredModels(store, models, clock.now());
+}
+
+if (isInstalled && toolServer !== undefined) {
   const server = toolServerSchema.parse(JSON.parse(toolServer));
 
   const started = await startNixieHost(
-    {
-      dataPath: env['NIXIE_DATA_PATH'] ?? '',
-      rootKeyPath: env['NIXIE_ROOT_KEY_PATH'] ?? '',
-      homeZone: 'UTC',
-    },
+    { ...store, homeZone: 'UTC' },
     {
       clock,
       log: makePlainLog(print),

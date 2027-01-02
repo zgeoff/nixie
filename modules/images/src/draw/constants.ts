@@ -2,7 +2,16 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { IMAGE_LIMITS, IMAGE_SIZES, IMAGE_SUBJECT_TYPE } from '../constants.ts';
 import { forgottenImage, noImage, promptField } from '../operations/constants.ts';
-import { profileSchema } from '../settings/constants.ts';
+
+// Far above what a picture costs, so a listed price with its point lost is refused.
+const MOST_DOLLARS = 100;
+
+const dollars = z
+  .number()
+  .nonnegative('A price cannot be negative.')
+  .max(MOST_DOLLARS)
+  .nullable()
+  .describe('What one picture of this size costs, in dollars, such as 0.04, or null when unknown.');
 
 const ratio = z.string().regex(/^[1-9]\d?(?:\.\d)?:[1-9]\d?(?:\.\d)?$/u);
 const imageID = field.id(IMAGE_SUBJECT_TYPE);
@@ -55,7 +64,7 @@ export const imageModel = z.object({
   generate: z.boolean(),
   edit: z.boolean(),
   maxReferences: z.int().nonnegative(),
-  dollars: profileSchema.shape.dollars.unwrap(),
+  dollars: z.strictObject({ '1024x1024': dollars, '1536x1024': dollars, '1024x1536': dollars }),
   includedReferences: z.int().nonnegative().optional(),
   extraReference: z.number().nonnegative().max(100).optional(),
   aspectRatios: z.array(ratio).max(50).optional(),

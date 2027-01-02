@@ -52,7 +52,7 @@ function readSource(folder) {
     .join('\n');
 }
 
-// The names in a package's own code that start with its feature's name, such as tasks.create. A name
+// The names in a package's own code that start with its feature's name, such as rules.change. A name
 // of another package that the code uses starts with that package's.
 function collectOwnNames(folder, source) {
   const features = new Set([folder, ...collectFeatureNames(source)]);
@@ -97,7 +97,7 @@ function readRouteOwners(root) {
 }
 
 // The folder of the package that owns a name, or null for text that is no name. The start of a name,
-// such as tasks. or kernel.question-, names each event kind that it starts, and tasks.* each
+// such as rules. or kernel.question-, names each event kind that it starts, and rules.* each
 // operation.
 function findOwner(owners, written) {
   const text = written.replace(/\.\*$/u, '.');

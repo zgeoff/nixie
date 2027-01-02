@@ -96,6 +96,7 @@ if (command === 'start') {
       nixiePort: 0,
       controlPort: 0,
       toolServerPort: 0,
+      modelPort: 0,
       realModel,
       realModelPersona: null,
       commit: null,

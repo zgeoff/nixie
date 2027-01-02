@@ -1905,50 +1905,42 @@ test('it makes the turn wait once on a refused key, counts no try, and goes on w
   });
 });
 
-test.each([
-  { title: 'connects the provider again', provider: 'greenhouse' },
-  { title: 'chooses another provider', provider: 'orchard' },
-])(
-  'it goes on within a second once the user $title, after a night of hourly tries with a refused key',
-  async (row) => {
-    const ctx = await setupTest();
+test('it goes on within a second once the user connects the provider again, after a night of hourly tries with a refused key', async () => {
+  const ctx = await setupTest();
 
-    const hourlyTries = 9;
+  const hourlyTries = 9;
 
+  ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
+
+  await ctx.say('When is high tide?');
+  await ctx.settle();
+
+  for (let hour = 1; hour <= hourlyTries; hour += 1) {
     ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
 
-    await ctx.say('When is high tide?');
-    await ctx.settle();
-
-    for (let hour = 1; hour <= hourlyTries; hour += 1) {
-      ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
-
-      // A refusal stands for an hour, and then the key is tried again.
-      ctx.model.refused.delete('greenhouse');
-      ctx.clock.advance(60 * 60_000);
-
-      await ctx.settle();
-    }
-
-    const refused = ctx.requests.length;
-
-    ctx.script({ text: 'High tide is at noon.' });
-
-    ctx.model.provider = row.provider;
-
-    await ctx.connect(row.provider);
-    await ctx.settle();
-
-    ctx.clock.advance(1000);
+    // A refusal stands for an hour, and then the key is tried again.
+    ctx.model.refused.delete('greenhouse');
+    ctx.clock.advance(60 * 60_000);
 
     await ctx.settle();
+  }
 
-    expect({ refused, log: await ctx.readLog() }).toStrictEqual({
-      refused: 1 + hourlyTries,
-      log: ['said: High tide is at noon.', 'turn finished'],
-    });
-  },
-);
+  const refused = ctx.requests.length;
+
+  ctx.script({ text: 'High tide is at noon.' });
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({ refused, log: await ctx.readLog() }).toStrictEqual({
+    refused: 1 + hourlyTries,
+    log: ['said: High tide is at noon.', 'turn finished'],
+  });
+});
 
 test('it sends at once with a new key while the turn pauses after refusals that nothing marked', async () => {
   const ctx = await setupTest({
@@ -1972,7 +1964,7 @@ test('it sends at once with a new key while the turn pauses after refusals that 
   expect([paused, ctx.requests.length]).toStrictEqual([2, 3]);
 });
 
-test('it goes on at once with another provider that the user chooses, while the turn waits after refused keys that nothing marked', async () => {
+test('it goes on at once with a new key, while the turn waits for seconds after refused keys that nothing marked', async () => {
   const forgets = { refusal: () => {} };
 
   const ctx = await setupTest({
@@ -2007,24 +1999,16 @@ test('it goes on at once with another provider that the user chooses, while the 
 
   const refused = ctx.requests.length;
 
-  ctx.model.provider = 'orchard';
-
-  await ctx.connect('orchard');
+  await ctx.connect('greenhouse');
   await ctx.settle();
-
-  const records = await ctx.readRecords();
 
   expect({
     refused,
     retry,
-    sentTo: records.flatMap((record) =>
-      record.kind === 'request-started' ? [record.choice.provider] : [],
-    ),
     log: await ctx.readLog(),
   }).toStrictEqual({
     refused: 6,
     retry: { reason: 'auth', nextAtMs: refusedAtMs + 8000 },
-    sentTo: [...Array.from({ length: 6 }, () => 'greenhouse'), 'orchard'],
     log: ['said: High tide is at noon.', 'turn finished'],
   });
 });
@@ -2115,57 +2099,6 @@ test('it goes on within a minute of a new key after a restart, while a rate limi
 
   expect({ refused, log: await ctx.readLog() }).toStrictEqual({
     refused: 2,
-    log: ['said: High tide is at noon.', 'turn finished'],
-  });
-});
-
-test('it stays off the refused provider once the user chose another, until that one is connected', async () => {
-  const forgets = { refusal: () => {} };
-
-  const ctx = await setupTest({
-    onRequestPriced: () => {
-      forgets.refusal();
-    },
-  });
-
-  forgets.refusal = () => {
-    ctx.model.refused.clear();
-  };
-
-  ctx.script(
-    { fail: { error: 'auth', detail: 'the reply was a 401' } },
-    { fail: { error: 'auth', detail: 'the reply was a 401' } },
-    { text: 'High tide is at noon.' },
-  );
-
-  await ctx.say('When is high tide?');
-  await ctx.settle();
-
-  ctx.model.provider = 'orchard';
-
-  ctx.model.refused.add('orchard');
-
-  // The wait after the refusals is over by then, and the orchard still has no key.
-  ctx.clock.advance(60_000);
-
-  await ctx.settle();
-
-  const whileWaiting = ctx.requests.length;
-
-  await ctx.connect('orchard');
-  await ctx.settle();
-
-  const records = await ctx.readRecords();
-
-  expect({
-    whileWaiting,
-    sentTo: records.flatMap((record) =>
-      record.kind === 'request-started' ? [record.choice.provider] : [],
-    ),
-    log: await ctx.readLog(),
-  }).toStrictEqual({
-    whileWaiting: 2,
-    sentTo: ['greenhouse', 'greenhouse', 'orchard'],
     log: ['said: High tide is at noon.', 'turn finished'],
   });
 });
@@ -2399,7 +2332,7 @@ test('it keeps a turn on the model it began with, and opens the next one on the 
   });
 });
 
-test('it lets a waiting turn go on with another provider that the user chooses, on a new transcript', async () => {
+test('it lets a turn that waits with no model go on with the one that is set next, on a new transcript', async () => {
   const ctx = await setupTest();
 
   ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } }, { text: 'Hello.' });
@@ -2407,6 +2340,12 @@ test('it lets a waiting turn go on with another provider that the user chooses, 
   await ctx.say('Hi.');
   await ctx.settle();
 
+  ctx.model.isSet = false;
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  ctx.model.isSet = true;
   ctx.model.provider = 'orchard';
 
   await ctx.connect('orchard');
@@ -2438,6 +2377,12 @@ test('it gives the model that a turn moves to the calls and results of the turn 
   await ctx.say('Save a note about the ferns.');
   await ctx.settle();
 
+  ctx.model.isSet = false;
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  ctx.model.isSet = true;
   ctx.model.provider = 'orchard';
 
   await ctx.connect('orchard');
@@ -2488,6 +2433,12 @@ test('it says that calls are gone to the model that a turn moves to after a rebu
   await ctx.say('Save a note about the ferns.');
   await ctx.settle();
 
+  ctx.model.isSet = false;
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  ctx.model.isSet = true;
   ctx.model.provider = 'orchard';
 
   await ctx.connect('orchard');
@@ -2736,11 +2687,10 @@ test('it sends nothing when the send check refuses the place the model is at, an
   }).toStrictEqual({ whileRefused: 0, onceAllowed: 1, requests: 1, ends: ['finished'] });
 });
 
-test('it lets a turn whose place your rules refuse go on with a model that you choose elsewhere', async () => {
+test('it keeps a turn waiting on the model it began with while your rules refuse its place, whatever you choose next', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 
   const first = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Water.' } }] });
-  const second = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Feed.' } }] });
 
   ctx.script({ text: 'Written.' });
 
@@ -2754,18 +2704,17 @@ test('it lets a turn whose place your rules refuse go on with a model that you c
 
   await ctx.settle();
 
-  const whileRefused = ctx.requests.length;
-
   ctx.model.provider = 'orchard';
 
   ctx.clock.advance(60_000);
 
-  await second.entered;
+  await ctx.settle();
 
-  // The turn keeps the model it went on with, whatever is chosen next.
-  ctx.model.provider = 'meadow';
+  const whileRefused = ctx.requests.length;
 
-  second.release();
+  ctx.model.isAllowed = true;
+
+  ctx.clock.advance(60_000);
 
   await ctx.settle();
 
@@ -2779,7 +2728,7 @@ test('it lets a turn whose place your rules refuse go on with a model that you c
     log: await ctx.readLog(),
   }).toStrictEqual({
     whileRefused: 1,
-    sentTo: ['greenhouse', 'orchard', 'orchard'],
+    sentTo: ['greenhouse', 'greenhouse'],
     log: ['said: Written.', 'turn finished'],
   });
 });

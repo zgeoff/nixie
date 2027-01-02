@@ -13,11 +13,6 @@ export interface ThreadsTables {
     cause: string;
     started_by: string | null;
     assignment: string | null;
-
-    // Nothing reads these three, and each row holds '[]' in them, because a column needs a value.
-    withheld: string;
-    inherited_uses: string;
-    only_uses: string;
     state: ThreadState;
 
     // The run, while one lasts.
@@ -145,9 +140,6 @@ export interface ThreadsTables {
     // names, so each firing checks them against the table as it is then.
     kind: string;
     ceiling_kind: string | null;
-
-    // Nothing reads it, and each row holds '[]', because the column needs a value.
-    ceiling_withheld: string;
 
     // JSON: the only things of a type that a firing it hears may use.
     only_uses: string;

@@ -19,10 +19,10 @@ function setupTest(level: LogLevel = 'info') {
 test('it writes one JSON line with the time and the event first', () => {
   const ctx = setupTest();
 
-  ctx.log('step.committed', { taskID: 't-1', records: 3, isRetry: false, retryAtMs: null });
+  ctx.log('step.committed', { threadID: 't-1', records: 3, isRetry: false, retryAtMs: null });
 
   expect(ctx.written).toStrictEqual([
-    '{"time":"2027-03-02T10:15:00.000Z","event":"step.committed","taskID":"t-1","records":3,"isRetry":false,"retryAtMs":null}\n',
+    '{"time":"2027-03-02T10:15:00.000Z","event":"step.committed","threadID":"t-1","records":3,"isRetry":false,"retryAtMs":null}\n',
   ]);
 });
 
@@ -62,11 +62,15 @@ test("it writes no field that holds an object or a list, such as a message's tex
   // As a caller with an untyped value would.
   Reflect.apply(ctx.log, undefined, [
     'turn.ended',
-    { taskID: 't-1', content: [{ text: 'Is the ferry running?' }], result: { output: 'At nine.' } },
+    {
+      threadID: 't-1',
+      content: [{ text: 'Is the ferry running?' }],
+      result: { output: 'At nine.' },
+    },
   ]);
 
   expect(ctx.written).toStrictEqual([
-    '{"time":"2027-03-02T10:15:00.000Z","event":"turn.ended","taskID":"t-1"}\n',
+    '{"time":"2027-03-02T10:15:00.000Z","event":"turn.ended","threadID":"t-1"}\n',
   ]);
 });
 

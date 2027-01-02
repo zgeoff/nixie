@@ -291,9 +291,9 @@ test('it starts with the built-in providers and waits for the user to choose a m
 
   invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-  const tasks = read.value.providers.find((provider) => provider.id === 'openai-key')?.purposes;
+  const purposes = read.value.providers.find((provider) => provider.id === 'openai-key')?.purposes;
 
-  expect(tasks?.map((item) => item.id)).toStrictEqual([
+  expect(purposes?.map((item) => item.id)).toStrictEqual([
     'conversation',
     'activity',
     'call-summary',

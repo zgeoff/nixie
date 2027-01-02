@@ -49,7 +49,7 @@ async function setupTest(provider: string) {
       host.read(built.feature, (tx) =>
         tx.db
           .selectFrom('models_connections')
-          .select(['action_id', 'fingerprint'])
+          .select('fingerprint')
           .where('provider', '=', provider)
           .executeTakeFirstOrThrow(),
       ),
@@ -125,7 +125,6 @@ test('it rebuilds a connected provider and sends its credential only to its allo
   await ctx.send(url);
 
   expect(beforeRebuild).toStrictEqual({
-    action_id: connected.actionID,
     fingerprint: expect.stringMatching(/^[a-f0-9]{8}$/u),
   });
 

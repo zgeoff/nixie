@@ -6,7 +6,6 @@ test.each([
   {
     kind: 'scripts.started',
     clear: {
-      actionID: 'action-1',
       starterID: 'home',
       startedAtMs: 1,
       cause: [{ type: 'threads.thread', id: 'home' }],

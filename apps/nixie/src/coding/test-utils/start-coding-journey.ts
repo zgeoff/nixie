@@ -14,7 +14,7 @@ import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { getTestAgent } from '../../test-utils/get-test-agent.ts';
 import { buildStandInNetwork } from '../../test-utils/recover/build-stand-in-network.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { writeScriptedStore } from '../../test-utils/write-scripted-store.ts';
 
 // The standard distribution with its own way to a coding service, the real network and a fake gateway
 // that answers at https://coding.example for one key. It stops when the test ends.
@@ -49,7 +49,7 @@ export async function startCodingJourney() {
     { 'https://coding.example': gateway.url },
   );
 
-  const store = await writeInstalledStore(folder);
+  const store = await writeScriptedStore(folder);
 
   const started = await startTestNixie({
     config: { ...store, homeZone: 'UTC' },

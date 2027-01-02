@@ -184,7 +184,6 @@ export function buildChoose<Profile>(
         return refuse(merged);
       }
 
-      // A window alone keeps nothing of what the deployment set up as a choice of the user's.
       const isChosen = CHOICE_FIELDS.some((field) => input[field] !== undefined);
 
       await modelsSettings.change(tx, {

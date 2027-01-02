@@ -12,6 +12,7 @@ import { serveWeb } from '../../serve/serve-web.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startDesktopNixie } from '../../start/test-utils/start-desktop-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { connectStoredModels } from '../../test-utils/connect-stored-models.ts';
 import { getTestAgent } from '../../test-utils/get-test-agent.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 
@@ -57,13 +58,16 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
     stack.defer(listening.stop);
 
     const url = `http://localhost:${String(listening.port)}`;
+    const models = buildScriptedModels();
+
+    await connectStoredModels(plan.store, models, plan.clock.now());
 
     const started = await startDesktopNixie(stack, {
       config: { ...plan.store, homeZone: 'UTC' },
       deps: {
         ...io,
         origin: url,
-        model: { ...buildScriptedModels(), harness: () => scripted.provider },
+        model: { ...models, harness: () => scripted.provider },
       },
     });
 
