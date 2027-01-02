@@ -162,6 +162,36 @@ test('it sizes each part of the reply by its recorded time, and names what took 
   });
 });
 
+test('it keeps the strip on screen when reading the times again fails', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.transcript', [
+    buildMockTranscriptRecord({ atMs: 1000 }),
+    buildMockTranscriptRecord({
+      eventID: 'asked',
+      atMs: 1000,
+      kind: 'request-started',
+      detail: { requestID: 'first', purpose: 'turn' },
+    }),
+    buildMockTranscriptRecord({
+      eventID: 'answered',
+      atMs: 4000,
+      kind: 'message',
+      detail: { requestID: 'first', toolUses: [] },
+    }),
+  ]);
+
+  const strip = await ctx.rendered.findByRole('group', { name: 'Where the time went' });
+
+  ctx.stub.updateResult('agent.transcript', { kind: 'unreachable', operation: 'agent.transcript' });
+
+  reconnectBrowser();
+
+  await ctx.rendered.findByText(/^The times did not load\./u);
+
+  expect(strip).toBeVisible();
+});
+
 test('it draws no strip for a reply whose parts have no recorded times', async () => {
   const ctx = setupTest();
 

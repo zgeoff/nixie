@@ -69,43 +69,45 @@ export function TimeStrip(props: TimeStripProps): ReactNode {
   const transcript = useTurnTranscript({ inboxID: reply.inboxID, turn, takesHeld: true });
   const read = transcript.read;
   const parts = collectTurnParts(read.data ?? [], turn);
-
-  if (read.isError) {
-    return <ReadProblem read={read}>The times did not load.</ReadProblem>;
-  }
+  const problem = <ReadProblem read={read}>The times did not load.</ReadProblem>;
 
   if (parts.length === 0) {
-    return read.isFetching || transcript.isShort ? <div className={frame} /> : null;
+    const isLoading = !read.isError && (read.isFetching || transcript.isShort);
+
+    return isLoading ? <div className={frame} /> : problem;
   }
 
   return (
-    <div aria-label="Where the time went" className={frame} role="group">
-      <div aria-hidden="true" className={strip}>
-        {parts.map((part) => (
-          <span
-            className={block}
-            data-kind={part.kind}
-            data-tone={pickPartTone(part, reply)}
-            key={part.key}
-            style={{ flexGrow: part.durationMs }}
-            title={`${part.name} · ${formatDuration(part.durationMs)}`}
-          />
-        ))}
-      </div>
-      <Note>
-        {KINDS.map((shown) => {
-          const ofKind = parts.filter((part) => part.kind === shown.kind);
-          const totalMs = ofKind.reduce((total, part) => total + part.durationMs, 0);
+    <>
+      {problem}
+      <div aria-label="Where the time went" className={frame} role="group">
+        <div aria-hidden="true" className={strip}>
+          {parts.map((part) => (
+            <span
+              className={block}
+              data-kind={part.kind}
+              data-tone={pickPartTone(part, reply)}
+              key={part.key}
+              style={{ flexGrow: part.durationMs }}
+              title={`${part.name} · ${formatDuration(part.durationMs)}`}
+            />
+          ))}
+        </div>
+        <Note>
+          {KINDS.map((shown) => {
+            const ofKind = parts.filter((part) => part.kind === shown.kind);
+            const totalMs = ofKind.reduce((total, part) => total + part.durationMs, 0);
 
-          return ofKind.length === 0 ? null : (
-            <span className={key} key={shown.kind}>
-              <span aria-hidden="true" className={cx(block, swatch)} data-kind={shown.kind} />
-              {shown.label} {formatDuration(totalMs)}
-            </span>
-          );
-        })}
-      </Note>
-    </div>
+            return ofKind.length === 0 ? null : (
+              <span className={key} key={shown.kind}>
+                <span aria-hidden="true" className={cx(block, swatch)} data-kind={shown.kind} />
+                {shown.label} {formatDuration(totalMs)}
+              </span>
+            );
+          })}
+        </Note>
+      </div>
+    </>
   );
 }
 

@@ -718,6 +718,46 @@ test('it says nothing of no images while older ones are left to load', async () 
   expect(rendered.queryByText(/^No image is pinned/u)).toBeNull();
 });
 
+test('it keeps the images on screen when reading them again fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+
+  const rendered = ctx.show('/images');
+
+  const tile = await rendered.findByRole('link', { name: 'Open Pond' });
+
+  ctx.updateResult('images.list', { kind: 'unreachable', operation: 'images.list' });
+
+  reconnectBrowser();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The images did not load.');
+  expect(alert).not.toHaveTextContent('These are still the earlier results.');
+  expect(tile).toBeVisible();
+});
+
+test('it says that the pinned images are the earlier ones when all the images do not load', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+
+  const rendered = ctx.show('/images');
+
+  const tile = await rendered.findByRole('link', { name: 'Open Pond' });
+
+  ctx.updateResult('images.list', { kind: 'unreachable', operation: 'images.list' });
+
+  await user.click(rendered.getByRole('button', { name: 'All images' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The images did not load. These are still the earlier results.');
+  expect(tile).toBeVisible();
+});
+
 test('it loads the list again on a press after it did not load', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();

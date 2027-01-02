@@ -582,7 +582,29 @@ test('it keeps the last notes when a new search fails', async () => {
 
   const alert = await page.findByRole('alert');
 
-  expect(alert).toHaveTextContent('The notes did not load.');
+  expect(alert).toHaveTextContent('The notes did not load. These are still the earlier results.');
+  expect(note).toBeVisible();
+});
+
+test('it says that the notes are from an earlier filter when the notes to self do not load', async () => {
+  const stub = setupTest();
+  const user = userEvent.setup();
+
+  const page = renderLivePages({
+    stub,
+    module: buildNotebookModule({ linkedRecords: [] }),
+    path: '/notebook',
+  });
+
+  const note = await page.findByRole('link', { name: 'Shed plan' });
+
+  stub.updateResult('notebook.list', { kind: 'unreachable', operation: 'notebook.list' });
+
+  await user.click(page.getByRole('checkbox', { name: 'Notes to self' }));
+
+  const alert = await page.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The notes did not load. These are still the earlier results.');
   expect(note).toBeVisible();
 });
 

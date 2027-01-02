@@ -1133,7 +1133,10 @@ test('it keeps the last activity when a new search fails', async () => {
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert).toHaveTextContent('The activity did not load.');
+  expect(alert).toHaveTextContent(
+    'The activity did not load. These are still the earlier results.',
+  );
+
   expect(entry).toBeVisible();
 });
 
@@ -1179,7 +1182,7 @@ test('it keeps the activity in view while a search or a change of status loads',
   expect(entry).not.toBeInTheDocument();
 });
 
-test('it keeps the activity in view until a chosen day arrives, and drops it when the day fails', async () => {
+test('it keeps the activity in view until a chosen day arrives, and says that it is earlier when the day fails', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
 
@@ -1195,7 +1198,11 @@ test('it keeps the activity in view until a chosen day arrives, and drops it whe
 
   gate.resolve();
 
-  await rendered.findByRole('alert');
+  const alert = await rendered.findByRole('alert');
 
-  expect(entry).not.toBeInTheDocument();
+  expect(alert).toHaveTextContent(
+    'The activity did not load. These are still the earlier results.',
+  );
+
+  expect(entry).toBeVisible();
 });

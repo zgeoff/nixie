@@ -371,6 +371,26 @@ test('it keeps the files on screen while the whole list loads after you clear a 
   expect(tile).not.toBeInTheDocument();
 });
 
+test('it says that the files are of an earlier filter when the whole list does not load', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage('other');
+
+  const tile = await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  ctx.updateResult('files.list', { kind: 'unreachable', operation: 'files.list' });
+
+  await user.click(rendered.getByRole('button', { name: 'Show all files' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The files did not load. These are still the earlier results.');
+  expect(tile).toBeVisible();
+});
+
 test('it explains what stays before you forget a file', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();

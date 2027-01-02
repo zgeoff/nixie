@@ -12,12 +12,14 @@ import {
   Stack,
 } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -79,13 +81,13 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
       }),
     initialPageParam: firstPage,
     getNextPageParam: (part) => part.next,
-    placeholderData: keepPreviousData,
+    ...buildSearchOptions(),
   });
 
   const canDraw = settings.data?.providers.some((provider) => provider.isConnected) === true;
-  const parts = listed.data?.pages ?? [];
+  const matches = useKeptMatches(listed);
   const isListFailed = listed.isError && !listed.isFetchNextPageError;
-  const images = isListFailed ? [] : parts.flatMap((part) => part.images);
+  const images = matches?.pages.flatMap((part) => part.images) ?? [];
   const isWaiting = listed.isPending || (listed.isPlaceholderData && images.length === 0);
   const hasAnswer = listed.isSuccess && !listed.isPlaceholderData;
   const index = images.findIndex((image) => image.imageID === openID);
@@ -153,7 +155,11 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
         </Notice>
       ) : null}
       {isWaiting ? <Loading>Loading the images…</Loading> : null}
-      {isListFailed ? <ReadProblem read={listed}>The images did not load.</ReadProblem> : null}
+      {isListFailed ? (
+        <ReadProblem read={listed} showsEarlier={listed.data === undefined && images.length > 0}>
+          The images did not load.
+        </ReadProblem>
+      ) : null}
       {hasAnswer && !listed.hasNextPage && images.length === 0 ? (
         <Empty>
           {isAll
