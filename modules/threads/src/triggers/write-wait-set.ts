@@ -80,11 +80,7 @@ export async function writeWaitSet(
       threadID: draft.threadID,
       on: when.on,
       kind: draft.grant.kind,
-      operations: draft.grant.operations === null ? null : [...draft.grant.operations],
-      ceiling:
-        draft.grant.ceiling === null
-          ? null
-          : { kind: draft.grant.ceiling.kind, withheld: [...draft.grant.ceiling.withheld] },
+      ceiling: draft.grant.ceilingKind === null ? null : { kind: draft.grant.ceilingKind },
       onlyUses: draft.grant.onlyUses.map((limit) => ({ type: limit.type, in: [...limit.in] })),
       cause: cause.map((one) => ({ type: one.type, id: one.id })),
       sinceMs: change.sinceMs,

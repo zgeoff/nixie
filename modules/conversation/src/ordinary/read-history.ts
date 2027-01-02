@@ -54,7 +54,7 @@ export async function readHistory(
   const recent = query.isChatOnly === true && query.isNewest === true ? canonical : [];
   const oldestChat = recent.length === limit ? recent[0] : undefined;
 
-  const legacyQuery = {
+  const inboxQuery = {
     ...query,
     limit,
     recent,
@@ -63,9 +63,9 @@ export async function readHistory(
 
   const records = await Promise.all(
     memberships.map((membership) =>
-      readLegacyHistory(
+      readInboxHistory(
         tx,
-        legacyQuery,
+        inboxQuery,
         { inboxID: membership.inbox_id, agentID: membership.agent_id },
         reads,
       ),
@@ -145,15 +145,15 @@ async function readCanonicalHistory(tx: ReadTx<ChatScope>, query: HistoryQuery, 
   return query.isNewest === true ? page.toReversed() : page;
 }
 
-interface LegacyHistory {
+interface InboxMember {
   readonly inboxID: string;
   readonly agentID: string;
 }
 
-async function readLegacyHistory(
+async function readInboxHistory(
   tx: ReadTx<ChatScope>,
   query: HistoryQuery & { readonly limit: number; readonly recent: readonly OrdinaryMessage[] },
-  member: LegacyHistory,
+  member: InboxMember,
   reads: HistoryReads,
 ): Promise<OrdinaryMessage[]> {
   const limit = query.limit;
@@ -181,7 +181,7 @@ async function readLegacyHistory(
       break;
     }
 
-    const candidates = entries.filter((entry) => isLegacyVisible(entry, query));
+    const candidates = entries.filter((entry) => isInboxEntryVisible(entry, query));
 
     const mirrored = await readMirroredIDs(tx, query.threadID, candidates);
 
@@ -235,7 +235,7 @@ async function readLegacyHistory(
       ) {
         const text = await reads.wordForUser(tx.wired, entry, member.inboxID);
 
-        return toLegacyMessage(
+        return toInboxMessage(
           entry,
           query,
           text ?? (query.includesUserOnly === true ? '' : null),
@@ -243,12 +243,12 @@ async function readLegacyHistory(
         );
       }
 
-      return toLegacyMessage(entry, query, ownText, provenance);
+      return toInboxMessage(entry, query, ownText, provenance);
     }),
   );
 }
 
-function isLegacyVisible(entry: RecordedMessage, query: HistoryQuery): boolean {
+function isInboxEntryVisible(entry: RecordedMessage, query: HistoryQuery): boolean {
   if (query.isChatOnly === true) {
     return (
       entry.state === 'present' &&
@@ -291,26 +291,26 @@ async function readMirroredIDs(
   return new Set(rows.map((row) => row.source_message_id));
 }
 
-interface LegacyProvenance {
+interface InboxProvenance {
   readonly agentID: string;
   readonly origin: Participant | null;
 }
 
-function toLegacyMessage(
+function toInboxMessage(
   entry: RecordedMessage,
   query: Pick<HistoryQuery, 'threadID' | 'includesUserOnly'>,
   text: string | null,
-  provenance: LegacyProvenance,
+  provenance: InboxProvenance,
 ): OrdinaryMessage {
   const origin = provenance.origin;
 
   const author: OrdinaryMessage['author'] =
     origin === null
-      ? pickLegacyAuthor(entry, provenance.agentID)
+      ? pickInboxAuthor(entry, provenance.agentID)
       : { kind: 'agent', agentID: origin.agentID };
 
   const value = entry.value;
-  const legacyAuthor = query.includesUserOnly === true ? pickMessageAuthor(entry) : null;
+  const inboxAuthor = query.includesUserOnly === true ? pickMessageAuthor(entry) : null;
 
   const turnID =
     entry.type === 'conversation.failed' &&
@@ -337,8 +337,7 @@ function toLegacyMessage(
     seq: entry.seq,
     author,
     originThreadID:
-      origin?.threadID ??
-      (legacyAuthor?.kind === 'sender' ? (legacyAuthor.threadID ?? null) : null),
+      origin?.threadID ?? (inboxAuthor?.kind === 'sender' ? (inboxAuthor.threadID ?? null) : null),
     scheduleID: null,
     replyTo: null,
     recipientMembershipIDs: [],
@@ -350,7 +349,7 @@ function toLegacyMessage(
   };
 }
 
-function pickLegacyAuthor(entry: RecordedMessage, agentID: string): OrdinaryMessage['author'] {
+function pickInboxAuthor(entry: RecordedMessage, agentID: string): OrdinaryMessage['author'] {
   if (entry.from.kind === 'user' || entry.from.kind === 'heard') {
     return { kind: 'user' };
   }

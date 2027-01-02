@@ -169,7 +169,7 @@ export interface UnreadMessage extends ThreadMessage {
   // The user wrote it themselves, so they know what became of it in a pause.
   readonly isFromUser: boolean;
 
-  // Nothing joins it in the request that reads it, as nothing joins a task's brief.
+  // Nothing joins it in the request that reads it, as nothing joins a brief.
   readonly endsBatch: boolean;
 }
 

@@ -22,7 +22,7 @@ const TURN = z.strictObject({
   turnID: z.string(),
   startedAtMs: field.time(),
   endedAtMs: field.time().nullable(),
-  outcome: z.enum(['finished', 'interrupted', 'failed', 'limit']).nullable(),
+  outcome: z.enum(['finished', 'interrupted', 'failed']).nullable(),
   replyID: field.id('threads.message').nullable(),
   lastRequestID: z.string().exactOptional(),
   tools: z.array(TOOL).readonly(),

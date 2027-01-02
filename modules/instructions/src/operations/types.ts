@@ -18,8 +18,8 @@ export interface InstructionsScope {
 // What the operations work through.
 export interface InstructionsParts {
   readonly registry: PromptRegistry;
-  readonly threads: ThreadPromptPorts | undefined;
-  readonly placements: NonNullable<InstructionsOptions['placements']>;
+  readonly threads: ThreadPromptPorts;
+  readonly placements: NonNullable<InstructionsOptions['threadPlacements']>;
   readonly versions: ReturnType<typeof createPromptVersions>;
 
   // Names a prompt in an operation's input, and says what each one is for.

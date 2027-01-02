@@ -18,7 +18,7 @@ function setupTest() {
       result: null,
       input: {
         kind: 'present',
-        value: { prompt: 'session', part: '_template', version: null, body: 'All of it.' },
+        value: { prompt: 'shared', part: '_template', version: null, body: 'All of it.' },
       },
     },
   });
@@ -46,7 +46,7 @@ function setupTest() {
             description: {
               kind: 'drawn',
               value: {
-                sentence: 'Change the layout of the prompt of the conversation',
+                sentence: 'Change the layout of the prompt shared by every agent',
                 fields: [
                   {
                     label: 'New text',
@@ -98,7 +98,7 @@ test('it says that the layout you changed on the card leaves out the safety part
   expect(rendered.getByRole('button', { name: 'Approve' })).toBeEnabled();
 
   expect(ctx.readPreviews()).toStrictEqual([
-    { prompt: 'session', part: '_template', version: null, body: 'All of it. Bye.' },
+    { prompt: 'shared', part: '_template', version: null, body: 'All of it. Bye.' },
   ]);
 });
 

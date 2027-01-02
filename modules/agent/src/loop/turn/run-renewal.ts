@@ -84,8 +84,8 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   return 'continue';
 }
 
-// An old result's expiry leaves a gap. A gap marked as a forget comes from an earlier release, or
-// from a restored copy that lacked the record's key.
+// An old result's expiry leaves a gap. A gap marked as a forget comes from a restored
+// copy that lacked the record's key.
 async function readLossReason(run: StepRun): Promise<RenewalReason> {
   const lostIDs = collectLostRecords(run.records).map((record) => record.eventID);
 

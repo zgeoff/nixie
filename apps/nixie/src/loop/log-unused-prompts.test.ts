@@ -8,10 +8,10 @@ test('it writes one warning that names each prompt that is not used', () => {
     (...line) => {
       lines.push(line);
     },
-    ['session', 'compaction'],
+    ['shared', 'compaction'],
   );
 
-  expect(lines).toStrictEqual([['prompts.unused', { prompts: 'session, compaction' }, 'warn']]);
+  expect(lines).toStrictEqual([['prompts.unused', { prompts: 'shared, compaction' }, 'warn']]);
 });
 
 test('it writes nothing when every prompt is used', () => {

@@ -571,12 +571,12 @@ test('it leaves a letter that has begun alone when a press names it', async () =
   });
 });
 
-test('it keeps the approval of a task that the conversation started', async () => {
+test('it keeps the approval of a thread that the conversation started', async () => {
   const ctx = await setupTest();
 
   ctx.asking.add('yard.mail');
 
-  await ctx.askForTask();
+  await ctx.askFromStartedThread();
 
   await ctx
     .you()
@@ -584,7 +584,7 @@ test('it keeps the approval of a task that the conversation started', async () =
 
   const [card] = await ctx.readQuestions();
 
-  invariant(card?.description.kind === 'drawn', 'the task asked for approval');
+  invariant(card?.description.kind === 'drawn', 'the started thread asked for approval');
 
   const approved = await ctx.you().act('kernel.answer', {
     questionID: card.id,

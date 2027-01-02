@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 const promptSchema = z
   .string()
-  .describe('persona for who you are, or a prompt that instructions_list names, such as session.');
+  .describe('persona for who you are, or a prompt that instructions_list names, such as shared.');
 
 export const agentIDSchema = z
   .string()
@@ -42,7 +42,7 @@ export const editInputSchema = z.strictObject({
     .string()
     .exactOptional()
     .describe(
-      "A part's name from instructions_read, such as conversation, or _template for the layout that puts the parts in order. Leave it out for the persona, and to reset a whole prompt.",
+      "A part's name from instructions_read, such as explanation, or _template for the layout that puts the parts in order. Leave it out for the persona, and to reset a whole prompt.",
     ),
   version: z
     .int()
@@ -144,7 +144,7 @@ const selectionSchema = z.strictObject({
 
 export const listOutputSchema = z.strictObject({
   prompts: z.array(listedPromptSchema),
-  selection: selectionSchema.exactOptional(),
+  selection: selectionSchema,
 });
 
 export type ListOutput = z.infer<typeof listOutputSchema>;

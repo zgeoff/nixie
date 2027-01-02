@@ -2,16 +2,10 @@ import { z } from 'zod';
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
 const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
-const useLimits = z.array(useLimit);
 const threadState = z.enum(['open', 'ended']);
 
-// Whose permissions a thread has in place of its own column's, copied as it opened: the kind whose
-// column holds, the operations that the runs before it were narrowed to, or null for the whole
-// column.
-const followed = z.object({
-  kind: z.string(),
-  operations: z.array(z.string()).nullable(),
-});
+// Whose column a thread has in place of its own, copied as it opened.
+const followed = z.object({ kind: z.string() });
 
 const restoredThreads = z.array(
   z.object({
@@ -38,17 +32,11 @@ export const THREAD_SCHEMAS = {
     kind: z.string(),
     cause: z.array(subjectRef),
     startedBy: z.string().nullable(),
-    withheld: z.array(z.string()),
-    inheritedUses: useLimits,
 
     // Left out by a thread that has its own column.
     followed: followed.optional(),
   }),
-  runBegan: z.object({
-    run: subjectRef,
-    operations: z.array(z.string()).nullable(),
-    onlyUses: useLimits,
-  }),
+  runBegan: z.object({ run: subjectRef }),
   finished: z.object({ state: threadState }),
   said: z.object({ threadID: z.string(), sender: z.string() }),
   heard: z.object({ threadID: z.string(), sender: z.string() }),
@@ -70,9 +58,6 @@ export const THREAD_SCHEMAS = {
     actionID: z.string().nullable(),
     isHeld: z.boolean(),
     isForUser: z.boolean(),
-
-    // The ID of the thread it tells of, for a sender that named one.
-    about: z.string().optional(),
   }),
   awaited: z.object({ actionIDs: z.array(z.string()) }),
   stepWoken: z.object({
@@ -99,9 +84,6 @@ export const THREAD_SCHEMAS = {
 export type DeliveredClear = z.infer<typeof THREAD_SCHEMAS.delivered>;
 
 export const SUBJECT_LIST = z.array(subjectRef);
-export const OPERATION_LIST = z.array(z.string());
-export const USE_LIMIT_LIST = useLimits;
+export const USE_LIMIT_LIST = z.array(useLimit);
 export const FOLLOWED = followed;
 export const RESTORED_THREADS = restoredThreads;
-
-export type Followed = z.infer<typeof followed>;

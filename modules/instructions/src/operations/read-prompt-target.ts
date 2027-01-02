@@ -1,5 +1,4 @@
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
-import { PERSONA_NAME } from '../constants.ts';
 import { isAgentPrompt } from '../prompt/is-agent-prompt.ts';
 import { buildPromptTarget } from '../state/build-prompt-target.ts';
 import type { PromptTarget } from '../types.ts';
@@ -18,12 +17,6 @@ export async function readPromptTarget(
 ): Promise<PromptTarget | null> {
   if (!isAgentPrompt(input.prompt)) {
     return input.agentID === undefined ? buildPromptTarget(input.prompt, null) : null;
-  }
-
-  if (parts.threads === undefined) {
-    return input.agentID === undefined && input.prompt === PERSONA_NAME
-      ? buildPromptTarget(input.prompt, null)
-      : null;
   }
 
   if (caller === null && input.agentID === undefined) {

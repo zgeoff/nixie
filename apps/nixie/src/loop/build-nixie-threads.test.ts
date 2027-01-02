@@ -1236,11 +1236,11 @@ test.each([
 
     const canonicalMessageID = field.id('conversation.message').parse(canonicalID);
 
-    const legacy = await ctx.you.act('conversation.read', {});
+    const inbox = await ctx.you.act('conversation.read', {});
 
-    invariant(legacy.kind === 'done');
+    invariant(inbox.kind === 'done');
 
-    const delivery = legacy.value.find(
+    const delivery = inbox.value.find(
       (message) => message.state === 'present' && message.text === words,
     );
 
@@ -1260,18 +1260,18 @@ test.each([
 
     const forget = await ctx.you.act('conversation.forget', { messageID: delivery.messageID });
 
-    const [legacyAfter, canonicalAfter, historyAfter, logAfter] = await Promise.all([
+    const [inboxAfter, canonicalAfter, historyAfter, logAfter] = await Promise.all([
       ctx.you.act('conversation.read', { messageID: delivery.messageID }),
       ctx.you.act('conversation.read-thread', { threadID: ctx.threadID }),
       readingAgent.actByName('conversation.history', query),
       readingAgent.actByName('threads.read', logQuery),
     ]);
 
-    invariant(legacyAfter.kind === 'done' && canonicalAfter.kind === 'done');
+    invariant(inboxAfter.kind === 'done' && canonicalAfter.kind === 'done');
 
     expect({
       forget: forget.kind,
-      legacy: legacyAfter.value.map((message) => message.state),
+      inbox: inboxAfter.value.map((message) => message.state),
       canonical: canonicalAfter.value.messages.find((message) => message.messageID === canonicalID)
         ?.text,
       history: historyAfter.kind,
@@ -1279,7 +1279,7 @@ test.each([
       exposesWords: JSON.stringify([historyAfter, logAfter]).includes(words),
     }).toStrictEqual({
       forget: 'done',
-      legacy: ['forgotten'],
+      inbox: ['forgotten'],
       canonical: null,
       history: 'done',
       log: 'done',

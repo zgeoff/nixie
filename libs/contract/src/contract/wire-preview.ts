@@ -63,7 +63,7 @@ export const wirePreview = z.discriminatedUnion('kind', [
     kind: z.literal('turn-ended'),
     threadID,
     turnID,
-    outcome: z.enum(['finished', 'interrupted', 'failed', 'limit']),
+    outcome: z.enum(['finished', 'interrupted', 'failed']),
   }),
 
   // The turn waits to try its model again. A stream that opens during the wait gets this at once.

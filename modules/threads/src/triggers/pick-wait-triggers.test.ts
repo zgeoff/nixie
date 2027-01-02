@@ -5,25 +5,11 @@ import type { WaitGrant } from './pick-wait-triggers.ts';
 test.each([
   [
     'the triggers of its kind column',
-    { kind: 'chores', operations: null, ceiling: null },
+    { kind: 'chores', ceilingKind: null },
     ['post.arrived', 'clock.ticked'],
   ],
-  [
-    'only the triggers of its narrowing',
-    { kind: 'chores', operations: ['clock.ticked', 'yard.dig'], ceiling: null },
-    ['clock.ticked'],
-  ],
-  [
-    'only what its ceiling column holds',
-    { kind: 'chores', operations: null, ceiling: { kind: 'home', withheld: [] } },
-    ['clock.ticked'],
-  ],
-  [
-    'nothing its ceiling was not given',
-    { kind: 'chores', operations: null, ceiling: { kind: 'chores', withheld: ['post.arrived'] } },
-    ['clock.ticked'],
-  ],
-  ['nothing for a kind no row names', { kind: 'pond', operations: null, ceiling: null }, []],
+  ['only what its ceiling column holds', { kind: 'chores', ceilingKind: 'home' }, ['clock.ticked']],
+  ['nothing for a kind no row names', { kind: 'pond', ceilingKind: null }, []],
 ] satisfies [string, Omit<WaitGrant, 'onlyUses'>, string[]][])(
   '#pickWaitTriggers allows %s',
   (_case, grant, triggers) => {

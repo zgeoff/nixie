@@ -33,7 +33,7 @@ test('it collects every wake on a thread that has read nothing', () => {
   ]);
 });
 
-test('it collects only the wakes after the last turn opened or cursor moved', () => {
+test('it collects only the wakes after the last turn opened', () => {
   const ctx = setupTest();
   const source = { type: 'conversation.message', id: 'm-1' };
 
@@ -51,14 +51,5 @@ test('it collects only the wakes after the last turn opened or cursor moved', ()
     { kind: 'wake', key: 'clock-2' },
   );
 
-  const moved = ctx.build(
-    { kind: 'wake', key: 'clock-1' },
-    { kind: 'cursor', messageID: 'm-1' },
-    { kind: 'wake', key: 'clock-2' },
-  );
-
-  expect([
-    collectPendingWakes(opened).map((record) => record.key),
-    collectPendingWakes(moved).map((record) => record.key),
-  ]).toStrictEqual([['clock-2'], ['clock-2']]);
+  expect(collectPendingWakes(opened).map((record) => record.key)).toStrictEqual(['clock-2']);
 });

@@ -106,7 +106,7 @@ test.each<[string, ActionResult, string, boolean]>([
     {
       kind: 'withdrawn',
       actionID: toTagged<ActionID>('a1'),
-      by: { kind: 'stop', cause: { type: 'garden.task', id: 't1' } },
+      by: { kind: 'stop', cause: { type: 'garden.round', id: 'r1' } },
     },
     'This call was withdrawn, so it did not run.',
     true,
@@ -294,7 +294,7 @@ test.each<[string, ActionResult, string, boolean]>([
   ],
   [
     'revoked',
-    { kind: 'revoked', cause: { type: 'garden.task', id: 't1' } },
+    { kind: 'revoked', cause: { type: 'garden.round', id: 'r1' } },
     'You may no longer make this call, because the work that allowed it has stopped, so it did not run.',
     true,
   ],

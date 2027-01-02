@@ -104,7 +104,6 @@ test.each([
     },
   ],
   ['agent.wake', { key: 'idle:1' }, { kind: 'wake', key: 'idle:1' }],
-  ['agent.cursor', { messageID: 'm-1' }, { kind: 'cursor', messageID: 'm-1' }],
   [
     'agent.context',
     {
@@ -319,7 +318,7 @@ test.each([
       requestID: 'q-1',
       purpose: 'turn',
       outcome: 'interrupted',
-      cutBy: 'forget',
+      cutBy: 'user',
     },
     {
       kind: 'request-ended',
@@ -328,7 +327,7 @@ test.each([
       purpose: 'turn',
       outcome: 'interrupted',
       error: null,
-      cutBy: 'forget',
+      cutBy: 'user',
     },
   ],
   [
@@ -375,11 +374,6 @@ test.each([
     'agent.renewed',
     { reason: 'forget', afterMessageID: null, sources: [], zone: 'Asia/Tokyo' },
     { kind: 'renewed', reason: 'forget', afterMessageID: null, zone: 'Asia/Tokyo' },
-  ],
-  [
-    'agent.turn-ended',
-    { turnID: 't-1', outcome: 'limit' },
-    { kind: 'turn-ended', turnID: 't-1', outcome: 'limit', silent: false, omitted: false },
   ],
   ['agent.interrupt', { turnID: 't-1' }, { kind: 'interrupt', turnID: 't-1' }],
   [
@@ -495,7 +489,6 @@ test.each([
   ],
   ['agent.input', { turnID: 't-1', wake: true }, 'key'],
   ['agent.wake', {}, 'key'],
-  ['agent.cursor', {}, 'messageID'],
   ['agent.context', { turnID: 't-1', sources: [] }, 'shownItems'],
   ['agent.opened', { reason: 'bored', digest: 'd-1', model: 'fern' }, 'reason'],
   ['agent.opened', { reason: 'first', digest: 'd-1', model: 'fern' }, 'provider'],

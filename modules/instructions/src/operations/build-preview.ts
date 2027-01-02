@@ -26,8 +26,7 @@ export function buildPreview(
 
     // The page asks while the user still types, and nobody sent these words yet, so the log keeps none.
     secret: { input: ['body', 'changes', 'append', 'reason'] },
-    check: (input, tx) =>
-      collectShapeIssues(input, parts.isOwner(tx.action.actor), parts.threads !== undefined),
+    check: (input, tx) => collectShapeIssues(input, parts.isOwner(tx.action.actor)),
     impact: () => READ_IMPACT,
     describe: (input) => ({
       sentence: `Check an edit of ${describePrompt(input.prompt)}`,

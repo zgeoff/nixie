@@ -61,7 +61,7 @@ export interface RecordPlaceQuery {
 
 export interface OrdinaryRecordThread {
   readonly threadID: string;
-  readonly legacyInboxes: readonly {
+  readonly inboxes: readonly {
     readonly inboxID: string;
     readonly participantID: string;
   }[];

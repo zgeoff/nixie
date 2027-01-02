@@ -39,7 +39,7 @@ interface ReadRequest {
 
 interface RecordReadOptions {
   readonly lookup: OrdinaryRecordLookup;
-  readonly legacySearch: SearchQueries;
+  readonly inboxSearch: SearchQueries;
   readonly types: readonly string[];
   readonly readerID: string | null;
   readonly cursor: RecordCursor;
@@ -96,7 +96,7 @@ export async function readOrdinaryRecord(
 
   const current = scope.places.filter((place) => isEligible(place, threads, filter));
 
-  const legacyRows = await readLegacyPlaces(tx, options.types, selectedThreads, filter);
+  const inboxRows = await readInboxPlaces(tx, options.types, selectedThreads, filter);
 
   const mirrored = new Set(
     current.flatMap((place) =>
@@ -106,13 +106,13 @@ export async function readOrdinaryRecord(
     ),
   );
 
-  const legacy = isExact
-    ? legacyRows
-    : legacyRows.filter((place) => !mirrored.has(place.row.message_id));
+  const inboxOnly = isExact
+    ? inboxRows
+    : inboxRows.filter((place) => !mirrored.has(place.row.message_id));
 
   const forgotten = await readForgottenSources(tx, [...mirrored]);
 
-  const places = [...current, ...legacy];
+  const places = [...current, ...inboxOnly];
 
   if (isExact) {
     const place = places.find((one) => isMessageMatch(one, request.messageID));
@@ -133,7 +133,7 @@ export async function readOrdinaryRecord(
   const limit = request.limit ?? 20;
   const order = isSearch || request.newestFirst === true ? -1 : 1;
   const searchable = current.filter((place) => !hasForgottenSource(place, forgotten));
-  const ranks = isSearch ? pickRanks(request, options, searchable, legacy) : null;
+  const ranks = isSearch ? pickRanks(request, options, searchable, inboxOnly) : null;
 
   if (isSearch && ranks === null) {
     return { kind: 'meaning-not-ready' };
@@ -196,9 +196,9 @@ function isEligible(
   );
 }
 
-type LegacyRow = Pick<MessageRow, 'message_id' | 'thread_id' | 'seq'>;
+type InboxRow = Pick<MessageRow, 'message_id' | 'thread_id' | 'seq'>;
 
-interface LegacyThread {
+interface InboxThread {
   readonly threadID: string;
   readonly participantID: string;
 }
@@ -206,9 +206,9 @@ interface LegacyThread {
 type Place =
   | OrdinaryRecordPlace
   | {
-      readonly kind: 'legacy';
-      readonly row: LegacyRow;
-      readonly thread: LegacyThread;
+      readonly kind: 'inbox';
+      readonly row: InboxRow;
+      readonly thread: InboxThread;
       readonly seq: number;
     };
 
@@ -225,18 +225,18 @@ function pickMessageID(place: Place): string | null {
     return null;
   }
 
-  return place.kind === 'legacy' ? place.row.message_id : place.messageID;
+  return place.kind === 'inbox' ? place.row.message_id : place.messageID;
 }
 
-async function readLegacyPlaces(
+async function readInboxPlaces(
   tx: ReadTx<ThreadsScope>,
   types: readonly string[],
   threads: readonly OrdinaryRecordThread[],
   filter: RecordPlaceQuery,
-): Promise<readonly Extract<Place, { kind: 'legacy' }>[]> {
+): Promise<readonly Extract<Place, { kind: 'inbox' }>[]> {
   const inboxes = new Map(
     threads.flatMap((thread) =>
-      thread.legacyInboxes.map(
+      thread.inboxes.map(
         (inbox) =>
           [
             inbox.inboxID,
@@ -267,7 +267,7 @@ async function readLegacyPlaces(
   return rows.flatMap((row) => {
     const thread = inboxes.get(row.thread_id);
 
-    return thread === undefined ? [] : [{ kind: 'legacy' as const, row, thread, seq: row.seq }];
+    return thread === undefined ? [] : [{ kind: 'inbox' as const, row, thread, seq: row.seq }];
   });
 }
 
@@ -305,8 +305,8 @@ async function readEntries(
   places: readonly Place[],
   options: EntryOptions,
 ): Promise<readonly (RecordEntry | RecordFailure)[]> {
-  const legacyIDs = places.flatMap((place) =>
-    place.kind === 'legacy' ? [place.row.message_id] : [],
+  const inboxMessageIDs = places.flatMap((place) =>
+    place.kind === 'inbox' ? [place.row.message_id] : [],
   );
 
   const recentIDs = places.flatMap((place) =>
@@ -316,12 +316,12 @@ async function readEntries(
   );
 
   const [rows, texts] = await Promise.all([
-    legacyIDs.length === 0
+    inboxMessageIDs.length === 0
       ? []
       : tx.db
           .selectFrom('threads_messages')
           .selectAll()
-          .where('message_id', 'in', legacyIDs)
+          .where('message_id', 'in', inboxMessageIDs)
           .execute(),
     recentIDs.length === 0
       ? new Map<string, Text | null>()
@@ -347,7 +347,7 @@ async function readEntries(
   const byID = new Map(rows.map((row) => [row.message_id, row]));
 
   return places.map((place): RecordEntry | RecordFailure => {
-    if (place.kind === 'legacy') {
+    if (place.kind === 'inbox') {
       const row = byID.get(place.row.message_id);
 
       invariant(row !== undefined, 'a log row selected in this transaction is missing');
@@ -469,7 +469,7 @@ function pickRanks(
   request: ReadRequest,
   options: RecordReadOptions,
   current: readonly OrdinaryRecordPlace[],
-  legacy: readonly Place[],
+  inboxOnly: readonly Place[],
 ): ReadonlyMap<string, number> | null {
   const isMeaning = request.about !== undefined;
 
@@ -486,7 +486,7 @@ function pickRanks(
   };
 
   const sources = [
-    { index: options.legacySearch, places: legacy },
+    { index: options.inboxSearch, places: inboxOnly },
     { index: options.lookup.search, places: current },
   ];
 

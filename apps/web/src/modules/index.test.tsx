@@ -762,7 +762,13 @@ test.each<{
   const stub = buildStubNixie({
     'kernel.actors': [],
     'rules.list-standing': { mandates: [], rules: [] },
-    'instructions.list': { prompts: [] },
+    'instructions.list': {
+      prompts: [],
+      selection: {
+        defaultAgentID: 'bee',
+        agents: [{ agentID: 'bee', name: 'Bee', threads: [] }],
+      },
+    },
     'instructions.versions': { versions: [] },
   });
 

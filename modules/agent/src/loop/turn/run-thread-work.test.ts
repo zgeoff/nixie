@@ -1696,13 +1696,8 @@ test("it opens the first request after an import with the imported summary, then
 
   ctx.script({ text: 'Hello.' }, { text: 'Two.' }, { text: 'Yes, at eight.' });
 
-  const first = await ctx.say('When does the market open?');
-
+  await ctx.say('When does the market open?');
   await ctx.settle();
-  await ctx.say('And on Sundays?');
-  await ctx.settle();
-  await ctx.eraseTranscript('bed');
-  await ctx.appendRecord({ kind: LOOP_KINDS.cursor, clear: { messageID: first }, payload: {} });
 
   await ctx.appendRecord({
     kind: LOOP_KINDS.compacted,
@@ -1710,6 +1705,8 @@ test("it opens the first request after an import with the imported summary, then
     payload: { summary: 'Robin asked when the market opens.' },
   });
 
+  await ctx.say('And on Sundays?');
+  await ctx.settle();
   await ctx.appendRecord({ kind: LOOP_KINDS.cleared, clear: { reason: 'import' }, payload: {} });
   await ctx.say('Is it open now?');
   await ctx.settle();
@@ -2260,7 +2257,7 @@ test('it asks for the summary within a second once the user connects the provide
 
 test.each([
   {
-    title: 'uses the replacement after a task model name disappears',
+    title: 'uses the replacement after the model it names disappears',
     wait: { kind: 'model', provider: null, text: 'The named model is gone.' } as const,
     provider: 'orchard',
   },

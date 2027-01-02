@@ -1,12 +1,11 @@
 import type { LoopRecord } from './types.ts';
 
-// Result expiry and older erasures of quoted words leave these records intact. An erased
-// record of one of these kinds marks a whole transcript that the agent removed.
+// Result expiry leaves these records intact. An erased record of one of these kinds marks a whole
+// transcript that the agent removed.
 const COPYLESS_KINDS: ReadonlySet<LoopRecord['kind']> = new Set([
   'request-started',
   'request-ended',
   'turn-ended',
-  'cursor',
   'interrupt',
   'cleared',
 ]);

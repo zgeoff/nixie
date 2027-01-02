@@ -422,7 +422,7 @@ export function createConversation(options: CreateConversationOptions) {
 
   const wakeLimitOperations = buildWakeLimitOperations(kit);
 
-  const legacyFeature = kit.feature({
+  const singleThreadFeature = kit.feature({
     about: 'start a fresh conversation or forget a message or tool call for good.',
     operations: {
       'conversation.post': buildChatPost(kit, parts, options),
@@ -448,9 +448,9 @@ export function createConversation(options: CreateConversationOptions) {
   return {
     scheduleChecks,
     feature: {
-      ...legacyFeature,
+      ...singleThreadFeature,
       operations: {
-        ...legacyFeature.operations,
+        ...singleThreadFeature.operations,
         ...ordinary?.operations,
         ...(ordinary === undefined ? {} : wakeLimitOperations),
         ...(schedules === undefined
@@ -465,7 +465,7 @@ export function createConversation(options: CreateConversationOptions) {
     },
     readRecentChat,
     readLastUserPost: kit.readPort(readLastUserPost),
-    legacyFeature,
+    singleThreadFeature,
     readWakeLimit: kit.readPort(async (tx) => {
       const limit = await readWakeLimit(tx);
 
