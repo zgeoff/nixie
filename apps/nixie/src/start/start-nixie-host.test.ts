@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
@@ -498,7 +499,7 @@ test('it applies an agent-specific prompt rule to every edit form', async () => 
 
   invariant(rule.kind === 'done', 'the deny rule is saved');
 
-  const caller = nixie.host.capability(nixie.actors.assistant, ['instructions.edit']);
+  const caller = nixie.host.capability(getTestAgent(nixie), ['instructions.edit']);
   const edit = { prompt: 'instructions', version: 1, reason: 'Keep the seedlings cool.' };
   const outcomes = [];
 
@@ -557,7 +558,7 @@ test('it applies a shared prompt rule to every edit form for the named part', as
 
   invariant(rule.kind === 'done', 'the deny rule is saved');
 
-  const caller = nixie.host.capability(nixie.actors.assistant, ['instructions.edit']);
+  const caller = nixie.host.capability(getTestAgent(nixie), ['instructions.edit']);
 
   const edit = {
     prompt: 'shared',
@@ -685,7 +686,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
     });
 
     const result = await nixie.host
-      .capability(nixie.actors.assistant, ['notebook.write'])
+      .capability(getTestAgent(nixie), ['notebook.write'])
       .act('notebook.write', { title: 'Seed order', body: 'Order the bean seeds.' });
 
     expect(result).toStrictEqual({
@@ -730,7 +731,7 @@ test("it holds the assistant's new allow rule as a question for you", async () =
 
   const nixie = await ctx.startInstalled();
 
-  const assistant = nixie.host.capability(nixie.actors.assistant, ['rules.change']);
+  const assistant = nixie.host.capability(getTestAgent(nixie), ['rules.change']);
 
   const result = await assistant.act('rules.change', {
     kind: 'write',
@@ -745,7 +746,7 @@ test('it writes the held rule once you approve the question', async () => {
 
   const nixie = await ctx.startInstalled();
 
-  const assistant = nixie.host.capability(nixie.actors.assistant, ['rules.change']);
+  const assistant = nixie.host.capability(getTestAgent(nixie), ['rules.change']);
 
   await assistant.act('rules.change', {
     kind: 'write',
@@ -778,7 +779,7 @@ test('it asks before issuing a code, then gives the approving browser a code wit
   const nixie = await ctx.startInstalled();
   const browser = await signInDevice(nixie, 'Desk browser');
 
-  const assistant = nixie.host.capability(nixie.actors.assistant, [
+  const assistant = nixie.host.capability(getTestAgent(nixie), [
     'devices.issue-code',
     'kernel.result',
   ]);
@@ -868,13 +869,20 @@ test('it builds the distribution with the minutes of one passkey tap from the se
 });
 
 // Leaving out rules, models or the conversation is a type error, because other parts call them.
-test.each(['log', 'health', 'skills', 'notebook', 'memory', 'instructions', 'time', 'code'])(
-  'it starts with the feature %s left out of the distribution',
-  async (name) => {
-    const ctx = setupTest();
+test.each([
+  'log',
+  'health',
+  'skills',
+  'notebook',
+  'memory',
+  'moments',
+  'instructions',
+  'time',
+  'code',
+])('it starts with the feature %s left out of the distribution', async (name) => {
+  const ctx = setupTest();
 
-    const started = await ctx.startLeavingOut(name);
+  const started = await ctx.startLeavingOut(name);
 
-    expect(started).toMatchObject({ kind: 'started' });
-  },
-);
+  expect(started).toMatchObject({ kind: 'started' });
+});

@@ -11,6 +11,7 @@ import { serveWeb } from '../serve/serve-web.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
+import { getTestAgent } from './get-test-agent.ts';
 import { buildStandInNetwork } from './recover/build-stand-in-network.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 
@@ -107,7 +108,7 @@ export async function startNotifiedJourney(plan: NotifiedJourneyPlan) {
       commands,
     });
 
-    const conversation = nixie.host.capability(nixie.actors.assistant, ['rules.propose-mandate'], {
+    const conversation = nixie.host.capability(getTestAgent(nixie), ['rules.propose-mandate'], {
       cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
     });
 

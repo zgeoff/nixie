@@ -1,5 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { Policy, SubjectRef } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { AGENT_SUBJECT_TYPE } from './constants.ts';
 import { pickAccountLimits } from './grant/pick-account-limits.ts';
 import { buildChooseDefault } from './operations/build-choose-default.ts';
@@ -8,21 +9,28 @@ import { buildCreate } from './operations/build-create.ts';
 import { buildEdit } from './operations/build-edit.ts';
 import { buildList } from './operations/build-list.ts';
 import { buildRetire } from './operations/build-retire.ts';
+import { describeAgentRefusal } from './operations/describe-agent-refusal.ts';
+import { readNewAgent } from './operations/read-new-agent.ts';
+import { toAgentDraft } from './operations/to-agent-draft.ts';
 import type { AgentsParts } from './operations/types.ts';
-import { pickCreationRuling } from './policy/pick-creation-ruling.ts';
+import { writeNewAgent } from './operations/write-new-agent.ts';
+import { pickGrantRuling } from './policy/pick-grant-ruling.ts';
 import { readAccessRefusal } from './policy/read-access-refusal.ts';
+import { createInputSchema } from './schema/constants.ts';
+import type { CreateInput } from './schema/constants.ts';
 import { createAgentDirectory } from './state/create-agent-directory.ts';
 import { createAgentVersions } from './state/create-agent-versions.ts';
 import { DEFAULT_MIGRATION } from './state/default-migration.ts';
 import { defaultProjection } from './state/default-projection.ts';
 import { IDENTITY_MIGRATION } from './state/identity-migration.ts';
 import { identityProjection } from './state/identity-projection.ts';
+import { MIGRATE_ACTOR_SOURCE } from './state/migrate-actor-source.ts';
 import { readAgent } from './state/read-agent.ts';
 import { readAgents } from './state/read-agents.ts';
 import { readDefault } from './state/read-default.ts';
 import type { AgentsTables } from './state/types.ts';
-import { writeOriginal } from './state/write-original.ts';
-import type { AgentDirectory, AgentRead, AgentsOptions, OriginalRegistration } from './types.ts';
+import { writeDefault } from './state/write-default.ts';
+import type { AgentDirectory, AgentRead, AgentsOptions } from './types.ts';
 
 // The user's agents: who each one is, how it works and what it may be given. Registering one grants
 // nothing: the host still issues each capability. One per host.
@@ -39,7 +47,16 @@ export function agents(options: AgentsOptions) {
       agent: { shortIDPrefix: 'agn', forget: 'never' },
       lifetime: { shortIDPrefix: 'agl', forget: 'never' },
     },
-    migrations: [...versions.migrations, IDENTITY_MIGRATION, DEFAULT_MIGRATION],
+    migrations: [
+      ...versions.migrations,
+      IDENTITY_MIGRATION,
+      DEFAULT_MIGRATION,
+      {
+        name: 'drop-original-flag',
+        up: (db) => db.schema.alterTable('agents_identities').dropColumn('is_original').execute(),
+      },
+    ],
+    eventMigrations: [MIGRATE_ACTOR_SOURCE],
   });
 
   const readShortID = kit.policyPort((tx, subject: SubjectRef) => tx.readShortID(subject));
@@ -63,8 +80,7 @@ export function agents(options: AgentsOptions) {
   });
 
   const directory: AgentDirectory = {
-    findActor: held.findActor,
-    listActors: held.listActors,
+    findGrant: held.findGrant,
     listAgents: held.listAgents,
   };
 
@@ -73,6 +89,25 @@ export function agents(options: AgentsOptions) {
 
     // The actors of the registered agents, for the host's actor listing and capabilities.
     directory,
+    writeAgent: kit.port(async (tx, input: CreateInput) => {
+      const plan = await readNewAgent(tx, parts, {
+        draft: toAgentDraft(createInputSchema.parse(input)),
+        action: 'distribution',
+      });
+
+      if (plan.kind === 'refused') {
+        throw new Error(describeAgentRefusal(plan.refusal));
+      }
+
+      const agent = await writeNewAgent(tx, parts, { body: plan.body, clonedFrom: null });
+
+      return { ...agent, registeredSeq: await tx.readHeadSeq() };
+    }),
+    writeDefault: kit.port(async (tx, agentID: string) => {
+      const selected = await writeDefault(tx, parts, agentID);
+
+      invariant(selected, 'the distribution must choose an active agent');
+    }),
     readDefault: kit.readPort(readDefault),
     readActiveProfiles: kit.readPort(async (tx) => {
       const stored = await readAgents(tx, parts, { kind: 'all' });
@@ -82,7 +117,7 @@ export function agents(options: AgentsOptions) {
 
     // Refuses an agent what its profile doesn't give it, in front of the distribution's policy. It
     // reads the profile as committed now, so a change or a retirement holds from the next action.
-    // Under creationApproval, a request for a new agent by anyone but the user asks.
+    // Whoever approves a new grant must be allowed to give it.
     guardPolicy: (policy: Policy): Policy =>
       kit.policy(async (input, tx) => {
         const refusal = await readAccessRefusal(tx, parts, input);
@@ -93,13 +128,8 @@ export function agents(options: AgentsOptions) {
 
         const ruling = await policy(tx.wired, input);
 
-        return pickCreationRuling(input, ruling, options);
+        return pickGrantRuling(input, ruling, options);
       }),
-
-    // Records the original agent under the installed assistant, once. Call it at each start.
-    registerOriginal: kit.port((tx): Promise<OriginalRegistration> =>
-      writeOriginal(tx, { versions, originalActor: options.originalActor }),
-    ),
 
     // One agent as committed now, read in the caller's transaction, so the host resolves who may
     // act in the transaction that starts a step.
@@ -132,7 +162,7 @@ export function agents(options: AgentsOptions) {
         subject: { type: AGENT_SUBJECT_TYPE, id: identity.agentID },
         agentID: identity.agentID,
         actorID: identity.actor.id,
-        grant: identity.lifetime,
+        grant: identity.grant,
         model: profile.model,
         memory: profile.hasMemory,
         onlyUses: pickAccountLimits(profile.accounts, options.accounts.types),

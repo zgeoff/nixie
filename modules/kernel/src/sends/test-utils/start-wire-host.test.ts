@@ -6,7 +6,10 @@ import { done } from '../../authoring/done.ts';
 import { NeedsUserError } from '../../authoring/needs-user-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import { StillWorkingError } from '../../authoring/still-working-error.ts';
+import { createKernelPorts } from '../../feature-kit/create-kernel-ports.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { startTestHost } from '../../test-utils/start-test-host.ts';
+import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 import type { ActionResult, ProbeResult } from '../../types.ts';
 import { buildTestWire } from './build-test-wire.ts';
 import type { Line, WireAttempt, WireTerms } from './build-test-wire.ts';
@@ -2207,4 +2210,133 @@ test('it closes a forgotten queued send and never sends it on resume', async () 
   expect(restored).toStrictEqual({ state: 'sent', result: 'erased', erased: true });
   expect(sends).toMatchObject([{ outcome: 'abandoned' }]);
   expect(line.attempts).toHaveLength(0);
+});
+
+test.each(['worker', 'requester'] as const)(
+  'it can settle an uncertain send after retiring its %s but cannot probe or resend it',
+  async (retired) => {
+    const ctx = setupTest();
+    const line = ctx.buildLine();
+
+    line.attempt = ctx.office.lost;
+    line.look = ctx.office.finds({ kind: 'unknown' });
+
+    const ports = createKernelPorts();
+
+    const host = await startTestHost({
+      features: [buildTestWire(line)],
+      ports,
+      actors: [
+        { id: 'desk', label: 'Desk' },
+        { id: 'worker', label: 'Courier' },
+        { id: 'requester', label: 'Shop' },
+      ],
+      workers: 'running',
+    });
+
+    const worker = host.host.capability({ id: 'worker', label: 'Courier' }, ['wire.send'], {
+      work: { caller: 'send', requesterID: 'requester', audience: ['desk'] },
+    });
+
+    const sent = await worker.act(
+      'wire.send',
+      { text: 'Put out the flag', office: 'north' },
+      { waitForOutcomeMs: 0 },
+    );
+
+    invariant(sent.kind === 'sending');
+
+    await waitForQuiet();
+
+    await host.host.writePorts((wired) => ports.retireActor(wired, retired));
+
+    host.clock.advance(65_000);
+
+    await waitForQuiet();
+
+    const desk = host.capability();
+
+    const questions = await desk.act('kernel.questions', { state: 'open' });
+
+    invariant(questions.kind === 'done');
+
+    const [question] = questions.value;
+
+    invariant(question?.description.kind === 'drawn');
+
+    const answer = {
+      questionID: question.id,
+      seenDescriptionVersion: question.description.version,
+    };
+
+    await desk.act('kernel.answer', { ...answer, choice: 'retry' });
+    await desk.act('kernel.answer', { ...answer, choice: 'happened' });
+
+    await waitForQuiet();
+
+    const after = await desk.act('kernel.questions', { state: 'open' });
+
+    expect({
+      looks: line.looks.length,
+      attempts: line.attempts.length,
+      choices: question.choices.map((choice) => choice.choice),
+      after: after.kind === 'done' && after.value,
+    }).toStrictEqual({ looks: 0, attempts: 1, choices: ['happened', 'drop'], after: [] });
+  },
+);
+
+test('it asks what became of a send without contacting the service after a narrower grant', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  line.attempt = ctx.office.lost;
+  line.look = ctx.office.finds({ kind: 'unknown' });
+
+  const wire = buildTestWire(line);
+  let grantID = 'before';
+
+  const host = await startTestHost({
+    features: [wire],
+    findGrant: (id) =>
+      id === 'worker' ? { subject: { type: 'wire.job', id: grantID }, label: 'Courier' } : null,
+    actors: [
+      { id: 'desk', label: 'Desk' },
+      { id: 'worker', label: 'Courier' },
+    ],
+    workers: 'running',
+  });
+
+  const worker = host.host.capability({ id: 'worker', label: 'Courier' }, ['wire.send']);
+
+  const sent = await worker.act(
+    'wire.send',
+    { text: 'Open the lock', office: 'north' },
+    { waitForOutcomeMs: 0 },
+  );
+
+  invariant(sent.kind === 'sending');
+
+  await waitForQuiet();
+
+  await host.write(wire, async (tx) => {
+    await tx.stopCause({ type: 'wire.job', id: grantID });
+
+    tx.afterCommit(() => {
+      grantID = 'after';
+    });
+  });
+
+  host.clock.advance(65_000);
+
+  await waitForQuiet();
+
+  const questions = await host.capability().act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done');
+
+  expect({
+    looks: line.looks.length,
+    attempts: line.attempts.length,
+    choices: questions.value[0]?.choices.map((choice) => choice.choice),
+  }).toStrictEqual({ looks: 0, attempts: 1, choices: ['happened', 'drop'] });
 });

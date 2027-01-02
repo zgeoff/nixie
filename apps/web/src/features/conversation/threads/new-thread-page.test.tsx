@@ -15,8 +15,8 @@ test('it opens the new thread after sending its chosen model and pasted first me
   const stub = buildStubNixie({
     'agents.list': {
       agents: [
-        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
-        { agentID: 'agent-spruce', name: 'Spruce', state: 'active', isOriginal: false },
+        { agentID: 'agent-larch', name: 'Larch', state: 'active' },
+        { agentID: 'agent-spruce', name: 'Spruce', state: 'active' },
       ],
       defaultAgentID: 'agent-spruce',
     },
@@ -106,7 +106,7 @@ test('it says that the agents did not load, and offers them once you load them a
   const failure = alert.textContent;
 
   stub.updateValue('agents.list', {
-    agents: [{ agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true }],
+    agents: [{ agentID: 'agent-larch', name: 'Larch', state: 'active' }],
     defaultAgentID: 'agent-larch',
   });
 

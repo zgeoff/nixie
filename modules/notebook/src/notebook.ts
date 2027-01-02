@@ -1,6 +1,7 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, Actor, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
+import { SYSTEM_FLAG } from '@heynixie/versions';
 import { NOTE_SUBJECT_TYPE } from './constants.ts';
 import { NOTEBOOK_NOTES } from './notes/notebook-notes.ts';
 import { buildFind } from './operations/reads/build-find.ts';
@@ -70,6 +71,9 @@ export function notebook(options: NotebookOptions) {
   });
 
   return {
+    writeSystemBefore: kit.port((tx, seq: number) =>
+      NOTEBOOK_NOTES.writeFlagsBefore(tx, SYSTEM_FLAG, seq),
+    ),
     feature,
 
     // What links to the items of another feature, such as memory's.

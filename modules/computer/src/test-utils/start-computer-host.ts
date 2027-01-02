@@ -1,6 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, Clock, Policy } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { ExecStream, Guest } from '@heynixie/sandbox';
@@ -60,6 +61,8 @@ export interface ComputerHostOptions {
 // The computer on the real kernel, with the real files, sandboxes and threads services, and a desktop
 // in memory.
 export async function startComputerHost(options: ComputerHostOptions = {}) {
+  const kernelPorts = createKernelPorts();
+
   const desktop = await createFakeDesktop();
 
   // Register before the host so the guest can release its sandbox while the store is open.
@@ -91,8 +94,9 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     });
 
     const threading = threads.create({
-      actorID: ASSISTANT.id,
-      userID: USER.id,
+      capability: kernelPorts.capability,
+      worker: ASSISTANT.id,
+      isUserMessage: (id) => id === USER.id,
       operationsFor: () => [],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -209,6 +213,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
   const parts = createParts();
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     services: parts.services,
     features: parts.features,
     actors: [USER, ASSISTANT],

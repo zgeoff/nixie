@@ -58,11 +58,9 @@ export interface KernelOpening {
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
   readonly network: PassNetwork | null;
-  readonly yourActorID: string;
-  readonly findLifetime: KernelContext['findLifetime'];
-  readonly isActorBound: KernelContext['isActorBound'];
-  readonly isActorRetired: KernelContext['isActorRetired'];
-  readonly listAddedActors: KernelContext['listAddedActors'];
+  readonly operationsFor: KernelContext['operationsFor'];
+  readonly authority: KernelContext['authority'];
+  readonly actors: KernelContext['actors'];
   readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
@@ -89,6 +87,7 @@ export interface KernelOpening {
 }
 
 export interface OpenedKernel {
+  readonly enterWrite: (tx: WriteTransaction, actorID: string, nowMs: number) => KernelWriteTx;
   readonly context: KernelContext;
   readonly actions: KernelActions;
   readonly parts: KernelParts;
@@ -141,11 +140,9 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     policy: opening.policy,
     policyTimeoutMs: opening.policyTimeoutMs,
     network: opening.network,
-    yourActorID: opening.yourActorID,
-    findLifetime: opening.findLifetime,
-    isActorBound: opening.isActorBound,
-    isActorRetired: opening.isActorRetired,
-    listAddedActors: opening.listAddedActors,
+    operationsFor: opening.operationsFor,
+    authority: opening.authority,
+    actors: opening.actors,
     refusedPlaces: createRefusedPlaces({
       now: opening.clock.now,
       scrubText: opening.scrubText,
@@ -302,5 +299,5 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     });
   }
 
-  return { context, actions, parts, env, kit, wakes };
+  return { context, actions, parts, env, kit, wakes, enterWrite };
 }

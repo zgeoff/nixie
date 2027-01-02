@@ -71,6 +71,7 @@ export interface NixieHost {
   // The installation's own ID, which names what belongs to it outside the store, such as sandboxes.
   readonly installationID: string;
   readonly actors: Actors;
+  readonly listAgents: Nixie['built']['assistant']['agents']['directory']['listAgents'];
   readonly host: Host<NixieOperations>;
 
   // Yours, as a signed-in client reaches it. Your own reads through it are routine.
@@ -288,12 +289,20 @@ async function startNixie(
   let sessions: Awaited<ReturnType<typeof endRestoredSessions>>;
 
   try {
-    const original = await host.writePorts((wired) =>
-      nixie.built.assistant.agents.registerOriginal(wired),
-    );
+    const registry = nixie.built.assistant.agents;
 
-    if (original.kind === 'mismatched') {
-      nixie.built.log('agents.original-mismatched', { agentID: original.agentID }, 'error');
+    if (registry.directory.listAgents().length === 0) {
+      await host.writePorts(async (wired) => {
+        const agent = await registry.writeAgent(wired, { name: 'the assistant' });
+
+        await nixie.built.assistant.writePreAgentItems(
+          wired,
+          nixie.plan.features,
+          agent.registeredSeq,
+        );
+
+        await registry.writeDefault(wired, agent.agentID);
+      });
     }
 
     // A feature can send to the conversation from here on, before you first write in it.
@@ -374,6 +383,7 @@ async function startNixie(
     nixie: {
       installationID: installation.id,
       actors,
+      listAgents: nixie.built.assistant.agents.directory.listAgents,
       host,
       log: nixie.built.log,
       health: nixie.built.health,

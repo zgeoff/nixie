@@ -59,6 +59,31 @@ test('it finds what an action under a key became, without acting, and null befor
   });
 });
 
+test('it returns the same result once the worker gains another account', async () => {
+  const ctx = await setupTest();
+
+  const worker = (accounts: string[]) =>
+    ctx.host.capability({ id: 'helper', label: 'the helper' }, ['shed.dig'], {
+      onlyUses: [{ type: 'shed.account', in: accounts }],
+    });
+
+  const once = 'thread-1/call-1';
+  const input = { bed: 'north' };
+
+  const acted = await worker(['north']).act('shed.dig', input, { once });
+
+  const wider = worker(['north', 'south']);
+
+  const found = await wider.findAction('shed.dig', once);
+  const repeat = await wider.act('shed.dig', input, { once });
+
+  expect({ found, repeat, digs: ctx.outside.digs }).toStrictEqual({
+    found: acted,
+    repeat: acted,
+    digs: 1,
+  });
+});
+
 test('it finds an action by its key after the input schema renamed the field it took', async () => {
   const ctx = await setupTest();
 

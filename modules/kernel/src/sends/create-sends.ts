@@ -2,6 +2,7 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
+import { withActorLifetime } from '../actors/with-actor-lifetime.ts';
 import type { SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import { readHoldFacts } from '../holds/read-holds.ts';
 import { readSendHolds } from '../holds/read-send-holds.ts';
@@ -13,6 +14,7 @@ import { createWaker } from '../wake/create-waker.ts';
 import { isAskedMidway } from './decide/is-asked-midway.ts';
 import { resolveProbeAt } from './resolve-probe-at.ts';
 import { resolveStartBefore } from './resolve-start-before.ts';
+import { readCanContact } from './steps/read-can-contact.ts';
 import { readSendIntent } from './steps/read-send-intent.ts';
 import { readSendRow } from './steps/read-send-row.ts';
 import { writeSendLost } from './steps/write-send-lost.ts';
@@ -234,9 +236,16 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
     readCanRetry: async (ktx, sendID) => {
       const row = await readSendRow(ktx, sendID);
 
-      const send = context.operations.get(row?.operation ?? '')?.operation.send;
+      if (
+        row === undefined ||
+        !(await readCanContact(ktx, context, toTagged<ActionID>(row.action_id)))
+      ) {
+        return false;
+      }
 
-      if (row === undefined || send?.startBeforeMs === undefined) {
+      const send = context.operations.get(row.operation)?.operation.send;
+
+      if (send?.startBeforeMs === undefined) {
         return true;
       }
 
@@ -269,7 +278,10 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           toTagged<ActionID>(row.action_id),
         );
 
-        if (action?.cause.some((item) => isSameSubject(item, cause)) === true) {
+        if (
+          action !== null &&
+          withActorLifetime(action.actorID, action.cause).some((item) => isSameSubject(item, cause))
+        ) {
           stopped.push(row);
         }
       }

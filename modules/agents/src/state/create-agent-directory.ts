@@ -10,9 +10,11 @@ import {
 } from '../constants.ts';
 import { agentBodySchema } from '../schema/agent-body-schema.ts';
 import { identityClearSchema, replacedLifetimeSchema } from '../schema/identity-clear-schema.ts';
-import type { DirectoryAgent, HeldDirectory, RegisteredActor } from '../types.ts';
+import type { DirectoryAgent, HeldDirectory } from '../types.ts';
 
 interface Held {
+  readonly registeredSeq: number;
+  readonly actorSource: DirectoryAgent['actorSource'];
   readonly actorID: string;
   readonly lifetimeID: string;
 
@@ -65,6 +67,8 @@ export function createAgentDirectory(): HeldDirectory {
 
     held.set(agentID, {
       actorID: clear.actorID,
+      registeredSeq: event.seq,
+      actorSource: clear.actorSource,
       lifetimeID: clear.lifetimeID,
       lifetimeSeq: event.seq,
       isRetired: false,
@@ -122,39 +126,27 @@ export function createAgentDirectory(): HeldDirectory {
     }
   };
 
-  const toEntry = (entry: Held): RegisteredActor => ({
-    state: entry.isRetired || entry.isForgotten ? 'retired' : 'active',
-    actor: { id: entry.actorID, label: entry.name ?? UNREADABLE_LABEL },
-    lifetime: { type: LIFETIME_SUBJECT_TYPE, id: entry.lifetimeID },
-  });
-
   return {
-    findActor: (actorID) => {
+    findGrant: (actorID) => {
       const agentID = agentIDs.get(actorID);
       const entry = agentID === undefined ? undefined : held.get(agentID);
 
-      if (entry === undefined) {
-        return { state: 'missing' };
-      }
-
-      const registered = toEntry(entry);
-
-      return registered.state === 'active'
-        ? { state: 'active', actor: registered.actor, lifetime: registered.lifetime }
-        : { state: 'retired', actor: registered.actor };
+      return entry === undefined || entry.isRetired || entry.isForgotten
+        ? null
+        : {
+            label: entry.name ?? UNREADABLE_LABEL,
+            subject: { type: LIFETIME_SUBJECT_TYPE, id: entry.lifetimeID },
+          };
     },
-    listActors: () => [...held.values()].map((entry) => toEntry(entry)),
     listAgents: () =>
-      [...held].map(([agentID, entry]): DirectoryAgent => {
-        const registered = toEntry(entry);
-
-        return {
-          agentID,
-          actorID: entry.actorID,
-          name: registered.actor.label,
-          state: registered.state,
-        };
-      }),
+      [...held].map(([agentID, entry]): DirectoryAgent => ({
+        agentID,
+        actorID: entry.actorID,
+        registeredSeq: entry.registeredSeq,
+        actorSource: entry.actorSource,
+        name: entry.name ?? UNREADABLE_LABEL,
+        state: entry.isRetired || entry.isForgotten ? 'retired' : 'active',
+      })),
     projection: {
       name: 'agent-directory',
       kinds: [WRITTEN_KIND, EDITED_KIND, RETIRED_KIND],

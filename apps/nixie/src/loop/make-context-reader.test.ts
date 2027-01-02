@@ -31,6 +31,7 @@ async function setupTest(
     you,
     host: testHost.nixie.host,
     actors: testHost.nixie.actors,
+    listAgents: testHost.nixie.listAgents,
     readTexts,
 
     // What the newest request for the task of this name says.
@@ -245,7 +246,9 @@ test('it puts no memory index or news in front of an agent with memory off', asy
 
   invariant(listed.kind === 'done', 'the agents were listed');
 
-  const original = listed.value.agents.find((agent) => agent.isOriginal);
+  const original = listed.value.agents.find(
+    (agent) => agent.agentID === listed.value.defaultAgentID,
+  );
 
   invariant(original !== undefined, 'the original agent is registered');
 
@@ -280,7 +283,9 @@ test('it tells an agent with memory off what its memory tools let it do', async 
 
   invariant(listed.kind === 'done', 'the agents were listed');
 
-  const original = listed.value.agents.find((agent) => agent.isOriginal);
+  const original = listed.value.agents.find(
+    (agent) => agent.agentID === listed.value.defaultAgentID,
+  );
 
   invariant(original !== undefined, 'the original agent is registered');
 
@@ -338,7 +343,9 @@ test.each(['memory_remember', 'memory_retire'])(
 
     invariant(listed.kind === 'done', 'the agents were listed');
 
-    const original = listed.value.agents.find((agent) => agent.isOriginal);
+    const original = listed.value.agents.find(
+      (agent) => agent.agentID === listed.value.defaultAgentID,
+    );
 
     invariant(original !== undefined, 'the original agent is registered');
 

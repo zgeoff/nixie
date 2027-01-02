@@ -6,6 +6,7 @@ import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 interface Asked {
@@ -97,6 +98,37 @@ async function setupTest() {
     },
   };
 }
+
+test('it keeps a standing trigger when its worker loses an unrelated tool', async () => {
+  const ctx = await setupTest();
+  const participant = await ctx.readOriginal();
+
+  const worker = ctx.host.nixie.host.capability(getTestAgent(ctx.host.nixie), ['threads.wait'], {
+    cause: [
+      { type: 'threads.thread', id: participant.inboxID },
+      { type: 'conversation.membership', id: participant.membershipID },
+    ],
+  });
+
+  const set = await worker.act('threads.wait', {
+    agentID: field.id('agents.agent').parse(participant.agentID),
+    when: { on: 'time.at', match: { at: Date.parse('2027-03-02T10:00:00Z') } },
+    note: 'Inspect the seedlings.',
+  });
+
+  invariant(set.kind === 'done', () => JSON.stringify(set));
+
+  const changed = await ctx.you.act('agents.edit', {
+    agentID: field.id('agents.agent').parse(participant.agentID),
+    tools: ['triggers_set'],
+  });
+
+  invariant(changed.kind === 'done');
+
+  const [trigger] = await ctx.readTriggers();
+
+  expect(trigger?.canFire).toBe(true);
+});
 
 test('it wakes an agent that joined after the trigger was set, and each agent reads the note once', async () => {
   const ctx = await setupTest();
@@ -293,11 +325,9 @@ test.each([
 
   await ctx.setLater({ note: 'Turn the compost.', agentID: ctx.guestID });
 
-  const assistant = ctx.host.nixie.host.capability(
-    ctx.host.nixie.actors.assistant,
-    [row.operation],
-    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
-  );
+  const assistant = ctx.host.nixie.host.capability(getTestAgent(ctx.host.nixie), [row.operation], {
+    cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  });
 
   const input = row.isRemoval
     ? { threadID: CONVERSATION_THREAD_ID, membershipID }

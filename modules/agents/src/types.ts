@@ -20,6 +20,7 @@ export interface AgentAccount extends SubjectRef {
 }
 
 export interface AgentsOptions {
+  readonly actors: Pick<KernelPorts, 'createActor' | 'retireActor'>;
   readonly accounts: {
     readonly types: readonly string[];
     readonly list: WiredReadPort<[], readonly AgentAccount[]>;
@@ -45,17 +46,9 @@ export interface AgentsOptions {
     held: readonly string[],
   ) => readonly string[];
 
-  // Whether the actor is the user who can choose the default agent.
-  readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
-
-  // What the user reads as their own name in a refusal.
-  readonly ownerName: string;
-
-  // The installed assistant, which the original agent keeps.
-  readonly originalActor: Actor;
-
-  // Every installed actor, whose ID and label no other agent takes.
-  readonly installedActors: readonly Actor[];
+  readonly canGrant: (actor: Pick<Actor, 'id'>) => boolean;
+  readonly canInspect: (actor: Pick<Actor, 'id'>) => boolean;
+  readonly reservedNames?: readonly string[];
 
   // The outer limit of what an agent may be granted: the tools the distribution allows an
   // assistant now. An agent holds no operation that isn't listed here.
@@ -73,9 +66,8 @@ export interface AgentsOptions {
     Pick<AgentProfile, 'persona' | 'instructions'>
   >;
 
-  // Makes a request for a new agent by anyone but the user wait for their yes, though the policy
-  // allows it. questionLimitMs is how long that question waits when a rule would have let the
-  // request run. Left out, the distribution's policy alone decides.
+  // Ask someone with grant authority when policy alone would allow an unprivileged
+  // caller to create an agent or widen access. Without this, refuse that request.
   readonly creationApproval?: { readonly questionLimitMs: number };
 
   readonly readWaitingQuestions?: KernelPorts['readWaitingQuestions'];
@@ -102,10 +94,8 @@ interface RetirementItem {
 export interface AgentIdentity {
   readonly agentID: string;
   readonly actor: Actor;
-  readonly isOriginal: boolean;
 
-  // The subject whose stop ends the actor's capabilities, which the host adds to the cause of each.
-  readonly lifetime: SubjectRef;
+  readonly grant: SubjectRef;
 }
 
 export interface AgentProfile {
@@ -142,41 +132,25 @@ export type AgentRead =
   | { readonly kind: 'forgotten'; readonly identity: AgentIdentity }
   | {
       readonly kind: 'held';
-      readonly reason: 'unreadable' | 'mismatched-original';
+      readonly reason: 'unreadable';
       readonly identity: AgentIdentity;
     }
   | { readonly kind: 'missing' };
 
-export type OriginalRegistration =
-  | { readonly kind: 'registered' | 'kept'; readonly agentID: string }
-
-  // The stored original agent belongs to another actor than the installed assistant.
-  | { readonly kind: 'mismatched'; readonly agentID: string };
-
-export interface RegisteredActor {
-  readonly state: 'active' | 'retired';
-  readonly actor: Actor;
-  readonly lifetime: SubjectRef;
-}
-
-export type AgentDirectoryEntry =
-  | { readonly state: 'active'; readonly actor: Actor; readonly lifetime: SubjectRef }
-  | { readonly state: 'retired'; readonly actor: Actor }
-  | { readonly state: 'missing' };
-
 // One registered agent. name is a fixed label once the words that hold it are erased.
 export interface DirectoryAgent {
+  readonly registeredSeq: number;
+  readonly actorSource: 'kernel' | 'registry' | 'installation';
   readonly agentID: string;
   readonly actorID: string;
   readonly name: string;
   readonly state: 'active' | 'retired';
 }
 
-// The agents that the feature registered and their actors, filled from committed events and rebuilt by
-// replay at start, including the profile of the installed assistant.
 export interface AgentDirectory {
-  readonly findActor: (actorID: string) => AgentDirectoryEntry;
-  readonly listActors: () => readonly RegisteredActor[];
+  readonly findGrant: (
+    actorID: string,
+  ) => { readonly label: string; readonly subject: SubjectRef } | null;
   readonly listAgents: () => readonly DirectoryAgent[];
 }
 

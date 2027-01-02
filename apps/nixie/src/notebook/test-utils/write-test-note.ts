@@ -1,6 +1,7 @@
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Actor } from '@heynixie/kernel';
 import type { NixieHost } from '../../start/open-nixie-host.ts';
+import { getTestAgent } from '../../test-utils/get-test-agent.ts';
 
 export interface TestNote {
   readonly title: string;
@@ -11,9 +12,9 @@ export interface TestNote {
 // Writes a note as an agent does in the conversation, because you have no way to write one. Left out,
 // the assistant writes it.
 export function writeTestNote(
-  nixie: Pick<NixieHost, 'host' | 'actors'>,
+  nixie: Pick<NixieHost, 'host' | 'listAgents'>,
   note: TestNote,
-  writer: Actor = nixie.actors.assistant,
+  writer: Actor = getTestAgent(nixie),
 ) {
   return nixie.host
     .capability(writer, ['notebook.write'], {

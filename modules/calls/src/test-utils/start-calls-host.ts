@@ -1,6 +1,6 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { allowAll } from '@heynixie/kernel';
+import { allowAll, createKernelPorts } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
@@ -52,6 +52,7 @@ interface World {
 // Calls on the real kernel, threads, asks and secrets, with a speech service, a record of
 // the costs and notifications that the test plays.
 export async function startCallsHost() {
+  const kernelPorts = createKernelPorts();
   const speech = createScriptedSpeech();
   const paid = createTestPaid();
   const summaries = buildScriptedProvider();
@@ -183,8 +184,9 @@ export async function startCallsHost() {
     } as const;
 
     const threading = threads.create({
-      actorID: 'assistant',
-      userID: 'owner',
+      capability: kernelPorts.capability,
+      worker: 'assistant',
+      isUserMessage: (id) => id === 'owner',
       operationsFor: (kind) =>
         kind === 'calls'
           ? [
@@ -235,6 +237,7 @@ export async function startCallsHost() {
   const running = {
     ...first,
     host: await startTestHost({
+      ports: kernelPorts,
       features: first.features,
       services: first.services,
       actors: [

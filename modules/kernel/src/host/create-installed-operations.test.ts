@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { ACTION_SETTLED } from '../act/constants.ts';
+import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { buildMarket, buildStall } from '../test-utils/build-market.ts';
 import type { StallSpec } from '../test-utils/build-market.ts';
-import { buildTestService } from '../test-utils/build-test-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { ServiceContext, UntypedCapability } from '../types.ts';
+import type { UntypedCapability } from '../types.ts';
 
 async function setupTest() {
   const testHost = await startTestHost({
@@ -281,20 +281,11 @@ test('it offers only the brought features a use limit lists', async () => {
 });
 
 test('it saves only the permitted brought operations in an action waiting for approval', async () => {
-  const held: { context: ServiceContext | null } = { context: null };
-
-  const service = buildTestService({
-    key: 'crew',
-    start: (_uses, context) => {
-      held.context = context;
-
-      return {};
-    },
-  });
+  const ports = createKernelPorts();
 
   const ctx = await startTestHost({
     features: [buildMarket()],
-    services: [service.service],
+    ports,
     policy: (_wired, input) =>
       Promise.resolve({
         kind: input.operation === 'stall.wave' ? 'ask' : 'allow',
@@ -306,9 +297,9 @@ test('it saves only the permitted brought operations in an action waiting for ap
 
   const opened = await owner.act('market.open', { name: 'stall', words: ['wave', 'nod', 'smile'] });
 
-  invariant(opened.kind === 'done' && held.context !== null);
+  invariant(opened.kind === 'done');
 
-  const narrow = held.context.capability(owner.actor.id, ['what market brings'], [], {
+  const narrow = ports.capability(owner.actor.id, ['what market brings'], [], {
     onlyOperations: ['stall.wave', 'stall.nod'],
     onlyUses: [{ type: 'market', in: ['stall.wave', 'stall.smile'] }],
   });

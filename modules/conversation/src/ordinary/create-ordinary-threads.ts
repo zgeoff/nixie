@@ -336,12 +336,12 @@ export function createOrdinaryThreads(deps: Dependencies) {
         return;
       }
 
-      const originalAgentID =
-        typeof options.originalAgentID === 'string'
-          ? options.originalAgentID
-          : await options.originalAgentID(tx.wired);
+      const initialAgentID =
+        typeof options.initialAgentID === 'string'
+          ? options.initialAgentID
+          : await options.initialAgentID(tx.wired);
 
-      if (originalAgentID === null) {
+      if (initialAgentID === null) {
         if (!(await deps.readIsOpen(tx.wired))) {
           await chat.open(tx.wired, { id: CONVERSATION_THREAD_ID, cause: [] });
         }
@@ -352,7 +352,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
       await writeThreadOpened(
         tx,
         {
-          agent: { agentID: originalAgentID },
+          agent: { agentID: initialAgentID },
           model: null,
           originalID: CONVERSATION_THREAD_ID,
         },

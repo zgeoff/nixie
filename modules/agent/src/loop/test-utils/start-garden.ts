@@ -1,3 +1,4 @@
+import { createKernelPorts } from '@heynixie/kernel';
 import type { JsonObject, ReadTx, WiredRead, WiredTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -81,7 +82,11 @@ export async function startGarden(options: GardenOptions = {}) {
     bedSuffix: options.bedSuffix ?? '',
   };
 
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
+
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const garden = buildGarden({
       options,
       hooks,
@@ -95,8 +100,9 @@ export async function startGarden(options: GardenOptions = {}) {
     const operations = Object.keys(garden.feature.operations);
 
     const service = threads.create({
-      actorID: 'assistant',
-      userID: 'owner',
+      capability: kernelPorts.capability,
+      worker: 'assistant',
+      isUserMessage: (id) => id === 'owner',
       operationsFor: () => [...operations, ...(extra?.operations ?? [])],
       isKindNamed: () => true,
       wakeLimit: { times: options.wakeLimit ?? 20 },
@@ -214,6 +220,9 @@ export async function startGarden(options: GardenOptions = {}) {
   let parts = createParts();
 
   let testHost = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     ...(options.log === undefined ? {} : { log: options.log }),
     features: parts.features,
     services: parts.services,

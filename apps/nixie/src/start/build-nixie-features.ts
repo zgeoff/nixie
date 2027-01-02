@@ -289,6 +289,8 @@ export function buildNixieFeatures(
       read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
     },
     readDeviceName: devices.readDeviceName,
+    capability: ports.capability,
+    actorPorts: { createActor: ports.createActor, retireActor: ports.retireActor },
     readWaitingQuestions: ports.readWaitingQuestions,
     onRetireAgent: (wired, agentID): Promise<void> =>
       calls.endForAgent(
@@ -313,7 +315,7 @@ export function buildNixieFeatures(
     scanText: secretsService.scanText,
     pageChecks: secretsService.unsealing.pageChecks,
     readLinkAddress: (wired, action, linkID) => web.readLinkAddress(wired, action, linkID),
-    isSiteDenied: makeSiteDeniedRead(ruling.policy, actors.assistant),
+    isSiteDenied: makeSiteDeniedRead(ruling.policy, assistant.readWorker),
     timeZone: () => parts.homeZone,
   });
 

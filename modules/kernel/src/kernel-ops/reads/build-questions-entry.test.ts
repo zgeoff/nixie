@@ -24,11 +24,20 @@ async function setupTest() {
     services: [buildSubjectsService('bench', ['session'])],
     actors: [{ id: 'owner', label: 'Owner' }, assistant],
     policy,
+    authority: {
+      questionAccess: (viewer, question) =>
+        question.work === undefined || question.work.audience.includes(viewer)
+          ? 'answer'
+          : 'hidden',
+    },
     startMs: 1_000_000,
   });
 
   return {
     judged,
+    private: host.host.capability(assistant, ['garden.plant', 'kernel.questions'], {
+      work: { caller: 'garden', requesterID: assistant.id, audience: [assistant.id] },
+    }),
     capability: host.capability(),
     inSession: (id: string) =>
       host.host.capability(assistant, ['garden.plant', 'kernel.questions'], {
@@ -36,6 +45,29 @@ async function setupTest() {
       }),
   };
 }
+
+test('it hides a private question from another actor even when they know its ID', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.private.act('garden.plant', { name: 'lilies' });
+
+  invariant(asked.kind === 'asked');
+
+  const listed = await ctx.capability.act('kernel.questions', { questionID: asked.questionID });
+
+  const answered = await ctx.capability.act('kernel.answer', {
+    questionID: asked.questionID,
+    choice: 'reject',
+    seenDescriptionVersion: null,
+  });
+
+  expect({
+    listed: listed.kind === 'done' && listed.value,
+    answered: answered.kind === 'done' && answered.value,
+  }).toStrictEqual({
+    listed: [],
+    answered: { kind: 'unknown', questionID: asked.questionID },
+  });
+});
 
 test('#kernel.questions lists the question an asked action raised', async () => {
   const ctx = await setupTest();

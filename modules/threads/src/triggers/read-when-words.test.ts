@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature } from '@heynixie/kernel';
 import type { Actor, Scope } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { sql } from 'kysely';
@@ -20,6 +20,7 @@ interface PondScope extends Scope {
 }
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const fields = z.array(z.object({ label: z.literal('Waits for'), value: z.string() }));
   const drawn = z.object({ fields });
   const description = z.object({ value: drawn });
@@ -73,8 +74,9 @@ async function setupTest() {
   const chores = buildChores();
 
   const service = threads.create({
-    actorID: assistant.id,
-    userID: user.id,
+    capability: kernelPorts.capability,
+    worker: assistant.id,
+    isUserMessage: (id) => id === user.id,
     homeZone: 'Australia/Sydney',
     operationsFor: () => ['threads.wait', 'pond.frogs', 'letters.arrived'],
     isKindNamed: () => true,
@@ -82,6 +84,7 @@ async function setupTest() {
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [
       chores.feature,
       pond.feature({ operations: {} }),

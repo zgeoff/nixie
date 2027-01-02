@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import { buildMarket, startTestHost } from '@heynixie/kernel/test-utils';
 import { buildBench, buildDesk, buildScripts, buildYard } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const desk = buildDesk({ model: () => Promise.resolve({ text: '' }) });
   const bench = buildBench({});
   const scripts = buildScripts(() => Promise.resolve());
@@ -15,8 +17,9 @@ async function setupTest() {
   });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'owner',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'owner',
     operationsFor: (kind) =>
       kind === 'desk' ? ['yard.dig'] : ['yard.dig', 'yard.plant', 'what market brings'],
     isKindNamed: () => true,
@@ -24,6 +27,7 @@ async function setupTest() {
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [desk.feature, bench.feature, scripts.feature, yard, buildMarket()],
     services: [service],
   });

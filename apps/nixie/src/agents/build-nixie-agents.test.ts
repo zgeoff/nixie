@@ -3,10 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { seedHistory } from '@heynixie/events/test-utils';
 import { field as inputField } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import type { RuleInput } from '@heynixie/rules';
-import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { openRootKeyRing } from '@heynixie/store-sqlite';
+import { openInlineStore, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
@@ -16,7 +18,9 @@ import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../start/test-utils/stop-test-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
+import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
 interface NewAgent {
@@ -29,7 +33,12 @@ interface ThreadInbox {
   readonly inboxID: string;
 }
 
-async function setupTest() {
+interface Setup {
+  readonly origin?: string;
+  readonly beforeStart?: (store: InstalledStore) => Promise<void>;
+}
+
+async function setupTest(options: Setup = {}) {
   const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-agents-'));
 
@@ -39,12 +48,19 @@ async function setupTest() {
 
   const store = await writeInstalledStore(folder);
 
+  await options.beforeStart?.(store);
+
   const running: { built: Nixie | null; nixie: NixieHost | null } = { built: null, nixie: null };
 
   const start = async () => {
     const started = await startTestNixie({
       config: { ...store, homeZone: 'UTC' },
-      deps: { clock: systemClock, ids: systemIDs, log: throwHookFailure },
+      deps: {
+        clock: systemClock,
+        ids: systemIDs,
+        log: throwHookFailure,
+        ...('origin' in options && { origin: options.origin }),
+      },
       onBuilt: (built) => {
         running.built = built;
       },
@@ -140,11 +156,93 @@ async function setupTest() {
   };
 }
 
+test('it starts with one ordinary agent before anyone has a passkey and keeps the selection on restart', async () => {
+  const ctx = await setupTest({ origin: 'https://nixie.example' });
+
+  const before = ctx.readRunning().nixie;
+  const initial = before.listAgents();
+
+  await stopTestNixie(before);
+
+  const next = await ctx.start();
+  const listed = await next.you.act('agents.list', {});
+
+  expect(initial).toHaveLength(1);
+  expect(next.listAgents()).toStrictEqual(initial);
+  expect(listed).toMatchObject({ kind: 'done', value: { defaultAgentID: initial[0]?.agentID } });
+});
+
+test('it marks a note older than every agent system without assigning it to any agent', async () => {
+  const noteID = inputField.id('notebook.note').parse(systemIDs.uuid());
+  const text = 'Use the west gate.';
+
+  const ctx = await setupTest({
+    beforeStart: async (store) => {
+      const key = openRootKeyRing(store.rootKeyPath);
+
+      invariant(key.kind === 'opened');
+
+      const opened = await openInlineStore(store.dataPath, { log: throwHookFailure });
+
+      try {
+        await opened.withWriteTransaction((tx) =>
+          seedHistory(tx, { keyRing: key.keyRing, ids: systemIDs }, [
+            {
+              kind: 'notebook.note-written',
+              subject: { type: 'notebook.note', id: noteID },
+              shortID: 'nte_3whd',
+              eventID: systemIDs.uuid(),
+              atMs: 10,
+              actorID: 'former-writer',
+              clear: {
+                characters: text.length,
+                model: null,
+                threadID: CONVERSATION_THREAD_ID,
+                versions: { change: 'write', version: 1 },
+              },
+              content: {
+                kind: 'present',
+                payload: {
+                  body: {
+                    title: 'Delivery',
+                    body: text,
+                    checklist: null,
+                    tags: [],
+                    isPrivate: false,
+                    retire: null,
+                  },
+                },
+              },
+            },
+          ]),
+        );
+      } finally {
+        await opened.close();
+      }
+    },
+  });
+
+  const agent = await ctx.createAgent({ tools: ['notebook_read'] });
+
+  await stopTestNixie(ctx.readRunning().nixie);
+
+  const next = await ctx.start();
+
+  const read = await next.host
+    .capability(agent.actor, ['notebook.read'])
+    .act('notebook.read', { noteID });
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { body: text, isSystem: true, agentID: null },
+  });
+});
+
 test("it asks you before the assistant's request for a new agent takes effect", async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
-  const assistant = nixie.host.capability(nixie.actors.assistant, ['agents.create']);
+  const assistant = nixie.host.capability(getTestAgent(nixie), ['agents.create']);
 
   const asked = await assistant.act('agents.create', { name: 'Juniper' });
   const listed = await ctx.listAgents();
@@ -176,7 +274,7 @@ test.each([
     const ctx = await setupTest();
 
     const nixie = ctx.readRunning().nixie;
-    const assistant = nixie.host.capability(nixie.actors.assistant, ['agents.create']);
+    const assistant = nixie.host.capability(getTestAgent(nixie), ['agents.create']);
 
     await ctx.writeRule(rule);
 
@@ -212,13 +310,13 @@ test('it lists the installed tool catalog for the original agent and the chosen 
     ],
     value: {
       defaultAgentID,
+      availableTools: expect.arrayContaining(['memory_recall', 'notebook_read', 'skills_read']),
       agents: [
         {
           agentID: defaultAgentID,
           shortID: expect.any(String),
-          name: nixie.actors.assistant.label,
+          name: getTestAgent(nixie).label,
           state: 'active',
-          isOriginal: true,
           model: null,
           memory: true,
           tools: expect.arrayContaining(['memory_recall', 'notebook_read', 'skills_read']),
@@ -230,7 +328,6 @@ test('it lists the installed tool catalog for the original agent and the chosen 
           shortID: expect.any(String),
           name: 'Juniper',
           state: 'active',
-          isOriginal: false,
           model: null,
           memory: false,
           tools: ['memory_recall'],
@@ -309,7 +406,7 @@ test('it shows what a new agent may do on its card, and no rule that names the a
   });
 
   await nixie.host
-    .capability(nixie.actors.assistant, ['agents.create'])
+    .capability(getTestAgent(nixie), ['agents.create'])
     .act('agents.create', { name: 'Juniper', accounts: [], skills: [], places: [] });
 
   const questions = await nixie.you.act('kernel.questions', { state: 'open' });
@@ -431,35 +528,41 @@ test.each([
   });
 });
 
-test('it makes the agent once you approve what a rule of yours would have allowed', async () => {
-  const ctx = await setupTest();
+test.each(['you', 'hostCommands'] as const)(
+  'it makes the agent once you approve through %s what a rule would have allowed',
+  async (approver) => {
+    const ctx = await setupTest();
 
-  const nixie = ctx.readRunning().nixie;
+    const nixie = ctx.readRunning().nixie;
 
-  await ctx.writeRule({ name: 'wider', ruling: 'allow', impact: { widensAccess: true } });
+    await ctx.writeRule({ name: 'wider', ruling: 'allow', impact: { widensAccess: true } });
 
-  await nixie.host
-    .capability(nixie.actors.assistant, ['agents.create'])
-    .act('agents.create', { name: 'Juniper' });
+    await nixie.host
+      .capability(getTestAgent(nixie), ['agents.create'])
+      .act('agents.create', { name: 'Juniper' });
 
-  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+    const questions = await nixie.you.act('kernel.questions', { state: 'open' });
 
-  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+    invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
 
-  const [question] = questions.value;
+    const [question] = questions.value;
 
-  invariant(question?.description.kind === 'drawn', 'the card has its description');
+    invariant(question?.description.kind === 'drawn', 'the card has its description');
 
-  await nixie.you.act('kernel.answer', {
-    questionID: question.id,
-    choice: 'approve',
-    seenDescriptionVersion: question.description.version,
-  });
+    await nixie[approver].actByName('kernel.answer', {
+      questionID: question.id,
+      choice: 'approve',
+      seenDescriptionVersion: question.description.version,
+    });
 
-  const listed = await ctx.listAgents();
+    const listed = await ctx.listAgents();
 
-  expect(listed.map((listedAgent) => listedAgent.name)).toStrictEqual(['the assistant', 'Juniper']);
-});
+    expect(listed.map((listedAgent) => listedAgent.name)).toStrictEqual([
+      'the assistant',
+      'Juniper',
+    ]);
+  },
+);
 
 test('it gives an agent no allow that a rule gives the assistant', async () => {
   const ctx = await setupTest();
@@ -480,7 +583,7 @@ test('it gives an agent no allow that a rule gives the assistant', async () => {
   invariant(first.kind === 'done' && second.kind === 'done', 'both notes are written');
 
   const byAssistant = await nixie.host
-    .capability(nixie.actors.assistant, ['notebook.forget'])
+    .capability(getTestAgent(nixie), ['notebook.forget'])
     .act('notebook.forget', { noteID: first.value.noteID, version: 1 });
 
   const byAgent = await nixie.host
@@ -580,9 +683,9 @@ test('it edits the installed profile while keeping its actor over a restart', as
     kind: 'active',
     identity: {
       agentID: original.agentID,
-      actor: { id: nixie.actors.assistant.id, label: 'Larch' },
-      isOriginal: true,
-      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+      actor: { id: getTestAgent(nixie).id, label: 'Larch' },
+
+      grant: { type: 'agents.lifetime', id: expect.any(String) },
     },
     profile: {
       name: 'Larch',
@@ -645,12 +748,11 @@ test('it denies a renamed clone a skill outside its grant', async () => {
 
   invariant(edited.kind === 'done');
 
-  const actor = ctx
-    .readRunning()
-    .built.built.assistant.agents.directory.listActors()
-    .find((entry) => entry.actor.label === 'Maple')?.actor;
+  const profile = nixie.listAgents().find((entry) => entry.name === 'Maple');
 
-  invariant(actor);
+  invariant(profile);
+
+  const actor = { id: profile.actorID, label: profile.name };
 
   const read = await nixie.host
     .capability(actor, ['skills.read'])
@@ -708,7 +810,7 @@ test('it can retire the installed agent after choosing another default', async (
 
   invariant(chosen.kind === 'done');
 
-  const oldCapability = nixie.host.capability(nixie.actors.assistant, ['agents.list']);
+  const oldCapability = nixie.host.capability(getTestAgent(nixie), ['agents.list']);
 
   const active = await oldCapability.act('agents.list', {});
 
@@ -803,7 +905,7 @@ test('it previews approvals and scheduled threads on the retirement card', async
   invariant(pending.kind === 'asked');
 
   const edit = await nixie.host
-    .capability(nixie.actors.assistant, ['agents.edit'])
+    .capability(getTestAgent(nixie), ['agents.edit'])
     .act('agents.edit', { agentID: agent.agentID, name: 'Clover' });
 
   invariant(edit.kind === 'asked');
@@ -818,7 +920,7 @@ test('it previews approvals and scheduled threads on the retirement card', async
   ]);
 
   const retirement = await nixie.host
-    .capability(nixie.actors.assistant, ['agents.retire'])
+    .capability(getTestAgent(nixie), ['agents.retire'])
     .act('agents.retire', { agentID: agent.agentID });
 
   invariant(retirement.kind === 'asked');
@@ -874,7 +976,7 @@ test('it previews and withdraws a request to retire the same target', async () =
   });
 
   const pending = await nixie.host
-    .capability(nixie.actors.assistant, ['agents.retire'])
+    .capability(getTestAgent(nixie), ['agents.retire'])
     .act('agents.retire', { agentID: target.agentID });
 
   invariant(pending.kind === 'asked');
@@ -951,7 +1053,7 @@ test('it lets an agent with memory off use its memory tools on its own memories 
     sourceIDs: [{ type: 'threads.thread' as const, id: CONVERSATION_THREAD_ID }],
   };
 
-  const original = nixie.host.capability(nixie.actors.assistant, ['memory.remember'], thread);
+  const original = nixie.host.capability(getTestAgent(nixie), ['memory.remember'], thread);
 
   const shared = await original.act('memory.remember', {
     ...fact,
@@ -1025,7 +1127,7 @@ test('it gives the original agent the notes and moments saved without a mark, re
 
   const reach = ['notebook.write', 'notebook.read', 'moments.keep', 'moments.read'] as const;
   const thread = { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] };
-  const original = nixie.host.capability(nixie.actors.assistant, [...reach], thread);
+  const original = nixie.host.capability(getTestAgent(nixie), [...reach], thread);
   const said = { type: 'threads.message', id: posted.value.messageID } as const;
 
   const written = await original.act('notebook.write', { title: 'Beds', body: 'Water.' });
@@ -1042,7 +1144,7 @@ test('it gives the original agent the notes and moments saved without a mark, re
   const second = await ctx.createAgent({ tools: ['notebook_read', 'moments_read'] });
 
   const retiring = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['notebook.retire', 'moments.retire'],
     thread,
   );
@@ -1057,7 +1159,7 @@ test('it gives the original agent the notes and moments saved without a mark, re
 
   const listed = await ctx.listAgents();
 
-  const agentID = listed.find((agent) => agent.isOriginal)?.agentID;
+  const agentID = listed[0]?.agentID;
 
   expect({
     seen: [
@@ -1080,7 +1182,7 @@ test('it gives the original agent the notes and moments saved without a mark, re
   });
 });
 
-test('it gives the original agent what you saved before agents had their own, retired too', async () => {
+test('it gives neither agent private items made by a different actor', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
@@ -1109,20 +1211,12 @@ test('it gives the original agent what you saved before agents had their own, re
     .act('memory.recall', input);
 
   const original = await nixie.host
-    .capability(nixie.actors.assistant, ['memory.recall'])
+    .capability(getTestAgent(nixie), ['memory.recall'])
     .act('memory.recall', input);
-
-  const listed = await ctx.listAgents();
 
   expect({ seen, original }).toMatchObject({
     seen: { value: { items: [], missing: [itemID] } },
-    original: {
-      value: {
-        items: [
-          { itemID, isSystem: false, agentID: listed.find((agent) => agent.isOriginal)?.agentID },
-        ],
-      },
-    },
+    original: { value: { items: [], missing: [itemID] } },
   });
 });
 
@@ -1133,7 +1227,7 @@ test("it refuses to forget another agent's system memory without asking you firs
   const thread = { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] };
 
   const remembered = await nixie.host
-    .capability(nixie.actors.assistant, ['memory.remember'], thread)
+    .capability(getTestAgent(nixie), ['memory.remember'], thread)
     .act('memory.remember', {
       text: 'The greenhouse key hangs by the back door',
       gist: 'greenhouse key',
@@ -1167,7 +1261,7 @@ test('it names each memory on the card that asks you before an agent forgets it'
   const nixie = ctx.readRunning().nixie;
 
   const assistant = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['memory.remember', 'memory.forget'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
@@ -1265,7 +1359,7 @@ test.each(['notebook', 'moments'] as const)(
     });
 
     const assistant = nixie.host.capability(
-      nixie.actors.assistant,
+      getTestAgent(nixie),
       ['notebook.write', 'notebook.mark-system', 'moments.keep', 'moments.mark-system'],
       { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
     );

@@ -16,6 +16,7 @@ import type {
   JudgedImpact,
   Presence,
   Ruling,
+  WorkScope,
 } from '../types.ts';
 
 // What a card says of where an action's requests go. A change in the contacts makes an open card
@@ -87,6 +88,7 @@ export interface ActionsRequest {
 
 // Who asked for an action, and what that work may do and use.
 export interface ActionAsker {
+  readonly work?: WorkScope;
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
   readonly onlyUses: readonly UseLimit[];
@@ -197,6 +199,7 @@ export interface ActDeps {
 
 // What the action's row holds, for work that a damaged record must not stop.
 export interface ActionFacts {
+  readonly work?: WorkScope;
   readonly operation: string;
   readonly actorID: string;
   readonly cause: readonly SubjectRef[];
@@ -204,6 +207,7 @@ export interface ActionFacts {
 }
 
 export interface ActionView {
+  readonly work?: WorkScope;
   readonly operation: string;
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];

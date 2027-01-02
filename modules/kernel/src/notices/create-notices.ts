@@ -169,6 +169,7 @@ async function readLateNotice(
     operation: action.operation,
     once: action.once,
     cause: action.cause,
+    ...(action.work === undefined ? {} : { work: action.work }),
     result,
     ...(question === null ? {} : { question }),
     ...(later === null ? {} : { later: { ...later, isBack: later.untilMs <= ktx.nowMs } }),

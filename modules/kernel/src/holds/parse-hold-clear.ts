@@ -1,11 +1,13 @@
 import { parseStored } from '@heynixie/events';
 import { z } from 'zod';
-import { HOLD_KINDS } from './constants.ts';
+import { workScope } from '../act/work-scope.ts';
+import { ANSWER_HELD, HOLD_KINDS } from './constants.ts';
 
 const subject = z.object({ type: z.string(), id: z.string() });
 const holdClear = z.object({ subject, reason: z.string() });
 
 const clears = {
+  [ANSWER_HELD]: z.object({ work: workScope.nullable() }),
   [HOLD_KINDS.held]: holdClear,
   [HOLD_KINDS.released]: holdClear,
   [HOLD_KINDS.letThrough]: z.object({ subject }),

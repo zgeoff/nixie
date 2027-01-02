@@ -24,6 +24,20 @@ import { seedStartedSend } from './test-utils/seed-started-send.ts';
 
 type Setup = Initialize<'owner' | 'assistant'>;
 
+test('it installs and reopens a distribution with no named actors', async () => {
+  const ctx = await setupTest();
+
+  const opening = { ...ctx.opening, roles: {} };
+
+  await createInstallation(ctx.store, { ...opening, build: () => ({ plan: ctx.plan }) });
+
+  const installation = await openInstallation(ctx.store, { ...opening, rootKeyTexts: [] });
+
+  invariant(installation.kind === 'opened');
+
+  expect(installation.actors).toStrictEqual({});
+});
+
 async function setupTest() {
   const calls = { attempts: 0, probes: 0 };
   const orchard = buildTestOrchard({ calls, failsReset: false });

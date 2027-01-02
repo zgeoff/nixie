@@ -9,7 +9,7 @@ import type { AgentsTables } from './types.ts';
 // Reads only the envelope, so a rebuild over erased words keeps every actor's agent.
 export const identityProjection: Projection<AgentsTables> = {
   name: 'agent-identities',
-  version: 3,
+  version: 4,
   kinds: [WRITTEN_KIND, EDITED_KIND],
   reset: async (db) => {
     await db.deleteFrom('agents_identities').execute();
@@ -55,7 +55,6 @@ async function writeRegistered(db: Transaction<AgentsTables>, event: Envelope): 
     .values({
       agent_id: event.subject.id,
       actor_id: clear.actorID,
-      is_original: clear.isOriginal ? 1 : 0,
       created_seq: event.seq,
       lifetime_id: clear.lifetimeID,
       lifetime_seq: event.seq,

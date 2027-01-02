@@ -1,4 +1,5 @@
 import { buildToolStep, createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -10,6 +11,7 @@ import { z } from 'zod';
 
 // The model's tools over a thread that waits for a time, in a zone where the clocks change.
 export async function startTimeSurface() {
+  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const zone = 'Australia/Sydney';
@@ -17,8 +19,9 @@ export async function startTimeSurface() {
   const chores = buildChores();
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: user.id,
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === user.id,
     operationsFor: () => [
       'threads.wait',
       'threads.stop-wait',
@@ -31,6 +34,7 @@ export async function startTimeSurface() {
   });
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     features: [
       chores.feature,
       createTime({ readZone, readZoneSource: () => Promise.resolve('settings') }).feature,

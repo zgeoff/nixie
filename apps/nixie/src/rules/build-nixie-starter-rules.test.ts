@@ -10,6 +10,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { AssistantTestHostOptions } from '../loop/test-utils/start-assistant-test-host.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
 
 interface RulingRow {
@@ -101,22 +102,20 @@ async function setupTest(
     },
     writeNote: (title: string) =>
       nixie.host
-        .capability(nixie.actors.assistant, ['notebook.write'], { cause })
+        .capability(getTestAgent(nixie), ['notebook.write'], { cause })
         .act('notebook.write', { title, body: 'Sow in rows.' }),
     writeSkill: (text: string, name = 'garden') =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['skills.write'], { cause })
-        .act('skills.write', {
-          name,
-          files: [{ path: 'SKILL.md', text }],
-        }),
+      nixie.host.capability(getTestAgent(nixie), ['skills.write'], { cause }).act('skills.write', {
+        name,
+        files: [{ path: 'SKILL.md', text }],
+      }),
     ownerWriteSkill: (text: string) =>
       nixie.you.act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] }),
     post: (text: string) => nixie.you.act('conversation.post', { text }),
     openThread: (message: string) => nixie.you.act('conversation.create-thread', { message }),
     remember: (text: string) =>
       nixie.host
-        .capability(nixie.actors.assistant, ['memory.remember'], { cause })
+        .capability(getTestAgent(nixie), ['memory.remember'], { cause })
         .act('memory.remember', {
           gist: 'a note',
           topic: 'Misc',
@@ -138,7 +137,7 @@ async function setupTest(
       input: unknown,
     ) =>
       nixie.host
-        .capability(nixie.actors.assistant, [operation], { cause })
+        .capability(getTestAgent(nixie), [operation], { cause })
         .actByName(operation, input),
 
     ownerForgetNote: (noteID: string, version: number) =>

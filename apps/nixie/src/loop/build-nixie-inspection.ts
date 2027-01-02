@@ -99,11 +99,11 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
 
     const participant = member ?? null;
 
-    if (participant === null && inboxID !== CONVERSATION_THREAD_ID) {
+    if (participant === null) {
       return null;
     }
 
-    const threadID = participant?.threadID ?? inboxID;
+    const threadID = participant.threadID;
 
     const mayRead = isOwner(caller)
       ? canReadOwnerTurn(caller, inboxID)
@@ -117,10 +117,6 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
 
     if (!mayRead) {
       return null;
-    }
-
-    if (participant === null) {
-      return { actorID: options.actors.assistant.id, agentID: null };
     }
 
     const agent = await options.registry.readAgent(wired, participant.agentID);
@@ -260,7 +256,7 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
       }
 
       if (selection.kind === 'download') {
-        return { name: options.actors.assistant.label };
+        return { name: 'the assistant' };
       }
 
       const reply =
@@ -284,7 +280,7 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
 
       const recordedName = await options.requests.readAgentName(wired, origin);
 
-      return { name: recordedName ?? options.actors.assistant.label };
+      return { name: recordedName ?? 'the assistant' };
     },
     readLaterPeerMessages: async (wired, caller, origin, startedSeq) => {
       const ordinary = options.readOrdinary();

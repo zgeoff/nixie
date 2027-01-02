@@ -64,15 +64,15 @@ function setupTest(
     'agents.list': {
       defaultAgentID: 'agent-larch',
       agents: [
-        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
+        { agentID: 'agent-larch', name: 'Larch', state: 'active' },
         {
           agentID: 'agent-aspen',
           name: 'Aspen',
           state: 'active',
-          isOriginal: false,
+
           model: 'deep',
         },
-        { agentID: 'agent-birch', name: 'Birch', state: 'retired', isOriginal: false },
+        { agentID: 'agent-birch', name: 'Birch', state: 'retired' },
       ],
     },
     'agent.transcript': [],
@@ -2340,8 +2340,8 @@ test.each(['retired', 'held'])(
     ctx.stub.updateValue('agents.list', {
       defaultAgentID: 'agent-larch',
       agents: [
-        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
-        { agentID: 'agent-birch', name: 'Birch', state, isOriginal: false },
+        { agentID: 'agent-larch', name: 'Larch', state: 'active' },
+        { agentID: 'agent-birch', name: 'Birch', state },
       ],
     });
 
@@ -2758,8 +2758,8 @@ test.each(['retired', 'held'])(
     ctx.stub.updateValue('agents.list', {
       defaultAgentID: 'agent-larch',
       agents: [
-        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
-        { agentID: 'agent-birch', name: 'Birch', state, isOriginal: false },
+        { agentID: 'agent-larch', name: 'Larch', state: 'active' },
+        { agentID: 'agent-birch', name: 'Birch', state },
       ],
     });
 
@@ -2803,8 +2803,8 @@ test('it offers no retry in a thread whose only agent is retired', async () => {
   ctx.stub.updateValue('agents.list', {
     defaultAgentID: 'agent-aspen',
     agents: [
-      { agentID: 'agent-larch', name: 'Larch', state: 'retired', isOriginal: false },
-      { agentID: 'agent-aspen', name: 'Aspen', state: 'active', isOriginal: true },
+      { agentID: 'agent-larch', name: 'Larch', state: 'retired' },
+      { agentID: 'agent-aspen', name: 'Aspen', state: 'active' },
     ],
   });
 

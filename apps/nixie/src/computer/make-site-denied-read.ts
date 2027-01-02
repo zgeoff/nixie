@@ -1,5 +1,5 @@
 import type { ComputerOptions } from '@heynixie/computer';
-import type { Actor, Policy } from '@heynixie/kernel';
+import type { Actor, Policy, WiredReadPort } from '@heynixie/kernel';
 import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
 
 const READ = 'computer.browser-read';
@@ -9,12 +9,18 @@ const READ = 'computer.browser-read';
 // computer back.
 export function makeSiteDeniedRead(
   policy: Policy,
-  assistant: Actor,
+  readWorker: WiredReadPort<[threadID: string], Actor | null>,
 ): ComputerOptions['isSiteDenied'] {
   return async (wired, site) => {
+    const worker = await readWorker(wired, site.threadID);
+
+    if (worker === null) {
+      return true;
+    }
+
     const ruling = await policy(wired, {
       check: { kind: 'reach', work: READ },
-      actor: assistant,
+      actor: worker,
       operation: READ,
       input: {},
       inputDigest: '',

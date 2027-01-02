@@ -7,15 +7,5 @@ export async function readDefault(tx: AgentsReadTx): Promise<string | null> {
     .where('slot', '=', 1)
     .executeTakeFirst();
 
-  if (selected !== undefined) {
-    return selected.agent_id;
-  }
-
-  const original = await tx.db
-    .selectFrom('agents_identities')
-    .select('agent_id')
-    .where('is_original', '=', 1)
-    .executeTakeFirst();
-
-  return original?.agent_id ?? null;
+  return selected?.agent_id ?? null;
 }

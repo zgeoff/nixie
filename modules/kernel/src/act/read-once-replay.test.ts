@@ -2,13 +2,14 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
+import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { buildTestShed } from './test-utils/build-test-shed.ts';
 import type { ShedOutside } from './test-utils/build-test-shed.ts';
 import { waitForAbort } from './test-utils/wait-for-abort.ts';
 
-async function setupTest() {
+async function setupTest(ports?: ReturnType<typeof createKernelPorts>) {
   const outside: ShedOutside = {
     digs: 0,
     dig: () => Promise.resolve('dug'),
@@ -22,7 +23,13 @@ async function setupTest() {
   const ruling = { onNew: () => {} };
 
   const testHost = await startTestHost({
+    ...(ports === undefined ? {} : { ports }),
     features: [buildTestShed(outside)],
+    actors: [
+      { id: 'owner', label: 'Owner' },
+      { id: 'east', label: 'East member' },
+      { id: 'west', label: 'West member' },
+    ],
     policy: (_wired, input) => {
       if (input.check.kind === 'new') {
         ruling.onNew();
@@ -37,10 +44,32 @@ async function setupTest() {
     outside,
     ruling,
     you: testHost.capability(),
+    forMember: (requesterID: string) =>
+      testHost.capability(['shed.dig'], {
+        work: { caller: 'shed', requesterID, audience: [requesterID] },
+      }),
     job: testHost.capability(['shed.dig'], { cause: [{ type: 'shed.job', id: 'job-1' }] }),
     buildTestShed: () => buildTestShed(outside),
   };
 }
+
+test('it gives a shared worker no other member’s result and never repeats the effect', async () => {
+  const ctx = await setupTest();
+
+  const first = ctx.forMember('east');
+  const second = ctx.forMember('west');
+
+  await first.act('shed.dig', { bed: 'south' }, { once: 'plot' });
+
+  const found = await second.findAction('shed.dig', 'plot');
+  const replay = await second.act('shed.dig', { bed: 'south' }, { once: 'plot' });
+
+  expect({ found, replay, digs: ctx.outside.digs }).toStrictEqual({
+    found: null,
+    replay: { kind: 'unreachable', operation: 'shed.dig' },
+    digs: 1,
+  });
+});
 
 test('it acts once under one key, and returns the first result to a repeat', async () => {
   const ctx = await setupTest();
@@ -341,5 +370,46 @@ test('it still names what the user changed when it repeats a secret result', asy
     actionID: expect.any(String),
     reason: 'this ran, and nixie keeps no copy of its secret result',
     edits: [{ path: ['gate'], label: 'Gate', value: 'south' }],
+  });
+});
+
+test('it requires the original assignment to repeat an action even when the actor can read its result', async () => {
+  const ctx = await setupTest();
+
+  const scoped = ctx.capability(['shed.dig'], {
+    work: { caller: 'shed', requesterID: 'east', audience: ['owner'] },
+  });
+
+  await scoped.act('shed.dig', { bed: 'east' }, { once: 'seed' });
+
+  const repeated = await ctx.you.act('shed.dig', { bed: 'west' }, { once: 'seed' });
+
+  expect(repeated).toStrictEqual({ kind: 'unreachable', operation: 'shed.dig' });
+});
+
+test('it revokes the running preparation when the worker retires', async () => {
+  const ports = createKernelPorts();
+
+  const ctx = await setupTest(ports);
+
+  const started = Promise.withResolvers<void>();
+
+  ctx.outside.dig = (signal) => {
+    started.resolve();
+
+    return waitForAbort(signal);
+  };
+
+  const digging = ctx.you.act('shed.dig', { bed: 'east' }, { once: 'job' });
+
+  await started.promise;
+
+  await ctx.host.writePorts((wired) => ports.retireActor(wired, ctx.you.actor.id));
+
+  const result = await digging;
+
+  expect(result).toMatchObject({
+    kind: 'revoked',
+    cause: { type: 'kernel.actor', id: ctx.you.actor.id },
   });
 });

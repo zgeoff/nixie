@@ -8,6 +8,7 @@ import type {
   QuestionID,
   SendID,
   WiredReadPort,
+  WorkScope,
 } from '../../types.ts';
 
 // Policy and rulings.
@@ -48,6 +49,7 @@ export type Check =
 export type ActionCheck = Exclude<Check, { readonly kind: 'reach' }>;
 
 export interface PolicyInput {
+  readonly work?: WorkScope;
   readonly check: Check;
   readonly actor: Actor;
   readonly operation: string;

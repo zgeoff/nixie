@@ -9,6 +9,7 @@ import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { ActionResult, KernelOperations, OutputOf } from '../../types.ts';
 import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
+import { buildActionFilter } from './build-action-filter.ts';
 import { READ_IMPACT } from './build-activity-entry.ts';
 
 const DESCRIPTION = [
@@ -34,6 +35,7 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
         .selectFrom('kernel_actions')
         .select(['started_event_id', 'input_event_id', 'settled_event_id'])
         .where('action_id', '=', request.actionID)
+        .where(buildActionFilter(tx.action))
         .executeTakeFirst();
 
       if (row === undefined) {

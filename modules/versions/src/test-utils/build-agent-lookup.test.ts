@@ -6,7 +6,7 @@ import { startGarden } from './start-garden.ts';
 async function setupTest() {
   const garden = await startGarden();
 
-  const agents = buildAgentLookup({ userIDs: ['user'], originalID: 'fern', otherIDs: ['moss'] });
+  const agents = buildAgentLookup({ userIDs: ['user'], agentIDs: ['fern', 'moss'] });
 
   return {
     readReach: (actorID: string) =>
@@ -17,8 +17,8 @@ async function setupTest() {
 
 test.each<[string, Reach | null]>([
   ['user', { kind: 'every' }],
-  ['fern', { kind: 'agent', agentID: 'fern', makers: { except: ['moss'] } }],
-  ['moss', { kind: 'agent', agentID: 'moss', makers: { only: 'moss' } }],
+  ['fern', { kind: 'agent', agentID: 'fern' }],
+  ['moss', { kind: 'agent', agentID: 'moss' }],
   ['stranger', null],
 ])('it gives %s its reach', async (actorID, expected) => {
   const ctx = await setupTest();
@@ -29,7 +29,7 @@ test.each<[string, Reach | null]>([
 
 test.each([
   ['moss', 'moss'],
-  ['user', 'fern'],
+  ['user', null],
 ])('it names the agent that what %s made belongs to', async (maker, expected) => {
   const ctx = await setupTest();
   const agentID = await ctx.readAgentID(maker);

@@ -1,5 +1,6 @@
 import type { Operation, SubjectRef } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import type { z } from 'zod';
 import { AGENT_SUBJECT_TYPE } from '../constants.ts';
 import { agentInputSchema, agentRefusalSchema, retireOutputSchema } from '../schema/constants.ts';
@@ -23,7 +24,7 @@ export function buildRetire(
     input: agentInputSchema,
     output: retireOutputSchema,
     refusal: agentRefusalSchema,
-    describeRefusal: (refusal) => describeAgentRefusal(refusal, parts.options.ownerName),
+    describeRefusal: describeAgentRefusal,
     impact: (input) => ({
       changesData: true,
       undoable: false,
@@ -81,6 +82,11 @@ export function buildRetire(
 
       // In the same transaction, so no capability of the agent outlives its retirement.
       await tx.stopCause(plan.lifetime);
+
+      const retired = await parts.options.actors.retireActor(tx.wired, plan.actorID);
+
+      invariant(retired === 'retired', 'each agent has a kernel actor');
+
       await tx.withdrawQuestions(subject);
 
       const stopped = await parts.options.onRetire?.(tx.wired, input.agentID);
@@ -96,6 +102,7 @@ type RetirementPlan =
   | {
       readonly kind: 'planned';
       readonly version: number;
+      readonly actorID: string;
       readonly lifetime: SubjectRef & { readonly type: 'agents.lifetime' };
     }
   | { readonly kind: 'refused'; readonly refusal: AgentRefusal };
@@ -124,6 +131,7 @@ async function readRetirement(
     : {
         kind: 'planned',
         version: stored.version,
+        actorID: stored.row.actor_id,
         lifetime: { type: 'agents.lifetime', id: stored.row.lifetime_id },
       };
 }

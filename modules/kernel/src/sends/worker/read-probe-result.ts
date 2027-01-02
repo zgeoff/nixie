@@ -9,6 +9,7 @@ import { createNetworkPass } from '../../network/create-network-pass.ts';
 import { toSiteHost } from '../../places/to-site-host.ts';
 import type { ActionID, ContactPlace, ProbeContext, ProbeResult, SendID } from '../../types.ts';
 import { buildSendKey } from '../build-send-key.ts';
+import { readCanContact } from '../steps/read-can-contact.ts';
 import { readKeptPlaces } from '../steps/read-kept-places.ts';
 import { readSendApproval } from '../steps/read-send-approval.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
@@ -67,6 +68,7 @@ async function runProbe(
     const facts = await readHoldFacts(ktx);
 
     return {
+      canContact: await readCanContact(ktx, deps.context, actionID),
       intent: await readSendIntent(ktx.tx, deps.context.log, due, send),
       action: await deps.parts().actions.readAction(ktx, actionID),
       holds: await readSendHolds(ktx, deps.context, facts, {
@@ -79,6 +81,10 @@ async function runProbe(
 
   if (read.holds.length > 0) {
     return 'held';
+  }
+
+  if (!read.canContact) {
+    return null;
   }
 
   if (read.intent.kind !== 'present' || read.action === null) {

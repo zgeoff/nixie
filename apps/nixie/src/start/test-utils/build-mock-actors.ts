@@ -1,8 +1,6 @@
-import type { Actors } from '../types.ts';
-
 // The installation's actors as plain values, for a test that builds the features without
 // installing them.
-export function buildMockActors(): Actors {
+export function buildMockActors() {
   return {
     owner: { id: 'actor-owner', label: 'you' },
     assistant: { id: 'actor-assistant', label: 'the assistant' },

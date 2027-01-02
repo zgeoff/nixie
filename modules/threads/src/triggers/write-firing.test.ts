@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature } from '@heynixie/kernel';
 import type { Actor, Scope, SubjectRef, WiredTx, WriteTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
@@ -26,6 +26,8 @@ interface WaitTiming {
 }
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
+
   const waitList = z.array(
     z.object({
       triggerID: z.string(),
@@ -110,8 +112,9 @@ async function setupTest() {
 
   const buildAll = () => {
     const service = threads.create({
-      actorID: assistant.id,
-      userID: user.id,
+      capability: kernelPorts.capability,
+      worker: assistant.id,
+      isUserMessage: (id) => id === user.id,
 
       // Start refuses a row that nothing installs, so a row names a trigger only while its feature is.
       operationsFor: (kind) =>
@@ -151,6 +154,7 @@ async function setupTest() {
   ];
 
   const first = await startTestHost({
+    ports: kernelPorts,
     features: listFeatures(),
     services: current.parts.services,
     actors: [user, assistant],

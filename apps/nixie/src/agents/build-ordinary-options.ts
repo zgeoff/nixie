@@ -19,13 +19,9 @@ interface OrdinaryWiring {
 
 export function buildOrdinaryOptions(wiring: OrdinaryWiring): OrdinaryOptions {
   return {
-    userID: wiring.actors.owner.id,
+    isUser: (actorID) => actorID === wiring.actors.owner.id,
     agentSubjectType: AGENT_SUBJECT_TYPE,
-    originalAgentID: async (wired) => {
-      const original = await wiring.readRegistry().readByActor(wired, wiring.actors.assistant.id);
-
-      return original.kind === 'missing' ? null : original.identity.agentID;
-    },
+    initialAgentID: (wired) => wiring.readRegistry().readDefault(wired),
     readAgentID: async (wired, actorID) => {
       const profile = await wiring.readRegistry().readByActor(wired, actorID);
 

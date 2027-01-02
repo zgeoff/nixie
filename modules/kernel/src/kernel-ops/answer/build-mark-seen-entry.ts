@@ -1,4 +1,5 @@
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
+import { readQuestionAccess } from '../../questions/read-question-access.ts';
 import type { KernelOperations } from '../../types.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 
@@ -17,7 +18,13 @@ export function buildMarkSeenEntry(kit: KernelOpsKit): KernelOperationEntry {
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Mark a question as seen.', fields: [] }),
     apply: async (tx, request) => {
-      await kit.parts().questions.markSeen(kit.enter(tx), request.questionID);
+      const ktx = kit.enter(tx);
+
+      if (
+        (await readQuestionAccess(ktx, kit.context, tx.action, request.questionID)) !== 'hidden'
+      ) {
+        await kit.parts().questions.markSeen(ktx, request.questionID);
+      }
 
       return { kind: 'done', value: null };
     },

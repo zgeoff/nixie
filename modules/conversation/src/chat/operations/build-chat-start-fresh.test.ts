@@ -12,8 +12,8 @@ async function setupTest() {
 
   const host = await startTalkHost({
     ordinary: {
-      userID: 'owner',
-      originalAgentID: 'shed-agent',
+      isUser: (id) => id === 'owner',
+      initialAgentID: 'shed-agent',
       readAgentID: () => Promise.resolve('shed-agent'),
       readAgentName: (_wired, agentID) => {
         const name = retired.has(agentID) ? null : 'Forest';

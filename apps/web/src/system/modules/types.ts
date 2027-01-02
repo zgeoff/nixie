@@ -110,7 +110,6 @@ export interface ThreadAgent {
   readonly name: string | null;
   readonly model?: string | null;
   readonly state: string;
-  readonly isOriginal: boolean;
 }
 
 export interface ThreadAgentsRead {

@@ -1,7 +1,6 @@
-import type { AgentDirectory, DirectoryAgent } from '@heynixie/agents';
+import type { AgentDirectory } from '@heynixie/agents';
 import type { Actor, WiredReadPort } from '@heynixie/kernel';
-import type { AgentLookup, Reach } from '@heynixie/versions';
-import invariant from 'tiny-invariant';
+import type { AgentLookup } from '@heynixie/versions';
 
 interface Registry {
   readonly directory: Pick<AgentDirectory, 'listAgents'>;
@@ -10,7 +9,6 @@ interface Registry {
 interface AgentLookupNeeds {
   // whether an actor acts for the user, who reaches everything
   readonly isUser: (actor: Pick<Actor, 'id'>) => boolean;
-  readonly originalActorID: string;
 
   // read when asked, because the registry is built after the features
   readonly readRegistry: () => Registry;
@@ -22,56 +20,27 @@ export interface NixieAgentLookup extends AgentLookup {
 }
 
 // Whose each item is, and what each caller reaches, from the registered agents. A retired or
-// forgotten agent keeps what it made. What no agent made belongs to the original agent.
+// forgotten agent keeps what it made.
 export function buildNixieAgentLookup(needs: AgentLookupNeeds): NixieAgentLookup {
   const listAgents = () => needs.readRegistry().directory.listAgents();
 
   return {
     readReach: (_wired, actor) => {
-      const reach = needs.isUser(actor)
-        ? { kind: 'every' as const }
-        : pickReach(listAgents(), needs.originalActorID, actor.id);
+      if (needs.isUser(actor)) {
+        return Promise.resolve({ kind: 'every' });
+      }
+
+      const agent = listAgents().find((entry) => entry.actorID === actor.id);
+      const reach = agent === undefined ? null : { kind: 'agent' as const, agentID: agent.agentID };
 
       return Promise.resolve(reach);
     },
-    readAgentID: (_wired, makerActorID) => {
-      const agents = listAgents();
-
-      const maker =
-        agents.find((agent) => agent.actorID === makerActorID) ??
-        agents.find((agent) => agent.actorID === needs.originalActorID);
-
-      invariant(maker !== undefined, 'the original agent is registered');
-
-      return Promise.resolve(maker.agentID);
-    },
+    readAgentID: (_wired, maker) =>
+      Promise.resolve(listAgents().find((agent) => agent.actorID === maker)?.agentID ?? null),
     readAgentName: (_wired, agentID) => {
       const named = listAgents().find((agent) => agent.agentID === agentID);
 
       return Promise.resolve(named?.name ?? null);
     },
   };
-}
-
-function pickReach(
-  agents: readonly DirectoryAgent[],
-  originalActorID: string,
-  actorID: string,
-): Reach | null {
-  const asking = agents.find((agent) => agent.actorID === actorID);
-
-  if (asking === undefined) {
-    return null;
-  }
-
-  const makers =
-    actorID === originalActorID
-      ? {
-          except: agents
-            .filter((agent) => agent.actorID !== originalActorID)
-            .map((agent) => agent.actorID),
-        }
-      : { only: actorID };
-
-  return { kind: 'agent', agentID: asking.agentID, makers };
 }

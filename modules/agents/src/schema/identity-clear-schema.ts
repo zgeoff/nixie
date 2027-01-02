@@ -3,7 +3,7 @@ import { z } from 'zod';
 // Keep the identity and grant references if the profile's words are erased.
 export const identityClearSchema = z.object({
   actorID: z.string(),
-  isOriginal: z.boolean(),
+  actorSource: z.enum(['kernel', 'installation', 'registry']),
   clonedFrom: z.string().nullable(),
   lifetimeID: z.string(),
 });

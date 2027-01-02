@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
@@ -92,7 +93,7 @@ async function setupTest() {
   };
 
   const actIn = (threadID: string) =>
-    nixie.host.capability(nixie.actors.assistant, ['recordings.ask'], {
+    nixie.host.capability(getTestAgent(nixie), ['recordings.ask'], {
       cause: [{ type: 'threads.thread', id: threadID }],
     });
 

@@ -9,6 +9,7 @@ import {
   createShed,
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { ActionID, Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -22,6 +23,7 @@ import { createFakeCodeRuntime } from './test-utils/create-fake-code-runtime.ts'
 import { runFakeLines } from './test-utils/run-fake-lines.ts';
 
 async function setupTest(image: string | null = 'code-test') {
+  const kernelPorts = createKernelPorts();
   const writtenFile = z.object({ fileID: z.string() });
   const ranFiles = z.object({ run: z.string(), files: z.array(writtenFile) });
   const ranStream = z.object({ stdout: writtenFile });
@@ -48,8 +50,9 @@ async function setupTest(image: string | null = 'code-test') {
     });
 
     const threading = threads.create({
-      actorID: assistant.id,
-      userID: user.id,
+      capability: kernelPorts.capability,
+      worker: assistant.id,
+      isUserMessage: (id) => id === user.id,
       operationsFor: () => ['code.run', 'code.send-file', 'shed.paint'],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -86,6 +89,7 @@ async function setupTest(image: string | null = 'code-test') {
   const first = createParts();
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     services: first.services,
     features: first.features,
     actors: [user, assistant],

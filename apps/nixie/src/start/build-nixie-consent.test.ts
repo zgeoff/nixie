@@ -14,7 +14,7 @@ import type { Actors, RuleSettings } from './types.ts';
 
 // Adds the taps that the test's own operations take to the ones nixie's take.
 async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-time'>> = {}) {
-  const actors: Actors = {
+  const actors: Actors & { assistant: Actors['owner'] } = {
     owner: { id: 'owner', label: 'you' },
     assistant: { id: 'assistant', label: 'the assistant' },
     host: { id: 'host', label: 'the host' },

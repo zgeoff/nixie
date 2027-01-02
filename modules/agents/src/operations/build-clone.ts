@@ -32,7 +32,7 @@ export function buildClone(
     input: cloneInputSchema,
     output: registeredOutputSchema,
     refusal: agentRefusalSchema,
-    describeRefusal: (refusal) => describeAgentRefusal(refusal, parts.options.ownerName),
+    describeRefusal: describeAgentRefusal,
     content: ['name'],
     impact: () => REGISTER_IMPACT,
     check: async (input, tx) => {
@@ -109,16 +109,16 @@ async function readClone(
   }
 
   const draft = toDraft(request.input, body, parts);
-  const isOwner = parts.options.isOwner(request.action.actor);
+  const canGrant = parts.options.canGrant(request.action.actor);
 
   const plan = await readNewAgent(tx, parts, {
-    draft: isOwner
+    draft: canGrant
       ? { ...draft, accounts: undefined, skills: undefined, places: undefined }
       : draft,
     action: request.action,
   });
 
-  if (plan.kind === 'refused' || !isOwner) {
+  if (plan.kind === 'refused' || !canGrant) {
     return plan;
   }
 

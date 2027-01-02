@@ -110,9 +110,6 @@ declare module '@heynixie/contract' {
       };
       readonly refusal:
         | {
-            readonly kind: 'only-owner';
-          }
-        | {
             readonly kind: 'unknown-accounts';
             readonly unknown: readonly string[];
             readonly available: readonly string[];
@@ -179,9 +176,6 @@ declare module '@heynixie/contract' {
         readonly version: number;
       };
       readonly refusal:
-        | {
-            readonly kind: 'only-owner';
-          }
         | {
             readonly kind: 'unknown-accounts';
             readonly unknown: readonly string[];
@@ -256,9 +250,6 @@ declare module '@heynixie/contract' {
       };
       readonly refusal:
         | {
-            readonly kind: 'only-owner';
-          }
-        | {
             readonly kind: 'unknown-accounts';
             readonly unknown: readonly string[];
             readonly available: readonly string[];
@@ -330,9 +321,6 @@ declare module '@heynixie/contract' {
       };
       readonly refusal:
         | {
-            readonly kind: 'only-owner';
-          }
-        | {
             readonly kind: 'unknown-accounts';
             readonly unknown: readonly string[];
             readonly available: readonly string[];
@@ -385,7 +373,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Lists the agents you can address, with their agentID and name. Use it to find the agent for a thread or a settings change. isOriginal marks the first agent.
+    // Lists the agents you can address, with their agentID and name. Use it to find the agent for a thread or a settings change.
     // effects: agents.list
     readonly 'agents.list': {
       readonly input: Readonly<Record<string, never>>;
@@ -395,7 +383,6 @@ declare module '@heynixie/contract' {
           readonly agentID: string;
           readonly name: string | null;
           readonly state: 'active' | 'retired' | 'held';
-          readonly isOriginal: boolean;
           readonly shortID?: string;
           readonly model?: string | null;
           readonly memory?: boolean;
@@ -409,6 +396,7 @@ declare module '@heynixie/contract' {
             readonly shortID: string;
           }[];
         }[];
+        readonly availableTools?: readonly string[];
         readonly defaultAgentID: string | null;
       };
       readonly refusal: never;
@@ -431,9 +419,6 @@ declare module '@heynixie/contract' {
         }[];
       };
       readonly refusal:
-        | {
-            readonly kind: 'only-owner';
-          }
         | {
             readonly kind: 'unknown-accounts';
             readonly unknown: readonly string[];
@@ -4145,7 +4130,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists every proposal waiting for {{ owner.name }}, with its card text, tool, asker, whether it was seen and when it expires. Use it before proposing something that may already be waiting. To take back one you made, pass its shortID to proposals_withdraw. Only {{ owner.name }} can answer a proposal.
+    // Lists the proposals you can see, with the card, tool, asker and expiry. Use it to check for a waiting proposal. To take back one you made, pass its shortID to proposals_withdraw.
     // effects: kernel.questions
     readonly 'kernel.questions': {
       readonly input: {
@@ -4940,7 +4925,7 @@ declare module '@heynixie/contract' {
           readonly wordsVersion: number;
           readonly state: 'active' | 'retired';
           readonly subject: 'owner' | 'shared' | 'self';
-          readonly agentID: string;
+          readonly agentID: string | null;
           readonly isSystem: boolean;
           readonly agentName?: string;
           readonly about?: string;
@@ -5065,7 +5050,7 @@ declare module '@heynixie/contract' {
           readonly wordsVersion: number;
           readonly state: 'active' | 'retired';
           readonly subject: 'owner' | 'shared' | 'self';
-          readonly agentID: string;
+          readonly agentID: string | null;
           readonly isSystem: boolean;
           readonly agentName?: string;
           readonly about?: string;
@@ -5310,7 +5295,7 @@ declare module '@heynixie/contract' {
                 readonly wordsVersion: number;
                 readonly state: 'active' | 'retired';
                 readonly subject: 'owner' | 'shared' | 'self';
-                readonly agentID: string;
+                readonly agentID: string | null;
                 readonly isSystem: boolean;
                 readonly agentName?: string;
                 readonly about?: string;
@@ -5440,7 +5425,7 @@ declare module '@heynixie/contract' {
 
               // field: time
               readonly changedAtMs: number;
-              readonly agentID: string;
+              readonly agentID: string | null;
               readonly isSystem: boolean;
               readonly version: number;
               readonly state: 'active' | 'retired';
@@ -5457,7 +5442,7 @@ declare module '@heynixie/contract' {
 
               // field: time
               readonly changedAtMs: number;
-              readonly agentID: string;
+              readonly agentID: string | null;
               readonly isSystem: boolean;
             }
         )[];
@@ -5493,7 +5478,7 @@ declare module '@heynixie/contract' {
           readonly subject: 'owner' | 'shared' | 'self';
           readonly version: number;
           readonly usage: string;
-          readonly agentID: string;
+          readonly agentID: string | null;
           readonly isSystem: boolean;
           readonly about?: string;
         }[];
@@ -5619,7 +5604,7 @@ declare module '@heynixie/contract' {
                 readonly words: string | null;
               }[];
               readonly state: 'active' | 'retired';
-              readonly agentID: string;
+              readonly agentID: string | null;
               readonly isSystem: boolean;
               readonly about?: string;
               readonly undo: 'available' | 'undone' | 'changed-since';
@@ -5663,7 +5648,7 @@ declare module '@heynixie/contract' {
           readonly version: number;
           readonly text: string | null;
           readonly score: number | null;
-          readonly agentID: string;
+          readonly agentID: string | null;
           readonly isSystem: boolean;
           readonly about?: string;
         }[];
@@ -5701,7 +5686,7 @@ declare module '@heynixie/contract' {
               readonly wordsVersion: number;
               readonly state: 'active' | 'retired';
               readonly subject: 'owner' | 'shared' | 'self';
-              readonly agentID: string;
+              readonly agentID: string | null;
               readonly isSystem: boolean;
               readonly agentName?: string;
               readonly about?: string;
@@ -5838,7 +5823,7 @@ declare module '@heynixie/contract' {
               readonly topic: string;
               readonly subject: 'owner' | 'shared' | 'self';
               readonly version: number;
-              readonly agentID: string;
+              readonly agentID: string | null;
               readonly isSystem: boolean;
               readonly about?: string;
             }[];
@@ -6457,7 +6442,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly moments: readonly {
-          readonly agentID: string;
+          readonly agentID: string | null;
           readonly isSystem: boolean;
 
           // field: id of moments.moment
@@ -6654,7 +6639,7 @@ declare module '@heynixie/contract' {
         readonly after?: string;
       };
       readonly output: {
-        readonly agentID: string;
+        readonly agentID: string | null;
         readonly isSystem: boolean;
 
         // field: id of moments.moment
@@ -6885,7 +6870,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly notes: readonly {
-          readonly agentID: string;
+          readonly agentID: string | null;
           readonly isSystem: boolean;
 
           // field: id of notebook.note
@@ -6953,7 +6938,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly notes: readonly {
-          readonly agentID: string;
+          readonly agentID: string | null;
           readonly isSystem: boolean;
 
           // field: id of notebook.note
@@ -7043,7 +7028,7 @@ declare module '@heynixie/contract' {
         readonly includeChecked?: boolean;
       };
       readonly output: {
-        readonly agentID: string;
+        readonly agentID: string | null;
         readonly isSystem: boolean;
         readonly kind: 'note';
 
@@ -7131,7 +7116,7 @@ declare module '@heynixie/contract' {
         readonly after?: number;
       };
       readonly output: {
-        readonly agentID: string;
+        readonly agentID: string | null;
         readonly isSystem: boolean;
         readonly kind: 'versions';
 

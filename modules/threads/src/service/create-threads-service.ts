@@ -65,6 +65,7 @@ import { writeAskerWaitSet } from '../triggers/write-asker-wait-set.ts';
 import { writeAskerWaitStopped } from '../triggers/write-asker-wait-stopped.ts';
 import { writeBrokenNotice } from '../triggers/write-broken-notice.ts';
 import { writeFiring } from '../triggers/write-firing.ts';
+import { writeStandingCauses } from '../triggers/write-standing-causes.ts';
 import { writeThreadWaitsStopped } from '../triggers/write-thread-waits-stopped.ts';
 import type {
   AnyMessageType,
@@ -162,7 +163,7 @@ export function createThreadsService(
   const isTrigger = (name: string) => known.triggers.offers.has(name);
 
   const facts: DeliveryFacts = {
-    userID: options.userID,
+    isUserMessage: options.isUserMessage ?? (() => false),
     isForUser: (type) => known.types.get(type)?.isForUser === true,
     hasWords: (type) => known.types.get(type)?.hasWords === true,
     wakeLimit: options.wakeLimit,
@@ -226,7 +227,7 @@ export function createThreadsService(
     readThreadsThatMay: kit.readPort((tx, operations) =>
       readThreadsThatMay(tx, options.operationsFor, isTrigger, operations),
     ),
-    open: kit.port((tx, opening) => writeThreadOpened(tx, options.operationsFor, opening)),
+    open: kit.port((tx, opening) => writeThreadOpened(tx, options, opening)),
     begin: kit.port(writeRunBegan),
     finish: kit.port(async (tx, finishing) => {
       const run = await writeThreadFinished(tx, finishing);
@@ -325,6 +326,10 @@ export function createThreadsService(
   });
 
   const noteRestored = kit.port(writeRestored);
+  const readStepGrant = options.triggerTargets?.readStepGrant;
+
+  const bindWaits =
+    readStepGrant === undefined ? null : kit.port((tx) => writeStandingCauses(tx, readStepGrant));
 
   const parts: Omit<ThreadsService, 'owner'> = {
     stopTriggersForInbox: kit.port((tx, id) => writeThreadWaitsStopped(tx, triggerDeps, id)),
@@ -385,10 +390,8 @@ export function createThreadsService(
           ...stepPorts,
           operationsFor: options.operationsFor,
           isTrigger,
-          actorID: options.actorID,
-          ...(options.resolveWorker === undefined ? {} : { resolveWorker: options.resolveWorker }),
-          makeCapability: (actorID, reach, cause, grantOptions) =>
-            context.capability(actorID, reach, cause, grantOptions),
+          worker: options.worker,
+          makeCapability: options.capability,
           openNetwork: context.openNetwork,
         };
 
@@ -467,6 +470,7 @@ export function createThreadsService(
 
       return {
         workers: [...workers, waitsWorker],
+        ...(bindWaits === null ? {} : { ready: context.write((tx) => bindWaits(tx.wired)) }),
         onRestored: () => context.write((tx) => noteRestored(tx.wired)),
         works: uses.flatMap((installed) => listStepWork(installed)),
         stop: () => {

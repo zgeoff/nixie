@@ -32,7 +32,7 @@ export function buildEdit(
     input: editInputSchema,
     output: editOutputSchema,
     refusal: agentRefusalSchema,
-    describeRefusal: (refusal) => describeAgentRefusal(refusal, parts.options.ownerName),
+    describeRefusal: describeAgentRefusal,
     content: ['name'],
     impact: async (input, tx) => {
       const current = await readAgent(tx, parts, { kind: 'agent', agentID: input.agentID });
@@ -179,7 +179,7 @@ async function readEditPlan(
       : pickGrant({
           tools,
           permitted: parts.options.listPermitted(),
-          requester: { kind: 'owner' },
+          requester: { kind: 'authorized' },
         });
 
   if (grant !== null && grant.kind !== 'granted') {

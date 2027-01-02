@@ -22,6 +22,7 @@ import type {
   WiredRead,
   WorkNetwork,
   WorkNetworkOptions,
+  WorkScope,
   Worker,
   WriteTx,
 } from '../types.ts';
@@ -104,9 +105,6 @@ export interface ServiceContext {
   // Writes a line for the person who runs nixie, as a worker's log does.
   readonly log: Log;
 
-  // Throws until every service has started, so call it from a worker's round and never in start.
-  readonly capability: GrantCapability;
-
   // Opens a network for work with no action, in the name of the feature it is for. The rules judge
   // each place alone. Call it from work, and never in start.
   readonly openNetwork: (asked: WorkNetworkOptions) => Promise<WorkNetwork>;
@@ -188,6 +186,7 @@ export type GrantCapability = (
 ) => UntypedCapability;
 
 export interface GrantOptions {
+  readonly work?: WorkScope;
   readonly onlyOperations?: readonly string[];
   readonly onlyUses?: readonly UseLimit[];
 

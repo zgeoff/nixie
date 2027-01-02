@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
@@ -11,6 +12,7 @@ import { buildDesk, buildScript } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
@@ -55,8 +57,9 @@ async function setupTest() {
     const desk = buildDesk({ model: buildScript({}) });
 
     const service = threads.create({
-      actorID: assistant.id,
-      userID: user.id,
+      capability: kernelPorts.capability,
+      worker: assistant.id,
+      isUserMessage: (id) => id === user.id,
       operationsFor: () => ['jobs.note', 'threads.read'],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -71,6 +74,7 @@ async function setupTest() {
   const listFeatures = () => [current.parts.desk.feature, current.parts.jobs.feature];
 
   const first = await startTestHost({
+    ports: kernelPorts,
     features: listFeatures(),
     services: current.parts.services,
     actors: [user, assistant],

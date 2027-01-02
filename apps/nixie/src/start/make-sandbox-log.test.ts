@@ -10,6 +10,7 @@ import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { secrets } from '@heynixie/secrets';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
@@ -79,7 +80,7 @@ async function setupTest() {
     },
     runProgram: (program: string) =>
       nixie.host
-        .capability(nixie.actors.assistant, ['code.run'])
+        .capability(getTestAgent(nixie), ['code.run'])
         .act('code.run', { language: 'bash', program }),
   };
 }

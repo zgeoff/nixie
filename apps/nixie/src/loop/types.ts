@@ -78,7 +78,8 @@ export interface NixieAssistantNeeds {
   // The fetched pages that a code run may read.
   readonly pages: NonNullable<CodeWiring['pages']>;
 
-  // Each card that waits for the user.
+  readonly capability: KernelPorts['capability'];
+  readonly actorPorts: Pick<KernelPorts, 'createActor' | 'retireActor'>;
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
   readonly onRetireAgent: WiredPort<[agentID: string], void>;
 

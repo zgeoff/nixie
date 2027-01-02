@@ -18,9 +18,5 @@ export async function readNameRefusal(
       : [],
   );
 
-  const installed = parts.options.installedActors
-    .filter((actor) => actor.id !== parts.options.originalActor.id)
-    .map((actor) => actor.label);
-
-  return pickNameRefusal({ name, taken: [...others, ...installed] });
+  return pickNameRefusal({ name, taken: [...others, ...(parts.options.reservedNames ?? [])] });
 }

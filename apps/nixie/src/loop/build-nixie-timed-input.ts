@@ -1,4 +1,4 @@
-import type { OrdinaryOptions, createOrdinaryThreads } from '@heynixie/conversation';
+import type { createOrdinaryThreads } from '@heynixie/conversation';
 import type { TriggerTargets } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { buildNixieTriggerTargets } from './build-nixie-trigger-targets.ts';
@@ -9,7 +9,6 @@ interface TimedInputPorts {
 }
 
 export function buildNixieTimedInput(
-  options: Pick<OrdinaryOptions, 'userID'>,
   findOrdinary: () => ReturnType<typeof createOrdinaryThreads> | undefined,
   needs: TriggerNeeds,
 ): TimedInputPorts {
@@ -22,6 +21,6 @@ export function buildNixieTimedInput(
   };
 
   return {
-    triggerTargets: buildNixieTriggerTargets(options.userID, readOrdinary, needs),
+    triggerTargets: buildNixieTriggerTargets(readOrdinary, needs),
   };
 }

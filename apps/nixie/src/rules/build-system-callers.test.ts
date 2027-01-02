@@ -12,6 +12,7 @@ import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../start/test-utils/stop-test-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildSystemCallers } from './build-system-callers.ts';
 
@@ -54,7 +55,9 @@ async function setupTest() {
   invariant(listed.kind === 'done', 'the agents are listed');
 
   const readAgent = (isOriginal: boolean) => {
-    const found = listed.value.agents.find((agent) => agent.isOriginal === isOriginal);
+    const found = listed.value.agents.find(
+      (agent) => (agent.agentID === listed.value.defaultAgentID) === isOriginal,
+    );
 
     invariant(found?.shortID !== undefined, 'you read the short ID of each agent');
 
@@ -69,7 +72,7 @@ async function setupTest() {
     return rules.value;
   };
 
-  const writers = { assistant: nixie.actors.assistant, tern, host: nixie.actors.host };
+  const writers = { assistant: getTestAgent(nixie), tern, host: nixie.actors.host };
 
   return {
     nixie,
@@ -142,7 +145,7 @@ test.each(['shortID', 'agentID'] as const)(
     const ctx = await setupTest();
 
     const asked = await ctx.nixie.host
-      .capability(ctx.nixie.actors.assistant, ['rules.change'])
+      .capability(getTestAgent(ctx.nixie), ['rules.change'])
       .act('rules.change', {
         kind: 'write',
         body: {
@@ -180,7 +183,7 @@ test('it refuses a rule that gives actors', async () => {
   const refused = await ctx.changeRule({
     name: 'no notes',
     ruling: 'deny',
-    actors: [ctx.nixie.actors.assistant.id],
+    actors: [getTestAgent(ctx.nixie).id],
   });
 
   expect(refused.kind).toBe('invalid');
@@ -396,7 +399,7 @@ test('it gives the short ID of each agent to you, and to no agent', async () => 
   const ctx = await setupTest();
 
   const listed = await ctx.nixie.host
-    .capability(ctx.nixie.actors.assistant, ['agents.list'])
+    .capability(getTestAgent(ctx.nixie), ['agents.list'])
     .act('agents.list', {});
 
   invariant(listed.kind === 'done', 'the assistant lists the agents');

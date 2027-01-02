@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, WriteTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
@@ -12,6 +13,7 @@ import { threads } from '../threads.ts';
 import type { PastedSpan, Text } from '../types.ts';
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
@@ -45,8 +47,9 @@ async function setupTest() {
   const jobs = buildJobs(desk);
 
   const service = threads.create({
-    actorID: assistant.id,
-    userID: user.id,
+    capability: kernelPorts.capability,
+    worker: assistant.id,
+    isUserMessage: (id) => id === user.id,
     operationsFor: () => ['jobs.note', 'threads.read'],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
@@ -56,6 +59,7 @@ async function setupTest() {
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [desk.feature, jobs.feature],
     services: [searching, service],
     actors: [user, assistant],

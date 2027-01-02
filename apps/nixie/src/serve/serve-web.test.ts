@@ -33,6 +33,7 @@ import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { serveWeb } from './serve-web.ts';
 
@@ -922,7 +923,7 @@ test('it approves a card with a tap, and opens no window for a card that had cha
   const passkey = await ctx.addPasskey(laptop.client);
 
   const asked = await nixie.host
-    .capability(nixie.actors.assistant, ['rules.change'])
+    .capability(getTestAgent(nixie), ['rules.change'])
     .act('rules.change', {
       kind: 'write',
       body: { name: 'ferns', ruling: 'allow', effects: ['triggers.write'] },

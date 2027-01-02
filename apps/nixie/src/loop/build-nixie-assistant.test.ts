@@ -25,6 +25,7 @@ import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
@@ -53,7 +54,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   };
 
   const coder = (threadID: string) =>
-    nixie.host.capability(nixie.actors.assistant, ['code.run', 'code.send-file'], {
+    nixie.host.capability(getTestAgent(nixie), ['code.run', 'code.send-file'], {
       cause: [{ type: 'threads.thread', id: threadID }],
     });
 
@@ -105,7 +106,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   };
 
   const assistant = () =>
-    nixie.host.capability(nixie.actors.assistant, ['skills.write'], {
+    nixie.host.capability(getTestAgent(nixie), ['skills.write'], {
       cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
     });
 
@@ -253,7 +254,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(written.kind === 'done', `the note write ended ${written.kind}`);
 
       return nixie.host
-        .capability(nixie.actors.assistant, reach, {
+        .capability(getTestAgent(nixie), reach, {
           cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
         })
         .act('code.run', {
@@ -541,7 +542,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     // The code runs that a task finds in the activity by these words.
     readCodeRunsAsTask: async (query: string) => {
       const found = await nixie.host
-        .capability(nixie.actors.assistant, ['kernel.activity'], {
+        .capability(getTestAgent(nixie), ['kernel.activity'], {
           cause: [{ type: 'threads.thread', id: 'tasks/other' }],
         })
         .act('kernel.activity', { query });
@@ -2651,7 +2652,7 @@ test('it fires an agent trigger after restart in the inbox that set it', async (
 
   const nixie = ctx.readHost();
 
-  const agent = nixie.host.capability(nixie.actors.assistant, ['threads.wait'], {
+  const agent = nixie.host.capability(getTestAgent(nixie), ['threads.wait'], {
     cause: [{ type: 'threads.thread', id: participant.inboxID }],
   });
 
@@ -2720,7 +2721,7 @@ test('it keeps an approved trigger and each scheduled opening once across restar
 
   const nixie = ctx.readHost();
 
-  const agent = nixie.host.capability(nixie.actors.assistant, ['threads.wait'], {
+  const agent = nixie.host.capability(getTestAgent(nixie), ['threads.wait'], {
     cause: [{ type: 'threads.thread', id: participant.inboxID }],
   });
 

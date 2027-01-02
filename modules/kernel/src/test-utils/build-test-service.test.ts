@@ -5,6 +5,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
+import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startHost } from '../host/start-host.ts';
@@ -574,10 +575,13 @@ test("it runs a service's worker as the service's owner", async () => {
 test('it refuses a service a capability in its start', async () => {
   const ctx = setupTest();
   const refused: string[] = [];
+  const ports = createKernelPorts();
 
   const chime = ctx.buildChime((_uses, context) => {
+    expect('capability' in context).toBe(false);
+
     try {
-      context.capability('owner', ['chime.ring'], []);
+      ports.capability('owner', ['chime.ring'], []);
     } catch (error) {
       refused.push(String(error));
     }
@@ -585,22 +589,23 @@ test('it refuses a service a capability in its start', async () => {
     return {};
   });
 
-  await startTestHost({ features: [], services: [chime.service] });
+  await startTestHost({ features: [], services: [chime.service], ports });
 
-  expect(refused).toStrictEqual([expect.stringMatching(/chime service made a capability/u)]);
+  expect(refused).toStrictEqual([expect.stringMatching(/before every service has started/u)]);
 });
 
 test("it grants a service a capability from its worker's round", async () => {
   const ctx = setupTest();
   const rang: ActionResult[] = [];
+  const ports = createKernelPorts();
 
-  const chime = ctx.buildChime((_uses, context) => ({
+  const chime = ctx.buildChime(() => ({
     workers: [
       {
         name: 'ringer',
         everyMs: 60_000,
         work: async () => {
-          const capability = context.capability('owner', ['chime.ring'], []);
+          const capability = ports.capability('owner', ['chime.ring'], []);
 
           const rung = await capability.actByName('chime.ring', {});
 
@@ -610,7 +615,7 @@ test("it grants a service a capability from its worker's round", async () => {
     ],
   }));
 
-  const testHost = await startTestHost({ features: [], services: [chime.service] });
+  const testHost = await startTestHost({ features: [], services: [chime.service], ports });
 
   await testHost.runWorker('chime.ringer');
 

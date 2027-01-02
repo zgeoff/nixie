@@ -10,7 +10,6 @@ import type { ReadCallParent } from '../types.ts';
 
 export interface TriggerNeeds {
   readonly ownerName: string;
-  readonly originalActorID: string;
 
   // Whether an actor is the user, at a client or at a command on nixie's own machine.
   readonly isUser: (actorID: string) => boolean;
@@ -24,13 +23,13 @@ export interface TriggerNeeds {
 type Ordinary = ReturnType<typeof createOrdinaryThreads>;
 
 export function buildNixieTriggerTargets(
-  userID: string,
   readOrdinary: () => Ordinary,
   needs: TriggerNeeds,
 ): TriggerTargets {
   const parts = { readOrdinary, needs };
 
   return {
+    readStepGrant: (id) => needs.readRegistry().directory.findGrant(id)?.subject ?? null,
     threadSubjectType: 'conversation.thread',
     agentSubjectType: AGENT_SUBJECT_TYPE,
     resolveTarget: (wired, asked) => resolveTarget(wired, parts, asked),
@@ -51,7 +50,7 @@ export function buildNixieTriggerTargets(
       for (const inboxID of inboxIDs) {
         const worker = await readInboxWorker(wired, inboxID, [], {
           registry: needs.readRegistry(),
-          originalActorID: needs.originalActorID,
+          readCallParent: needs.readCallParent,
           readParticipation: (...args) => readOrdinary().readParticipation(...args),
         });
 
@@ -75,7 +74,7 @@ export function buildNixieTriggerTargets(
         : { threadID: participant.threadID, agentID: participant.agentID };
     },
     readSetterName: async (wired, actorID) => {
-      if (actorID === userID || needs.isUser(actorID)) {
+      if (needs.isUser(actorID)) {
         return needs.ownerName;
       }
 

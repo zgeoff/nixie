@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, field } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, field } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
 import { threads } from '../threads.ts';
 import type { ThreadsOptions } from './types.ts';
 
 function setupTest() {
+  const kernelPorts = createKernelPorts();
+
   return {
     start: (value: z.ZodType, options: Pick<ThreadsOptions, 'giveFiles'>) => {
       const kit = defineFeature<object>()({
@@ -16,11 +18,13 @@ function setupTest() {
       });
 
       return startTestHost({
+        ports: kernelPorts,
         features: [kit.feature({ operations: {} })],
         services: [
           threads.create({
-            actorID: 'assistant',
-            userID: 'user',
+            capability: kernelPorts.capability,
+            worker: 'assistant',
+            isUserMessage: (id) => id === 'user',
             operationsFor: () => [],
             isKindNamed: () => true,
             wakeLimit: { times: 4 },

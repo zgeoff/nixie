@@ -50,6 +50,7 @@ export { StillWorkingError } from './authoring/still-working-error.ts';
 export type {
   ActionID,
   ActionOrigin,
+  WorkScope,
   ActionResult,
   ActionWork,
   Actor,

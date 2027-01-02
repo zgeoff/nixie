@@ -1,7 +1,7 @@
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
-import { allowAll } from '@heynixie/kernel';
+import { allowAll, createKernelPorts } from '@heynixie/kernel';
 import type { Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import {
   buildSubjectsService,
@@ -107,6 +107,7 @@ export interface TestTab {
 // A nixie with wall screens, files and one conversation, a wall screen that somebody signed in in the
 // hall, and a browser of the user's on the desk.
 export async function startScreensHost(options: ScreensHostOptions = {}) {
+  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'owner', label: 'you' };
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
   const screen: Actor = { id: 'screen', label: 'a wall screen' };
@@ -153,8 +154,9 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     });
 
     const threading = threads.create({
-      actorID: assistant.id,
-      userID: user.id,
+      capability: kernelPorts.capability,
+      worker: assistant.id,
+      isUserMessage: (id) => id === user.id,
       operationsFor: () => ['screens.list'],
       isKindNamed: () => true,
       wakeLimit: { times: 100 },
@@ -212,6 +214,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const first = createParts();
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     features: first.features,
     services: first.services,
     actors: [user, assistant, screen],

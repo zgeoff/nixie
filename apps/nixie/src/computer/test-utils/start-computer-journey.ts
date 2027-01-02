@@ -12,6 +12,7 @@ import { serveWeb } from '../../serve/serve-web.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startDesktopNixie } from '../../start/test-utils/start-desktop-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { getTestAgent } from '../../test-utils/get-test-agent.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 
 export interface ComputerJourneyPlan {
@@ -91,7 +92,7 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
 
       // The assistant in the conversation.
       assistant: nixie.host.capability(
-        nixie.actors.assistant,
+        getTestAgent(nixie),
         [
           'computer.browser-open',
           'computer.browser-click',

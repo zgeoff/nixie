@@ -47,7 +47,7 @@ test('it links a named participant’s live work to the public thread, not the i
   });
 
   ctx.stub.updateValue('agents.list', {
-    agents: [{ agentID: 'agent-willow', isOriginal: false, name: 'Willow', state: 'active' }],
+    agents: [{ agentID: 'agent-willow', name: 'Willow', state: 'active' }],
     defaultAgentID: null,
   });
 
@@ -158,7 +158,7 @@ test('it looks up a live inbox outside the first page by its public thread', asy
   });
 
   ctx.stub.updateValue('agents.list', {
-    agents: [{ agentID: 'artist', name: 'Ash', state: 'active', isOriginal: false }],
+    agents: [{ agentID: 'artist', name: 'Ash', state: 'active' }],
     defaultAgentID: null,
   });
 

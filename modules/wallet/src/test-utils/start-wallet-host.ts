@@ -1,5 +1,6 @@
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy } from '@heynixie/kernel';
 import { listAllReach, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
@@ -91,7 +92,11 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
   };
 
   // Fresh instances for each host, since each use binds to one running service.
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
+
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const purse = buildPurse(held, () => {
       void cut('before-note');
     });
@@ -147,8 +152,9 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
     });
 
     const threading = threads.create({
-      actorID: ASSISTANT.id,
-      userID: OWNER.id,
+      capability: kernelPorts.capability,
+      worker: ASSISTANT.id,
+      isUserMessage: (id) => id === OWNER.id,
       operationsFor: () => [],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -193,6 +199,9 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
   const parts = createParts();
 
   const first = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: parts.features,
     services: parts.services,
     actors: [OWNER, ASSISTANT],

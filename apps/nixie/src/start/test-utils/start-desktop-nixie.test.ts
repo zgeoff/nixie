@@ -8,6 +8,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { startDesktopNixie } from './start-desktop-nixie.ts';
@@ -28,7 +29,7 @@ async function setupTest() {
 
   const nixie = started.nixie;
 
-  const assistant = nixie.host.capability(nixie.actors.assistant, ['computer.browser-open'], {
+  const assistant = nixie.host.capability(getTestAgent(nixie), ['computer.browser-open'], {
     cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
   });
 

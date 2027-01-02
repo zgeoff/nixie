@@ -409,6 +409,7 @@ export interface TriggerNote {
 }
 
 export interface TriggerTargets {
+  readonly readStepGrant?: (actorID: string) => SubjectRef | null;
   readonly threadSubjectType: `${string}.${string}`;
   readonly agentSubjectType: `${string}.${string}`;
 

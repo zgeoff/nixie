@@ -7,8 +7,7 @@ export const READ_IMPACT: Impact = {
   widensAccess: false,
 };
 
-// A new actor that can run is more access, whatever it is granted, so a request from anyone but the
-// user waits for them unless a rule of theirs allows it.
+// Authorizing a new agent grants access even when it starts with no tools.
 export const REGISTER_IMPACT: Impact = {
   changesData: true,
   undoable: false,

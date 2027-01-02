@@ -81,7 +81,7 @@ export function NewThreadPage(): ReactNode {
               .filter((agent) => agent.state === 'active')
               .map((agent) => (
                 <option value={agent.agentID} key={agent.agentID}>
-                  {agent.name ?? (agent.isOriginal ? 'nixie' : agent.agentID)}
+                  {agent.name ?? agent.agentID}
                 </option>
               ))}
           </select>

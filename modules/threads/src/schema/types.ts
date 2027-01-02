@@ -12,6 +12,7 @@ export interface ThreadsTables {
     // JSON: the thread's own cause.
     cause: string;
     started_by: string | null;
+    assignment: string | null;
 
     // JSON: the operations of the starter's column that the starter was not given, which this
     // thread never gets.

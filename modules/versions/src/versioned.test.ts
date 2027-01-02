@@ -571,3 +571,40 @@ test('it refuses at the type check an item type whose tables the feature lacks',
 
   expectTypeOf<TablesCheck<VersionsTables<'garden', 'bed'>, 'garden', 'bed'>>().toBeUnknown();
 });
+
+test('it marks items created before an event, including retired items, without changing authorship', async () => {
+  const ctx = await setupTest();
+  const early = await ctx.seed.bed({ name: 'Spring', plants: [] });
+  const late = await ctx.seed.bed({ name: 'Autumn', plants: [] });
+
+  const cutoff = await ctx.read((tx) =>
+    tx.db
+      .selectFrom('garden_bed_changes')
+      .select('seq')
+      .where('change_id', '=', late.changeID)
+      .executeTakeFirstOrThrow(),
+  );
+
+  await ctx.change({ kind: 'retire', id: early.item.item.id, base: 1 });
+
+  const mark = () => ctx.write((tx) => ctx.beds.writeFlagsBefore(tx, 'watered', cutoff.seq));
+
+  await mark();
+  await mark();
+
+  const items = await ctx.read((tx) => ctx.beds.readMany(tx, [early.item.item, late.item.item]));
+
+  expect({ items, changes: await ctx.readChangeCount(early.item.item.id) }).toMatchObject({
+    items: [
+      {
+        kind: 'found',
+        item: { state: 'retired', flags: ['watered'], actorID: early.item.actorID, version: 1 },
+      },
+      {
+        kind: 'found',
+        item: { state: 'active', flags: [], actorID: late.item.actorID, version: 1 },
+      },
+    ],
+    changes: 3,
+  });
+});

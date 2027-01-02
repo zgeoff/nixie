@@ -43,6 +43,7 @@ const WAIT_SCHEMAS = {
     wakeAtMs: z.int().nullable(),
     refused: z.enum(['ended', 'unknown', 'no-file', 'too-many-files']).nullable(),
   }),
+  rebound: z.object({ cause: z.array(subjectRef) }),
   gone: z.object({ goneSinceMs: z.int().nullable() }),
   untilSet: z.object({ untilMs: z.int() }),
 
@@ -70,6 +71,10 @@ export function parseWaitClear(kind: string, clear: unknown): WaitClear {
     .with(WAIT_KINDS.set, (named) => ({
       kind: named,
       clear: parseStored(named, WAIT_SCHEMAS.set, clear),
+    }))
+    .with(WAIT_KINDS.rebound, (named) => ({
+      kind: named,
+      clear: parseStored(named, WAIT_SCHEMAS.rebound, clear),
     }))
     .with(WAIT_KINDS.heard, (named) => ({
       kind: named,

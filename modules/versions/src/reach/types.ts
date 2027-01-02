@@ -7,22 +7,14 @@ export type Reach =
       // its own items, and the system ones
       readonly kind: 'agent';
       readonly agentID: string;
-
-      // The actors whose items are its own. The original agent has every maker except the other
-      // agents, so it also has what no agent made.
-      readonly makers: Makers;
     };
-
-export type Makers = { readonly only: string } | { readonly except: readonly string[] };
 
 // The distribution supplies one of these to each feature that keeps items with a reach.
 export interface AgentLookup {
   // null for an actor that is neither the user, the host nor an agent
   readonly readReach: WiredReadPort<[actor: Pick<Actor, 'id'>], Reach | null>;
 
-  // The agent that an item's first actor stands for. The original agent, when that actor is no
-  // agent.
-  readonly readAgentID: WiredReadPort<[makerActorID: string], string>;
+  readonly readAgentID: WiredReadPort<[makerActorID: string], string | null>;
 }
 
 // What decides whose an item is and who else reads it.
@@ -34,7 +26,7 @@ export interface ItemOwner {
 
 // An item within a caller's reach, as the caller is told of it.
 export interface HeldItem {
-  readonly agentID: string;
+  readonly agentID: string | null;
   readonly isSystem: boolean;
 
   // whether the caller made it, which the user and the host always count as

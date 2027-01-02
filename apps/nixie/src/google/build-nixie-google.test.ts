@@ -6,6 +6,7 @@ import { ruleInputSchema } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
 import { startGoogleTestNixie } from './test-utils/start-google-test-nixie.ts';
 
@@ -121,7 +122,7 @@ test.each([
 
     invariant(added);
 
-    const original = ctx.nixie.actors.assistant;
+    const original = getTestAgent(ctx.nixie);
 
     const rules = await ctx.nixie.you.act('rules.list', {});
 
@@ -1684,7 +1685,7 @@ test('it shows the connected account address on a clone approval', async () => {
   invariant(source.kind === 'done');
 
   const asked = await ctx.nixie.host
-    .capability(ctx.nixie.actors.assistant, ['agents.clone'])
+    .capability(getTestAgent(ctx.nixie), ['agents.clone'])
     .act('agents.clone', { agentID: source.value.agentID, name: 'Chicory' });
 
   invariant(asked.kind === 'asked');

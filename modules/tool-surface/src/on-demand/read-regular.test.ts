@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildToolStep, createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
-import { defineFeature, done, field } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, done, field } from '@heynixie/kernel';
 import type { Feature, Scope } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -34,6 +34,7 @@ interface TideScope extends Scope {
 }
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const planned: unknown[] = [];
 
   const plain = {
@@ -145,8 +146,9 @@ async function setupTest() {
     ];
 
     const service: ThreadsService = threads.create({
-      actorID: 'assistant',
-      userID: 'user',
+      capability: kernelPorts.capability,
+      worker: 'assistant',
+      isUserMessage: (id) => id === 'user',
       operationsFor: (kind) => (kind === 'home' ? column : []),
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -158,6 +160,7 @@ async function setupTest() {
   const parts = buildAll([]);
 
   const first = await startTestHost({
+    ports: kernelPorts,
     features: parts.features,
     services: [parts.service],
     actors: [

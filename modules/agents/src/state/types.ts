@@ -5,7 +5,6 @@ import type { VersionsTables } from '@heynixie/versions';
 export interface IdentityRow {
   readonly agent_id: string;
   readonly actor_id: string;
-  readonly is_original: number;
   readonly created_seq: number;
 
   readonly lifetime_id: string;

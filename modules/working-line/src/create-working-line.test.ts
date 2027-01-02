@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
 import type { ThreadToolUse, ThreadToolUses } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { defineFeature, done } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -15,6 +15,7 @@ import type { SentLine } from './types.ts';
 // The line's own feature on the real kernel and the real asks, beside a garden whose turns the test
 // plays by hand.
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const scripted = buildScriptedProvider();
   const sent: SentLine[] = [];
 
@@ -112,8 +113,9 @@ async function setupTest() {
   });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'owner',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'owner',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 20 },
@@ -148,6 +150,7 @@ async function setupTest() {
   });
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     features: [working.feature, garden],
     services: [service, running],
     actors: [

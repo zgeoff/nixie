@@ -1,6 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { INSTRUCTIONS_NAME, PERSONA_NAME } from './constants.ts';
+import { INSTRUCTIONS_NAME, PERSONA_NAME, PROMPT_SUBJECT_TYPE } from './constants.ts';
 import { buildEdit } from './operations/build-edit.ts';
 import { buildList } from './operations/build-list.ts';
 import { buildPreview } from './operations/build-preview.ts';
@@ -117,6 +117,31 @@ export function instructions(options: InstructionsOptions) {
       }),
     ),
 
+    writePersonaAssignment: kit.port(async (tx, agentID: string) => {
+      const held = await readHeldPrompt(tx, parts, PERSONA_NAME);
+
+      if (held?.body.kind !== 'persona') {
+        return;
+      }
+
+      const target = await readHeldPrompt(tx, parts, PERSONA_NAME, agentID);
+
+      invariant(target === null, 'the installed persona has a single destination');
+
+      const assigned = await versions.edit(
+        tx,
+        { type: PROMPT_SUBJECT_TYPE, id: held.itemID },
+        {
+          base: held.version,
+          body: { ...held.body, agentID },
+        },
+      );
+
+      invariant(
+        assigned.kind === 'applied',
+        'the installed persona keeps its history with the agent',
+      );
+    }),
     readAgentTexts: kit.readPort(async (tx, profile: PromptProfile) => {
       const persona = buildPromptTarget(PERSONA_NAME, profile);
       const guidance = buildPromptTarget(INSTRUCTIONS_NAME, profile);

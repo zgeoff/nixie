@@ -12,6 +12,6 @@ export interface ItemOwners {
 
 // What a row or a page knows of whose an item is.
 export interface OwnedItem {
-  readonly agentID: string;
+  readonly agentID: string | null;
   readonly isSystem: boolean;
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineCapabilities, defineFeature } from '@heynixie/kernel';
+import { createKernelPorts, defineCapabilities, defineFeature } from '@heynixie/kernel';
 import type { Feature, OperationsOf, Scope } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
@@ -8,11 +8,13 @@ import { threads } from '../threads.ts';
 import type { ThreadsOptions, ThreadsService } from './types.ts';
 
 function setupTest() {
+  const kernelPorts = createKernelPorts();
   const letters = buildLetters({ readLetters: () => [] });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
@@ -43,8 +45,9 @@ function setupTest() {
     });
 
   const searchable = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
@@ -57,7 +60,12 @@ function setupTest() {
     service,
     searchable,
     start: (features: readonly Feature[]) =>
-      startTestHost({ features, services: [service], capabilities: buildTable(features) }),
+      startTestHost({
+        ports: kernelPorts,
+        features,
+        services: [service],
+        capabilities: buildTable(features),
+      }),
   };
 }
 
@@ -69,9 +77,12 @@ test('it starts with a row for each trigger that a feature offers, in a table ty
 });
 
 test('it refuses a searchable record with no way to scrub what a read shows', () => {
+  const kernelPorts = createKernelPorts();
+
   const options: ThreadsOptions = {
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
@@ -122,6 +133,7 @@ test('it refuses to start with a row for the trigger of a feature that is not in
 });
 
 test('it refuses to start when a trigger has the name of an operation', async () => {
+  const kernelPorts = createKernelPorts();
   const rang = threads.messages.type({ value: z.object({}) });
 
   const offers = {
@@ -163,14 +175,19 @@ test('it refuses to start when a trigger has the name of an operation', async ()
   });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
   });
 
-  const starting = startTestHost({ features: [bells], services: [service] });
+  const starting = startTestHost({
+    ports: kernelPorts,
+    features: [bells],
+    services: [service],
+  });
 
   await expect(starting).rejects.toThrow(
     'bells.ring names a trigger and an operation; rename one of them',
@@ -178,6 +195,7 @@ test('it refuses to start when a trigger has the name of an operation', async ()
 });
 
 test('it refuses to start when a trigger delivers a message type its feature never declares', async () => {
+  const kernelPorts = createKernelPorts();
   const rang = threads.messages.type({ value: z.object({}) });
 
   const offers = {
@@ -198,14 +216,16 @@ test('it refuses to start when a trigger delivers a message type its feature nev
   });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
   });
 
   const starting = startTestHost({
+    ports: kernelPorts,
     features: [kit.feature({ operations: {} })],
     services: [service],
   });
@@ -216,6 +236,7 @@ test('it refuses to start when a trigger delivers a message type its feature nev
 });
 
 test('it refuses to start when a feature lists two offers of triggers', async () => {
+  const kernelPorts = createKernelPorts();
   const rang = threads.messages.type({ value: z.object({}) });
 
   const offers = {
@@ -240,14 +261,16 @@ test('it refuses to start when a feature lists two offers of triggers', async ()
   });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
   });
 
   const starting = startTestHost({
+    ports: kernelPorts,
     features: [kit.feature({ operations: {} })],
     services: [service],
   });

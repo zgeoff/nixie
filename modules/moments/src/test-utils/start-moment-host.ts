@@ -1,5 +1,6 @@
 import type { ThreadToolUse } from '@heynixie/agent';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { ActionResult, Actor, Policy, Projection, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
@@ -70,6 +71,7 @@ interface ReadMore {
 // The bench runs both the home conversation and a second thread for planning. The host uses the
 // real kernel, threads and search. The agent reads tool uses from calls.
 export async function startMomentHost(options: MomentHostOptions = {}) {
+  const kernelPorts = createKernelPorts();
   const calls: { threadID: string; call: ThreadToolUse }[] = [];
 
   const models = new Map([
@@ -120,8 +122,9 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     const garden = buildGarden();
 
     const service = threads.create({
-      actorID: ASSISTANT.id,
-      userID: USER.id,
+      capability: kernelPorts.capability,
+      worker: ASSISTANT.id,
+      isUserMessage: (id) => id === USER.id,
       operationsFor: () => ['garden.look', ...THREAD_OPERATIONS],
       isKindNamed: () => true,
       wakeLimit: { times: 100 },
@@ -130,8 +133,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     const moments = createMoments({
       agents: buildAgentLookup({
         userIDs: [USER.id],
-        originalID: ASSISTANT.id,
-        otherIDs: [JUNIPER.id],
+        agentIDs: [ASSISTANT.id, JUNIPER.id],
       }),
       linksTo: ['garden.plant'],
 
@@ -187,6 +189,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       : feature.projections;
 
   const started = await startTestHost({
+    ports: kernelPorts,
     features: [{ ...feature, projections }, first.bench.feature, first.garden.feature] as const,
     services: first.services,
     actors: [USER, ASSISTANT, JUNIPER, STRANGER],

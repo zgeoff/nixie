@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import { field } from '@heynixie/kernel';
+import { createKernelPorts, field } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
@@ -15,6 +15,7 @@ import { schemas } from './schemas.ts';
 import type { Participant } from './types.ts';
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const assistant = { id: 'assistant', label: 'Assistant' };
   const guest = { id: 'guest', label: 'Guest agent' };
 
@@ -35,11 +36,12 @@ async function setupTest() {
 
   const createParts = () => {
     const conversation = createTestConversation({
+      capability: kernelPorts.capability,
       ownerID: 'owner',
       assistantID: assistant.id,
       ordinary: {
-        userID: 'owner',
-        originalAgentID: 'first-agent',
+        isUser: (id) => id === 'owner',
+        initialAgentID: 'first-agent',
         readAgentID: (_wired, actorID) => Promise.resolve(actors.get(actorID) ?? null),
         readAgentName: (_wired, agentID) => {
           const name = retired.has(agentID) ? null : `The ${agentID}`;
@@ -89,6 +91,7 @@ async function setupTest() {
   const built = parts.conversation;
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: built.features,
     services: parts.services,
     actors: [{ id: 'owner', label: 'Owner' }, assistant, guest],

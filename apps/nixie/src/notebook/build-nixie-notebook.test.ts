@@ -14,6 +14,7 @@ import { runLogExport } from '../host/run-log-export.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { AssistantTestHostOptions } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 
 interface NoteInput {
   readonly title: string;
@@ -42,7 +43,7 @@ async function setupTest(
     });
 
   const assistant = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     [
       'notebook.write',
       'notebook.edit',
@@ -61,6 +62,7 @@ async function setupTest(
     you: nixie.you,
     host: nixie.host,
     actors: nixie.actors,
+    listAgents: nixie.listAgents,
     assistant,
     writeAsAssistant: async (input: NoteInput) => {
       const written = await assistant.act('notebook.write', input);

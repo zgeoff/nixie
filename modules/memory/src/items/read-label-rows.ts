@@ -21,7 +21,7 @@ export interface LabelRow {
 
   // The place of its first change in the log, which orders items made in the same millisecond.
   readonly createdSeq: number;
-  readonly agentID: string;
+  readonly agentID: string | null;
   readonly isSystem: boolean;
 
   // whether the caller made it

@@ -7,7 +7,7 @@ import type { ItemOwner, Reach, Whose } from './types.ts';
 async function setupTest() {
   const garden = await startGarden();
 
-  const agents = buildAgentLookup({ userIDs: ['user'], originalID: 'fern', otherIDs: ['moss'] });
+  const agents = buildAgentLookup({ userIDs: ['user'], agentIDs: ['fern', 'moss'] });
 
   const owners = new Map<string, ItemOwner>([
     ['own', { makerActorID: 'moss', isSystem: false }],
@@ -15,7 +15,7 @@ async function setupTest() {
     ['other', { makerActorID: 'fern', isSystem: false }],
   ]);
 
-  const reach: Reach = { kind: 'agent', agentID: 'moss', makers: { only: 'moss' } };
+  const reach: Reach = { kind: 'agent', agentID: 'moss' };
 
   const read = (whose?: Whose) =>
     garden.read((tx) => readHeldItems(tx.wired, owners, { agents, reach, whose }));

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import { buildMarket, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { buildBench, buildDesk, buildScripts, buildYard } from '../test-utils/index.ts';
 import type { ScriptsScope } from '../test-utils/index.ts';
@@ -10,6 +11,7 @@ type Call = readonly [key: string, operation: string, input: object];
 
 async function setupTest() {
   // How each action that the script asked for ended, in one word.
+  const kernelPorts = createKernelPorts();
   const results: string[] = [];
   const script: { calls: readonly Call[] } = { calls: [] };
 
@@ -34,8 +36,9 @@ async function setupTest() {
   });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'user',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'user',
     operationsFor: (kind) => (kind === 'bench' ? table.bench : []),
     isKindNamed: (kind) => kind !== 'scripts',
     wakeLimit: { times: 4 },
@@ -48,6 +51,7 @@ async function setupTest() {
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [bench.feature, scripts.feature, desk.feature, yard, buildMarket()],
     services: [service],
     actors: [

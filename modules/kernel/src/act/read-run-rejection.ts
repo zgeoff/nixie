@@ -1,9 +1,12 @@
 import invariant from 'tiny-invariant';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
+import { encodeWork } from './encode-work.ts';
+import type { ActionAsker } from './types.ts';
 
 export interface RunRejectionQuery {
   readonly run: SubjectRef;
+  readonly asker: ActionAsker;
   readonly operation: string;
   readonly inputDigest: string;
 }
@@ -20,6 +23,9 @@ export async function readRunRejection(
   ktx: KernelWriteTx,
   query: RunRejectionQuery,
 ): Promise<RunRejection | null> {
+  const asker = query.asker;
+  const work = asker.work === undefined ? null : encodeWork(asker.work, asker.onlyUses);
+
   const row = await ktx.db
     .selectFrom('kernel_action_causes')
     .innerJoin('kernel_actions', 'kernel_actions.action_id', 'kernel_action_causes.action_id')
@@ -28,6 +34,8 @@ export async function readRunRejection(
     .where('kernel_action_causes.subject_type', '=', query.run.type)
     .where('kernel_action_causes.subject_id', '=', query.run.id)
     .where('kernel_actions.operation', '=', query.operation)
+    .where('kernel_actions.actor_id', '=', asker.actor.id)
+    .where('kernel_actions.work', 'is', work)
     .where('kernel_actions.input_digest', '=', query.inputDigest)
     .where('kernel_questions.send_id', 'is', null)
     .where('kernel_questions.state', '=', 'answered')

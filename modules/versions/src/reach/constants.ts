@@ -16,6 +16,6 @@ export const whoseInput = z
 
 // What each item says about whose it is.
 export const heldItemFields = {
-  agentID: z.string().describe('the agent that made it'),
+  agentID: z.string().nullable().describe('the agent that made it, or null if no agent did'),
   isSystem: z.boolean().describe('whether every agent sees it'),
 };

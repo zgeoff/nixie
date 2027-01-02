@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createFakeCodeRuntime } from '@heynixie/code/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { secrets } from '@heynixie/secrets';
@@ -15,6 +16,7 @@ interface SetupOptions {
 }
 
 async function setupTest(options: SetupOptions) {
+  const kernelPorts = createKernelPorts();
   const fake = createFakeCodeRuntime(() => ({ stdout: 'the host said sandbox-token-thyme' }));
   const runners = { none: undefined, fake: { runtime: fake.runtime, image: 'code-test' } };
   const secretsService = secrets.create({ alsoKnown: new Set(['sandbox-token-thyme']) });
@@ -34,11 +36,13 @@ async function setupTest(options: SetupOptions) {
   });
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     services: [
       timers.create({ readZone: () => Promise.resolve('UTC') }),
       threads.create({
-        actorID: 'assistant',
-        userID: 'user',
+        capability: kernelPorts.capability,
+        worker: 'assistant',
+        isUserMessage: (id) => id === 'user',
         operationsFor: () => [],
         isKindNamed: () => true,
         wakeLimit: { times: 1 },

@@ -2,6 +2,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, Actor, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
 import type { QueryVector } from '@heynixie/search';
+import { SYSTEM_FLAG } from '@heynixie/versions';
 import { DEFAULT_INDEX_SETTINGS, DEFAULT_TRIGGER_SETTINGS } from './constants.ts';
 import { buildMemoryItems } from './items/build-memory-items.ts';
 import { buildNotices } from './operations/notices/build-notices.ts';
@@ -88,6 +89,7 @@ export function memory(options: MemoryOptions) {
   });
 
   return {
+    writeSystemBefore: kit.port((tx, seq: number) => items.writeFlagsBefore(tx, SYSTEM_FLAG, seq)),
     feature,
 
     // The memory index as words, for a feature that opens a model's session outside a thread's

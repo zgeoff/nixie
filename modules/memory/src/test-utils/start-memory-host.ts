@@ -273,8 +273,7 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     ownerName: 'Robin',
     agents: buildAgentLookup({
       userIDs: [OWNER.id],
-      originalID: ASSISTANT.id,
-      otherIDs: [JUNIPER.id],
+      agentIDs: [ASSISTANT.id, JUNIPER.id],
     }),
     readAgentName: (_wired, agentID) => {
       const name = agentID === JUNIPER.id ? JUNIPER.label : ASSISTANT.label;

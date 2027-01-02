@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { buildBench, buildDesk, buildScript, buildYard } from '../test-utils/index.ts';
@@ -7,6 +8,7 @@ import { threads } from '../threads.ts';
 import type { Step, StepEnd } from '../types.ts';
 
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
@@ -66,14 +68,16 @@ async function setupTest() {
   });
 
   const service = threads.create({
-    actorID: assistant.id,
-    userID: user.id,
+    capability: kernelPorts.capability,
+    worker: assistant.id,
+    isUserMessage: (id) => id === user.id,
     operationsFor: () => ['yard.dig', 'yard.fetch', 'yard.plant'],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [desk.feature, bench.feature, yard],
     services: [service],
     actors: [user, assistant],

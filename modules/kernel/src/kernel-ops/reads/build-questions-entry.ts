@@ -6,9 +6,8 @@ import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { READ_IMPACT } from './build-activity-entry.ts';
 
 const DESCRIPTION = [
-  'Lists every proposal waiting for {{ owner.name }}, with its card text, tool, asker, whether it was seen and when it expires.',
-  'Use it before proposing something that may already be waiting. To take back one you made, pass its shortID to proposals_withdraw.',
-  'Only {{ owner.name }} can answer a proposal.',
+  'Lists the proposals you can see, with the card, tool, asker and expiry.',
+  'Use it to check for a waiting proposal. To take back one you made, pass its shortID to proposals_withdraw.',
 ].join(' ');
 
 export function buildQuestionsEntry(kit: KernelOpsKit): KernelOperationEntry {
@@ -24,9 +23,7 @@ export function buildQuestionsEntry(kit: KernelOpsKit): KernelOperationEntry {
       const action = tx.action;
 
       const isProposalList =
-        action.actor.id !== kit.context.yourActorID ||
-        filter.by !== undefined ||
-        filter.tool !== undefined;
+        !action.mayUse('kernel.answer') || filter.by !== undefined || filter.tool !== undefined;
 
       const query = isProposalList
         ? {
@@ -38,7 +35,7 @@ export function buildQuestionsEntry(kit: KernelOpsKit): KernelOperationEntry {
           }
         : filter;
 
-      const questions = await kit.parts().questions.read(ktx, query);
+      const questions = await kit.parts().questions.read(ktx, { ...query, viewer: action });
 
       if (!isProposalList || questions.length === 0) {
         return { kind: 'done', value: questions };

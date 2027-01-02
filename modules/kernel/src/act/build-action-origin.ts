@@ -33,6 +33,7 @@ export function buildActionOrigin(
 
   return {
     actor: asker.actor,
+    ...(asker.work === undefined ? {} : { work: asker.work }),
     cause: asker.cause,
     onlyUses: asker.onlyUses,
     mayUse: (operation: string, uses: readonly SubjectRef[] = []) =>

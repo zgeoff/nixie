@@ -43,3 +43,19 @@ test.each([
 ] as const)('it refuses when $name', (row) => {
   expect(findStoredIssue(row.facts)).toStrictEqual(row.refusal);
 });
+
+test.each([
+  [
+    { role: 'operator', id: 'one' },
+    { role: 'operator', id: 'two' },
+  ],
+  [
+    { role: 'operator', id: 'one' },
+    { role: 'worker', id: 'one' },
+  ],
+])('it refuses inconsistent installation evidence for %j and %j', (first, second) => {
+  expect(findStoredIssue({ recorded: [first, second], stored: [] })).toMatchObject({
+    kind: 'refused',
+    reason: 'actors',
+  });
+});

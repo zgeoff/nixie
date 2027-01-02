@@ -11,6 +11,7 @@ import invariant from 'tiny-invariant';
 import { createAccountSite } from '../../computer/test-utils/create-account-site.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { signInDevice } from './sign-in-device.ts';
@@ -75,7 +76,7 @@ export async function startNotifiedNixie(startMs = Date.UTC(2031, 2, 3, 12)) {
   const nixie = started.nixie;
 
   const conversation = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     [
       'rules.propose-mandate',
       'computer.browser-open',

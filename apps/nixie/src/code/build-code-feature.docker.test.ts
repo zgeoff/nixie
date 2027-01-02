@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createDesk } from '@heynixie/code/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { createKernelPorts } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { TEST_IMAGE, setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -19,6 +20,7 @@ import { buildCodeFeature } from './build-code-feature.ts';
 // execs as root, as the code image's VM does. The run's own clock is fake, so a test can pass the
 // wall time at once.
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const image = process.env['NIXIE_CODE_IMAGE'] ?? TEST_IMAGE;
 
   const docker = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie', '/skills'] });
@@ -66,11 +68,13 @@ async function setupTest() {
   });
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     services: [
       timers.create({ readZone: () => Promise.resolve('UTC') }),
       threads.create({
-        actorID: 'assistant',
-        userID: 'user',
+        capability: kernelPorts.capability,
+        worker: 'assistant',
+        isUserMessage: (id) => id === 'user',
         operationsFor: () => [],
         isKindNamed: () => true,
         wakeLimit: { times: 1 },

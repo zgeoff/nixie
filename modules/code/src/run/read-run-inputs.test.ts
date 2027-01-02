@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
-import { allowAll } from '@heynixie/kernel';
+import { allowAll, createKernelPorts } from '@heynixie/kernel';
 import type { ActionID, Clock, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -18,6 +18,7 @@ interface SetupOptions {
 }
 
 async function setupTest(options: SetupOptions = {}) {
+  const kernelPorts = createKernelPorts();
   const fake = createFakeCodeRuntime(runFakeLines);
   const desk = createDesk();
   const user = { id: 'owner', label: 'you' };
@@ -44,13 +45,15 @@ async function setupTest(options: SetupOptions = {}) {
   });
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     features: [coding.feature, desk.feature],
     services: [
       filing,
       sandboxes.create({ runtime: fake.runtime, onFailure: () => {} }),
       threads.create({
-        actorID: assistant.id,
-        userID: user.id,
+        capability: kernelPorts.capability,
+        worker: assistant.id,
+        isUserMessage: (id) => id === user.id,
         operationsFor: () => ['code.run', 'desk.read'],
         isKindNamed: () => true,
         wakeLimit: { times: 1 },

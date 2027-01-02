@@ -10,17 +10,13 @@ export async function readRequester(
   parts: AgentsParts,
   action: Pick<ActionOrigin, 'actor' | 'mayUse'>,
 ): Promise<Requester> {
-  if (parts.options.isOwner(action.actor)) {
-    return { kind: 'owner' };
+  if (parts.options.canGrant(action.actor)) {
+    return { kind: 'authorized' };
   }
 
   const mayUse = (operation: string) => action.mayUse(operation);
 
   const stored = await readAgent(tx, parts, { kind: 'actor', actorID: action.actor.id });
-
-  if (stored === null && action.actor.id === parts.options.originalActor.id) {
-    return { kind: 'agent', mayUse, ownOperations: null };
-  }
 
   if (stored?.read.kind !== 'active') {
     return { kind: 'unknown' };

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createKernelPorts } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildBench, buildDesk, buildYard } from '../test-utils/index.ts';
@@ -24,8 +25,11 @@ async function setupTest() {
   };
 
   const hung = Promise.withResolvers<void>();
+  let kernelPorts: ReturnType<typeof createKernelPorts>;
 
   const createParts = () => {
+    kernelPorts = createKernelPorts();
+
     const desk = buildDesk({ model: () => Promise.resolve({ text: '' }) });
 
     const bench = buildBench({
@@ -63,8 +67,9 @@ async function setupTest() {
     });
 
     const service = threads.create({
-      actorID: assistant.id,
-      userID: user.id,
+      capability: kernelPorts.capability,
+      worker: assistant.id,
+      isUserMessage: (id) => id === user.id,
       operationsFor: () => ['yard.plant'],
       isKindNamed: () => true,
       wakeLimit: { times: 4 },
@@ -76,6 +81,9 @@ async function setupTest() {
   const first = createParts();
 
   const host = await startTestHost({
+    get ports() {
+      return kernelPorts;
+    },
     features: first.features,
     services: [first.service],
     actors: [user, assistant],

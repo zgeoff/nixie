@@ -36,6 +36,7 @@ export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
       value: await readActivityPage(kit.context, kit.enter(tx), {
         request,
         readingID: tx.action.id,
+        reader: tx.action,
         scanMost: ACTIVITY_SCAN_MOST,
         scanBatch: SCAN_BATCH,
       }),

@@ -61,11 +61,17 @@ export function ThreadSidebar(): ReactNode {
   const modules = useWebModules();
   const hasConversation = modules.some((module) => module.name === 'conversation');
   const hasSchedules = modules.some((module) => module.name === SCHEDULED_THREADS_MODULE);
-  const original = useThreadAgents().agents?.find((agent) => agent.isOriginal);
+  const agents = useThreadAgents().agents;
   const [query, setQuery] = useState('');
   const list = useThreadList(query, 'recent');
   const threads = list.threads;
   const rows = list.rows;
+
+  const home = rows
+    .get(CONVERSATION_THREAD_ID)
+    ?.participants.find((member) => member.inboxID === CONVERSATION_THREAD_ID);
+
+  const participant = agents?.find((agent) => agent.agentID === home?.agentID);
   const pins = useThreadPins();
   const searching = query !== '';
 
@@ -102,7 +108,7 @@ export function ThreadSidebar(): ReactNode {
             >
               <path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z" />
             </svg>
-            <span className={subject}>{original?.name ?? 'Main conversation'}</span>
+            <span className={subject}>{participant?.name ?? 'Main conversation'}</span>
           </Link>
         ) : null}
         {!searching && pins.ids.length > 0 && !threads.isPending ? (

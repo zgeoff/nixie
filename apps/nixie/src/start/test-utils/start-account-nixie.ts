@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { createAccountSite } from '../../computer/test-utils/create-account-site.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { startDesktopNixie } from './start-desktop-nixie.ts';
@@ -47,7 +48,7 @@ export async function startAccountNixie() {
   const site = createAccountSite(started.desktop);
 
   const assistant = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['computer.browser-open', 'vault.sign-in', 'vault.change-password'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );

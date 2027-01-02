@@ -1,5 +1,6 @@
-import type { ActionView } from '../act/types.ts';
+import { isSameWork } from '../actors/is-same-work.ts';
 import type { KernelParts, KernelWriteTx } from '../kernel-parts.ts';
+import type { Viewer } from '../types.ts';
 import { closeQuestion } from './close-question.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 
@@ -10,7 +11,7 @@ export async function withdrawAsked(
   ktx: KernelWriteTx,
   parts: KernelParts,
   shortID: string,
-  asker: ActionView['actor'],
+  asker: Viewer,
 ): Promise<WithdrawnAsked> {
   const row = await ktx.db
     .selectFrom('kernel_questions')
@@ -27,7 +28,7 @@ export async function withdrawAsked(
     QUESTION_SCHEMAS.actionID.parse(row.action_id),
   );
 
-  if (action?.actor.id !== asker.id) {
+  if (action?.actor.id !== asker.actor.id || !isSameWork(action.work, asker.work)) {
     return 'not-yours';
   }
 

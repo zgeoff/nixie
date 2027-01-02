@@ -15,7 +15,7 @@ interface Checkout {
 
 // The assistant with a purse, under the distribution's own rules and consent.
 async function setupTest() {
-  const actors: Actors = {
+  const actors: Actors & { assistant: Actors['owner'] } = {
     owner: { id: 'owner', label: 'you' },
     assistant: { id: 'assistant', label: 'the assistant' },
     host: { id: 'host', label: 'the host' },

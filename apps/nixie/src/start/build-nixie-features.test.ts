@@ -17,6 +17,7 @@ import { createCheckoutSite } from '../computer/test-utils/create-checkout-site.
 import { startComputerJourney } from '../computer/test-utils/start-computer-journey.ts';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { readAgentID } from '../test-utils/read-agent-id.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
@@ -182,7 +183,7 @@ test('it asks before publishing a widget that reads a home-network address over 
   const nixie = await ctx.startWithLocalOrigin('https://shed.example.test');
 
   const conversation = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['screens.write-widget', 'screens.publish-widget'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
@@ -440,7 +441,7 @@ test('it pays with a locked card once one tap approves the payment, and not befo
   await you.act('vault.lock', { entryID: added.value.entryID });
 
   const assistant = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['computer.browser-open', 'wallet.pay'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
@@ -556,7 +557,7 @@ test('it asks before a payment with no exchange rate, with the starter rules as 
   invariant(added.kind === 'done', `the card ended ${added.kind}`);
 
   const assistant = nixie.host.capability(
-    nixie.actors.assistant,
+    getTestAgent(nixie),
     ['computer.browser-open', 'wallet.pay'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
@@ -632,7 +633,7 @@ test('it links a notice to the thread whose agent sent it', async () => {
 
   const sendFrom = (id: string, text: string) =>
     notified.nixie.host
-      .capability(notified.nixie.actors.assistant, ['notifications.send'], {
+      .capability(getTestAgent(notified.nixie), ['notifications.send'], {
         cause: [{ type: 'threads.thread', id }],
       })
       .act('notifications.send', { text });

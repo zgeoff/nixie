@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
 import { buildScriptedProvider, buildToolStep } from '@heynixie/agent/test-utils';
-import { defineFeature, done, field } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, done, field } from '@heynixie/kernel';
 import type { WiredTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -21,6 +21,7 @@ interface Parcel {
 
 // A scripted model that holds every tool from the start.
 async function setupTest() {
+  const kernelPorts = createKernelPorts();
   const scripted = buildScriptedProvider();
   const ownerName = 'Robin';
   const printed = z.record(z.string(), field.outsideText());
@@ -87,8 +88,9 @@ async function setupTest() {
   });
 
   const service = threads.create({
-    actorID: 'assistant',
-    userID: 'owner',
+    capability: kernelPorts.capability,
+    worker: 'assistant',
+    isUserMessage: (id) => id === 'owner',
     operationsFor: () => Object.keys(garden.operations),
     isKindNamed: () => true,
     wakeLimit: { times: 20 },
@@ -125,6 +127,7 @@ async function setupTest() {
   });
 
   const testHost = await startTestHost({
+    ports: kernelPorts,
     features: [garden],
     services: [service, running],
     actors: [

@@ -1,6 +1,9 @@
 import { openEventLog } from '@heynixie/events';
 import type { CopyMark } from '@heynixie/storage';
 import type { ActionsEnv } from '../act/types.ts';
+import { createActorDirectory } from '../actors/create-actor-directory.ts';
+import type { ActorDirectory } from '../actors/create-actor-directory.ts';
+import { findActorIssue } from '../actors/find-actor-issue.ts';
 import type { EventLog, MarkedProjection, StoppedProjection, Store } from '../core-tier/types.ts';
 import { KEY_REFUSAL } from '../installation/constants.ts';
 import { resolveInstallation } from '../installation/resolve-installation.ts';
@@ -8,7 +11,7 @@ import type {
   InstallationRequest,
   ResolvedInstallation,
 } from '../installation/resolve-installation.ts';
-import type { Feature, KernelPlan, StartResult } from '../types.ts';
+import type { Feature, ImportedActor, KernelPlan, StartResult } from '../types.ts';
 import { buildEventMigrationRefusal } from './build-event-migration-refusal.ts';
 import { buildMigrateRefusal } from './build-migrate-refusal.ts';
 import { describeSync } from './describe-sync.ts';
@@ -24,6 +27,8 @@ export interface LoggedStore {
   readonly log: EventLog;
   readonly owners: ActionsEnv['owners'];
   readonly installation: ResolvedInstallation;
+  readonly directory: ActorDirectory;
+  readonly imports: readonly ImportedActor[];
 
   // Set when the store is an old copy that nothing has started on yet.
   readonly copy: CopyMark | null;
@@ -41,10 +46,14 @@ export interface OpenPoints {
 // and writes the installation, binds the key on a new store, migrates the events and rebuilds the
 // projections.
 export async function openLoggedStore(
-  plan: Pick<KernelPlan<readonly Feature[]>, 'store' | 'keyRing' | 'clock' | 'ids' | 'features'>,
+  plan: Pick<
+    KernelPlan<readonly Feature[]>,
+    'store' | 'keyRing' | 'clock' | 'ids' | 'features' | 'findGrant' | 'importActors'
+  >,
   request: InstallationRequest,
   points: OpenPoints,
 ): Promise<LoggedStore | Refusal> {
+  const directory = createActorDirectory(plan.findGrant);
   const owners = buildFeatureOwners(plan.features);
   const schemas = listOwnerSchemas(plan.features);
 
@@ -52,7 +61,7 @@ export async function openLoggedStore(
     keyRing: plan.keyRing,
     ids: { uuid: () => plan.ids.uuid() },
     projections: listOwnedProjections(plan.features, owners),
-    inMemory: plan.features.flatMap((feature) => feature.inMemory),
+    inMemory: [directory.projection, ...plan.features.flatMap((feature) => feature.inMemory)],
     migrations: listEventMigrations(plan.features),
     ...(points.onProjectionStopped === undefined
       ? {}
@@ -91,7 +100,16 @@ export async function openLoggedStore(
     return ready;
   }
 
-  return { kind: 'opened', log, owners, installation: ready, copy };
+  const imports = plan.importActors?.() ?? [];
+  const issue = findActorIssue(ready, directory, imports);
+
+  if (issue !== null) {
+    return { kind: 'refused', reason: 'actors', detail: issue };
+  }
+
+  directory.install(ready.actors.values());
+
+  return { kind: 'opened', log, owners, installation: ready, copy, directory, imports };
 }
 
 // Refuses a key the log was not made with, then checks the installation before anything else
@@ -127,7 +145,11 @@ async function readyLog(
       const synced = await log.syncProjections(tx);
 
       if (synced.kind !== 'synced') {
-        throw new StartRefusedError('projection', describeSync(synced, migrated.applied));
+        // On an empty installation a migration only records its name. No event could have
+        // supplied private text to the failure, so keep the underlying setup diagnostic.
+        const applied = (await log.readHeadSeq(tx)) === 0 ? [] : migrated.applied;
+
+        throw new StartRefusedError('projection', describeSync(synced, applied));
       }
 
       await log.replayInMemory(tx);

@@ -10,7 +10,7 @@ export async function readOtherAgentName(
   parts: Pick<MemoryParts, 'readAgentName'>,
   held: HeldItem,
 ): Promise<string | null> {
-  if (held.isOwn) {
+  if (held.isOwn || held.agentID === null) {
     return null;
   }
 

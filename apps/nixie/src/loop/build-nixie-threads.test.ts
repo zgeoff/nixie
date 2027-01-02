@@ -14,6 +14,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { systemIDs } from '../start/system-ids.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 import type { AssistantTestHostOptions } from './test-utils/start-assistant-test-host.ts';
 
@@ -191,7 +192,7 @@ async function setupTest(
 
   const askToForget = (inboxID: string, actionID: string) =>
     nixie.host
-      .capability(nixie.actors.assistant, ['conversation.forget'], {
+      .capability(getTestAgent(nixie), ['conversation.forget'], {
         cause: [{ type: 'threads.thread', id: inboxID }],
       })
       .actByName('conversation.forget', { actionID });
@@ -223,7 +224,7 @@ async function setupTest(
 
   const asAgent = (inboxID: string) =>
     nixie.host.capability(
-      nixie.actors.assistant,
+      getTestAgent(nixie),
       ['conversation.history', 'conversation.post-thread', 'threads.read'],
       { cause: [{ type: 'threads.thread', id: inboxID }] },
     );
@@ -1114,11 +1115,8 @@ test('it approves only the original action after restart while the peer keeps it
     },
   );
 
-  const originalCard = questions.find(
-    (card) => card.actorID === ctx.readNixie().actors.assistant.id,
-  );
-
-  const guestCard = questions.find((card) => card.actorID !== ctx.readNixie().actors.assistant.id);
+  const originalCard = questions.find((card) => card.actorID === getTestAgent(ctx.readNixie()).id);
+  const guestCard = questions.find((card) => card.actorID !== getTestAgent(ctx.readNixie()).id);
 
   invariant(
     originalCard?.description.kind === 'drawn' && guestCard !== undefined,
@@ -2195,7 +2193,7 @@ test('it shows a file that an agent sends in the thread the agent works in', asy
   invariant(before.inboxID !== undefined, 'an agent takes part');
 
   const sent = await nixie.host
-    .capability(nixie.actors.assistant, ['code.send-file'], {
+    .capability(getTestAgent(nixie), ['code.send-file'], {
       cause: [{ type: 'threads.thread', id: before.inboxID }],
     })
     .actByName('code.send-file', { fileID, caption: 'The loom, marked up' });

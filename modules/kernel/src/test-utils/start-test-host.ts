@@ -22,14 +22,12 @@ import type {
   Capability,
   CapabilityOptions,
   Feature,
-  FindActor,
   Host,
   HostPlan,
   IDSource,
   KernelPorts,
   LateNotice,
   LeftOut,
-  ListActors,
   OperationMap,
   OperationsOf,
   Outbox,
@@ -96,9 +94,9 @@ export interface TestHostOptions<
   readonly scrubPayload?: ScrubPayload;
   readonly actors?: readonly TestActor[];
 
-  // The actors added beyond those, as a distribution looks them up; none by default.
-  readonly findActor?: FindActor;
-  readonly listActors?: ListActors;
+  readonly authority?: HostPlan<Features, Services>['authority'];
+  readonly findGrant?: HostPlan<Features, Services>['findGrant'];
+  readonly importActors?: HostPlan<Features, Services>['importActors'];
 
   // Whether the chain of callers behind work resolves; every one does by default.
   readonly startMs?: number;
@@ -113,7 +111,7 @@ export interface TestHostOptions<
   readonly onAnswered?: NonNullable<HostPlan<readonly Feature[]>['onAnswered']>;
 
   // The kernel's own ports, which each restart binds to the host it starts.
-  readonly ports?: KernelPorts;
+  readonly ports?: KernelPorts | undefined;
 
   // Draws every ID, on this host and each restart; createTestIDs by default.
   readonly ids?: IDSource;
@@ -319,9 +317,12 @@ async function startOnStore<
     capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
-    yourActorID: OWNER.id,
-    ...(options.findActor === undefined ? {} : { findActor: options.findActor }),
-    ...(options.listActors === undefined ? {} : { listActors: options.listActors }),
+    authority: options.authority ?? {
+      questionAccess: () => 'answer',
+      coversContact: (id, _action, work) => id === OWNER.id && work === undefined,
+    },
+    ...(options.findGrant === undefined ? {} : { findGrant: options.findGrant }),
+    ...(options.importActors === undefined ? {} : { importActors: options.importActors }),
     ...(options.network === undefined ? {} : { network: options.network }),
     whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
@@ -418,6 +419,9 @@ async function startOnStore<
     const next = await startOnStore(
       {
         ...options,
+        get ports() {
+          return options.ports;
+        },
         features: features ?? options.features,
         ...(services === undefined ? {} : { services }),
       },

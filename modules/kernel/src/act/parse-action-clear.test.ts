@@ -8,6 +8,7 @@ test.each([
     {
       operation: 'garden.plant',
       actorID: 'owner',
+      work: null,
       cause: [{ type: 'garden.visit', id: 'visit-1' }],
       onlyUses: [{ type: 'garden.bed', in: ['bed-1'] }],
       inputDigest: 'digest-1',
@@ -21,6 +22,7 @@ test.each([
     {
       operation: 'garden.plant',
       actorID: 'owner',
+      work: null,
       cause: [],
       inputDigest: 'digest-1',
       askedAtMs: 5,
@@ -65,6 +67,7 @@ test.each([
     {
       operation: 'garden.plant',
       actorID: 'owner',
+      work: null,
       cause: [],
       onlyUses: [{ type: 'garden.bed' }],
       inputDigest: 'digest-1',

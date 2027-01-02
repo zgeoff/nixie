@@ -1,7 +1,6 @@
 import type {
   ActionResult,
   AnyScope,
-  GrantOptions,
   Reach,
   ServiceContext,
   SubjectRef,
@@ -15,7 +14,7 @@ import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../cons
 import { readPast } from '../messages/read-past.ts';
 import { readUnread } from '../messages/read-unread.ts';
 import { readIsRestoredSince } from '../restores/read-is-restored-since.ts';
-import type { ThreadsOptions } from '../service/types.ts';
+import type { ThreadWorker, ThreadsOptions } from '../service/types.ts';
 import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
@@ -43,21 +42,13 @@ export interface RunningStep {
   hasEnded: boolean;
 }
 
-type MakeCapability = (
-  actorID: string,
-  reach: readonly string[],
-  cause: readonly SubjectRef[],
-  options: GrantOptions,
-) => UntypedCapability;
-
 export interface StepDeps {
   readonly binding: UseBinding;
   readonly options: RunnerOptions<AnyScope>;
   readonly types: ReadonlyMap<string, AnyMessageType>;
 
-  readonly actorID: string;
-  readonly resolveWorker?: NonNullable<ThreadsOptions['resolveWorker']>;
-  readonly makeCapability: MakeCapability;
+  readonly worker: ThreadsOptions['worker'];
+  readonly makeCapability: ThreadsOptions['capability'];
   readonly openNetwork: ServiceContext['openNetwork'];
 
   // The names in a kind's column of the capabilities table.
@@ -87,6 +78,20 @@ export async function runStep(
   running: RunningStep,
 ): Promise<StepOutcome> {
   const stepping = await ctx.write((tx) => writeSteppingThread(deps, tx, threadID));
+
+  if (stepping.kind === 'held') {
+    ctx.log(
+      'threads.worker_unbound',
+      {
+        threadID,
+        reason: stepping.reason,
+        remedy: 'Restore the saved worker or cancel the thread.',
+      },
+      'warn',
+    );
+
+    return 'unbound';
+  }
 
   // The thread finished, a hold came, or its cause was stopped, since it was listed.
   if (stepping.kind === 'over') {
@@ -166,7 +171,10 @@ export async function runStep(
       }),
     );
 
+  const origin = capability.origin;
+
   const opened = await deps.openNetwork({
+    ...(origin.work === undefined ? {} : { origin }),
     feature: deps.binding.feature,
     work: `${deps.binding.feature}.step`,
     reaches: await readReaches(deps, ctx),
@@ -180,7 +188,7 @@ export async function runStep(
     network: opened.network,
     within: enterStep,
     thread: { id: threadID, run, openedAtMs: thread.opened_at_ms },
-    origin: capability.origin,
+    origin,
     capability: {
       actor: capability.actor,
       cause: capability.cause,
@@ -342,6 +350,7 @@ type SteppingThread =
       readonly thread: ThreadRow;
       readonly capability: UntypedCapability;
     }
+  | Extract<ThreadWorker, { kind: 'held' }>
   | { readonly kind: 'over'; readonly end: StepOutcome };
 
 // The thread as the step begins, or how the step ends at once, such as for no bound actor. Holds and
@@ -365,8 +374,12 @@ async function writeSteppingThread(
 
   const resolved = await resolveStepCapability(deps, tx, thread);
 
-  if (resolved.kind !== 'ready') {
-    return { kind: 'over', end: resolved.kind === 'held' ? 'unbound' : 'revoked' };
+  if (resolved.kind === 'held') {
+    return resolved;
+  }
+
+  if (resolved.kind === 'stopped') {
+    return { kind: 'over', end: 'revoked' };
   }
 
   const capability = resolved.capability;

@@ -7,6 +7,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
+import { getTestAgent } from '../test-utils/get-test-agent.ts';
 
 // A note that links to a message you sent in the conversation.
 async function setupTest() {
@@ -24,7 +25,7 @@ async function setupTest() {
 
   const buildReader = (threadID: string) =>
     nixie.host.capability(
-      nixie.actors.assistant,
+      getTestAgent(nixie),
       ['notebook.write', 'notebook.link', 'notebook.read', 'memory.recall'],
       { cause: [{ type: 'threads.thread', id: threadID }] },
     );
@@ -127,7 +128,7 @@ async function setupTest() {
     // The words that an assistant that may not recall memory shows for what the note links to.
     readTitlesWithoutRecall: async () => {
       const read = await nixie.host
-        .capability(nixie.actors.assistant, ['notebook.read'], {
+        .capability(getTestAgent(nixie), ['notebook.read'], {
           cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
         })
         .act('notebook.read', { noteID });
@@ -196,11 +197,9 @@ test('it shows you, and an agent that got a message, its words by the ID that th
 
   invariant(saved.kind === 'done', `the save ended ${saved.kind}`);
 
-  const writer = nixie.host.capability(
-    nixie.actors.assistant,
-    ['notebook.write', 'notebook.link'],
-    { cause: [{ type: 'threads.thread', id: inboxID }] },
-  );
+  const writer = nixie.host.capability(getTestAgent(nixie), ['notebook.write', 'notebook.link'], {
+    cause: [{ type: 'threads.thread', id: inboxID }],
+  });
 
   const written = await writer.act('notebook.write', { title: 'Gate', body: 'Oiled.' });
 
@@ -235,7 +234,7 @@ test('it shows you, and an agent that got a message, its words by the ID that th
     const reader =
       causeID === null
         ? nixie.you
-        : nixie.host.capability(nixie.actors.assistant, ['memory.recall', 'notebook.read'], {
+        : nixie.host.capability(getTestAgent(nixie), ['memory.recall', 'notebook.read'], {
             cause: [{ type: 'threads.thread', id: causeID }],
           });
 
@@ -373,7 +372,9 @@ test('it gives the gist of linked memory to an agent with memory off that may re
 
   invariant(listed.kind === 'done', 'the agents were listed');
 
-  const original = listed.value.agents.find((agent) => agent.isOriginal);
+  const original = listed.value.agents.find(
+    (agent) => agent.agentID === listed.value.defaultAgentID,
+  );
 
   invariant(original !== undefined, 'the original agent is registered');
 

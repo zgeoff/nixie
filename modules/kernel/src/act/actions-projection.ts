@@ -9,6 +9,7 @@ import {
   ACTION_SETTLED,
   ACTION_STARTED,
 } from './constants.ts';
+import { encodeWork } from './encode-work.ts';
 import { parseActionClear } from './parse-action-clear.ts';
 
 // Each table row comes from an event's clear fields, which an erasure keeps, so a forget writes what
@@ -71,6 +72,7 @@ async function writeActionEvent(
         short_id: event.shortID ?? event.subject.id,
         operation: clear.operation,
         actor_id: clear.actorID,
+        work: clear.work === null ? null : encodeWork(clear.work, clear.onlyUses ?? []),
         cause: JSON.stringify(clear.cause),
         input_digest: clear.inputDigest,
         asked_at_ms: clear.askedAtMs,

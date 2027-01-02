@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import type { ActionID, Actor, Scope } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
@@ -19,6 +19,8 @@ interface Sent {
 }
 
 async function setupTest(options: { readonly homeZone?: string } = {}) {
+  const kernelPorts = createKernelPorts();
+
   const words = z.object({
     threadID: z.string(),
     text: z.string(),
@@ -33,8 +35,9 @@ async function setupTest(options: { readonly homeZone?: string } = {}) {
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
 
   const service = threads.create({
-    actorID: assistant.id,
-    userID: user.id,
+    capability: kernelPorts.capability,
+    worker: assistant.id,
+    isUserMessage: (id) => id === user.id,
     operationsFor: () => [],
     isKindNamed: () => true,
     wakeLimit: { times: 4 },
@@ -97,6 +100,7 @@ async function setupTest(options: { readonly homeZone?: string } = {}) {
   });
 
   const host = await startTestHost({
+    ports: kernelPorts,
     features: [feature],
     services: [service],
     actors: [user, assistant],

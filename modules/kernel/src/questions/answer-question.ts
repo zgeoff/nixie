@@ -18,6 +18,7 @@ import { buildEditedInput } from './decisions/build-edited-input.ts';
 import type { AnswerFacts } from './decisions/pick-answer-step.ts';
 import { pickAnswerStep } from './decisions/pick-answer-step.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import { readQuestionAccess } from './read-question-access.ts';
 import type { GivenWhen, WriterClaim } from './types.ts';
 
 export interface AnswerArea {
@@ -36,6 +37,10 @@ export async function answerQuestion(
   const heldAtMs = when.kind === 'held' ? when.atMs : null;
 
   const before = await area.context.read(async (ktx) => {
+    if ((await readQuestionAccess(ktx, area.context, answerer, answer.questionID)) !== 'answer') {
+      return;
+    }
+
     const row = await readQuestionRow(ktx, answer.questionID);
 
     return row === undefined
@@ -88,6 +93,10 @@ export async function answerQuestion(
     return withWriteSkippingWait(area, async (ktx, marks) => {
       if (when.kind === 'now') {
         await when.checkAgain(ktx);
+      }
+
+      if ((await readQuestionAccess(ktx, area.context, answerer, answer.questionID)) !== 'answer') {
+        return { kind: 'unknown', questionID: answer.questionID };
       }
 
       const claimed = await claimQuestion(ktx, area.parts, {
