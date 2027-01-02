@@ -18,7 +18,9 @@ export async function nameConversationSubject(
     return null;
   }
 
-  const thread = await describeOrdinaryThread(subject.id, read);
+  const inboxID = subject.type === THREAD_SUBJECT_TYPE ? subject.id : undefined;
+
+  const thread = await describeOrdinaryThread(subject.id, read, inboxID);
 
   return thread === null ? null : `the thread “${thread.label}”`;
 }
