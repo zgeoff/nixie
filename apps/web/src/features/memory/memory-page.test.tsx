@@ -342,11 +342,11 @@ test('it says how many items went and how many are left when a forget of everyth
     text: alert.textContent,
     disabled: rendered
       .getByRole('button', { name: 'Forget everything for good' })
-      .hasAttribute('disabled'),
+      .getAttribute('aria-disabled'),
     retry: rendered.getByRole('button', { name: 'Count again' }).textContent,
   }).toStrictEqual({
     text: 'The forget did not finish. 1 item forgotten, 3 left. A rule refuses this: no forgetting on a Sunday.',
-    disabled: true,
+    disabled: 'true',
     retry: 'Count again',
   });
 });
@@ -2041,7 +2041,10 @@ test('it checks both lists again after the server refuses a stale first write', 
 
   const recount = await rendered.findByRole('button', { name: 'Count again' });
 
-  expect(rendered.getByRole('button', { name: 'Forget everything for good' })).toBeDisabled();
+  expect(rendered.getByRole('button', { name: 'Forget everything for good' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 
   const before = ctx.stub.calls.length;
 
@@ -2113,7 +2116,11 @@ test('it asks for a recount without guessing how many remain after a concurrent 
   expect(alert).toHaveTextContent('1 item forgotten. Count again');
   expect(alert).not.toHaveTextContent('1 left');
   expect(rendered.getByRole('button', { name: 'Count again' })).toBeEnabled();
-  expect(rendered.getByRole('button', { name: 'Forget everything for good' })).toBeDisabled();
+
+  expect(rendered.getByRole('button', { name: 'Forget everything for good' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 });
 
 test('it keeps results as the search changes without carrying over a pending memory selection', async () => {

@@ -80,3 +80,24 @@ test('it explains the interval before editing and keeps the hint when focus leav
   expect(rendered.getByText('min')).toBeVisible();
   expect(rendered.getByText('Wake idle agents. Clear to turn off.')).toBeVisible();
 });
+
+test('it keeps the field in reach of the keyboard while it saves', async () => {
+  const ctx = setupTest();
+
+  ctx.writeHeartbeat.mockReturnValueOnce(new Promise(() => {}));
+
+  const rendered = render(
+    <HeartbeatSetting minutes={null} isCatchingUp={false} writeHeartbeat={ctx.writeHeartbeat} />,
+    { nixie: ctx.nixie },
+  );
+
+  const field = rendered.getByRole('textbox');
+
+  await ctx.user.type(field, '15{Enter}');
+  await rendered.findByRole('button', { name: 'Saving…' });
+  await ctx.user.keyboard('5');
+
+  expect(field).toBeEnabled();
+  expect(field).toHaveFocus();
+  expect(field).toHaveValue('15');
+});

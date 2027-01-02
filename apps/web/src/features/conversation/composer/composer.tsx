@@ -154,6 +154,7 @@ export function Composer(props: ComposerProps): ReactNode {
           props.onInterrupt === undefined ? null : (
             <Pressable
               aria-label="Interrupt"
+              data-focus-key="message"
               disabled={isCatchingUp}
               icon="stop"
               kind="quiet"
@@ -181,6 +182,7 @@ export function Composer(props: ComposerProps): ReactNode {
           </div>
         }
         aria-label="Message"
+        data-focus-key="message"
         placeholder="Write a message"
         onChange={(event) => {
           const pending = pendingInput.current;

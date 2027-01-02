@@ -90,7 +90,7 @@ export function SectionLinks(props: SectionProps): ReactNode {
               key={entry.to}
               to={entry.to}
               className={link}
-              activeOptions={{ exact: entry.exact === true }}
+              activeOptions={{ exact: entry.exact === true, includeSearch: false }}
             >
               {entry.label}
             </Link>
@@ -118,7 +118,7 @@ export function PhoneLinks(props: SectionProps): ReactNode {
             className={link}
             key={entry.to}
             to={entry.to}
-            activeOptions={{ exact: entry.exact === true }}
+            activeOptions={{ exact: entry.exact === true, includeSearch: false }}
           >
             {entry.label}
           </Link>

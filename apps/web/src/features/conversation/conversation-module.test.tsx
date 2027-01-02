@@ -94,6 +94,10 @@ test('it shows a message that nixie gave up on before it could go as not sent, f
   await user.click(rendered.getByRole('button', { name: 'Discard' }));
 
   expect(rendered.queryByText('Order the bulbs')).toBeNull();
+
+  await waitFor(() => {
+    expect(document.body).not.toHaveFocus();
+  });
 });
 
 test('it shows the line of a fresh start below the old message once you press the button, and drops the failure notice', async () => {
@@ -152,7 +156,10 @@ test('it shows the line of a fresh start below the old message once you press th
     expect.stringMatching(/^Started fresh at /u),
   ]);
 
-  expect(rendered.getByRole('button', { name: 'Start fresh' })).toBeDisabled();
+  expect(rendered.getByRole('button', { name: 'Start fresh' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 });
 
 test('it reads the transcript again after your fresh start while its first read is on its way', async () => {

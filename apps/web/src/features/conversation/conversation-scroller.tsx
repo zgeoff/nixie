@@ -76,7 +76,7 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
 
     if (scroller !== null) {
       lastStart.current = isFollowing.current ? null : readStart(scroller);
-      lastHeight.current = scroller.scrollHeight;
+      lastEnd.current = readEnd(scroller);
       onEarlierWanted?.(isNearStart(scroller));
     }
   }, [onEarlierWanted, props.arrivals, props.sends, props.startKey]);
@@ -95,7 +95,7 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
     }
   }, [props.anchor, props.arrivals, props.startKey]);
 
-  const lastHeight = useFollowOnResize(scrollerRef, isFollowing, lastStart, onEarlierWanted);
+  const lastEnd = useFollowOnResize(scrollerRef, isFollowing, lastStart, onEarlierWanted);
 
   return (
     <div className={css({ flex: '1', minHeight: '0', position: 'relative' })}>
@@ -109,21 +109,18 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
           _focusVisible: { outlineOffset: '-3px' },
         })}
         onScroll={(event) => {
-          // A scroll from the last jump can arrive after pictures grew the list, before
-          // ResizeObserver has moved the view to its new end.
+          // A scroll from the last jump can arrive after pictures grew the list, or after the window
+          // changed its size, before ResizeObserver has moved the view to its new end.
           const view = event.currentTarget;
-          const previousEnd = lastHeight.current - view.clientHeight;
+          const previousEnd = lastEnd.current;
 
           isFollowing.current =
             isNearEnd(view) ||
-            (isFollowing.current &&
-              lastHeight.current > 0 &&
-              view.scrollHeight > lastHeight.current &&
-              view.scrollTop >= previousEnd - 1);
+            (isFollowing.current && previousEnd !== null && view.scrollTop >= previousEnd - 1);
 
           updateJump(!isFollowing.current);
 
-          lastHeight.current = view.scrollHeight;
+          lastEnd.current = readEnd(view);
           lastStart.current = isFollowing.current ? null : readStart(view);
           onEarlierWanted?.(isNearStart(view));
         }}
@@ -192,13 +189,18 @@ function readStart(scroller: HTMLElement): StartPosition | null {
   return element === undefined ? null : { element, top: readTop(scroller, element) };
 }
 
-const nearStart = 200;
-
 interface ScrollPosition {
   readonly clientHeight: number;
   readonly scrollHeight: number;
   readonly scrollTop: number;
 }
+
+// How far the view scrolls when it shows the latest message, or null before the page lays it out.
+function readEnd(element: ScrollPosition): number | null {
+  return element.scrollHeight === 0 ? null : element.scrollHeight - element.clientHeight;
+}
+
+const nearStart = 200;
 
 function isNearStart(element: ScrollPosition): boolean {
   return element.scrollTop <= nearStart;
@@ -209,8 +211,8 @@ function useFollowOnResize(
   isFollowing: RefObject<boolean>,
   lastStart: RefObject<StartPosition | null>,
   onEarlierWanted: ((isWanted: boolean) => void) | undefined,
-): RefObject<number> {
-  const lastHeight = useRef(0);
+): RefObject<number | null> {
+  const lastEnd = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -225,7 +227,7 @@ function useFollowOnResize(
       }
 
       lastStart.current = isFollowing.current ? null : readStart(scroller);
-      lastHeight.current = scroller.scrollHeight;
+      lastEnd.current = readEnd(scroller);
       onEarlierWanted?.(isNearStart(scroller));
     });
 
@@ -243,7 +245,7 @@ function useFollowOnResize(
     };
   }, [isFollowing, lastStart, onEarlierWanted, scrollerRef]);
 
-  return lastHeight;
+  return lastEnd;
 }
 
 const nearEnd = 48;

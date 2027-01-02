@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
+import { PressButton } from '../press-button/press-button.tsx';
 import { css, cx } from '../styled-system/css';
 
 type SwitchProps = {
@@ -66,8 +67,7 @@ const face = css({
 // A switch applies its change immediately. Its eyes match the monitor in the work window.
 export function Switch(props: SwitchProps): ReactNode {
   return (
-    <button
-      type="button"
+    <PressButton
       className={cx(button, focusRingStyles)}
       role="switch"
       aria-checked={props.isOn}
@@ -97,6 +97,6 @@ export function Switch(props: SwitchProps): ReactNode {
           </svg>
         </span>
       </span>
-    </button>
+    </PressButton>
   );
 }

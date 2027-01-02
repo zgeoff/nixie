@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import type { IconName } from '../icon/icon.tsx';
+import { PressButton } from '../press-button/press-button.tsx';
 import { PressFace, buildPressRootStyles } from './press-face.tsx';
 import type { PressableKind, PressableSize } from './types.ts';
 
@@ -33,8 +34,8 @@ export function Pressable(props: PressableProps) {
   const look = { isPressed: pressed === true || pressed === 'true', kind, shape, size };
 
   return (
-    <button type="button" {...buttonProps} className={buildPressRootStyles(look)}>
+    <PressButton {...buttonProps} className={buildPressRootStyles(look)}>
       <PressFace {...look} icon={icon} words={label} />
-    </button>
+    </PressButton>
   );
 }

@@ -464,7 +464,7 @@ test('it keeps the buttons off after a stale answer until the card shows the new
 
   const enabledEarly = rendered
     .getAllByRole('button')
-    .filter((button) => !button.hasAttribute('disabled'))
+    .filter((button) => !button.matches(':disabled, [aria-disabled=true]'))
     .map((button) => button.textContent);
 
   gate.resolve();
@@ -505,15 +505,16 @@ test('it turns the buttons on again after a stale answer when nixie has changed 
   await ctx.user.click(approve);
   await rendered.findByRole('alert', { name: 'What changed' });
 
-  const isOffEarly = approve.hasAttribute('disabled');
+  const isOffEarly = approve.matches(':disabled, [aria-disabled=true]');
 
   gate.resolve();
 
   await waitFor(() => {
-    expect(approve).toBeEnabled();
+    expect(approve).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   expect(isOffEarly).toBe(true);
+  expect(approve).toBeEnabled();
 });
 
 test('it shows no buttons, takes no more words and names no ending when a question leaves the list before the reply to your answer', async () => {

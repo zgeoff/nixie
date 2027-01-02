@@ -68,7 +68,7 @@ test('it starts fresh once, and stays off while the page still lacks the line af
 
   await user.click(button);
 
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
 
   expect(stub.calls).toStrictEqual([
     {

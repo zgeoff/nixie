@@ -233,3 +233,14 @@ test('it asks for older messages near the top alone', () => {
 
   expect(ctx.onEarlierWanted.mock.calls.slice(-2)).toStrictEqual([[true], [false]]);
 });
+
+test('it follows the latest message when the window narrows before the scroll to it arrives', () => {
+  const ctx = setupTest();
+
+  ctx.show({ arrivals: 2 }, { viewHeight: 590, listHeight: 1000, messageTop: 0 });
+  ctx.scrollTo(410, { viewHeight: 445, listHeight: 1700, messageTop: 0 });
+  ctx.resizeView({ viewHeight: 445, listHeight: 1700, messageTop: 0 });
+
+  expect(ctx.view.scrollTop).toBe(1700);
+  expect(ctx.rendered.queryByRole('button', { name: 'Back to latest' })).toBeNull();
+});

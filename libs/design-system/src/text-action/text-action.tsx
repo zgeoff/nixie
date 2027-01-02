@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { PressButton } from '../press-button/press-button.tsx';
 import { css, cva, cx } from '../styled-system/css';
 
 // 44 high to the touch, and 8 past the words on each side, with the extra pulled back, so it takes
@@ -38,7 +39,7 @@ const sizeStyles = cva({
 });
 
 const wordsStyles = css({
-  'button:enabled:is(:hover, [data-hover]) > &': {
+  'button:enabled:not([aria-disabled=true]):is(:hover, [data-hover]) > &': {
     _hoverable: {
       textDecorationLine: 'underline',
       textDecorationThickness: '1.5px',
@@ -56,8 +57,8 @@ export function TextAction(props: TextActionProps) {
   const { children, size, ...buttonProps } = props;
 
   return (
-    <button type="button" {...buttonProps} className={cx(actionStyles, sizeStyles({ size }))}>
+    <PressButton {...buttonProps} className={cx(actionStyles, sizeStyles({ size }))}>
       <span className={wordsStyles}>{children}</span>
-    </button>
+    </PressButton>
   );
 }

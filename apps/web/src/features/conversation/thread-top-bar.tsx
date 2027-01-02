@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { use, useEffect, useId, useRef, useState } from 'react';
 import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
 import { PageToolsContext } from '../../system/shell/page-tools-context.ts';
+import { usePanelRoom } from '../../system/shell/use-panel-room.ts';
 import { ThreadTitle } from './threads/thread-title.tsx';
 import { ThreadsLink } from './threads/threads-link.tsx';
 import type { ThreadRead } from './threads/types.ts';
@@ -31,7 +32,6 @@ const panel = cx(
     scrollbarWidth: 'thin',
     width: 'calc(100% - 1.5rem)',
     maxWidth: '26rem',
-    maxHeight: 'min(36rem, max(9rem, 100dvh - 12rem))',
     paddingInline: '4',
     gap: '2.5',
     top: 'calc(100% + 4px)',
@@ -94,10 +94,16 @@ export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
   const [isTruncated, setTruncated] = useState(false);
   const options = useRef<HTMLDetailsElement>(null);
   const people = useRef<HTMLDetailsElement>(null);
+  const optionsPanel = useRef<HTMLDivElement>(null);
+  const peoplePanel = useRef<HTMLDivElement>(null);
   const [showingPeople, setShowingPeople] = useState(false);
   const [hasShownPeople, setShownPeople] = useState(false);
   const [isOpen, setOpen] = useState(false);
   const panelID = useId();
+
+  usePanelRoom(optionsPanel, isOpen);
+  usePanelRoom(peoplePanel, showingPeople);
+
   const names = props.people.map((person) => person.name).join(', ');
 
   const closeOptions = (): void => {
@@ -187,7 +193,7 @@ export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
                 {names === '' ? 'Participants' : `With ${names}`}
               </span>
             </summary>
-            <div className={panel} data-people="" id={panelID}>
+            <div className={panel} data-people="" id={panelID} ref={peoplePanel}>
               {hasShownPeople ? props.participants : null}
             </div>
           </details>
@@ -221,7 +227,7 @@ export function ThreadTopBar(props: ThreadTopBarProps): ReactNode {
         >
           Options
         </summary>
-        <div className={panel} data-options="">
+        <div className={panel} data-options="" ref={optionsPanel}>
           {isTruncated ? (
             <p
               className={css({

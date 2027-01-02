@@ -213,7 +213,7 @@ export function AppShell(props: AppShellProps): ReactNode {
           <nav aria-label="Main" className={barNav}>
             {entries.map((entry) => (
               <Link
-                activeOptions={{ exact: entry.exact === true }}
+                activeOptions={{ exact: entry.exact === true, includeSearch: false }}
                 className={navLink}
                 key={entry.to}
                 to={entry.to}
@@ -285,7 +285,7 @@ export function AppShell(props: AppShellProps): ReactNode {
               <nav aria-label="Main" className={drawerNav}>
                 {entries.map((entry) => (
                   <Link
-                    activeOptions={{ exact: entry.exact === true }}
+                    activeOptions={{ exact: entry.exact === true, includeSearch: false }}
                     className={navLink}
                     key={entry.to}
                     onClick={closeDrawer}

@@ -675,3 +675,69 @@ test.each([
 
   expect(rendered.getByRole('link', { name: 'Rock garden' })).toBe(link);
 });
+
+test.each([
+  { path: '/?message=msg-4', name: 'Main conversation' },
+  { path: '/threads/loft?message=msg-4', name: 'Loft drawings' },
+])('it marks $name as current when the address names one of its messages', async (row) => {
+  const stub = buildStubNixie({
+    'agents.list': { agents: [], defaultAgentID: null },
+    'conversation.list': {
+      items: [
+        {
+          threadID: 'loft',
+          subject: 'Loft drawings',
+          heartbeatMinutes: null,
+          participants: [],
+          membershipVersion: 1,
+          messageID: null,
+        },
+      ],
+      next: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<ThreadSidebar />, {
+    nixie: stub.nixie,
+    modules: [conversationModule],
+  });
+
+  await rendered.findByRole('link', { name: 'Loft drawings' });
+
+  act(() => {
+    rendered.router.history.push(row.path);
+  });
+
+  await rendered.findByRole('link', { current: 'page' });
+
+  expect(
+    rendered.getAllByRole('link', { current: 'page' }).map((link) => link.textContent),
+  ).toStrictEqual([row.name]);
+});
+
+test('it keeps the focus on the pin of a thread that moves between the lists', async () => {
+  const stub = buildStubNixie({
+    'conversation.list': {
+      items: ['loft', 'roof'].map((threadID) => ({
+        threadID,
+        subject: `The ${threadID}`,
+        heartbeatMinutes: null,
+        participants: [],
+        membershipVersion: 1,
+        messageID: null,
+      })),
+      next: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<ThreadSidebar />, { nixie: stub.nixie });
+  const user = userEvent.setup();
+
+  const pin = await rendered.findByRole('button', { name: 'Pin The loft' });
+
+  await user.click(pin);
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Unpin The loft' })).toHaveFocus();
+  });
+});

@@ -3745,3 +3745,154 @@ test('it keeps drafts for the public thread but closes the inspector when you fo
 
   expect(rendered.getByRole('checkbox', { name: 'Model input' })).not.toBeChecked();
 });
+
+test('it shows nobody working on a message that a paused thread keeps waiting', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [
+      {
+        subject: { type: 'conversation.thread', id: 'orchard' },
+        reason: 'kernel.paused',
+        sinceMs: 1000,
+      },
+    ],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  await ctx.rendered.findByText('This conversation is paused. Open Options to resume it.');
+
+  await ctx.user.type(
+    ctx.rendered.getByRole('textbox', { name: 'Message' }),
+    'Check the gate.{Enter}',
+  );
+
+  await ctx.rendered.findByText('Sent');
+
+  expect(ctx.rendered.queryByRole('progressbar')).toBeNull();
+});
+
+test('it keeps the focus in Options through a pause, so Escape closes them', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  ctx.stub.updateValue('kernel.pause', null);
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  const options = ctx.rendered.getByText('Options');
+
+  await ctx.user.click(options);
+
+  const pause = await ctx.rendered.findByRole('button', { name: 'Pause thread' });
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [
+      {
+        subject: { type: 'conversation.thread', id: 'orchard' },
+        reason: 'kernel.paused',
+        sinceMs: 1000,
+      },
+    ],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  await ctx.user.click(pause);
+
+  const resume = await ctx.rendered.findByRole('button', { name: 'Resume thread' });
+
+  expect(resume).toHaveFocus();
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(options.closest('details')).not.toHaveAttribute('open');
+  expect(options).toHaveFocus();
+});
+
+test('it moves the focus to a control that stays when you cancel a queued send', async () => {
+  const ctx = setupTest();
+  const activity = { nextAfterSeq: 0, nextBeforeSeq: null, hasMore: false, isStoppedEarly: false };
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  ctx.stub.updateValue('conversation.stop', { stopped: [] });
+
+  ctx.stub.updateValue('kernel.activity', {
+    ...activity,
+    records: [
+      buildMockActionRecord({
+        operation: 'mail.send',
+        summary: { sentence: 'Send the pruning plan', fields: [] },
+        cause: [{ type: 'threads.thread', id: 'orchard-inbox' }],
+        sends: [{ sendID: 'plan', outcome: 'pending', state: 'queued' }],
+      }),
+    ],
+  });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByText('Options'));
+
+  const cancel = await ctx.rendered.findByRole('button', {
+    name: 'Cancel outgoing send, Send the pruning plan',
+  });
+
+  ctx.stub.updateValue('kernel.activity', { ...activity, records: [] });
+
+  await ctx.user.click(cancel);
+
+  await waitFor(() => {
+    expect(cancel).not.toBeInTheDocument();
+  });
+
+  await waitFor(() => {
+    expect(ctx.rendered.getByRole('button', { name: 'Stop now' })).toHaveFocus();
+  });
+});
+
+test('it moves the focus to the message box when the turn you interrupted ends', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  const [stream] = ctx.streams.opened;
+  const turn = { threadID: 'orchard-inbox', turnID: 'turn-1' };
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+  stream?.push({ kind: 'preview', preview: { kind: 'turn-started', ...turn } });
+
+  const interrupt = await ctx.rendered.findByRole('button', { name: 'Interrupt' });
+
+  await waitFor(() => {
+    expect(interrupt).toBeEnabled();
+  });
+
+  await ctx.user.click(interrupt);
+
+  stream?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-ended', ...turn, outcome: 'interrupted' },
+  });
+
+  await waitFor(() => {
+    expect(ctx.rendered.getByRole('textbox', { name: 'Message' })).toHaveFocus();
+  });
+});

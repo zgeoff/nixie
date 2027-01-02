@@ -167,7 +167,9 @@ test('it takes no press on the next card for a moment, so a double press answers
     rendered.getByRole('button', { name }),
   );
 
-  const areOffAtFirst = buttons.map((button) => button.closest('[disabled]') !== null);
+  const areOffAtFirst = buttons.map(
+    (button) => button.closest('[disabled], [aria-disabled=true]') !== null,
+  );
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
 

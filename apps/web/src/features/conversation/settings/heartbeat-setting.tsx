@@ -54,7 +54,6 @@ export function HeartbeatSetting(props: HeartbeatSettingProps): ReactNode {
               aria-describedby={ids.describedBy}
               aria-invalid={heartbeat === null}
               aria-label="Minutes between heartbeats"
-              disabled={write.isPending}
               inputMode="numeric"
               label="Heartbeat"
               labelPlacement="hidden"
@@ -64,6 +63,7 @@ export function HeartbeatSetting(props: HeartbeatSettingProps): ReactNode {
                 write.reset();
               }}
               placeholder="Off"
+              readOnly={write.isPending}
               size={4}
               suffix="min"
               value={text}

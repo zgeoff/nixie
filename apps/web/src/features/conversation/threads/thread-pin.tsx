@@ -16,6 +16,7 @@ export function ThreadPin(props: ThreadPinProps): ReactNode {
     <Pressable
       aria-label={label}
       aria-pressed={props.isPinned}
+      data-focus-key={`pin/${props.threadID}`}
       icon="pin"
       kind="quiet"
       onClick={() => {

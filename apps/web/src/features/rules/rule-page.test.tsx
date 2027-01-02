@@ -114,11 +114,11 @@ test('it says a rule was forgotten while you wrote, keeps the draft and saves no
   expect({
     role: alert.role,
     name: rendered.getByLabelText('Name'),
-    save: rendered.getByRole('button', { name: 'Save' }),
+    save: rendered.getByRole('button', { name: 'Save' }).getAttribute('aria-disabled'),
   }).toStrictEqual({
     role: 'alert',
     name: expect.objectContaining({ value: 'seed orders in spring' }),
-    save: expect.objectContaining({ disabled: true }),
+    save: 'true',
   });
 });
 
@@ -308,7 +308,10 @@ test('it says that the rule changed when a retire comes too late, and retires th
 
   await rendered.findByText(/Version 4 · changed/u);
 
-  expect(rendered.getByRole('button', { name: 'Retire rule' })).toBeDisabled();
+  expect(rendered.getByRole('button', { name: 'Retire rule' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Keep' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Retire' }));

@@ -596,7 +596,7 @@ test('it directs you to Approvals when adding an agent asks first', async () => 
   const status = await rendered.findByRole('status');
 
   expect(status).toHaveTextContent('Open Approvals to review this request.');
-  expect(submit).toBeDisabled();
+  expect(submit).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('it clears model and tool overrides and disables memory when you save those changes', async () => {

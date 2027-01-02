@@ -2419,7 +2419,10 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
 
   const first = await page.waitForText('row-30.csv');
 
-  await page.waitForSelector('main ul[aria-label="Files"]:not(:has(button:disabled))');
+  await page.waitForSelector(
+    'main ul[aria-label="Files"]:not(:has(button:is(:disabled, [aria-disabled=true])))',
+  );
+
   await page.view.evaluate("document.querySelector('main').scrollIntoView({ block: 'end' })");
   await page.waitForText('row-32.csv');
 

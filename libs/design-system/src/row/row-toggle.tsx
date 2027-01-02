@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { PressButton } from '../press-button/press-button.tsx';
 import { css } from '../styled-system/css';
 
 const toggleStyles = css({
@@ -30,14 +31,13 @@ export function RowToggle(props: RowToggleProps): ReactNode {
   const { children, isOpen, onToggle, ...buttonProps } = props;
 
   return (
-    <button
+    <PressButton
       {...buttonProps}
       aria-expanded={isOpen}
       className={toggleStyles}
       onClick={() => {
         onToggle(!isOpen);
       }}
-      type="button"
     >
       <span className={css({ minWidth: '0' })}>{children}</span>
       <svg aria-hidden="true" className={markStyles} height="18" viewBox="0 0 18 18" width="18">
@@ -49,6 +49,6 @@ export function RowToggle(props: RowToggleProps): ReactNode {
           strokeWidth="2"
         />
       </svg>
-    </button>
+    </PressButton>
   );
 }
