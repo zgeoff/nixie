@@ -23,8 +23,8 @@ you can open each tool it used, and forget the action's input and result.
 
 - Open "Gossip". Search for words from a summary or a result. Choose "Still open" to find pending
   actions or use "Who" to filter the actions you have loaded.
-- Follow the Activity link on an answered card. Check the expanded row and the earlier actions below
-  it. Press "Latest" to return to the newest actions.
+- Press "View action" beside a waiting send on `/failures`. Check the expanded row and the earlier
+  actions below it. Press "Latest" to return to the newest actions.
 - For the forget and the working line, stay on the conversation while a turn works. The working line
   also needs a model for "Working updates" on `/models`.
 
@@ -47,11 +47,11 @@ bun verify browser snapshot --until-text 'Counting the herons'
 
 Forget an earlier message while the turn is held. Check that the turn continues.
 
-Wait for "The count is in." Reload the conversation and press the blocks below that reply. Open a
-notebook write by its ref. In "Tool actions", press "Forget", then "Forget for good". Check that the
-note in Notebook still has its text and the transcript still holds the tool call. Find the erased
-action's `subject_id` in the query below. Open `/activity?action=<subject_id>` and check that the
-action's input and result are gone.
+Wait for "The count is in." Reload the conversation and press the blocks below that reply. Expand
+the tool count and open a notebook write by its ref. In "Tool actions", press "Forget", then "Forget
+for good". Check that the note in Notebook still has its text and the transcript still holds the
+tool call. Find the erased action's `subject_id` in the query below. Open
+`/activity?action=<subject_id>` and check that the action's input and result are gone.
 
 ```wringer
 bun verify browser click --role link --name Gossip

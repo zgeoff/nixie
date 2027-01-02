@@ -51,7 +51,7 @@ Open `/widgets`. In "Search widgets", type `Harbour`. Open "Tides" and check its
 "index.html" to read the source of the refresh button. When the formatting changes, use "Show
 original" to compare it with the text you wrote.
 
-Opening a widget leaves it undrawn. Choose "Harbour" under "Preview inputs" and press "Preview".
+Opening a widget doesn't draw it. Choose "Harbour" under "Preview inputs" and press "Preview".
 Without a renderer, look for the reason the picture is missing. With a renderer, check the picture
 for the port name. Change the inputs and check that the previous picture disappears. Return to
 `/my-screen` before the tap check.

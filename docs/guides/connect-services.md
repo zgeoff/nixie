@@ -31,7 +31,7 @@ tell you the short-lived code. The code can appear in the log.
 | Questions about a recording             | "Recordings"       | an API key from Google Gemini                   | [Recordings](recordings.md)                          |
 | Web search                              | "Web search"       | an API key from Kagi                            | [Web search](#web-search)                            |
 | Drawing                                 | "Drawing settings" | an API key from OpenAI, Google Gemini or Venice | [Drawing](#drawing)                                  |
-| Notices on your phone or computer       | "Notices"          | permission in each browser                      | [Notices](notices.md)                                |
+| Notices on your phone or computer       | "This browser"     | permission in each browser                      | [Notices](notices.md)                                |
 | A wall screen                           | "All screens"      | a tablet or a monitor with a browser            | [Wall screen](wall-screen.md)                        |
 | Card payments                           | "Vault"            | a card and the assistant's computer             | [Pay with a card](wallet.md)                         |
 | Coding sessions                         | "Coding service"   | an atc gateway                                  | [Coding service](coding-service.md)                  |

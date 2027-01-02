@@ -9,9 +9,11 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 
 ## Sub-features
 
-- On `/places`, search by name or destination. Results update as you type. Choose Known, Blocked or
-  Yours to narrow the results. Press Escape in Search places to clear the text and keep the filter.
-- Add a place as Known or Blocked. Give it a name if you like. Look for the result in the dialog.
+- On `/places`, search by name or destination. Results update as you type. Choose "Known", "Blocked"
+  or "Yours" to narrow the results. Press Escape in "Search places" to clear the text and keep the
+  filter.
+- Add a place as "Known" or "Blocked". Give it a name if you like. Look for the result in the
+  dialog.
 - Press "Edit" to change the name or status. Open the three dots to remove a place. Use a passkey to
   lift a block, including when removing a blocked place.
 - In Approvals, mark up to 20 places or people known on one card from the assistant. You need no

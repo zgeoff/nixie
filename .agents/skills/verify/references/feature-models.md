@@ -175,4 +175,4 @@ a fresh message to use the queued reply.
 - Leaving setup during sign-in drops the remaining steps. Check the account before allowing
   anything. When a sign-in can't prove it's the same account, replacement leaves the old one alone.
 - Reload the page to check the saved choice because nixie seals the choice in the event log.
-- Read a long snapshot in its evidence file to find the button beside a particular account.
+- Read a long snapshot in its evidence file to find the link of a particular account.

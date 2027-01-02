@@ -17,8 +17,8 @@ takes a passkey tap.
 - new-code: the user replaces the recovery code.
 - another-passkey: under "Locked secrets", follow "Manage passkeys" for ordinary registration. A
   sign-in passkey needs separate access to existing locks. When an active passkey opens the locks,
-  look for "Add a passkey for Vault", then press "Add with a passkey" in the dialog. It can grant
-  access during registration if the browser supports it. Can't be driven: a tab's virtual
+  look for "Add a passkey for Vault", then press "Add with a passkey" in the dialog. The new passkey
+  can get access during registration if the browser supports it. Can't be driven: a tab's virtual
   authenticator refuses a second passkey for nixie.
 
 ## How a user reaches it

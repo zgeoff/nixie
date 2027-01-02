@@ -22,5 +22,5 @@ number and for each text.
 The assistant asks you before it texts a number that you don't know. To stop the question for one
 person, add their number as "Known" on the "Places" page.
 
-To change the key, press "Replace the key". To stop, press "Disconnect", then release the number at
-Twilio, which charges for it until you do.
+To change the key, press "Replace the key". To stop, press "Disconnect" and confirm with "Disconnect
+it". Then release the number at Twilio, which charges for it until you do.

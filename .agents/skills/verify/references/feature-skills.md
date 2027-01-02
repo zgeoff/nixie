@@ -5,8 +5,8 @@ the assistant can edit, retire or restore the same skill and share its history.
 
 ## Sub-features
 
-- list: check each skill's version and "On" or "Off" switch at `/skills`. Tick "Show retired skills"
-  to include retired skills.
+- list: check each skill's version and its "Use <name>" switch at `/skills`. Tick "Show retired
+  skills" to include retired skills.
 - add: press "Add a skill", then write the files in "Write a skill". Switch to "Import folder" and
   back, close the dialog and reopen it. Check your draft. When a skill already exists, nixie asks
   before replacing it. Can't be driven: "Choose folder" opens the browser's own file picker.

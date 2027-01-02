@@ -14,7 +14,8 @@ that thread and wakes the chosen agent or everyone there.
   records". nixie sends no phone notification.
 - recipient: without `agentID`, every agent in the thread receives the news, including agents who
   joined later. With `agentID`, only the chosen agent does. Removing that agent stops the trigger.
-- Before removing an agent in "Options" or retiring one on Agents, check which triggers would stop.
+- Before removing an agent under "Participants" or retiring one on Agents, check which triggers
+  would stop.
 - In the model input, check that nixie marks the words of an outside event as outside content.
 - triggers-page: on `/triggers`, check what each trigger waits for, its next time and whom it wakes.
   Follow the thread link to its conversation. If a trigger can't wake anyone, look for the reason in

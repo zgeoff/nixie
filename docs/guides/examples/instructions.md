@@ -1,8 +1,8 @@
 # Example instructions
 
 nixie comes with no persona, and with prompts that say how it works. Open **Instructions** and
-choose an **Agent**. Pick a **Thread** and press **Preview full prompt** to see the system prompt
-for that conversation. Choose **No thread** to preview the agent on its own.
+choose an **Agent**. Pick a **Thread** to preview the system prompt for that conversation, or **No
+thread** to preview the agent on its own. If the preview is hidden, press **Preview full prompt**.
 
 Press **Edit** in the section you want and enter your words. While you write in **Persona**, **Agent
 instructions** or **Shared guidance**, an open preview shows your draft in the full prompt. When the
@@ -45,8 +45,8 @@ When nothing changed, say so in one line.
 ## When an instruction doesn't work out
 
 - Press "Reset" under a part to put its built-in text back.
-- To bring back an earlier version, find it under "History" and press "Show what version 2 changed",
-  with its own number. Then press "Use this text", and "Save".
+- To bring back an earlier version, find it under "History" and press "Show changes" beside it. For
+  an older one, press "Show earlier versions" first. Then press "Use this text", and "Save".
 - Keep the safety text in **Shared guidance** so the agent knows how to read outside content such as
   mail. If you edit the safety text in **Shared guidance**, check the safety warning in the preview
   before you save.

@@ -104,11 +104,11 @@ first passkey. Enter the code if prompted.
 
 ## Recover access
 
-1. If the browser is locked and you lost its passkey, press "Sign out". If nixie warns about
-   messages it may never have received, continue only if you accept losing them. To delete those
-   messages, press "Sign out and remove it" or "Sign out and remove them". To sign back in, enter a
-   [fresh host code](#add-a-passkey-with-a-code) in "Enrolment code". Fill in "Device name" and
-   press "Enrol".
+1. If the browser is locked and you lost its passkey, press "Sign out", then "Sign out now". If
+   nixie warns about messages it may never have received, continue only if you accept losing them.
+   In that case, press "Sign out and remove it" or "Sign out and remove them" instead. To sign back
+   in, enter a [fresh host code](#add-a-passkey-with-a-code) in "Enrolment code". Fill in "Device
+   name" and press "Enrol".
 2. If you need a passkey, press "Add a passkey" when offered or
    [add one with a code](#add-a-passkey-with-a-code). Check that you have the recovery code before
    replacing passkeys. If "Remove my other passkeys" is ticked, "Remove them and add this one"
@@ -133,7 +133,7 @@ You need a passkey that still opens the locks. Without one, nixie can't replace 
 1. In "Entries", search by label, site, username or group. Open the three dots beside the account
    and choose "Edit".
 2. After changing the password on the site, type it in "New password".
-3. Press "Save changes". For a locked entry, use a passkey that opens the locks. The field clears.
+3. Press "Save changes". For a locked entry, use a passkey that opens the locks. The dialog closes.
    Only the saved copy changes. The entry keeps its lock.
 
 ## Forget the entry

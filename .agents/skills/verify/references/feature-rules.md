@@ -85,8 +85,8 @@ To read why, open the counts below the reply and inspect the refused `rules.chan
 When a thread proposes a mandate, nixie tells that thread when the mandate starts and ends. When you
 start one from the "Rules" page, nixie tells no thread.
 
-Open "Start a mandate". Limit each rule by action, place or another condition. A price alone won't
-do. Use "Add a rule" for another rule and switch between rules with "Mandate rule". Leave "Ends"
+Open "Start a mandate". Limit each rule by action, place or another condition. A price alone isn't
+enough. Use "Add a rule" for another rule and switch between rules with "Mandate rule". Leave "Ends"
 blank for the next midnight.
 
 ```wringer

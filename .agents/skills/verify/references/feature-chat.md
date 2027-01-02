@@ -30,9 +30,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   words of the answer it had shown. Your next message starts a turn. In a thread with several
   agents, each agent that works has a button of its own, such as "Interrupt Wren".
 - live work: press "Show what nixie is doing" to check work without moving the conversation. Expand
-  a recent file or open a schedule. An active [computer](feature-computer.md) appears here without
-  waking the assistant. "Watch live" can wake a sleeping computer. Press Escape to close the window.
-  Open an active thread or follow "See all activity" to Gossip.
+  a recent picture or open a schedule. An active [computer](feature-computer.md) appears here
+  without waking the assistant. "Watch live" can wake a sleeping computer. Press Escape to close the
+  window. Open an active thread or follow "See all activity" to Gossip.
 - options: open "Options" to inspect model input, show transcript records, start fresh, pause or
   stop this thread, or cancel outgoing sends and timers. Press "Options" again to close the menu. To
   change a model, open "Participants" and choose a model beside an agent.
@@ -254,8 +254,8 @@ To cancel a queued send, use `local`, where a stand-in takes the mail. nixie sen
 so a fifth waits in the queue while the stand-in is silent. Connect the mailbox as the
 [mail map](feature-mail.md) says, and run `action answer-sends --as taken-in-silence`. Queue one
 reply whose `--tool-calls` makes 5 `mail_send` calls, each to a different unknown address, and send
-a message. Queue 5 plain replies for the turns that your approvals can start. Then approve all 5
-cards with one press on `/approvals`, go to `/`, open "Options" and find the outgoing sends.
+a message. Queue 5 plain replies for the turns that your approvals can start. On `/approvals`, press
+"Select all 5", then "Approve selected". Go to `/`, open "Options" and find the outgoing sends.
 
 You have about a minute before nixie gives up on the first mails and sends the fifth. Press "Cancel"
 beside the one send in the list, and wait for "Send cancellation recorded." Then run
@@ -308,7 +308,7 @@ bun verify browser snapshot --until-text 'forgotten'
 ```
 
 First check that [request copies](feature-models.md) are available. To download a copy, press "Keep
-them for a day" at `/models`. Go back to `/`, queue a reply and send a message. Then open "Options",
+for 24 hours" at `/models`. Go back to `/`, queue a reply and send a message. Then open "Options",
 turn on the switch and press the button under the request's record:
 
 ```wringer

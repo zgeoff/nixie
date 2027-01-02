@@ -17,8 +17,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   that nixie omits the user's account name from the warning, because the warning can appear on a
   locked screen.
 - platform issues: look for a link to the affected page. Check that it appears and clears without
-  reloading. An issue only you can fix appears at the first check. Others appear after ten minutes.
-  A browser with notices on includes the issue in the notice of waiting cards.
+  reloading. An issue only the user can fix appears at the first check. Others appear after ten
+  minutes. A browser with notices on includes the issue in the notice of waiting cards.
 - issue triggers: an agent can ask to hear when a platform issue starts or clears.
 - addresses: `/health/ready` reports only nixie's overall status as JSON.
 

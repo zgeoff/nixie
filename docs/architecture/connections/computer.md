@@ -49,9 +49,9 @@ assistant. Even after a restart, the server can end a take-over without the orig
 
 The user can open the work window while the assistant uses the computer. The window requests
 `computer.watch` with `preview: true`. After the usual checks, the server waits for a desktop that
-another connection already holds. Each preview uses a separate connection to that desktop. It closes
-when the desktop goes away. A preview accepts no keyboard, pointer or clipboard input, sends no
-arrival or departure to the assistant and cannot start the desktop or keep it awake.
+another connection already holds. Each preview uses a separate connection to that desktop, and the
+connection closes when the desktop goes away. A preview accepts no keyboard, pointer or clipboard
+input, sends no arrival or departure to the assistant and cannot start the desktop or keep it awake.
 
 When the user chooses "Watch live" or opens the Computer page, the watch can start the desktop. The
 assistant hears when the user starts and stops watching.
