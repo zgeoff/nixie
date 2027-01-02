@@ -1140,3 +1140,98 @@ test.each(['before', 'during'])(
     expect(after).toBeEmpty();
   },
 );
+
+test('it keeps a refusal if the cause stops between judging and recording an allowance', async () => {
+  const ctx = await setupTest();
+  const actor = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+  const cause = [{ type: 'kernel.actor', id: actor.id }];
+  const ticket = ctx.capability([], { cause });
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const reaches = [{ origin: place, scope }];
+
+  ctx.rules.places.set(place, 'deny');
+
+  const first = await ctx.open(reaches, { origin: ctx.you.origin });
+
+  first.close();
+  ctx.rules.places.set(place, 'allow');
+
+  const write = ctx.store.withWriteTransaction;
+
+  Object.assign(ctx.store, {
+    withWriteTransaction: async (work: Parameters<typeof write>[0]) => {
+      Object.assign(ctx.store, { withWriteTransaction: write });
+
+      await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, actor.id));
+
+      return write(work);
+    },
+  });
+
+  const next = await ctx.open(reaches, { origin: ticket.origin });
+
+  next.close();
+
+  const after = await ctx.readRefused();
+
+  expect(ticket.stopped.aborted).toBeTrue();
+  expect(ctx.over.signal.aborted).toBeFalse();
+  expect(after).toMatchObject([{ origin: place, sinceMs: 0 }]);
+});
+
+test.each(['recorded', 'failed'])(
+  'it keeps the current place after restart when a stopped trip’s ruling is %s',
+  async (outcome) => {
+    const ctx = await setupTest();
+    const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+
+    await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+
+    const host = await ctx.restartRadio();
+
+    const you = host.capability();
+    const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+    const place = 'https://north.example';
+
+    ctx.rules.places.set(place, 'deny');
+
+    const first = await ctx.open([{ origin: place, scope }], { origin: you.origin });
+
+    first.close();
+
+    const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
+
+    if (outcome === 'failed') {
+      const write = host.store.withWriteTransaction;
+
+      Object.assign(host.store, {
+        withWriteTransaction: () => {
+          Object.assign(host.store, { withWriteTransaction: write });
+
+          return Promise.reject(new Error('the disk is full'));
+        },
+      });
+    }
+
+    const next = ctx.open([{ origin: 'https://south.example', scope }], { origin });
+
+    if (outcome === 'failed') {
+      await expect(next).rejects.toThrow('the disk is full');
+    } else {
+      const opened = await next;
+
+      opened.close();
+
+      expect(opened.refused).toHaveLength(1);
+    }
+
+    const status = await you.act('kernel.status', {});
+
+    expect(status).toMatchObject({
+      kind: 'done',
+      value: { refusedPlaces: [{ origin: place, sinceMs: 0 }] },
+    });
+  },
+);

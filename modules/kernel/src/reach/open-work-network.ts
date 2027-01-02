@@ -107,21 +107,7 @@ export async function openWorkNetwork(
       ? ended
       : AbortSignal.any([ended, context.grants.signalFor(caller.cause)]);
 
-  const refusals = interrupted.aborted
-    ? null
-    : context.refusedPlaces.open(
-        by,
-        [...named.map((entry) => entry.place), ...malformed.map(() => MALFORMED_PLACE)],
-        scope,
-      );
-
-  if (refusals !== null) {
-    interrupted.addEventListener('abort', refusals.end, { once: true });
-
-    for (const reason of malformed) {
-      refusals.add(MALFORMED_PLACE, reason);
-    }
-  }
+  let refusals: ReturnType<typeof context.refusedPlaces.open> | null = null;
 
   // Starts the time that an answer stands. It sleeps for that time, because the clock can be set back.
   const startAge = (): AnswerAge => {
@@ -194,11 +180,9 @@ export async function openWorkNetwork(
     }
   };
 
-  // Has the rules judge these places. A refusal holds at once, and a new allow only once it is
-  // recorded, so nothing goes out that the store could not take the record of.
-  const judge = async (entries: readonly Standing[]): Promise<void> => {
-    const found = await readFound(deps, by, entries, answers);
-
+  // A refusal holds at once, and a new allow only once it is recorded, so nothing goes out
+  // that the store could not take the record of.
+  const applyRulings = async (found: readonly FoundPlace[]): Promise<void> => {
     holdTo(found.filter((pair) => !pair.judged.isAllowed || pair.entry.judged.isAllowed));
 
     try {
@@ -212,7 +196,25 @@ export async function openWorkNetwork(
   };
 
   try {
-    await judge(standings);
+    const initial = await readFound(deps, by, standings, answers);
+
+    // Opening a new set of places retires the previous set. Check for a stored
+    // stop first, since a stop before this process started has no live signal.
+    if (!interrupted.aborted && !initial.some((pair) => pair.judged.isStopped === true)) {
+      refusals = context.refusedPlaces.open(
+        by,
+        [...named.map((entry) => entry.place), ...malformed.map(() => MALFORMED_PLACE)],
+        scope,
+      );
+
+      interrupted.addEventListener('abort', refusals.end, { once: true });
+
+      for (const reason of malformed) {
+        refusals.add(MALFORMED_PLACE, reason);
+      }
+    }
+
+    await applyRulings(initial);
   } catch (error) {
     end.abort(error);
     throw error;
@@ -224,8 +226,11 @@ export async function openWorkNetwork(
   const enter = async (url: string, isAskedAfresh: boolean): Promise<readonly Standing[]> => {
     const origin = toRequestOrigin(url);
     const atSite = standings.filter((entry) => entry.place.origin === origin);
+    const due = atSite.filter((entry) => isDue(entry, context.clock.now(), isAskedAfresh));
 
-    await judge(atSite.filter((entry) => isDue(entry, context.clock.now(), isAskedAfresh)));
+    const found = await readFound(deps, by, due, answers);
+
+    await applyRulings(found);
 
     // An answer that took longer than it stands is no answer any more.
     const open = atSite.filter(
