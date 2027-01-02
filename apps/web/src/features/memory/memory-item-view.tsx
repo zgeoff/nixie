@@ -123,7 +123,7 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
                 .filter((part) => part !== null)
                 .join(' · ')
         }
-        title={item?.gist || 'Memory'}
+        title={pickWords(item?.gist) ?? 'Memory'}
         titleRef={title}
       />
       {isForgotten ? (
@@ -172,6 +172,11 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
       )}
     </>
   );
+}
+
+// A memory can hold empty words, which name nothing.
+function pickWords(words: string | null | undefined): string | null {
+  return words === undefined || words === '' ? null : words;
 }
 
 interface MemoryItemBodyProps {
@@ -252,8 +257,8 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
           <p className={css({ whiteSpace: 'pre-wrap' })}>{shown.text ?? 'No words kept.'}</p>
           <FactList
             facts={[
-              ...(shown.gist ? [{ label: 'In one line', value: shown.gist }] : []),
-              ...(shown.topic ? [{ label: 'Topic', value: shown.topic }] : []),
+              ...collectWords('In one line', shown.gist),
+              ...collectWords('Topic', shown.topic),
               ...(shown.untilMs === null
                 ? []
                 : [{ label: 'True until', value: <ShownTime atMs={shown.untilMs} /> }]),
@@ -288,4 +293,10 @@ function collectOrigin(written: MemoryItem | MemoryVersion, atMs: number) {
     { label: 'Saved', value: <ShownTime atMs={atMs} /> },
     ...(written.quote === undefined ? [] : [{ label: 'Quote', value: <q>{written.quote}</q> }]),
   ];
+}
+
+function collectWords(label: string, words: string | null | undefined) {
+  const value = pickWords(words);
+
+  return value === null ? [] : [{ label, value }];
 }
