@@ -206,6 +206,16 @@ test('it scrubs an added PIN of 3 digits only where it stands alone', () => {
   expect(scrub.scrubText('PIN 472, order 54721')).toBe('PIN [secret removed], order 54721');
 });
 
+test('it leaves words alone that hold a PIN with no digit in it', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('x', { hide: 'as-lone-digits' });
+
+  expect(scrub.scrubText('The next box, at https://x.example')).toBe(
+    'The next box, at https://x.example',
+  );
+});
+
 test('it keeps the mark of a value when one that took its mark is named again', () => {
   const scrub = createSecretScrub();
 
