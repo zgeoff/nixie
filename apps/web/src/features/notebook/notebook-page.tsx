@@ -16,12 +16,13 @@ import {
   TickRow,
   errorWordsStyles,
 } from '@heynixie/design-system';
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
 import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
@@ -64,12 +65,10 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
     queryFn: (context) => readNotes(nixie, read, isSelf, context.pageParam),
     initialPageParam: firstPage,
     getNextPageParam: (last) => last.next,
-
-    // the notes of the last search stay until the new ones come
-    placeholderData: keepPreviousData,
+    ...buildSearchOptions(),
   });
 
-  const matches = useKeptMatches(notes, isSelf);
+  const matches = useKeptMatches(notes);
   const pages = matches?.pages ?? [];
   const listed = pages.flatMap((page) => page.notes);
   const tags = [...new Set(listed.flatMap((note) => note.tags))].toSorted();
@@ -90,9 +89,13 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
       <NotebookSearchForm {...props} suggestions={tags} />
       {problem === null ? (
         <Section detail={count} title="Notes">
-          {notes.isPending ? <Loading>Loading notes…</Loading> : null}
+          {notes.isPending || (notes.isPlaceholderData && listed.length === 0) ? (
+            <Loading>Loading notes…</Loading>
+          ) : null}
           {notes.isFetchNextPageError ? null : (
-            <ReadProblem read={notes}>The notes did not load.</ReadProblem>
+            <ReadProblem read={notes} showsEarlier={notes.data === undefined && listed.length > 0}>
+              The notes did not load.
+            </ReadProblem>
           )}
           <SearchReach reach={notes.data?.pages[0]?.reach ?? 'whole'} />
           {notes.data !== undefined && !notes.isPlaceholderData && listed.length === 0 ? (

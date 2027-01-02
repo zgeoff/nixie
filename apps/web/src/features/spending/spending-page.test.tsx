@@ -176,6 +176,26 @@ test('it keeps the charges of the last period on screen until the next period ar
   expect(charge).not.toBeInTheDocument();
 });
 
+test('it says that the charges are of an earlier period when the next period does not load', async () => {
+  const ctx = setupTest({}, '/spending?tool=web.search&period=day');
+
+  ctx.stub.updateValue('spending.list-charges', {
+    charges: [{ key: 'action-1', dollars: 0.25, atMs: 1_800_000_000_000, isCredited: false }],
+    isCut: false,
+  });
+
+  const charge = await ctx.page.findByText('$0.25');
+
+  ctx.stub.updateResult('spending.list-charges', { kind: 'stopped', hasBegun: false });
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'This month' }));
+
+  const alert = await ctx.page.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The charges did not load. These are still the earlier results.');
+  expect(charge).toBeVisible();
+});
+
 test('it shows each model under its provider, and says how much of a cost it knows', async () => {
   const ctx = setupTest({
     models: [

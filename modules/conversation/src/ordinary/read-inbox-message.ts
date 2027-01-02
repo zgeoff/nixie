@@ -13,7 +13,10 @@ interface InboxMessageQuery {
 export async function readInboxMessage(
   tx: ReadTx<ChatScope>,
   input: InboxMessageQuery,
-  readHistoryPage: (tx: ReadTx<ChatScope>, query: HistoryQuery) => Promise<OrdinaryMessage[]>,
+  readHistoryPage: (
+    tx: ReadTx<ChatScope>,
+    query: HistoryQuery,
+  ) => Promise<readonly OrdinaryMessage[]>,
 ): Promise<OrdinaryMessage | null> {
   // An agent that left keeps what it was sent, which still says the user's zone.
   const participant = await readParticipation(tx, input.inboxID, 'historical');

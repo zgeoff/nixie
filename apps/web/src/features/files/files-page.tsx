@@ -22,6 +22,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { dropListedFile } from '../../system/files/omit-forgotten-files.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
@@ -94,7 +95,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
     }
   };
 
-  const pages = listed.data?.pages.map((part) => part.files) ?? [];
+  const pages = useKeptMatches(listed)?.pages.map((part) => part.files) ?? [];
   const files = pages.flat();
   const marks = useFileMarks(pages);
 
@@ -186,8 +187,14 @@ export function FilesPage(props: FilesPageProps): ReactNode {
         </Notice>
       )}
       {forgotten === null ? null : <AfterForgetLines />}
-      {listed.isPending ? <Loading>Loading the files…</Loading> : null}
-      {isListFailed ? <ReadProblem read={listed}>The files did not load.</ReadProblem> : null}
+      {listed.isPending || (listed.isPlaceholderData && files.length === 0) ? (
+        <Loading>Loading the files…</Loading>
+      ) : null}
+      {isListFailed ? (
+        <ReadProblem read={listed} showsEarlier={listed.data === undefined && files.length > 0}>
+          The files did not load.
+        </ReadProblem>
+      ) : null}
       {isListed && !listed.hasNextPage && files.length === 0 ? (
         <Empty>{describeEmpty(kind)}</Empty>
       ) : null}

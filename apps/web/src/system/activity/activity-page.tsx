@@ -81,7 +81,6 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
   const waiting = actionID !== undefined && linked.isPending;
   const anchor = linked.data?.records.find((record) => record.id === actionID);
   const firstPage = anchor === undefined ? null : (linked.data?.nextBeforeSeq ?? null);
-  const scope = [isOpenOnly, day, actionID, String(firstPage)] as const;
 
   const activity = useInfiniteQuery({
     queryKey: [...buildOperationKey('kernel.activity'), 'pages', query, isOpenOnly, day, firstPage],
@@ -105,7 +104,7 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
     getNextPageParam: (last) => (last.hasMore ? (last.nextBeforeSeq ?? undefined) : undefined),
   });
 
-  const matches = useKeptMatches(activity, ...scope);
+  const matches = useKeptMatches(activity, props.actionID);
   const pages = matches?.pages.flatMap((read) => read.records) ?? [];
   const listed = anchor === undefined ? pages : [anchor, ...pages];
   const records = collectLatestRecords(listed);
@@ -229,7 +228,12 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
           <Loading>Loading the activity…</Loading>
         ) : null}
         {waiting || activity.isFetchNextPageError ? null : (
-          <ReadProblem read={activity}>The activity did not load.</ReadProblem>
+          <ReadProblem
+            read={activity}
+            showsEarlier={activity.data === undefined && filtered.length > 0}
+          >
+            The activity did not load.
+          </ReadProblem>
         )}
         {isEmpty ? (
           <Empty isSearch>

@@ -10,11 +10,13 @@ import {
   SegmentedControl,
   TickRow,
 } from '@heynixie/design-system';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectMandateViews } from './collect-mandate-views.ts';
@@ -42,11 +44,12 @@ export function RulesPage(): ReactNode {
   // The rules stay while the retired ones are read in, or left out.
   const listed = useQuery({
     ...buildOperationQuery(nixie, 'rules.list', { state }),
-    placeholderData: keepPreviousData,
+    ...buildSearchOptions(),
   });
 
+  const matches = useKeptMatches(listed) ?? [];
   const standing = useQuery(buildOperationQuery(nixie, 'rules.list-standing', {}));
-  const groups = collectMandateViews(standing.data?.mandates ?? [], listed.data ?? []);
+  const groups = collectMandateViews(standing.data?.mandates ?? [], matches);
 
   const rules = groups.rest.toSorted((left, right) => {
     const aName = left.body?.name ?? `Rule ${left.rule}, which would not open`;
@@ -83,7 +86,7 @@ export function RulesPage(): ReactNode {
         <MandatesSection
           groups={groups}
           isCurrent={standing.isSuccess}
-          names={collectRuleNames(listed.data ?? [])}
+          names={collectRuleNames(matches)}
         />
       )}
       <Section
@@ -132,7 +135,9 @@ export function RulesPage(): ReactNode {
         {listed.isPending || (listed.isPlaceholderData && rules.length === 0) ? (
           <Loading>Loading the rules…</Loading>
         ) : null}
-        <ReadProblem read={listed}>The rules did not load.</ReadProblem>
+        <ReadProblem read={listed} showsEarlier={listed.data === undefined && rules.length > 0}>
+          The rules did not load.
+        </ReadProblem>
         {hasAnswer && rules.length === 0 ? (
           <Empty>{isAll ? 'No standing rules.' : 'No active standing rules.'}</Empty>
         ) : null}

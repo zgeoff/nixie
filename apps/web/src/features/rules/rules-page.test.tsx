@@ -776,6 +776,25 @@ test('it keeps the rules on screen while it reads the retired ones', async () =>
   expect(during).toBeInTheDocument();
 });
 
+test('it says that the rules are of an earlier filter when the retired ones do not load', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [buildMockListedRule()]);
+
+  const page = ctx.renderPage();
+
+  const rule = await page.findByRole('link', { name: 'seed orders' });
+
+  ctx.updateResult('rules.list', { kind: 'unreachable', operation: 'rules.list' });
+
+  await ctx.user.click(page.getByRole('checkbox', { name: 'Show retired rules' }));
+
+  const alert = await page.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The rules did not load. These are still the earlier results.');
+  expect(rule).toBeVisible();
+});
+
 test('it clears the search and the decision together', async () => {
   const ctx = setupTest();
 

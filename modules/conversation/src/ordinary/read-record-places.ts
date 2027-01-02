@@ -1,8 +1,11 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { OrdinaryRecordLookup } from '@heynixie/threads';
-import type { z } from 'zod';
 import type { ChatScope } from '../chat/types.ts';
+import { pickRecordSender } from './pick-record-sender.ts';
+import { pickRecordSpeaker } from './pick-record-speaker.ts';
 import { readCanonical } from './read-canonical.ts';
+import { readEarlierSharePlaces } from './read-earlier-share-places.ts';
+import type { EarlierShareReads } from './read-earlier-share-places.ts';
 import { schemas } from './schemas.ts';
 import type { OrdinaryOptions, RecordPlaceQuery } from './types.ts';
 
@@ -10,6 +13,7 @@ export async function readRecordPlaces(
   tx: ReadTx<ChatScope>,
   query: RecordPlaceQuery,
   options: Pick<OrdinaryOptions, 'scrubText'>,
+  reads: EarlierShareReads,
 ): ReturnType<OrdinaryRecordLookup['readPlaces']> {
   let select = tx.db.selectFrom('conversation_threads').select('thread_id');
 
@@ -128,16 +132,13 @@ export async function readRecordPlaces(
       metadata.originThreadID === null &&
       metadata.sourceMessageID !== null;
 
-    const speaker = isReply ? 'assistant' : 'others';
-
-    const who: NonNullable<RecordPlaceQuery['include']>[number] =
-      author.kind === 'user' ? 'user' : speaker;
+    const who = pickRecordSpeaker(author, isReply);
 
     if (query.include !== undefined && !query.include.includes(who)) {
       return [];
     }
 
-    const sentBy = pickSender(metadata);
+    const sentBy = pickRecordSender(metadata);
 
     return [
       {
@@ -153,10 +154,25 @@ export async function readRecordPlaces(
     ];
   });
 
+  // A read of the whole thread shows the original of each, from the inbox that holds it.
+  const earlier =
+    inbox === undefined || !selected.has(inbox.thread_id)
+      ? []
+      : await readEarlierSharePlaces(
+          tx,
+          {
+            threadID: inbox.thread_id,
+            inboxID: inbox.inbox_id,
+            membershipID: inbox.membership_id,
+          },
+          reads,
+        );
+
   return {
     threads: destinations,
     places: [
       ...places,
+      ...earlier,
       ...failures.flatMap((message) =>
         message.author.kind === 'agent' && message.turnID !== null && message.words !== null
           ? [
@@ -174,21 +190,4 @@ export async function readRecordPlaces(
       ),
     ],
   };
-}
-
-function pickSender(metadata: z.infer<typeof schemas.messageMetadata>) {
-  const author = metadata.author;
-
-  if (author.kind === 'agent') {
-    return {
-      agentID: author.agentID,
-      ...(metadata.originThreadID === null ? {} : { thread: metadata.originThreadID }),
-    };
-  }
-
-  if (author.kind === 'feature') {
-    return { feature: author.feature };
-  }
-
-  return null;
 }

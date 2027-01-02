@@ -9,7 +9,7 @@ test.each([
   expect(parseCardExpiry(text)).toStrictEqual({ endsAtMs });
 });
 
-test.each(['soon', '00/31', '13/31', '04/1', '04-31', '2031-04', ''])(
+test.each(['soon', '00/31', '13/31', '04/1', '04-31', '2031-04', '04/0099', '04/0031', ''])(
   'it reads no month in "%s"',
   (text) => {
     expect(parseCardExpiry(text)).toBeNull();

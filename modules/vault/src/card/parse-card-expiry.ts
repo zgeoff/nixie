@@ -1,4 +1,4 @@
-const EXPIRY = /^(?<month>0?[1-9]|1[0-2])\s*\/\s*(?<year>\d{2}|\d{4})$/u;
+const EXPIRY = /^(?<month>0?[1-9]|1[0-2])\s*\/\s*(?<year>\d{2}|[1-9]\d{3})$/u;
 
 export interface CardExpiry {
   // the first moment after the card's month, in UTC
@@ -13,8 +13,8 @@ export function parseCardExpiry(text: string): CardExpiry | null {
     return null;
   }
 
-  const written = Number(groups['year']);
-  const year = written < 100 ? 2000 + written : written;
+  const written = groups['year'] ?? '';
+  const year = written.length === 2 ? 2000 + Number(written) : Number(written);
 
   return { endsAtMs: Date.UTC(year, Number(groups['month'])) };
 }

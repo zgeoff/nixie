@@ -570,6 +570,79 @@ test('it lists each message that an agent holds of a thread you started once, by
   });
 });
 
+test('it lists a message from before the thread kept its own that you shared with an agent, by the ID that its moment names', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postSource();
+
+  const threadID = field.id('conversation.thread').parse('conversation');
+
+  const history = await ctx.you.act('conversation.read-thread', { threadID });
+
+  invariant(history.kind === 'done', 'the thread is readable');
+
+  const earlier = history.value.messages.find((message) => message.text === 'I moved the beans.');
+
+  invariant(earlier !== undefined, 'the thread shows the earlier message');
+
+  const guest = await ctx.you.act('agents.create', { name: 'Wren', tools: [] });
+
+  invariant(guest.kind === 'done', `the agent's creation ended ${guest.kind}`);
+
+  await ctx.you.act('conversation.add-agent', {
+    threadID,
+    agentID: guest.value.agentID,
+    share: [field.id('conversation.message').parse(earlier.messageID)],
+  });
+
+  const thread = await ctx.you.act('conversation.read-thread', { threadID });
+
+  invariant(thread.kind === 'done', 'the thread is readable');
+
+  const inboxID = thread.value.thread.participants.find(
+    (participant) => participant.agentID === guest.value.agentID,
+  )?.inboxID;
+
+  invariant(inboxID !== undefined, 'the agent takes part in the thread');
+
+  const log = await ctx.you.act('threads.read', {
+    threadID: field.id('threads.thread').parse(inboxID),
+    include: ['user', 'assistant', 'others'],
+  });
+
+  invariant(log.kind === 'done', `the log read ended ${log.kind}`);
+
+  const messages = log.value.entries.filter((entry) => 'messageID' in entry);
+
+  expect(messages).toStrictEqual([
+    {
+      messageID: expect.any(String),
+      who: 'user',
+      atMs: expect.any(Number),
+      text: 'I moved the beans.',
+      isCut: false,
+    },
+  ]);
+
+  const id = messages[0]?.messageID ?? '';
+
+  const kept = await ctx.host
+    .capability(getTestAgent(ctx), ['moments.keep'], {
+      cause: [{ type: 'threads.thread', id: inboxID }],
+    })
+    .actByName('moments.keep', {
+      first: { type: 'threads.message', id },
+      last: { type: 'threads.message', id },
+      title: 'The beans',
+    });
+
+  expect(kept.kind).toBe('done');
+
+  const moment = await ctx.readOnlyMoment();
+
+  expect([moment.first.subject?.id, moment.last.subject?.id]).toStrictEqual([id, id]);
+});
+
 test('it keeps a stretch that ends at a tool use, and shows a gap for a message of it that you forget', async () => {
   const ctx = await setupTest();
   const source = await ctx.postSource();

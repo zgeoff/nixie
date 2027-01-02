@@ -1082,7 +1082,7 @@ test('it keeps the last places, with every change off, when a new search fails',
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert).toHaveTextContent('The places did not load.');
+  expect(alert).toHaveTextContent('The places did not load. These are still the earlier results.');
   expect(row).toBeVisible();
   expect(within(row).getByRole('button', { name: 'Edit seeds.example' })).toBeDisabled();
 });

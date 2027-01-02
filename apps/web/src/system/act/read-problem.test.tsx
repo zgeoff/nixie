@@ -34,6 +34,26 @@ test('it says why a read failed, and reads again on a press', async () => {
   expect(refetch).toHaveBeenCalledTimes(1);
 });
 
+test('it says that what stays on screen answers an earlier filter', () => {
+  const page = render(
+    <ReadProblem
+      read={{
+        error: new TypeError('Failed to fetch'),
+        isError: true,
+        isFetching: false,
+        refetch: () => {},
+      }}
+      showsEarlier
+    >
+      The beds did not load.
+    </ReadProblem>,
+  );
+
+  expect(page.getByRole('alert')).toHaveTextContent(
+    /The beds did not load\. These are still the earlier results\. nixie could not be reached\./u,
+  );
+});
+
 test('it takes no second press while it reads again', async () => {
   const user = userEvent.setup();
   const refetch = mock(() => {});

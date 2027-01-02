@@ -10,9 +10,17 @@ export function BrokenPage(props: ErrorComponentProps): ReactNode {
   const isHome = useRouterState({ select: (state) => state.location.pathname === '/' });
   const queryClient = useQueryClient();
 
-  // The answer that broke the page can still be in the cache, so the page would break on it again.
+  // The answer that broke the page can still be in the cache, so the page would break on it again. The
+  // page is gone, so only its reads and those of pages you left have nothing that shows them. What no
+  // read can bring back, such as a mark that you forgot something, stays.
   const openAgain = (): void => {
-    void queryClient.resetQueries();
+    queryClient.removeQueries({
+      type: 'inactive',
+      predicate: (query) => query.options.queryFn !== undefined,
+    });
+
+    // The rest of the screen keeps what it shows while it reads again, in case the page shares a read.
+    void queryClient.invalidateQueries();
     props.reset();
   };
 

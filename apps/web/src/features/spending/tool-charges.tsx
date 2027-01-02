@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { useKeptMatches } from '../../system/act/use-kept-matches.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PERIOD_LABELS } from './constants.ts';
@@ -43,7 +44,8 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
     queryKey: [...charges.queryKey, props.day],
   });
 
-  const hasNone = read.data?.charges.length === 0;
+  const matches = useKeptMatches(read, tool.tool);
+  const hasNone = matches?.charges.length === 0;
 
   return (
     <>
@@ -68,24 +70,27 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
         />
       </Inline>
       <Note>Totals exclude credited charges. Weeks start on Monday.</Note>
-      {read.isPending || (read.isPlaceholderData && hasNone) ? (
+      {read.isPending || (read.isPlaceholderData && matches?.charges[0] === undefined) ? (
         <Loading>Loading the charges…</Loading>
       ) : null}
-      <ReadProblem read={read}>
-        {read.data === undefined
-          ? 'The charges did not load.'
-          : 'The charges did not reload. These are the previous ones.'}
+      <ReadProblem
+        read={read}
+        showsEarlier={read.data === undefined && matches?.charges[0] !== undefined}
+      >
+        The charges did not load.
       </ReadProblem>
-      {read.data === undefined ? null : (
+      {matches === undefined ? null : (
         <>
-          {hasNone && !read.isPlaceholderData ? <Empty>No charges.</Empty> : null}
-          {read.data.isCut ? <p>Only the newest charges are here.</p> : null}
+          {hasNone && read.data !== undefined && !read.isPlaceholderData ? (
+            <Empty>No charges.</Empty>
+          ) : null}
+          {matches.isCut ? <p>Only the newest charges are here.</p> : null}
           <List
             aria-busy={read.isPlaceholderData}
             aria-label={`Charges for ${tool.label}, newest first`}
             density="compact"
           >
-            {read.data.charges.toReversed().map((charge) => (
+            {matches.charges.toReversed().map((charge) => (
               <Row
                 end={
                   charge.dollars === null ? (

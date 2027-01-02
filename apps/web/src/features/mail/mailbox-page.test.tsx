@@ -10,7 +10,9 @@ import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { render } from '../../system/test-utils/render.tsx';
+import { MAIL_SUBJECT_TYPE } from './constants.ts';
 import { mailModule } from './mail-module.ts';
 import { buildMockListedMail } from './test-utils/build-mock-listed-mail.ts';
 
@@ -469,9 +471,106 @@ test('it keeps the last mail, with no way to forget it, when a new search fails'
 
   await ctx.user.click(within(row).getByRole('button', { name: /^Actions for /u }));
 
-  expect(alert).toHaveTextContent('The mail did not load.');
+  expect(alert).toHaveTextContent('The mail did not load. These are still the earlier results.');
   expect(row).toBeVisible();
   expect(rendered.getByRole('menuitem', { name: 'Forget' })).toBeDisabled();
+});
+
+test.each([
+  { state: 'waits for its answer', alerts: 0, settle: () => {} },
+  {
+    state: 'has failed',
+    alerts: 1,
+    settle: (gate: PromiseWithResolvers<void>) => {
+      gate.resolve();
+    },
+  },
+])(
+  'it takes a mail forgotten in another tab off the screen once a new search $state',
+  async (row) => {
+    const ctx = setupTest();
+
+    ctx.updateValue('mail.list', { mails: [buildMockListedMail()], next: null });
+
+    const rendered = renderLivePages({
+      stub: ctx,
+      module: mailModule,
+      path: '/mailbox',
+      erasedSubject: { type: MAIL_SUBJECT_TYPE, id: 'mail-1' },
+    });
+
+    const mail = await rendered.findByRole('listitem', { name: 'Mail: Saturday' });
+
+    const gate = ctx.hold('mail.list');
+
+    ctx.updateResult('mail.list', { kind: 'unreachable', operation: 'mail.list' });
+
+    await ctx.user.type(
+      rendered.getByRole('searchbox', { name: 'Search subject and message' }),
+      'pebble{Enter}',
+    );
+
+    await waitFor(() => {
+      expect(ctx.calls.at(-1)?.input).toHaveProperty('text', 'pebble');
+    });
+
+    row.settle(gate);
+
+    await waitFor(() => {
+      expect(rendered.queryAllByRole('alert')).toHaveLength(row.alerts);
+    });
+
+    expect(mail).toBeVisible();
+
+    await rendered.pushErase();
+
+    expect(mail).not.toBeInTheDocument();
+  },
+);
+
+test('it says that the mail is from an earlier filter when the unread mail does not load', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', { mails: [buildMockListedMail()], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const row = await rendered.findByRole('listitem', { name: 'Mail: Saturday' });
+
+  ctx.updateResult('mail.list', { kind: 'unreachable', operation: 'mail.list' });
+
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Unread only' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The mail did not load. These are still the earlier results.');
+  expect(row).toBeVisible();
+});
+
+test('it never shows received mail under Sent, whether the sent mail loads or fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', { mails: [buildMockListedMail()], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const row = await rendered.findByRole('listitem', { name: 'Mail: Saturday' });
+
+  const gate = ctx.hold('mail.list');
+
+  ctx.updateResult('mail.list', { kind: 'unreachable', operation: 'mail.list' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sent' }));
+
+  const whileLoading = [row.isConnected, rendered.queryByText('Loading the mail…') !== null];
+
+  gate.resolve();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(whileLoading).toStrictEqual([false, true]);
+  expect(row).not.toBeInTheDocument();
+  expect(alert).not.toHaveTextContent('These are still the earlier results.');
 });
 
 test('it searches unread mail as you type and keeps the words when you switch to sent mail', async () => {
@@ -714,7 +813,7 @@ test('it tells you when queued mail expires before you disconnect', async () => 
   );
 });
 
-test('it keeps the last mail on screen, with Forget off, until a search or the other box arrives', async () => {
+test('it keeps the last mail on screen, with Forget off, until a search arrives', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('mail.list', {
@@ -752,19 +851,10 @@ test('it keeps the last mail on screen, with Forget off, until a search or the o
   expect(rendered.getByRole('menuitem', { name: 'Forget' })).toBeDisabled();
 
   await ctx.user.keyboard('{Escape}');
-  await ctx.user.click(rendered.getByRole('button', { name: 'Sent' }));
-
-  expect(subject).toBeVisible();
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Actions for Herb seeds' }));
-
-  expect(rendered.getByRole('menuitem', { name: 'Forget' })).toBeDisabled();
-
-  await ctx.user.keyboard('{Escape}');
 
   gate.resolve();
 
-  await rendered.findByText('No matches in sent mail.');
+  await rendered.findByText('No matches in received mail.');
 
   expect(subject).not.toBeInTheDocument();
 });
