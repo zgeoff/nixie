@@ -379,6 +379,80 @@ test('it keeps and moves a moment using the canonical message IDs from an ordina
   expect(afterRefusal).toStrictEqual(after);
 });
 
+test('it moves a moment to messages you pick from the log, and names its new ends by the IDs the log shows', async () => {
+  const ctx = await setupTest();
+
+  const threadID = field.id('conversation.thread').parse('conversation');
+
+  const send = async (message: string, tool: ScriptedToolUse, words: string) => {
+    ctx.scripted.push({ toolUses: [tool] }, { text: words });
+
+    await ctx.you.act('conversation.send', { threadID, membershipVersion: 1, message });
+
+    await waitFor(async () => {
+      const history = await ctx.you.act('conversation.read-thread', { threadID });
+
+      invariant(history.kind === 'done', 'the thread is readable');
+
+      expect(history.value.messages.at(-1)?.text).toBe(words);
+    });
+  };
+
+  await send('The gate sticks.', { name: 'log_read', input: {} }, 'Oil the hinge.');
+  await send('It still sticks.', { name: 'log_read', input: {} }, 'Plane the edge.');
+
+  const only = ctx.readLogMessageID('It still sticks.', 'user');
+
+  await send(
+    'Keep that.',
+    { name: 'moments_keep', input: { first: only, last: only, title: 'The sticky gate' } },
+    'Kept.',
+  );
+
+  const moment = await ctx.readOnlyMoment();
+
+  const log = await ctx.you.act('threads.read', {
+    threadID: moment.threadID,
+    include: ['user', 'assistant', 'others'],
+  });
+
+  invariant(log.kind === 'done', `the log read ended ${log.kind}`);
+
+  const messages = log.value.entries.filter((entry) => 'messageID' in entry);
+  const first = messages.find((message) => message.text === 'The gate sticks.');
+  const last = messages.find((message) => message.text === 'Plane the edge.');
+
+  invariant(first !== undefined && last !== undefined, 'the log shows both messages');
+
+  const moved = await ctx.you.actByName('moments.edit', {
+    momentID: moment.momentID,
+    version: moment.version,
+    first: { type: 'threads.message', id: first.messageID },
+    last: { type: 'threads.message', id: last.messageID },
+  });
+
+  const after = await ctx.readOnlyMoment();
+
+  expect({
+    log: messages.map((message) => message.text),
+    moved: moved.kind,
+    first: after.first.subject?.id,
+    last: after.last.subject?.id,
+  }).toStrictEqual({
+    log: [
+      'The gate sticks.',
+      'Oil the hinge.',
+      'It still sticks.',
+      'Plane the edge.',
+      'Keep that.',
+      'Kept.',
+    ],
+    moved: 'done',
+    first: first.messageID,
+    last: last.messageID,
+  });
+});
+
 test('it keeps a stretch that ends at a tool use, and shows a gap for a message of it that you forget', async () => {
   const ctx = await setupTest();
   const source = await ctx.postSource();

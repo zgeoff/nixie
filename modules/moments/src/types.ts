@@ -103,6 +103,9 @@ export interface MomentOptions {
   readonly messageReference?: {
     readonly type: SubjectType;
     readonly readSeq: WiredReadPort<[inboxID: string, messageID: string], number | null>;
+
+    // The ID of this other type that the log shows for a message of the inbox, or null for none.
+    readonly readMessageID: WiredReadPort<[inboxID: string, inboxMessageID: string], string | null>;
   };
   readonly readToolUses: AgentReads['readToolUses'];
   readonly readThreadModel: AgentReads['readThreadModel'];
