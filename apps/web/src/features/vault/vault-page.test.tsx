@@ -1299,6 +1299,10 @@ test('it adds a group, makes one the default and removes one', async () => {
 
   expect(market.queryByRole('button', { name: 'Actions for market' })).toBeNull();
 
+  await waitFor(() => {
+    expect(rendered.getByRole('heading', { name: 'Groups' })).toHaveFocus();
+  });
+
   ctx.stub.updateValue('vault.read-entries', { ...ctx.vault, groups: updated });
 
   await userEvent.click(within(added).getByRole('button', { name: 'Actions for attic' }));
