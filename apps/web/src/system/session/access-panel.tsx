@@ -1,7 +1,6 @@
-import { SlippedCard, Wordmark } from '@heynixie/design-system';
+import { PageHeader, SlippedCard, Wordmark } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../shell/page-styles.ts';
 
 interface AccessPanelProps {
   readonly heading: string;
@@ -25,7 +24,14 @@ export function AccessPanel(props: AccessPanelProps): ReactNode {
         overflowWrap: 'anywhere',
       })}
     >
-      <div className={pageStyles.rowHeader}>
+      <div
+        className={css({
+          alignItems: 'center',
+          display: 'flex',
+          gap: '4',
+          justifyContent: 'space-between',
+        })}
+      >
         <Wordmark size="small" />
         {props.besideWordmark}
       </div>
@@ -36,10 +42,9 @@ export function AccessPanel(props: AccessPanelProps): ReactNode {
             flexDirection: 'column',
             gap: '4',
             padding: { base: '4', md: '6' },
-            '& input': { backgroundColor: 'canvas' },
           })}
         >
-          <h1 className={pageStyles.subheading}>{props.heading}</h1>
+          <PageHeader title={props.heading} />
           {props.children}
         </div>
       </SlippedCard>

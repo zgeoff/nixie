@@ -1,5 +1,5 @@
+import { Select } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../shell/page-styles.ts';
 import { useItemOwners } from './use-item-owners.ts';
 
 export interface WhoseFilterProps {
@@ -17,25 +17,24 @@ export function WhoseFilter(props: WhoseFilterProps): ReactNode {
   }
 
   return (
-    <label className={pageStyles.check}>
-      Whose
-      <select
-        onChange={(event) => {
-          const picked = event.target.value;
-          const whose = picked === '' ? undefined : picked;
+    <Select
+      label="Whose"
+      labelPlacement="side"
+      onChange={(event) => {
+        const picked = event.target.value;
+        const whose = picked === '' ? undefined : picked;
 
-          props.onChange(whose);
-        }}
-        value={props.whose ?? ''}
-      >
-        <option value="">Every agent</option>
-        {owners.options.map((option) => (
-          <option key={option.agentID} value={option.agentID}>
-            {option.label}
-          </option>
-        ))}
-        <option value="system">System</option>
-      </select>
-    </label>
+        props.onChange(whose);
+      }}
+      value={props.whose ?? ''}
+    >
+      <option value="">Every agent</option>
+      {owners.options.map((option) => (
+        <option key={option.agentID} value={option.agentID}>
+          {option.label}
+        </option>
+      ))}
+      <option value="system">System</option>
+    </Select>
   );
 }

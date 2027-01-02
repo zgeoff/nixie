@@ -1,11 +1,10 @@
-import { ConfirmationDialog, Pressable } from '@heynixie/design-system';
+import { ConfirmDialog, Pressable } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useReadAct } from '../act/use-read-act.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { readLockWarnings } from './read-lock-warnings.ts';
 import { useBrowserLock } from './use-browser-lock.ts';
@@ -56,21 +55,18 @@ export function LockNow(): ReactNode {
         type="button"
       />
       {warnings.length === 0 ? null : (
-        <ConfirmationDialog heading="Lock this browser" onDismiss={dismiss}>
+        <ConfirmDialog
+          cancelLabel="Keep it open"
+          confirmLabel="Lock it anyway"
+          heading="Lock this browser"
+          isPending={false}
+          onCancel={dismiss}
+          onConfirm={lock.press}
+        >
           {warnings.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}
-          <div className={pageStyles.actions}>
-            <Pressable
-              data-dialog-focus=""
-              kind="plain"
-              label="Keep it open"
-              onClick={dismiss}
-              size="medium"
-            />
-            <Pressable kind="pink" label="Lock it anyway" onClick={lock.press} size="medium" />
-          </div>
-        </ConfirmationDialog>
+        </ConfirmDialog>
       )}
     </>
   );

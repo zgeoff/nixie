@@ -51,7 +51,7 @@ test('it says where a browser and where a wall screen get their codes', () => {
   expect(page).toHaveTextContent('Run nixie enrol-code on the host for a code.');
 
   expect(page).toHaveTextContent(
-    'For a screen on a wall, press Get a code on the Screens page of a browser that is signed in to nixie.',
+    'For a screen on a wall, press Get a code on the All screens page of a browser that is signed in to nixie.',
   );
 });
 

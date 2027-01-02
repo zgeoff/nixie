@@ -15,7 +15,7 @@ test.each<[string, PasskeyAnswer, number]>([
   const lock = buildStubLock();
   const asked = { count: 0 };
 
-  render(<LockNotice className="" />, {
+  render(<LockNotice />, {
     nixie: {
       ...nixie,
       passkeys: {
@@ -46,7 +46,7 @@ test('it says why a lock did not hold until you close it', async () => {
 
   lock.update({ kind: 'open', refusal: { kind: 'other', reason: 'The gate is stuck.' } });
 
-  const rendered = render(<LockNotice className="" />, { nixie: stub.nixie, lock: lock.lock });
+  const rendered = render(<LockNotice />, { nixie: stub.nixie, lock: lock.lock });
 
   expect(rendered.getByRole('alert')).toHaveTextContent(
     'This browser did not lock. The gate is stuck.',
