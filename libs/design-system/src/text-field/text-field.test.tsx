@@ -3,6 +3,14 @@ import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { TextField } from './text-field.tsx';
 
+test('it names a field with a hidden label, and describes it with its unit', () => {
+  const page = render(
+    <TextField defaultValue="20" label="Water for" labelPlacement="hidden" suffix="minutes" />,
+  );
+
+  expect(page.getByRole('textbox', { name: 'Water for' })).toHaveAccessibleDescription('minutes');
+});
+
 test('it keeps the label, guidance and validation separate as you type', async () => {
   const user = userEvent.setup();
 

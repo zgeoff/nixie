@@ -173,7 +173,7 @@ export const preset = definePreset({
       cursor: 'pointer',
       _touch: { height: '5', width: '5' },
     },
-    'label:has(> input[type=checkbox], > input[type=radio])': { _touch: { minHeight: '11' } },
+    'label:has(input[type=checkbox], input[type=radio])': { _touch: { minHeight: '11' } },
   },
   theme: {
     extend: {

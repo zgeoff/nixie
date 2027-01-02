@@ -5,6 +5,6 @@ import { sharedConfig } from './src/panda/shared-config.ts';
 export default defineConfig({
   ...sharedConfig,
   exclude: ['./src/styled-system/**'],
-  include: ['./src/**/*.{ts,tsx}'],
+  include: ['./src/**/*.{ts,tsx}', './gallery/**/*.{ts,tsx}'],
   outdir: 'src/styled-system',
 });

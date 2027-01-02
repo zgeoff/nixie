@@ -15,6 +15,11 @@
   "rules": {
     // a library contract fixes each name; the project-code-style skill gives the reasons
     "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery"] }],
+    // the gallery takes the default export of each section by the name of its file
+    "zgeoff/file-named-for-export": [
+      "error",
+      { "loaderFiles": [{ "files": ["libs/design-system/gallery/sections/*.tsx"] }] }
+    ],
     "zgeoff/seed-only": "error",
     "zgeoff/test-beside-seed": "error",
     // The edges say which package may import which. The modules entries give each outside system the

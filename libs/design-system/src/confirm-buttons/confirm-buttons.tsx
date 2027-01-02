@@ -1,15 +1,6 @@
 import type { ComponentProps, KeyboardEvent } from 'react';
+import { DialogAnswers } from '../dialog/dialog-answers.tsx';
 import { Pressable } from '../pressable/pressable.tsx';
-import { css } from '../styled-system/css';
-
-const rowStyles = css({
-  alignItems: 'center',
-  display: 'flex',
-  flexShrink: 0,
-  maxWidth: 'full',
-  gap: '12px',
-  flexWrap: 'wrap',
-});
 
 export interface ConfirmButtonsProps extends Omit<
   ComponentProps<'div'>,
@@ -50,24 +41,26 @@ export function ConfirmButtons(props: ConfirmButtonsProps) {
   };
 
   return (
-    <div {...divProps} className={rowStyles} onKeyDown={handleKeyDown}>
-      <Pressable
-        disabled={disabled}
-        kind="pink"
-        label={confirmLabel}
-        aria-describedby={confirmDescriptionID}
-        onClick={onConfirm}
-        size="medium"
-      />
-      <Pressable
-        disabled={pending}
-        data-dialog-focus=""
-        ref={focusCancel}
-        kind="plain"
-        label={cancelLabel}
-        onClick={onCancel}
-        size="medium"
-      />
+    <div {...divProps} onKeyDown={handleKeyDown}>
+      <DialogAnswers>
+        <Pressable
+          disabled={disabled}
+          kind="pink"
+          label={confirmLabel}
+          aria-describedby={confirmDescriptionID}
+          onClick={onConfirm}
+          size="medium"
+        />
+        <Pressable
+          disabled={pending}
+          data-dialog-focus=""
+          ref={focusCancel}
+          kind="plain"
+          label={cancelLabel}
+          onClick={onCancel}
+          size="medium"
+        />
+      </DialogAnswers>
     </div>
   );
 }

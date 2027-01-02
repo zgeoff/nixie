@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ConfirmationDialog } from '../confirmation-dialog/confirmation-dialog.tsx';
+import { Dialog } from '../dialog/dialog.tsx';
 import { Icon } from '../icon/icon.tsx';
 import { Pressable } from '../pressable/pressable.tsx';
 import { css } from '../styled-system/css';
@@ -189,7 +189,7 @@ export function VersionLayout(props: VersionLayoutProps): ReactNode {
         </section>
       ) : null}
       {!wide && open ? (
-        <ConfirmationDialog heading="History" onDismiss={close}>
+        <Dialog heading="History" onDismiss={close}>
           <div
             ref={picker}
             className={revisions}
@@ -205,7 +205,7 @@ export function VersionLayout(props: VersionLayoutProps): ReactNode {
             {props.history}
           </div>
           <Pressable kind="plain" size="medium" type="button" label="Close" onClick={close} />
-        </ConfirmationDialog>
+        </Dialog>
       ) : null}
     </div>
   );

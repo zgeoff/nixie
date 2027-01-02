@@ -2,13 +2,15 @@ import type { ReactNode } from 'react';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import { css, cx } from '../styled-system/css';
 
-interface SwitchProps {
-  readonly label: string;
+type SwitchProps = {
   readonly isOn: boolean;
-  readonly disabled?: boolean;
-  readonly 'aria-describedby'?: string;
+  readonly disabled?: boolean | undefined;
+  readonly 'aria-describedby'?: string | undefined;
   readonly onChange: (isOn: boolean) => void;
-}
+} & (
+  | { readonly label: string; readonly 'aria-labelledby'?: never }
+  | { readonly label?: never; readonly 'aria-labelledby': string }
+);
 
 const button = css({
   alignItems: 'center',
@@ -70,6 +72,7 @@ export function Switch(props: SwitchProps): ReactNode {
       role="switch"
       aria-checked={props.isOn}
       aria-label={props.label}
+      aria-labelledby={props['aria-labelledby']}
       aria-describedby={props['aria-describedby']}
       disabled={props.disabled}
       onClick={() => {

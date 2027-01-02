@@ -40,6 +40,11 @@ const boxStyles = css({
     outlineWidth: '3px',
   },
   'input:is(:hover, [data-hover]) + &': { _hoverable: { opacity: '1' } },
+  'input[aria-invalid=true]:not(:checked) + &': {
+    borderColor: 'bright.pink',
+    boxShadow: 'inset 0 0 0 0.75px {colors.bright.pink}',
+    opacity: '1',
+  },
   '& > svg': { visibility: 'hidden' },
   alignItems: 'center',
   borderColor: 'border.slip',

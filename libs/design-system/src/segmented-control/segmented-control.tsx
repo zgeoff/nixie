@@ -5,6 +5,7 @@ interface SegmentedControlProps<Value> {
   readonly label: string;
   readonly options: readonly { readonly label: string; readonly value: Value }[];
   readonly value: Value;
+  readonly isDisabled?: boolean | undefined;
   readonly onChange: (value: Value) => void;
 }
 
@@ -34,7 +35,10 @@ const segment = css({
   borderColor: 'transparent',
   cursor: 'pointer',
   overflowWrap: 'anywhere',
-  _hoverable: { '&:hover:not([aria-pressed=true])': { backgroundColor: 'bg.raised' } },
+  _disabled: { cursor: 'not-allowed', opacity: '0.45' },
+  _hoverable: {
+    '&:hover:not([aria-pressed=true], :disabled)': { backgroundColor: 'bg.raised' },
+  },
   _pressed: {
     backgroundColor: 'bright.sky',
     color: 'text.onBright',
@@ -55,6 +59,7 @@ export function SegmentedControl<Value>(props: SegmentedControlProps<Value>): Re
           type="button"
           className={segment}
           aria-pressed={option.value === props.value}
+          disabled={props.isDisabled}
           onClick={() => {
             props.onChange(option.value);
           }}

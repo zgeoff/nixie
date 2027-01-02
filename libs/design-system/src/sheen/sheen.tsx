@@ -22,6 +22,7 @@ const sheenStyles = cva({
     tone: {
       bright: { stroke: 'sheen.bright' },
       plain: { stroke: 'sheen.plain' },
+      quiet: { stroke: 'var(--press-sheen)' },
     },
   },
 });
@@ -31,7 +32,7 @@ const arcs = { block: 'M6.2 13.4q0.9-5 5.8-6.6', round: 'M8.6 16.4q1.2-5.2 6-7.8
 interface SheenProps {
   readonly shape?: keyof typeof arcs;
   readonly size: '38' | '40' | '44' | '48';
-  readonly tone: 'bright' | 'plain';
+  readonly tone: 'bright' | 'plain' | 'quiet';
 }
 
 export function Sheen(props: SheenProps) {

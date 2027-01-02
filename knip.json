@@ -59,6 +59,8 @@
     "adapters/computer-guest": {
       "entry": ["src/main.ts!", "src/shell/bridge-main.ts!", "src/test-utils/run-image-network.ts"]
     },
+    // the browser test bundles the page of parts by its path
+    "libs/design-system": { "entry": ["src/test-utils/parts-page.tsx"] },
     // each process sandbox preloads this file by its path
     "libs/sandbox": { "entry": ["src/test-utils/route-guest-fetch.ts"] },
     // the test of what the server prints starts this program by its path

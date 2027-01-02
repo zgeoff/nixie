@@ -5,5 +5,11 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["bun", "@zgeoff/bun-test-extended", "@zgeoff/bun-test-react"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "panda.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "gallery/**/*.ts",
+    "gallery/**/*.tsx",
+    "panda.config.ts"
+  ]
 }
