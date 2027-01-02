@@ -1,7 +1,7 @@
 import type { ComputerOptions } from '@heynixie/computer';
 import type { createConversation } from '@heynixie/conversation';
-import type { Actor, Policy } from '@heynixie/kernel';
-import type { ThreadsService } from '@heynixie/threads';
+import type { Actor, Policy, SubjectRef } from '@heynixie/kernel';
+import type { ThreadWorker, ThreadsService } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { readInboxWorker } from '../agents/read-inbox-worker.ts';
 import type { ReadCallParent } from '../types.ts';
@@ -43,12 +43,7 @@ export function makeSiteDeniedRead(
     const judged = match(worker)
       .with({ kind: 'active' }, (active) => ({
         actor: { id: active.actorID, label: assistant.label },
-        cause: [
-          ...(active.membership === undefined ? [] : [active.membership]),
-          active.subject,
-          ...cause,
-          active.grant,
-        ],
+        cause: collectStepCause(active, cause),
       }))
       .with({ kind: 'unmanaged' }, () => ({ actor: assistant, cause }))
       .with({ kind: 'held' }, { kind: 'stopped' }, () => null)
@@ -81,4 +76,19 @@ export function makeSiteDeniedRead(
 
     return ruling.kind === 'deny';
   };
+}
+
+// The cause that a step of the agent's thread has, where the thread's own cause can name the agent's
+// membership already.
+function collectStepCause(
+  active: Extract<ThreadWorker, { readonly kind: 'active' }>,
+  cause: readonly SubjectRef[],
+): readonly SubjectRef[] {
+  const binding = [active.membership, active.subject].filter((subject) => subject !== undefined);
+
+  const added = binding.filter(
+    (subject) => !cause.some((other) => other.type === subject.type && other.id === subject.id),
+  );
+
+  return [...added, ...cause, active.grant];
 }

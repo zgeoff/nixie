@@ -3,7 +3,6 @@ import type { LiveConnection } from '@heynixie/http-surface';
 import { defineFeature } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import { threads } from '@heynixie/threads';
-import type { Threads } from '@heynixie/threads';
 import { buildBrowserClick } from './browser/build-browser-click.ts';
 import { buildBrowserClose } from './browser/build-browser-close.ts';
 import { buildBrowserDownload } from './browser/build-browser-download.ts';
@@ -24,6 +23,7 @@ import { buildTakeOver } from './control/build-take-over.ts';
 import { buildWatch, watchOutput } from './control/build-watch.ts';
 import { COMPUTER_MESSAGE_TYPES } from './control/computer-message-types.ts';
 import { createLiveDesk } from './control/create-live-desk.ts';
+import { makeHearerPorts } from './control/make-hearer-ports.ts';
 import { createPagePorts } from './ports/create-page-ports.ts';
 import { readBrowserView } from './ports/read-browser-view.ts';
 import { readWaitingAsks } from './ports/read-waiting-asks.ts';
@@ -113,32 +113,19 @@ export function createComputer(options: ComputerOptions) {
     desktop,
   };
 
-  // A call that ended takes no message, so its news goes on, and the thread that takes it is the one
-  // whose agent reads of the sites.
-  const deliverNews: Threads<typeof COMPUTER_MESSAGE_TYPES>['deliver'] = async (
-    wired,
-    threadID,
-    type,
-    delivery,
-  ) => {
-    const inboxID = await options.readNewsInbox(wired, threadID);
-
-    return kit.uses.messages.deliver(wired, inboxID, type, delivery);
-  };
-
-  const readIsDeniedToHearer: ComputerOptions['isSiteDenied'] = async (wired, site) => {
-    const threadID = await options.readNewsInbox(wired, site.threadID);
-
-    return options.isSiteDenied(wired, { ...site, threadID });
-  };
+  const hearer = makeHearerPorts({
+    deliver: kit.uses.messages.deliver,
+    isSiteDenied: options.isSiteDenied,
+    readNewsInbox: options.readNewsInbox,
+  });
 
   const control = {
     live,
     desktop,
-    deliver: deliverNews,
+    deliver: hearer.deliver,
     readActionThread: options.readActionThread,
     ownerName: options.ownerName,
-    isSiteDenied: readIsDeniedToHearer,
+    isSiteDenied: hearer.isSiteDenied,
     lapsesAfterMs: options.handOverLapsesAfterMs,
     handBackAfterMs: options.handBackAfterMs,
   };

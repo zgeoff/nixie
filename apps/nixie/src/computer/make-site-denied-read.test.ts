@@ -29,6 +29,13 @@ async function setupTest() {
   // A script's thread names itself first, then the thread that started it.
   const causes = new Map([
     [
+      'allotment',
+      [
+        { type: 'threads.thread' as const, id: 'allotment' },
+        { type: 'conversation.membership' as const, id: 'gardener' },
+      ],
+    ],
+    [
       'sowing',
       [
         { type: 'threads.thread' as const, id: 'sowing' },
@@ -109,9 +116,9 @@ test('it judges the site by the rules of the agent in the told thread', async ()
       {
         actor: 'gardener',
         cause: [
-          'conversation.membership:gardener',
           'agents.agent:gardener',
           'threads.thread:allotment',
+          'conversation.membership:gardener',
           'agents.lifetime:spring',
         ],
       },
@@ -144,7 +151,17 @@ test("it judges a call's own thread by the agent that the call came from", async
 
   await ctx.read('call-on-the-gate');
 
-  expect(ctx.judged).toMatchObject([{ actor: 'gardener' }]);
+  expect(ctx.judged).toStrictEqual([
+    {
+      actor: 'gardener',
+      cause: [
+        'conversation.membership:gardener',
+        'agents.agent:gardener',
+        'threads.thread:call-on-the-gate',
+        'agents.lifetime:spring',
+      ],
+    },
+  ]);
 });
 
 test('it judges a thread with no agent of its own as the assistant', async () => {
