@@ -17,7 +17,7 @@ function setupTest() {
     logged.mockRestore();
   });
 
-  const stub = buildStubNixie({ 'kernel.actors': [] });
+  const stub = buildStubNixie({ 'kernel.actors': [], 'kernel.questions': [] });
 
   const OrchardPage = (): ReactNode => {
     const read = useQuery(buildOperationQuery(stub.nixie, 'kernel.actors', {}));
@@ -29,14 +29,24 @@ function setupTest() {
     return <p>{read.data === undefined ? 'Loading…' : 'Three pear trees'}</p>;
   };
 
+  // what stays on screen around the page
+  const Shell = (): ReactNode => {
+    const read = useQuery(buildOperationQuery(stub.nixie, 'kernel.questions', {}));
+
+    return <p>{read.data === undefined ? 'Loading what waits' : 'Nothing waits on you'}</p>;
+  };
+
   return {
     stub,
     user: userEvent.setup(),
     show: () =>
       renderWithRouter(
-        <CatchBoundary errorComponent={BrokenPage} getResetKey={() => 'orchard'}>
-          <OrchardPage />
-        </CatchBoundary>,
+        <>
+          <Shell />
+          <CatchBoundary errorComponent={BrokenPage} getResetKey={() => 'orchard'}>
+            <OrchardPage />
+          </CatchBoundary>
+        </>,
         { nixie: stub.nixie },
       ),
   };
@@ -50,6 +60,22 @@ test('it says that the page broke, and links to another page', async () => {
 
   expect(alert).toHaveTextContent('This page stopped working');
   expect(rendered.getByRole('link')).toHaveAttribute('href', '/activity');
+});
+
+test('it keeps what the rest of the screen shows when you open the page again and nixie gives no answer', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show();
+
+  const again = await rendered.findByRole('button', { name: 'Open it again' });
+  const shell = await rendered.findByText('Nothing waits on you');
+
+  ctx.stub.hold('kernel.actors');
+  ctx.stub.hold('kernel.questions');
+
+  await ctx.user.click(again);
+  await rendered.findByText('Loading…');
+
+  expect(shell).toHaveTextContent('Nothing waits on you');
 });
 
 test('it reads the page again when you open it again, and shows it once the answer is good', async () => {
