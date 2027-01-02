@@ -7,8 +7,8 @@ user's rules keep background work from. Each entry stays until it clears.
 
 - list: what keeps failing, since when and why.
 - refused-places: each address that the user's rules keep background work from.
-- issue: work that nixie keeps trying and that has failed for 10 minutes is a platform issue, which
-  the [health map](feature-health.md) covers.
+- issue: nixie opens a platform issue for work that it keeps trying and that has failed for 10
+  minutes. Read about platform issues in the [health map](feature-health.md).
 
 ## How a user reaches it
 

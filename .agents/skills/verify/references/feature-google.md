@@ -37,8 +37,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - missing-permission: the page names a permission that the user left out, and the tools that need
   it. Can't be driven: the stand-in's page has no permissions to untick.
 - ended-sign-in: once Google ends a sign-in, every page shows a line that opens "Google", and a
-  browser with notices on gets one. The conversation gets no message. Signing in again removes the
-  line.
+  browser with notices on gets a notice. The conversation gets no message. The line goes when the
+  user signs in again.
 - answer-wakes: an answer to a mail that the assistant sent starts a turn. Can't be driven:
   `deliver-gmail` starts a new mail thread each time.
 

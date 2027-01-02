@@ -37,7 +37,7 @@ Every page shows a line for each thing nixie can't do until it is fixed. Press t
 page that fixes it. The line and its part of the notice go once nixie finds it fixed.
 
 To have an agent act on these too, ask it in a thread to watch for platform issues. It then hears
-when one starts and when it clears. To stop it, press "Stop" on the "Triggers" page.
+when one starts and when it clears. To end the watch, press "Stop" on the "Triggers" page.
 
 ## When no notice comes
 

@@ -49,7 +49,7 @@ on nixie's "Google" page. Use your passkey to approve the start of sign-in. Fini
 Google's page so nixie can use your existing Drive permission with the Docs and Sheets APIs.
 
 When Google ends an account's sign-in, every page shows a line that opens "Google", and a browser
-with [notices](notices.md) on gets one. Press "Sign in again" for that account.
+with [notices](notices.md) on gets a notice. Press "Sign in again" for that account.
 
 ## Web search
 
