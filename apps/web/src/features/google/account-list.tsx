@@ -1,7 +1,7 @@
+import { Empty, List, Row, Section } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AccountRow } from './account-row.tsx';
 import { describeGoogleAnswer } from './describe-google-answer.ts';
 import type { GoogleAccounts } from './types.ts';
@@ -21,9 +21,9 @@ export function AccountList(props: AccountListProps): ReactNode {
   return (
     <>
       {accounts.length === 0 ? (
-        <p className={pageStyles.muted}>No account is connected yet.</p>
+        <Empty>No account is connected yet.</Empty>
       ) : (
-        <ul aria-label="Google accounts" className={pageStyles.list}>
+        <List aria-label="Google accounts">
           {accounts.map((account) => (
             <AccountRow
               account={account}
@@ -34,22 +34,20 @@ export function AccountList(props: AccountListProps): ReactNode {
               }}
             />
           ))}
-        </ul>
+        </List>
       )}
       {forgotten.length === 0 ? null : (
-        <>
-          <h2 className={pageStyles.subheading}>Forgotten accounts</h2>
-          <ul aria-label="Forgotten accounts" className={pageStyles.list}>
+        <Section level={3} size="group" title="Forgotten accounts">
+          <List aria-label="Forgotten accounts" density="compact">
             {forgotten.map((account, index) => (
-              <li className={pageStyles.row} key={index}>
-                <span>nixie erased an account that you forgot.</span>
-                <span className={pageStyles.muted}>
-                  {describeGoogleAnswer(account.googleAnswer)}
-                </span>
-              </li>
+              <Row
+                facts={describeGoogleAnswer(account.googleAnswer)}
+                key={index}
+                title="nixie erased an account that you forgot."
+              />
             ))}
-          </ul>
-        </>
+          </List>
+        </Section>
       )}
       {didForget ? <AfterForgetLines /> : null}
     </>

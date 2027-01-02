@@ -1,7 +1,7 @@
 import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import type { GoogleAccount } from './types.ts';
 import { useGoogleChange } from './use-google-change.ts';
 
@@ -40,9 +40,7 @@ export function TurnControl(props: TurnControlProps): ReactNode {
         }}
       />
       <PressWait press={turn.press} />
-      {turn.error === null ? null : (
-        <p role="alert">{describePressError(words.lead, turn.error)}</p>
-      )}
+      <PressError error={turn.error}>{words.lead}</PressError>
     </>
   );
 }
