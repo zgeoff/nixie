@@ -139,8 +139,6 @@ export type AgentRead =
 
 // One registered agent. name is a fixed label once the words that hold it are erased.
 export interface DirectoryAgent {
-  readonly registeredSeq: number;
-  readonly actorSource: 'kernel' | 'registry' | 'installation';
   readonly agentID: string;
   readonly actorID: string;
   readonly name: string;

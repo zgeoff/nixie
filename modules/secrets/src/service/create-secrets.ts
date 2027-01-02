@@ -20,7 +20,6 @@ import type { ClientRead, HeldUse, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
 import type { AttachedHandle, KeptSecret, SecretOptions } from './attach-use.ts';
 import { canHoldSecret } from './can-hold-secret.ts';
-import { createKeyTransfer } from './create-key-transfer.ts';
 import { createPuts } from './create-puts.ts';
 import { createRemovals } from './create-removals.ts';
 import { createRenewals } from './create-renewals.ts';
@@ -62,11 +61,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
   const sealed = new WeakMap<SealedSecret, HeldUse>();
 
-  // By the start of each ref, which names the feature and the type.
+  // The holder of each ref that moved from the one its start names.
   const transfers = new Map<string, string>();
 
   const holderOf = (ref: string) => transfers.get(ref) ?? toHolderPrefix(ref);
 
+  // By the start of each ref, which names the feature and the type.
   const holders = new Map<string, SecretOptions>();
   const hooks = new Map<string, SignInHooks>();
 
@@ -99,7 +99,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     tx.db.selectFrom('secrets_transfers').selectAll().execute(),
   );
 
-  const transfer = createKeyTransfer({ kit, holders, stored, getRunning }, transfers);
   const readSites = kit.readPort(readOwnSites);
   const findSignInAction = kit.readPort(readSignInAction);
   const noteSignInAction = kit.port(writeSignInAction);
@@ -455,7 +454,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
   return {
     key: SECRETS_SERVICE,
-    transfer,
     owner: kit.feature({
       operations: sealedReads.operations,
       workers: [removals.worker, createRenewals(parts), signIns.worker],

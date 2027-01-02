@@ -8,7 +8,6 @@ interface Grant {
   readonly connectionID: string;
   readonly purpose: string;
   readonly actionID: string | null;
-  readonly importedEventID: string | null;
   readonly sites: Sites;
 }
 
@@ -19,7 +18,7 @@ export async function writeGrant(tx: WriteTx<ModelsScope>, grant: Grant) {
   await tx.append({
     kind: ACCOUNT_KINDS.allowed,
     subject,
-    clear,
+    clear: { ...clear, importedEventID: null },
     payload: { sites: z.json().parse(sites) },
   });
 

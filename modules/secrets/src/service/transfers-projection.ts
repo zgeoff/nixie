@@ -3,7 +3,7 @@ import type { Migration, Projection } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { ServiceTables } from './sites-projection.ts';
 
-export const TRANSFERRED = 'secrets.transferred';
+const TRANSFERRED = 'secrets.transferred';
 const transfer = z.object({ ref: z.string(), from: z.string(), to: z.string() });
 
 export const TRANSFERS_MIGRATION: Migration = {

@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { seedHistory } from '@heynixie/events/test-utils';
 import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
+import { createTestIDs } from '../test-utils/create-test-ids.ts';
+import { openTestKeyRing } from '../test-utils/open-test-key-ring.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 
 async function setupTest() {
@@ -89,47 +92,49 @@ test('it refuses a retired installation binding on the next start', async () => 
   await expect(kernel.restart()).rejects.toThrow(/archivist.*retired/u);
 });
 
-test.each([
-  { id: 'worker', role: undefined },
-  { id: 'system/worker', role: undefined },
-  { id: 'another', role: 'worker' },
-  { id: 'another', role: 'lost' },
-])('it refuses a conflicting old identity %j before workers start', async (entry) => {
-  const started = startTestHost({
-    features: [],
-    actors: [{ id: 'worker', label: 'Worker' }],
-    importActors: () => [
+test('it lists an imported actor once, as retired, after replaying its stored events', async () => {
+  const ctx = await setupTest();
+  const reader = await ctx.create('Reader');
+
+  const ids = createTestIDs();
+  const writer = { keyRing: openTestKeyRing(), ids: { uuid: () => `import-${ids.uuid()}` } };
+
+  await ctx.kernel.store.withWriteTransaction((tx) =>
+    seedHistory(tx, writer, [
       {
-        actor: { id: entry.id, label: 'Archived' },
-        state: 'active',
-        ...(entry.role === undefined ? {} : { role: entry.role }),
+        eventID: 'former-created',
+        atMs: 1000,
+        actorID: 'system/kernel',
+        kind: 'kernel.actor-created',
+        subject: { type: 'kernel.actor', id: 'former' },
+        clear: { imported: true },
+        content: { kind: 'present', payload: { label: 'Former' } },
       },
-    ],
-  });
-
-  await expect(started).rejects.toThrow(/"reason":"actors"/u);
-});
-
-test('it imports an old actor once and keeps its retirement through replay', async () => {
-  const actor = { id: 'former', label: 'Former' };
-
-  const kernel = await startTestHost({
-    features: [],
-    actors: [{ id: 'reader', label: 'Reader' }],
-    importActors: () => [{ actor, state: 'retired' }],
-  });
-
-  const next = await kernel.restart();
-
-  const list = await next.host
-    .capability({ id: 'reader', label: 'Reader' }, ['kernel.actors'])
-    .act('kernel.actors', {});
-
-  expect(list.kind === 'done' && list.value.filter((entry) => entry.id === actor.id)).toStrictEqual(
-    [{ ...actor, state: 'retired' }],
+      {
+        eventID: 'former-stopped',
+        atMs: 1000,
+        actorID: 'system/kernel',
+        kind: 'kernel.cause-stopped',
+        subject: { type: 'kernel.stop', id: 'stop-1' },
+        clear: { cause: { type: 'kernel.actor', id: 'former' }, stoppedAtMs: 1000 },
+        content: { kind: 'present', payload: {} },
+      },
+    ]),
   );
 
-  expect(() => next.host.capability(actor, [])).toThrow(/retired/u);
+  const restarted = await ctx.kernel.restart();
+
+  const listed = await restarted.host
+    .capability(reader, ['kernel.actors'])
+    .act('kernel.actors', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: [
+      { ...reader, state: 'active' },
+      { id: 'former', label: 'Former', state: 'retired' },
+    ],
+  });
 });
 
 test('it can retire a just-created actor in the same write', async () => {

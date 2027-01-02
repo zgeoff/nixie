@@ -6,7 +6,6 @@ import invariant from 'tiny-invariant';
 import { ACCOUNTS_PROJECTION } from './accounts/accounts-projection.ts';
 import { TEXT_USES, buildProducts } from './accounts/build-products.ts';
 import { createAccounts } from './accounts/create-accounts.ts';
-import { importAccounts } from './accounts/import-accounts.ts';
 import { quoteDrawing } from './accounts/quote-drawing.ts';
 import { readGrantSites } from './accounts/read-grant-sites.ts';
 import type { ActiveGrant, Media, Purpose } from './accounts/types.ts';
@@ -43,7 +42,6 @@ import { buildReplace } from './operations/build-replace.ts';
 import { buildSetModel } from './operations/build-set-model.ts';
 import { buildCredentials } from './providers/build-credentials.ts';
 import { pickProviderIssues } from './providers/pick-provider-issues.ts';
-import { PROVIDERS_PROJECTION } from './providers/providers-projection.ts';
 import { readCheckedProviders } from './providers/read-checked-providers.ts';
 import { renderPlansLine } from './providers/render-plans-line.ts';
 import { writeKeyResult } from './providers/write-key-result.ts';
@@ -184,7 +182,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     about: 'connect model providers, choose models and inspect kept model requests.',
     projections: [
       kit.projection(modelsSettings.projection),
-      kit.projection(PROVIDERS_PROJECTION),
       kit.projection(ACCOUNTS_PROJECTION),
       kit.projection(ATTEMPTS_PROJECTION),
       kit.projection(COPIES_PROJECTION),
@@ -260,7 +257,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const readInModels = kit.readPort((tx) => Promise.resolve(tx));
 
   return {
-    ...importAccounts(kit, deps),
     quoteListening: (seconds: number, prices: ListeningPrices) =>
       prices.dollarsPerQuestion + seconds * prices.dollarsPerSecond,
     quoteDrawing,

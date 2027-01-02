@@ -3,14 +3,11 @@ import type { Impact } from '@heynixie/kernel';
 export const IMAGE_SUBJECT_TYPE = 'images.image' as const;
 
 export const IMAGE_KINDS = {
-  catalogue: 'images.catalogue',
   drawn: 'images.drawn',
   imported: 'images.imported',
   named: 'images.named',
   pinned: 'images.pinned',
   unpinned: 'images.unpinned',
-  connected: 'images.connected',
-  disconnected: 'images.disconnected',
 } as const;
 
 // The sizes that every provider draws at.

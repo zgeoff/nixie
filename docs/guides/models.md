@@ -91,18 +91,6 @@ turn that has sent a request stays on its original account. If its permission en
 Before pressing **Disconnect**, check which choices still use the account. Disconnecting removes it
 permanently from nixie. If you no longer need the key, end it at the provider too.
 
-## Check accounts after an upgrade
-
-If you connected the same provider in several places, look for a separate account for each former
-use. Check the labels and prices before moving work. For example, to use the account that draws
-pictures for recordings too, [choose that account for recordings](recordings.md#connect-gemini)
-before disconnecting the other one.
-
-Check **Rules** and **Agents** for warnings about access that needs review. Confirm any missing
-permissions you still want, and start any unfinished sign-in again. To go back, restore the
-[backup from before the upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade) with
-the previous release before resuming work.
-
 ## Move model setup to Models
 
 If nixie read a key file for a [supported provider](#connect-a-provider), remove that setup when you

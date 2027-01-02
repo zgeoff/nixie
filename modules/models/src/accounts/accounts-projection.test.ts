@@ -8,7 +8,6 @@ import invariant from 'tiny-invariant';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
-import { parseProviderClear } from './parse-provider-clear.ts';
 
 async function setupTest(provider: string) {
   const options = { providers: [buildTestProvider({ id: provider })] };
@@ -134,21 +133,4 @@ test('it rebuilds a connected provider and sends its credential only to its allo
   expect([outside.status, wrongMethod.status]).toStrictEqual(['rejected', 'rejected']);
   expect(JSON.stringify({ connected, diagnostics })).not.toContain('orchard-provider-key');
   expect(ctx.sent).toStrictEqual([{ url, authorization: 'Bearer orchard-provider-key' }]);
-});
-
-test.each([
-  { reason: 'no authorizing action', fields: { by: 'you' } },
-  { reason: 'another actor', fields: { by: 'agent', actionID: 'action-1' } },
-  {
-    reason: 'its own destination',
-    fields: { by: 'you', actionID: 'action-1', origin: 'https://another-model.test' },
-  },
-])('it refuses a provider connection with $reason', (row) => {
-  expect(() =>
-    parseProviderClear('models.connected', {
-      provider: 'orchard-model',
-      fingerprint: '00000000',
-      ...row.fields,
-    }),
-  ).toThrow();
 });
