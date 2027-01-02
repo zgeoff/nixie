@@ -1,24 +1,18 @@
 import type { OutputOf } from '@heynixie/contract';
-import {
-  ActionMenu,
-  ConfirmButtons,
-  ConfirmationDialog,
-  Disclosure,
-} from '@heynixie/design-system';
+import { ActionMenu, ConfirmDialog, Notice, Row, RowToggle } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
@@ -33,11 +27,10 @@ export interface TriggerRowProps {
   readonly wakes: string;
 }
 
-const nameStyle = css({
-  textStyle: 'panelTitle',
-  _phone: { textStyle: 'menuPlace' },
+// A long note shows two lines until you open it.
+const nameStyles = css({
   whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
+  '[aria-expanded=false] &': { lineClamp: '2' },
 });
 
 export function TriggerRow(props: TriggerRowProps): ReactNode {
@@ -45,51 +38,40 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
   const press = usePress('threads.stop-wait', trigger.triggerID);
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('threads.list-waits');
-  const [confirming, setConfirming] = useState(false);
+  const [isConfirming, setConfirming] = useState(false);
+  const [isOpen, setOpen] = useState(false);
+
+  const readAgain = () =>
+    queryClient.invalidateQueries({ queryKey: buildOperationKey('threads.list-waits') });
 
   const stop = useMutation({
     mutationFn: () => runOperation(press, { triggerID: trigger.triggerID }),
-    onSuccess: () => {
+    onError: readAgain,
+    onSuccess: async () => {
+      await readAgain();
+
+      // The dialog gives the focus back as it closes, so the row has to be gone by then.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
       setConfirming(false);
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: buildOperationKey('threads.list-waits') }),
   });
 
-  if (!props.matches && !confirming) {
+  if (!props.matches && !isConfirming) {
     return null;
   }
 
   const name = props.name;
-
-  const dismiss = () => {
-    setConfirming(false);
-
-    stop.reset();
-  };
+  const isLong = name.length > 160 || name.split('\n').length > 3;
+  const title = <span className={nameStyles}>{name}</span>;
 
   return (
-    <li aria-label={name} className={pageStyles.row}>
-      <div
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) auto',
-          alignItems: 'center',
-          gap: '2',
-        })}
-      >
-        {name.length > 160 || name.split('\n').length > 3 ? (
-          <Disclosure
-            className={css({ flex: '1', minWidth: '0' })}
-            label={<span className={css({ lineClamp: '2' })}>{name}</span>}
-          >
-            <p className={css({ whiteSpace: 'pre-wrap' })}>{name}</p>
-          </Disclosure>
-        ) : (
-          <span className={nameStyle}>{name}</span>
-        )}
+    <Row
+      aria-label={name}
+      end={
         <ActionMenu
-          label={`Trigger actions for ${name}`}
           items={[
             {
               label: 'Stop trigger',
@@ -99,30 +81,52 @@ export function TriggerRow(props: TriggerRowProps): ReactNode {
               },
             },
           ]}
+          label={`Trigger actions for ${name}`}
         />
-      </div>
-      <TriggerFacts {...props} />
-      {confirming ? (
-        <ConfirmationDialog heading="Stop trigger?" onDismiss={stop.isPending ? null : dismiss}>
-          <p className={nameStyle}>{name}</p>
+      }
+      facts={<TriggerFacts {...props} />}
+      title={
+        isLong ? (
+          <RowToggle isOpen={isOpen} onToggle={setOpen}>
+            {title}
+          </RowToggle>
+        ) : (
+          title
+        )
+      }
+    >
+      {trigger.canFire ? null : (
+        <Notice tone={isLastingProblem(trigger.broken) ? 'pink' : 'yellow'}>
+          {describeProblem(trigger)}
+        </Notice>
+      )}
+      {isConfirming ? (
+        <ConfirmDialog
+          cancelLabel="Keep trigger"
+          confirmLabel={stop.isPending ? 'Stopping…' : 'Stop trigger'}
+          heading="Stop trigger?"
+          isDisabled={isCatchingUp || stop.isPending}
+          isPending={stop.isPending && press.openSheet === null}
+          onCancel={() => {
+            setConfirming(false);
+
+            stop.reset();
+          }}
+          onConfirm={() => {
+            stop.mutate();
+          }}
+          status={
+            <>
+              <PressWait press={press} />
+              <PressError error={stop.error}>The trigger did not stop.</PressError>
+            </>
+          }
+        >
+          <p className={nameStyles}>{name}</p>
           <p>This trigger won’t wake {props.wakes} again.</p>
-          <PressWait press={press} />
-          {stop.isError ? (
-            <p role="alert">{describePressError('The trigger did not stop.', stop.error)}</p>
-          ) : null}
-          <ConfirmButtons
-            cancelLabel="Keep trigger"
-            confirmLabel={stop.isPending ? 'Stopping…' : 'Stop trigger'}
-            disabled={isCatchingUp || stop.isPending}
-            pending={stop.isPending}
-            onCancel={dismiss}
-            onConfirm={() => {
-              stop.mutate();
-            }}
-          />
-        </ConfirmationDialog>
+        </ConfirmDialog>
       ) : null}
-    </li>
+    </Row>
   );
 }
 
@@ -145,20 +149,8 @@ function TriggerFacts(props: TriggerRowProps): ReactNode {
           {once ? 'Scheduled' : 'Waits for'} {condition}
         </p>
       )}
-      {trigger.canFire ? null : (
-        <p
-          className={css({
-            textStyle: 'noteStrong',
-            borderInlineStartWidth: '4px',
-            borderColor: 'bright.pink',
-            paddingInlineStart: '2',
-          })}
-        >
-          {describeProblem(trigger.broken)}
-        </p>
-      )}
       {trigger.nextAt === null || (sameTime && trigger.note === null) ? null : (
-        <p className={css({ textStyle: 'noteStrong' })}>
+        <p>
           Next <ShownTime atMs={trigger.nextAt} />
         </p>
       )}
@@ -166,45 +158,26 @@ function TriggerFacts(props: TriggerRowProps): ReactNode {
         {trigger.canFire ? 'Wakes' : 'For'} {props.wakes} in{' '}
         <TriggerThread threadID={trigger.threadID} />
       </p>
-      <div
-        className={css({
-          display: 'flex',
-          flexWrap: 'wrap',
-          columnGap: '4',
-          rowGap: '1',
-          color: 'text.muted',
-          textStyle: 'note',
-        })}
-      >
+      <p>
         <span>
           Set by {trigger.setBy} on <ShownTime atMs={trigger.setAtMs} />
         </span>
         {trigger.lastWakeAtMs === null ? null : (
           <span>
-            Wake time <ShownTime atMs={trigger.lastWakeAtMs} />
+            {' · '}Wake time <ShownTime atMs={trigger.lastWakeAtMs} />
           </span>
         )}
-        {trigger.windowMinutes > 0 ? (
-          <span>At least {formatInterval(trigger.windowMinutes)} between wakes.</span>
-        ) : null}
         {trigger.until === null ? null : (
           <span>
-            Ends <ShownTime atMs={trigger.until} />
+            {' · '}Ends <ShownTime atMs={trigger.until} />
           </span>
         )}
-      </div>
+      </p>
+      {trigger.windowMinutes > 0 ? (
+        <p>At least {formatInterval(trigger.windowMinutes)} between wakes.</p>
+      ) : null}
     </>
   );
-}
-
-function describeProblem(broken: Trigger['broken']): string {
-  return match(broken)
-    .with('match', () => 'nixie can no longer read this condition.')
-    .with('source-gone', () => 'The event source is gone.')
-    .with('refused', () => 'The event source refused this trigger.')
-    .with('missed', () => 'The scheduled time has passed.')
-    .with(null, () => 'This trigger can’t wake anyone right now.')
-    .exhaustive();
 }
 
 interface TriggerThreadProps {
@@ -222,25 +195,17 @@ function TriggerThread(props: TriggerThreadProps): ReactNode {
       return <>the main conversation</>;
     }
 
-    return (
-      <Link className={pageStyles.link} to="/">
-        the main conversation
-      </Link>
-    );
+    return <InlineLink to="/">the main conversation</InlineLink>;
   }
 
   const linkThread = modules.find((module) => module.linkThread !== undefined)?.linkThread;
   const to = origin?.to ?? linkThread?.(props.threadID);
 
   if (to === undefined) {
-    return <>thread {props.threadID}</>;
+    return <>another thread</>;
   }
 
-  return (
-    <Link className={pageStyles.link} to={to}>
-      {origin?.label ?? 'the thread'}
-    </Link>
-  );
+  return <InlineLink to={to}>{origin?.label ?? 'another thread'}</InlineLink>;
 }
 
 function formatInterval(windowMinutes: number): string {
@@ -258,4 +223,24 @@ function formatInterval(windowMinutes: number): string {
   }
 
   return parts.join(' ');
+}
+
+// Whether the trigger stays broken until someone stops it. A source can come back by itself.
+function isLastingProblem(broken: Trigger['broken']): boolean {
+  return broken !== null && broken !== 'source-gone';
+}
+
+// With no reason recorded, it names each cause that can apply.
+function describeProblem(trigger: Trigger): string {
+  return match(trigger.broken)
+    .with('match', () => 'nixie can no longer read this condition.')
+    .with('source-gone', () => 'The feature that offers this trigger is off.')
+    .with('refused', () => 'The thread refused its wake.')
+    .with('missed', () => 'The scheduled time has passed.')
+    .with(null, () =>
+      trigger.until === null
+        ? 'It can’t wake anyone. Its source is off, the work that set it was stopped, or no agent there can take it.'
+        : 'It can’t wake anyone. Its source is off, the work that set it was stopped, no agent there can take it, or it ends before its next time.',
+    )
+    .exhaustive();
 }

@@ -532,7 +532,7 @@ test('it offers a retry when the stop history fails to load', async () => {
 
   const page = renderConversation(ctx.stub);
 
-  const retry = await page.rendered.findByRole('button', { name: 'Load it again' });
+  const retry = await page.rendered.findByRole('button', { name: 'Try again' });
 
   expect(retry).toBeVisible();
 });
@@ -822,7 +822,7 @@ test('it keeps the messages when the turns do not load, and loads them on a retr
 
   const page = renderConversation(ctx.stub);
 
-  const alert = await page.rendered.findByText(/^What nixie did in some turns did not load./u);
+  await page.rendered.findByText(/^What nixie did in some turns did not load./u);
 
   expect(page.rendered.getByText('They are dry.')).toBeVisible();
 
@@ -834,7 +834,7 @@ test('it keeps the messages when the turns do not load, and loads them on a retr
     }),
   ]);
 
-  await ctx.user.click(within(alert).getByRole('button', { name: 'Load it again' }));
+  await ctx.user.click(page.rendered.getByRole('button', { name: 'Try again' }));
 
   const line = await page.rendered.findByText('3.0s');
 

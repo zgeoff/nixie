@@ -1,7 +1,32 @@
 import type { ComponentProps } from 'react';
 import { match } from 'ts-pattern';
+import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import { PictureBlock } from '../picture-block/picture-block.tsx';
-import { css } from '../styled-system/css';
+import { css, cx } from '../styled-system/css';
+
+const buttonStyles = css({
+  _after: {
+    borderBlockStartWidth: '1.5px',
+    borderInlineEndWidth: '1.5px',
+    content: '""',
+    flexShrink: 0,
+    height: '7px',
+    transform: 'rotate(45deg)',
+    width: '7px',
+  },
+  _expanded: { color: 'text', textDecorationLine: 'underline', textUnderlineOffset: '4px' },
+  _hoverable: { _hover: { color: 'text', textDecorationLine: 'underline' } },
+  alignItems: 'center',
+  color: 'text.muted',
+  cursor: 'pointer',
+  display: 'inline-flex',
+  gap: '2',
+  maxWidth: 'full',
+  minHeight: { base: '32px', _touch: '44px' },
+  minWidth: '0',
+  textAlign: 'start',
+  userSelect: 'none',
+});
 
 const summaryStyles = css({
   alignItems: 'flex-end',
@@ -24,16 +49,17 @@ const slots = [
 const groundWidths = [0, 21, 36, 51];
 
 interface ReplySummaryProps extends Omit<
-  ComponentProps<'span'>,
-  'children' | 'className' | 'style'
+  ComponentProps<'button'>,
+  'children' | 'className' | 'style' | 'type'
 > {
   readonly items: readonly ReplySummaryItem[];
   readonly words: string;
 }
 
-// what went into a reply: a picture of up to three things, and the words that count them
+// What went into a reply: a picture of up to three things, and the words that count them. Press it for
+// the details.
 export function ReplySummary(props: ReplySummaryProps) {
-  const { items, words, ...spanProps } = props;
+  const { items, words, ...buttonProps } = props;
 
   const shown = slots.flatMap((slot, index) => {
     const item = items[index];
@@ -44,32 +70,34 @@ export function ReplySummary(props: ReplySummaryProps) {
   const groundWidth = groundWidths[shown.length] ?? 0;
 
   return (
-    <span {...spanProps} className={summaryStyles}>
-      {groundWidth === 0 ? null : (
-        <svg
-          aria-hidden="true"
-          className={pictureStyles}
-          viewBox={`0 0 ${groundWidth} 16`}
-          width={groundWidth}
-        >
-          {shown.map((entry) => (
-            <PictureBlock
-              border={1.75}
-              dark={{ height: entry.slot.height - 1, width: entry.slot.width - 2 }}
-              height={entry.slot.height}
-              key={entry.slot.x}
-              radius={entry.slot.radius}
-              tone={pickTone(entry.item)}
-              width={entry.slot.width}
-              x={entry.slot.x}
-              y={entry.slot.y}
-            />
-          ))}
-          <PictureBlock height={2} radius={1} tone="ground" width={groundWidth} x={0} y={14} />
-        </svg>
-      )}
-      <span className={wordsStyles}>{words}</span>
-    </span>
+    <button {...buttonProps} className={cx(buttonStyles, focusRingStyles)} type="button">
+      <span className={summaryStyles}>
+        {groundWidth === 0 ? null : (
+          <svg
+            aria-hidden="true"
+            className={pictureStyles}
+            viewBox={`0 0 ${groundWidth} 16`}
+            width={groundWidth}
+          >
+            {shown.map((entry) => (
+              <PictureBlock
+                border={1.75}
+                dark={{ height: entry.slot.height - 1, width: entry.slot.width - 2 }}
+                height={entry.slot.height}
+                key={entry.slot.x}
+                radius={entry.slot.radius}
+                tone={pickTone(entry.item)}
+                width={entry.slot.width}
+                x={entry.slot.x}
+                y={entry.slot.y}
+              />
+            ))}
+            <PictureBlock height={2} radius={1} tone="ground" width={groundWidth} x={0} y={14} />
+          </svg>
+        )}
+        <span className={wordsStyles}>{words}</span>
+      </span>
+    </button>
   );
 }
 

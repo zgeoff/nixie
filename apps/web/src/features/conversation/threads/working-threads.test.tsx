@@ -85,10 +85,9 @@ test('it links a named participant’s live work to the public thread, not the i
     },
   });
 
-  const link = await rendered.findByRole('link', {
-    name: /House plans.*Willow.*Checking measurements/u,
-  });
+  const link = await rendered.findByRole('link', { name: 'House plans' });
 
+  expect(link).toHaveAccessibleDescription('Willow · Checking measurements');
   expect(link).toHaveAttribute('href', '/threads/house');
 });
 
@@ -186,8 +185,9 @@ test('it looks up a live inbox outside the first page by its public thread', asy
     preview: { kind: 'turn-started', threadID: 'artist-inbox', turnID: 'turn-1' },
   });
 
-  const link = await rendered.findByRole('link', { name: /Stencils for the mural.*Ash/u });
+  const link = await rendered.findByRole('link', { name: 'Stencils for the mural' });
 
+  expect(link).toHaveAccessibleDescription(/^Ash · /u);
   expect(link).toHaveAttribute('href', '/threads/stencils');
 });
 
@@ -243,10 +243,10 @@ test('it shows the first two active conversations and lets you reach the rest', 
 
   await user.click(rendered.getByRole('button', { name: 'Show all work' }));
 
-  expect(rendered.getByRole('link', { name: /Orchard.*Waiting for the model/u })).toHaveAttribute(
-    'href',
-    '/threads/Orchard',
-  );
+  const waiting = rendered.getByRole('link', { name: 'Orchard' });
+
+  expect(waiting).toHaveAttribute('href', '/threads/Orchard');
+  expect(waiting).toHaveAccessibleDescription(/Waiting for the model$/u);
 
   expect(rendered.getByRole('link', { name: /Springs/u })).toHaveAttribute(
     'href',

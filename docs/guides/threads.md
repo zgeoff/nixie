@@ -74,9 +74,10 @@ message without waking an agent.
 ## Schedule a thread
 
 Ask an agent to schedule a new thread with an opening message and a time. Open **Scheduled threads**
-from **Threads**. Open the schedule’s menu. To change the message or time, press **Edit schedule**,
-make the change and press **Save changes**. To stop future openings, press **Cancel schedule** and
-confirm. To change the agent, cancel the schedule and ask for another.
+from **Threads**. Open the schedule’s menu. To change the message, the time, how often the thread
+repeats or its weekdays, press **Edit schedule**, make the change and press **Save changes**. To
+stop future openings, press **Cancel schedule** and confirm. To change the agent, cancel the
+schedule and ask for another.
 
 ## Inspect a model request
 

@@ -1,4 +1,4 @@
-import { TickBox } from '@heynixie/design-system';
+import { TickRow } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { use, useRef } from 'react';
 import { InspectionContext } from './inspection-context.ts';
@@ -9,24 +9,23 @@ interface InspectionSwitchProps {
 
 export function InspectionSwitch(props: InspectionSwitchProps): ReactNode {
   const inspection = use(InspectionContext);
-  const input = useRef<HTMLInputElement>(null);
+  const place = useRef<HTMLDivElement>(null);
 
   return inspection === null ? null : (
-    <label>
-      <TickBox
-        ref={input}
-        label="Model input"
+    <div ref={place}>
+      <TickRow
         isTicked={inspection.isOn}
+        label="Model input"
         onTick={() => {
-          const field = input.current;
+          const options = place.current?.closest('details')?.querySelector('summary');
+          const opener = options ?? place.current;
 
-          if (field !== null) {
-            inspection.toggle(field.closest('details')?.querySelector('summary') ?? field);
+          if (opener !== null) {
+            inspection.toggle(opener);
             props.onClose();
           }
         }}
       />
-      Model input
-    </label>
+    </div>
   );
 }

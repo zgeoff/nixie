@@ -1,7 +1,7 @@
+import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
+import { PressError } from '../../../system/act/press-error.tsx';
 import { PressWait } from '../../../system/act/press-wait.tsx';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { InboxID } from '../../../system/types.ts';
 import { useInterrupt } from '../controls/use-interrupt.ts';
 
@@ -16,20 +16,15 @@ export function ParticipantInterrupt(props: ParticipantInterruptProps): ReactNod
 
   return (
     <>
-      <button
-        className={pageStyles.button}
+      <Pressable
         disabled={interrupt.press.state !== 'idle'}
+        kind="plain"
+        label={`Interrupt ${props.name}`}
         onClick={interrupt.interrupt}
-        type="button"
-      >
-        Interrupt {props.name}
-      </button>
+        size="small"
+      />
       <PressWait press={interrupt.press} />
-      {interrupt.error === null ? null : (
-        <span role="alert">
-          {describePressError('The interrupt did not finish.', interrupt.error)}
-        </span>
-      )}
+      <PressError error={interrupt.error}>The interrupt did not finish.</PressError>
     </>
   );
 }

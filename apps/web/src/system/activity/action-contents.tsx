@@ -17,7 +17,7 @@ import { ActionForgetControl } from './action-forget-control.tsx';
 import { collectUnshownFields } from './collect-unshown-fields.ts';
 import type { SummaryField } from './collect-unshown-fields.ts';
 import type { Contents, ReadAction } from './format-action-contents.ts';
-import { formatActionContents, formatToolInput, formatValue } from './format-action-contents.ts';
+import { formatActionContents } from './format-action-contents.ts';
 
 interface ActionSummary {
   readonly sentence: string;
@@ -177,8 +177,8 @@ function collectReadValues(read: ReadAction): readonly unknown[] {
 
 interface RecordedToolProps {
   readonly name: string;
-  readonly input: unknown;
-  readonly result: string;
+  readonly input: Contents;
+  readonly result: Contents;
 }
 
 // Calls without actions have no kernel.result or independent Forget operation.
@@ -189,8 +189,8 @@ export function RecordedTool(props: RecordedToolProps): ReactNode {
         <span>Tool</span>
         <code className={code}>{props.name}</code>
       </div>
-      <ContentsSection contents={formatToolInput(props.input)} title="Input" />
-      <ContentsSection contents={formatValue(props.result)} title="Result" />
+      <ContentsSection contents={props.input} title="Input" />
+      <ContentsSection contents={props.result} title="Result" />
     </Stack>
   );
 }

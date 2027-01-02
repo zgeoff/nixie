@@ -1,4 +1,16 @@
-import { SlippedCard } from '@heynixie/design-system';
+import {
+  ErrorNote,
+  FieldGrid,
+  Inline,
+  Loading,
+  Note,
+  Page,
+  PageHeader,
+  Pressable,
+  ReadFailure,
+  Select,
+  SlippedCard,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -8,7 +20,6 @@ import { buildOperationKey } from '../../../system/act/build-operation-query.ts'
 import { ThreadModelPicker } from '../../../system/modules/thread-model-picker.tsx';
 import type { ThreadAgent, ThreadAgentsRead } from '../../../system/modules/types.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { UnsentItem } from '../../../system/unsent/unsent-item.tsx';
 import { useUnsentMessages } from '../../../system/unsent/use-unsent-messages.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
@@ -20,61 +31,13 @@ import type { NewThreadChoices } from './types.ts';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 
-const page = css({
+// Stands the box for the first message a fifth of the way down, with its menu opening below it.
+const start = css({
   display: 'flex',
   flexDirection: 'column',
   gap: '4',
-  marginInline: 'auto',
-  maxWidth: '46rem',
-  paddingInline: { base: '4', md: '6' },
-  paddingBlockStart: 'clamp(2rem, 21dvh, 16rem)',
-  paddingBlockEnd: '8',
-  overflowWrap: 'anywhere',
-  '& > h1': { paddingInlineStart: '3' },
-  '& form details > summary + div': {
-    top: 'calc(100% + token(spacing.4))',
-    bottom: 'auto',
-  },
-});
-
-const choices = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'start',
-  columnGap: '5',
-  rowGap: '1',
-  paddingInline: '3',
-  _phone: { paddingInline: '0' },
-  '& > *': { minWidth: '0', flex: '1 1 14rem' },
-  '& label': {
-    display: 'grid',
-    gridTemplateColumns: '3rem minmax(0, 1fr)',
-    alignItems: 'center',
-    gap: '2',
-    color: 'text.muted',
-    textStyle: 'menuGroup',
-  },
-  '& select': {
-    width: 'full',
-    fontFamily: 'words',
-    fontWeight: 'normal',
-    borderRadius: 'round',
-    borderColor: 'transparent',
-    backgroundColor: 'bg.slip',
-    _hover: { borderColor: 'border.slip' },
-  },
-  '& button': { marginTop: '2' },
-});
-
-const pending = css({
-  padding: '4',
-  '& button': {
-    textStyle: 'menuPlace',
-    minHeight: '44px',
-    paddingInline: '2',
-    textDecoration: 'underline',
-    textUnderlineOffset: '0.2em',
-  },
+  paddingBlockStart: 'clamp(1rem, 18dvh, 14rem)',
+  '& form details > summary + div': { bottom: 'auto', top: 'calc(100% + token(spacing.4))' },
 });
 
 interface OpeningThread {
@@ -146,129 +109,131 @@ export function NewThreadPage(): ReactNode {
   }, [navigate, openedThreadID, queryClient]);
 
   return (
-    <main className={page}>
-      <ThreadsLink />
-      <h1 className={pageStyles.heading}>New thread</h1>
-      {entries.length > 0 && !starting ? (
-        entries.map((entry) => {
-          const recipient = entry.message.fields?.['agentID'];
-          const agent = listed.agents?.find((candidate) => candidate.agentID === recipient);
-          const chosenModel = entry.message.fields?.['model'];
-          const name = agent === undefined ? recipient : formatAgent(agent);
+    <Page width="narrow">
+      <div className={start}>
+        <ThreadsLink />
+        <PageHeader title="New thread" />
+        {entries.length > 0 && !starting ? (
+          entries.map((entry) => {
+            const recipient = entry.message.fields?.['agentID'];
+            const agent = listed.agents?.find((candidate) => candidate.agentID === recipient);
+            const chosenModel = entry.message.fields?.['model'];
+            const name = agent === undefined ? recipient : formatAgent(agent);
 
-          return (
-            <SlippedCard key={entry.message.clientActionID} variant="panel">
-              <div className={pending}>
-                <p className={pageStyles.muted}>
-                  To {typeof name === 'string' && name !== '' ? name : 'Default agent'}
-                  {typeof chosenModel === 'string' && chosenModel !== ''
-                    ? ` using ${chosenModel}`
-                    : null}
-                </p>
-                <ol className={pageStyles.list}>
-                  <UnsentItem entry={entry} onSend={unsent.send} onDiscard={unsent.discard} />
-                </ol>
-              </div>
-            </SlippedCard>
-          );
-        })
-      ) : (
-        <>
-          <fieldset className={css({ display: 'contents' })} disabled={starting} inert={starting}>
-            <Composer
-              draft={opening?.draft ?? draft.draft}
-              isSendDisabled={
-                starting ||
-                isEmpty ||
-                hasNoAgents ||
-                needsAgent ||
-                (model !== '' && !isModelAvailable)
-              }
-              onDraftChange={draft.updateDraft}
-              onSend={(message) => {
-                setOpening({ draft: draft.draft, choices: draft.newThreadChoices });
+            return (
+              <SlippedCard key={entry.message.clientActionID} variant="panel">
+                <div className={css({ padding: '4' })}>
+                  <Note>
+                    To {typeof name === 'string' && name !== '' ? name : 'Default agent'}
+                    {typeof chosenModel === 'string' && chosenModel !== ''
+                      ? ` using ${chosenModel}`
+                      : null}
+                  </Note>
+                  <ol>
+                    <UnsentItem entry={entry} onSend={unsent.send} onDiscard={unsent.discard} />
+                  </ol>
+                </div>
+              </SlippedCard>
+            );
+          })
+        ) : (
+          <>
+            <fieldset className={css({ display: 'contents' })} disabled={starting} inert={starting}>
+              <Composer
+                draft={opening?.draft ?? draft.draft}
+                isSendDisabled={
+                  starting ||
+                  isEmpty ||
+                  hasNoAgents ||
+                  needsAgent ||
+                  (model !== '' && !isModelAvailable)
+                }
+                onDraftChange={draft.updateDraft}
+                onSend={(message) => {
+                  setOpening({ draft: draft.draft, choices: draft.newThreadChoices });
 
-                unsent.add({
-                  ...message,
-                  operation: 'conversation.create-thread',
-                  about: null,
-                  fields: { agentID, model },
-                });
+                  unsent.add({
+                    ...message,
+                    operation: 'conversation.create-thread',
+                    about: null,
+                    fields: { agentID, model },
+                  });
 
-                draft.updateNewThreadChoices({ agentID: '', model: '' });
-              }}
-              sendLabel="Start thread"
-            />
-            <div className={choices}>
-              {hasAgentList ? (
-                <label>
-                  Agent
-                  <select
-                    value={agentID}
+                  draft.updateNewThreadChoices({ agentID: '', model: '' });
+                }}
+                sendLabel="Start thread"
+              />
+              <FieldGrid>
+                {hasAgentList ? (
+                  <Select
                     disabled={hasNoAgents}
+                    label="Agent"
+                    labelPlacement="side"
+                    missingOption={
+                      needsAgent && agentID !== ''
+                        ? { label: 'Unavailable agent', value: agentID }
+                        : undefined
+                    }
                     onChange={(event) => {
                       draft.updateNewThreadChoices({
                         agentID: event.currentTarget.value,
                         model: '',
                       });
                     }}
+                    value={agentID}
                   >
                     <option value="" disabled={hasNoDefault}>
                       {hasNoDefault ? 'Choose an agent' : formatDefaultAgent(defaultAgent)}
                     </option>
-                    {needsAgent && agentID !== '' ? (
-                      <option disabled value={agentID}>
-                        Unavailable agent
-                      </option>
-                    ) : null}
                     {agents?.map((agent) => (
                       <option value={agent.agentID} key={agent.agentID}>
                         {formatAgent(agent)}
                       </option>
                     ))}
-                  </select>
-                </label>
+                  </Select>
+                ) : null}
+                {needsAgent || hasNoAgents ? null : (
+                  <ThreadModelPicker
+                    agentID={agentID === '' ? undefined : agentID}
+                    emptyLabel={
+                      selected?.model === undefined || selected.model === null
+                        ? 'Agent’s default'
+                        : `${selected.model} (default)`
+                    }
+                    model={model}
+                    onAvailabilityChange={setModelAvailable}
+                    onChange={(choice) => {
+                      draft.updateNewThreadChoices({ agentID, model: choice });
+                    }}
+                  />
+                )}
+              </FieldGrid>
+              {hasAgentList ? (
+                <AgentNotice listed={listed} hasNoAgents={hasNoAgents} needsAgent={needsAgent} />
               ) : null}
-              {needsAgent || hasNoAgents ? null : (
-                <ThreadModelPicker
-                  agentID={agentID === '' ? undefined : agentID}
-                  emptyLabel={
-                    selected?.model === undefined || selected.model === null
-                      ? 'Agent’s default'
-                      : `${selected.model} (default)`
-                  }
-                  model={model}
-                  onAvailabilityChange={setModelAvailable}
-                  onChange={(choice) => {
-                    draft.updateNewThreadChoices({ agentID, model: choice });
-                  }}
-                />
-              )}
-            </div>
-            {hasAgentList ? (
-              <AgentNotice listed={listed} hasNoAgents={hasNoAgents} needsAgent={needsAgent} />
+            </fieldset>
+            {starting ? (
+              <Inline>
+                <Note role="status">
+                  Sending…
+                  {outgoing.isStored ? null : ' Keep this page open until it sends.'}
+                </Note>
+                {outgoing.state === 'waiting' ? (
+                  <Pressable
+                    kind="plain"
+                    label="Discard"
+                    onClick={() => {
+                      unsent.discard(outgoing.message.clientActionID);
+                    }}
+                    size="small"
+                  />
+                ) : null}
+              </Inline>
             ) : null}
-          </fieldset>
-          {starting ? (
-            <div role="status" className={pageStyles.muted}>
-              Sending…
-              {outgoing.isStored ? null : ' Keep this page open until it sends.'}
-              {outgoing.state === 'waiting' ? (
-                <button
-                  type="button"
-                  className={pageStyles.button}
-                  onClick={() => {
-                    unsent.discard(outgoing.message.clientActionID);
-                  }}
-                >
-                  Discard
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-        </>
-      )}
-    </main>
+          </>
+        )}
+      </div>
+    </Page>
   );
 }
 
@@ -291,26 +256,21 @@ function AgentNotice(props: AgentNoticeProps): ReactNode {
 
   if (listed.isError) {
     return (
-      <p role="alert">
-        The agents did not load.{' '}
-        <button className={pageStyles.link} onClick={listed.refetch} type="button">
-          Load them again
-        </button>
-      </p>
+      <ReadFailure onRetry={listed.refetch} size="inline">
+        The agents did not load.
+      </ReadFailure>
     );
   }
 
   if (listed.agents === undefined) {
-    return (
-      <p className={pageStyles.muted} role="status">
-        Loading agents…
-      </p>
-    );
+    return <Loading>Loading agents…</Loading>;
   }
 
   if (props.hasNoAgents) {
-    return <p role="alert">No active agents. Add an agent in Agents to start a thread.</p>;
+    return <ErrorNote>No active agents. Add one in Agents to start a thread.</ErrorNote>;
   }
 
-  return props.needsAgent ? <p role="alert">Choose an active agent to start this thread.</p> : null;
+  return props.needsAgent ? (
+    <ErrorNote>Choose an active agent to start this thread.</ErrorNote>
+  ) : null;
 }

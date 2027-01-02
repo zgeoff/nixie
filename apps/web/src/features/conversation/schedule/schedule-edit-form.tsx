@@ -1,57 +1,66 @@
-import { Pressable, SegmentedControl, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  ErrorNote,
+  FormDialog,
+  SegmentedControl,
+  TextArea,
+  TextField,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { formatLocalTime } from '../../../system/questions/format-local-time.ts';
 import { parseLocalTime } from '../../../system/questions/parse-local-time.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { isSameValue } from '../../../system/utils/is-same-value.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
-import type { EditableRepeat, ScheduleEdit, ScheduleItem, ScheduleTiming } from './types.ts';
+import { buildRepeat } from './build-repeat.ts';
+import { RepeatFields } from './repeat-fields.tsx';
+import { toRepeatDraft } from './to-repeat-draft.ts';
+import type {
+  RepeatDraft,
+  RepeatIssue,
+  ScheduleEdit,
+  ScheduleItem,
+  ScheduleTiming,
+} from './types.ts';
 
-interface Props<Repeat extends EditableRepeat> {
-  readonly item: ScheduleItem<Repeat>;
+interface ScheduleEditFormProps {
+  readonly item: ScheduleItem;
   readonly zone: string;
   readonly isDisabled: boolean;
-  readonly onEdit: (edit: ScheduleEdit<Repeat>) => void;
+  readonly isPending: boolean;
+  readonly status: ReactNode;
+  readonly onEdit: (edit: ScheduleEdit) => void;
   readonly onClose: () => void;
 }
 
-interface TypedFields {
+interface TypedFields extends Partial<RepeatDraft> {
   readonly message?: string;
-  readonly newTime?: string;
-  readonly repeatTimes?: string;
-  readonly repeatInterval?: string;
-  readonly repeatStarts?: string;
+  readonly time?: string;
 }
 
-export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Repeat>): ReactNode {
-  const opening = useRef<HTMLTextAreaElement>(null);
+interface Issue {
+  readonly field: RepeatIssue['field'] | 'form' | 'time';
+  readonly message: string;
+}
 
-  useEffect(() => {
-    opening.current?.focus();
-  }, []);
-
-  const when = props.item.when;
+export function ScheduleEditForm(props: ScheduleEditFormProps): ReactNode {
+  const item = props.item;
+  const when = item.when;
   const repeat = 'schedule' in when ? when.schedule : null;
-  const savedAtMs = 'at' in when ? when.at : props.item.nextAtMs;
-  const [replaceRepeat, setReplaceRepeat] = useState(false);
-  const once = repeat === null || replaceRepeat;
+  const savedAtMs = 'at' in when ? when.at : item.nextAtMs;
+  const [replacesRepeat, setReplacesRepeat] = useState(false);
+  const isOnce = repeat === null || replacesRepeat;
 
   // Holds only what you typed, so a field you left alone follows a change made in another tab.
   const [typed, setTyped] = useState<TypedFields>({});
-  const [issue, setIssue] = useState<{ timing: boolean; message: string } | null>(null);
-  const timingError = issue?.timing === true ? { error: issue.message } : {};
+  const [issue, setIssue] = useState<Issue | null>(null);
+  const savedRepeat = repeat === null ? null : toRepeatDraft(repeat);
 
   const saved = {
-    message: props.item.message,
-    newTime: savedAtMs === null ? '' : formatLocalTime(savedAtMs, props.zone),
-    repeatTimes: (repeat?.repeat.at ?? []).join(', '),
-    repeatInterval: String(repeat?.repeat.interval ?? 1),
-    repeatStarts: repeat?.repeat.starts ?? '',
+    message: item.message,
+    time: savedAtMs === null ? '' : formatLocalTime(savedAtMs, props.zone),
   };
 
-  const unsaved = omitSaved(typed, saved);
+  const unsaved = omitSaved(typed, { ...saved, ...savedRepeat });
 
   // Forgets a field that you put back, so it follows a later change made in another tab too.
   if (!isSameValue(unsaved, typed)) {
@@ -59,243 +68,126 @@ export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Rep
   }
 
   const message = typed.message ?? saved.message;
-  const newTime = typed.newTime ?? saved.newTime;
-  const repeatTimes = typed.repeatTimes ?? saved.repeatTimes;
-  const repeatInterval = typed.repeatInterval ?? saved.repeatInterval;
-  const repeatStarts = typed.repeatStarts ?? saved.repeatStarts;
+  const time = typed.time ?? saved.time;
 
   const updateTyped = (change: TypedFields) => {
     setIssue(null);
     setTyped((current) => ({ ...current, ...change }));
   };
 
-  const isElapsedRepeat =
-    repeat?.repeat.frequency === 'hourly' || repeat?.repeat.frequency === 'minutely';
+  const submit = () => {
+    const timing =
+      repeat === null || savedRepeat === null || isOnce
+        ? pickOnce(time, savedAtMs, props.zone)
+        : buildRepeat(repeat, { ...savedRepeat, ...typed });
+
+    if ('field' in timing) {
+      setIssue(timing);
+
+      return;
+    }
+
+    const edit = {
+      ...(message === item.message ? {} : { message }),
+      ...(isSameValue(timing, when) ? {} : { when: timing }),
+    };
+
+    if (Object.keys(edit).length === 0) {
+      setIssue({ field: 'form', message: 'Change the message or the timing.' });
+
+      return;
+    }
+
+    props.onEdit(edit);
+  };
 
   return (
-    <form
-      aria-label="Edit schedule"
-      className={css({
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0,1fr)',
-        gap: '4',
-        '& input, & textarea': { minWidth: '0', maxWidth: 'full' },
-      })}
-      onSubmit={(event) => {
-        event.preventDefault();
-
-        const timing = pickTiming({
-          zone: props.zone,
-          once,
-          newTime,
-          savedAtMs,
-          repeat,
-          repeatTimes,
-          repeatInterval,
-          repeatStarts,
-          isElapsedRepeat,
-        });
-
-        if (typeof timing === 'string') {
-          setIssue({ timing: true, message: timing });
-
-          return;
-        }
-
-        const edit = {
-          ...(message === props.item.message ? {} : { message }),
-          ...(timing === undefined || isSameValue(timing, when) ? {} : { when: timing }),
-        };
-
-        if (Object.keys(edit).length === 0) {
-          setIssue({ timing: false, message: 'Change the message or the timing.' });
-
-          return;
-        }
-
-        setIssue(null);
-
-        props.onEdit(edit);
-      }}
+    <FormDialog
+      cancelLabel="Discard"
+      canSubmit={!props.isDisabled}
+      hasChanges={replacesRepeat || Object.keys(typed).length > 0}
+      heading="Edit schedule"
+      isPending={props.isPending}
+      onClose={props.onClose}
+      onSubmit={submit}
+      status={
+        <>
+          {issue?.field === 'form' ? <ErrorNote>{issue.message}</ErrorNote> : null}
+          {props.status}
+        </>
+      }
+      submitLabel="Save changes"
     >
-      <label className={pageStyles.field}>
-        Opening message
-        <textarea
-          ref={opening}
-          placeholder="Check the seed trays and record which ones have sprouted."
-          rows={4}
-          className={css({ resize: 'vertical' })}
-          disabled={props.isDisabled}
-          onChange={(event) => {
-            updateTyped({ message: event.currentTarget.value });
-          }}
-          required
-          value={message}
-        />
-      </label>
+      <TextArea
+        data-dialog-focus=""
+        disabled={props.isDisabled}
+        label="Opening message"
+        onChange={(event) => {
+          updateTyped({ message: event.currentTarget.value });
+        }}
+        placeholder="Check the seed trays and record which ones have sprouted."
+        required
+        rows={4}
+        value={message}
+      />
       {repeat === null ? null : (
-        <fieldset
-          className={css({ minWidth: '0', display: 'grid', gap: '2' })}
-          disabled={props.isDisabled}
-        >
-          <SegmentedControl
-            label="Timing"
-            options={[
-              { label: 'Repeating', value: false },
-              { label: 'Once', value: true },
-            ]}
-            value={replaceRepeat}
-            onChange={(replace) => {
-              setIssue(null);
-              setReplaceRepeat(replace);
-            }}
-          />
-          {once ? null : <p className={pageStyles.muted}>{props.item.timing}</p>}
-        </fieldset>
+        <SegmentedControl
+          isDisabled={props.isDisabled}
+          label="Timing"
+          onChange={(replaces) => {
+            setIssue(null);
+            setReplacesRepeat(replaces);
+          }}
+          options={[
+            { label: 'Repeating', value: false },
+            { label: 'Once', value: true },
+          ]}
+          value={replacesRepeat}
+        />
       )}
-      {once ? (
+      {isOnce || savedRepeat === null ? (
         <TextField
-          label={`Date and time (${props.zone})`}
-          {...(repeat === null ? {} : { hint: 'This replaces the repeat with one opening.' })}
           disabled={props.isDisabled}
+          error={issue?.field === 'time' ? issue.message : undefined}
+          hint={repeat === null ? undefined : 'This replaces the repeat with one opening.'}
+          label={`Date and time (${props.zone})`}
           onChange={(event) => {
-            updateTyped({ newTime: event.currentTarget.value });
+            updateTyped({ time: event.currentTarget.value });
           }}
           required
           type="datetime-local"
-          value={newTime}
-          {...timingError}
+          value={time}
         />
-      ) : null}
-      {!once && isElapsedRepeat ? (
-        <TextField
-          label={
-            repeat.repeat.frequency === 'hourly'
-              ? 'Hours between openings'
-              : 'Minutes between openings'
-          }
-          disabled={props.isDisabled}
-          min="1"
-          max="1000"
-          onChange={(event) => {
-            updateTyped({ repeatInterval: event.currentTarget.value });
-          }}
-          required
-          type="number"
-          value={repeatInterval}
-          {...timingError}
+      ) : (
+        <RepeatFields
+          draft={{ ...savedRepeat, ...typed }}
+          isDisabled={props.isDisabled}
+          issue={issue}
+          onChange={updateTyped}
+          saved={repeat}
+          timing={item.timing}
+          zone={props.zone}
         />
-      ) : null}
-      {!once && isElapsedRepeat && Number(repeatInterval) > 1 ? (
-        <TextField
-          label={`Start date (${repeat.zone === 'owner' ? props.zone : repeat.zone})`}
-          disabled={props.isDisabled}
-          onChange={(event) => {
-            updateTyped({ repeatStarts: event.currentTarget.value });
-          }}
-          required
-          type="date"
-          value={repeatStarts}
-        />
-      ) : null}
-      {!once && !isElapsedRepeat ? (
-        <TextField
-          label={`Times in ${repeat.zone === 'owner' ? props.zone : repeat.zone}`}
-          hint="Use a 24-hour clock and separate times with commas."
-          placeholder="08:30, 16:00"
-          disabled={props.isDisabled}
-          onChange={(event) => {
-            updateTyped({ repeatTimes: event.currentTarget.value });
-          }}
-          required
-          value={repeatTimes}
-          {...timingError}
-        />
-      ) : null}
-      {issue?.timing === false ? <p role="alert">{issue.message}</p> : null}
-      <div className={pageStyles.actions}>
-        <Pressable
-          type="submit"
-          kind="sky"
-          size="medium"
-          label="Save changes"
-          disabled={props.isDisabled}
-        />
-        <Pressable
-          kind="plain"
-          size="medium"
-          label="Discard"
-          disabled={props.isDisabled}
-          onClick={props.onClose}
-        />
-      </div>
-    </form>
+      )}
+    </FormDialog>
   );
 }
 
-function omitSaved(typed: TypedFields, saved: Required<TypedFields>): TypedFields {
+function omitSaved(typed: TypedFields, saved: TypedFields): TypedFields {
   return Object.fromEntries(
     Object.entries(typed).filter(([field, value]) => value !== pickField(saved, field)),
   );
 }
 
-interface TimingDraft<Repeat extends EditableRepeat> {
-  readonly zone: string;
-  readonly once: boolean;
-  readonly newTime: string;
-  readonly savedAtMs: number | null;
-  readonly repeat: Repeat | null;
-  readonly repeatTimes: string;
-  readonly repeatInterval: string;
-  readonly repeatStarts: string;
-  readonly isElapsedRepeat: boolean;
-}
-
-const CLOCK_TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u;
-
-function pickTiming<Repeat extends EditableRepeat>(
-  draft: TimingDraft<Repeat>,
-): ScheduleTiming<Repeat> | string | undefined {
-  if (draft.once) {
-    // The picker loses seconds and cannot distinguish the two sides of a daylight saving fold.
-    if (
-      draft.savedAtMs !== null &&
-      draft.newTime === formatLocalTime(draft.savedAtMs, draft.zone)
-    ) {
-      return { at: draft.savedAtMs };
-    }
-
-    const at = parseLocalTime(draft.newTime, draft.zone);
-
-    return at === null || formatLocalTime(at, draft.zone) !== draft.newTime
-      ? 'Choose a date and time that occurs in this time zone.'
-      : { at };
+function pickOnce(time: string, savedAtMs: number | null, zone: string): ScheduleTiming | Issue {
+  // The picker loses seconds and cannot distinguish the two sides of a daylight saving fold.
+  if (savedAtMs !== null && time === formatLocalTime(savedAtMs, zone)) {
+    return { at: savedAtMs };
   }
 
-  if (draft.repeat === null) {
-    return undefined;
-  }
+  const at = parseLocalTime(time, zone);
 
-  if (draft.isElapsedRepeat) {
-    const interval = Number(draft.repeatInterval);
-
-    return !Number.isInteger(interval) || interval < 1 || interval > 1000
-      ? 'Enter a whole number from 1 to 1000.'
-      : {
-          schedule: {
-            ...draft.repeat,
-            repeat: {
-              ...draft.repeat.repeat,
-              ...(interval === (draft.repeat.repeat.interval ?? 1) ? {} : { interval }),
-              ...(interval > 1 && draft.repeatStarts !== '' ? { starts: draft.repeatStarts } : {}),
-            },
-          },
-        };
-  }
-
-  const at = draft.repeatTimes.split(',').map((time) => time.trim());
-
-  return at.every((time) => CLOCK_TIME.test(time))
-    ? { schedule: { ...draft.repeat, repeat: { ...draft.repeat.repeat, at } } }
-    : 'Enter each time as HH:MM, separated by commas.';
+  return at === null || formatLocalTime(at, zone) !== time
+    ? { field: 'time', message: 'Choose a date and time that occurs in this time zone.' }
+    : { at };
 }

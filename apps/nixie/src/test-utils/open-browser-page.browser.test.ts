@@ -390,3 +390,19 @@ test('it pastes what it cut as a paste, and picks a file in a file field', async
     'open-browser-page.browser.test.ts',
   ]);
 });
+
+test('#clickTickBox ticks the box beside the words you name', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    '<label><input type="checkbox" id="soil"><span>Soil notes</span></label><label><input type="checkbox" id="rain"><span>Rain notes</span></label>',
+  );
+
+  await page.clickTickBox('Rain notes');
+
+  const ticked: unknown = await page.view.evaluate(
+    "[...document.querySelectorAll('input:checked')].map((input) => input.id).join()",
+  );
+
+  expect(ticked).toBe('rain');
+});

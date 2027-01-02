@@ -1,15 +1,24 @@
-import { Pressable, SearchForm, SearchToolbar, SegmentedControl } from '@heynixie/design-system';
-import { css, cx } from '@heynixie/design-system/css';
-import { Link } from '@tanstack/react-router';
+import {
+  Empty,
+  Inline,
+  Loading,
+  Note,
+  Page,
+  PageHeader,
+  SearchForm,
+  SearchToolbar,
+  SegmentedControl,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { ReadProblem } from '../../../system/act/read-problem.tsx';
 import { useListSearch } from '../../../system/act/use-list-search.ts';
-import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
+import { PressLink } from '../../../system/links/press-link.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
 import type { ThreadID } from '../types.ts';
+import { MoreThreads } from './more-threads.tsx';
 import { NewThreadLink } from './new-thread-link.tsx';
 import { ThreadRows } from './thread-rows.tsx';
 import type { ThreadRead } from './types.ts';
@@ -17,23 +26,6 @@ import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadList } from './use-thread-list.ts';
 import { useThreadPins } from './use-thread-pins.ts';
 import { useThreadSummary } from './use-thread-summary.ts';
-
-const header = css({
-  display: 'flex',
-  justifyContent: 'space-between',
-  flexWrap: 'wrap',
-  gap: '3',
-  alignItems: 'center',
-});
-
-const tools = css({
-  backgroundColor: 'canvas',
-  paddingBlock: '3',
-  marginBlock: '-2',
-  borderBottomWidth: '1px',
-  borderColor: 'border',
-  flexShrink: '0',
-});
 
 const views = [
   { label: 'All', value: 'all' },
@@ -89,105 +81,58 @@ export function ThreadsPage(): ReactNode {
       : [CONVERSATION_THREAD_ID, ...ids.filter((id) => id !== CONVERSATION_THREAD_ID)];
 
   return (
-    <main
-      className={cx(
-        pageStyles.page,
-        css({ height: 'full', '@media (max-height: 35rem)': { height: 'auto' } }),
-      )}
-    >
-      <div className={header}>
-        <h1 className={pageStyles.heading}>Threads</h1>
-        <NewThreadLink />
-      </div>
-      <div
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          gap: '2',
-          flexWrap: 'wrap',
-          _phone: { '& a': { fontSize: 'sm', paddingInline: '2', gap: '1' } },
-        })}
-      >
-        <Link className={pageStyles.sectionLink} to="/thread-settings">
-          Thread settings
-        </Link>
+    <Page>
+      <PageHeader actions={<NewThreadLink />} title="Threads" />
+      <Inline>
+        <PressLink arrow kind="plain" label="Thread settings" size="small" to="/thread-settings" />
         {hasSchedules ? (
-          <Link className={pageStyles.sectionLink} to={SCHEDULED_THREADS_PATH}>
-            Scheduled threads
-          </Link>
-        ) : null}
-      </div>
-      <div className={tools}>
-        <SearchToolbar
-          search={
-            <SearchForm
-              label="Thread subject"
-              placeholder="Search all titles"
-              submitLabel="Find threads"
-              {...search.field}
-            />
-          }
-          status={searching ? status : undefined}
-        >
-          <SegmentedControl label="Show threads" options={views} value={view} onChange={setView} />
-          <span className={pageStyles.muted}>
-            {view === 'pinned' ? 'In this browser' : 'Latest first'}
-          </span>
-        </SearchToolbar>
-      </div>
-      <div
-        key={view}
-        aria-busy={threads.isPlaceholderData}
-        className={css({
-          minHeight: '8rem',
-          overflowY: 'auto',
-          scrollbarWidth: 'thin',
-          '& > p': { paddingBlock: '3' },
-        })}
-      >
-        {threads.isError ? (
-          <p role="alert">
-            The threads did not load. {describeRequestError(threads.error)}{' '}
-            <button
-              className={pageStyles.button}
-              type="button"
-              onClick={() => {
-                void threads.refetch();
-              }}
-            >
-              Load them again
-            </button>
-          </p>
-        ) : null}
-        {threads.isPending ? <p role="status">Loading threads…</p> : null}
-        {!showingPins && threads.isSuccess && !threads.isPlaceholderData && visible.length === 0 ? (
-          <p>No threads found.</p>
-        ) : null}
-        {pins.error === null ? null : <p role="alert">{pins.error}</p>}
-        {showingPins && pins.ids.length === 0 ? (
-          <p className={pageStyles.muted}>
-            No pinned threads yet. Choose All and pin a thread to keep it here.
-          </p>
-        ) : null}
-        {showingPins && !threads.isPending && pins.ids.length > 0 ? (
-          <ThreadRows label="Pinned threads" rows={rows} pins={pins} names={names} />
-        ) : null}
-        {showingPins ? null : (
-          <ThreadRows label="Threads" rows={rows} pins={pins} names={names} ids={visible} />
-        )}
-        {!showingPins && threads.hasNextPage ? (
-          <Pressable
+          <PressLink
+            arrow
             kind="plain"
-            label="Show more threads"
-            size="medium"
-            disabled={threads.isFetchingNextPage || threads.isPlaceholderData}
-            type="button"
-            onClick={() => {
-              void threads.fetchNextPage();
-            }}
+            label="Scheduled threads"
+            size="small"
+            to={SCHEDULED_THREADS_PATH}
           />
         ) : null}
+      </Inline>
+      <SearchToolbar
+        isSticky
+        search={
+          <SearchForm
+            label="Thread subject"
+            placeholder="Search all titles"
+            submitLabel="Find threads"
+            {...search.field}
+          />
+        }
+        status={searching ? status : undefined}
+      >
+        <SegmentedControl label="Show threads" onChange={setView} options={views} value={view} />
+        <Note>{view === 'pinned' ? 'In this browser' : 'Latest first'}</Note>
+      </SearchToolbar>
+      {threads.isFetchNextPageError ? null : (
+        <ReadProblem read={threads}>The threads did not load.</ReadProblem>
+      )}
+      {threads.isPending ? <Loading>Loading threads…</Loading> : null}
+      {pins.error === null ? null : <p role="alert">{pins.error}</p>}
+      <div aria-busy={threads.isPlaceholderData}>
+        {!showingPins &&
+        threads.data !== undefined &&
+        !threads.isPlaceholderData &&
+        visible.length === 0 ? (
+          <Empty isSearch>No threads found.</Empty>
+        ) : null}
+        {showingPins && pins.ids.length === 0 ? (
+          <Empty title="No pinned threads">Pin a thread in All to keep it here.</Empty>
+        ) : null}
+        {showingPins && !threads.isPending && pins.ids.length > 0 ? (
+          <ThreadRows label="Pinned threads" names={names} pins={pins} rows={rows} />
+        ) : null}
+        {showingPins ? null : (
+          <ThreadRows ids={visible} label="Threads" names={names} pins={pins} rows={rows} />
+        )}
       </div>
-    </main>
+      {showingPins ? null : <MoreThreads label="Show more threads" threads={threads} />}
+    </Page>
   );
 }

@@ -55,9 +55,15 @@ export function formatToolInput(value: unknown): Contents {
       };
 }
 
+export function formatToolResult(value: unknown): Contents {
+  return typeof value === 'object' && value !== null
+    ? { kind: 'json', text: JSON.stringify(value, null, 2) }
+    : formatValue(value);
+}
+
 // Each text field on its own, so a program keeps its lines, and whatever else there is as JSON. The
 // output of a program is a text inside a field, and keeps its lines too.
-export function formatValue(value: unknown): Contents {
+function formatValue(value: unknown): Contents {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return { kind: 'parts', parts: [{ label: null, text: formatWhole(value) }] };
   }
@@ -121,10 +127,7 @@ function formatResult(result: ReadAction['result'], isTool: boolean): Contents {
     return toSentence('This has not finished.');
   }
 
-  const formatReturned = (value: unknown): Contents =>
-    isTool && typeof value === 'object' && value !== null
-      ? { kind: 'json', text: JSON.stringify(value, null, 2) }
-      : formatValue(value);
+  const formatReturned = isTool ? formatToolResult : formatValue;
 
   return match(result)
     .with({ kind: 'done' }, (done) => formatReturned(done.value))

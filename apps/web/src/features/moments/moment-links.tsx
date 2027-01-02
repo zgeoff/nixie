@@ -1,16 +1,26 @@
-import { ConfirmationDialog, Pressable, SearchForm } from '@heynixie/design-system';
+import {
+  ConfirmDialog,
+  Dialog,
+  Empty,
+  List,
+  Loading,
+  Pressable,
+  Row,
+  SearchForm,
+  Section,
+} from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { buildSearchOptions } from '../../system/act/build-search-options.ts';
-import { PressWait } from '../../system/act/press-wait.tsx';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
+import type { SubjectRef } from '../../system/modules/types.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { ChangeStatus } from './change-status.tsx';
 import type { LinkedMemory, MomentPartProps } from './types.ts';
 import { useMomentChange } from './use-moment-change.ts';
 import { useMomentSearch } from './use-moment-search.ts';
@@ -39,7 +49,13 @@ function LinkedMemories(props: LinkedMemoriesProps): ReactNode {
   const memory = props.memory;
   const moment = props.moment;
   const [isPicking, setPicking] = useState(false);
-  const change = useMomentChange('moments.unlink', moment);
+  const [asked, setAsked] = useState<SubjectRef | null>(null);
+
+  const close = () => {
+    setAsked(null);
+  };
+
+  const change = useMomentChange('moments.unlink', moment, close);
 
   // one that this session may not open has no ID, and the user's session opens them all
   const items = moment.items.flatMap((item) =>
@@ -49,9 +65,8 @@ function LinkedMemories(props: LinkedMemoriesProps): ReactNode {
   );
 
   return (
-    <section aria-label="Linked memories" className={pageStyles.stack}>
-      <div className={pageStyles.rowHeader}>
-        <h2 className={pageStyles.subheading}>Linked memories</h2>
+    <Section
+      actions={
         <Pressable
           label="Link a memory"
           kind="plain"
@@ -60,49 +75,59 @@ function LinkedMemories(props: LinkedMemoriesProps): ReactNode {
             setPicking(true);
           }}
         />
-      </div>
+      }
+      size="group"
+      title="Linked memories"
+    >
       {items.length === 0 ? (
-        <p className={pageStyles.muted}>No memory links to this moment.</p>
+        <Empty>No memory links to this moment.</Empty>
       ) : (
-        <ul className={pageStyles.list}>
-          {items.map((item) => (
-            <li
-              aria-label={item.shortID ?? item.subject.id}
-              className={pageStyles.row}
-              key={item.subject.id}
-            >
-              <div className={pageStyles.actions}>
-                <Link
-                  className={pageStyles.sectionLink}
-                  search={{ item: item.subject.id }}
-                  to={memory.to}
-                >
-                  {item.shortID ?? item.subject.id}
-                </Link>
-              </div>
-              {item.words === null ? (
-                <span className={pageStyles.muted}>nixie cannot read this memory.</span>
-              ) : (
-                <span>{item.words}</span>
-              )}
-              <div className={pageStyles.actions}>
-                <Pressable
-                  label="Remove the link"
-                  size="small"
-                  kind="plain"
-                  disabled={change.isOff}
-                  onClick={() => {
-                    change.send({ momentID: props.moment.momentID, itemID: item.subject });
-                  }}
-                  type="button"
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <List density="compact">
+          {items.map((item) => {
+            const shortID = item.shortID ?? item.subject.id;
+
+            return (
+              <Row
+                aria-label={item.words ?? shortID}
+                end={
+                  <Pressable
+                    label="Remove the link"
+                    size="small"
+                    kind="plain"
+                    disabled={change.isOff}
+                    onClick={() => {
+                      setAsked(item.subject);
+                    }}
+                  />
+                }
+                facts={item.words === null ? 'nixie cannot read this memory.' : shortID}
+                key={item.subject.id}
+                title={
+                  <InlineLink search={{ item: item.subject.id }} to={memory.to}>
+                    {item.words ?? shortID}
+                  </InlineLink>
+                }
+              />
+            );
+          })}
+        </List>
       )}
-      {change.failure === null ? null : <p role="alert">{change.failure}</p>}
-      <PressWait press={change.press} />
+      {asked === null ? null : (
+        <ConfirmDialog
+          cancelLabel="Keep"
+          confirmLabel="Remove"
+          heading="Remove this link?"
+          isDisabled={change.isOff}
+          isPending={change.isBusy}
+          onCancel={close}
+          onConfirm={() => {
+            change.send({ momentID: moment.momentID, itemID: asked });
+          }}
+          status={<ChangeStatus change={change} />}
+        >
+          The memory and the moment both stay.
+        </ConfirmDialog>
+      )}
       {isPicking ? (
         <MemoryPicker
           linkedIDs={items.map((item) => item.subject.id)}
@@ -112,7 +137,7 @@ function LinkedMemories(props: LinkedMemoriesProps): ReactNode {
           }}
         />
       ) : null}
-    </section>
+    </Section>
   );
 }
 
@@ -145,10 +170,19 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
       : undefined;
 
   return (
-    <ConfirmationDialog
+    <Dialog
+      footer={
+        <Pressable
+          label="Close"
+          kind="plain"
+          size="medium"
+          onClick={props.onClosed}
+          disabled={change.isBusy}
+        />
+      }
       heading="Link a memory"
       size="form"
-      onDismiss={change.isPending ? null : props.onClosed}
+      onDismiss={change.isBusy ? null : props.onClosed}
     >
       <SearchForm
         formLabel="Search memory"
@@ -173,29 +207,18 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
           }
         }}
       />
-      {isCurrent && found.isPending ? <p className={pageStyles.muted}>Searching…</p> : null}
-      {isCurrent && found.isError ? (
-        <p role="alert">
-          The search did not finish. {describeRequestError(found.error)}{' '}
-          <Pressable
-            label="Try again"
-            kind="plain"
-            size="small"
-            onClick={() => {
-              void found.refetch();
-            }}
-          />
-        </p>
-      ) : null}
+      <ChangeStatus change={change} />
+      {isCurrent && found.isPending ? <Loading>Searching…</Loading> : null}
+      {isCurrent ? <ReadProblem read={found}>The search did not finish.</ReadProblem> : null}
       {isCurrent && !found.isPlaceholderData && matches?.length === 0 ? (
-        <p className={pageStyles.muted}>No other memory matches.</p>
+        <Empty isSearch>No other memory matches.</Empty>
       ) : null}
       {matches === undefined || matches.length === 0 ? null : (
-        <ul aria-label="Memories found" className={pageStyles.list}>
+        <List aria-label="Memories found" density="compact">
           {matches.map((item) => (
-            <li aria-label={item.words} className={pageStyles.row} key={item.subject.id}>
-              <span>{item.words}</span>
-              <div className={pageStyles.actions}>
+            <Row
+              aria-label={item.words}
+              end={
                 <Pressable
                   label="Link this memory"
                   size="small"
@@ -204,25 +227,14 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
                   onClick={() => {
                     change.send({ momentID: props.moment.momentID, itemID: item.subject });
                   }}
-                  type="button"
                 />
-              </div>
-            </li>
+              }
+              key={item.subject.id}
+              title={item.words}
+            />
           ))}
-        </ul>
+        </List>
       )}
-      {change.failure === null ? null : <p role="alert">{change.failure}</p>}
-      <PressWait press={change.press} />
-      <div className={pageStyles.actions}>
-        <Pressable
-          label="Close"
-          kind="plain"
-          size="small"
-          onClick={props.onClosed}
-          disabled={change.isPending}
-          type="button"
-        />
-      </div>
-    </ConfirmationDialog>
+    </Dialog>
   );
 }

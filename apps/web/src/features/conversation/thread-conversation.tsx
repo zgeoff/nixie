@@ -1,13 +1,13 @@
-import { Ground } from '@heynixie/design-system';
+import { Ground, Loading, Note, ReadFailure } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { readAgain } from '../../system/act/read-again.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
 import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
@@ -63,14 +63,14 @@ const composerBar = css({
   '& > form': { marginInline: 'auto', maxWidth: '696px', paddingInline: '4', width: 'full' },
 });
 
+// Lines up what the thread says about itself with its messages.
 const notice = css({
-  color: 'textMuted',
-  fontSize: 'sm',
   marginInline: 'auto',
   maxWidth: '696px',
   paddingBlock: '2',
   paddingInline: '4',
   width: 'full',
+  _empty: { display: 'none' },
 });
 
 // Lies over the top of the thread and takes no room, so the message you read stays put when it goes.
@@ -78,7 +78,7 @@ const overThread = css({
   height: '0',
   position: 'relative',
   zIndex: '1',
-  '& > p': { backgroundColor: 'canvas' },
+  '& > div': { backgroundColor: 'canvas' },
 });
 
 interface ConversationView {
@@ -114,7 +114,7 @@ export interface ThreadConversationProps {
   readonly thread: ThreadRead['thread'] | undefined;
 
   // who takes part, with the controls that change it
-  readonly participants?: ReactNode;
+  readonly participants?: ((working: ReadonlySet<InboxID>) => ReactNode) | undefined;
 
   // what you set on the thread, in its options
   readonly settings?: ReactNode;
@@ -267,6 +267,16 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const hasParticipantTurn = participantActivity.some((activity) => activity.shown !== null);
   const hasTurn = turn !== null || retryWait !== null || hasParticipantTurn;
 
+  const working = new Set<InboxID>(
+    participantActivity.flatMap((activity) =>
+      activity.shown === null ? [] : [activity.member.inboxID],
+    ),
+  );
+
+  if (!isGroup && inboxID !== null && turn !== null) {
+    working.add(inboxID);
+  }
+
   const replies = [
     ...conversation.replies,
     ...cutReplies.filter((reply) => reply.turnID === turn?.turnID),
@@ -293,7 +303,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     !conversation.hasEarlier &&
     !conversation.messages.some((message) => message.messageID === linkedMessageID);
 
-  const working = isWorking({
+  const showsSpinner = isWorking({
     messages: conversation.messages,
     turn,
     hasPendingSend: outbox.entries.some((entry) => entry.state === 'sending'),
@@ -320,9 +330,12 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         ))}
       <ThreadTopBar
         panels={props.panels}
-        participants={props.participants}
+        participants={props.participants?.(working)}
         thread={props.thread}
-        people={props.members?.map((member) => props.names?.get(member.agentID) ?? 'Agent') ?? []}
+        people={(members ?? []).map((member) => ({
+          name: props.names?.get(member.agentID) ?? 'Agent',
+          isWorking: working.has(member.inboxID),
+        }))}
       >
         {(isOpen, onClose) => (
           <>
@@ -347,58 +360,42 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         )}
       </ThreadTopBar>
       {members === undefined ? null : <HeldLine hasTurn={hasTurn} threadID={threadID} />}
-      {conversation.status === 'pending' ? (
-        <p className={notice} role="status">
-          Loading the conversation…
-        </p>
-      ) : null}
-      {conversation.status === 'failed' ? (
-        <p className={notice} role="alert">
-          The conversation did not load.{' '}
-          <button onClick={conversation.onReloadRetry} type="button">
-            Load it again
-          </button>
-        </p>
-      ) : null}
-      {conversation.isLiveUnavailable ? (
-        <p className={notice} role="status">
-          Live updates unavailable. nixie reads the conversation again each minute.
-        </p>
-      ) : null}
-      {conversation.isEarlierFailed ? (
-        <p className={notice} role="alert">
-          The earlier messages did not load.{' '}
-          <button onClick={conversation.onEarlierRetry} type="button">
-            Load them again
-          </button>
-        </p>
-      ) : null}
-      {isLinkMissing ? (
-        <p className={notice} role="status">
-          The message that this link names isn’t in the conversation.
-        </p>
-      ) : null}
-      {turns.isFailed ? (
-        <p className={notice} role="alert">
-          What nixie did in some turns did not load.{' '}
-          <button onClick={turns.retry} type="button">
-            Load it again
-          </button>
-        </p>
-      ) : null}
-      {notes.isFailed ? (
-        <p className={notice} role="alert">
-          Some changes nixie made did not load.{' '}
-          <button onClick={notes.retry} type="button">
-            Load them again
-          </button>
-        </p>
-      ) : null}
+      <div className={notice}>
+        {conversation.status === 'pending' ? <Loading>Loading the conversation…</Loading> : null}
+        {conversation.status === 'failed' ? (
+          <ReadFailure onRetry={conversation.onReloadRetry} size="inline">
+            The conversation did not load.
+          </ReadFailure>
+        ) : null}
+        {conversation.isLiveUnavailable ? (
+          <Note role="status">
+            Live updates unavailable. nixie reads the conversation again each minute.
+          </Note>
+        ) : null}
+        {conversation.isEarlierFailed ? (
+          <ReadFailure onRetry={conversation.onEarlierRetry} size="inline">
+            The earlier messages did not load.
+          </ReadFailure>
+        ) : null}
+        {isLinkMissing ? (
+          <Note role="status">The message that this link names isn’t in the conversation.</Note>
+        ) : null}
+        {turns.isFailed ? (
+          <ReadFailure onRetry={turns.retry} size="inline">
+            What nixie did in some turns did not load.
+          </ReadFailure>
+        ) : null}
+        {notes.isFailed ? (
+          <ReadFailure onRetry={notes.retry} size="inline">
+            Some changes nixie made did not load.
+          </ReadFailure>
+        ) : null}
+      </div>
       {conversation.isEarlierLoading ? (
         <div className={overThread}>
-          <p className={notice} role="status">
-            Loading earlier messages…
-          </p>
+          <div className={notice}>
+            <Loading>Loading earlier messages…</Loading>
+          </div>
         </div>
       ) : null}
       <ConversationScroller
@@ -420,7 +417,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           actors={actors}
           entries={pending.pendingEntries}
           filesAfter={placed.filesAfter}
-          isWorking={isGroup ? working && !hasParticipantTurn : working}
+          isWorking={isGroup ? showsSpinner && !hasParticipantTurn : showsSpinner}
           line={retryWait === null ? line : null}
           lines={conversation.hasEarlier ? dropEarliest(lines) : lines}
           messages={placed.messages}
@@ -441,9 +438,9 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
                 {participantActivity.map((activity) =>
                   activity.shown === null ? null : (
                     <div key={activity.member.membershipID}>
-                      <p role="status">
+                      <Note role="status">
                         {activity.label} is working. {activity.line}
-                      </p>
+                      </Note>
                       <ParticipantInterrupt
                         inboxID={activity.member.inboxID}
                         name={activity.label}
@@ -483,11 +480,9 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
       )}
       <HeldCallsNotice />
       <PressWait press={interrupt.press} />
-      {interrupt.error === null ? null : (
-        <p className={notice} role="alert">
-          {describePressError('The interrupt did not finish.', interrupt.error)}
-        </p>
-      )}
+      <div className={notice}>
+        <PressError error={interrupt.error}>The interrupt did not finish.</PressError>
+      </div>
       <div className={composerBar}>
         <Composer
           draft={props.draft}

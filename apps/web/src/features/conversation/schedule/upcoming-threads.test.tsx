@@ -8,7 +8,7 @@ test('it keeps the schedules link while loading and when nothing is scheduled', 
   const waiting = stub.hold('conversation.list-schedules');
   const rendered = renderWithRouter(<UpcomingThreads />, { nixie: stub.nixie });
 
-  await rendered.findByRole('heading', { name: 'Coming up' });
+  await rendered.findByRole('heading', { name: 'Upcoming' });
 
   const link = rendered.getByRole('link', { name: 'All schedules' });
 
@@ -26,9 +26,11 @@ test('it distinguishes an unreadable schedule from an empty one', async () => {
   const stub = buildStubNixie({});
   const rendered = renderWithRouter(<UpcomingThreads />, { nixie: stub.nixie });
 
-  await rendered.findByText('Couldn’t load upcoming threads.');
+  const alert = await rendered.findByRole('alert');
 
-  expect(rendered.getByRole('heading', { name: 'Coming up' })).toBeInTheDocument();
+  expect(alert).toHaveTextContent('The upcoming threads did not load.');
+  expect(rendered.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  expect(rendered.getByRole('heading', { name: 'Upcoming' })).toBeInTheDocument();
 
   expect(rendered.getByRole('link', { name: 'All schedules' })).toHaveAttribute(
     'href',
@@ -42,7 +44,7 @@ test('it links to all schedules when the most recently set ones have already ope
   const stub = buildStubNixie({ 'conversation.list-schedules': { items: [], next: '12' } });
   const rendered = renderWithRouter(<UpcomingThreads />, { nixie: stub.nixie });
 
-  await rendered.findByRole('heading', { name: 'Recent schedules' });
+  await rendered.findByRole('heading', { name: 'Upcoming' });
 
   const link = rendered.getByRole('link', { name: 'All schedules' });
 

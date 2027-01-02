@@ -425,11 +425,11 @@ test('it says that the agents did not load, and offers them once you load them a
     defaultAgentID: 'agent-larch',
   });
 
-  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Load them again' }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Try again' }));
   await ctx.rendered.findByRole('option', { name: 'Larch' });
 
   expect({ failure, alerts: ctx.rendered.queryAllByRole('alert') }).toStrictEqual({
-    failure: 'The agents did not load. Load them again',
+    failure: 'The agents did not load.',
     alerts: [],
   });
 });

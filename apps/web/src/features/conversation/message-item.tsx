@@ -1,6 +1,5 @@
-import { MessageBubble, Reply } from '@heynixie/design-system';
+import { Inline, MessageBubble, Reply } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
@@ -8,9 +7,9 @@ import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { MessageActions } from '../../system/messages/message-actions.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
@@ -28,7 +27,7 @@ export interface MessageItemProps {
 }
 
 export const speaker = css({
-  color: 'textMuted',
+  color: 'text.muted',
   display: 'block',
   fontFamily: 'name',
   fontSize: 'sm',
@@ -56,7 +55,7 @@ const yours = css({
   overflowWrap: 'anywhere',
 });
 
-const muted = css({ color: 'textMuted' });
+const muted = css({ color: 'text.muted' });
 const plainText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
 export function MessageItem(props: MessageItemProps): ReactNode {
@@ -124,32 +123,25 @@ export function MessageItem(props: MessageItemProps): ReactNode {
       {message.scheduleID === undefined || !canOpenSchedule ? null : (
         <>
           {' '}
-          <Link
-            className={pageStyles.link}
-            search={{ schedule: message.scheduleID }}
-            to={SCHEDULED_THREADS_PATH}
-          >
+          <InlineLink search={{ schedule: message.scheduleID }} to={SCHEDULED_THREADS_PATH}>
             Schedule
-          </Link>
+          </InlineLink>
         </>
       )}
       {aboutLink === undefined ? null : (
         <>
-          <Link className={pageStyles.link} to={aboutLink.to}>
-            {aboutLink.label}
-          </Link>{' '}
+          <InlineLink to={aboutLink.to}>{aboutLink.label}</InlineLink>{' '}
         </>
       )}
       {message.replyTo === undefined || message.state !== 'present' ? null : (
         <>
-          <Link
-            className={muted}
+          <InlineLink
             hash={toMessageAnchor(message.replyTo)}
             search={{ message: message.replyTo }}
             to="."
           >
             In reply
-          </Link>{' '}
+          </InlineLink>{' '}
         </>
       )}
       {match(message)
@@ -173,20 +165,10 @@ export function MessageItem(props: MessageItemProps): ReactNode {
             );
 
           const footer = isYours ? null : (
-            <div
-              className={css({
-                display: 'flex',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                columnGap: '4',
-                rowGap: '1',
-                color: 'textMuted',
-                '& > button': { alignSelf: 'center' },
-              })}
-            >
+            <Inline gap="loose">
               {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
               {actions}
-            </div>
+            </Inline>
           );
 
           const inReply = isModels && !isCaption;

@@ -654,7 +654,10 @@ test('it opens the latest reply by its public ID and lets you see an earlier req
 
   expect({
     chat: ctx.rendered.getByText('Leave room for the rain barrel.').textContent,
-    agent: pane.getByRole('heading', { name: 'Larch · Local Garden model' }).textContent,
+    agent: [
+      pane.getByRole('heading', { name: 'Larch' }).textContent,
+      pane.getByText('Local Garden model').textContent,
+    ],
     latestBody,
     laterPost: laterPost.getAttribute('href'),
     originLinks,
@@ -663,7 +666,7 @@ test('it opens the latest reply by its public ID and lets you see an earlier req
     reads: ctx.readInspection.mock.calls.map(([selection]) => selection),
   }).toStrictEqual({
     chat: 'Leave room for the rain barrel.',
-    agent: 'Larch · Local Garden model',
+    agent: ['Larch', 'Local Garden model'],
     latestBody: '{"system":"Use metric units.","messages":["How wide is the planter?"]}',
     laterPost: '/threads/weather?message=peer-post',
     originLinks: [],
@@ -1333,7 +1336,7 @@ test('it says that a thread already on the page did not load again, and loads it
     next: null,
   });
 
-  await ctx.user.click(within(alert).getByRole('button', { name: 'Load it again' }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Try again' }));
   await ctx.rendered.findByRole('heading', { name: 'Orchard map' });
 
   expect(alert).not.toBeInTheDocument();
@@ -1433,7 +1436,7 @@ test('it shows changed pending work before removing the displayed membership', a
 
   await ctx.user.click(openRemoval);
 
-  const confirm = ctx.rendered.getByRole('group', { name: 'Remove Aspen from this thread' });
+  const confirm = ctx.rendered.getByRole('dialog', { name: 'Remove Aspen from this thread?' });
 
   await within(confirm).findByText('1 pending action');
 

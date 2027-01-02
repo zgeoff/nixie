@@ -58,11 +58,13 @@ test('it lets the user save the displayed number again after damage', async () =
 
   expect({
     saved: rendered.queryByText('Saved.'),
-    warning: rendered.getByRole('alert').textContent,
+    warning: rendered.getByText(/^nixie can’t read/u).closest('[role=alert]')?.textContent,
     writes: ctx.writes,
   }).toStrictEqual({
     saved: null,
-    warning: "nixie can't read the number you set, so it uses 20 until you set it again.",
+    warning: expect.stringContaining(
+      'nixie can’t read the number you set, so it uses 20 until you set it again.',
+    ),
     writes: [20],
   });
 });
@@ -86,7 +88,7 @@ test('it sends the new count only when the text is a valid count', async () => {
   await ctx.user.clear(input);
   await ctx.user.type(input, '1.5{Enter}');
 
-  const invalid = rendered.getByRole('status').textContent;
+  const invalid = rendered.getByRole('alert').textContent;
 
   await ctx.user.clear(input);
   await ctx.user.type(input, '42{Enter}');
@@ -246,7 +248,7 @@ test('it lets you reload the saved number when a read fails after a save', async
 
   await user.type(input, '5{Enter}');
 
-  const retry = await rendered.findByRole('button', { name: 'Load them again' });
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
 
   stub.updateValue('conversation.read-wake-limit', { times: 5, isDamaged: false });
 

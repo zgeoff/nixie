@@ -1,10 +1,9 @@
-import { Disclosure, Pressable } from '@heynixie/design-system';
+import { Disclosure, Note, Pressable } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { useMicrophoneAccess } from '../../../system/microphone/use-microphone-access.ts';
 
-const control = css({ color: 'textMuted', fontSize: 'sm' });
 const voice = css({ display: 'grid', justifyItems: 'start', gap: '2' });
 
 const steps = css({
@@ -32,7 +31,7 @@ export function VoiceTypingControl(): ReactNode {
           type="button"
           label={access === 'asking' ? 'Asking for the microphone…' : 'Turn on voice typing'}
         />
-        <p className={control}>Use your keyboard’s microphone to type a message.</p>
+        <Note>Use your keyboard’s microphone to type a message.</Note>
       </div>
     ))
     .with('on', () => (
@@ -40,12 +39,11 @@ export function VoiceTypingControl(): ReactNode {
         <p className={css({ textStyle: 'noteStrong' })} role="status">
           Voice typing on
         </p>
-        <p className={control}>Tap the microphone on your keyboard to dictate.</p>
+        <Note>Tap the microphone on your keyboard to dictate.</Note>
       </div>
     ))
     .with('blocked', 'refused', (access) => (
       <Disclosure
-        className={control}
         label={
           access === 'blocked' ? 'Voice typing blocked' : 'Voice typing needs microphone access'
         }
@@ -68,10 +66,10 @@ export function VoiceTypingControl(): ReactNode {
     ))
     .with('failed', () => (
       <div className={voice} role="alert">
-        <p className={control}>The microphone did not start. </p>
+        <Note>The microphone did not start.</Note>
         <Pressable kind="plain" size="small" label="Try again" onClick={microphone.request} />
       </div>
     ))
-    .with('unavailable', () => <p className={control}>Voice typing needs nixie over HTTPS.</p>)
+    .with('unavailable', () => <Note>Voice typing needs nixie over HTTPS.</Note>)
     .exhaustive();
 }

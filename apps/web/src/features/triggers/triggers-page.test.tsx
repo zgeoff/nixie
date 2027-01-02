@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
-import { within } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
@@ -111,6 +111,114 @@ test('it explains a missed trigger and only stops it after confirmation', async 
       },
     ],
     text: expect.stringContaining('The scheduled time has passed.'),
+  });
+});
+
+test.each([
+  ['match', null, 'nixie can no longer read this condition.'],
+  ['source-gone', null, 'The feature that offers this trigger is off.'],
+  ['refused', null, 'The thread refused its wake.'],
+  [
+    null,
+    null,
+    'It can’t wake anyone. Its source is off, the work that set it was stopped, or no agent there can take it.',
+  ],
+  [
+    null,
+    Date.parse('2030-04-02T01:00:00Z'),
+    'It can’t wake anyone. Its source is off, the work that set it was stopped, no agent there can take it, or it ends before its next time.',
+  ],
+] as const)(
+  'it says why a trigger broken by %p that ends at %p can’t wake anyone',
+  async (broken, until, reason) => {
+    const ctx = setupTest([
+      {
+        triggerID: 'beacon',
+        threadID: 'conversation',
+        on: 'weather.changed',
+        match: {},
+        windowMinutes: 0,
+        until,
+        setAtMs: 0,
+        lastWakeAtMs: null,
+        canFire: false,
+        broken,
+        note: 'Check the surf',
+        agentID: null,
+        setBy: 'Kite',
+        waitsFor: 'a change in the surf',
+        nextAt: null,
+      },
+    ]);
+
+    const row = await ctx.rendered.findByRole('listitem', { name: 'Check the surf' });
+
+    expect(within(row).getByText(reason)).toBeVisible();
+  },
+);
+
+test('it never shows the ID of an agent or a thread it can’t name', async () => {
+  const ctx = setupTest([
+    {
+      triggerID: 'beacon',
+      threadID: 'thread-4417',
+      on: 'weather.changed',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 0,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+      note: 'Check the surf',
+      agentID: 'agent-9052',
+      setBy: 'Kite',
+      waitsFor: 'a change in the surf',
+      nextAt: null,
+    },
+  ]);
+
+  const row = await ctx.rendered.findByRole('listitem', { name: 'Check the surf' });
+
+  expect(row).toHaveTextContent('Wakes an agent in another thread');
+  expect(row).not.toHaveTextContent(/4417|9052/u);
+});
+
+test('it moves the focus to the page heading once the trigger it stopped is gone', async () => {
+  const ctx = setupTest([
+    {
+      triggerID: 'beacon',
+      threadID: 'conversation',
+      on: 'weather.changed',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 0,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+      note: 'Check the surf',
+      agentID: null,
+      setBy: 'Kite',
+      waitsFor: 'a change in the surf',
+      nextAt: null,
+    },
+  ]);
+
+  const menu = await ctx.rendered.findByRole('button', {
+    name: 'Trigger actions for Check the surf',
+  });
+
+  await ctx.user.click(menu);
+  await ctx.user.click(ctx.rendered.getByRole('menuitem', { name: 'Stop trigger' }));
+
+  ctx.stub.updateValue('threads.list-waits', []);
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Stop trigger' }));
+  await ctx.rendered.findByText('No trigger is set.');
+
+  await waitFor(() => {
+    expect(ctx.rendered.getByRole('heading', { name: 'Triggers' })).toHaveFocus();
   });
 });
 

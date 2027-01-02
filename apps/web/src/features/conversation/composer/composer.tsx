@@ -1,4 +1,4 @@
-import { MessageBox, subscribeToDismissal } from '@heynixie/design-system';
+import { MessageBox, Note, Pressable, subscribeToDismissal } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
@@ -51,8 +51,6 @@ const attachPanel = css({
   width: '18rem',
   zIndex: '4',
 });
-
-const muted = css({ color: 'textMuted', fontSize: 'sm' });
 
 export function Composer(props: ComposerProps): ReactNode {
   const isCatchingUp = useConversationCatchingUp();
@@ -145,58 +143,25 @@ export function Composer(props: ComposerProps): ReactNode {
           }));
         }}
       />
-      {isOpening ? (
-        <p className={muted} role="status">
-          Preparing attachments…
-        </p>
-      ) : null}
+      {isOpening ? <Note role="status">Preparing attachments…</Note> : null}
       {[...new Set([...limits, ...notices])].map((notice) => (
-        <p className={muted} key={notice} role="status">
+        <Note key={notice} role="status">
           {notice}
-        </p>
+        </Note>
       ))}
       <MessageBox
         secondaryAction={
           props.onInterrupt === undefined ? null : (
-            <button
-              type="button"
+            <Pressable
               aria-label="Interrupt"
-              title="Interrupt"
-              className={css({
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: '0',
-                gap: '2',
-                minHeight: '40px',
-                paddingInline: '3',
-                borderRadius: 'round',
-                textStyle: 'pressSmall',
-                backgroundColor: 'bg.slip',
-                color: 'text',
-                _hover: { backgroundColor: 'bright.yellow', color: 'text.onBright' },
-                _disabled: { opacity: 0.55 },
-                _phone: {
-                  width: '44px',
-                  minHeight: '44px',
-                  paddingInline: '0',
-                  marginInlineEnd: '-1',
-                },
-              })}
               disabled={isCatchingUp}
+              icon="stop"
+              kind="quiet"
               onClick={props.onInterrupt}
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                aria-hidden="true"
-                fill="currentColor"
-              >
-                <rect x="1" y="1" width="14" height="14" rx="4" />
-              </svg>
-              <span className={css({ _phone: { srOnly: true } })}>Interrupt</span>
-            </button>
+              shape="round"
+              size="small"
+              title="Interrupt"
+            />
           )
         }
         menuRef={attachMenu}

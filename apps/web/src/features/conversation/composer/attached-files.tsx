@@ -1,4 +1,4 @@
-import { Icon } from '@heynixie/design-system';
+import { Note, Pressable } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { formatFileSize } from '../../../system/files/format-file-size.ts';
@@ -31,20 +31,6 @@ const item = css({
   padding: '1',
 });
 
-const takeOff = css({
-  alignItems: 'center',
-  borderRadius: 'round',
-  color: 'text',
-  cursor: 'pointer',
-  display: 'flex',
-  flexShrink: '0',
-  height: '11',
-  justifyContent: 'center',
-  width: '11',
-  _hover: { backgroundColor: 'bg.slip' },
-  _focusVisible: { outline: '2px solid', outlineColor: 'border.focus', outlineOffset: '-2px' },
-});
-
 const name = css({ minWidth: '0', maxWidth: '48', paddingInlineStart: '2', fontSize: 'sm' });
 
 export function AttachedFiles(props: AttachedFilesProps): ReactNode {
@@ -66,22 +52,22 @@ export function AttachedFiles(props: AttachedFilesProps): ReactNode {
               >
                 {attached.file.name}
               </p>
-              <p className={css({ color: 'textMuted', textStyle: 'note' })}>
+              <Note>
                 {attached.kind === 'recording' ? 'Recording' : 'File'} ·{' '}
                 {formatFileSize(attached.file.size)}
-              </p>
+              </Note>
             </div>
           )}
-          <button
+          <Pressable
             aria-label={`Take off ${attached.file.name}`}
-            className={takeOff}
+            icon="close"
+            kind="quiet"
             onClick={() => {
               props.onRemove(attached.id);
             }}
-            type="button"
-          >
-            <Icon name="close" size="20" />
-          </button>
+            shape="round"
+            size="small"
+          />
         </li>
       ))}
     </ul>

@@ -1,14 +1,15 @@
-import { Pressable, SearchForm } from '@heynixie/design-system';
+import { Empty, ListHeading, Loading, SearchForm } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { ReadProblem } from '../../../system/act/read-problem.tsx';
 import { useListSearch } from '../../../system/act/use-list-search.ts';
-import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
+import { MoreThreads } from './more-threads.tsx';
 import { NewThreadLink } from './new-thread-link.tsx';
+import { sidebarLinkStyles } from './sidebar-link-styles.ts';
 import { ThreadRows } from './thread-rows.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadList } from './use-thread-list.ts';
@@ -25,16 +26,6 @@ const sidebar = css({
   overflowWrap: 'anywhere',
 });
 
-const title = css({
-  color: 'text.muted',
-  textStyle: 'menuGroup',
-  paddingInline: '3',
-  marginTop: '3',
-  '&:first-child': { marginTop: '0' },
-  marginBottom: '2',
-  lineClamp: '2',
-});
-
 const toolbar = css({
   display: 'flex',
   alignItems: 'center',
@@ -43,23 +34,14 @@ const toolbar = css({
   '& form > div': { paddingInline: '3', gap: '2' },
 });
 
-const link = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '2',
-  borderRadius: 'xl',
-  color: 'text',
-  paddingInline: '3',
-  paddingBlock: '2',
-  minHeight: '11',
-  minWidth: '0',
-  flexShrink: '0',
-  textStyle: 'listWords',
-  _currentPage: { textStyle: 'menuPlace', backgroundColor: 'bg.slip' },
-  _hover: { backgroundColor: 'bg.slip' },
+const scroll = css({
+  flex: '1',
+  minHeight: '12',
+  overflowY: 'auto',
+  scrollbarWidth: 'thin',
+  '& :is(h2, [role=status], [role=alert])': { paddingBlock: '2', paddingInline: '3' },
 });
 
-const scroll = css({ flex: '1', overflowY: 'auto', minHeight: '12', scrollbarWidth: 'thin' });
 const footer = css({ borderTopWidth: '1px', borderColor: 'border', paddingTop: '2' });
 const subject = css({ truncate: true });
 
@@ -111,15 +93,16 @@ export function ThreadSidebar(): ReactNode {
       </div>
       {pins.error === null ? null : <p role="alert">{pins.error}</p>}
       {hasConversation && (!searching || !rows.has(CONVERSATION_THREAD_ID)) ? (
-        <Link className={link} to="/" activeOptions={{ exact: true }}>
+        <Link className={sidebarLinkStyles} to="/" activeOptions={{ exact: true }}>
           <svg
             aria-hidden="true"
             width="19"
             height="19"
             viewBox="0 0 24 24"
+            fill="none"
             stroke="currentColor"
             strokeWidth="1.8"
-            className={css({ flexShrink: '0', fill: 'bright.pink', color: 'text.onBright' })}
+            className={css({ flexShrink: '0' })}
             strokeLinejoin="round"
           >
             <path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z" />
@@ -130,28 +113,22 @@ export function ThreadSidebar(): ReactNode {
       <div className={scroll} aria-busy={threads.isPlaceholderData}>
         {!searching && pins.ids.length > 0 && !threads.isPending ? (
           <>
-            <h2 className={title}>Pinned</h2>
+            <ListHeading size="label" title="Pinned" />
             <ThreadRows label="Pinned" rows={rows} pins={pins} />
           </>
         ) : null}
-        {threads.isPending ? <p role="status">Loading threads…</p> : null}
-        {threads.isError ? (
-          <p role="alert">
-            {describeRequestError(threads.error)}{' '}
-            <button
-              className={pageStyles.link}
-              type="button"
-              onClick={() => void threads.refetch()}
-            >
-              Try again
-            </button>
-          </p>
-        ) : null}
+        {threads.isPending ? <Loading>Loading threads…</Loading> : null}
+        {threads.isFetchNextPageError ? null : (
+          <ReadProblem read={threads}>The threads did not load.</ReadProblem>
+        )}
         {searching || visible.length > 0 ? (
-          <h2 className={title}>{threads.isPlaceholderData ? 'Searching…' : heading}</h2>
+          <ListHeading size="label" title={threads.isPlaceholderData ? 'Searching…' : heading} />
         ) : null}
-        {searching && threads.isSuccess && !threads.isPlaceholderData && visible.length === 0 ? (
-          <p>No threads found.</p>
+        {searching &&
+        threads.data !== undefined &&
+        !threads.isPlaceholderData &&
+        visible.length === 0 ? (
+          <Empty isSearch>No threads found.</Empty>
         ) : null}
         <ThreadRows
           label={searching ? 'Search results' : 'Recent'}
@@ -159,23 +136,21 @@ export function ThreadSidebar(): ReactNode {
           pins={pins}
           ids={visible}
         />
-        {threads.hasNextPage ? (
-          <Pressable
-            type="button"
-            kind="plain"
-            size="small"
-            disabled={threads.isFetchingNextPage || threads.isPlaceholderData}
-            label={searching ? 'Show more results' : 'Show more threads'}
-            onClick={() => void threads.fetchNextPage()}
-          />
-        ) : null}
+        <MoreThreads
+          label={searching ? 'Show more results' : 'Show more threads'}
+          threads={threads}
+        />
       </div>
       <div className={footer}>
-        <Link className={link} to="/threads" activeOptions={{ exact: true }}>
+        <Link className={sidebarLinkStyles} to="/threads" activeOptions={{ exact: true }}>
           All threads
         </Link>
         {hasSchedules ? (
-          <Link className={link} to={SCHEDULED_THREADS_PATH} aria-label="View scheduled threads">
+          <Link
+            className={sidebarLinkStyles}
+            to={SCHEDULED_THREADS_PATH}
+            aria-label="View scheduled threads"
+          >
             Scheduled threads
           </Link>
         ) : null}

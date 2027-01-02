@@ -94,9 +94,10 @@ test('it says so when the retry does not go through', async () => {
 
   await user.click(rendered.getByRole('button', { name: 'Retry' }));
 
-  const status = await rendered.findByRole('status');
-
-  expect(status).toHaveTextContent(/^The retry did not go through\./u);
+  await expect(rendered.findByText(/^The retry did not go through\./u)).resolves.toHaveAttribute(
+    'role',
+    'alert',
+  );
 });
 
 test.each([
@@ -139,7 +140,7 @@ test.each([
     );
 
     await user.click(rendered.getByRole('button', { name: 'Retry' }));
-    await rendered.findByRole('status');
+    await rendered.findByText(/^The retry did not go through\./u);
 
     rendered.unmount();
   }
@@ -167,7 +168,7 @@ test('it retries again under the same ID when a reconnect tells of the same wait
     );
 
     await user.click(rendered.getByRole('button', { name: 'Retry' }));
-    await rendered.findByRole('status');
+    await rendered.findByText(/^The retry did not go through\./u);
 
     rendered.unmount();
   }

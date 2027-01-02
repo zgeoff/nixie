@@ -1,10 +1,9 @@
-import { Pressable } from '@heynixie/design-system';
+import { ErrorNote, Inline, Note, Pressable } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useBrowserLock } from '../../system/lock/use-browser-lock.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
 import { readMomentsExport } from './read-moments-export.ts';
@@ -46,7 +45,7 @@ export function MomentsExport(): ReactNode {
   }, [lock]);
 
   return (
-    <div className={pageStyles.stack}>
+    <Inline>
       <Pressable
         kind="plain"
         size="medium"
@@ -57,16 +56,16 @@ export function MomentsExport(): ReactNode {
           save.mutate();
         }}
       />
-      {save.isSuccess ? (
-        <p className={pageStyles.muted} role="status">
+      {save.data === undefined ? null : (
+        <Note role="status">
           Saved {save.data} {save.data === 1 ? 'moment' : 'moments'} as nixie-moments.json.
-        </p>
-      ) : null}
+        </Note>
+      )}
       {save.isError ? (
-        <p role="alert">
+        <ErrorNote>
           The export did not finish, so nothing was saved. {describeRequestError(save.error)}
-        </p>
+        </ErrorNote>
       ) : null}
-    </div>
+    </Inline>
   );
 }

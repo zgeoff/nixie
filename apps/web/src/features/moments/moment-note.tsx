@@ -1,8 +1,7 @@
-import { Pressable } from '@heynixie/design-system';
+import { Note, Pressable, Section } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { MomentNoteForm } from './moment-note-form.tsx';
 import type { MomentPartProps } from './types.ts';
@@ -17,9 +16,8 @@ export function MomentNote(props: MomentPartProps): ReactNode {
   };
 
   return (
-    <section aria-label="Your note" className={pageStyles.stack}>
-      <div className={pageStyles.rowHeader}>
-        <h2 className={pageStyles.subheading}>Your note</h2>
+    <Section
+      actions={
         <Pressable
           kind="plain"
           size="small"
@@ -28,32 +26,21 @@ export function MomentNote(props: MomentPartProps): ReactNode {
             setWriting(true);
           }}
         />
-      </div>
+      }
+      size="group"
+      title="Your note"
+    >
       {note === null ? null : (
-        <div
-          className={css({
-            backgroundColor: 'bg.kept',
-            borderRadius: 'panel',
-            padding: '16px',
-            display: 'grid',
-            gap: '8px',
-          })}
-        >
-          <p className={css({ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' })}>{note.text}</p>
-          <p className={pageStyles.muted}>
+        <>
+          <p className={css({ whiteSpace: 'pre-wrap' })}>{note.text}</p>
+          <Note>
             Written <ShownTime atMs={note.atMs} />
-          </p>
-        </div>
+          </Note>
+        </>
       )}
       {isWriting ? (
-        <MomentNoteForm
-          dialogHeading="Your note"
-          cancelLabel="Cancel"
-          moment={props.moment}
-          onCancel={stopWriting}
-          onSaved={stopWriting}
-        />
+        <MomentNoteForm moment={props.moment} onClose={stopWriting} onSaved={stopWriting} />
       ) : null}
-    </section>
+    </Section>
   );
 }

@@ -1,4 +1,4 @@
-import { Reply } from '@heynixie/design-system';
+import { Empty, Reply } from '@heynixie/design-system';
 import { css, cx } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { Fragment, use } from 'react';
@@ -68,7 +68,7 @@ const spinner = css({
   animation: 'spin',
   borderColor: 'border',
   borderRadius: 'full',
-  borderTopColor: 'textMuted',
+  borderTopColor: 'text.muted',
   borderWidth: '2px',
   display: 'block',
   flexShrink: '0',
@@ -77,7 +77,7 @@ const spinner = css({
   _motionReduce: { animation: 'none' },
 });
 
-const preview = css({ color: 'textMuted' });
+const preview = css({ color: 'text.muted' });
 const previewFooter = css({ height: { base: '8', _touch: '11' } });
 
 export function ConversationList(props: ConversationListProps): ReactNode {
@@ -120,9 +120,9 @@ export function ConversationList(props: ConversationListProps): ReactNode {
   return (
     <>
       {isEmpty ? (
-        <p className={css(column, { color: 'textMuted', fontSize: 'sm', paddingBlock: '2' })}>
-          No messages yet. Write to nixie below.
-        </p>
+        <div className={css(column, { paddingBlock: '2' })}>
+          <Empty>No messages yet.</Empty>
+        </div>
       ) : null}
       <ol aria-label="Conversation" className={css(column, list)}>
         {renderLines(null)}
@@ -186,7 +186,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
             <span
               aria-atomic="true"
               aria-live="polite"
-              className={css({ color: 'textMuted', fontSize: 'sm', truncate: true })}
+              className={css({ color: 'text.muted', fontSize: 'sm', truncate: true })}
             >
               {props.line}
             </span>

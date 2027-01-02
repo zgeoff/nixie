@@ -1,6 +1,5 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import type { ThreadID } from './types.ts';
 
@@ -15,8 +14,8 @@ export function MessageSource(props: MessageSourceProps): ReactNode {
   const origin = read.origin;
 
   return origin === null ? null : (
-    <Link className={pageStyles.link} hash={origin.hash ?? ''} to={origin.to}>
+    <InlineLink hash={origin.hash ?? ''} to={origin.to}>
       {origin.label}
-    </Link>
+    </InlineLink>
   );
 }

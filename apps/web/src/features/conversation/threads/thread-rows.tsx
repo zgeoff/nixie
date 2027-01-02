@@ -1,13 +1,13 @@
-import { Pressable } from '@heynixie/design-system';
-import { css, cx } from '@heynixie/design-system/css';
+import { List, Loading, Pressable, ReadFailure, Row } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { InlineLink } from '../../../system/links/inline-link.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { ThreadID } from '../types.ts';
 import { buildThreadPath } from './build-thread-path.ts';
-import { ThreadParticipants } from './thread-participants.tsx';
+import { sidebarLinkStyles } from './sidebar-link-styles.ts';
 import { ThreadPin } from './thread-pin.tsx';
 import type { ThreadRead } from './types.ts';
 import type { useThreadPins } from './use-thread-pins.ts';
@@ -17,6 +17,8 @@ interface ThreadRowsProps {
   readonly label: string;
   readonly rows: ReadonlyMap<ThreadID, ThreadRead['thread']>;
   readonly pins: ReturnType<typeof useThreadPins>;
+
+  // the names of the agents, or nothing in the sidebar, which shows subjects alone
   readonly names?: ReadonlyMap<string, string>;
   readonly ids?: readonly ThreadID[];
 }
@@ -32,7 +34,7 @@ export function ThreadRows(props: ThreadRowsProps): ReactNode {
 
   return (
     <>
-      <ul aria-label={props.label} className={pageStyles.list}>
+      <List aria-label={props.label}>
         {ids.map((threadID) => {
           const thread = props.rows.get(threadID);
 
@@ -49,164 +51,142 @@ export function ThreadRows(props: ThreadRowsProps): ReactNode {
             <ThreadRow key={threadID} {...item} thread={thread} />
           );
         })}
-      </ul>
+      </List>
       {props.ids === undefined && props.pins.ids.length > limit ? (
         <Pressable
           kind="plain"
-          size="small"
           label="Show more pins"
           onClick={() => {
             setLimit(limit + pinBatch);
           }}
+          size="small"
         />
       ) : null}
     </>
   );
 }
 
-interface RowProps {
+interface ThreadItemProps {
   readonly threadID: ThreadID;
   readonly names: ReadonlyMap<string, string> | undefined;
   readonly isPinned: boolean;
   readonly onChange: (threadID: ThreadID, isPinned: boolean) => void;
 }
 
-const row = css({
-  display: 'flex',
-  alignItems: 'center',
-  minWidth: '0',
-  gap: '1',
-  _hover: { backgroundColor: 'surface' },
-  '&:has(a[aria-current=page])': { backgroundColor: 'bg.slip' },
-});
-
-const information = css({
-  borderRadius: 'xl',
-  display: 'flex',
-  flexDirection: 'column',
-  justifyContent: 'center',
-  gap: '1',
-  minHeight: '11',
-  minWidth: '0',
-  paddingInline: '3',
-  paddingBlock: '2',
-  flex: '1',
-  color: 'text',
-  overflowWrap: 'anywhere',
-  _focusVisible: { outline: '2px solid', outlineOffset: '-2px', outlineColor: 'border.focus' },
-});
-
-function OlderPin(props: RowProps): ReactNode {
+function OlderPin(props: ThreadItemProps): ReactNode {
   const pin = useThreadSummary(props.threadID);
 
   if (pin.data !== undefined) {
     return <ThreadRow {...props} thread={pin.data} />;
   }
 
-  if (!pin.isError) {
-    return (
-      <li className={row}>
-        <span className={information} role="status">
-          Loading…
-        </span>
-      </li>
-    );
-  }
-
   return (
-    <li className={row}>
-      <div className={information}>
-        <span className={pageStyles.muted}>Unavailable thread</span>
-        <button type="button" className={pageStyles.button} onClick={() => void pin.refetch()}>
-          Try again
-        </button>
-      </div>
-      <ThreadPin
-        threadID={props.threadID}
-        subject="Unavailable thread"
-        isPinned
-        onChange={props.onChange}
-      />
-    </li>
+    <RowFrame
+      isSidebar={props.names === undefined}
+      pin={
+        pin.isError && (
+          <ThreadPin
+            isPinned
+            onChange={props.onChange}
+            subject="Unavailable thread"
+            threadID={props.threadID}
+          />
+        )
+      }
+      title={
+        <div>
+          {pin.isError ? (
+            <ReadFailure
+              isRetrying={pin.isFetching}
+              onRetry={() => void pin.refetch()}
+              size="inline"
+            >
+              Unavailable thread
+            </ReadFailure>
+          ) : (
+            <Loading>Loading…</Loading>
+          )}
+        </div>
+      }
+    />
   );
 }
 
-const compactRow = css({
-  borderRadius: 'xl',
-  '@media (hover: hover) and (pointer: fine)': {
-    '&:not(:hover):not(:focus-within) button[aria-pressed=false]': { opacity: '0' },
-  },
-});
-
-const fullSubject = css({ textStyle: 'panelTitle', _phone: { textStyle: 'menuPlace' } });
-
-const shortSubject = css({
-  lineClamp: '2',
-  textStyle: 'listWords',
-  'a[aria-current=page] > &': { textStyle: 'menuPlace' },
-});
-
-interface ThreadRowProps extends RowProps {
+interface ThreadRowProps extends ThreadItemProps {
   readonly thread: ThreadRead['thread'] | undefined;
 }
 
 function ThreadRow(props: ThreadRowProps): ReactNode {
   const description = useId();
-  const compact = props.names === undefined;
+  const names = props.names;
   const subject = props.thread?.subject ?? 'Conversation';
-  const home = props.threadID === CONVERSATION_THREAD_ID;
+  const to = buildThreadPath(props.threadID);
+
+  const participants = (names === undefined ? [] : (props.thread?.participants ?? []))
+    .map((member) => [names?.get(member.agentID) ?? 'Agent', member.model ?? []].flat().join(' · '))
+    .join(', ');
 
   return (
-    <li
-      className={cx(
-        row,
-        compact && compactRow,
-        !compact && home && css({ '& > a': { marginRight: { base: '10', _touch: '12' } } }),
-        !compact &&
-          css({
-            paddingBlock: '1',
-            paddingRight: '2',
-            '@media (min-width: 60rem)': {
-              '& > a': {
-                display: 'grid',
-                alignItems: 'center',
-                gap: '4',
-                gridTemplateColumns: 'minmax(0,1fr) minmax(0, 28%)',
-              },
-              '& > a > span:only-child': { gridColumn: '1 / -1' },
-              '& > a > span + span': { textAlign: 'end' },
-            },
-            '& + li': { borderTopWidth: '1px', borderColor: 'border.hairline' },
-          }),
-      )}
-    >
-      <Link
-        className={information}
-        to={buildThreadPath(props.threadID)}
-        activeOptions={{ exact: true }}
-        title={subject}
-        aria-label={subject}
-        aria-describedby={
-          compact || (props.thread?.participants.length ?? 0) === 0 ? undefined : description
-        }
-      >
-        <span className={compact ? shortSubject : fullSubject}>{subject}</span>
-        {props.names === undefined || props.thread === undefined ? null : (
-          <ThreadParticipants
-            id={description}
-            names={props.names}
-            participants={props.thread.participants}
+    <RowFrame
+      facts={participants !== '' && <span id={description}>{participants}</span>}
+      isSidebar={names === undefined}
+      pin={
+        props.threadID !== CONVERSATION_THREAD_ID && (
+          <ThreadPin
+            isPinned={props.isPinned}
+            onChange={props.onChange}
+            subject={subject}
+            threadID={props.threadID}
           />
-        )}
-      </Link>
-      {home ? null : (
-        <ThreadPin
-          threadID={props.threadID}
-          subject={subject}
-          isPinned={props.isPinned}
-          onChange={props.onChange}
-        />
-      )}
+        )
+      }
+      title={
+        names === undefined ? (
+          <Link
+            activeOptions={{ exact: true }}
+            className={sidebarLinkStyles}
+            title={subject}
+            to={to}
+          >
+            <span className={css({ lineClamp: '2' })}>{subject}</span>
+          </Link>
+        ) : (
+          <InlineLink aria-describedby={participants === '' ? undefined : description} to={to}>
+            {subject}
+          </InlineLink>
+        )
+      }
+    />
+  );
+}
+
+const sidebarRow = css({
+  alignItems: 'center',
+  borderRadius: 'xl',
+  display: 'flex',
+  minWidth: '0',
+  _hover: { backgroundColor: 'bg.slip' },
+  '& > div': { flex: '1', paddingInline: '3' },
+  '&:has(a[aria-current=page])': { backgroundColor: 'bg.slip' },
+  '@media (hover: hover) and (pointer: fine)': {
+    '&:not(:hover):not(:focus-within) button[aria-pressed=false]': { opacity: '0' },
+  },
+});
+
+interface RowFrameProps {
+  readonly isSidebar: boolean;
+  readonly title: ReactNode;
+  readonly facts?: ReactNode;
+  readonly pin: ReactNode;
+}
+
+function RowFrame(props: RowFrameProps): ReactNode {
+  return props.isSidebar ? (
+    <li className={sidebarRow}>
+      {props.title}
+      {props.pin}
     </li>
+  ) : (
+    <Row end={props.pin} facts={props.facts} linkArea="row" title={props.title} />
   );
 }

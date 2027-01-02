@@ -1,8 +1,7 @@
-import { Pressable } from '@heynixie/design-system';
+import { Pressable, Select } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { Message, ThreadID } from '../types.ts';
 import { InspectionContext } from './inspection-context.ts';
 import { ReplyInspector } from './reply-inspector.tsx';
@@ -181,31 +180,26 @@ export function RequestInspection(props: RequestInspectionProps): ReactNode {
               />
             </header>
             {props.turns.length === 0 ? null : (
-              <label
-                className={css({ display: 'grid', gap: '1', fontSize: 'sm', color: 'textMuted' })}
-              >
-                Turn without a final reply
-                <select
-                  className={pageStyles.select}
-                  value={selectedTurn?.turnID ?? ''}
-                  onChange={(event) => {
-                    const turn = props.turns.find((choice) => choice.turnID === event.target.value);
+              <Select
+                label="Turn without a final reply"
+                value={selectedTurn?.turnID ?? ''}
+                onChange={(event) => {
+                  const turn = props.turns.find((choice) => choice.turnID === event.target.value);
 
-                    if (turn !== undefined) {
-                      select({ kind: 'request', turnID: turn.turnID, requestID: turn.requestID });
-                    }
-                  }}
-                >
-                  <option value="" disabled>
-                    Choose a turn
+                  if (turn !== undefined) {
+                    select({ kind: 'request', turnID: turn.turnID, requestID: turn.requestID });
+                  }
+                }}
+              >
+                <option value="" disabled>
+                  Choose a turn
+                </option>
+                {props.turns.map((turn) => (
+                  <option key={turn.turnID} value={turn.turnID}>
+                    {turn.label}
                   </option>
-                  {props.turns.map((turn) => (
-                    <option key={turn.turnID} value={turn.turnID}>
-                      {turn.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                ))}
+              </Select>
             )}
             {selection === null ? (
               <p>Choose a reply or a turn.</p>

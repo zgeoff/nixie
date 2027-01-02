@@ -1,19 +1,34 @@
-import { ConfirmationDialog, MessageBubble, Pressable } from '@heynixie/design-system';
+import {
+  Dot,
+  ErrorNote,
+  FormDialog,
+  Inline,
+  List,
+  LoadMore,
+  Loading,
+  MessageBubble,
+  Note,
+  Pressable,
+  Row,
+  Stack,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
+import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { PressWait } from '../../system/act/press-wait.tsx';
+import type { ReadProblemProps } from '../../system/act/read-problem.tsx';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import type { SubjectRef } from '../../system/modules/types.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import type { ThreadLogMessage } from '../../system/timeline/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { ChangeStatus } from './change-status.tsx';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
 import { MomentDraftConflict } from './moment-draft-conflict.tsx';
@@ -51,27 +66,6 @@ interface EdgePickerProps extends MomentPartProps {
   readonly onClosed: () => void;
 }
 
-const rows = css({
-  borderColor: 'border.slip',
-  borderRadius: 'panelField',
-  '& label': {
-    minHeight: '44px',
-    cursor: 'pointer',
-    paddingInline: '3',
-    borderRadius: 'round',
-    textStyle: 'noteStrong',
-  },
-  '& label:has(input:checked)': { backgroundColor: 'bright.sky', color: 'text.onBright' },
-  borderWidth: '1px',
-  display: 'flex',
-  flexDirection: 'column',
-  maxHeight: 'min(50dvh, 30rem)',
-  minWidth: '0',
-  '& > button': { alignSelf: 'flex-start', flexShrink: '0' },
-  overflowY: 'auto',
-  padding: '2',
-});
-
 // The messages before, in and after the moment, where you mark the first and the last to keep.
 function EdgePicker(props: EdgePickerProps): ReactNode {
   const moment = props.moment;
@@ -83,64 +77,58 @@ function EdgePicker(props: EdgePickerProps): ReactNode {
   const last = draft.value.last;
   const firstIndex = around.messages.findIndex((message) => isMessage(first, message.messageID));
   const lastIndex = around.messages.findIndex((message) => isMessage(last, message.messageID));
-  const reversed = firstIndex !== -1 && lastIndex !== -1 && firstIndex > lastIndex;
-
-  const blocked =
-    reversed || isOutdated || change.isOff || around.loading || around.failure !== null;
-
+  const hasBoth = firstIndex !== -1 && lastIndex !== -1;
+  const isReversed = hasBoth && firstIndex > lastIndex;
   const panel = useRef<HTMLFieldSetElement>(null);
   const opened = useRef(false);
 
   useLayoutEffect(() => {
-    if (!opened.current && !around.loading) {
+    if (!opened.current && !around.isLoading) {
       opened.current = true;
       panel.current?.querySelector<HTMLInputElement>('input[name="first"]:checked')?.focus();
     }
-  }, [around.loading]);
+  }, [around.isLoading]);
 
   return (
-    <ConfirmationDialog
+    <FormDialog
+      canSubmit={
+        first !== null &&
+        last !== null &&
+        !isReversed &&
+        !isOutdated &&
+        !change.isOff &&
+        !around.isLoading &&
+        !around.read.isError
+      }
       heading="Edit message range"
-      size="form"
-      onDismiss={change.isPending ? null : props.onClosed}
+      isPending={change.isBusy}
+      onClose={props.onClosed}
+      onSubmit={() => {
+        if (first !== null && last !== null) {
+          change.send({ momentID: moment.momentID, version: moment.version, first, last });
+        }
+      }}
+      status={
+        <>
+          {isReversed ? <ErrorNote>The last message comes before the first.</ErrorNote> : null}
+          <ChangeStatus change={change} />
+        </>
+      }
+      submitLabel="Save range"
     >
-      <form
-        aria-label="Edit message range"
-        className={pageStyles.stack}
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          if (first !== null && last !== null && !blocked) {
-            change.send({ momentID: moment.momentID, version: moment.version, first, last });
-          }
-        }}
-      >
-        <p className={pageStyles.muted}>
-          Choose the first and last messages to keep. The original conversation stays intact.
-        </p>
-        {around.failure === null ? null : (
-          <p role="alert">
-            The conversation did not load. {around.failure}{' '}
-            <Pressable label="Try again" kind="plain" size="small" onClick={around.retry} />
-          </p>
-        )}
-        {around.loading ? <p role="status">Loading messages…</p> : null}
-        <fieldset ref={panel} disabled={change.isPending} className={rows}>
-          {around.showEarlier === null ? null : (
-            <Pressable
-              kind="plain"
-              size="small"
-              label="Show earlier messages"
-              onClick={around.showEarlier}
-              type="button"
-            />
-          )}
-          <ol aria-label="Messages to pick from" className={pageStyles.list}>
+      <p>Choose the first and last messages to keep. The original conversation stays intact.</p>
+      {isOutdated ? (
+        <MomentDraftConflict onKeepDraft={draft.keepDraft} onTakeLatest={draft.takeLatest} />
+      ) : null}
+      <ReadProblem read={around.read}>The conversation did not load.</ReadProblem>
+      {around.isLoading ? <Loading>Loading messages…</Loading> : null}
+      <fieldset className={css({ minWidth: '0' })} ref={panel} disabled={change.isPending}>
+        <Stack gap="tight">
+          <MoreMessages label="Show earlier messages" read={around.earlier} />
+          <List aria-label="Messages to pick from" density="compact">
             {around.messages.map((message, index) => (
               <EdgeRow
-                included={
-                  firstIndex !== -1 && lastIndex !== -1 && index >= firstIndex && index <= lastIndex
-                }
+                isIncluded={hasBoth && index >= firstIndex && index <= lastIndex}
                 isFirst={isMessage(first, message.messageID)}
                 isLast={isMessage(last, message.messageID)}
                 key={message.messageID}
@@ -154,54 +142,27 @@ function EdgePicker(props: EdgePickerProps): ReactNode {
                 }}
               />
             ))}
-          </ol>
-          {around.showLater === null ? null : (
-            <Pressable
-              kind="plain"
-              size="small"
-              label="Show later messages"
-              onClick={around.showLater}
-              type="button"
-            />
-          )}
-        </fieldset>
-        {reversed ? <p role="alert">The last message comes before the first.</p> : null}
-        {isOutdated ? (
-          <MomentDraftConflict onKeepDraft={draft.keepDraft} onTakeLatest={draft.takeLatest} />
-        ) : null}
-        {change.failure === null ? null : <p role="alert">{change.failure}</p>}
-        <PressWait press={change.press} />
-        <div className={pageStyles.actions}>
-          <Pressable
-            kind="sky"
-            size="small"
-            label="Save range"
-            disabled={first === null || last === null || blocked}
-            type="submit"
-          />
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Cancel"
-            disabled={change.isPending}
-            onClick={props.onClosed}
-            type="button"
-          />
-        </div>
-      </form>
-    </ConfirmationDialog>
+          </List>
+          <MoreMessages label="Show later messages" read={around.later} />
+        </Stack>
+      </fieldset>
+    </FormDialog>
   );
 }
 
-interface MessagesAround {
-  readonly loading: boolean;
-  readonly messages: readonly ThreadLogMessage[];
+type MessagesRead = Pick<
+  UseInfiniteQueryResult,
+  'error' | 'fetchNextPage' | 'hasNextPage' | 'isFetchNextPageError' | 'isFetchingNextPage'
+>;
 
-  // null when there are no more that way
-  readonly showEarlier: (() => void) | null;
-  readonly showLater: (() => void) | null;
-  readonly failure: string | null;
-  readonly retry: () => void;
+interface MessagesAround {
+  readonly isLoading: boolean;
+  readonly messages: readonly ThreadLogMessage[];
+  readonly earlier: MessagesRead;
+  readonly later: MessagesRead;
+
+  // both directions as one read, apart from a later page that failed
+  readonly read: ReadProblemProps['read'];
 }
 
 const firstPage: string | null = null;
@@ -263,35 +224,19 @@ function useMessagesAround(moment: MomentRead): MessagesAround {
   // both reads give a message written at the very start
   const seen = new Set(after.map((message) => message.messageID));
 
-  const error = earlier.error ?? later.error;
+  const failed = [earlier, later].filter((read) => read.isError && !read.isFetchNextPageError);
 
   return {
-    loading: earlier.isPending || later.isPending,
+    isLoading: earlier.isPending || later.isPending,
     messages: [...before.filter((message) => !seen.has(message.messageID)), ...after],
-    showEarlier: earlier.hasNextPage
-      ? () => {
-          void earlier.fetchNextPage();
-        }
-      : null,
-    showLater: later.hasNextPage
-      ? () => {
-          void later.fetchNextPage();
-        }
-      : null,
-    retry: () => {
-      if (earlier.isFetchNextPageError) {
-        void earlier.fetchNextPage();
-      } else if (earlier.isError) {
-        void earlier.refetch();
-      }
-
-      if (later.isFetchNextPageError) {
-        void later.fetchNextPage();
-      } else if (later.isError) {
-        void later.refetch();
-      }
+    earlier,
+    later,
+    read: {
+      isError: failed.length > 0,
+      isFetching: failed.some((read) => read.isFetching),
+      error: failed[0]?.error,
+      refetch: () => Promise.all(failed.map((read) => read.refetch())),
     },
-    failure: error === null ? null : describeRequestError(error),
   };
 }
 
@@ -299,71 +244,100 @@ function isMessage(edge: SubjectRef | null, messageID: string): boolean {
   return edge?.type === MESSAGE_SUBJECT_TYPE && edge.id === messageID;
 }
 
+interface MoreMessagesProps {
+  readonly label: string;
+  readonly read: MessagesRead;
+}
+
+function MoreMessages(props: MoreMessagesProps): ReactNode {
+  const read = props.read;
+
+  return read.hasNextPage ? (
+    <LoadMore
+      failure={
+        read.isFetchNextPageError
+          ? `These messages did not load. ${describeRequestError(read.error)}`
+          : undefined
+      }
+      isLoading={read.isFetchingNextPage}
+      label={props.label}
+      onLoad={() => {
+        void read.fetchNextPage();
+      }}
+    />
+  ) : null;
+}
+
 interface EdgeRowProps {
   readonly threadID: string;
   readonly message: ThreadLogMessage;
   readonly isFirst: boolean;
-  readonly included: boolean;
+  readonly isIncluded: boolean;
   readonly isLast: boolean;
   readonly onFirst: (message: SubjectRef) => void;
   readonly onLast: (message: SubjectRef) => void;
 }
 
+const choice = css({
+  alignItems: 'center',
+  cursor: 'pointer',
+  display: 'inline-flex',
+  gap: '2',
+  minHeight: '44px',
+  textStyle: 'noteStrong',
+});
+
 function EdgeRow(props: EdgeRowProps): ReactNode {
   const message = props.message;
   const subject = { type: MESSAGE_SUBJECT_TYPE, id: message.messageID };
-  const words = message.text === null ? 'Forgotten' : formatOutsideText(message.text);
 
   return (
-    <li
-      className={css({
-        display: 'grid',
-        gap: '2',
-        minWidth: '0',
-        gridTemplateColumns: 'minmax(0,1fr)',
-        borderInlineStartWidth: '3px',
-        borderColor: 'transparent',
-        padding: '2',
-        overflowWrap: 'anywhere',
-        '&[data-included]': { borderColor: 'bright.sky', backgroundColor: 'bg.slip' },
-      })}
-      data-included={props.included || undefined}
+    <Row
+      end={
+        <Inline gap="loose">
+          <label className={choice}>
+            <input
+              checked={props.isFirst}
+              name="first"
+              onChange={() => {
+                props.onFirst(subject);
+              }}
+              type="radio"
+            />
+            First
+          </label>
+          <label className={choice}>
+            <input
+              checked={props.isLast}
+              name="last"
+              onChange={() => {
+                props.onLast(subject);
+              }}
+              type="radio"
+            />
+            Last
+          </label>
+        </Inline>
+      }
+      facts={
+        <>
+          <ShownTime atMs={message.atMs} />
+          {props.isIncluded ? ' · In the moment' : null}
+        </>
+      }
+      lead={<Dot tone={props.isIncluded ? 'sky' : 'plain'} />}
+      title={formatEntrySpeaker(message, props.threadID)}
     >
-      <span className={pageStyles.muted}>
-        {formatEntrySpeaker(message, props.threadID)} · <ShownTime atMs={message.atMs} />
-      </span>
       {message.text !== null && message.who === 'user' ? (
         <MessageBubble>
           <ReplyText text={message.text} preserveLines />
         </MessageBubble>
       ) : (
-        <span className={css({ whiteSpace: 'pre-wrap' })}>{words}</span>
+        <p className={css({ whiteSpace: 'pre-wrap' })}>
+          {message.text === null ? 'No text' : formatOutsideText(message.text)}
+        </p>
       )}
-      {message.isCut ? <span className={pageStyles.muted}>Partial message</span> : null}
-      <span className={pageStyles.actions}>
-        <label className={pageStyles.check}>
-          <input
-            checked={props.isFirst}
-            name="first"
-            onChange={() => {
-              props.onFirst(subject);
-            }}
-            type="radio"
-          />
-          First
-        </label>
-        <label className={pageStyles.check}>
-          <input
-            checked={props.isLast}
-            name="last"
-            onChange={() => {
-              props.onLast(subject);
-            }}
-            type="radio"
-          />
-          Last
-        </label>
-      </span>
-    </li>
+      {message.isCut ? <Note>Partial message</Note> : null}
+    </Row>
   );
 }

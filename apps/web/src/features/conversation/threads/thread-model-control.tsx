@@ -1,11 +1,11 @@
+import { Note } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { PressError } from '../../../system/act/press-error.tsx';
 import { PressWait } from '../../../system/act/press-wait.tsx';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
-import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { ThreadModelPicker } from '../../../system/modules/thread-model-picker.tsx';
-import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { Participant } from './types.ts';
 
 interface ThreadModelControlProps {
@@ -43,11 +43,7 @@ export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
             ? 'Agent’s default'
             : `${props.defaultModel} (default)`
         }
-        fallback={
-          <span className={pageStyles.muted}>
-            {participant.model ?? props.defaultModel ?? 'Default model'}
-          </span>
-        }
+        fallback={<Note>{participant.model ?? props.defaultModel ?? 'Default model'}</Note>}
         agentID={participant.agentID}
         model={change.isPending ? change.variables : current}
         disabled={change.isPending}
@@ -57,9 +53,7 @@ export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
           }
         }}
       />
-      {change.isError ? (
-        <p role="alert">{describePressError('The model did not change.', change.error)}</p>
-      ) : null}
+      <PressError error={change.error}>The model did not change.</PressError>
       <PressWait press={press} />
     </>
   );

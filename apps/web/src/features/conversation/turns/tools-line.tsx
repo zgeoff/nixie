@@ -1,3 +1,4 @@
+import { Stack } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -15,7 +16,6 @@ export interface ToolsLineProps {
 }
 
 const list = css({ display: 'flex', flexDirection: 'column', gap: '1', paddingInlineStart: '4' });
-const opened = css({ display: 'flex', flexDirection: 'column', gap: '2', paddingBlock: '1' });
 
 // Tools that followed each other, in one closed line. The last line of a turn has its totals too, and
 // opens to what each module's part of the model's request held.
@@ -41,9 +41,9 @@ export function ToolsLine(props: ToolsLineProps): ReactNode {
         setOpen(event.currentTarget.open);
       }}
     >
-      <summary className={css({ cursor: 'pointer' })}>{line}</summary>
+      <summary>{line}</summary>
       {isOpen ? (
-        <div className={opened}>
+        <Stack gap="tight">
           {entry.tools.length === 0 ? null : (
             <ul aria-label="Tools" className={list}>
               {entry.tools.map((tool, index) => (
@@ -63,7 +63,7 @@ export function ToolsLine(props: ToolsLineProps): ReactNode {
               />
             </section>
           ))}
-        </div>
+        </Stack>
       ) : null}
     </details>
   );

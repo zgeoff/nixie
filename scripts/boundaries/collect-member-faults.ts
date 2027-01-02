@@ -46,6 +46,7 @@ const keptMembers = new Set([
 
   // a screen picks each icon by its name, written in a string
   'back',
+  'down',
   'mic',
   'pin',
   'tick',

@@ -140,7 +140,9 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
   // keep it off. The window hears the click before the page's own handlers can stop it.
   const clickButton = async (label: string, timeoutMs?: number): Promise<void> => {
     const script = `(() => {
-      const button = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      // nothing behind a modal dialog takes a click
+      const dialog = [...document.querySelectorAll('dialog:modal')].at(-1);
+      const button = [...(dialog ?? document).querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
       document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
       globalThis.removeEventListener('click', globalThis.hearClickByTest, { capture: true });
       globalThis.isClickHeardByTest = false;
@@ -225,6 +227,18 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         const readNow = Date.now.bind(Date);
         Date.now = () => readNow() + ${String(durationMs)};
       })()`);
+    },
+
+    // Presses a tick box by the words beside it.
+    clickTickBox: async (label: string) => {
+      await view.evaluate(`(() => {
+        document.querySelector('[data-ticked-by-test]')?.removeAttribute('data-ticked-by-test');
+        [...document.querySelectorAll('label')]
+          .find((row) => row.textContent === ${JSON.stringify(label)})
+          ?.setAttribute('data-ticked-by-test', '');
+      })()`);
+
+      await view.click('[data-ticked-by-test]');
     },
 
     // Counts the passkey sheets that this page opens from now on, for readSheetCount.
