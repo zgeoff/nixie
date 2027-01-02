@@ -317,6 +317,58 @@ test('it reads a pinned subject outside the first page and lets you unpin it', a
   expect(stub.nixie.storage.listKeys('nixie:thread-pin:')).toStrictEqual([]);
 });
 
+test('it keeps an older pin and offers to read it again when its next read fails', async () => {
+  const streams = buildLiveStreams();
+
+  const thread = {
+    threadID: 'clay',
+    subject: 'Clay types',
+    heartbeatMinutes: 20,
+    membershipVersion: 1,
+    participants: [],
+  };
+
+  const stub = buildStubNixie({
+    'conversation.list': { items: [], next: 'earlier' },
+    'conversation.read-thread': { thread, messages: [], next: null },
+  });
+
+  stub.nixie.storage.write('nixie:thread-pin:actor-you:clay', '1');
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ThreadSidebar />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [threadsModule],
+    },
+  );
+
+  const user = userEvent.setup();
+
+  await rendered.findByRole('link', { name: 'Clay types' });
+
+  stub.updateResult('conversation.read-thread', { kind: 'stopped', hasBegun: false });
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'clay-feed' });
+  const pinned = within(rendered.getByRole('list', { name: 'Pinned' }));
+
+  const retry = await pinned.findByRole('button', { name: 'Try again' });
+
+  expect(pinned.getByRole('link', { name: 'Clay types' })).toBeVisible();
+
+  stub.updateValue('conversation.read-thread', {
+    thread: { ...thread, subject: 'Clay for plates' },
+    messages: [],
+    next: null,
+  });
+
+  await user.click(retry);
+  await pinned.findByRole('link', { name: 'Clay for plates' });
+
+  expect(retry).not.toBeInTheDocument();
+});
+
 test('it keeps other actors’ pins private and leaves out destinations that are absent', async () => {
   const stub = buildStubNixie({
     'conversation.list': {
