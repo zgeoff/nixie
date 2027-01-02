@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { Pressable } from './pressable.tsx';
 
 test.each([
@@ -62,7 +62,7 @@ test('it keeps the focus and refuses a second press when a press turns it off', 
 test('it sends no form again while it is off and holds the focus', async () => {
   const user = userEvent.setup();
 
-  const handleSubmit = mock((event: FormEvent) => {
+  const handleSubmit = mock((event: SubmitEvent) => {
     event.preventDefault();
   });
 

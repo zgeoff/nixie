@@ -770,7 +770,10 @@ test('it sets up your locks at the first lock, locks the entry, and shows the re
 
   await shown.rows.findByRole('button', { name: 'Unlock' });
 
-  expect(scroll.mock.contexts).toSatisfyAny((target) => target.contains(code));
+  expect(scroll.mock.contexts).toSatisfyAny(
+    (target) => target instanceof Element && target.contains(code),
+  );
+
   expect(code.textContent).toMatch(/^(?:[A-Z2-7]{4} ){12}[A-Z2-7]{4}$/u);
 
   await waitFor(() => {

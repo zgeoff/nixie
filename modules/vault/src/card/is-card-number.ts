@@ -7,9 +7,12 @@ export function isCardNumber(text: string): boolean {
 }
 
 function calculateLuhnSum(digits: string): number {
-  return [...digits].toReversed().reduce((sum, digit, index) => {
-    const value = index % 2 === 0 ? Number(digit) : Number(digit) * 2;
+  return digits
+    .split('')
+    .toReversed()
+    .reduce((sum, digit, index) => {
+      const value = index % 2 === 0 ? Number(digit) : Number(digit) * 2;
 
-    return sum + (value > 9 ? value - 9 : value);
-  }, 0);
+      return sum + (value > 9 ? value - 9 : value);
+    }, 0);
 }

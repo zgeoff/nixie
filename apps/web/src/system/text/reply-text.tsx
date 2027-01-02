@@ -255,7 +255,7 @@ function collectItemWords(node: ItemNode): string {
   }
 
   return node.tagName === 'img'
-    ? String(node.properties.alt ?? '')
+    ? (node.properties.alt ?? '')
     : node.children.map((child) => collectItemWords(child)).join('');
 }
 

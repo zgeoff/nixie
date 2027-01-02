@@ -82,9 +82,7 @@ test('it marks a page that needs an exact match as current whatever its address 
 
   await rendered.findByRole('link', { name: 'Garden' });
 
-  act(() => {
-    rendered.router.history.push('/garden?bed=3');
-  });
+  await act(() => rendered.router.navigate({ href: '/garden?bed=3' }));
 
   const garden = await rendered.findByRole('link', { current: 'page' });
 

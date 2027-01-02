@@ -704,9 +704,7 @@ test.each([
 
   await rendered.findByRole('link', { name: 'Loft drawings' });
 
-  act(() => {
-    rendered.router.history.push(row.path);
-  });
+  await act(() => rendered.router.navigate({ href: row.path }));
 
   await rendered.findByRole('link', { current: 'page' });
 
