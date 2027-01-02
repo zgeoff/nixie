@@ -14,6 +14,7 @@ import { useCallsChange } from './use-calls-change.ts';
 export interface SettingsFormProps {
   readonly settings: CallsRead['settings'];
   readonly voices: readonly string[];
+  readonly hasCall: boolean;
 }
 
 // Rendered under a key of the settings that it edits, so a change from another device shows here, and
@@ -153,7 +154,7 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
         })}
       >
         <TextField
-          label="Seconds a ring waits"
+          label="Ring duration (seconds)"
           hint="10 to 120 seconds"
           inputMode="numeric"
           max="120"
@@ -166,7 +167,7 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
           value={draft.ringSeconds}
         />
         <TextField
-          label="What the call says after a dropped connection"
+          label="Message on reconnect"
           required
           type="text"
           onChange={(event) => {
@@ -177,9 +178,9 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
       </div>
       <div className={pageStyles.actions}>
         <Pressable kind="sky" size="medium" label="Save" disabled={!canSave} type="submit" />
-        <p className={pageStyles.muted}>
-          Changes to the voice, model and price apply to the next call.
-        </p>
+        {props.hasCall ? (
+          <p className={pageStyles.muted}>The current call keeps its voice, model and price.</p>
+        ) : null}
       </div>
       <PressWait press={save.press} />
       {change.isError ? (

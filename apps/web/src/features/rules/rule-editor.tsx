@@ -22,6 +22,7 @@ import { buildRuleDraft } from './rule-form/build-rule-draft.ts';
 import { parseLines } from './rule-form/parse-lines.ts';
 import { RuleForm } from './rule-form/rule-form.tsx';
 import type { RuleInput } from './rule-form/types.ts';
+import { RulePatterns } from './rule-patterns.tsx';
 import { RuleTester } from './rule-tester.tsx';
 import { useAgentChoices } from './use-agent-choices.ts';
 
@@ -134,11 +135,7 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
           <p>
             <strong>{formatRuling(draft.ruling)}</strong> when the rule matches.
           </p>
-          {effects.length > 0 ? (
-            <p className={pageStyles.muted}>
-              Actions include <code>{effects.join(', ')}</code>.
-            </p>
-          ) : null}
+          {effects.length === 0 ? null : <RulePatterns effects={effects} />}
           {draft.rest.trim() === '' ? null : (
             <p className={pageStyles.muted}>
               You’re also saving advanced settings. Review them in the draft below.

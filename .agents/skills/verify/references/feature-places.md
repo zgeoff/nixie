@@ -11,15 +11,14 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 
 - On `/places`, search by name or destination. Results update as you type. Choose Known, Blocked or
   Yours to narrow the results. Press Escape in Search places to clear the text and keep the filter.
-- Add a place as Known or Blocked. Give it a name if you like. If you add the same place twice, look
-  for a notice on the page.
-- On a place's row, block it, mark it known, name it or remove it. Use a passkey to mark a blocked
-  place known or remove it.
+- Add a place as Known or Blocked. Give it a name if you like. Look for the result in the dialog.
+- Press "Edit" to change the name or status. Open the three dots to remove a place. Use a passkey to
+  lift a block, including when removing a blocked place.
 - In Approvals, mark up to 20 places or people known on one card from the assistant. You need no
   passkey.
 - When the assistant asks to lift a block, use a passkey to approve the request on the card.
 - Ask the assistant to block a place or remove a known one. Check that the assistant acts at once
-  and reports the change below the reply.
+  and records the change in the reply details.
 - On the machine that runs nixie, read and change the list with `nixie places list`, `mark-known`
   and `unmark`.
 - Connect a number with the [texts map](feature-texts.md) or an account with the
@@ -39,7 +38,7 @@ Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-r
 
 ## How to drive it
 
-Open the form, add a known address and block a site. The form stays open after each addition.
+Open the form, add a known address and block a site. The dialog stays open after each addition.
 
 ```wringer
 bun verify browser goto /places
@@ -47,14 +46,23 @@ bun verify browser click --role button --name 'Add a place'
 bun verify browser type --role textbox --name 'Site, email address or phone number' --value 'Sam@Shop.example'
 bun verify browser click --role button --name 'Add place'
 bun verify browser check --role radio --name 'Blocked'
-bun verify browser type --role textbox --name 'Site, email address or phone number' --value 'https://www.ads.example/offer'
+bun verify browser type --role textbox --name 'Site, email address or phone number' --value 'https://ads.example/offer'
 bun verify browser click --role button --name 'Add place'
+bun verify browser click --role button --name 'Close form'
 ```
 
+Find the address and press "Edit". Change the name and check that the status stays fixed. Press
+"Save", then reopen the place to change its status. Each save changes one field. The destination is
+read-only. To cover another address, add a place.
+
+Open the row menu, choose "Remove" and press "Keep". Check that the row remains. To confirm removal,
+choose "Remove place" in the dialog.
+
 To see how the rules treat a place, open a rule or "New rule", and test a call under the form. Name
-any operation, untick "Can be undone", and give the place as the call's destination with the kind
-`address`, `host` or `phone-number`. For a blocked place, expect the rule `deny-blocked` in the
-answer, whichever of its forms you give, such as `CDN.Ads.example` once `ads.example` is blocked.
+an operation, untick "Can be undone" and open "Destinations, resources and price". In
+"Destinations", enter a kind and address on one line, such as `host cdn.ads.example`. Use `address`
+for email or `phone-number` for a number. Press "Test". Check for `deny-blocked` on the blocked site
+and its subdomains, even with mixed case.
 
 To check what a fetch reaches, add `tides.example` as known and `harbour.example` as blocked. The
 test build stands in for both sites, and its page `/away` redirects to the harbour site. Queue the
@@ -88,7 +96,7 @@ bun verify action script-reply --text 'Noted.'
 ```
 
 To have the assistant block a place, queue a reply with `--block-place`, then send a message and
-read the line below the reply.
+open the counts below the reply to inspect the change.
 
 ```wringer
 bun verify action script-reply --block-place 'news.example' --text 'It is blocked.'

@@ -90,40 +90,17 @@ function LoadedSettings(props: LoadedSettingsProps): ReactNode {
     <>
       {read.isConnected ? (
         <>
-          <div>
-            <div
-              className={css({
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '4',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingBlock: '3',
-                '& label': { textStyle: 'menuPlace', cursor: 'pointer', marginBottom: '1' },
-              })}
-            >
-              <div className={css({ flex: '1 1 18rem', minWidth: '0' })}>
-                <h2 className={pageStyles.subheading}>Next call</h2>
-                <p className={pageStyles.muted}>
-                  {settings.voice}
-                  {read.voices.includes(settings.voice) ? '' : ' (unavailable)'} on {settings.model}
-                  {settings.dollarsPerMinute === null
-                    ? null
-                    : ` at $${String(settings.dollarsPerMinute)} a minute`}
-                </p>
-              </div>
-              <DoNotDisturbSwitch settings={settings} />
-            </div>
-            <Ground />
-          </div>
+          <DoNotDisturbSwitch settings={settings} />
+          <Ground />
           <SettingsForm
             key={JSON.stringify({ ...settings, doNotDisturb: null })}
             settings={settings}
             voices={read.voices}
+            hasCall={read.call !== null}
           />
         </>
       ) : null}
-      <KeySection read={read} />
+      <KeySection key={read.origin} read={read} />
     </>
   );
 }

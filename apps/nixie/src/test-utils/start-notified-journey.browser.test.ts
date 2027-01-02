@@ -232,6 +232,10 @@ test('it keeps overnight quiet hours after a reload and lets you clear them on a
   await page.view.click(link);
   await page.waitForText('Quiet hours are off.');
 
+  const destination = await page.view.evaluate('location.pathname');
+
+  expect(destination).toBe('/general');
+
   // Setting the time in milliseconds uses the browser's own time control in any locale.
   const chooseHour = async (label: string, hour: number) => {
     await page.view.evaluate(`(() => {
@@ -252,7 +256,12 @@ test('it keeps overnight quiet hours after a reload and lets you clear them on a
   await chooseHour('Until', 7);
 
   await page.waitForText('Unsaved changes');
-  await page.clickButton('Save');
+
+  const save = 'form[aria-label="Quiet hours"] button[type=submit]';
+
+  await page.waitForSelector(`${save}:enabled`);
+  await page.view.scrollTo(save);
+  await page.view.click(save);
 
   const saved = 'Every day from 22:00 to 07:00 the next day.';
 
@@ -279,8 +288,10 @@ test('it keeps overnight quiet hours after a reload and lets you clear them on a
   await page.waitForText('Quiet hours are off.');
   await page.view.reload();
   await page.waitForText('Quiet hours are off.');
+  await page.view.scrollTo('main a[href="/permissions"]');
   await page.view.click('main a[href="/permissions"]');
-  await page.waitForText('Device permissions');
+  await page.waitForText('This browser');
+  await page.waitForSelector('main [role=switch][aria-label="Notifications"]');
 });
 
 test('it remembers Continue on a phone and lets you stop pushes from the menu', async () => {
@@ -323,14 +334,14 @@ test('it remembers Continue on a phone and lets you stop pushes from the menu', 
   await page.view.navigate(ctx.url);
   await page.waitForSelector('textarea');
   await page.view.click('nav[aria-label="Main"] a[href="/tinker"]');
-  await page.waitForSelector('main a[href="/permissions"]');
+  await page.waitForSelector('main a[href="/this-browser"]');
 
   await page.view.evaluate(
-    `document.querySelector('main a[href="/permissions"]').scrollIntoView({block:'center'})`,
+    `document.querySelector('main a[href="/this-browser"]').scrollIntoView({block:'center'})`,
   );
 
   await page.waitForPaint();
-  await page.view.click('main a[href="/permissions"]');
+  await page.view.click('main a[href="/this-browser"]');
   await page.waitForText('Notices are on for this browser.');
   await page.view.click('[role=switch][aria-label=Notifications]');
   await page.waitForSelector('[role=switch][aria-label=Notifications][aria-checked=false]:enabled');

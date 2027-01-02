@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { buildMockPasskey } from '../../system/test-utils/build-mock-passkey.ts';
 import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
 import { AutoLock } from './auto-lock.tsx';
+import { PasskeysPage } from './passkeys-page.tsx';
 
 function setupTest() {
   const stub = buildStubNixie({
@@ -226,4 +228,24 @@ test('it enables Save only for a valid change to the current delay', async () =>
   await ctx.user.type(minutes, '1440');
 
   expect(save).toBeEnabled();
+});
+
+test('it explains how to enable auto-lock on Passkeys without linking back to the open page', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', []);
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes: null,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const page = renderWithRouter(<PasskeysPage />, { nixie: ctx.stub.nixie, lock: ctx.lock.lock });
+
+  await page.findByText('Add a passkey to turn on auto-lock.');
+
+  expect(page.queryByRole('link', { name: 'Passkeys' })).toBeNull();
 });

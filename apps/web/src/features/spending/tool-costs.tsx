@@ -12,8 +12,14 @@ interface ToolCostsProps {
 }
 
 export function ToolCosts(props: ToolCostsProps): ReactNode {
+  const [single] = props.tools;
+
   const costs = PERIOD_LABELS.map((period) => ({
     label: period.label,
+    charges:
+      props.tools.length === 1 && single !== undefined
+        ? { tool: single.tool, period: period.value }
+        : undefined,
     dollars: buildTotalDollars(props.tools.map((tool) => tool.used[period.value])),
     unpriced: props.tools.reduce((sum, tool) => sum + tool.unpriced[period.value], 0),
   }));

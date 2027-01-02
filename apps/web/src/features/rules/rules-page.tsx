@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { SearchField } from '../../system/design/search-field/search-field.tsx';
+import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { SearchForm } from '../../system/design/search-field/search-form.tsx';
 import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
 import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -22,6 +23,8 @@ const decisions = [
   { value: 'deny', label: 'Refuse' },
 ] as const;
 
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 export function RulesPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
@@ -32,7 +35,13 @@ export function RulesPage(): ReactNode {
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state }));
   const standing = useQuery(buildOperationQuery(nixie, 'rules.list-standing', {}));
   const groups = collectMandateViews(standing.data?.mandates ?? [], listed.data ?? []);
-  const rules = useNamedRules(groups.rest);
+
+  const rules = useNamedRules(groups.rest).toSorted((left, right) => {
+    const aName = left.name ?? `Rule ${left.rule.rule}, which would not open`;
+    const bName = right.name ?? `Rule ${right.rule.rule}, which would not open`;
+
+    return byName.compare(aName, bName) || left.rule.rule.localeCompare(right.rule.rule);
+  });
 
   const found = rules.filter((item) => {
     const rule = item.rule;
@@ -67,15 +76,15 @@ export function RulesPage(): ReactNode {
       {standing.isError ? (
         <div className={pageStyles.actions} role="alert">
           <p>The mandates did not load. {describeRequestError(standing.error)}</p>
-          <button
-            className={pageStyles.button}
+          <Pressable
+            kind="plain"
+            size="small"
             type="button"
             onClick={() => {
               void standing.refetch();
             }}
-          >
-            Retry mandates
-          </button>
+            label="Retry mandates"
+          />
         </div>
       ) : null}
       {standing.isPending ? <p role="status">Loading mandates…</p> : null}
@@ -83,7 +92,10 @@ export function RulesPage(): ReactNode {
         <MandatesSection groups={groups} isCurrent={standing.isSuccess} />
       )}
       <div className={pageStyles.rowHeader}>
-        <h2 className={pageStyles.subheading}>Standing rules</h2>
+        <div className={pageStyles.actions}>
+          <h2 className={pageStyles.subheading}>Standing rules</h2>
+          <span className={pageStyles.muted}>Name A–Z</span>
+        </div>
         <label className={pageStyles.check}>
           <TickBox label="Show retired rules" isTicked={isAll} onTick={setAll} />
           Show retired rules
@@ -91,7 +103,11 @@ export function RulesPage(): ReactNode {
       </div>
       {groups.rest.length === 0 && search === '' && decision === 'all' ? null : (
         <>
-          <SearchField
+          <SearchForm
+            formLabel="Find standing rules"
+            onSubmit={() => {
+              setSearch(search.trim());
+            }}
             label="Search standing rules"
             placeholder="Find a name, action, note or rule ID"
             words={search}
@@ -125,18 +141,18 @@ export function RulesPage(): ReactNode {
         </p>
       ) : null}
       {listed.isError ? (
-        <p role="alert">
-          The rules did not load. {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
+        <div className={pageStyles.actions}>
+          <p role="alert">The rules did not load. {describeRequestError(listed.error)}</p>
+          <Pressable
+            kind="plain"
+            size="small"
             onClick={() => {
               void listed.refetch();
             }}
             type="button"
-          >
-            Load them again
-          </button>
-        </p>
+            label="Load them again"
+          />
+        </div>
       ) : null}
       {listed.isSuccess && groups.rest.length === 0 ? (
         <div

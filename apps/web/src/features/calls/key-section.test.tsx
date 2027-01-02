@@ -24,7 +24,7 @@ test('it drops a key that got no answer once the form is gone', async () => {
     { nixie: ctx.stub.nixie },
   );
 
-  await ctx.user.type(page.getByLabelText('Key'), 'spk-invented');
+  await ctx.user.type(page.getByLabelText('API key'), 'spk-invented');
   await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
   await page.findByRole('alert');
 
@@ -50,7 +50,7 @@ test('it empties the field once nixie has the key', async () => {
     { nixie: ctx.stub.nixie },
   );
 
-  const field = page.getByLabelText('Key');
+  const field = page.getByLabelText('API key');
 
   await ctx.user.type(field, 'spk-invented');
   await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
@@ -73,7 +73,7 @@ test('it keeps a key you typed during a save', async () => {
   );
 
   const gate = ctx.stub.hold('calls.connect');
-  const field = page.getByLabelText('Key');
+  const field = page.getByLabelText('API key');
   const save = page.getByRole('button', { name: 'Save the key' });
 
   await ctx.user.type(field, 'spk-invented');
@@ -109,9 +109,10 @@ test('it closes a disconnect question and prevents disconnecting during a key re
     { nixie: ctx.stub.nixie },
   );
 
-  await ctx.user.click(page.getByText('Key and privacy'));
   await ctx.user.click(page.getByRole('button', { name: 'Disconnect' }));
-  await ctx.user.type(page.getByLabelText('Key'), 'spk-replacement');
+  await ctx.user.keyboard('{Escape}');
+  await ctx.user.click(page.getByRole('button', { name: 'Replace API key' }));
+  await ctx.user.type(page.getByLabelText('API key'), 'spk-replacement');
   await ctx.user.click(page.getByRole('button', { name: 'Replace the key' }));
 
   try {
@@ -140,20 +141,25 @@ test('it prevents a key replacement until the disconnect finishes', async () => 
     { nixie: ctx.stub.nixie },
   );
 
-  await ctx.user.click(page.getByText('Key and privacy'));
+  await ctx.user.click(page.getByRole('button', { name: 'Replace API key' }));
 
-  const field = page.getByLabelText('Key');
+  const field = page.getByLabelText('API key');
 
   await ctx.user.type(field, 'spk-replacement');
+  await ctx.user.keyboard('{Escape}');
+
+  expect(field).not.toBeInTheDocument();
+
   await ctx.user.click(page.getByRole('button', { name: 'Disconnect' }));
   await ctx.user.click(page.getByRole('button', { name: 'Disconnect it' }));
 
   try {
-    await ctx.user.click(field);
+    await ctx.user.click(page.getByRole('button', { name: 'Replace API key' }));
     await ctx.user.keyboard('{Enter}');
 
     expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual(['calls.disconnect']);
-    expect(page.getByRole('button', { name: 'Replace the key' })).toBeDisabled();
+    expect(page.getByRole('button', { name: 'Replace API key' })).toBeDisabled();
+    expect(page.queryByLabelText('API key')).toBeNull();
   } finally {
     gate.resolve();
   }

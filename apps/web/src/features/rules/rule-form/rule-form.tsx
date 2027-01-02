@@ -106,6 +106,17 @@ const RULINGS = [
   ['deny', 'Refuse it'],
 ] as const;
 
+const impacts = [
+  { key: 'changesData', label: 'Data changes', yes: 'Changes data', no: 'Leaves data unchanged' },
+  { key: 'undoable', label: 'Reversibility', yes: 'Can be undone', no: 'Cannot be undone' },
+  {
+    key: 'widensAccess',
+    label: 'Access changes',
+    yes: 'Widens access',
+    no: 'Does not widen access',
+  },
+] as const;
+
 const TESTS = [
   ['eq', 'is'],
   ['in', 'is one of'],
@@ -120,6 +131,7 @@ const TESTS = [
 export function RuleForm(props: RuleFormProps): ReactNode {
   const draft = props.draft;
   const [hasInitialJSON] = useState(draft.rest.trim() !== '');
+  const nowhere = draft.places.trim().toLowerCase() === 'nowhere';
   const isInMandate = props.isInMandate === true;
 
   const setCheck = (index: number, next: CheckDraft | null): void => {
@@ -173,7 +185,7 @@ export function RuleForm(props: RuleFormProps): ReactNode {
         <h3 className={pageStyles.subheading}>When this applies</h3>
         <p className={pageStyles.muted}>
           {draft.rest.trim() === ''
-            ? 'Leave a field empty to skip that limit. Write one entry per line.'
+            ? 'An empty field sets no limit. Without an action pattern, any action can match.'
             : 'Write one entry per line. Advanced settings may contain additional limits.'}
         </p>
         {props.agents.length === 0 ? null : (
@@ -209,8 +221,19 @@ export function RuleForm(props: RuleFormProps): ReactNode {
           </fieldset>
         )}
         <div className={pageStyles.stack}>
+          <div className={pageStyles.rowHeader}>
+            <strong>Actions</strong>
+            {props.canBrowseActions === true ? (
+              <ActionPicker
+                effects={draft.effects}
+                onChange={(effects) => {
+                  props.onDraft({ ...draft, effects });
+                }}
+              />
+            ) : null}
+          </div>
           <label className={field}>
-            Actions
+            <span className={pageStyles.muted}>Actions and patterns, one per line</span>
             <textarea
               aria-label="Actions, one a line, such as mail.send or mail.*"
               placeholder="One action per line"
@@ -226,34 +249,38 @@ export function RuleForm(props: RuleFormProps): ReactNode {
               Use <code>mail.send</code> for one action or <code>mail.*</code> for the whole group.
             </span>
           </label>
-          {props.canBrowseActions === true ? (
-            <ActionPicker
-              effects={draft.effects}
-              onChange={(effects) => {
-                props.onDraft({ ...draft, effects });
-              }}
-            />
-          ) : null}
         </div>
         <div className={pair}>
-          <label className={field}>
-            Places
-            <textarea
-              aria-label="Places, one a line, such as address sam@shop.example, or nowhere"
-              placeholder="address orders@shop.example"
-              spellCheck={false}
-              className={box}
-              onChange={(event) => {
-                props.onDraft({ ...draft, places: event.target.value });
-              }}
-              rows={2}
-              value={draft.places}
-            />
-            <span className={pageStyles.muted}>
-              Enter a kind and an ID. A kind alone covers every place of that kind. Use{' '}
-              <code>nowhere</code> alone for no outside destination.
-            </span>
-          </label>
+          <div className={pageStyles.stack}>
+            <label className={field}>
+              Places
+              <textarea
+                aria-label="Places, one a line, such as address sam@shop.example, or nowhere"
+                placeholder="address orders@shop.example"
+                spellCheck={false}
+                className={box}
+                onChange={(event) => {
+                  props.onDraft({ ...draft, places: event.target.value });
+                }}
+                rows={2}
+                value={draft.places}
+              />
+              <span className={pageStyles.muted}>
+                One place per line. A kind alone covers every place of that kind.
+              </span>
+            </label>
+            <label className={pageStyles.check}>
+              <TickBox
+                label="No outside destination"
+                isTicked={nowhere}
+                disabled={!nowhere && draft.places.trim() !== ''}
+                onTick={(checked) => {
+                  props.onDraft({ ...draft, places: checked ? 'nowhere' : '' });
+                }}
+              />
+              No outside destination
+            </label>
+          </div>
           <label className={field}>
             Part of
             <textarea
@@ -274,6 +301,40 @@ export function RuleForm(props: RuleFormProps): ReactNode {
       </div>
       <div className={group}>
         <h3 className={pageStyles.subheading}>Limits</h3>
+        <div
+          className={css({
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,11rem),1fr))',
+            gap: '3',
+          })}
+        >
+          {impacts.map((item) => {
+            const chosen = draft[item.key];
+            const value = chosen === true ? 'yes' : 'no';
+
+            return (
+              <label key={item.key} className={field}>
+                {item.label}
+                <select
+                  className={pageStyles.select}
+                  value={chosen === undefined ? '' : value}
+                  onChange={(event) => {
+                    const next = event.currentTarget.value;
+
+                    props.onDraft({
+                      ...draft,
+                      [item.key]: next === '' ? undefined : next === 'yes',
+                    });
+                  }}
+                >
+                  <option value="">Either</option>
+                  <option value="yes">{item.yes}</option>
+                  <option value="no">{item.no}</option>
+                </select>
+              </label>
+            );
+          })}
+        </div>
         <div className={pair}>
           <TextField
             label="Price at most, in dollars"
@@ -397,6 +458,7 @@ export function RuleForm(props: RuleFormProps): ReactNode {
         </span>
         <textarea
           className={box}
+          placeholder="Why this rule applies"
           onChange={(event) => {
             props.onDraft({ ...draft, note: event.target.value });
           }}

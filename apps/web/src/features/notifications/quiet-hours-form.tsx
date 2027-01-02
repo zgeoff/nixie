@@ -65,8 +65,8 @@ export function QuietHoursForm(props: QuietHoursFormProps): ReactNode {
         Quiet hours
       </h2>
       <p id={explanation}>
-        Choose quiet hours for all devices in nixie’s time zone. Urgent messages, urgent approvals
-        and calls can still reach you. Other notices wait until quiet hours end.
+        Quiet hours use nixie’s time zone on all devices. Urgent messages, urgent approvals and
+        calls are exempt from this schedule.
       </p>
       <div>
         <p

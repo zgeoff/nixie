@@ -112,6 +112,10 @@ test("it links each step to the page of Google's console that it names", async (
 
   const links = within(steps).getAllByRole('link');
 
+  expect(
+    within(page.getByRole('group', { name: 'Google APIs' })).getAllByRole('link'),
+  ).toHaveLength(5);
+
   expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toStrictEqual([
     ['Create a project', 'https://console.cloud.google.com/projectcreate'],
     ['Gmail API', 'https://console.cloud.google.com/apis/library/gmail.googleapis.com'],
@@ -879,7 +883,7 @@ test('it puts the focus on keeping the client and lets Escape dismiss removal', 
   await ctx.user.click(remove);
   await ctx.user.keyboard('{Escape}');
 
-  expect(page.queryByRole('group', { name: 'Remove the client' })).toBeNull();
+  expect(page.queryByRole('dialog', { name: 'Remove the client?' })).toBeNull();
   expect(remove).toHaveFocus();
   expect(ctx.readChanges()).toStrictEqual([]);
 });

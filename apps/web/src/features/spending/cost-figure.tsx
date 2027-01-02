@@ -19,7 +19,7 @@ export function CostFigure(props: CostFigureProps): ReactNode {
 
   return (
     <span className={css({ fontVariantNumeric: 'tabular-nums', textStyle: 'panelTitle' })}>
-      {formatCost(props.dollars, unpriced)}
+      <span data-amount="">{formatCost(props.dollars, unpriced)}</span>
       {conversion !== null && (props.dollars > 0 || unpriced === 0) ? (
         <span className={detail}>
           {conversion}

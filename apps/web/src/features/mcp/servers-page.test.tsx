@@ -27,8 +27,22 @@ function setupTest(read: Partial<ServersRead>) {
     'mcp.disconnect': true,
   });
 
+  const user = userEvent.setup();
+  const page = render(<ServersPage />, { nixie: stub.nixie });
+
   return {
     stub,
+    openSetup: async () => {
+      const trigger = await page.findByRole('button', { name: 'Connect a server' });
+
+      await user.click(trigger);
+    },
+    openAction: async (name: 'Change' | 'Disconnect') => {
+      const trigger = await page.findByRole('button', { name: 'Actions for orchard' });
+
+      await user.click(trigger);
+      await user.click(page.getByRole('menuitem', { name }));
+    },
     showLatest: (servers: ServersRead['servers']) => {
       focusManager.setFocused(false);
 
@@ -45,8 +59,8 @@ function setupTest(read: Partial<ServersRead>) {
         focusManager.setFocused(true);
       });
     },
-    user: userEvent.setup(),
-    page: render(<ServersPage />, { nixie: stub.nixie }),
+    user,
+    page,
     readOpened: () => assign.mock.calls.flat(),
     readPresses: () =>
       stub.calls
@@ -55,16 +69,22 @@ function setupTest(read: Partial<ServersRead>) {
   };
 }
 
-test('it says that no server is connected, and shows the form', async () => {
+test('it keeps an empty server list in place while you connect in a dialog', async () => {
   const ctx = setupTest({});
 
-  const form = await ctx.page.findByRole('form', { name: 'Connect a server' });
+  await ctx.page.findByText('No server is connected.');
 
-  expect([
-    ctx.page.queryByText('No server is connected.'),
-    form,
-    ctx.page.queryByRole('button', { name: 'Cancel' }),
-  ]).toStrictEqual([expect.anything(), expect.anything(), null]);
+  expect(ctx.page.queryByRole('form')).toBeNull();
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect a server' }));
+
+  const dialog = ctx.page.getByRole('dialog', { name: 'Connect a server' });
+
+  expect(within(dialog).getByLabelText('Name')).toHaveFocus();
+
+  await ctx.user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+  expect(ctx.page.getByRole('button', { name: 'Connect a server' })).toHaveFocus();
 });
 
 test('it says that the servers did not load, and loads them on a press', async () => {
@@ -72,7 +92,7 @@ test('it says that the servers did not load, and loads them on a press', async (
 
   ctx.stub.loseAnswer('mcp.list-servers');
 
-  const again = await ctx.page.findByRole('button', { name: 'Load them again' });
+  const again = await ctx.page.findByRole('button', { name: 'Retry' });
 
   const alert = ctx.page.getByRole('alert').textContent;
 
@@ -91,6 +111,8 @@ test('it says that the servers did not load, and loads them on a press', async (
 test('it connects a server by its client, then empties the form', async () => {
   const ctx = setupTest({});
 
+  await ctx.openSetup();
+
   const name = await ctx.page.findByLabelText('Name');
 
   await ctx.user.type(name, 'orchard');
@@ -100,7 +122,7 @@ test('it connects a server by its client, then empties the form', async () => {
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect it' }));
 
   await waitFor(() => {
-    expect(ctx.page.getByLabelText('Client ID')).toHaveValue('');
+    expect(ctx.page.queryByRole('dialog')).toBeNull();
   });
 
   expect(ctx.readPresses()).toStrictEqual([
@@ -118,6 +140,8 @@ test('it connects a server by its client, then empties the form', async () => {
 test('it asks for the name, the address and the client ID before it connects a server', async () => {
   const ctx = setupTest({});
 
+  await ctx.openSetup();
+
   const connect = await ctx.page.findByRole('button', { name: 'Connect it' });
 
   await ctx.user.click(connect);
@@ -133,6 +157,8 @@ test('it asks for the name, the address and the client ID before it connects a s
 test('it connects a private HTTP server with a pasted key and clears the field', async () => {
   const ctx = setupTest({});
 
+  await ctx.openSetup();
+
   const name = await ctx.page.findByLabelText('Name');
 
   await ctx.user.type(name, 'orchard');
@@ -142,7 +168,7 @@ test('it connects a private HTTP server with a pasted key and clears the field',
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect it' }));
 
   await waitFor(() => {
-    expect(ctx.page.getByLabelText('Key')).toHaveValue('');
+    expect(ctx.page.queryByRole('dialog')).toBeNull();
   });
 
   expect(ctx.readPresses()).toStrictEqual([
@@ -159,6 +185,9 @@ test('it connects a private HTTP server with a pasted key and clears the field',
 
 test('it keeps a key that you typed while the server connected', async () => {
   const ctx = setupTest({});
+
+  await ctx.openSetup();
+
   const gate = ctx.stub.hold('mcp.connect');
 
   const name = await ctx.page.findByLabelText('Name');
@@ -209,6 +238,8 @@ test('it shows that a server uses a key and gives it no sign-in button', async (
 test('it shows the return address beside the client ID', async () => {
   const ctx = setupTest({});
 
+  await ctx.openSetup();
+
   const form = await ctx.page.findByRole('form', { name: 'Connect a server' });
 
   expect([
@@ -219,6 +250,8 @@ test('it shows the return address beside the client ID', async () => {
 
 test('it says that a sign-in needs a web address when nixie has none', async () => {
   const ctx = setupTest({ returnURL: null });
+
+  await ctx.openSetup();
 
   const note = await ctx.page.findByRole('note');
 
@@ -250,6 +283,8 @@ test('it says why you can not sign in to a server while nixie has no web address
 
 test('it says why a server was not connected, and keeps what you typed', async () => {
   const ctx = setupTest({});
+
+  await ctx.openSetup();
 
   ctx.stub.updateResult('mcp.connect', {
     kind: 'invalid',
@@ -342,12 +377,10 @@ test('it says what keeps a server from working and when nixie tries it again', a
 test('it drops what you typed in the change of a server when you cancel it', async () => {
   const ctx = setupTest({ servers: [buildMockServer({ url: 'https://orchard.example/mcp' })] });
 
-  const change = await ctx.page.findByRole('button', { name: 'Change' });
-
-  await ctx.user.click(change);
+  await ctx.openAction('Change');
   await ctx.user.type(ctx.page.getByLabelText('Address'), '/other');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
-  await ctx.user.click(ctx.page.getByRole('button', { name: 'Change' }));
+  await ctx.openAction('Change');
 
   expect(ctx.page.getByLabelText('Address')).toHaveValue('https://orchard.example/mcp');
   expect(ctx.readPresses()).toStrictEqual([]);
@@ -356,14 +389,12 @@ test('it drops what you typed in the change of a server when you cancel it', asy
 test('it keeps a server when you press Keep', async () => {
   const ctx = setupTest({ servers: [buildMockServer()] });
 
-  const disconnect = await ctx.page.findByRole('button', { name: 'Disconnect' });
-
-  await ctx.user.click(disconnect);
+  await ctx.openAction('Disconnect');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Keep' }));
 
   expect([
     ctx.page.queryByRole('button', { name: 'Disconnect it' }),
-    ctx.page.queryByRole('button', { name: 'Disconnect' }),
+    ctx.page.queryByRole('button', { name: 'Actions for orchard' }),
     ctx.readPresses(),
   ]).toStrictEqual([null, expect.anything(), []]);
 });
@@ -431,16 +462,17 @@ test('it changes a server from what it holds, its client and scopes among it', a
     servers: [buildMockServer({ about: 'Counts trees.', within: '10.0.0.0/8' })],
   });
 
-  const change = await ctx.page.findByRole('button', { name: 'Change' });
-
-  await ctx.user.click(change);
+  await ctx.openAction('Change');
 
   const address = ctx.page.getByLabelText('Address');
 
   await ctx.user.clear(address);
   await ctx.user.type(address, 'https://orchard.example/tools');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the change' }));
-  await ctx.page.findByRole('button', { name: 'Change' });
+
+  await waitFor(() => {
+    expect(ctx.page.queryByRole('dialog')).toBeNull();
+  });
 
   expect(ctx.readPresses()).toStrictEqual([
     {
@@ -460,9 +492,7 @@ test('it changes a server from what it holds, its client and scopes among it', a
 test('it disconnects a server once you confirm it', async () => {
   const ctx = setupTest({ servers: [buildMockServer()] });
 
-  const disconnect = await ctx.page.findByRole('button', { name: 'Disconnect' });
-
-  await ctx.user.click(disconnect);
+  await ctx.openAction('Disconnect');
 
   ctx.stub.updateValue('mcp.list-servers', { servers: [], returnURL: null });
 
@@ -477,13 +507,14 @@ test('it disconnects a server once you confirm it', async () => {
 test('it sends only the key when you switch a signed-in server to a key', async () => {
   const ctx = setupTest({ servers: [buildMockServer()] });
 
-  const change = await ctx.page.findByRole('button', { name: 'Change' });
-
-  await ctx.user.click(change);
+  await ctx.openAction('Change');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Use a key' }));
   await ctx.user.type(ctx.page.getByLabelText('Key'), 'sprout-sprout');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the change' }));
-  await ctx.page.findByRole('button', { name: 'Change' });
+
+  await waitFor(() => {
+    expect(ctx.page.queryByRole('dialog')).toBeNull();
+  });
 
   expect(ctx.readPresses()).toStrictEqual([
     {
@@ -501,9 +532,7 @@ test('it sends only the key when you switch a signed-in server to a key', async 
 test('it drops the pasted key when you switch to OAuth', async () => {
   const ctx = setupTest({ servers: [buildMockServer({ access: 'key', signIn: null })] });
 
-  const change = await ctx.page.findByRole('button', { name: 'Change' });
-
-  await ctx.user.click(change);
+  await ctx.openAction('Change');
   await ctx.user.type(ctx.page.getByLabelText('Key'), 'sprout-sprout');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Sign in with OAuth' }));
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Use a key' }));
@@ -523,6 +552,8 @@ test('it shows the requested scopes before you edit a server', async () => {
 test('it keeps the draft when the first server appears in another tab', async () => {
   const ctx = setupTest({});
 
+  await ctx.openSetup();
+
   const name = await ctx.page.findByLabelText('Name');
 
   await ctx.user.type(name, 'nursery');
@@ -541,9 +572,7 @@ test('it keeps the draft when the first server appears in another tab', async ()
 test('it refuses to replace a connection changed in another tab', async () => {
   const ctx = setupTest({ servers: [buildMockServer()] });
 
-  const change = await ctx.page.findByRole('button', { name: 'Change' });
-
-  await ctx.user.click(change);
+  await ctx.openAction('Change');
   await ctx.user.type(ctx.page.getByLabelText('What it is for, if you like'), 'Counting fruit');
 
   ctx.showLatest([buildMockServer({ access: 'key', signIn: null })]);
@@ -555,17 +584,55 @@ test('it refuses to replace a connection changed in another tab', async () => {
   expect(ctx.page.getByRole('alert')).toHaveTextContent('changed');
 
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
-  await ctx.user.click(ctx.page.getByRole('button', { name: 'Change' }));
+  await ctx.openAction('Change');
 
   expect(ctx.page.getByLabelText('Key')).toHaveValue('');
+});
+
+test('it refuses to disconnect a different address under the same server name', async () => {
+  const ctx = setupTest({ servers: [buildMockServer()] });
+
+  await ctx.openAction('Disconnect');
+
+  ctx.showLatest([buildMockServer({ url: 'https://nursery.example/mcp' })]);
+
+  await ctx.page.findByText('https://nursery.example/mcp');
+
+  const ask = within(ctx.page.getByRole('dialog', { name: 'Disconnect orchard?' }));
+  const confirm = ask.getByRole('button', { name: 'Disconnect it' });
+
+  await ctx.user.click(confirm);
+
+  expect(ctx.readPresses()).toStrictEqual([]);
+  expect(confirm).toBeDisabled();
+  expect(ask.getByRole('alert')).toHaveTextContent('connection changed');
+
+  await ctx.user.click(ask.getByRole('button', { name: 'Keep' }));
+  await ctx.openAction('Disconnect');
+
+  const reopened = within(ctx.page.getByRole('dialog', { name: 'Disconnect orchard?' }));
+
+  expect(reopened.getByText('https://nursery.example/mcp')).toBeVisible();
+  expect(reopened.getByRole('button', { name: 'Disconnect it' })).toBeEnabled();
+});
+
+test('it leaves Disconnect available when only the tool list changes', async () => {
+  const ctx = setupTest({ servers: [buildMockServer()] });
+
+  await ctx.openAction('Disconnect');
+
+  ctx.showLatest([buildMockServer({ tools: [] })]);
+
+  await ctx.page.findByText('This server offers no tools.');
+
+  expect(ctx.page.getByRole('button', { name: 'Disconnect it' })).toBeEnabled();
+  expect(ctx.page.queryByRole('alert')).toBeNull();
 });
 
 test('it keeps an edit available when only the tool list changes', async () => {
   const ctx = setupTest({ servers: [buildMockServer()] });
 
-  const change = await ctx.page.findByRole('button', { name: 'Change' });
-
-  await ctx.user.click(change);
+  await ctx.openAction('Change');
   await ctx.user.type(ctx.page.getByLabelText('What it is for, if you like'), 'Counting fruit');
 
   ctx.showLatest([buildMockServer({ tools: [] })]);
@@ -576,30 +643,28 @@ test('it keeps an edit available when only the tool list changes', async () => {
   expect(ctx.page.getByLabelText('What it is for, if you like')).toHaveValue('Counting fruit');
 });
 
-test('it returns focus to Change when you cancel with Escape', async () => {
+test('it returns focus to the server menu when you cancel with Escape', async () => {
   const ctx = setupTest({ servers: [buildMockServer()] });
 
-  const change = await ctx.page.findByRole('button', { name: 'Change' });
-
-  await ctx.user.click(change);
+  await ctx.openAction('Change');
   await ctx.user.keyboard('{Escape}');
 
-  expect(ctx.page.getByRole('button', { name: 'Change' })).toHaveFocus();
+  expect(ctx.page.getByRole('button', { name: 'Actions for orchard' })).toHaveFocus();
   expect(ctx.readPresses()).toStrictEqual([]);
 });
 
 test('it focuses Keep and lets you cancel disconnection with Escape', async () => {
   const ctx = setupTest({ servers: [buildMockServer()] });
 
-  const disconnect = await ctx.page.findByRole('button', { name: 'Disconnect' });
+  await ctx.openAction('Disconnect');
 
-  await ctx.user.click(disconnect);
+  const dialog = ctx.page.getByRole('dialog', { name: 'Disconnect orchard?' });
 
-  expect(ctx.page.getByRole('button', { name: 'Keep' })).toHaveFocus();
+  expect(within(dialog).getByRole('button', { name: 'Keep' })).toHaveFocus();
 
   await ctx.user.keyboard('{Escape}');
 
-  expect(ctx.page.getByRole('button', { name: 'Disconnect' })).toHaveFocus();
+  expect(ctx.page.getByRole('button', { name: 'Actions for orchard' })).toHaveFocus();
   expect(ctx.readPresses()).toStrictEqual([]);
 });
 
@@ -614,7 +679,7 @@ test('it keeps setup closed while the list loads', async () => {
 
   gate.resolve();
 
-  await ctx.page.findByRole('form', { name: 'Connect a server' });
+  await ctx.page.findByRole('button', { name: 'Connect a server' });
 });
 
 test('it explains why you cannot sign in again without a return address', async () => {

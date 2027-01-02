@@ -9,11 +9,12 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## Sub-features
 
-- setup: on `/call-settings`, read what the speech service receives before you save a key. Under
-  "Next call", check the saved voice, model and price. With a price saved, switch models. Check that
-  "Dollars a minute" clears and that switching back restores the price. Turn "Do not disturb" on or
-  off and check that unsaved edits stay. Under "Key and privacy", replace the key or press
-  "Disconnect" and then "Keep" to stay connected.
+- setup: save an API key on `/call-settings`. Check the voice, model and price in the form. Switch
+  models and check that "Dollars a minute" clears. Switch back and check the saved price. Try
+  "Replace API key" and cancel. Press "Disconnect". Check that you can see what happens to a call in
+  progress, then press "Keep" to stay connected.
+- incoming calls: change "Do not disturb" in "Session controls". Check the switch in "General" and
+  "Call settings". A draft change to the voice should survive the switch.
 - call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
   "Mute", "Hang up" and "Transcript". With several agents in the thread, "Call" asks who. With no
   speech key, or while a call runs for another thread, it starts nothing and opens a note that says
@@ -66,7 +67,7 @@ unknown cost:
 
 ```wringer
 bun verify browser goto /call-settings
-bun verify browser type --label Key --value a-stand-in-speech-key
+bun verify browser type --label 'API key' --value a-stand-in-speech-key
 bun verify browser click --role button --name 'Save the key'
 bun verify browser click --role button --name 'Add a passkey'
 bun verify browser type --label 'Dollars a minute' --value 0.08
@@ -158,7 +159,8 @@ bun verify db query "select call_id, state, ended_by from calls_calls order by o
 ```
 
 To miss a ring, run `bun verify action advance-clock --minutes 1`. The page at its link then shows
-"The call went unanswered." To have a ring refused, tick "Do not disturb" on `/call-settings` first.
+"The call went unanswered." To have a ring refused, turn on "Do not disturb" on `/call-settings`
+first.
 
 Set quiet hours to cover the current time as the [notifications map](feature-notifications.md)
 describes. Request a ring four times as above. Open each ring's link and decline the call before
@@ -175,9 +177,9 @@ model input.
 
 - `browser goto` loads the page again, and the new page doesn't carry the call. Change pages with
   the links in the navigation while a call goes on.
-- To check the locked browser during a call, set "Minutes of inactivity" to 1 on `/passkeys`. Start
-  a call and leave the page alone for over a minute. Keep the clock running at real speed because
-  moving it without `--off` drops the browser's connection.
+- To check the locked browser during a call, set "Minutes of inactivity" to 1 on `/this-browser`.
+  Start a call and leave the page alone for over a minute. Keep the clock running at real speed
+  because moving it without `--off` drops the browser's connection.
 - After a call, press "Close" to bring back "Call".
 - If `action speak` fails because no call is open, start a fresh test build before checking again.
   The failed command leaves its replies queued for the next call.

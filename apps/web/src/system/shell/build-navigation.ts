@@ -1,4 +1,5 @@
 import type { NavArea, NavEntry, WebModule } from '../modules/types.ts';
+import { collectSettingsPages } from './collect-settings-pages.ts';
 import { pickNavEntries } from './pick-nav-entries.ts';
 
 interface SectionLink extends NavEntry {
@@ -19,6 +20,9 @@ export function buildNavigation(modules: readonly WebModule<string>[], pathname:
   const entries = pickNavEntries(modules);
   const grouped = modules.some((module) => module.area !== undefined);
   const areas: Section[] = [];
+  const pages = collectSettingsPages(modules);
+
+  const replaced = new Set(pages.flatMap((page) => page.panels.map((panel) => panel.from)));
 
   if (grouped) {
     for (const label of order) {
@@ -47,10 +51,23 @@ export function buildNavigation(modules: readonly WebModule<string>[], pathname:
         links.push(...collectSettings(modules));
       }
 
-      const [first] = links;
+      const shown = links.filter((link) => !replaced.has(link.to));
+
+      if (label === 'Tinker') {
+        shown.unshift(
+          ...pages.map((settings) => ({
+            label: settings.page.label,
+            to: settings.page.to,
+            group: settings.page.group,
+            source: settings.panels.map((panel) => panel.words).join(' '),
+          })),
+        );
+      }
+
+      const [first] = shown;
 
       if (first !== undefined) {
-        areas.push({ label, to: first.to, entries: links });
+        areas.push({ label, to: first.to, entries: shown });
       }
     }
   }

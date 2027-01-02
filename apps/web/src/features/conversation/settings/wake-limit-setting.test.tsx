@@ -80,7 +80,7 @@ test('it sends the new count only when the text is a valid count', async () => {
   );
 
   const input = rendered.getByRole('textbox', {
-    name: 'Times in a row agents may wake each other',
+    name: 'Wake limit',
   });
 
   await ctx.user.clear(input);
@@ -123,7 +123,7 @@ test.each([
   );
 
   const input = rendered.getByRole('textbox', {
-    name: 'Times in a row agents may wake each other',
+    name: 'Wake limit',
   });
 
   await ctx.user.clear(input);

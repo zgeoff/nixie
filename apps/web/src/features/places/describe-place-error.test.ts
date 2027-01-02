@@ -18,7 +18,7 @@ test.each([
   ],
   [
     { kind: 'blocked', placeID: 'place-1' },
-    'This place is blocked. To lift the block, press Mark known beside it in the list.',
+    'This place is blocked. Edit it and choose Known to lift the block.',
   ],
   [{ kind: 'not-blocked' }, "This place isn't blocked any more."],
   [{ kind: 'missing' }, 'This place is no longer on the list.'],

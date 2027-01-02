@@ -5,14 +5,15 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SegmentedControl } from '../../system/design/segmented-control/segmented-control.tsx';
-import { SlippedCard } from '../../system/design/slipped-card/slipped-card.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildConnectInput } from './build-connect-input.ts';
 import type { ServerDraft } from './build-connect-input.ts';
+import { hasConnectionChanged } from './has-connection-changed.ts';
 import { ReturnAddress } from './return-address.tsx';
 import type { ShownServer } from './types.ts';
 
@@ -22,8 +23,6 @@ export interface ServerFormProps {
   readonly returnURL: string | null;
 
   readonly onClose: () => void;
-  readonly canCancel?: boolean;
-  readonly onEdit?: () => void;
 }
 
 type TypedDraft = Omit<ServerDraft, 'key'>;
@@ -41,10 +40,9 @@ export function ServerForm(props: ServerFormProps): ReactNode {
   const server = props.server;
   const onClose = props.onClose;
   const queryClient = useQueryClient();
-  const [original] = useState(() => buildDraft(server));
-  const [draft, setDraft] = useState<TypedDraft>(original);
-  const canCancel = props.canCancel !== false;
-  const hasChanged = server !== null && hasConnectionChanged(original, buildDraft(server));
+  const [original] = useState(server);
+  const [draft, setDraft] = useState<TypedDraft>(() => buildDraft(server));
+  const hasChanged = hasConnectionChanged(original, server);
   const initialMethod = server?.access === 'key' ? 'key' : 'oauth';
   const [method, setMethod] = useState<Method>(initialMethod);
 
@@ -70,28 +68,18 @@ export function ServerForm(props: ServerFormProps): ReactNode {
   };
 
   return (
-    <SlippedCard variant="panel">
+    <ConfirmationDialog
+      size="form"
+      heading={server === null ? 'Connect a server' : `Change ${server.name}`}
+      onDismiss={connect.isPending ? null : cancel}
+    >
       <form
         aria-label={server === null ? 'Connect a server' : `Change ${server.name}`}
-        onChange={props.onEdit}
         className={css({
           display: 'flex',
           flexDirection: 'column',
           gap: '4',
-          padding: { base: '4', md: '6' },
         })}
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Escape' &&
-            !event.nativeEvent.isComposing &&
-            canCancel &&
-            !connect.isPending
-          ) {
-            event.stopPropagation();
-
-            cancel();
-          }
-        }}
         onSubmit={(event) => {
           event.preventDefault();
 
@@ -107,15 +95,12 @@ export function ServerForm(props: ServerFormProps): ReactNode {
           connect.mutate(buildConnectInput(input, server !== null));
         }}
       >
-        <h2 className={pageStyles.subheading}>
-          {server === null ? 'Connect a server' : `Change ${server.name}`}
-        </h2>
         <div className={fields}>
           {server === null ? (
             <TextField
               required
               label="Name"
-              autoFocus={canCancel}
+              data-dialog-focus=""
               autoCapitalize="none"
               spellCheck={false}
               hint="Start with a letter. Use up to 32 lowercase letters and digits."
@@ -130,7 +115,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
           <TextField
             required
             label="Address"
-            autoFocus={server !== null}
+            data-dialog-focus={server === null ? undefined : ''}
             hint="Use HTTPS unless the server is on a private network."
             inputMode="url"
             autoCapitalize="none"
@@ -176,7 +161,6 @@ export function ServerForm(props: ServerFormProps): ReactNode {
               value={method}
               onChange={(next) => {
                 if (method !== next) {
-                  props.onEdit?.();
                   connect.drop();
 
                   setMethod(next);
@@ -255,22 +239,20 @@ export function ServerForm(props: ServerFormProps): ReactNode {
             disabled={connect.isPending || hasChanged}
             label={pickSaveLabel(server, connect.isPending)}
           />
-          {canCancel ? (
-            <Pressable
-              kind="plain"
-              size="medium"
-              label="Cancel"
-              disabled={connect.isPending}
-              onClick={cancel}
-            />
-          ) : null}
+          <Pressable
+            kind="plain"
+            size="medium"
+            label="Cancel"
+            disabled={connect.isPending}
+            onClick={cancel}
+          />
         </div>
         <PressWait press={connect.press} />
         {connect.error === null ? null : (
           <p role="alert">{describePressError(failure, connect.error)}</p>
         )}
       </form>
-    </SlippedCard>
+    </ConfirmationDialog>
   );
 }
 
@@ -283,16 +265,6 @@ function buildDraft(server: ShownServer | null): TypedDraft {
     clientID: server?.signIn?.clientID ?? '',
     scopes: server?.signIn?.scopes.join(' ') ?? '',
   };
-}
-
-function hasConnectionChanged(original: TypedDraft, current: TypedDraft): boolean {
-  return (
-    original.url !== current.url ||
-    original.about !== current.about ||
-    original.within !== current.within ||
-    original.clientID !== current.clientID ||
-    original.scopes !== current.scopes
-  );
 }
 
 function pickSaveLabel(server: ShownServer | null, isPending: boolean): string {

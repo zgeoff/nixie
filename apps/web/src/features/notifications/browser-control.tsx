@@ -138,7 +138,7 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
         </svg>
       }
       status={pending ? changing : status}
-      description="Get notices for messages, calls and approvals. You may see the text on your lock screen."
+      description="Messages, calls and approvals."
       isOn={isOn}
       isDisabled={
         pending || (!isOn && (state.isFetching || state.data !== 'off' || publicKey === null))

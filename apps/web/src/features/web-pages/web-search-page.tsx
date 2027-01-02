@@ -34,8 +34,8 @@ export function WebSearchPage(): ReactNode {
         </p>
       ) : null}
       {read.isError ? (
-        <p role="alert">
-          The search key did not load. {describeRequestError(read.error)}{' '}
+        <div className={pageStyles.actions}>
+          <p role="alert">The search key did not load. {describeRequestError(read.error)}</p>
           <Pressable
             label="Load it again"
             kind="plain"
@@ -44,7 +44,7 @@ export function WebSearchPage(): ReactNode {
               void read.refetch();
             }}
           />
-        </p>
+        </div>
       ) : null}
       {connection === undefined ? null : (
         <div className={pageStyles.stack}>
@@ -65,14 +65,6 @@ export function WebSearchPage(): ReactNode {
               </strong>
             </p>
           ) : null}
-          {connection.isConnected ? null : (
-            <p className={css({ textStyle: 'lead' })}>
-              Save your {connection.provider} API key so the assistant can search the web.
-            </p>
-          )}
-          <p className={css({ textStyle: 'reason', maxWidth: '65ch' })}>
-            The assistant sends your searches to {connection.provider}. Each search costs money.
-          </p>
           <SearchKeyForm connection={connection} />
         </div>
       )}

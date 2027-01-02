@@ -52,8 +52,9 @@ If the browser asks for a passkey, press "Add a passkey". Wait for the fingerpri
 bun verify browser snapshot --until-text 'Key fingerprint'
 ```
 
-Press "Replace the key", then "Cancel". Press "Remove the key", then "Keep". Check that the
-fingerprint stayed the same.
+Press "Replace the key", then "Cancel". Press "Remove the key". Choose "Keep" in the dialog and
+check that the fingerprint stayed the same. "Remove it" disables web search until the user saves a
+new key.
 
 To check the approval path on a fresh local test build, add a passkey first and queue a connection
 with an invented key:

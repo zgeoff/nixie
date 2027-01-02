@@ -10,7 +10,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 - client: follow the six setup steps or press "I have a client" to jump to "Client ID". After saving
   the client, open "Show setup steps" or update the secret under "Change client". While an account
-  uses the client, the user can't change the client ID.
+  uses the client, even an account the user turned off, the user can only change the secret.
+- remove client: with no accounts connected, press "Remove the client". Check the client ID in the
+  dialog. Press "Keep" to cancel or "Remove it" to erase the secret.
 - connect: the user leaves for Google's page, allows an account there and comes back. The page lists
   the account with its state and its permissions. When the user cancels on Google's page, nixie says
   that it is not signed in.
@@ -59,8 +61,9 @@ bun verify action connect-google --account fern@example.org
 
 To cancel a sign-in, press "Connect a Google account" yourself, then "Cancel" on Google's page.
 
-Back on nixie's "Google" page, press "Change client". Check that you can edit the secret and that
-both sign-in buttons are unavailable. Press "Cancel".
+Back on nixie's "Google" page, open "Show setup steps". Check the five API links in step 2 on a
+phone. Press "Change client". Check that you can edit the secret and that both sign-in buttons are
+unavailable. Press "Cancel".
 
 - Press "Sign in again" to reconnect the same account.
 - Press "Turn off". Check that the account stays in the list.

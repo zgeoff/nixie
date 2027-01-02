@@ -49,6 +49,16 @@ export interface NavEntry {
   readonly exact?: boolean;
 }
 
+// The distribution can put related sections on a single settings page. A previous address
+// stays usable and opens the corresponding section on the shared page.
+export interface SettingsPanel {
+  readonly page: NavEntry & { readonly group: string };
+  readonly from?: string;
+  readonly words: string;
+  readonly Content: ComponentType;
+  readonly order?: number;
+}
+
 export type NavArea = 'Yap' | 'Gossip' | 'Brain' | 'Stuff' | 'Friends' | 'Tinker';
 
 // A note a module places in a thread's timeline by time, such as a change made during a turn.
@@ -298,6 +308,8 @@ export interface WebModule<Feature extends string> {
   readonly area?: NavArea;
   readonly settings?: NavEntry;
   readonly settingsGroup?: string;
+  readonly settingsPanels?: readonly SettingsPanel[];
+  readonly SessionControl?: ComponentType;
   readonly group?: string;
   readonly Sidebar?: ComponentType;
   readonly Glance?: ComponentType;

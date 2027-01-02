@@ -12,7 +12,7 @@ no account.
 ## On a computer or an Android phone
 
 1. Open nixie at its [HTTPS address](connect-services.md#before-you-connect-anything), and sign in.
-2. On the first visit, turn on "Notifications". Later, open "Permissions" from the menu.
+2. On the first visit, turn on "Notifications". Later, open "This browser" in Tinker.
 3. When the browser asks, allow them.
 
 ## On an iPhone or iPad
@@ -22,14 +22,14 @@ Safari sends notices only to a web app on the Home Screen, from iOS and iPadOS 1
 1. Open nixie in Safari. In the share menu, choose "Add to Home Screen".
 2. Open nixie from its new icon. When it asks for a code, get one with `nixie enrol-code` on the
    host.
-3. On the first visit, turn on "Notifications". Later, open "Permissions" from the menu.
+3. On the first visit, turn on "Notifications". Later, open "This browser" in Tinker.
 4. When the iPhone or iPad asks, allow them.
 
 ## Set quiet hours
 
-From "Permissions", open "Set quiet hours". On the "Notices" page, fill in "From" and "Until", and
-press "Save". Messages the assistant hasn't marked urgent arrive when quiet hours end. Urgent
-messages and [rings](voice-calls.md#let-the-assistant-ring-you) can still reach you.
+In Tinker, open "General". Under "Quiet hours", fill in "From" and "Until" and press "Save". Use
+nixie's time zone. The hours apply to every device. Urgent messages, urgent approvals and
+[rings](voice-calls.md#let-the-assistant-ring-you) can still reach you.
 
 ## When something stops working
 
@@ -47,4 +47,4 @@ when one starts and when it clears. To end the watch, press "Stop" on the "Trigg
 - Check that nixie's host can reach the internet. Each notice goes through the push service of the
   browser's maker.
 
-To turn notices off, open "Permissions" from the menu and turn off "Notifications".
+To stop notices on this device, open "This browser" in Tinker and turn off "Notifications".

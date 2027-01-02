@@ -9,3 +9,8 @@ export type ShownModelCost = SpendingRead['models'][number];
 export type Shown = SpendingRead['shown'];
 
 export type Period = InputOf<'spending.list-charges'>['period'];
+
+export interface ChargeSearch {
+  readonly tool: string;
+  readonly period: Period;
+}

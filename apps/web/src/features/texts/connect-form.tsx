@@ -25,7 +25,7 @@ const FIELDS = [
 
 const CONNECT_WORDS = {
   title: 'Connect a phone number',
-  asks: 'Buy a Twilio number that can send and receive texts, then make an API key in the same account. The assistant will read new texts as soon as you connect.',
+  asks: 'Use a text-enabled Twilio number and an API key from the same account.',
   button: 'Connect',
   pending: 'Connecting…',
   failed: 'The number did not connect.',
@@ -33,7 +33,7 @@ const CONNECT_WORDS = {
 
 const REPLACE_WORDS = {
   title: 'Replace the key',
-  asks: 'Make a new API key at Twilio. The number and its texts stay.',
+
   button: 'Save the key',
   pending: 'Saving…',
   failed: 'The key did not change.',
@@ -98,7 +98,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
       }}
     >
       <h2 className={pageStyles.subheading}>{words.title}</h2>
-      <p className={css({ textStyle: 'reason', maxWidth: '65ch' })}>{words.asks}</p>
+      {props.number === undefined ? <p className={pageStyles.muted}>{CONNECT_WORDS.asks}</p> : null}
       <div
         className={css({
           display: 'grid',

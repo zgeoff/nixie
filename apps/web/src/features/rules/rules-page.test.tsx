@@ -34,6 +34,71 @@ function setupTest() {
   };
 }
 
+test('it orders standing rules by displayed name and keeps limits with the individual effects', async () => {
+  const ctx = setupTest();
+
+  const effects = [
+    'garden.add',
+    'garden.move',
+    'notes.write',
+    'notes.rename',
+    'notes.read',
+    'notes.open',
+  ];
+
+  ctx.updateValue('rules.list', [
+    buildMockListedRule({
+      rule: 'z',
+      body: { name: 'Zinnia', ruling: 'allow', effects, impact: { destinations: 'none' } },
+      words: {
+        words:
+          '**Allow** `garden.add`, `garden.move`, `notes.write`, `notes.rename`, `notes.read` or `notes.open` when it reaches no place outside nixie, except when it changes data.',
+      },
+    }),
+    buildMockListedRule({ rule: 'a', body: { name: 'Aster', ruling: 'ask' } }),
+  ]);
+
+  const page = ctx.renderPage();
+
+  const full = await page.findByText('Full rule');
+
+  expect(
+    within(page.getByRole('list', { name: 'Rules' }))
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toStrictEqual(['Aster', 'Zinnia']);
+
+  await ctx.user.click(full);
+
+  const scope = within(page.getByRole('listitem', { name: 'Zinnia' }));
+
+  expect(
+    scope.getByText(/when it reaches no place outside nixie, except when it changes data/u),
+  ).toBeVisible();
+
+  expect(scope.getByRole('list', { name: 'garden' })).toHaveTextContent('garden.addgarden.move');
+  expect(scope.getByRole('list', { name: 'notes' })).toHaveTextContent('notes.write');
+  expect(scope.queryByText('garden.*')).toBeNull();
+});
+
+test('it lets you dismiss a new mandate with Escape before changing any permission', async () => {
+  const ctx = setupTest();
+  const page = ctx.renderPage();
+
+  const start = await page.findByRole('button', { name: 'Start a mandate' });
+
+  await ctx.user.click(start);
+
+  const dialog = await page.findByRole('dialog', { name: 'Start a mandate' });
+
+  expect(within(dialog).getByLabelText('Title')).toHaveFocus();
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(start).toHaveFocus();
+  expect(ctx.calls.filter((call) => call.operation === 'rules.propose-mandate')).toHaveLength(0);
+});
+
 test('it finds a standing rule by its words and clears the filter', async () => {
   const ctx = setupTest();
 
@@ -232,20 +297,72 @@ test('it ends a mandate in force with End now', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('rules.list-standing', { mandates: [buildMockListedMandate({})], rules: [] });
-  ctx.updateValue('rules.end-mandate', { retired: ['rul_1'], kept: [] });
+  ctx.updateValue('rules.end-mandate', { retired: ['rul_1'], kept: ['rul_2'] });
 
   const rendered = ctx.renderPage();
 
-  const button = await rendered.findByRole('button', { name: 'End now' });
+  const menu = await rendered.findByRole('button', { name: 'Actions for Garden invites today' });
+
+  await ctx.user.click(menu);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'End now' }));
+
+  expect(rendered.getByRole('button', { name: 'Keep' })).toHaveFocus();
+  expect(ctx.calls.filter((call) => call.operation === 'rules.end-mandate')).toHaveLength(0);
+
+  const button = rendered.getByRole('button', { name: 'End mandate' });
 
   ctx.updateValue('rules.list-standing', { mandates: [], rules: [] });
 
   await ctx.user.click(button);
   await rendered.findByText('No mandate is in force.');
 
+  expect(rendered.getByRole('alert')).toHaveTextContent('rul_2');
+
   expect(
     ctx.calls.filter((call) => call.operation === 'rules.end-mandate').map((call) => call.input),
   ).toStrictEqual([{ mandate: 'man_4k2' }]);
+});
+
+test('it handles search, unchecking and Escape inside the mandate action picker without starting anything', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list-effects', [
+    { effect: 'garden.pick', operations: ['garden.harvest'] },
+  ]);
+
+  const page = ctx.renderPage();
+
+  const start = await page.findByRole('button', { name: 'Start a mandate' });
+
+  await ctx.user.click(start);
+
+  const picker = await page.findByRole('button', { name: 'Find an action' });
+
+  await ctx.user.click(picker);
+
+  const search = page.getByRole('searchbox', { name: 'Search operations and effects' });
+
+  expect(search).toHaveFocus();
+
+  await ctx.user.type(search, 'harvest{Enter}');
+
+  const effect = await page.findByRole('checkbox', { name: 'garden.pick' });
+
+  await ctx.user.click(effect);
+  await ctx.user.click(effect);
+
+  expect(effect).not.toBeChecked();
+
+  await ctx.user.click(search);
+  await ctx.user.keyboard('{Escape}');
+
+  expect(search).toHaveValue('');
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(picker).toHaveFocus();
+  expect(page.getByRole('dialog', { name: 'Start a mandate' })).toBeVisible();
+  expect(ctx.calls.filter((call) => call.operation === 'rules.propose-mandate')).toHaveLength(0);
 });
 
 test('it starts a mandate of two rules that ends at the next midnight', async () => {
@@ -273,6 +390,16 @@ test('it starts a mandate of two rules that ends at the next midnight', async ()
   );
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
+
+  expect(rendered.queryByRole('group', { name: 'Rule 1' })).toBeNull();
+
+  const selector = rendered.getByRole('combobox', { name: 'Mandate rule' });
+
+  await ctx.user.selectOptions(selector, '0');
+
+  expect(rendered.getByLabelText(/^Actions/u)).toHaveValue('calendar.respond');
+
+  await ctx.user.selectOptions(selector, '1');
 
   await ctx.user.type(
     within(rendered.getByRole('group', { name: 'Rule 2' })).getByLabelText(/^Actions/u),
@@ -423,7 +550,15 @@ test('it says that a mandate has already ended when End now comes too late', asy
 
   const rendered = ctx.renderPage();
 
-  const button = await rendered.findByRole('button', { name: 'End now' });
+  const menu = await rendered.findByRole('button', { name: 'Actions for Garden invites today' });
+
+  await ctx.user.click(menu);
+  await ctx.user.click(rendered.getByRole('menuitem', { name: 'End now' }));
+
+  expect(rendered.getByRole('button', { name: 'Keep' })).toHaveFocus();
+  expect(ctx.calls.filter((call) => call.operation === 'rules.end-mandate')).toHaveLength(0);
+
+  const button = rendered.getByRole('button', { name: 'End mandate' });
 
   await ctx.user.click(button);
 

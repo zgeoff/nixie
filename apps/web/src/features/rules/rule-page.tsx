@@ -161,7 +161,7 @@ function RuleView(props: RuleViewProps): ReactNode {
           {rule.words === null ? (
             <p className={pageStyles.muted}>This rule would not open, so it can't be shown.</p>
           ) : (
-            <RuleWordsText words={rule.words} />
+            <RuleWordsText words={rule.words} effects={rule.body?.effects} />
           )}
           <RuleFacts nowMs={props.nowMs} rule={rule} />
           {rule.body === null ? null : (

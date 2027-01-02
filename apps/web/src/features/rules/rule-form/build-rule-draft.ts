@@ -32,7 +32,7 @@ export function buildRuleDraft(
     choices.some((choice) => choice.id === id || choice.agentID === id);
 
   const unlisted = (agents ?? []).filter((id) => !isListed(id));
-  const { destinations, price, ...otherImpact } = impact ?? {};
+  const { destinations, price, changesData, undoable, widensAccess, ...otherImpact } = impact ?? {};
   const effectsText = (effects ?? []).join('\n');
   const isEffectsShown = isSameValue(parseLines(effectsText), effects ?? []);
 
@@ -75,6 +75,9 @@ export function buildRuleDraft(
     ruling,
     agents: (agents ?? []).filter((id) => isListed(id)),
     effects: isEffectsShown ? effectsText : '',
+    ...(changesData === undefined ? {} : { changesData }),
+    ...(undoable === undefined ? {} : { undoable }),
+    ...(widensAccess === undefined ? {} : { widensAccess }),
     places: isPlacesShown ? places : '',
     partOf: isPartOfShown ? partOf : '',
     price: isPriceShown && price?.atMost !== undefined ? String(price.atMost) : '',

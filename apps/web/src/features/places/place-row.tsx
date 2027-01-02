@@ -1,14 +1,17 @@
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
+import { MoreButton } from '../../system/design/more-button/more-button.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
-import { TextAction } from '../../system/design/text-action/text-action.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { describePlaceError } from './describe-place-error.ts';
-import { formatPlaceFacts } from './format-place-facts.ts';
-import { PlaceNameForm } from './place-name-form.tsx';
+import { formatLevel, formatPlaceFacts } from './format-place-facts.ts';
+import { PlaceEditor } from './place-editor.tsx';
 import type { ListedPlace } from './types.ts';
 import { usePlaceChange } from './use-place-change.ts';
 import type { PlaceChange } from './use-place-change.ts';
@@ -27,56 +30,59 @@ export function PlaceRow(props: PlaceRowProps): ReactNode {
   const text = place.place ?? "A place nixie can't read";
 
   return (
-    <li
-      aria-label={text}
-      className={css({
-        display: 'flex',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '3',
-        paddingBlock: '4',
-        borderTopWidth: '1px',
-        borderColor: 'border.hairline',
-        '& > :is(form, p)': { flexBasis: 'full' },
-        '& :is(button, input)': { scrollMarginTop: '14rem' },
-      })}
-    >
-      <div className={css({ display: 'grid', gap: '1', flex: '1 1 18rem', minWidth: '0' })}>
-        <span className={css({ textStyle: 'panelTitle' })}>
-          {place.name === null ? text : `${place.name} · ${text}`}
-        </span>
-        <span
-          className={css({
-            justifySelf: 'start',
-            textStyle: 'listDetail',
-            color: 'text.muted',
-            '&[data-blocked=true]': {
-              backgroundColor: 'bright.pink',
-              color: 'text.onBright',
-              borderRadius: 'block',
-              paddingInline: '10px',
-              paddingBlock: '5px',
-            },
-          })}
-          data-blocked={place.level === 'blocked'}
-        >
-          {formatPlaceFacts(place)}
-        </span>
-        {place.kind === 'mail-domain' && place.place !== null ? (
-          <span className={pageStyles.muted}>
-            {place.place.startsWith('@*.')
-              ? 'Every address at this domain and its subdomains'
-              : 'Every address at this domain only'}
-          </span>
-        ) : null}
-        {place.kind === 'site' && place.place?.startsWith('*.') === true ? (
-          <span className={pageStyles.muted}>This site and every subdomain</span>
-        ) : null}
+    <li aria-label={text} className={pageStyles.row}>
+      <div className={css({ display: 'flex', alignItems: 'center', gap: '2', minWidth: '0' })}>
+        <div className={css({ display: 'grid', flex: 1, gap: '1', minWidth: '0' })}>
+          <span className={css({ textStyle: 'panelTitle' })}>{place.name ?? text}</span>
+          {place.name === null ? null : <span>{text}</span>}
+          <div
+            className={css({
+              display: 'flex',
+              gap: '2',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              textStyle: 'listDetail',
+              color: 'text.muted',
+            })}
+          >
+            <span
+              className={css({
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '1',
+                color: 'text',
+                _before: {
+                  content: '""',
+                  borderRadius: 'round',
+                  width: '2.5',
+                  height: '2.5',
+                  backgroundColor: 'text.muted',
+                },
+                '&[data-level=known]::before': { backgroundColor: 'bright.sky' },
+                '&[data-level=blocked]::before': { backgroundColor: 'bright.pink' },
+              })}
+              data-level={place.level}
+            >
+              {formatLevel(place.level)}
+            </span>
+            <span>{formatPlaceFacts(place)}</span>
+          </div>
+          {place.kind === 'mail-domain' && place.place !== null ? (
+            <span className={pageStyles.muted}>
+              {place.place.startsWith('@*.')
+                ? 'Every address at this domain and its subdomains'
+                : 'Every address at this domain only'}
+            </span>
+          ) : null}
+          {place.kind === 'site' && place.place?.startsWith('*.') === true ? (
+            <span className={pageStyles.muted}>This site and every subdomain</span>
+          ) : null}
+          {place.place === null ? (
+            <span>Its record is damaged. It still counts until you remove it.</span>
+          ) : null}
+        </div>
+        {place.placeID === null ? null : <PlaceControls {...props} placeID={place.placeID} />}
       </div>
-      {place.place === null ? (
-        <span>Its record is damaged. It still counts until you remove it.</span>
-      ) : null}
-      {place.placeID === null ? null : <PlaceControls {...props} placeID={place.placeID} />}
     </li>
   );
 }
@@ -90,98 +96,132 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
   const placeID = props.placeID;
   const changing = usePlaceChange(place);
   const change = changing.change;
-  const nameButton = useRef<HTMLButtonElement>(null);
-  const [isNaming, setIsNaming] = useState(false);
+
+  const [opened, setOpened] = useState<{ mode: 'edit' | 'remove'; original: ListedPlace } | null>(
+    null,
+  );
+
   const isOff = props.isOff || change.isPending;
-  const isBlocked = place.level === 'blocked';
-  const text = place.place;
-  const wasNaming = useRef(false);
 
-  useEffect(() => {
-    if (wasNaming.current && !isNaming) {
-      nameButton.current?.focus();
+  const open = (mode: 'edit' | 'remove') => {
+    change.reset();
+
+    setOpened({ mode, original: place });
+  };
+
+  const close = () => {
+    setOpened(null);
+  };
+
+  const original = opened?.original;
+
+  const stale =
+    original !== undefined &&
+    (original.name !== place.name ||
+      original.place !== place.place ||
+      original.level !== place.level);
+
+  const label = `Actions for ${place.place ?? placeID}`;
+
+  const writeChange = (next: PlaceChange) => {
+    if (!isOff && !stale) {
+      change.mutate(next, { onSuccess: close });
     }
-
-    wasNaming.current = isNaming;
-  }, [isNaming]);
-
-  const close = (): void => {
-    setIsNaming(false);
   };
 
   return (
     <>
-      {isNaming ? (
-        <PlaceNameForm
-          isOff={isOff}
-          name={place.name}
-          onClosed={close}
-          onName={(name) => {
-            change.mutate({ kind: 'rename', placeID, name }, { onSuccess: close });
+      {place.place === null ? null : (
+        <Pressable
+          kind="plain"
+          size="small"
+          label="Edit"
+          aria-label={`Edit ${place.place}`}
+          aria-haspopup="dialog"
+          disabled={isOff}
+          onClick={() => {
+            open('edit');
           }}
+          type="button"
         />
-      ) : (
-        <div
-          className={css({
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            columnGap: '5',
-            rowGap: '4',
-            minHeight: '11',
-          })}
-        >
-          {text === null ? null : (
-            <>
-              <Pressable
-                kind="plain"
-                size="small"
-                label={isBlocked ? 'Mark known' : 'Block'}
-                disabled={isOff}
-                onClick={() => {
-                  const next: PlaceChange = isBlocked
-                    ? { kind: 'lift', placeID, becomes: 'known' }
-                    : { kind: 'block', place: text };
-
-                  change.mutate(next);
-                }}
-                type="button"
-              />
-              <TextAction
-                size="note"
-                ref={nameButton}
-                disabled={isOff}
-                onClick={() => {
-                  setIsNaming(true);
-                }}
-                type="button"
-              >
-                {place.name === null ? 'Add a name' : 'Change name'}
-              </TextAction>
-            </>
-          )}
-          <TextAction
-            size="note"
-            disabled={isOff}
-            onClick={() => {
-              const next: PlaceChange = isBlocked
-                ? { kind: 'lift', placeID, becomes: 'removed' }
-                : { kind: 'remove', placeID };
-
-              change.mutate(next);
-            }}
-            type="button"
-          >
-            Remove
-          </TextAction>
-        </div>
       )}
-      {changing.presses.map((press) => (
-        <PressWait key={press.name} press={press} />
-      ))}
-      {change.isError ? (
-        <p role="alert">{describePlaceError(formatLead(change.variables), change.error)}</p>
-      ) : null}
+      {isOff ? (
+        <MoreButton disabled aria-label={label} />
+      ) : (
+        <ActionMenu
+          label={label}
+          items={[
+            {
+              label: 'Remove',
+              onSelect: () => {
+                open('remove');
+              },
+            },
+          ]}
+        />
+      )}
+      {opened === null ? null : (
+        <ConfirmationDialog
+          heading={opened.mode === 'edit' ? 'Edit place' : 'Remove this place?'}
+          onDismiss={change.isPending ? null : close}
+        >
+          {stale && !change.isPending ? (
+            <>
+              <p role="alert">This place changed. Close and reopen it to see the latest details.</p>
+              <Pressable kind="plain" size="medium" label="Close" onClick={close} />
+            </>
+          ) : null}
+          {opened.mode === 'edit' &&
+          opened.original.place !== null &&
+          opened.original.level !== 'yours' &&
+          (!stale || change.isPending) ? (
+            <PlaceEditor
+              destination={opened.original.place}
+              placeID={placeID}
+              name={opened.original.name}
+              level={opened.original.level}
+              isSite={place.kind === 'site'}
+              isOff={isOff}
+              pending={change.isPending}
+              onSave={writeChange}
+              onClosed={close}
+            />
+          ) : null}
+          {opened.mode === 'remove' && (!stale || change.isPending) ? (
+            <>
+              <p>
+                <strong>{opened.original.place ?? `Unreadable record ${placeID}`}</strong>
+              </p>
+              <p>
+                {opened.original.level === 'blocked'
+                  ? 'Removing this place lifts the block. Use your passkey to confirm.'
+                  : 'This place will no longer count as known. Other rules can still allow contact.'}
+              </p>
+              <ConfirmButtons
+                pending={change.isPending}
+                disabled={isOff}
+                cancelLabel="Keep"
+                confirmLabel="Remove place"
+                onCancel={close}
+                onConfirm={() => {
+                  const next: PlaceChange =
+                    opened.original.level === 'blocked'
+                      ? { kind: 'lift', placeID, becomes: 'removed' }
+                      : { kind: 'remove', placeID };
+
+                  writeChange(next);
+                }}
+              />
+            </>
+          ) : null}
+          {changing.presses.map((press) => (
+            <PressWait key={press.name} press={press} />
+          ))}
+          {change.isError ? (
+            <p role="alert">{describePlaceError(formatLead(change.variables), change.error)}</p>
+          ) : null}
+        </ConfirmationDialog>
+      )}
     </>
   );
 }

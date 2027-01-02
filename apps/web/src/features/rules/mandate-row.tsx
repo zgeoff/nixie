@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
@@ -8,8 +9,11 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
+import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import type { MandateView } from './collect-mandate-views.ts';
@@ -20,6 +24,8 @@ import { useNamedRules } from './use-rule-name.ts';
 
 export interface MandateRowProps {
   readonly view: MandateView;
+  readonly isCurrent?: boolean;
+  readonly onEnded?: (kept: readonly string[]) => void;
 }
 
 const nested = css({
@@ -43,15 +49,25 @@ export function MandateRow(props: MandateRowProps): ReactNode {
     <li aria-label={title} className={pageStyles.row}>
       <div className={pageStyles.rowHeader}>
         <strong className={css({ textStyle: 'panelTitle' })}>{title}</strong>
-        <span className={pageStyles.muted}>
-          {formatMandateState(mandate.state)}
-          {mandate.expiresAtMs === null ? null : (
-            <>
-              {mandate.state === 'expired' ? ' · ended ' : ' · scheduled end '}
-              <ShownTime atMs={mandate.expiresAtMs} />
-            </>
-          )}
-        </span>
+        <div className={pageStyles.actions}>
+          <span className={pageStyles.muted}>
+            {formatMandateState(mandate.state)}
+            {mandate.expiresAtMs === null ? null : (
+              <>
+                {mandate.state === 'expired' ? ' · ended ' : ' · scheduled end '}
+                <ShownTime atMs={mandate.expiresAtMs} />
+              </>
+            )}
+          </span>
+          {mandate.state === 'active' && mandate.mandate !== null ? (
+            <EndMandate
+              mandate={mandate.mandate}
+              title={title}
+              isCurrent={props.isCurrent === true}
+              onEnded={props.onEnded}
+            />
+          ) : null}
+        </div>
       </div>
       <ul className={nested}>
         {rules.length > 0
@@ -67,22 +83,32 @@ export function MandateRow(props: MandateRowProps): ReactNode {
           Answer in Approvals
         </Link>
       ) : null}
-      {mandate.state === 'active' && mandate.mandate !== null ? (
-        <EndMandate mandate={mandate.mandate} />
-      ) : null}
     </li>
   );
 }
 
 interface EndMandateProps {
   readonly mandate: string;
+  readonly title: string;
+  readonly isCurrent: boolean;
+  readonly onEnded: MandateRowProps['onEnded'];
 }
 
 function EndMandate(props: EndMandateProps): ReactNode {
   const queryClient = useQueryClient();
   const press = usePress('rules.end-mandate', props.mandate);
+  const late = useCatchingUp('rules.list-standing');
+  const [asked, setAsked] = useState(false);
+
+  const close = () => {
+    setAsked(false);
+  };
 
   const end = useMutation({
+    onSuccess: (result) => {
+      props.onEnded?.(result.kept);
+      close();
+    },
     mutationFn: () => runForValue(press, { mandate: props.mandate }),
     onSettled: () =>
       Promise.all([
@@ -91,21 +117,45 @@ function EndMandate(props: EndMandateProps): ReactNode {
       ]),
   });
 
+  const disabled = !props.isCurrent || late || end.isPending;
+
   return (
-    <div>
-      <Pressable
-        label={end.isPending ? 'Ending…' : 'End now'}
-        kind="plain"
-        size="small"
-        disabled={end.isPending}
-        onClick={() => {
-          end.mutate();
-        }}
-        type="button"
+    <>
+      <ActionMenu
+        label={`Actions for ${props.title}`}
+        items={[
+          {
+            label: 'End now',
+            disabled,
+            onSelect: () => {
+              end.reset();
+
+              setAsked(true);
+            },
+          },
+        ]}
       />
-      <PressWait press={press} />
-      {end.isError ? <p role="alert">{describeEndError(end.error)}</p> : null}
-    </div>
+      {asked ? (
+        <ConfirmationDialog heading="End this mandate?" onDismiss={end.isPending ? null : close}>
+          <p>
+            Ending “{props.title}” retires its unchanged rules. Rules changed since it started or
+            that nixie can’t read stay in force.
+          </p>
+          <ConfirmButtons
+            confirmLabel="End mandate"
+            cancelLabel="Keep"
+            pending={end.isPending}
+            disabled={disabled}
+            onCancel={close}
+            onConfirm={() => {
+              end.mutate();
+            }}
+          />
+          <PressWait press={press} />
+          {end.isError ? <p role="alert">{describeEndError(end.error)}</p> : null}
+        </ConfirmationDialog>
+      ) : null}
+    </>
   );
 }
 

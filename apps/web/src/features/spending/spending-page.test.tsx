@@ -2,11 +2,11 @@ import { expect, jest, onTestFinished, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
-import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
-import { SpendingPage } from './spending-page.tsx';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
+import { spendingModule } from './spending-module.ts';
 import type { SpendingRead } from './types.ts';
 
-function setupTest(read: Partial<SpendingRead> = {}) {
+function setupTest(read: Partial<SpendingRead> = {}, path = '/spending') {
   const spending: SpendingRead = {
     day: '2026-11-04',
     dayEndsInMs: 50_400_000,
@@ -32,7 +32,7 @@ function setupTest(read: Partial<SpendingRead> = {}) {
   return {
     stub,
     user: userEvent.setup(),
-    page: renderWithRouter(<SpendingPage />, { nixie: stub.nixie }),
+    page: renderLivePages({ module: spendingModule, stub, path }),
   };
 }
 
@@ -45,7 +45,7 @@ test('it shows what a paid tool cost in each period, and nothing to set', async 
     text: tool.textContent,
     fields: within(tool).queryAllByRole('textbox'),
   }).toStrictEqual({
-    text: 'Web searchShow the chargesToday$1.25This week$1.25This month$14.10',
+    text: 'Web searchToday$1.25This week$1.25This month$14.10',
     fields: [],
   });
 });
@@ -80,7 +80,7 @@ test('it shows the charges of a tool once you load a failed read again, and says
 
   ctx.stub.updateResult('spending.list-charges', { kind: 'stopped', hasBegun: false });
 
-  const open = await ctx.page.findByRole('button', { name: 'Show the charges for Web search' });
+  const open = await ctx.page.findByRole('link', { name: /^Web search, Today/u });
 
   await ctx.user.click(open);
 
@@ -90,7 +90,7 @@ test('it shows the charges of a tool once you load a failed read again, and says
 
   ctx.stub.updateValue('spending.list-charges', { charges: [], isCut: false });
 
-  await ctx.user.click(within(alert).getByRole('button', { name: 'Load them again' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Retry' }));
   await ctx.page.findByText('No charges.');
 
   expect({ text, after: ctx.page.queryByRole('alert') }).toStrictEqual({
@@ -111,7 +111,7 @@ test('it opens the charges of a tool, for each period you press, and closes them
     isCut: true,
   });
 
-  const open = await ctx.page.findByRole('button', { name: 'Show the charges for Web search' });
+  const open = await ctx.page.findByRole('link', { name: /^Web search, Today/u });
 
   await ctx.user.click(open);
 
@@ -123,7 +123,7 @@ test('it opens the charges of a tool, for each period you press, and closes them
   await within(charges).findByText('Only the newest charges are here.');
 
   await ctx.user.click(within(charges).getByRole('button', { name: 'This week' }));
-  await ctx.user.click(ctx.page.getByRole('button', { name: 'Hide the charges for Web search' }));
+  await ctx.user.click(ctx.page.getByRole('link', { name: 'Spending' }));
 
   expect({
     items: items.map((item) => item.textContent),
@@ -215,7 +215,7 @@ test('it shows the new day once midnight passes, in the open charges of a tool t
 
   const ctx = setupTest({ dayEndsInMs: 60_000 });
 
-  const open = await ctx.page.findByRole('button', { name: 'Show the charges for Web search' });
+  const open = await ctx.page.findByRole('link', { name: /^Web search, Today/u });
 
   fireEvent.click(open);
 
@@ -275,7 +275,7 @@ test('it loads again when you press the button after a failed read', async () =>
 
   gate.reject(new Error('gone'));
 
-  const again = await ctx.page.findByRole('button', { name: 'Load it again' });
+  const again = await ctx.page.findByRole('button', { name: 'Retry' });
 
   ctx.stub.release('spending.read');
 
@@ -322,7 +322,7 @@ test('it keeps Activity available while the charges load', async () => {
   const ctx = setupTest();
   const gate = ctx.stub.hold('spending.list-charges');
 
-  const button = await ctx.page.findByRole('button', { name: 'Show the charges for Web search' });
+  const button = await ctx.page.findByRole('link', { name: /^Web search, Today/u });
 
   button.focus();
 
@@ -333,8 +333,8 @@ test('it keeps Activity available while the charges load', async () => {
   expect({
     loading: status.textContent,
     activity: ctx.page.getByRole('link', { name: 'Activity' }).getAttribute('href'),
-    open: button.getAttribute('aria-expanded'),
-  }).toStrictEqual({ loading: 'Loading the charges…', activity: '/activity', open: 'true' });
+    open: ctx.page.queryByRole('heading', { name: 'Paid tools' }),
+  }).toStrictEqual({ loading: 'Loading the charges…', activity: '/activity', open: null });
 
   gate.resolve();
 });
@@ -401,4 +401,47 @@ test('it limits a sub-cent conversion to the known part of an incomplete total',
   const tool = await ctx.page.findByRole('listitem', { name: 'Web search' });
 
   expect(tool).toHaveTextContent('at least $0.002under €0.01 for the known part');
+});
+
+test('it opens the weekly total for the selected tool as a separate page', async () => {
+  const ctx = setupTest({
+    tools: [
+      {
+        tool: 'web.search',
+        label: 'Web search',
+        used: { day: 1, week: 2, month: 3 },
+        unpriced: { day: 0, week: 0, month: 0 },
+      },
+      {
+        tool: 'voice',
+        label: 'Calls',
+        used: { day: 0, week: 0, month: 0 },
+        unpriced: { day: 0, week: 1, month: 1 },
+      },
+    ],
+  });
+
+  const link = await ctx.page.findByRole('link', { name: /^Calls, This week, unknown/u });
+
+  await ctx.user.click(link);
+  await ctx.page.findByText('No charges.');
+
+  expect(ctx.page.queryByRole('heading', { name: 'Paid tools' })).toBeNull();
+  expect(ctx.stub.calls.at(-1)?.input).toStrictEqual({ tool: 'voice', period: 'week' });
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Today' }));
+  await ctx.page.findByText('$0.00');
+  await ctx.user.click(ctx.page.getByRole('link', { name: 'Spending' }));
+
+  await waitFor(() => {
+    expect(ctx.page.getByRole('link', { name: /^Calls, This week/u })).toHaveFocus();
+  });
+});
+
+test('it never reads charges for an unavailable tool from a deep link', async () => {
+  const ctx = setupTest({}, '/spending?tool=absent&period=month');
+
+  await ctx.page.findByText('This tool isn’t in the spending report.');
+
+  expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual(['spending.read']);
 });

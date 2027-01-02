@@ -7,6 +7,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -16,7 +17,7 @@ export interface ConnectedNumberProps {
   readonly number: string | null;
 }
 
-type OpenPart = 'none' | 'key' | { disconnect: string } | 'cancelled' | 'kept';
+type OpenPart = 'none' | 'key' | { disconnect: string } | 'cancelled';
 
 // The number the assistant texts with, its new key, and its end.
 export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
@@ -45,6 +46,12 @@ export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
     setOpen('none');
   }
 
+  const cancelDisconnect = () => {
+    setOpen('none');
+
+    disconnect.reset();
+  };
+
   return (
     <section aria-label="The assistant's number" className={pageStyles.stack}>
       {number === null ? null : (
@@ -65,11 +72,13 @@ export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
         />
       ) : null}
       {isConfirming ? (
-        <div aria-label="Disconnect the number" className={pageStyles.stack} role="group">
-          <p className={css({ textStyle: 'reason', maxWidth: '65ch' })}>
-            Disconnect {props.number}? nixie erases its key and won’t send waiting texts. The
-            assistant can read previous texts again once you connect a number. You’ll still have the
-            number and its key at Twilio until you cancel them there.
+        <ConfirmationDialog
+          heading={`Disconnect ${open.disconnect}?`}
+          onDismiss={disconnect.isPending ? null : cancelDisconnect}
+        >
+          <p>
+            nixie will erase the key and stop sending queued texts. You can read past texts again
+            after connecting a number.
           </p>
           <ConfirmButtons
             confirmLabel="Disconnect it"
@@ -79,15 +88,15 @@ export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
             onConfirm={() => {
               disconnect.mutate();
             }}
-            onCancel={() => {
-              setOpen('kept');
-
-              disconnect.reset();
-            }}
+            onCancel={cancelDisconnect}
           />
-        </div>
+          <PressWait press={press} />
+          {disconnect.isError ? (
+            <p role="alert">{describePressError('It did not disconnect.', disconnect.error)}</p>
+          ) : null}
+        </ConfirmationDialog>
       ) : null}
-      {number !== null && !isEditing && !isConfirming ? (
+      {number !== null && !isEditing ? (
         <div className={pageStyles.actions}>
           <Pressable
             kind="plain"
@@ -103,17 +112,13 @@ export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
             kind="plain"
             size="medium"
             label="Disconnect"
-            autoFocus={open === 'kept'}
+            aria-haspopup="dialog"
             disabled={disconnect.isPending}
             onClick={() => {
               setOpen({ disconnect: number });
             }}
           />
         </div>
-      ) : null}
-      <PressWait press={press} />
-      {disconnect.isError ? (
-        <p role="alert">{describePressError('It did not disconnect.', disconnect.error)}</p>
       ) : null}
     </section>
   );

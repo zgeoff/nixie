@@ -124,6 +124,7 @@ test('it leaves an earlier notice unlinked after a rebuild even beside an action
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
       ...ctx.labels,
+      isSystem: true,
       text: 'The library closes at six.',
       subject: 'owner',
     }),

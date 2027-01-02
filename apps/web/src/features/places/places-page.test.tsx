@@ -6,6 +6,7 @@ import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { PlaceRow } from './place-row.tsx';
 import { PlacesPage } from './places-page.tsx';
 import { buildMockListedPlace } from './test-utils/build-mock-listed-place.ts';
 
@@ -23,9 +24,25 @@ function setupTest() {
 
   // What the passkey sheet does once it opens. You close it, until a test says otherwise.
   const sheet: { open: () => PromptEnd } = { open: () => ({ kind: 'cancelled' }) };
+  const user = userEvent.setup();
 
   return {
     ...stub,
+    askToRemove: async (page: ReturnType<typeof render>, address = 'seeds.example') => {
+      const menu = await page.findByRole('button', { name: `Actions for ${address}` });
+
+      await user.click(menu);
+      await user.click(page.getByRole('menuitem', { name: 'Remove' }));
+
+      return page.getByRole('button', { name: 'Remove place' });
+    },
+    setKnown: async (page: ReturnType<typeof render>) => {
+      const edit = await page.findByRole('button', { name: 'Edit seeds.example' });
+
+      await user.click(edit);
+      await user.click(page.getByRole('radio', { name: 'Known' }));
+      await user.click(page.getByRole('button', { name: 'Save' }));
+    },
     sheet,
     timer,
     nixie: {
@@ -36,13 +53,103 @@ function setupTest() {
         prompts: { ...stub.nixie.passkeys.prompts, tap: () => Promise.resolve(sheet.open()) },
       },
     },
-    user: userEvent.setup(),
+    user,
     readChanges: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
         .map((call) => [call.operation, call.input]),
   };
 }
+
+test('it withdraws the removal choice if the place was blocked while the dialog was open', async () => {
+  const ctx = setupTest();
+  const place = buildMockListedPlace();
+
+  const page = render(
+    <ul>
+      <PlaceRow place={place} isOff={false} />
+    </ul>,
+    { nixie: ctx.nixie },
+  );
+
+  const remove = await ctx.askToRemove(page);
+
+  expect(remove).toBeEnabled();
+
+  const blocked = { ...place, level: 'blocked' as const };
+
+  page.rerender(
+    <ul>
+      <PlaceRow place={blocked} isOff={false} />
+    </ul>,
+  );
+
+  expect(page.getByRole('alert')).toHaveTextContent('This place changed.');
+  expect(remove).not.toBeInTheDocument();
+
+  await ctx.user.keyboard('{Enter}');
+
+  expect(ctx.readChanges()).toHaveLength(0);
+});
+
+test('it keeps one edit to one operation and never claims a second change', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('places.list', { places: [buildMockListedPlace()], total: 1, nextAfter: null });
+
+  const page = render(<PlacesPage />, { nixie: ctx.nixie });
+
+  const edit = await page.findByRole('button', { name: 'Edit seeds.example' });
+
+  await ctx.user.click(edit);
+
+  const dialog = within(page.getByRole('dialog', { name: 'Edit place' }));
+  const name = dialog.getByRole('textbox', { name: 'Name' });
+
+  expect(name).toHaveFocus();
+  expect(dialog.getByRole('textbox', { name: 'Destination' })).toHaveAttribute('readonly');
+
+  const block = dialog.getByRole('radio', { name: 'Blocked' });
+
+  await ctx.user.type(name, 'Shop');
+
+  expect(block).toBeDisabled();
+
+  await ctx.user.clear(name);
+  await ctx.user.click(block);
+
+  expect(name).toBeDisabled();
+  expect(ctx.readChanges()).toHaveLength(0);
+
+  await ctx.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.readChanges()).toStrictEqual([['places.block', { place: 'seeds.example' }]]);
+  });
+});
+
+test('it keeps the place and restores menu focus when you cancel removal', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('places.list', { places: [buildMockListedPlace()], total: 1, nextAfter: null });
+
+  const page = render(<PlacesPage />, { nixie: ctx.nixie });
+
+  const menu = await page.findByRole('button', { name: 'Actions for seeds.example' });
+
+  await ctx.user.click(menu);
+  await ctx.user.click(page.getByRole('menuitem', { name: 'Remove' }));
+
+  const dialog = page.getByRole('dialog', { name: 'Remove this place?' });
+
+  expect(within(dialog).getByRole('button', { name: 'Keep' })).toHaveFocus();
+  expect(dialog).toHaveTextContent('seeds.example');
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(menu).toHaveFocus();
+  expect(ctx.readChanges()).toHaveLength(0);
+});
 
 test('it lists your own places first, then the known ones, then the blocked ones, each with its facts', async () => {
   const ctx = setupTest();
@@ -74,31 +181,31 @@ test('it lists your own places first, then the known ones, then the blocked ones
 
   await rendered.findByRole('listitem', { name: 'ads.example' });
 
-  expect(rendered.getByText(/Unblocking a place asks for your passkey/u)).toBeInTheDocument();
+  expect(rendered.queryByText(/How do places work/u)).toBeNull();
 
   const rows = rendered.getAllByRole('listitem').map((row) => ({
     name: row.getAttribute('aria-label'),
     text: row.textContent,
     controls: within(row)
       .queryAllByRole('button')
-      .map((button) => button.textContent),
+      .map((button) => button.getAttribute('aria-label')),
   }));
 
   expect(rows).toStrictEqual([
     {
       name: 'robin@home.example',
-      text: 'robin@home.exampleEmail address · Your own',
+      text: 'robin@home.exampleYour ownEmail address',
       controls: [],
     },
     {
       name: 'sam@shop.example',
-      text: expect.toStartWith('Sam · sam@shop.exampleEmail address · Known · Added from a card'),
-      controls: ['Block', 'Change name', 'Remove'],
+      text: expect.toStartWith('Samsam@shop.exampleKnownEmail address · Added from a card'),
+      controls: ['Edit sam@shop.example', 'Actions for sam@shop.example'],
     },
     {
       name: 'ads.example',
-      text: expect.toStartWith('ads.exampleSite · Blocked · Added by you'),
-      controls: ['Mark known', 'Add a name', 'Remove'],
+      text: expect.toStartWith('ads.exampleBlockedSite · Added by you'),
+      controls: ['Edit ads.example', 'Actions for ads.example'],
     },
   ]);
 });
@@ -275,14 +382,19 @@ test.each([
   },
 );
 
-test('it blocks a known place on one press, with no passkey', async () => {
+test('it blocks a known place from the editor with no passkey', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('places.list', { places: [buildMockListedPlace()], total: 1, nextAfter: null });
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  const block = await rendered.findByRole('button', { name: 'Block' });
+  const edit = await rendered.findByRole('button', { name: 'Edit seeds.example' });
+
+  await ctx.user.click(edit);
+  await ctx.user.click(rendered.getByRole('radio', { name: 'Blocked' }));
+
+  const block = rendered.getByRole('button', { name: 'Save' });
 
   ctx.updateValue('places.list', {
     places: [buildMockListedPlace({ level: 'blocked' })],
@@ -291,7 +403,12 @@ test('it blocks a known place on one press, with no passkey', async () => {
   });
 
   await ctx.user.click(block);
-  await rendered.findByRole('button', { name: 'Mark known' });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('dialog')).toBeNull();
+  });
+
+  expect(within(rendered.getByRole('listitem')).getByText('Blocked')).toBeInTheDocument();
 
   expect({ changes: ctx.readChanges(), taps: ctx.askedTaps }).toStrictEqual({
     changes: [['places.block', { place: 'seeds.example' }]],
@@ -317,9 +434,13 @@ test.each([
 
     const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-    const button = await rendered.findByRole('button', { name: label });
+    if (label === 'Remove') {
+      const remove = await ctx.askToRemove(rendered);
 
-    await ctx.user.click(button);
+      await ctx.user.click(remove);
+    } else {
+      await ctx.setKnown(rendered);
+    }
 
     const alert = await rendered.findByRole('alert');
 
@@ -357,23 +478,24 @@ test('it lifts a block once your passkey allows it', async () => {
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  const mark = await rendered.findByRole('button', { name: 'Mark known' });
+  await ctx.setKnown(rendered);
 
-  await ctx.user.click(mark);
+  await waitFor(() => {
+    expect(rendered.queryByRole('dialog')).toBeNull();
+  });
 
-  await expect(rendered.findByRole('button', { name: 'Block' })).resolves.toBeInTheDocument();
-
+  expect(within(rendered.getByRole('listitem')).getByText('Known')).toBeInTheDocument();
   expect(rendered.queryByRole('alert')).toBeNull();
 });
 
-test('it removes a known place on one press', async () => {
+test('it removes a known place after confirmation', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('places.list', { places: [buildMockListedPlace()], total: 1, nextAfter: null });
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  const remove = await rendered.findByRole('button', { name: 'Remove' });
+  const remove = await ctx.askToRemove(rendered);
 
   ctx.updateValue('places.list', { places: [], total: 0, nextAfter: null });
 
@@ -396,14 +518,14 @@ test('it says why a change of a place did not happen', async () => {
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  const remove = await rendered.findByRole('button', { name: 'Remove' });
+  const remove = await ctx.askToRemove(rendered);
 
   await ctx.user.click(remove);
 
   const row = within(rendered.getByRole('listitem', { name: 'seeds.example' }));
 
   await expect(row.findByRole('alert')).resolves.toHaveTextContent(
-    'This place is blocked. To lift the block, press Mark known beside it in the list.',
+    'This place is blocked. Edit it and choose Known to lift the block.',
   );
 });
 
@@ -421,7 +543,7 @@ test.each([
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  const change = await rendered.findByRole('button', { name: 'Change name' });
+  const change = await rendered.findByRole('button', { name: 'Edit seeds.example' });
 
   await ctx.user.click(change);
 
@@ -439,13 +561,13 @@ test.each([
   await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
-    expect(rendered.queryAllByRole('form', { name: 'Name this place' }).length).toBe(0);
+    expect(rendered.queryAllByRole('form', { name: 'Edit place' }).length).toBe(0);
   });
 
   expect(ctx.readChanges()).toStrictEqual([['places.rename', { placeID: 'place-1', name }]]);
 });
 
-test('it keeps the name on Cancel, and on Save when you changed nothing', async () => {
+test('it keeps the name on Cancel and disables Save until something changes', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('places.list', {
@@ -456,18 +578,18 @@ test('it keeps the name on Cancel, and on Save when you changed nothing', async 
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  const change = await rendered.findByRole('button', { name: 'Change name' });
+  const change = await rendered.findByRole('button', { name: 'Edit seeds.example' });
 
   await ctx.user.click(change);
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), ' and pots');
   await ctx.user.click(rendered.getByRole('button', { name: 'Cancel' }));
-  await ctx.user.click(rendered.getByRole('button', { name: 'Change name' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit seeds.example' }));
 
   const reopened = rendered.getByRole('textbox', { name: 'Name' }).getAttribute('value');
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
 
-  expect(rendered.getByRole('button', { name: 'Change name' })).toBeInTheDocument();
+  expect(rendered.getByRole('button', { name: 'Save' })).toBeDisabled();
 
   expect({ reopened, changes: ctx.readChanges() }).toStrictEqual({
     reopened: 'Seeds',
@@ -490,9 +612,11 @@ test('it shows a place whose record is damaged, and removes it', async () => {
 
   const controls = within(row)
     .getAllByRole('button')
-    .map((button) => button.textContent);
+    .map((button) => button.getAttribute('aria-label'));
 
-  await ctx.user.click(within(row).getByRole('button', { name: 'Remove' }));
+  const remove = await ctx.askToRemove(rendered, 'place-1');
+
+  await ctx.user.click(remove);
 
   await waitFor(() => {
     expect(ctx.readChanges()).toStrictEqual([
@@ -500,7 +624,7 @@ test('it shows a place whose record is damaged, and removes it', async () => {
     ]);
   });
 
-  expect(controls).toStrictEqual(['Remove']);
+  expect(controls).toStrictEqual(['Actions for place-1']);
   expect(row).toHaveTextContent('Its record is damaged. It still counts until you remove it.');
 });
 
@@ -633,19 +757,19 @@ test('it clears a search with Escape without leaving the chosen level', async ()
   expect(known).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('it returns to the naming button when you cancel with Escape', async () => {
+test('it returns to Edit when you cancel with Escape', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('places.list', { places: [buildMockListedPlace()], total: 1, nextAfter: null });
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
 
-  const name = await rendered.findByRole('button', { name: 'Add a name' });
+  const name = await rendered.findByRole('button', { name: 'Edit seeds.example' });
 
   await ctx.user.click(name);
   await ctx.user.keyboard('Garden{Escape}');
 
-  expect(rendered.getByRole('button', { name: 'Add a name' })).toHaveFocus();
+  expect(rendered.getByRole('button', { name: 'Edit seeds.example' })).toHaveFocus();
   expect(ctx.readChanges()).toStrictEqual([]);
 });
 
@@ -798,14 +922,14 @@ test('it prevents blocking a removed host while refreshing the cached Known list
   const known = await rendered.findByRole('button', { name: 'Known' });
 
   await ctx.user.click(known);
-  await rendered.findByRole('button', { name: 'Remove' });
+  await rendered.findByRole('button', { name: 'Edit seeds.example' });
   await ctx.user.click(rendered.getByRole('button', { name: 'All' }));
 
-  const remove = rendered.getByRole('button', { name: 'Remove' });
-
   await waitFor(() => {
-    expect(remove).toBeEnabled();
+    expect(rendered.getByRole('button', { name: 'Edit seeds.example' })).toBeEnabled();
   });
+
+  const remove = await ctx.askToRemove(rendered);
 
   ctx.updateValue('places.list', { places: [], total: 0, nextAfter: null });
 
@@ -815,7 +939,7 @@ test('it prevents blocking a removed host while refreshing the cached Known list
   const gate = ctx.hold('places.list');
 
   await ctx.user.click(known);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Block' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit seeds.example' }));
 
   gate.resolve();
 
@@ -880,12 +1004,13 @@ test('it requires a successful refresh before loading more places after a failed
   await ctx.user.click(known);
   await rendered.findByRole('button', { name: 'Show more places' });
   await ctx.user.click(rendered.getByRole('button', { name: 'All' }));
-
-  const seeds = await rendered.findByRole('listitem', { name: 'seeds.example' });
+  await rendered.findByRole('listitem', { name: 'seeds.example' });
 
   ctx.updateValue('places.list', { places: [soil], total: 2, nextAfter: 'place-2' });
 
-  await ctx.user.click(within(seeds).getByRole('button', { name: 'Remove' }));
+  const remove = await ctx.askToRemove(rendered);
+
+  await ctx.user.click(remove);
   await rendered.findByText('1 of 2 places');
 
   ctx.updateResult('places.list', { kind: 'failed', actionID: 'action-6', reason: 'read failed' });
@@ -939,12 +1064,12 @@ test('it keeps matching places visible but prevents changes while the new search
   });
 
   expect(row).toBeVisible();
-  expect(within(row).getByRole('button', { name: 'Remove' })).toBeDisabled();
+  expect(within(row).getByRole('button', { name: 'Edit seeds.example' })).toBeDisabled();
   expect(search).toHaveFocus();
 
   gate.resolve();
 
   await waitFor(() => {
-    expect(within(row).getByRole('button', { name: 'Remove' })).toBeEnabled();
+    expect(within(row).getByRole('button', { name: 'Edit seeds.example' })).toBeEnabled();
   });
 });

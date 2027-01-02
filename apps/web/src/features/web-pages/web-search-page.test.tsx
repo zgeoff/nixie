@@ -77,7 +77,7 @@ test('it removes the key only once you confirm it', async () => {
   await ctx.user.click(remove);
 
   const before = ctx.readPresses();
-  const group = ctx.page.getByRole('group', { name: 'Remove the key' });
+  const group = ctx.page.getByRole('dialog', { name: 'Remove the key?' });
 
   ctx.stub.updateValue('web.connection', {
     isConnected: false,

@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { CallSettingsPage } from './call-settings-page.tsx';
+import { IncomingCalls, IncomingCallsShortcut } from './incoming-calls.tsx';
 import { buildMockCallsRead } from './test-utils/build-mock-calls-read.ts';
 
 function setupTest() {
@@ -36,30 +37,34 @@ test('it waits for the service before offering to set up or change a call', asyn
     gate.resolve();
   }
 
-  await page.findByRole('heading', { name: 'Next call' });
+  await page.findByRole('combobox', { name: 'Voice' });
 });
 
-test('it shows the price and voice of the next call', async () => {
+test('it shows the saved voice and price in the fields without another summary', async () => {
   const ctx = setupTest();
-  const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
+  const page = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
-  await rendered.findByRole('heading', { name: 'Next call' });
+  const voice = await page.findByRole('combobox', { name: 'Voice' });
 
-  const note = rendered.getByText('wren on speaker-1 at $0.25 a minute');
-
-  expect(note).toBeInTheDocument();
+  expect(voice).toHaveDisplayValue('wren');
+  expect(page.getByRole('spinbutton', { name: 'Dollars a minute' })).toHaveValue(0.25);
+  expect(page.queryByText('Next call')).toBeNull();
 });
 
 test('it turns do not disturb on', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
-  const toggle = await rendered.findByRole('checkbox', { name: 'Do not disturb' });
+  const toggle = await rendered.findByRole('switch', { name: 'Do not disturb' });
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead({ settings: { doNotDisturb: true } }));
 
-  await ctx.user.click(toggle);
-  await rendered.findByRole('checkbox', { name: 'Do not disturb', checked: true });
+  expect(toggle).toHaveAccessibleDescription('Silence incoming calls on all devices.');
+
+  toggle.focus();
+
+  await ctx.user.keyboard(' ');
+  await rendered.findByRole('switch', { name: 'Do not disturb', checked: true });
 
   expect(ctx.readInputs('calls.change')).toStrictEqual([{ doNotDisturb: true }]);
 });
@@ -92,7 +97,7 @@ test('it says that your calls did not load, and loads them again', async () => {
   ctx.stub.updateValue('calls.read', buildMockCallsRead());
 
   await ctx.user.click(again);
-  await rendered.findByRole('checkbox', { name: 'Do not disturb' });
+  await rendered.findByRole('switch', { name: 'Do not disturb' });
 
   expect(text).toStartWith('Your calls did not load.');
 });
@@ -129,14 +134,14 @@ test('it saves only the setting that you changed', async () => {
   });
 });
 
-test('it shows the key field and says what goes to the speech service before you connect', async () => {
+test('it connects with the service API key without notices about provider data', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
 
   const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
-  const key = await rendered.findByLabelText('Key');
+  const key = await rendered.findByLabelText('API key');
 
   await ctx.user.type(key, 'spk-invented');
 
@@ -152,33 +157,61 @@ test('it shows the key field and says what goes to the speech service before you
   });
 
   expect(shown).toStrictEqual({
-    note: expect.stringContaining(
-      'During a call, we send your voice, the agent’s persona and instructions, and tool results ' +
-        'to Lark Voice, from Lark Labs, at https://speech.example.' +
-        'Each time the call connects or reconnects, we send recent chat. If the agent uses memory, ' +
-        'we also send Lark Labs the memory index.' +
-        'We group memories by topic and send a short line for each of the agent’s memories and each ' +
-        'system memory. If a memory has no short line, we send the start of its text. For a short ' +
-        'memory, that can be the whole text. We leave some lines out when a topic is long or space ' +
-        'runs short. When the assistant looks up a memory on the call, we send what it finds too.',
-    ),
+    note: expect.stringMatching(/^Lark VoiceAPI keySave the key$/u),
     buttons: ['Save the key'],
   });
+});
+
+test('it keeps a newer key typed before the first connection finishes refreshing', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
+
+  const gate = ctx.stub.hold('calls.connect');
+  const page = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
+
+  try {
+    const field = await page.findByLabelText('API key');
+
+    await ctx.user.type(field, 'first-example');
+    await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
+
+    await waitFor(() => {
+      expect(ctx.readInputs('calls.connect')).toHaveLength(1);
+    });
+
+    await ctx.user.clear(field);
+    await ctx.user.type(field, 'later-example');
+
+    ctx.stub.updateValue('calls.read', buildMockCallsRead());
+  } finally {
+    gate.resolve();
+  }
+
+  const replace = await page.findByRole('button', { name: 'Replace API key' });
+
+  await ctx.user.click(replace);
+
+  expect(page.getByLabelText('API key')).toHaveValue('later-example');
+  expect(ctx.readInputs('calls.connect')).toStrictEqual([{ key: 'first-example' }]);
 });
 
 test('it asks before it erases the key', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
-  const details = await rendered.findByText('Key and privacy');
-
-  await ctx.user.click(details);
+  await rendered.findByRole('button', { name: 'Disconnect' });
 
   const disconnect = rendered.getByRole('button', { name: 'Disconnect' });
 
   await ctx.user.click(disconnect);
 
   const before = ctx.readInputs('calls.disconnect');
+  const dialog = rendered.getByRole('dialog', { name: 'Disconnect Lark Voice?' });
+
+  // Another browser may have started a call since the last read.
+  expect(dialog).toHaveTextContent('This ends any call in progress.');
+  expect(dialog).not.toHaveTextContent(/revoke it/u);
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Disconnect it' }));
 
@@ -242,9 +275,7 @@ test('it leaves the speech service connected when you cancel with Escape', async
   const ctx = setupTest();
   const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
-  const details = await rendered.findByText('Key and privacy');
-
-  await ctx.user.click(details);
+  await rendered.findByRole('button', { name: 'Disconnect' });
   await ctx.user.click(rendered.getByRole('button', { name: 'Disconnect' }));
   await ctx.user.keyboard('{Escape}');
 
@@ -263,4 +294,43 @@ test('it refuses zero as a price and explains how to leave the cost unknown', as
 
   expect(price).toHaveAccessibleDescription(/Enter a price above zero or leave it blank\./u);
   expect(rendered.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
+
+test('it links to call setup only in General when there is no voice service', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
+
+  const page = renderWithRouter(
+    <>
+      <IncomingCalls />
+      <IncomingCallsShortcut />
+    </>,
+    { nixie: ctx.nixie },
+  );
+
+  const link = await page.findByRole('link', { name: 'Call settings' });
+
+  expect(link).toHaveAttribute('href', '/call-settings');
+  expect(page.getByText('No voice service connected.')).toBeVisible();
+  expect(page.queryByRole('switch')).toBeNull();
+});
+
+test('it waits for a voice service before showing Do not disturb in session controls', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('calls.read');
+  const page = renderWithRouter(<IncomingCallsShortcut />, { nixie: ctx.nixie });
+
+  try {
+    await waitFor(() => {
+      expect(ctx.readInputs('calls.read')).toHaveLength(1);
+    });
+
+    expect(page.queryByRole('link')).toBeNull();
+    expect(page.queryByRole('switch')).toBeNull();
+  } finally {
+    gate.resolve();
+  }
+
+  await page.findByRole('switch', { name: 'Do not disturb', checked: false });
 });

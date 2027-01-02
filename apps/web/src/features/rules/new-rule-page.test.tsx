@@ -131,6 +131,39 @@ test('it sends a press again under the same ID after nixie gave no answer, so on
   expect(new Set(ctx.readChanges().map((call) => call.clientActionID)).size).toBe(1);
 });
 
+test('it combines selected effect and impact limits with an exact pattern and no outside destination', async () => {
+  const ctx = setupTest([{ effect: 'garden.read', operations: ['garden.visit'] }]);
+
+  const name = await ctx.rendered.findByLabelText('Name');
+
+  await ctx.user.type(name, 'Local plants');
+  await ctx.user.type(ctx.rendered.getByLabelText(/^Actions/u), 'orchard.*');
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Find an action' }));
+
+  const effect = await ctx.rendered.findByRole('checkbox', { name: 'garden.read' });
+
+  await ctx.user.click(effect);
+  await ctx.user.keyboard('{Escape}');
+  await ctx.user.selectOptions(ctx.rendered.getByLabelText('Data changes'), 'no');
+  await ctx.user.selectOptions(ctx.rendered.getByLabelText('Reversibility'), 'yes');
+  await ctx.user.click(ctx.rendered.getByRole('checkbox', { name: 'No outside destination' }));
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.readChanges().map((call) => call.input)).toStrictEqual([
+      {
+        kind: 'write',
+        body: {
+          name: 'Local plants',
+          ruling: 'allow',
+          effects: ['orchard.*', 'garden.read'],
+          impact: { changesData: false, undoable: true, destinations: 'none' },
+        },
+      },
+    ]);
+  });
+});
+
 test('it saves no rule without a name', async () => {
   const ctx = setupTest();
 
@@ -308,7 +341,7 @@ test('it finds an assistant effect by one operation and shows every operation th
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Find an action' }));
   await ctx.user.type(ctx.rendered.getByRole('searchbox'), 'APPEND');
 
-  const add = await ctx.rendered.findByRole('button', { name: 'Add journal.write' });
+  const add = await ctx.rendered.findByRole('checkbox', { name: 'journal.write' });
 
   expect(ctx.rendered.getByText(/journal.append and journal.replace/u)).toBeInTheDocument();
   expect(ctx.rendered.queryByText('Background work')).toBeNull();
@@ -316,7 +349,7 @@ test('it finds an assistant effect by one operation and shows every operation th
   await ctx.user.click(add);
 
   expect(ctx.rendered.getByLabelText(/^Actions/u)).toHaveValue('journal.write');
-  expect(add).toBeDisabled();
+  expect(add).toBeChecked();
 
   expect(
     ctx.rendered
@@ -335,7 +368,7 @@ test('it adds background work without inventing a sample operation', async () =>
   await ctx.user.type(name, 'Garden updates');
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Find an action' }));
   await ctx.rendered.findByText('Background work');
-  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Add garden.poll' }));
+  await ctx.user.click(ctx.rendered.getByRole('checkbox', { name: 'garden.poll' }));
 
   expect(ctx.rendered.getByLabelText(/^Actions/u)).toHaveValue('garden.poll');
   expect(ctx.rendered.queryByRole('button', { name: /^Use /u })).toBeNull();
@@ -354,7 +387,7 @@ test('it picks up a newly installed effect when you reopen the list', async () =
 
   await ctx.user.click(open);
 
-  const add = await ctx.rendered.findByRole('button', { name: 'Add garden.pick' });
+  const add = await ctx.rendered.findByRole('checkbox', { name: 'garden.pick' });
 
   expect(add).toBeEnabled();
 });
@@ -383,7 +416,7 @@ test('it hides old effects during a refresh and after a failed refresh', async (
   const open = await ctx.rendered.findByRole('button', { name: 'Find an action' });
 
   await ctx.user.click(open);
-  await ctx.rendered.findByRole('button', { name: 'Add garden.pick' });
+  await ctx.rendered.findByRole('checkbox', { name: 'garden.pick' });
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Close action list' }));
 
   ctx.updateResult('rules.list-effects', { kind: 'stopped', hasBegun: false });
@@ -392,7 +425,7 @@ test('it hides old effects during a refresh and after a failed refresh', async (
 
   await ctx.user.click(open);
 
-  const during = ctx.rendered.queryByRole('button', { name: 'Add garden.pick' });
+  const during = ctx.rendered.queryByRole('checkbox', { name: 'garden.pick' });
 
   ctx.release('rules.list-effects');
   refresh.resolve();
@@ -401,7 +434,7 @@ test('it hides old effects during a refresh and after a failed refresh', async (
 
   expect({
     during,
-    after: ctx.rendered.queryByRole('button', { name: 'Add garden.pick' }),
+    after: ctx.rendered.queryByRole('checkbox', { name: 'garden.pick' }),
   }).toStrictEqual({ during: null, after: null });
 });
 

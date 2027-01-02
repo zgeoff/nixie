@@ -14,29 +14,28 @@ import type { ServersRead } from './types.ts';
 export function ServersPage(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'mcp.list-servers', {}));
-  const [adding, setAdding] = useState<'initial' | 'open' | 'closed'>('initial');
+  const [adding, setAdding] = useState(false);
   const isEmpty = read.data?.servers.length === 0;
 
   return (
     <main className={pageStyles.page}>
       <header className={pageStyles.rowHeader}>
         <h1 className={pageStyles.heading}>Servers</h1>
-        {read.data !== undefined && !isEmpty && adding !== 'open' ? (
+        {read.data === undefined ? null : (
           <Pressable
             kind="sky"
             size="medium"
             icon="add"
             label="Connect a server"
-            autoFocus={adding === 'closed'}
+            aria-haspopup="dialog"
             onClick={() => {
-              setAdding('open');
+              setAdding(true);
             }}
           />
-        ) : null}
+        )}
       </header>
       <p className={pageStyles.muted}>
-        Connect only MCP servers you trust. Your agents can use their tools, and nixie relies on
-        each server to say which tools only read data.
+        Connect only MCP servers you trust. Each server reports which tools are read-only.
       </p>
       {read.isPending ? (
         <p role="status" className={pageStyles.muted}>
@@ -44,28 +43,24 @@ export function ServersPage(): ReactNode {
         </p>
       ) : null}
       {read.isError ? (
-        <p role="alert">
-          The servers did not load. {describeRequestError(read.error)}{' '}
-          <button
-            className={pageStyles.button}
+        <div className={pageStyles.actions}>
+          <p role="alert">The servers did not load. {describeRequestError(read.error)}</p>
+          <Pressable
+            size="small"
+            kind="plain"
+            label="Retry"
+            disabled={read.isFetching}
             onClick={() => {
               void read.refetch();
             }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
+          />
+        </div>
       ) : null}
       {isEmpty ? <p>No server is connected.</p> : null}
-      {read.data !== undefined && (isEmpty || adding === 'open') ? (
+      {read.data !== undefined && adding ? (
         <ServerForm
-          canCancel={!isEmpty}
-          onEdit={() => {
-            setAdding('open');
-          }}
           onClose={() => {
-            setAdding('closed');
+            setAdding(false);
           }}
           returnURL={read.data.returnURL}
           server={null}

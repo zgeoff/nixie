@@ -1,5 +1,11 @@
 import type { WebModule } from '@heynixie/web';
 import {
+  AutoLock,
+  BrowserPermissions,
+  IncomingCalls,
+  IncomingCallsShortcut,
+  QuietHours,
+  ThreadSettings,
   buildAgentsModule,
   buildMomentsModule,
   buildNotebookModule,
@@ -53,13 +59,44 @@ const scriptsModule: WebModule<'scripts'> = {
   javascriptInput: { operation: 'scripts.run', field: 'code' },
 };
 
+const general = { label: 'General', to: '/general', group: 'Assistant' };
+const browser = { label: 'This browser', to: '/this-browser', group: 'Devices and sign-in' };
+
 // The standard build groups the pages its modules contribute.
 export const webModules: readonly WebModule<string>[] = [
   { ...conversationModule, area: 'Yap' },
-  { ...threadsModule, area: 'Yap', settingsGroup: 'Assistant', glanceOrder: 1 },
+  {
+    ...threadsModule,
+    area: 'Yap',
+    settingsGroup: 'Assistant',
+    glanceOrder: 1,
+    settingsPanels: [
+      {
+        page: general,
+        from: '/thread-settings',
+        words: 'Thread settings, agent wake limit, messages between agents',
+        Content: ThreadSettings,
+        order: 3,
+      },
+    ],
+  },
   { ...scheduledThreadsModule, glanceOrder: 4 },
-  { ...callsModule, settingsGroup: 'Assistant' },
-  { ...devicesModule, area: 'Tinker', group: 'Devices and sign-in' },
+  {
+    ...callsModule,
+    settingsGroup: 'Assistant',
+    SessionControl: IncomingCallsShortcut,
+    settingsPanels: [
+      { page: general, words: 'Incoming calls, do not disturb', Content: IncomingCalls, order: 1 },
+    ],
+  },
+  {
+    ...devicesModule,
+    area: 'Tinker',
+    group: 'Devices and sign-in',
+    settingsPanels: [
+      { page: browser, words: 'Auto-lock, inactivity', Content: AutoLock, order: 2 },
+    ],
+  },
   { ...filesModule, area: 'Stuff', glanceOrder: 3 },
   codeModule,
   scriptsModule,
@@ -185,7 +222,27 @@ export const webModules: readonly WebModule<string>[] = [
   { ...spendingModule, area: 'Tinker', group: 'Costs and health' },
   { ...recordingsModule, area: 'Tinker', group: 'Connections' },
   { ...googleModule, area: 'Tinker', group: 'Connections' },
-  { ...notificationsModule, area: 'Tinker', group: 'Devices and sign-in' },
+  {
+    ...notificationsModule,
+    area: 'Tinker',
+    group: 'Devices and sign-in',
+    settingsPanels: [
+      {
+        page: general,
+        from: '/notices',
+        words: 'Quiet hours, notices, notifications',
+        Content: QuietHours,
+        order: 2,
+      },
+      {
+        page: browser,
+        from: '/permissions',
+        words: 'Device permissions, notifications, microphone',
+        Content: BrowserPermissions,
+        order: 1,
+      },
+    ],
+  },
   { ...webPagesModule, area: 'Tinker', group: 'Connections' },
   { ...mailModule, area: 'Stuff', settingsGroup: 'Connections' },
   { ...vaultModule, area: 'Tinker', group: 'Access' },

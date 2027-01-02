@@ -3,6 +3,9 @@
 The user connects an outside tool server, and the assistant then uses its tools beside nixie's own.
 The page is `/servers`.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - servers: read each server's address, connection method and any trouble. For OAuth, check the
@@ -12,11 +15,14 @@ The page is `/servers`.
   OAuth" clears the key. For OAuth, register the return address shown in the form. Enter the client
   ID and scopes. Sign in after tapping your passkey. Plain HTTP works on a private network. nixie
   refuses addresses on its own machine, even those listed in `NIXIE_LOCAL_ORIGINS`.
-- change: press "Change" for the current settings. For a key connection, paste the key again before
-  saving. If another tab changes the connection, press "Cancel". Reopen the form for the new
-  settings. If the user changes the address, range or client or removes a scope, nixie signs the
-  user out. If the user had signed in before, look for a notice in the row that the sign-in ended.
-- disconnect: confirm to remove the server, its tools and its sign-in.
+- change: open the three dots beside the server and choose "Change". For a key connection, paste the
+  key again before saving. If another tab changes the connection, press "Cancel". Reopen the form
+  for the new settings. If the user changes the address, range or client or removes a scope, nixie
+  signs the user out. If the user had signed in before, look for a notice in the row that the
+  sign-in ended.
+- disconnect: in the same menu, choose "Disconnect". Check the name and address. If another tab
+  changes the connection, check that only "Keep" works. With the same connection, press "Keep" to
+  cancel or "Disconnect it" to remove the server, its tools and the saved key or sign-in.
 - use: the assistant finds a server's tool by search. A read runs at once, and a change waits for
   the user's approval.
 - changed tools: look for new tools on "Servers". Expect no message in the conversation. If a tool
@@ -31,21 +37,27 @@ The page is `/servers`.
 
 ## How a user reaches it
 
-- Open "Tinker", then "Servers" under "Connections". The form opens when the list is empty.
+- Open "Tinker", then "Servers" under "Connections". Press "Connect a server" to open the dialog,
+  even for the first server.
 
 ## How to drive it
 
-On a fresh local build, nixie is already signed in to the test server `greenhouse`. Run
+On a fresh local build, nixie is signed in to the test server `greenhouse`. Run
 `bun verify action tool-server` to get its address.
 
 ```wringer
 bun verify browser goto /servers
-bun verify browser snapshot --until-text water_bed
+bun verify browser snapshot --until-text greenhouse
 ```
 
-To connect another server, press "Connect a server". Use the snapshot refs to fill in the form with
-an HTTPS address on another host. When nixie holds no passkey, "Connect it" opens a dialog. Press
-"Add a passkey" in it. Check for "Needs you to sign in" and no tools in the new row.
+Open the tool count if needed to find `water_bed`. Open "Actions for greenhouse", choose "Change",
+then "Cancel". Reopen the menu, choose "Disconnect" and press "Keep". Check that the tools are still
+available.
+
+To connect another server, press "Connect a server". Choose "Sign in with OAuth". Enter an HTTPS
+address on another host, a server name and the client details. When nixie holds no passkey, "Connect
+it" opens a dialog. Press "Add a passkey" in it. Check for "Needs you to sign in" and no tools in
+the new row.
 
 On `local`, start with `NIXIE_VERIFY_CODE=1` to run the disposable private HTTP server in Docker.
 Run `bun verify action tool-server`. Enter a different server name. Paste `privateURL` in "Address".

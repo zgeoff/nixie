@@ -23,6 +23,7 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
   const zone = useNixieZone();
   const [isOpen, setOpen] = useState(false);
   const [started, setStarted] = useState<StartedMandate | null>(null);
+  const [kept, setKept] = useState<readonly string[]>([]);
   const others = props.groups.others;
   const hasEnded = others.some((view) => view.mandate.mandate === started?.mandate);
 
@@ -75,18 +76,18 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
           Mandates
         </h2>
         <Pressable
-          aria-expanded={isOpen}
+          aria-haspopup="dialog"
           kind="plain"
           size="small"
-          label={isOpen ? 'Close the form' : 'Start a mandate'}
+          label="Start a mandate"
           onClick={() => {
-            setOpen(!isOpen);
+            setOpen(true);
             setStarted(null);
           }}
           type="button"
         />
       </div>
-      {isOpen || props.groups.inForce.length > 0 ? (
+      {props.groups.inForce.length > 0 ? (
         <p className={pageStyles.muted}>
           Give nixie temporary permissions. You can end them early.
         </p>
@@ -94,6 +95,9 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
       {isOpen && zone === null ? <p role="status">Waiting for the time zone…</p> : null}
       {isOpen && zone !== null ? (
         <MandateForm
+          onClose={() => {
+            setOpen(false);
+          }}
           onStarted={(mandate) => {
             setOpen(false);
             setStarted(mandate);
@@ -103,14 +107,21 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
       ) : null}
       {props.isCurrent && props.groups.inForce.length === 0 ? (
         <p className={pageStyles.muted}>
-          <span>No mandate is in force.</span>
-          {isOpen ? null : ' Start one to give nixie temporary permissions.'}
+          <span>No mandate is in force.</span> Start one to give nixie temporary permissions.
         </p>
       ) : null}
+      {kept.length === 0 ? null : (
+        <p role="alert">These rules stayed in force after the mandate ended: {kept.join(', ')}.</p>
+      )}
       {props.groups.inForce.length === 0 ? null : (
         <ul aria-label="Mandates in force" className={pageStyles.list}>
           {props.groups.inForce.map((view) => (
-            <MandateRow key={view.mandate.mandate ?? view.mandate.proposal} view={view} />
+            <MandateRow
+              onEnded={setKept}
+              isCurrent={props.isCurrent}
+              key={view.mandate.mandate ?? view.mandate.proposal}
+              view={view}
+            />
           ))}
         </ul>
       )}

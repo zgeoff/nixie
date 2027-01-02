@@ -74,6 +74,11 @@ bun verify browser click --role button --name 'Actions for wave.png'
 bun verify browser press Enter
 bun verify browser snapshot --until-text 'Forget for good'
 bun verify browser click --role button --name 'Forget for good'
+```
+
+Return to Files. Look for the table and compare the erased events.
+
+```wringer
 bun verify browser goto /files
 bun verify browser snapshot --until-text 'tides.csv'
 bun verify db query "select seq, subject_type, short_id, kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where subject_type in ('code.run', 'code.send', 'files.file') order by seq"

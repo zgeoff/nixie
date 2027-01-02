@@ -27,10 +27,7 @@ export function describePlaceError(lead: string, error: unknown): string {
       () => `“${place}” would cover every site that ends in it. Write one site instead.`,
     )
     .with('yours', () => `“${place}” is one of your own places, so you can't change it here.`)
-    .with(
-      'blocked',
-      () => 'This place is blocked. To lift the block, press Mark known beside it in the list.',
-    )
+    .with('blocked', () => 'This place is blocked. Edit it and choose Known to lift the block.')
     .with('not-blocked', () => "This place isn't blocked any more.")
     .with('missing', () => 'This place is no longer on the list.')
     .otherwise(() => describePressError(lead, error));

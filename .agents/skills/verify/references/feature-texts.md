@@ -41,7 +41,8 @@ Fill "Account SID" and "API key SID" the same way, and press "Connect". If the b
 passkey, press "Add a passkey".
 
 Check the number above "Connected to Twilio" or beside it. Press "Replace the key" and then
-"Cancel". Press "Disconnect" and then "Keep". Check that the number stays connected.
+"Cancel". Press "Disconnect" and check the number in the dialog. Press "Keep" and check that the
+number stays connected. "Disconnect it" erases the key and stops queued texts.
 
 Queue a reply that sets a wait, and send a message as the [chat map](feature-chat.md) says. Before
 you deliver the text, queue the reply for the turn that the text starts:

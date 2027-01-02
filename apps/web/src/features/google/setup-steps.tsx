@@ -142,11 +142,25 @@ const consoleURL = 'https://console.cloud.google.com';
 function ConsoleLinks(props: ConsoleLinksProps): ReactNode {
   return (
     <div
+      role={props.links.length > 1 ? 'group' : undefined}
+      aria-label={props.links.length > 1 ? 'Google APIs' : undefined}
       className={css({
         display: 'flex',
         flexWrap: 'wrap',
         columnGap: '5',
         alignItems: 'center',
+        '&[role=group]': {
+          display: 'grid',
+          gridTemplateColumns: { base: 'minmax(0,1fr)', md: 'repeat(2,minmax(0,1fr))' },
+          '& > a': {
+            minHeight: '44px',
+            justifyContent: 'space-between',
+            gap: '2',
+            borderBottomWidth: '1px',
+            borderColor: 'border.hairline',
+            textStyle: 'menuPlace',
+          },
+        },
         '& > a': {
           display: 'inline-flex',
           alignItems: 'center',
@@ -163,6 +177,9 @@ function ConsoleLinks(props: ConsoleLinksProps): ReactNode {
           target="_blank"
         >
           {link.label}
+          {props.links.length > 1 ? (
+            <span aria-hidden="true" className={css({ _after: { content: '"↗"' } })} />
+          ) : null}
         </a>
       ))}
     </div>

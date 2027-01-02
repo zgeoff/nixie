@@ -6,6 +6,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
@@ -21,7 +22,7 @@ export interface SearchKeyFormProps {
 export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
   const connection = props.connection;
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState<'idle' | 'edit' | Connection | 'kept' | 'cancelled'>('idle');
+  const [open, setOpen] = useState<'idle' | 'edit' | Connection | 'cancelled'>('idle');
 
   const remove = useConnectionChange(connection, () => {
     setOpen('idle');
@@ -49,8 +50,13 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
     setOpen('cancelled');
   };
 
-  const showForm =
-    !connection.isConnected || open === 'edit' || (connection.fingerprint === null && !isRemoving);
+  const keepKey = () => {
+    setOpen('idle');
+
+    remove.reset();
+  };
+
+  const showForm = !connection.isConnected || open === 'edit' || connection.fingerprint === null;
 
   return (
     <>
@@ -81,7 +87,7 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
         >
           <TextField
             label="Key"
-            placeholder="Paste the search API key"
+            placeholder={`${connection.provider} API key`}
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
@@ -120,11 +126,8 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
         <p role="alert">{describePressError('The key was not saved.', connect.error)}</p>
       )}
       {connection.isConnected && isRemoving ? (
-        <div aria-label="Remove the key" className={pageStyles.stack} role="group">
-          <p>
-            Remove the key? nixie can't search the web until you save another. The key still works
-            at {connection.provider}, so revoke it there too.
-          </p>
+        <ConfirmationDialog heading="Remove the key?" onDismiss={isChanging ? null : keepKey}>
+          <p>Web search will be unavailable until you save another {connection.provider} key.</p>
           <ConfirmButtons
             disabled={isChanging}
             pending={remove.isPending}
@@ -133,15 +136,15 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
             onConfirm={() => {
               remove.mutate({});
             }}
-            onCancel={() => {
-              setOpen('kept');
-
-              remove.reset();
-            }}
+            onCancel={keepKey}
           />
-        </div>
+          <PressWait press={remove.press} />
+          {remove.error === null ? null : (
+            <p role="alert">{describePressError('The key was not removed.', remove.error)}</p>
+          )}
+        </ConfirmationDialog>
       ) : null}
-      {connection.isConnected && open !== 'edit' && !isRemoving ? (
+      {connection.isConnected && open !== 'edit' ? (
         <div className={pageStyles.actions}>
           {showForm ? null : (
             <Pressable
@@ -159,7 +162,7 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
             kind="plain"
             size="medium"
             label="Remove the key"
-            autoFocus={open === 'kept'}
+            aria-haspopup="dialog"
             disabled={isChanging}
             onClick={() => {
               setOpen(connection);
@@ -167,10 +170,6 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
           />
         </div>
       ) : null}
-      <PressWait press={remove.press} />
-      {remove.error === null ? null : (
-        <p role="alert">{describePressError('The key was not removed.', remove.error)}</p>
-      )}
     </>
   );
 }

@@ -29,6 +29,14 @@ test.each<[string, RuleInput]>([
       note: 'Sam sells seeds.',
     },
   ],
+  [
+    'that tests access and data independently',
+    {
+      name: 'local',
+      ruling: 'deny',
+      impact: { changesData: false, undoable: true, widensAccess: false },
+    },
+  ],
   ['that reaches nowhere', { name: 'inside', ruling: 'ask', impact: { destinations: 'none' } }],
   [
     'for any place of a kind',
@@ -85,7 +93,6 @@ test.each<[string, RuleInput, unknown]>([
     },
     {
       impact: {
-        undoable: true,
         destinations: [{ kind: 'origin', in: ['https://nas.example'], within: '192.168.1.0/24' }],
       },
     },

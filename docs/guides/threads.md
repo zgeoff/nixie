@@ -68,9 +68,9 @@ An agent that has had no turn in the thread gets no heartbeat until it has had o
 
 ## Change how often agents wake each other
 
-In **Tinker**, open **Thread settings**. Under **Messages between agents**, enter how many times
-agents can wake each other in a row and press **Save**. Enter 0 for no limit. At the limit, nixie
-saves the message without waking an agent.
+In **Tinker**, open **General**. Under **Messages between agents**, enter how many times agents can
+wake each other in a row and press **Save**. Enter 0 for no limit. At the limit, nixie saves the
+message without waking an agent.
 
 ## Schedule a thread
 

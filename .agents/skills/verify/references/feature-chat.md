@@ -39,7 +39,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - heartbeat: under "Heartbeat" in "Options", enter minutes and press "Save". Each agent in the
   thread then gets a turn of its own once it has been idle that long. Clear the field and press
   "Save" to turn it off.
-- messages between agents: open "Thread settings" in "Tinker" or follow the link from "Threads".
+- messages between agents: open "General" in "Tinker" or follow "Thread settings" from "Threads".
   Read how many times agents can wake each other in a row. Enter a different whole number. Use 0 for
   no limit. Press "Save". If nixie asks for approval, follow the link to "Approvals". After a
   change, reload `/thread-settings` to check the saved number. If another tab changes the limit,

@@ -547,7 +547,7 @@ test('it lets you skip both prompts on the first visit', async () => {
 
   const button = await page.findByRole('button', { name: 'Continue' });
 
-  expect(button).toHaveAccessibleDescription(/skip both.*open Permissions/u);
+  expect(button).toHaveAccessibleDescription(/skip both.*change.*later/iu);
 
   await ctx.user.click(button);
 
@@ -578,14 +578,14 @@ test('it distinguishes blocked notifications from allowed microphone access in t
   expect(page.getByRole('link', { name: 'Set quiet hours' })).toHaveAttribute('href', '/notices');
 });
 
-test('it explains which notices reach the lock screen and which can interrupt quiet hours', async () => {
+test('it shows which interruptions get through without a second privacy notice', async () => {
   const ctx = setupTest();
   const page = ctx.openNotices();
 
   const form = await page.findByRole('form', { name: 'Quiet hours' });
 
   expect(form).toHaveAccessibleDescription(/all devices.*Urgent messages.*calls/u);
-  expect(page.getByText(/lock screen/u)).toBeVisible();
+  expect(page.queryByText(/lock screen/u)).toBeNull();
   expect(page.getByText('Quiet hours are off.')).toBeVisible();
 });
 

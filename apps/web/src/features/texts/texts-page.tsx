@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { ConnectionHeading } from '../../system/design/connection-heading/connection-heading.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
@@ -34,18 +33,14 @@ export function TextsPage(): ReactNode {
           <path d="M8 10h10m-10 4h6" />
         </svg>
       </ConnectionHeading>
-      <p className={css({ textStyle: 'reason', maxWidth: '65ch' })}>
-        The assistant sends and reads texts through Twilio with a number of its own. Before texting
-        someone you don’t know, the assistant asks you first.
-      </p>
       {connected.isPending ? (
         <p role="status" className={pageStyles.muted}>
           Loading the number…
         </p>
       ) : null}
       {connected.isError ? (
-        <p role="alert">
-          The number did not load. {describeRequestError(connected.error)}{' '}
+        <div className={pageStyles.actions}>
+          <p role="alert">The number did not load. {describeRequestError(connected.error)}</p>
           <Pressable
             label="Load it again"
             kind="plain"
@@ -54,7 +49,7 @@ export function TextsPage(): ReactNode {
               void connected.refetch();
             }}
           />
-        </p>
+        </div>
       ) : null}
       {connected.data === undefined ? null : (
         <ConnectedNumber number={connected.data?.number ?? null} />

@@ -103,3 +103,55 @@ test('it keeps the search ready to type again when you clear a miss', async () =
   expect(search).toHaveValue('');
   expect(rendered.getByRole('link', { name: 'Lamps' })).toBeVisible();
 });
+
+test('it finds settings by their controls without listing the old destinations twice', async () => {
+  const ctx = setupTest();
+
+  const page = renderWithRouter(<TinkerPage />, {
+    nixie: ctx.nixie,
+    modules: [
+      {
+        name: 'permissions',
+        area: 'Tinker',
+        nav: [
+          { label: 'Notices', to: '/notices' },
+          { label: 'Device permissions', to: '/permissions' },
+        ],
+        settingsPanels: [
+          {
+            page: { label: 'General', to: '/general', group: 'Assistant' },
+            words: 'Quiet hours, notices',
+            from: '/notices',
+            Content: () => null,
+          },
+          {
+            page: { label: 'This browser', to: '/this-browser', group: 'Devices and sign-in' },
+            words: 'Device permissions, microphone',
+            from: '/permissions',
+            Content: () => null,
+          },
+        ],
+      },
+    ],
+  });
+
+  const search = await page.findByRole('searchbox');
+
+  expect(page.getAllByRole('link')).toHaveLength(2);
+
+  await ctx.user.type(search, 'quiet hours');
+
+  expect(page.getByRole('link', { name: 'General' })).toHaveAttribute('href', '/general');
+  expect(page.getByRole('status')).toHaveTextContent('1 match');
+
+  await ctx.user.clear(search);
+  await ctx.user.type(search, 'microphone');
+
+  expect(page.getByRole('link', { name: 'This browser' })).toHaveAttribute('href', '/this-browser');
+  expect(page.getByRole('status')).toHaveTextContent('1 match');
+
+  await ctx.user.clear(search);
+  await ctx.user.type(search, 'auto-lock');
+
+  expect(page.getByRole('status')).toHaveTextContent('No settings match');
+});

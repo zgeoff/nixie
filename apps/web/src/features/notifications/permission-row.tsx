@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { css } from '../../styled-system/css';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
+import { Switch } from '../../system/design/switch/switch.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
 const row = css({
@@ -70,18 +71,13 @@ export function PermissionRow(props: PermissionRowProps): ReactNode {
           aria-describedby={describedBy}
         />
       ) : (
-        <button
-          type="button"
-          role="switch"
-          className={pageStyles.toggle}
-          aria-checked={props.isOn}
-          aria-label={props.name}
+        <Switch
+          label={props.name}
+          isOn={props.isOn}
           aria-describedby={describedBy}
           disabled={props.isDisabled}
-          onClick={props.onChange}
-        >
-          <span />
-        </button>
+          onChange={props.onChange}
+        />
       )}
       <p
         id={id}

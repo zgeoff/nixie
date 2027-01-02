@@ -23,8 +23,9 @@ send a separate message.
 ## How a user reaches it
 
 - On the first visit after sign-in, press "Continue" with or without turning on "Notifications".
-- Later, open "Permissions" in "Tinker" or follow "Change device permissions" on "Notices".
-- Open "Notices" or follow "Set quiet hours" from "Permissions".
+- In Tinker, open "This browser" for notifications and microphone access.
+- Open "General" or follow "Set quiet hours" from "This browser". Check that the old addresses
+  `/permissions` and `/notices` open the corresponding settings.
 
 ## How to drive it
 
@@ -51,7 +52,7 @@ decrypts it and prints what the browser would read.
 To check the silence while the user looks, move the clock by 1 minute first, and check that the log
 has no push.
 
-To check quiet hours, open `/notices`. Start with "Quiet hours are off."
+To check quiet hours, open `/general`. Start with "Quiet hours are off."
 
 - Set "From" and "Until" to the same time. Check for "Choose a different end time."
 - Set "From" to 22:00 and "Until" to 07:00. Check for "the next day" under "Unsaved changes".

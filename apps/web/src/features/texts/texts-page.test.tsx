@@ -212,7 +212,7 @@ test('it keeps the number when you press Keep', async () => {
 
   expect({
     changes: ctx.readChanges(),
-    group: rendered.queryByRole('group', { name: 'Disconnect the number' }),
+    group: rendered.queryByRole('dialog'),
   }).toStrictEqual({ changes: [], group: null });
 });
 
@@ -264,6 +264,8 @@ test('it dismisses disconnect even when the same number comes back', async () =>
   const page = render(<ConnectedNumber number="+15550100009" />, { nixie: ctx.nixie });
 
   await ctx.user.click(page.getByRole('button', { name: 'Disconnect' }));
+
+  expect(page.getByRole('dialog', { name: 'Disconnect +15550100009?' })).toBeVisible();
 
   page.rerender(<ConnectedNumber number={null} />);
   page.rerender(<ConnectedNumber number="+15550100009" />);

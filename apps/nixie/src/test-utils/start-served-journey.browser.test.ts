@@ -3797,7 +3797,7 @@ test('it closes the live updates of an idle browser on time, and keeps it locked
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.view.navigate(`${served.url}/passkeys`);
+  await page.view.navigate(`${served.url}/this-browser`);
   await page.waitForSelector('input[type=number]');
   await page.writeField('input[type=number]', '1');
   await page.clickButton('Save');
@@ -3828,7 +3828,7 @@ test('it wakes covered from a sleep past its deadline, before nixie can be reach
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.view.navigate(`${served.url}/passkeys`);
+  await page.view.navigate(`${served.url}/this-browser`);
   await page.waitForSelector('input[type=number]');
   await page.writeField('input[type=number]', '5');
   await page.clickButton('Save');
@@ -3901,7 +3901,7 @@ test('it adds a passkey with a code from the host on the Passkeys page, and list
     mobile: true,
   });
 
-  await page.waitForText('Auto-lock this browser');
+  await page.waitForSelector('main a[href="/this-browser"]');
   await page.clickButton('Remove Phone');
   await page.waitForButton('Keep it');
   await page.view.press('Escape');
@@ -3914,6 +3914,11 @@ test('it adds a passkey with a code from the host on the Passkeys page, and list
   })`);
 
   expect(fits).toBe(true);
+
+  await page.view.scrollTo('main a[href="/this-browser"]');
+  await page.view.click('main a[href="/this-browser"]');
+  await page.waitForText('Auto-lock this browser');
+  await page.waitForSelector('[role=switch][aria-label="Notifications"]');
 });
 
 test('it says that a code from the host is wrong, and adds no passkey', async () => {

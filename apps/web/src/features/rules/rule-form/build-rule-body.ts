@@ -81,6 +81,9 @@ export function buildRuleBody(draft: RuleDraft, zone: string): BuiltRule {
   const agents = [...draft.agents, ...unlisted.filter((id) => typeof id === 'string')];
 
   const impact = {
+    ...(draft.changesData === undefined ? {} : { changesData: draft.changesData }),
+    ...(draft.undoable === undefined ? {} : { undoable: draft.undoable }),
+    ...(draft.widensAccess === undefined ? {} : { widensAccess: draft.widensAccess }),
     ...(destinations === undefined ? {} : { destinations }),
     ...(price === null ? {} : { price: { atMost: price } }),
   };

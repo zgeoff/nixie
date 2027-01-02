@@ -7,11 +7,9 @@ Every page also shows each platform issue, which is something nixie can't do unt
 
 - status: read how nixie is doing even when no checks appear. You can't tell whether nixie is ready
   from the count alone.
-- not ready: look under "Not ready" for each failed check and its reason. The heading goes away when
-  every check passes.
-- ready: read "Notes from ready checks" for reports such as plan sign-ins under "Models". Expand
-  "Other ready checks" for any remaining checks. When at least one check passes and none has a note,
-  expand "Ready checks".
+- checks: read the "Health checks" list below the summary. Look first for "Not ready" and the reason
+  beside each failed check. Ready checks with notes, such as plan sign-ins under "Models", come
+  next, followed by the other ready checks.
 - platform issues: look for a link to the affected page. Check that it appears and clears without
   reloading. An issue only you can fix appears at the first check. Others appear after ten minutes.
   A browser with notices on includes the issue in the notice of waiting cards.

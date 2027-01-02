@@ -21,7 +21,10 @@ export function RuleSummary(props: RuleSummaryProps): ReactNode {
   const rule = props.rule;
   const nowMs = nixie.now();
   const count = rule.body?.effects?.length ?? 0;
-  const words = rule.words === null ? null : <RuleWordsText words={rule.words} />;
+
+  const words =
+    rule.words === null ? null : <RuleWordsText words={rule.words} effects={rule.body?.effects} />;
+
   const name = props.name ?? `Rule ${rule.rule}, which would not open`;
 
   return (
@@ -29,7 +32,8 @@ export function RuleSummary(props: RuleSummaryProps): ReactNode {
       <div className={pageStyles.rowHeader}>
         <Link
           className={css({
-            textStyle: 'panelTitle',
+            textStyle: 'listTitle',
+            _phone: { textStyle: 'listTitlePhone' },
             color: 'text',
             _hover: { color: 'link', textDecoration: 'underline' },
             display: 'inline-flex',

@@ -360,6 +360,13 @@ export function AppShell(props: AppShellProps): ReactNode {
               />
             </div>
             <ThemePicker />
+            {isOpen
+              ? modules.map((module) =>
+                  module.SessionControl === undefined ? null : (
+                    <module.SessionControl key={module.name} />
+                  ),
+                )
+              : null}
             <div
               className={
                 grouped

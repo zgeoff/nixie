@@ -1,6 +1,7 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import {
   CatchBoundary,
+  Navigate,
   Outlet,
   createRootRouteWithContext,
   createRoute,
@@ -24,7 +25,9 @@ import { FinishSignInPage } from '../sign-in/finish-sign-in-page.tsx';
 import { AppShell } from './app-shell.tsx';
 import { BrokenPage } from './broken-page.tsx';
 import { buildNavigation } from './build-navigation.ts';
+import { collectSettingsPages } from './collect-settings-pages.ts';
 import { MissingPage } from './missing-page.tsx';
+import { SettingsPage } from './settings-page.tsx';
 import { TinkerPage } from './tinker-page.tsx';
 
 export interface RouterContext {
@@ -77,6 +80,8 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
     ...(module.routes?.(rootRoute) ?? []),
   ]);
 
+  const settings = collectSettingsPages(modules);
+
   const ownsHome = moduleRoutes.some(
     (route) => 'path' in route.options && route.options.path === '/',
   );
@@ -91,6 +96,13 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
     failuresRoute,
     finishSignInRoute,
     ...(ownsHome ? [] : [homeRoute]),
+    ...settings.map((definition) =>
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: definition.page.to,
+        component: () => <SettingsPage {...definition} />,
+      }),
+    ),
     ...moduleRoutes,
   ]);
 
@@ -112,6 +124,14 @@ function Root(): ReactNode {
   });
 
   const isFullWindow = modules.some((module) => module.fullWindow?.includes(pathname) === true);
+
+  const moved = modules
+    .flatMap((module) => module.settingsPanels ?? [])
+    .find((panel) => panel.from === pathname);
+
+  if (moved !== undefined) {
+    return <Navigate replace to={moved.page.to} hash={pathname.slice(1)} />;
+  }
 
   // a pop-up that threw takes no page with it, and each page tries it again
   const popup = (

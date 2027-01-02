@@ -76,7 +76,7 @@ export function WakeLimitSetting(props: WakeLimitSettingProps): ReactNode {
           </p>
         ) : null}
         <label htmlFor={inputID} className={css({ textStyle: 'menuPlace' })}>
-          Times in a row agents may wake each other
+          Wake limit
         </label>
         <div className={pageStyles.actions}>
           <input

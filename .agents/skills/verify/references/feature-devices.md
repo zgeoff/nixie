@@ -27,7 +27,8 @@ own, the user sees every passkey, adds one and removes one.
 
 ## How a user reaches it
 
-- In Tinker, open "Devices" or "Passkeys".
+- In Tinker, open "Devices" or "Passkeys". From "Passkeys", follow "Auto-lock" and check the setting
+  on "This browser".
 - Run one of the commands on the host.
 
 ## How to drive it

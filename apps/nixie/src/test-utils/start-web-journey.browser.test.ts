@@ -188,8 +188,10 @@ test('it tries one action from a draft on a phone without saving the rule', asyn
   await ctx.updateLabelled('What nixie does', 'ask');
   await ctx.writeLabelled('Actions', 'notebook.retire');
   await ctx.clickButton('Find an action');
-  await ctx.writeField('main input[type=search]', 'notebook.write');
-  await ctx.clickButton('Add notebook.write');
+  await ctx.waitForSelector('dialog[open] input[type=search]:focus');
+  await ctx.writeField('dialog[open] input[type=search]', 'notebook.write');
+  await ctx.waitForSelector('dialog[open] input[aria-label="notebook.write"]');
+  await ctx.view.click('dialog[open] input[aria-label="notebook.write"]');
   await ctx.clickButton('Close action list');
   await ctx.clickButton('Use notebook.write');
   await ctx.clickButton('Test');
@@ -331,8 +333,9 @@ test('it keeps the places form and filtered results on a narrow phone', async ()
 
   const row = 'li[aria-label="seed-shop.example"]';
 
-  await ctx.waitForSelector(row);
+  await ctx.waitForText('Added “seed-shop.example” as known.');
   await ctx.clickButton('Close form');
+  await ctx.waitForSelector(row);
   await ctx.clickButton('Known');
 
   const search = 'main input[type=search]';
@@ -350,6 +353,14 @@ test('it keeps the places form and filtered results on a narrow phone', async ()
   const rowFits = await fits(row);
 
   expect({ level, rowFits }).toStrictEqual({ level: 'Known', rowFits: true });
+
+  await ctx.view.scrollTo('button[aria-label="Actions for seed-shop.example"]');
+  await ctx.view.click('button[aria-label="Actions for seed-shop.example"]');
+  await ctx.waitForSelector('button[role=menuitem]:focus');
+  await ctx.view.press('Enter');
+  await ctx.waitForSelector('dialog[aria-label="Remove this place?"]');
+  await ctx.view.press('Escape');
+  await ctx.waitForSelector('button[aria-label="Actions for seed-shop.example"]:focus');
 });
 
 test('it sets the trigger that you ask for, and brings its note to the conversation when it fires', async () => {
@@ -1201,13 +1212,18 @@ test('it checks weekly tool charges on a phone without using the tool', async ()
   });
 
   await ctx.view.navigate(`${origin}/spending`);
-  await ctx.clickButton('Show the charges for Web search');
-  await ctx.clickButton('This week');
+
+  const weekly = 'main a[aria-label^="Web search, This week,"]';
+
+  await ctx.waitForSelector(weekly);
+  await ctx.view.scrollTo(weekly);
+  await ctx.view.click(weekly);
+  await ctx.waitForText('Charges for Web search');
   await ctx.waitForText('No charges.');
   await ctx.waitForPaint();
 
   const fits = await ctx.view.evaluate(`(() => {
-    const charges = document.querySelector('li[aria-label="Web search"] section[aria-labelledby]');
+    const charges = document.querySelector('main section[aria-labelledby]');
     const period = charges.querySelector('button[aria-pressed=true]');
     if (period?.textContent !== 'This week') return false;
     for (let ancestor = charges; ancestor; ancestor = ancestor.parentElement) {
@@ -1220,6 +1236,16 @@ test('it checks weekly tool charges on a phone without using the tool', async ()
   })()`);
 
   expect(fits).toBe(true);
+
+  await ctx.clickButton('Today');
+
+  await ctx.waitForSelector(
+    'main [aria-label="Charge period"] button[aria-pressed=true]:first-child',
+  );
+
+  await ctx.view.scrollTo('main a[href="/spending"]');
+  await ctx.view.click('main a[href="/spending"]');
+  await ctx.waitForSelector(`${weekly}:focus`);
 });
 
 test('it adds and removes an agent in an ordinary thread and refreshes another tab when they rejoin', async () => {
@@ -1486,9 +1512,16 @@ test('it saves the thread wake limit from the keyboard on a narrow phone', async
 
   await ctx.view.navigate(`${origin}/thread-settings`);
 
-  const label = 'Times in a row agents may wake each other';
+  const label = 'Wake limit';
 
   await ctx.waitForText(label);
+  await ctx.waitForText('Quiet hours');
+  await ctx.waitForText('General');
+
+  const path = await ctx.view.evaluate('location.pathname');
+
+  expect(path).toBe('/general');
+
   await ctx.writeLabelled(label, '2.5');
   await ctx.waitForText('Write a whole number');
   await ctx.writeLabelled(label, '3');
@@ -1748,7 +1781,7 @@ test('it fits coding search and the service form on a phone', async () => {
   expect({ list, fits }).toStrictEqual({ list: { words: '', fits: true }, fits: true });
 });
 
-test('it opens ready checks from the keyboard on a narrow phone', async () => {
+test('it lists the health checks on a narrow phone without opening details', async () => {
   const ctx = await setupTest({ conversation: [] });
   const origin = await ctx.view.evaluate<string>('location.origin');
 
@@ -1760,10 +1793,14 @@ test('it opens ready checks from the keyboard on a narrow phone', async () => {
   });
 
   await ctx.view.navigate(`${origin}/health`);
-  await ctx.waitForSelector('main details summary');
-  await ctx.view.evaluate("document.querySelector('main details summary').focus()");
-  await ctx.view.press('Enter');
-  await ctx.waitForSelector('main details[open] ul li');
+  await ctx.waitForSelector('main ul[aria-label="Health checks"] li');
+
+  const collapsed = await ctx.view.evaluate(
+    'document.querySelectorAll("main details:not([open]) li").length',
+  );
+
+  expect(collapsed).toBe(0);
+
   await ctx.waitForPaint();
 
   const fits = await ctx.view.evaluate(`(() => {
@@ -2192,6 +2229,7 @@ test('it switches connection methods on a narrow phone', async () => {
 
   await ctx.view.navigate(`${origin}/servers`);
   await ctx.waitForText('No server is connected.');
+  await ctx.clickButton('Connect a server');
 
   const opening = 'main form[aria-label="Connect a server"]';
 
@@ -2244,7 +2282,6 @@ test('it takes your call once you save the key, writes the note that you ask for
     standIns: { 'https://api.grok.com': speech.url },
   });
 
-  await ctx.addMicrophone();
   await ctx.openPage('Call settings');
   await ctx.waitForSelector('main form input[type=password]');
   await ctx.writeField('main form input[type=password]', 'plum-plum-plum-plum');
@@ -2261,8 +2298,14 @@ test('it takes your call once you save the key, writes the note that you ask for
   await ctx.writeLabelled('Dollars a minute', '0');
   await ctx.waitForText('Enter a price above zero');
   await ctx.writeLabelled('Dollars a minute', '0.08');
-  await ctx.view.click('input[aria-label="Do not disturb"]');
+  await ctx.clickButton('Session controls');
+
+  const quiet = 'dialog[open] [role=switch][aria-label="Do not disturb"]';
+
+  await ctx.waitForSelector(quiet);
+  await ctx.view.click(quiet);
   await ctx.waitForSelector('main [data-quiet="true"]');
+  await ctx.view.press('Escape');
 
   const price = await ctx.view.evaluate(
     "document.querySelector('input[placeholder=Unknown]').value",
@@ -2270,16 +2313,19 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   expect(price).toBe('0.08');
 
-  await ctx.view.click('input[aria-label="Do not disturb"]');
+  await ctx.view.click('main [role=switch][aria-label="Do not disturb"]');
   await ctx.waitForSelector('main [data-quiet="false"]');
   await ctx.clickButton('Save');
-  await ctx.waitForText('at $0.08 a minute');
+  await ctx.waitForSelector('main form[aria-label="Call settings"] button[type=submit]:disabled');
+  await ctx.view.reload();
+  await ctx.waitForSelector('main input[placeholder=Unknown]');
 
-  await ctx.view.evaluate(
-    "document.querySelector('main summary').scrollIntoView({block:'center'})",
+  const savedPrice = await ctx.view.evaluate(
+    "document.querySelector('main input[placeholder=Unknown]').value",
   );
 
-  await ctx.openSummary('Key and privacy');
+  expect(savedPrice).toBe('0.08');
+
   await ctx.clickButton('Disconnect');
   await ctx.waitForButton('Disconnect it');
   await ctx.view.press('Escape');
@@ -2294,6 +2340,7 @@ test('it takes your call once you save the key, writes the note that you ask for
 
   expect(settingsFit).toBe(true);
 
+  await ctx.addMicrophone();
   await ctx.view.cdp('Emulation.clearDeviceMetricsOverride', {});
   await ctx.openPage('Threads');
   await ctx.openPageLink('Conversation');

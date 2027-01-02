@@ -38,6 +38,7 @@ function setupTest() {
               ...(grouped ? { area: 'Yap' as const, nav: [{ to: '/', label: 'Home' }] } : {}),
               name: 'calls',
               Glance: () => <section>Two calls today</section>,
+              SessionControl: () => <button type="button">Silence calls</button>,
               describeLock: () => Promise.resolve('Your call ends.'),
             },
           ],
@@ -165,12 +166,15 @@ test('it keeps session controls separate from the grouped navigation', async () 
 
   const controls = await rendered.findByRole('button', { name: 'Session controls' });
 
+  expect(rendered.queryByText('Silence calls')).toBeNull();
+
   await ctx.user.click(controls);
 
   const session = within(rendered.getByRole('dialog', { name: 'Session controls' }));
 
   const pause = await session.findByRole('button', { name: 'Pause nixie' });
 
+  expect(session.getByRole('button', { name: 'Silence calls' })).toBeVisible();
   expect(rendered.getByRole('button', { name: 'Pause nixie' })).toBe(pause);
 
   expect({

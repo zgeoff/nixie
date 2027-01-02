@@ -3,13 +3,13 @@ import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
-import { Ground } from '../../system/design/ground/ground.tsx';
 import { Icon } from '../../system/design/icon/icon.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { Wordmark } from '../../system/design/wordmark/wordmark.tsx';
 import { useMicrophoneAccess } from '../../system/microphone/use-microphone-access.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { BrowserControl } from './browser-control.tsx';
+import { browserPush } from './browser-push.ts';
 import { PermissionRow } from './permission-row.tsx';
 import type { BrowserPush } from './types.ts';
 
@@ -32,6 +32,45 @@ interface PermissionsPageProps {
 
 export function PermissionsPage(props: PermissionsPageProps): ReactNode {
   const skip = useId();
+
+  return (
+    <main aria-label="Device permissions" className={page}>
+      <div className={pageStyles.stack}>
+        {props.onContinue === undefined ? null : <Wordmark size="small" />}
+        <h1 className={pageStyles.heading}>Device permissions</h1>
+        <PermissionControls push={props.push} />
+        {props.onContinue === undefined ? (
+          <QuietHoursLink />
+        ) : (
+          <>
+            <p id={skip} className={pageStyles.muted}>
+              You can skip both and change them later.
+            </p>
+            <Pressable
+              type="button"
+              label="Continue"
+              aria-describedby={skip}
+              size="large"
+              kind="sky"
+              onClick={props.onContinue}
+            />
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+export function BrowserPermissions(): ReactNode {
+  return (
+    <div className={pageStyles.stack}>
+      <PermissionControls push={browserPush} />
+      <QuietHoursLink />
+    </div>
+  );
+}
+
+function PermissionControls(props: Pick<PermissionsPageProps, 'push'>): ReactNode {
   const microphone = useMicrophoneAccess();
   const [showSettings, setShowSettings] = useState(false);
 
@@ -48,87 +87,65 @@ export function PermissionsPage(props: PermissionsPageProps): ReactNode {
     .exhaustive();
 
   return (
-    <main aria-label="Device permissions" className={page}>
-      <div className={pageStyles.stack}>
-        {props.onContinue === undefined ? null : <Wordmark size="small" />}
-        <h1 className={pageStyles.heading}>Device permissions</h1>
-        <p>Both permissions are optional and apply to this browser.</p>
-        <div>
-          <Ground />
-          <BrowserControl push={props.push} />
-          <PermissionRow
-            name="Microphone"
-            icon={<Icon name="mic" size="24" />}
-            status={status}
-            description="Talk on calls and use voice typing. When you grant access here, nixie briefly tests the microphone."
-            isUnknown={microphone.access === 'unknown' || microphone.access === 'refused'}
-            isOn={microphone.access === 'on'}
-            isDisabled={['checking', 'asking', 'unavailable'].includes(microphone.access)}
-            onChange={() => {
-              if (microphone.access === 'on') {
-                setShowSettings(true);
-              } else {
-                setShowSettings(false);
+    <div>
+      <BrowserControl push={props.push} />
+      <PermissionRow
+        name="Microphone"
+        icon={<Icon name="mic" size="24" />}
+        status={status}
+        description="Calls and voice typing."
+        isUnknown={microphone.access === 'unknown' || microphone.access === 'refused'}
+        isOn={microphone.access === 'on'}
+        isDisabled={['checking', 'asking', 'unavailable'].includes(microphone.access)}
+        onChange={() => {
+          if (microphone.access === 'on') {
+            setShowSettings(true);
+          } else {
+            setShowSettings(false);
 
-                microphone.request();
-              }
-            }}
-          >
-            {match(microphone.access)
-              .with('checking', 'not-asked', 'asking', () => null)
-              .with('unknown', 'refused', () => (
-                <p>
-                  This browser doesn’t report microphone access. Check or block it in site settings
-                  for nixie.
-                </p>
-              ))
-              .with('on', () =>
-                showSettings ? (
-                  <p>
-                    To turn it off, open your browser’s site settings for nixie and block
-                    Microphone.
-                  </p>
-                ) : (
-                  <p>To block access, use your browser’s site settings for nixie.</p>
-                ),
-              )
-              .with('blocked', () => (
-                <p>
-                  Microphone blocked. Allow it in your browser’s site settings for nixie, then try
-                  again.
-                </p>
-              ))
-              .with('failed', () => <p role="alert">Check your microphone and try again.</p>)
-              .with('unavailable', () => (
-                <p>Open nixie over HTTPS in a browser with microphone access.</p>
-              ))
-              .exhaustive()}
-          </PermissionRow>
-          <Ground />
-        </div>
-        {props.onContinue === undefined ? (
-          <div className={pageStyles.rowHeader}>
-            <p className={pageStyles.muted}>Quiet hours apply to all devices.</p>
-            <Link className={pageStyles.sectionLink} to="/notices">
-              Set quiet hours
-            </Link>
-          </div>
-        ) : (
-          <>
-            <p id={skip} className={pageStyles.muted}>
-              You can skip both. To change them later, open Permissions.
+            microphone.request();
+          }
+        }}
+      >
+        {match(microphone.access)
+          .with('checking', 'not-asked', 'asking', () => null)
+          .with('unknown', 'refused', () => (
+            <p>
+              This browser doesn’t report microphone access. Check or block it in site settings for
+              nixie.
             </p>
-            <Pressable
-              type="button"
-              label="Continue"
-              aria-describedby={skip}
-              size="large"
-              kind="sky"
-              onClick={props.onContinue}
-            />
-          </>
-        )}
-      </div>
-    </main>
+          ))
+          .with('on', () =>
+            showSettings ? (
+              <p>
+                To turn it off, open your browser’s site settings for nixie and block Microphone.
+              </p>
+            ) : (
+              <p>To block access, use your browser’s site settings for nixie.</p>
+            ),
+          )
+          .with('blocked', () => (
+            <p>
+              Microphone blocked. Allow it in your browser’s site settings for nixie, then try
+              again.
+            </p>
+          ))
+          .with('failed', () => <p role="alert">Check your microphone and try again.</p>)
+          .with('unavailable', () => (
+            <p>Open nixie over HTTPS in a browser with microphone access.</p>
+          ))
+          .exhaustive()}
+      </PermissionRow>
+    </div>
+  );
+}
+
+function QuietHoursLink(): ReactNode {
+  return (
+    <div>
+      <Link className={pageStyles.sectionLink} to="/notices">
+        Set quiet hours
+      </Link>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
@@ -6,7 +7,6 @@ import { buildOperationKey, buildOperationQuery } from '../../system/act/build-o
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { Ground } from '../../system/design/ground/ground.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { TextField } from '../../system/design/text-field/text-field.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
@@ -15,9 +15,12 @@ import { useBrowserLock } from '../../system/lock/use-browser-lock.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
-// Sets when this browser locks itself. Only a passkey opens a lock, so it shows once you have one, and
-// for as long as a time is set, because removing your last passkey turns nothing off.
-export function AutoLock(): ReactNode {
+interface AutoLockProps {
+  readonly isOnPasskeysPage?: boolean;
+}
+
+// Keep the control available after the last passkey goes, so a delay can still be cleared.
+export function AutoLock(props: AutoLockProps): ReactNode {
   const nixie = useNixieClient();
   const lock = useQuery(buildOperationQuery(nixie, 'devices.read-lock', {}));
   const passkeys = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
@@ -25,12 +28,47 @@ export function AutoLock(): ReactNode {
   const isSet = lock.data !== undefined && lock.data.afterMinutes !== null;
 
   if (!hasPasskey && !isSet && !lock.isError) {
-    return null;
+    if (passkeys.isPending || lock.isPending) {
+      return (
+        <p className={pageStyles.muted} role="status">
+          Checking auto-lock…
+        </p>
+      );
+    }
+
+    if (passkeys.isError) {
+      return (
+        <div className={pageStyles.actions}>
+          <p role="alert">Couldn’t check passkeys. {describeRequestError(passkeys.error)}</p>
+          <Pressable
+            label="Retry"
+            kind="plain"
+            size="small"
+            onClick={() => {
+              void passkeys.refetch();
+            }}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className={pageStyles.rowHeader}>
+        <div>
+          <h2 className={pageStyles.subheading}>Auto-lock</h2>
+          <p className={pageStyles.muted}>Add a passkey to turn on auto-lock.</p>
+        </div>
+        {props.isOnPasskeysPage === true ? null : (
+          <Link className={pageStyles.sectionLink} to="/passkeys">
+            Passkeys
+          </Link>
+        )}
+      </div>
+    );
   }
 
   return (
-    <>
-      <Ground />
+    <div className={pageStyles.stack}>
       <h2 className={pageStyles.subheading}>Auto-lock this browser</h2>
       {lock.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {lock.isError ? (
@@ -64,10 +102,9 @@ export function AutoLock(): ReactNode {
         <AutoLockForm afterMinutes={lock.data.afterMinutes} key={lock.data.lockNumber} />
       )}
       <p className={css({ maxWidth: '70ch', textStyle: 'note', color: 'text.muted' })}>
-        Use a passkey to unlock all nixie tabs in this browser. Calls keep playing when it locks
-        automatically. You can still read notices on the lock screen unless your device hides them.
+        Auto-lock covers all nixie tabs in this browser. Calls keep playing.
       </p>
-    </>
+    </div>
   );
 }
 

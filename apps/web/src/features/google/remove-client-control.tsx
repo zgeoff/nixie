@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
-import { useRef } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { ConfirmButtons } from '../../system/design/confirm-buttons/confirm-buttons.tsx';
+import { ConfirmationDialog } from '../../system/design/confirmation-dialog/confirmation-dialog.tsx';
 import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { GoogleSetup } from './types.ts';
 import { useGoogleChange } from './use-google-change.ts';
 
@@ -16,27 +15,30 @@ export interface RemoveClientControlProps {
 }
 
 export function RemoveClientControl(props: RemoveClientControlProps): ReactNode {
-  const trigger = useRef<HTMLButtonElement>(null);
   const remove = useGoogleChange('google.remove-client', props.setup);
+
+  const keep = () => {
+    props.onOpenChange(false);
+    remove.reset();
+  };
 
   return (
     <>
       <Pressable
-        ref={trigger}
         kind="plain"
         size="medium"
         label="Remove the client"
         disabled={props.disabled}
-        aria-expanded={props.isOpen}
+        aria-haspopup="dialog"
         onClick={() => {
           props.onOpenChange(true);
         }}
       />
       {props.isOpen ? (
-        <div aria-label="Remove the client" className={pageStyles.stack} role="group">
+        <ConfirmationDialog heading="Remove the client?" onDismiss={remove.isPending ? null : keep}>
           <p>
-            Remove {props.setup.clientID}? nixie erases its secret. You can connect an account again
-            once you save a client.
+            nixie will erase the secret for {props.setup.clientID}. Save a client to connect another
+            account.
           </p>
           <ConfirmButtons
             pending={remove.isPending}
@@ -53,18 +55,14 @@ export function RemoveClientControl(props: RemoveClientControlProps): ReactNode 
                 },
               );
             }}
-            onCancel={() => {
-              props.onOpenChange(false);
-              remove.reset();
-              trigger.current?.focus();
-            }}
+            onCancel={keep}
           />
-        </div>
+          <PressWait press={remove.press} />
+          {remove.error === null ? null : (
+            <p role="alert">{describePressError('The client was not removed.', remove.error)}</p>
+          )}
+        </ConfirmationDialog>
       ) : null}
-      <PressWait press={remove.press} />
-      {remove.error === null ? null : (
-        <p role="alert">{describePressError('The client was not removed.', remove.error)}</p>
-      )}
     </>
   );
 }

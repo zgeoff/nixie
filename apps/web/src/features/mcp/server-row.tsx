@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { ActionMenu } from '../../system/design/action-menu/action-menu.tsx';
 import { Disclosure } from '../../system/design/disclosure/disclosure.tsx';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { DisconnectControl } from './disconnect-control.tsx';
@@ -21,10 +21,20 @@ export interface ServerRowProps {
 // One server: how it is connected, what keeps it from working, and each tool it offers.
 export function ServerRow(props: ServerRowProps): ReactNode {
   const server = props.server;
-  const [editing, setEditing] = useState<'initial' | 'open' | 'closed'>('initial');
+  const [opened, setOpened] = useState<'change' | 'disconnect' | null>(null);
 
   return (
-    <li aria-label={server.name} className={pageStyles.row}>
+    <li
+      aria-label={server.name}
+      className={css({
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr)',
+        gap: '2',
+        paddingBlock: '4',
+        borderBottomWidth: '1px',
+        borderColor: 'border.hairline',
+      })}
+    >
       <div className={pageStyles.rowHeader}>
         <div className={pageStyles.actions}>
           <h2 className={css({ textStyle: 'panelTitle' })}>{server.name}</h2>
@@ -32,24 +42,37 @@ export function ServerRow(props: ServerRowProps): ReactNode {
             {formatServerAccess(server)}
           </span>
         </div>
-        {editing === 'open' ? null : (
-          <div className={pageStyles.actions}>
-            {server.access === 'key' ? null : (
-              <SignInControl returnURL={props.returnURL} server={server} />
-            )}
-            <Pressable
-              kind="plain"
-              size="small"
-              label="Change"
-              autoFocus={editing === 'closed'}
-              onClick={() => {
-                setEditing('open');
-              }}
-            />
-            <DisconnectControl server={server} />
-          </div>
-        )}
+        <div className={pageStyles.actions}>
+          {server.access === 'key' ? null : (
+            <SignInControl returnURL={props.returnURL} server={server} />
+          )}
+          <ActionMenu
+            label={`Actions for ${server.name}`}
+            items={[
+              {
+                label: 'Change',
+                onSelect: () => {
+                  setOpened('change');
+                },
+              },
+              {
+                label: 'Disconnect',
+                onSelect: () => {
+                  setOpened('disconnect');
+                },
+              },
+            ]}
+          />
+        </div>
       </div>
+      {opened === 'disconnect' ? (
+        <DisconnectControl
+          server={server}
+          onClose={() => {
+            setOpened(null);
+          }}
+        />
+      ) : null}
       {server.about === null ? null : <span>{server.about}</span>}
       <span className={pageStyles.muted}>
         {server.url}
@@ -61,8 +84,7 @@ export function ServerRow(props: ServerRowProps): ReactNode {
           {server.signIn.scopes.length === 0 ? 'None specified' : server.signIn.scopes.join(', ')}
         </p>
       )}
-      {editing !== 'open' &&
-      server.access !== 'key' &&
+      {server.access !== 'key' &&
       (server.access === 'needs-sign-in' || props.returnURL === null) ? (
         <ReturnAddress returnURL={props.returnURL} />
       ) : null}
@@ -74,10 +96,10 @@ export function ServerRow(props: ServerRowProps): ReactNode {
           : {server.trouble.reason}. It tries again <ShownTime atMs={server.trouble.nextTryAtMs} />.
         </p>
       )}
-      {editing === 'open' ? (
+      {opened === 'change' ? (
         <ServerForm
           onClose={() => {
-            setEditing('closed');
+            setOpened(null);
           }}
           returnURL={props.returnURL}
           server={server}

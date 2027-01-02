@@ -73,7 +73,7 @@ test('it saves the requested limit and shows if the limit has already changed ag
   await user.click(settings);
 
   const limit = await rendered.findByRole('textbox', {
-    name: 'Times in a row agents may wake each other',
+    name: 'Wake limit',
   });
 
   expect(rendered.router.state.location.pathname).toBe('/thread-settings');

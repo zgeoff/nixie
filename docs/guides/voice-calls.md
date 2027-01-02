@@ -25,7 +25,7 @@ hold the whole text.
    Without a price, the "Spending" page shows the cost of a call as unknown. When you change the
    model, fill in the price again.
 
-To replace the key or disconnect, open "Key and privacy" under "Grok Voice".
+Under "Grok Voice", choose "Replace API key" or "Disconnect".
 
 ## Make a call
 
@@ -50,8 +50,8 @@ A ring reaches you as a notice, also while nixie is open, so [turn on notices](n
 browser you want it on. Press the notice to open the thread of the agent that rang you, and press
 "Answer". Under "Settings", choose how long a ring waits. Then press "Save".
 
-You can still receive rings during [quiet hours](notices.md#set-quiet-hours). To stop every ring for
-a while, tick "Do not disturb" in "Call settings". To try a ring, ask for one, such as "Ring me now,
-to test it."
+You can still receive rings during [quiet hours](notices.md#set-quiet-hours). To silence incoming
+calls on all devices, open "Session controls" and turn on "Do not disturb". You can also change this
+in "General" or "Call settings" in Tinker.
 
 To change how the assistant talks on a call, edit "Calls" on the "Instructions" page.
