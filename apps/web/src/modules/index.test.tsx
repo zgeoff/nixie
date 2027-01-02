@@ -182,7 +182,15 @@ test('it enables uploads on the account already used for pictures then changes t
 
   expect(ctx.readChanges()).toStrictEqual([
     { operation: 'models.allow', input: { connectionID: 'grove', purpose: 'recordings' } },
-    { operation: 'recordings.change', input: { connectionID: 'grove', model: 'ear' } },
+    {
+      operation: 'recordings.change',
+      input: {
+        connectionID: 'grove',
+        model: 'ear',
+        dollarsPerQuestion: null,
+        dollarsPerSecond: null,
+      },
+    },
   ]);
 });
 

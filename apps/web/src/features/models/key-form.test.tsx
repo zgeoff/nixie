@@ -38,6 +38,7 @@ test('it keeps the submitted account and its uses together until the save finish
   const ctx = setupTest();
 
   ctx.stub.updateValue('models.connect', { connectionID: 'grove', pending: false });
+  ctx.stub.updateValue('models.allow', null);
 
   const gate = ctx.stub.hold('models.connect');
 
@@ -63,10 +64,14 @@ test('it keeps the submitted account and its uses together until the save finish
 
   gate.resolve();
 
-  await ctx.page.findByRole('button', { name: 'Connect' });
+  await ctx.page.findByText('Grove connected. Setup complete.');
 
   expect(ctx.page.queryByLabelText('Key')).not.toBeInTheDocument();
-  expect(ctx.stub.calls.filter((call) => call.operation === 'models.connect')).toHaveLength(1);
+
+  expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual([
+    'models.connect',
+    'models.allow',
+  ]);
 });
 
 test('it takes a new ID for a key that you paste again after Cancel', async () => {
