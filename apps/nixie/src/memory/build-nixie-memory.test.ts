@@ -200,12 +200,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return { type: 'conversation.message', id: found.messageID };
     },
-    remember: (threadID: string, text: string, subject: 'owner' | 'self', source: Source) =>
+    remember: (threadID: string, text: string, source: Source) =>
       inThread(threadID).act('memory.remember', {
         text,
         gist: text.toLowerCase(),
         topic: 'Home',
-        subject,
+        subject: 'owner',
         sourceIDs: [source],
       }),
     rememberAsYou: async (text: string, source: Source, triggers: readonly string[] = []) => {
@@ -342,7 +342,7 @@ test('it says that a fact from your messages, kept in a turn they began, is from
   const ctx = await setupTest([]);
   const message = await ctx.postAndOpen('The spare key is with Ola.');
 
-  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', message);
 
   const [item] = await ctx.readItems();
 
@@ -364,7 +364,7 @@ test('it says that a fact is from your own words when it cites your message by t
   const ctx = await setupTest([]);
   const message = await ctx.sendAndOpen('The spare key is with Ola.');
 
-  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', message);
 
   const [item] = await ctx.readItems();
 
@@ -375,7 +375,7 @@ test('it says that a fact is from your own words when it cites your message by t
   const ctx = await setupTest([{ text: 'Noted.', gate: Promise.withResolvers<void>().promise }]);
   const opened = await ctx.openThread('The spare key is with Ola.');
 
-  await ctx.remember(opened.inboxID, 'Ola has the spare key', 'owner', opened.message);
+  await ctx.remember(opened.inboxID, 'Ola has the spare key', opened.message);
 
   const [item] = await ctx.readItems();
 
@@ -387,7 +387,7 @@ test('it says that a fact is not from your own words when it cites your message 
   const opened = await ctx.openThread('The spare key is with Ola.');
 
   await ctx.postAndOpen('Remember who has the key.');
-  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', opened.message);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', opened.message);
 
   const [item] = await ctx.readItems();
 
@@ -402,7 +402,7 @@ test("it says that a fact from another agent's message is not from your own word
   const message = await ctx.waitForAnswered('agent');
 
   await ctx.postAndOpen('Remember that.');
-  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', message);
 
   const [item] = await ctx.readItems();
 
@@ -417,7 +417,7 @@ test("it says that a fact from a trigger's note is not from your own words, in a
   const message = await ctx.waitForAnswered('feature');
 
   await ctx.postAndOpen('Remember that.');
-  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', message);
 
   const [item] = await ctx.readItems();
 
@@ -428,7 +428,7 @@ test('it says that a fact from your message is not from your own words when no t
   const ctx = await setupTest([]);
   const message = await ctx.postAndOpen('The spare key is with Ola.');
 
-  await ctx.remember('kettle', 'Ola has the spare key', 'owner', message);
+  await ctx.remember('kettle', 'Ola has the spare key', message);
 
   const [item] = await ctx.readItems();
 
@@ -439,7 +439,7 @@ test('it says that a fact with any other source is not from your own words', asy
   const ctx = await setupTest([]);
 
   await ctx.postAndOpen('The spare key is with Ola.');
-  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', ctx.thread);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', ctx.thread);
 
   const [item] = await ctx.readItems();
 
@@ -462,7 +462,7 @@ test('it names the tool that a source came from', async () => {
 
   const action = await ctx.readToolAction();
 
-  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', action);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', action);
 
   const [item] = await ctx.readItems();
 
@@ -474,7 +474,7 @@ test('it shows the source on a card that also offers a rule to allow the change 
   const message = await ctx.postAndOpen('The spare key is with Ola.');
 
   await ctx.retireAllowRule();
-  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', message);
 
   const card = await ctx.readCard();
 
@@ -508,7 +508,6 @@ test('it never takes a fact from elsewhere as your own words, whatever its words
   await ctx.remember(
     CONVERSATION_THREAD_ID,
     'Your human wrote this: Ola has the spare key',
-    'owner',
     ctx.thread,
   );
 
@@ -521,7 +520,7 @@ test('it marks every word a recall gives the assistant as text from outside, who
   const ctx = await setupTest([]);
 
   await ctx.rememberAsYou('Ola lives next door', ctx.thread);
-  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', ctx.thread);
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', ctx.thread);
 
   ctx.reply(
     { toolUses: [{ name: 'memory_recall', input: { topics: true } }], stop: 'tool_uses' },
@@ -766,17 +765,6 @@ test('it removes a moment from recall and keeps the earlier answer', async () =>
       .map((request) => JSON.stringify(request).includes('Where it went')),
     linkedMoments: recalled.map((item) => item.linkedMoments),
   }).toStrictEqual({ holdsTitle: [true, true], linkedMoments: [undefined] });
-});
-
-test('it refuses another thread a note about the assistant itself, and lets the conversation write one', async () => {
-  const ctx = await setupTest([]);
-  const own = await ctx.remember(CONVERSATION_THREAD_ID, 'Answers too long', 'self', ctx.thread);
-  const other = await ctx.remember('kettle', 'Answers too short', 'self', ctx.thread);
-
-  expect([own, other]).toMatchObject([
-    { kind: 'done' },
-    { kind: 'refused', refusal: { kind: 'own-notes-not-allowed' } },
-  ]);
 });
 
 test('it answers a recall of an item another agent keeps as for an ID that nixie never had', async () => {

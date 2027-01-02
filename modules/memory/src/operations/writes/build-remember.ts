@@ -11,7 +11,6 @@ import { makeHiddenProbe } from '../../items/make-hidden-probe.ts';
 import { pickTopicSpelling } from '../../items/pick-topic-spelling.ts';
 import { readContentRefusal } from '../../items/read-content-refusal.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
-import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import { readProvenance } from '../../items/read-provenance.ts';
 import { readWriter } from '../../items/read-writer.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
@@ -120,21 +119,16 @@ async function readRememberedBody(
   };
 }
 
-async function readRememberRefusal(
+function readRememberRefusal(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   body: StoredBody,
   action: ActionOrigin,
 ): Promise<MemoryRefusal | null> {
-  const ownNotes = await readOwnNotesRefusal(tx, parts, action, [body.subject]);
-
-  return (
-    ownNotes ??
-    readContentRefusal(tx, {
-      body,
-      sources: body.sources,
-      pointsToNote: !parts.isOwner(action.actor),
-      isHidden: makeHiddenProbe(tx, parts, action.actor),
-    })
-  );
+  return readContentRefusal(tx, {
+    body,
+    sources: body.sources,
+    pointsToNote: !parts.isOwner(action.actor),
+    isHidden: makeHiddenProbe(tx, parts, action.actor),
+  });
 }

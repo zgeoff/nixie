@@ -243,9 +243,6 @@ export interface MemoryOptions {
 
   // Whether only the owner's messages came in as the asking turn began.
   readonly probeOwnTurn: (wired: WiredRead, action: AskingAction) => Promise<boolean>;
-
-  // Whether a thread may write the assistant's notes about itself. Left out: no thread may.
-  readonly readOwnNotesGrant?: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
 export interface AskingAction extends Pick<ActionOrigin, 'cause'> {
@@ -264,7 +261,6 @@ export type RefusalKind =
   | 'not-retired'
   | 'unchanged'
   | 'damaged'
-  | 'own-notes-not-allowed'
   | 'empty-move'
   | 'same-topic'
   | 'topic-too-long'

@@ -47,15 +47,6 @@ export interface MemoryHostOptions {
   // whether only the owner's messages came in as the asking turn began. Left out: they did
   readonly probeOwnTurn?: () => boolean;
 
-  // whether threads may write the assistant's notes about itself, or which. Left out: every thread may.
-  readonly allowsOwnNotes?: boolean | ((threadID: string) => boolean);
-
-  // memory gets no port that says which threads may write those notes
-  readonly omitsOwnNotesPort?: true;
-
-  // where the transcript of every thread opened
-  readonly readOpenedSeq?: () => number;
-
   // the policy asks the owner before each change the assistant makes
   readonly asksBeforeAssistantChanges?: true;
 
@@ -122,11 +113,10 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
         });
       }),
 
-    // The assistant at work on a thread, which its changes and reads then name. The threads that
-    // started that one come after it.
-    inThread: (...threadIDs: readonly string[]) =>
+    // The assistant at work on a thread, which its changes and reads then name.
+    inThread: (threadID: string) =>
       host.host.capability(ASSISTANT, THREAD_REACH, {
-        cause: threadIDs.map((id) => ({ type: 'threads.thread', id })),
+        cause: [{ type: 'threads.thread', id: threadID }],
       }),
     writeLetter: () =>
       host.write(built.letters, async (tx) => {
@@ -284,23 +274,13 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
       [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
     ...(options.index === undefined ? {} : { index: options.index }),
     readThreadModel: () => Promise.resolve({ model: 'scripted-1' }),
-    readTranscript: () => Promise.resolve({ openedSeq: options.readOpenedSeq?.() ?? 0 }),
+    readTranscript: () => Promise.resolve({ openedSeq: 0 }),
     describeRecord: (_wired, _action, subject) => Promise.resolve(`the ${subject.type}`),
 
     // Every message a test sends is the owner's.
     probeOwnMessage: (_wired, _action, source) =>
       Promise.resolve(source.type === 'threads.message'),
     probeOwnTurn: () => Promise.resolve(options.probeOwnTurn?.() ?? true),
-    ...(options.omitsOwnNotesPort === true
-      ? {}
-      : {
-          readOwnNotesGrant: (_wired, threadID) => {
-            const allows = options.allowsOwnNotes ?? true;
-            const isGranted = typeof allows === 'function' ? allows(threadID) : allows;
-
-            return Promise.resolve(isGranted);
-          },
-        }),
   });
 
   const letters = buildLetters();

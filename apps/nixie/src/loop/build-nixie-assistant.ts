@@ -222,9 +222,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       running.readThreadModel(wired, threadID),
     readTranscript: (wired, action): Promise<{ readonly openedSeq: number } | null> =>
       running.readTranscript(wired, action),
-    readCallParent: needs.readCallParent,
-    readOrdinaryOwnNotes: async (wired, threadID) =>
-      (await inboxes.readParticipation(wired, threadID)) !== null,
   });
 
   const momentKeeping = buildNixieMoments({
