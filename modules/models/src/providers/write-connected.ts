@@ -22,6 +22,10 @@ export async function writeConnected(tx: WriteTx<ModelsScope>, connection: NewCo
     signedInBy: connection.actionID,
   });
 
+  if (connection.ref !== null) {
+    await tx.withdrawQuestions({ type: 'models.connection', id: connection.connectionID });
+  }
+
   await tx.append({
     kind: ACCOUNT_KINDS.activated,
     subject: { type: 'models.connection', id: connection.connectionID },

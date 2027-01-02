@@ -114,6 +114,71 @@ test('it asks again for a new destination and uses the fresh permission', async 
   expect(approved.conversation.waiting).toBeNull();
 });
 
+test('it withdraws a pending choice for a revoked permission and keeps an unrelated one', async () => {
+  const ctx = await setupTest();
+  const hill = await ctx.connect('Hill', 'lily-elm-sage');
+
+  const connectionID = hill.connectionID;
+
+  await ctx.owner.act('models.allow', { connectionID, purpose: 'conversation' });
+  await ctx.owner.act('models.allow', { connectionID, purpose: 'activity' });
+
+  const choice = { provider: 'orchard', connectionID, model: 'pear-1' };
+
+  ctx.hold('models.choose');
+
+  await ctx.assistant.attempt('models.choose', { conversation: choice });
+  await ctx.assistant.attempt('models.choose', { small: choice });
+
+  const before = await ctx.readOpenCards();
+
+  expect(before).toHaveLength(2);
+
+  await ctx.owner.act('models.revoke', { connectionID, purpose: 'conversation' });
+  await ctx.owner.act('models.allow', { connectionID, purpose: 'conversation' });
+
+  const after = await ctx.readOpenCards();
+
+  expect(after.map((card) => card.description?.fields[0]?.label)).toStrictEqual(['Small requests']);
+});
+
+test('it withdraws only the open cards for the rotated or retired account', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.connect('Orchard', 'sage-cedar-peach');
+  const second = await ctx.connect('Lake', 'hazel-parsley-plum');
+
+  ctx.hold('models.allow');
+
+  for (const account of [first, second]) {
+    await ctx.assistant.attempt('models.allow', {
+      connectionID: account.connectionID,
+      purpose: 'conversation',
+    });
+  }
+
+  const before = await ctx.readOpenCards();
+
+  expect(before).toHaveLength(2);
+
+  await ctx.owner.act('models.replace', {
+    connectionID: first.connectionID,
+    expectedRevision: 1,
+    sameAccount: true,
+    key: 'yellow-tulip-sage',
+  });
+
+  const rotated = await ctx.readOpenCards();
+
+  await ctx.owner.act('models.disconnect', { connectionID: second.connectionID });
+
+  const after = await ctx.readOpenCards();
+
+  expect({
+    rotated: rotated.map((card) => card.description?.sentence),
+    after,
+  }).toStrictEqual({ rotated: ['Allow conversation for Lake (The orchard)'], after: [] });
+});
+
 test('it refuses rotation from a stale approval after another key took its place', async () => {
   const ctx = await setupTest();
   const connected = await ctx.connect('Garden', 'mint-tulip-pear');

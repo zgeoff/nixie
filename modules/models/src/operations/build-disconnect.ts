@@ -82,6 +82,8 @@ export function buildDisconnect(
         await credential.remove(tx, row.ref);
       }
 
+      await tx.withdrawQuestions({ type: 'models.connection', id: connectionID });
+
       await tx.append({
         kind: ACCOUNT_KINDS.retired,
         subject: { type: 'models.connection', id: connectionID },

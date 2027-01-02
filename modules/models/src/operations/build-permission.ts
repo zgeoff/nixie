@@ -39,7 +39,7 @@ export function buildPermission(
         ...CHANGES_MODELS,
         widensAccess: allow,
         effects: effects.pick(read.providerID, [given.purpose]),
-        uses: [{ type: 'models.connection', id: given.connectionID }],
+        uses: read.uses,
         contacts:
           !allow || read.origin === null
             ? []

@@ -71,7 +71,8 @@ export function buildReplace(
           ...impact.fields,
           {
             label: 'Waiting requests',
-            value: 'All waiting requests will use this same account with its new credential.',
+            value:
+              'Approved requests waiting to run will use the new credential. Pending approvals for this account will close.',
           },
           { label: 'Last day', value: given.lastDay ?? 'Not set' },
         ],

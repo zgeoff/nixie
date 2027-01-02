@@ -109,21 +109,23 @@ export function ChoiceFields(props: ChoiceFieldsProps): ReactNode {
       </div>
       {picked === null || found === null ? null : (
         <>
-          <AccountPicker
-            purpose={props.purpose}
-            provider={picked.provider}
-            connectionID={picked.connectionID ?? null}
-            onPick={(connectionID) => {
-              props.onPick(
-                buildChoice(props.current, {
-                  provider: picked.provider,
-                  model: picked.model,
-                  effort: picked.effort,
-                  ...(connectionID === null ? {} : { connectionID }),
-                }),
-              );
-            }}
-          />
+          {found.provider.connect === 'none' ? null : (
+            <AccountPicker
+              purpose={props.purpose}
+              provider={picked.provider}
+              connectionID={picked.connectionID ?? null}
+              onPick={(connectionID) => {
+                props.onPick(
+                  buildChoice(props.current, {
+                    provider: picked.provider,
+                    model: picked.model,
+                    effort: picked.effort,
+                    ...(connectionID === null ? {} : { connectionID }),
+                  }),
+                );
+              }}
+            />
+          )}
           {picked.connectionID === undefined && found.provider.connect !== 'none' ? (
             <p className={pageStyles.muted}>Choose an account before this model can run.</p>
           ) : null}

@@ -42,7 +42,10 @@ export function createAccounts(
     return {
       isAvailable: use !== undefined && isInstalled(tx.wired, use),
       providerID: product?.id ?? null,
-      uses: row === undefined ? [] : [{ type: 'models.connection', id: row.connection_id }],
+      uses: [
+        { type: 'models.connection', id: input.connectionID },
+        ...(grant === undefined ? [] : [{ type: 'models.permission', id: grant.grant_id }]),
+      ],
       label: row === undefined ? input.connectionID : await readLabel(tx, row),
       provider: product?.name ?? row?.provider ?? 'Unknown provider',
       origin: use?.origin ?? null,
@@ -112,9 +115,13 @@ export function createAccounts(
       await use.stop?.(tx.wired, grant.grant_id, actor);
     }
 
+    const subject = { type: 'models.permission', id: grant.grant_id } as const;
+
+    await tx.withdrawQuestions(subject);
+
     await tx.append({
       kind: ACCOUNT_KINDS.revoked,
-      subject: { type: 'models.permission', id: grant.grant_id },
+      subject,
       clear: { ...input },
     });
 

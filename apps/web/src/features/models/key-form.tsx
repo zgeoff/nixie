@@ -132,8 +132,9 @@ export function KeyForm(props: KeyFormProps): ReactNode {
       ) : (
         <>
           <p>
-            Waiting requests and all permitted uses will use the new sign-in for {account.label}. To
-            change billing accounts, connect a new account.
+            All permitted uses and approved requests waiting to run will use the new sign-in for{' '}
+            {account.label}. Pending approvals for this account will close. To change billing
+            accounts, connect a new account.
           </p>
           <p className={pageStyles.muted}>
             Permitted uses ·{' '}
