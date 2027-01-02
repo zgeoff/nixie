@@ -52,3 +52,37 @@ test('it cancels a press that the browser wants only after the page closed', asy
 
   expect(choices).toStrictEqual(['cancel']);
 });
+
+test('it cancels a press that the browser wants just as the page closes', async () => {
+  const sheet = Promise.withResolvers<void>();
+  const asked = Promise.withResolvers<void>();
+  const choices: PressChoice[] = [];
+  const hook = renderHook(() => useAddWithPasskey());
+
+  act(() => {
+    void hook.result.current.run(async (_label, waitForPress) => {
+      await sheet.promise;
+
+      const press = waitForPress();
+
+      asked.resolve();
+
+      const choice = await press;
+
+      choices.push(choice);
+
+      return { kind: 'not-added', sentence: 'No passkey was added.' };
+    }, '');
+  });
+
+  // the page closes before React draws the wait
+  await act(async () => {
+    sheet.resolve();
+
+    await asked.promise;
+
+    hook.unmount();
+  });
+
+  expect(choices).toStrictEqual(['cancel']);
+});

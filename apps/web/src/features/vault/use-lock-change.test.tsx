@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
+import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -54,4 +55,40 @@ test('it ends a change whose press the browser wants only after the page closed'
   sheet.resolve();
 
   await expect(ended.promise).resolves.toBe('the key is overwritten');
+});
+
+test('it ends a change whose press the browser wants just as the page closes', async () => {
+  const ctx = setupTest();
+  const sheet = Promise.withResolvers<void>();
+  const asked = Promise.withResolvers<void>();
+  const ended = mock<() => void>();
+
+  const rendered = ctx.show(async (waitForPress) => {
+    await sheet.promise;
+
+    const press = waitForPress();
+
+    asked.resolve();
+
+    try {
+      await press;
+    } finally {
+      ended();
+    }
+
+    return null;
+  });
+
+  await userEvent.click(rendered.getByRole('button', { name: 'Change the locks' }));
+
+  // the page closes before React draws the wait
+  await act(async () => {
+    sheet.resolve();
+
+    await asked.promise;
+
+    rendered.unmount();
+  });
+
+  expect(ended).toHaveBeenCalledTimes(1);
 });
