@@ -40,7 +40,7 @@ export function createSignInRunner<Profile>(deps: ModelsDeps<Profile>): SignInRu
     code: CodeProvider,
   ): Promise<number | null> => {
     const read = await context.read(async (tx) => ({
-      signIn: await readSignIn(tx, code.id),
+      signIn: await readSignIn(tx, code.connectionID),
       holds: await tx.readHolds(),
     }));
 
@@ -56,15 +56,15 @@ export function createSignInRunner<Profile>(deps: ModelsDeps<Profile>): SignInRu
       const reason = isRestored ? RESTORED : pickOverReason(signIn.state);
 
       await context.write((tx) =>
-        writeFailed(tx, { provider: code.id, subjectID: signIn.subjectID, reason }),
+        writeFailed(tx, { connectionID: code.connectionID, subjectID: signIn.subjectID, reason }),
       );
 
-      lastLooks.delete(code.id);
+      lastLooks.delete(code.connectionID);
 
       return null;
     }
 
-    const last = lastLooks.get(code.id);
+    const last = lastLooks.get(code.connectionID);
     const heldUntilMs = last?.subjectID === signIn.subjectID ? last.nextAtMs : 0;
 
     if (heldUntilMs > context.atMs) {
@@ -74,38 +74,57 @@ export function createSignInRunner<Profile>(deps: ModelsDeps<Profile>): SignInRu
     const look = await runLook(context, code, signIn);
 
     if (look.nextInMs === null) {
-      lastLooks.delete(code.id);
+      lastLooks.delete(code.connectionID);
 
       return null;
     }
 
     const nextAtMs = context.atMs + look.nextInMs;
 
-    lastLooks.set(code.id, { subjectID: signIn.subjectID, nextAtMs, block: look.block });
+    lastLooks.set(code.connectionID, { subjectID: signIn.subjectID, nextAtMs, block: look.block });
 
     // A code that has just come lasts longer than the wait for it did.
     return signIn.state === 'asked' ? nextAtMs : Math.min(nextAtMs, signIn.endsAtMs);
   };
 
+  const readPending = async (tx: ReadTx<ModelsScope>) => {
+    const rows = await tx.db
+      .selectFrom('models_attempts as a')
+      .innerJoin('models_connections as c', 'a.connection_id', 'c.connection_id')
+      .select(['c.provider', 'a.action_id', 'c.connection_id'])
+      .where('a.state', '<>', 'failed')
+      .where('c.retired', '=', 0)
+      .whereRef('c.revision', '=', 'a.revision')
+      .execute();
+
+    return rows.flatMap((row) => {
+      const code = codes.find((candidate) => candidate.id === row.provider);
+
+      return code === undefined
+        ? []
+        : [
+            {
+              ...code,
+              connectionID: row.connection_id,
+              actionID: toTagged<ActionID>(row.action_id),
+            },
+          ];
+    });
+  };
+
   return {
     hasCodes: codes.length > 0,
     reaches: async (tx) => {
-      const rows = await tx.db
-        .selectFrom('models_sign_ins')
-        .select(['provider', 'action_id'])
-        .where('state', '<>', 'failed')
-        .execute();
+      const pending = await readPending(tx);
 
-      return rows.flatMap((row) => {
-        const code = codes.find((candidate) => candidate.id === row.provider);
-
-        return code === undefined
-          ? []
-          : [{ origin: code.signIn.signInOrigin, coveredBy: toTagged<ActionID>(row.action_id) }];
-      });
+      return pending.map((code) => ({
+        origin: code.signIn.signInOrigin,
+        coveredBy: code.actionID,
+      }));
     },
     runSignIns: async (context) => {
-      const times = await Promise.all(codes.map((code) => runSignIn(context, code)));
+      const pending = await context.read(readPending);
+      const times = await Promise.all(pending.map((code) => runSignIn(context, code)));
 
       const due = times.filter((time) => time !== null);
 
@@ -119,7 +138,9 @@ export function createSignInRunner<Profile>(deps: ModelsDeps<Profile>): SignInRu
   };
 }
 
-function collectCodeProviders<Profile>(deps: ModelsDeps<Profile>): readonly CodeProvider[] {
+function collectCodeProviders<Profile>(
+  deps: ModelsDeps<Profile>,
+): readonly Omit<CodeProvider, 'connectionID'>[] {
   return deps.providers.flatMap((provider) => {
     const credential = deps.credentials[provider.id];
 

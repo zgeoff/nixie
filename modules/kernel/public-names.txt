@@ -190,6 +190,12 @@
 @heynixie/kernel EventEnvelope.shortID
 @heynixie/kernel EventEnvelope.subject
 @heynixie/kernel EventID
+@heynixie/kernel EventMigration
+@heynixie/kernel EventMigration.kinds
+@heynixie/kernel EventMigration.name
+@heynixie/kernel EventMigration.up
+@heynixie/kernel EventMigration.up.clear
+@heynixie/kernel EventMigration.up.payload
 @heynixie/kernel Feature
 @heynixie/kernel Feature.about
 @heynixie/kernel Feature.features
@@ -276,6 +282,7 @@
 @heynixie/kernel HostPlan.importActors.onImport
 @heynixie/kernel HostPlan.importActors.role
 @heynixie/kernel HostPlan.importActors.state
+@heynixie/kernel HostPlan.formerOperations
 @heynixie/kernel HostPlan.log
 @heynixie/kernel HostPlan.network
 @heynixie/kernel HostPlan.onAnswered
@@ -290,6 +297,7 @@
 @heynixie/kernel HostPlan.scrubPayload
 @heynixie/kernel HostPlan.scrubText
 @heynixie/kernel HostPlan.services
+@heynixie/kernel HostPlan.upgrade
 @heynixie/kernel HostPlan.whenUnknown
 @heynixie/kernel HostPlan.whenUnknown.change
 @heynixie/kernel HostPlan.whenUnknown.read
@@ -1168,11 +1176,6 @@
 @heynixie/kernel defineCapabilities.rows
 @heynixie/kernel defineFeature
 @heynixie/kernel defineFeature.eventMigrations
-@heynixie/kernel defineFeature.eventMigrations.kinds
-@heynixie/kernel defineFeature.eventMigrations.name
-@heynixie/kernel defineFeature.eventMigrations.up
-@heynixie/kernel defineFeature.eventMigrations.up.clear
-@heynixie/kernel defineFeature.eventMigrations.up.payload
 @heynixie/kernel defineFeature.forget
 @heynixie/kernel defineFeature.migrations
 @heynixie/kernel defineFeature.name
@@ -1215,11 +1218,6 @@
 @heynixie/kernel isUseAllowed
 @heynixie/kernel listEventMigrations
 @heynixie/kernel listEventMigrations.migrations
-@heynixie/kernel listEventMigrations.migrations.kinds
-@heynixie/kernel listEventMigrations.migrations.name
-@heynixie/kernel listEventMigrations.migrations.up
-@heynixie/kernel listEventMigrations.migrations.up.clear
-@heynixie/kernel listEventMigrations.migrations.up.payload
 @heynixie/kernel listEventMigrations.owner
 @heynixie/kernel listOwnerSchemas
 @heynixie/kernel listOwnerSchemas.migrations
@@ -1343,6 +1341,7 @@
 @heynixie/kernel/test-utils TestHostOptions.capabilities.rows
 @heynixie/kernel/test-utils TestHostOptions.features
 @heynixie/kernel/test-utils TestHostOptions.findGrant
+@heynixie/kernel/test-utils TestHostOptions.formerOperations
 @heynixie/kernel/test-utils TestHostOptions.ids
 @heynixie/kernel/test-utils TestHostOptions.importActors
 @heynixie/kernel/test-utils TestHostOptions.log
@@ -1360,6 +1359,7 @@
 @heynixie/kernel/test-utils TestHostOptions.scrubText
 @heynixie/kernel/test-utils TestHostOptions.services
 @heynixie/kernel/test-utils TestHostOptions.startMs
+@heynixie/kernel/test-utils TestHostOptions.upgrade
 @heynixie/kernel/test-utils TestHostOptions.whenUnknown
 @heynixie/kernel/test-utils TestHostOptions.workers
 @heynixie/kernel/test-utils buildMarket

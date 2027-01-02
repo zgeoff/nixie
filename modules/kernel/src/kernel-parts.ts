@@ -323,6 +323,7 @@ export interface KernelContext {
   // What becomes of a send that can't be settled, for one whose operation doesn't say.
   readonly whenUnknown: HostPlan<readonly Feature[]>['whenUnknown'];
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
+  readonly formerOperations?: ReadonlyMap<string, string>;
   readonly operations: InstalledOperations;
 
   // What a forget of each subject type means. A type of a feature that is left out isn't here.

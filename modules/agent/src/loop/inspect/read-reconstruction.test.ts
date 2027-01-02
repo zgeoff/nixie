@@ -35,6 +35,7 @@ test('it leaves the body unavailable when a request start lost its selection', a
   await ctx.garden.appendRecord({
     kind: LOOP_KINDS.requestStarted,
     clear: {
+      account: null,
       turnID: 'bed-turn',
       requestID: 'unrecorded-selection',
       purpose: 'turn',
@@ -103,6 +104,7 @@ test.each([
   await ctx.garden.appendRecord({
     kind: LOOP_KINDS.requestStarted,
     clear: {
+      account: null,
       turnID: 'summary-turn',
       requestID: 'summarize-tray',
       purpose: 'compaction',

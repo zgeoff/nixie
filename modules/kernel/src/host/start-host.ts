@@ -262,6 +262,7 @@ async function runStart<
     scrubPayload: plan.scrubPayload,
     failures: start.failures,
     outbox: plan.outbox,
+    formerOperations: new Map(plan.formerOperations),
     onAnswered: plan.onAnswered ?? null,
     readPrivateFiles: start.services.find((service) => service.readPrivateFiles !== undefined)
       ?.readPrivateFiles,
@@ -441,6 +442,12 @@ async function runStart<
   // Before any sweep settles a result, so nothing acts or is kept before a service can do its part,
   // such as cut the secrets it loads.
   await waitForServices(running, plan.clock, plan.log);
+
+  const upgrade = plan.upgrade;
+
+  if (!setup && upgrade !== undefined) {
+    await opened.context.write((tx) => upgrade(tx.wired));
+  }
 
   // Before any sweep or worker: what was about to go out may have gone since the copy was taken.
   if (store.copy !== null) {

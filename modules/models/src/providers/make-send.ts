@@ -1,23 +1,20 @@
 import type { ChosenModel } from '@heynixie/agent';
 import { SecretRefusedError } from '@heynixie/secrets';
-import type { SecretHandle } from '@heynixie/secrets';
+import type { SealedSecret } from '@heynixie/secrets';
 import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import { match } from 'ts-pattern';
 
 // Sends with the sealed key. A key that secrets won't place reads as the provider's own refusal, so
 // an adapter reports it with no knowledge of secrets.
-export function makeSend<Profile>(
-  credential: SecretHandle | undefined,
-  ref: string | null,
-): ChosenModel<Profile>['send'] {
-  if (credential === undefined || ref === null) {
+export function makeSend<Profile>(secret: SealedSecret | null): ChosenModel<Profile>['send'] {
+  if (secret === null) {
     return (network, url, init) =>
       network.fetch(url, { ...init, headers: pickOwnHeaders(new Headers(init.headers)) });
   }
 
   return async (network, url, init) => {
     try {
-      return await network.fetch(url, { ...init, secret: credential.seal(ref) });
+      return await network.fetch(url, { ...init, secret });
     } catch (error) {
       const status = error instanceof SecretRefusedError ? pickRefusalStatus(error) : null;
 

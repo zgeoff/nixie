@@ -20,6 +20,7 @@ import type { ClientRead, HeldUse, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
 import type { AttachedHandle, KeptSecret, SecretOptions } from './attach-use.ts';
 import { canHoldSecret } from './can-hold-secret.ts';
+import { createKeyTransfer } from './create-key-transfer.ts';
 import { createPuts } from './create-puts.ts';
 import { createRemovals } from './create-removals.ts';
 import { createRenewals } from './create-renewals.ts';
@@ -34,6 +35,7 @@ import { mergeOwnSites } from './merge-own-sites.ts';
 import { readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
 import { parseOwnRef } from './parse-own-ref.ts';
+import { pickApprovedSites } from './pick-approved-sites.ts';
 import { pickSites } from './pick-sites.ts';
 import { readBrowserSignIn } from './read-browser-sign-in.ts';
 import { readRepeatedType } from './read-repeated-type.ts';
@@ -46,6 +48,7 @@ import type { ServiceTables } from './sites-projection.ts';
 import { toHolderPrefix } from './to-holder-prefix.ts';
 import { toSecretUse } from './to-secret-use.ts';
 import type { SealedFor } from './to-secret-use.ts';
+import { TRANSFERS_MIGRATION, TRANSFERS_PROJECTION } from './transfers-projection.ts';
 import type { SecretsOptions, SecretsService } from './types.ts';
 import { writeSignInAction } from './write-sign-in-action.ts';
 
@@ -59,6 +62,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   const sealed = new WeakMap<SealedSecret, HeldUse>();
 
   // By the start of each ref, which names the feature and the type.
+  const transfers = new Map<string, string>();
+
+  const holderOf = (ref: string) => transfers.get(ref) ?? toHolderPrefix(ref);
+
   const holders = new Map<string, SecretOptions>();
   const hooks = new Map<string, SignInHooks>();
 
@@ -83,9 +90,15 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       SITES_MIGRATION,
       SIGN_INS_MIGRATION,
       PENDING_SIGN_INS_MIGRATION,
+      TRANSFERS_MIGRATION,
     ],
   });
 
+  const readTransfers = kit.readPort((tx) =>
+    tx.db.selectFrom('secrets_transfers').selectAll().execute(),
+  );
+
+  const transfer = createKeyTransfer({ kit, holders, stored, getRunning }, transfers);
   const readSites = kit.readPort(readOwnSites);
   const findSignInAction = kit.readPort(readSignInAction);
   const noteSignInAction = kit.port(writeSignInAction);
@@ -101,7 +114,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   };
 
   const findShapeOf = (ref: string, own: SitesRead | undefined): ValueShape | undefined =>
-    findValueShape(own, holders.get(toHolderPrefix(ref)));
+    findValueShape(own, holders.get(holderOf(ref)));
 
   // Adds the kept value as a start would, once a put's sites are written. New sites may give the
   // value parts, which are scrubbed each on its own too.
@@ -118,9 +131,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     stored,
     keyHolder,
     getContext: () => getRunning().context,
-    isRevealable: (ref) => holders.get(toHolderPrefix(ref))?.isRevealable === true,
+    isRevealable: (ref) => holders.get(holderOf(ref))?.isRevealable === true,
     readRefusal: (tx, ref) =>
-      holders.get(toHolderPrefix(ref))?.readRevealRefusal?.(tx.wired, ref) ?? Promise.resolve(null),
+      holders.get(holderOf(ref))?.readRevealRefusal?.(tx.wired, ref) ?? Promise.resolve(null),
   });
 
   const values = createValueWrites({
@@ -128,7 +141,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     stored,
     scrub,
     getRunning,
-    findSealRefusal: (ref, own) => findSealRefusal(own, holders.get(toHolderPrefix(ref))),
+    findSealRefusal: (ref, own) => findSealRefusal(own, holders.get(holderOf(ref))),
     findShape: findShapeOf,
     readKeptIntoScrub,
   });
@@ -147,7 +160,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const door = getRunning().door;
 
       if (given.signIn === undefined) {
-        const holder = holders.get(toHolderPrefix(ref));
+        const holder = holders.get(holderOf(ref));
 
         door.cutRequests(ref, pickSites({ kind: 'own', ...next }, holder));
       } else {
@@ -175,7 +188,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   const readClient = kit.readPort(async (tx, ref: string): Promise<ClientRead> => {
     const own = await readOwnSites(tx, parseSecretRef(ref));
 
-    const sites = pickSites(own, holders.get(toHolderPrefix(ref)));
+    const sites = pickSites(own, holders.get(holderOf(ref)));
 
     const read = await stored.readValue(tx, parseSecretRef(ref));
 
@@ -191,7 +204,32 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     const context = getRunning().context;
 
     const read = await context.read(async (tx) => {
-      const own = await readSites(tx.wired, target.ref);
+      if (holders.get(holderOf(target.ref)) !== target.options) {
+        throw new SecretRefusedError('This key has changed holders.');
+      }
+
+      let own = await readSites(tx.wired, target.ref);
+
+      if (target.scope !== undefined) {
+        const scoped = target.options.scoped;
+
+        if (scoped === undefined || own.kind === 'lost') {
+          throw new SecretRefusedError('This key is no longer available.');
+        }
+
+        const binding = target.scope.binding;
+        const grantID = target.scope.grantID;
+
+        const approved = await scoped.readGrant(tx.wired, target.ref, grantID, binding);
+
+        const installed = Object.hasOwn(scoped.bindings, binding)
+          ? scoped.bindings[binding]
+          : undefined;
+
+        const sites = pickApprovedSites(approved, installed);
+
+        own = { kind: 'own', sites };
+      }
 
       return {
         own,
@@ -263,11 +301,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   });
 
   const buildHandle = (prefix: string, own: SecretOptions): AttachedHandle => {
-    const parseOwn = (ref: string): SecretRef => parseOwnRef({ prefix, options: own }, ref);
+    const parseOwn = (ref: string): SecretRef =>
+      parseOwnRef({ prefix, options: own, holderOf }, ref);
 
     return {
       begin: (tx, asked) => signIns.begin(prefix, tx, asked),
-      put: (tx, asked, key) => puts.put({ prefix, options: own }, tx, asked, key),
+      put: (tx, asked, key) => puts.put({ prefix, options: own, holderOf }, tx, asked, key),
       sealUnder: (tx, refs, key) =>
         values.seal(
           tx.wired,
@@ -278,7 +317,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       listSealed: (tx) => values.listSealed(tx.wired, prefix),
       readDoesOpen: (tx, key) => values.readDoesOpen(tx.wired, prefix, key),
       remove: (tx, ref, given) => {
-        if (!ref.startsWith(prefix)) {
+        if (holderOf(ref) !== prefix) {
           return Promise.resolve(false);
         }
 
@@ -292,7 +331,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         const all = await listAll(tx.wired);
 
         const kept = all.heads.filter(
-          (head) => head.ref.startsWith(prefix) && !all.withdrawn.includes(head.ref),
+          (head) => holderOf(head.ref) === prefix && !all.withdrawn.includes(head.ref),
         );
 
         return {
@@ -312,7 +351,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
           removed: [
             ...all.removing.map((ref) => ({ ref, outcome: 'pending' as const })),
             ...all.removed,
-          ].filter((entry) => entry.ref.startsWith(prefix)),
+          ].filter((entry) => holderOf(entry.ref) === prefix),
         };
       },
       sign: async (ref, bytes) => {
@@ -324,7 +363,17 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         return signature;
       },
+      cutGrant: (ref, grantID) => getRunning().door.cutGrant(parseOwn(ref), grantID),
+      sealFor: (ref, binding, grantID) => {
+        const target = { ref: parseOwn(ref), options: own, scope: { binding, grantID } };
+
+        return seal({ ref: target.ref, grantID, readUse: () => readUse(target) });
+      },
       seal: (ref, part, expiryPart) => {
+        if (own.scoped !== undefined) {
+          throw new SecretRefusedError('Choose an approved use for this key.');
+        }
+
         const target = { ref: parseOwn(ref), options: own };
 
         return seal({ ref: target.ref, part, expiryPart, readUse: () => readUse(target) });
@@ -332,7 +381,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     };
   };
 
-  const parts = { kit, stored, holders, getRunning, readUse };
+  const parts = { kit, stored, holderOf, holders, getRunning, readUse };
   const removals = createRemovals({ ...parts, readRemoving });
 
   const signIns = createSignIns({
@@ -345,12 +394,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const ref = sealed.get(secret)?.ref;
       const feature = holder.slice(0, holder.indexOf('/') + 1);
 
-      return ref?.startsWith(feature) === true ? ref : null;
+      return ref !== undefined && holderOf(ref).startsWith(feature) ? ref : null;
     },
     readClient,
     readGrants,
     checkReplace: async (tx, holder, ref, next) => {
-      const kept = ref.startsWith(holder) ? await readSites(tx.wired, parseSecretRef(ref)) : null;
+      const kept = holderOf(ref) === holder ? await readSites(tx.wired, parseSecretRef(ref)) : null;
       const version = kept === null ? null : await readVersion(tx.wired, parseSecretRef(ref));
 
       if (kept === null || version === null) {
@@ -397,12 +446,14 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
   return {
     key: SECRETS_SERVICE,
+    transfer,
     owner: kit.feature({
       operations: sealedReads.operations,
       workers: [removals.worker, createRenewals(parts), signIns.worker],
       projections: [
         kit.projection(stored.projection),
         kit.projection(SITES_PROJECTION),
+        kit.projection(TRANSFERS_PROJECTION),
         kit.projection(PENDING_SIGN_INS_PROJECTION),
       ],
     }),
@@ -462,6 +513,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
       const readKnown = async () => {
         await context.read(async (tx) => {
+          for (const move of await readTransfers(tx.wired)) {
+            transfers.set(move.ref, move.holder);
+          }
+
           const sites = await readEveryOwnSites(tx.wired);
 
           await stored.readIntoScrub(tx, (ref) => findShapeOf(ref, sites.get(ref)));
@@ -499,6 +554,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
             release();
           }
 
+          transfers.clear();
           holders.clear();
           hooks.clear();
           keyHolder?.dropKeys();
@@ -513,6 +569,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
 // Throws at the start for a release's sites that a put would refuse, before any request goes by them.
 function parseReleaseSites(given: SecretOptions): SecretOptions {
+  if (given.scoped !== undefined) {
+    for (const sites of Object.values(given.scoped.bindings)) {
+      parseSites(sites);
+    }
+  }
+
   const releaseSites = given.releaseSites?.map((sites) => parseSites(sites));
 
   return releaseSites === undefined ? given : { ...given, releaseSites };

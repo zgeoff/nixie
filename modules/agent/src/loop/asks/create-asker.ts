@@ -6,6 +6,7 @@ import type { BuiltLoop } from '../build-loop-feature.ts';
 import { createGuestHolder } from '../service/create-guest-holder.ts';
 import { openChosenProvider } from '../service/open-chosen-provider.ts';
 import type { ChosenModel, LoopServiceOptions } from '../service/types.ts';
+import { toRequestAccount } from '../state/to-request-account.ts';
 import type { AskRow } from '../state/types.ts';
 import { waitForAbort } from '../turn/wait-for-abort.ts';
 import type { LoopScope } from '../types.ts';
@@ -211,18 +212,24 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       model: placed.chosen.model,
     };
 
+    const account = toRequestAccount(placed.chosen.choice);
+
     placed.live.requestID = requestID;
 
     const event = await tx.append({
       kind: ASK_KINDS.started,
       subject: { type: AGENT_ASK_TYPE, id: requestID },
-      clear: { ...named, requestID },
+      clear: { ...named, requestID, account },
       payload: {},
     });
 
     return {
       ...named,
       request_id: requestID,
+      connection_id: account?.connectionID ?? null,
+      grant_id: account?.grantID ?? null,
+      account_purpose: account?.accountPurpose ?? null,
+      price_basis: account?.priceBasis ?? null,
       started_at_ms: event.atMs,
       started_seq: event.seq,
     };

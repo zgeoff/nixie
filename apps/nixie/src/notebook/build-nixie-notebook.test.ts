@@ -539,6 +539,7 @@ test.each([
   const connected = await ctx.you.act('models.connect', {
     provider: 'openrouter',
     key: 'the-orchard-key',
+    label: 'Garden',
   });
 
   await ctx.writeAsAssistant({

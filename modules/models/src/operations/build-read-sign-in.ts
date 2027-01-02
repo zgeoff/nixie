@@ -6,7 +6,7 @@ import { readSignIn } from '../sign-in/read-sign-in.ts';
 import type { ModelsScope } from '../types.ts';
 
 const readSignInInput = z.strictObject({
-  provider: z.string().describe("The provider's ID, as models_read gives it."),
+  connectionID: z.string().describe('The account ID from models_read.'),
 });
 
 const readSignInOutput = z
@@ -32,7 +32,7 @@ export function buildReadSignIn(): Operation<
     describe: () => ({ sentence: 'Show the code of a sign-in', fields: [] }),
     sources: () => [],
     apply: async (tx, input) => {
-      const signIn = await readSignIn(tx, input.provider);
+      const signIn = await readSignIn(tx, input.connectionID);
 
       if (signIn?.state !== 'waiting' || signIn.endsAtMs <= tx.nowMs) {
         return done(null);

@@ -2,113 +2,117 @@ import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { ACCOUNT_KINDS } from '../accounts/accounts-projection.ts';
+import type { AccountDeps } from '../accounts/types.ts';
 import { CHANGES_MODELS } from '../constants.ts';
-import { readConnection } from '../providers/read-connection.ts';
 import { writeConnected } from '../providers/write-connected.ts';
 import { writeAsked } from '../sign-in/write-asked.ts';
-import type { ModelsDeps, ModelsScope, Provider } from '../types.ts';
+import type { ModelsScope } from '../types.ts';
+import { keyInput } from './key-input.ts';
 
-const connectInput = z.strictObject({
-  provider: z.string().describe("The provider's ID, as models.read gives it."),
-  key: z
+const input = z.strictObject({
+  provider: z.string().describe("The provider's ID from models_read."),
+  label: z
     .string()
     .trim()
     .min(1)
-    .optional()
-    .describe('The key or token to paste. Leave it out for a provider that signs in with a code.'),
-  lastDay: z.iso.date().optional().describe('The last day the key works, such as 2027-09-01.'),
+    .max(120)
+    .describe('A name to distinguish this account from others at the same provider.'),
+  ...keyInput,
 });
 
-const connectRefusal = z.discriminatedUnion('kind', [
+const output = z.object({ connectionID: z.string(), pending: z.boolean() });
+
+const refusal = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('no-provider'), provider: z.string() }),
   z.object({ kind: z.literal('takes-no-key'), name: z.string() }),
   z.object({ kind: z.literal('needs-key'), name: z.string(), asks: z.string() }),
 ]);
 
-type ConnectRefusal = z.infer<typeof connectRefusal>;
-
-// It reaches nothing itself. A wrong key shows at its first use, and a worker asks the provider for a
-// code. The provider's places are in the contacts, so this action stands in for the user's answer
-// when a request goes there.
-export function buildConnect<Profile>(
-  deps: ModelsDeps<Profile>,
-): Operation<ModelsScope, z.infer<typeof connectInput>, null, ConnectRefusal> {
-  const find = (id: string) => deps.providers.find((provider) => provider.id === id);
+export function buildConnect(
+  deps: AccountDeps,
+): Operation<ModelsScope, z.infer<typeof input>, z.infer<typeof output>, z.infer<typeof refusal>> {
+  const find = (id: string) => deps.products.find((item) => item.id === id);
 
   return {
     description:
-      'Connects a model provider with a pasted key or starts a plan sign-in. The current connection works until the new one takes its place. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.',
-    input: connectInput,
-    output: z.null(),
-    refusal: connectRefusal,
-    describeRefusal: describeConnectRefusal,
-    impact: (input) => {
-      const provider = find(input.provider);
+      'Connects a new model account with a pasted key or a sign-in code. Use models_allow for each permitted use afterwards. A key pasted in chat stays in the transcript.',
+    input,
+    output,
+    refusal,
+    secret: { input: ['key'] },
+    describeRefusal: (problem) =>
+      match(problem)
+        .with({ kind: 'no-provider' }, (given) => `This nixie has no provider ${given.provider}.`)
+        .with({ kind: 'takes-no-key' }, (given) => `${given.name} takes no key here.`)
+        .with({ kind: 'needs-key' }, (given) => `${given.name} needs a key. ${given.asks}`)
+        .exhaustive(),
+    impact: (given) => {
+      const product = find(given.provider);
 
       return {
         ...CHANGES_MODELS,
         widensAccess: true,
-        contacts: provider === undefined ? [] : collectContacts(provider),
+        contacts:
+          product?.connect.kind === 'code'
+            ? [product.connect.signInOrigin, ...new Set(product.purposes.map((use) => use.origin))]
+            : [],
       };
     },
-    secret: { input: ['key'] },
-    describe: (input) => ({
-      sentence: `Connect ${find(input.provider)?.name ?? input.provider}`,
-      fields: input.lastDay === undefined ? [] : [{ label: 'Last day', value: input.lastDay }],
+    describe: (given) => ({
+      sentence: `Connect ${given.label} to ${find(given.provider)?.name ?? given.provider}`,
+      fields: given.lastDay === undefined ? [] : [{ label: 'Last day', value: given.lastDay }],
     }),
-    apply: async (tx, input) => {
-      const provider = find(input.provider);
+    apply: async (tx, given) => {
+      const product = find(given.provider);
 
-      if (provider === undefined) {
-        return refuse({ kind: 'no-provider', provider: input.provider } as const);
+      if (product === undefined) {
+        return refuse({ kind: 'no-provider', provider: given.provider } as const);
       }
 
-      const credential = deps.credentials[provider.id];
-      const connect = provider.connect;
+      const credential = deps.credentials[product.id];
 
-      if (connect.kind === 'code' && input.key === undefined) {
-        await writeAsked(tx, provider.id, tx.action.id);
-
-        return done(null);
+      if (
+        credential === undefined ||
+        product.connect.kind === 'none' ||
+        (product.connect.kind === 'code' && given.key !== undefined)
+      ) {
+        return refuse({ kind: 'takes-no-key', name: product.name } as const);
       }
 
-      if (connect.kind !== 'paste' || credential === undefined) {
-        return refuse({ kind: 'takes-no-key', name: provider.name } as const);
+      if (product.connect.kind === 'paste' && given.key === undefined) {
+        return refuse({
+          kind: 'needs-key',
+          name: product.name,
+          asks: product.connect.asks,
+        } as const);
       }
 
-      if (input.key === undefined) {
-        return refuse({ kind: 'needs-key', name: provider.name, asks: connect.asks } as const);
-      }
+      const subject = tx.newSubject('models.connection');
+      const connectionID = subject.id;
 
-      const connection = await readConnection(tx, provider, deps.credentials);
-
-      await writeConnected(tx, {
-        provider: provider.id,
-        credential,
-        ref: connection.ref,
-        key: input.key,
-        label: 'a key you pasted',
-        actionID: tx.action.id,
-        lastDay: input.lastDay,
+      await tx.append({
+        kind: ACCOUNT_KINDS.created,
+        subject,
+        clear: { provider: product.id },
+        payload: { label: given.label },
       });
 
-      return done(null);
+      if (given.key === undefined) {
+        await writeAsked(tx, connectionID, tx.action.id, 0);
+      } else {
+        await writeConnected(tx, {
+          connectionID,
+          revision: 0,
+          credential,
+          ref: null,
+          key: given.key,
+          actionID: tx.action.id,
+          lastDay: given.lastDay,
+        });
+      }
+
+      return done({ connectionID, pending: given.key === undefined });
     },
   };
-}
-
-function describeConnectRefusal(refusal: ConnectRefusal): string {
-  return match(refusal)
-    .with({ kind: 'no-provider' }, (refused) => `This nixie has no provider ${refused.provider}.`)
-    .with({ kind: 'takes-no-key' }, (refused) => `${refused.name} takes no key here.`)
-    .with({ kind: 'needs-key' }, (refused) => `${refused.name} needs a key. ${refused.asks}`)
-    .exhaustive();
-}
-
-function collectContacts<Profile>(provider: Provider<Profile>) {
-  const origin = provider.reaches.origin;
-  const within = provider.reaches.within;
-  const site = within === undefined ? origin : { origin, within };
-
-  return provider.connect.kind === 'code' ? [site, provider.connect.signInOrigin] : [site];
 }

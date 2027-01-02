@@ -1,8 +1,9 @@
 import type { ChosenModel, ModelChoice, ModelUsage } from '@heynixie/agent';
 import type { Actor, FeatureNetwork, WiredRead } from '@heynixie/kernel';
-import type { DefaultSignIn, SecretHandle, Sites } from '@heynixie/secrets';
+import type { DefaultSignIn, ScopedHandle, Sites } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { z } from 'zod';
+import type { AccountTables, Product } from './accounts/types.ts';
 import type { CopyRow } from './copies/types.ts';
 import type { addedModelSchema } from './settings/added-model-schema.ts';
 import type { modelsValuesSchema } from './settings/models-values-schema.ts';
@@ -84,7 +85,12 @@ export interface CodeSignIn {
     signal: AbortSignal,
   ) => Promise<
     | { readonly kind: 'waiting' }
-    | { readonly kind: 'accepted'; readonly token: string; readonly account: string }
+    | {
+        readonly kind: 'accepted';
+        readonly token: string;
+        readonly account: string;
+        readonly identity?: string;
+      }
     | { readonly kind: 'refused'; readonly reason: string }
   >;
 }
@@ -129,7 +135,11 @@ export interface Provider<Profile> {
   readonly buildProfile: (choice: ModelChoice, added?: AddedModel) => Profile;
 
   // Dollars, or null when no price is known. A model with an entry of the user's costs what added says.
-  readonly findPrice: (model: string, usage: ModelUsage, added?: AddedModel) => number | null;
+  readonly findPrice: (
+    model: string,
+    usage: ModelUsage,
+    added?: Pick<AddedModel, 'prices'>,
+  ) => number | null;
 }
 
 // What the distribution sets nixie up with, until the user chooses.
@@ -180,12 +190,13 @@ export type ReadModel<Profile> = ChosenModel<Profile> | WaitingModel;
 
 export type ProviderState = 'connected' | 'not-connected' | 'ended' | 'key-refused';
 
-export type Credentials = Readonly<Record<string, SecretHandle>>;
+export type Credentials = Readonly<Record<string, ScopedHandle>>;
 
 // What every read of a choice needs of the start.
 export interface ModelsDeps<Profile> {
   readonly providers: readonly Provider<Profile>[];
   readonly credentials: Credentials;
+  readonly products: readonly Product[];
   readonly first: FirstModel | null;
 
   // How many days before a key's last one the assistant hears of it.
@@ -235,14 +246,26 @@ export interface SignInRow {
   ends_at_ms: number | null;
 }
 
-export type ModelsTables = SettingsTables<'models', 'settings'> & {
-  readonly models_providers: ProviderRow;
-  readonly models_sign_ins: SignInRow;
-  readonly models_copies: CopyRow;
-};
+export type ModelsTables = SettingsTables<'models', 'settings'> &
+  AccountTables & {
+    readonly models_attempts: Omit<SignInRow, 'provider'> & {
+      connection_id: string;
+      revision: number;
+    };
+    readonly models_providers: ProviderRow;
+    readonly models_sign_ins: SignInRow;
+    readonly models_copies: CopyRow;
+  };
 
 export interface ModelsScope {
   readonly name: 'models';
   readonly tables: ModelsTables;
-  readonly subjects: 'models.settings' | 'models.provider' | 'models.sign-in' | 'models.copy';
+  readonly subjects:
+    | 'models.settings'
+    | 'models.provider'
+    | 'models.sign-in'
+    | 'models.copy'
+    | 'models.connection'
+    | 'models.permission'
+    | 'models.import';
 }

@@ -21,6 +21,12 @@ export const PROVIDER_KINDS = {
 export const SIGN_IN_SUBJECT_TYPE = 'models.sign-in';
 
 export const SIGN_IN_KINDS = {
+  asked: 'models.code-asked',
+  started: 'models.code-started',
+  failed: 'models.code-failed',
+} as const;
+
+export const LEGACY_SIGN_IN_KINDS = {
   asked: 'models.connect-asked',
   started: 'models.connect-started',
   failed: 'models.connect-failed',

@@ -56,10 +56,17 @@ async function setupTest() {
 test('it tells the model that the key it runs on ends soon, once the warning time begins', async () => {
   const ctx = await setupTest();
 
-  await ctx.owner.act('models.connect', {
+  const connected = await ctx.owner.act('models.connect', {
     provider: 'orchard',
     key: 'key-1',
+    label: 'Pear trees',
     lastDay: '2027-03-04',
+  });
+
+  const connectionID = connected.connectionID;
+
+  await ctx.owner.act('models.choose', {
+    conversation: { connectionID, provider: 'orchard', model: 'pear-1' },
   });
 
   const blocks = await ctx.read('first');
@@ -76,15 +83,23 @@ test('it tells the model that the key it runs on ends soon, once the warning tim
 test('it tells the model nothing of a key that is more than the warning time from its end, or that only another agent uses', async () => {
   const ctx = await setupTest();
 
-  await ctx.owner.act('models.connect', {
+  const connected = await ctx.owner.act('models.connect', {
     provider: 'orchard',
     key: 'key-1',
+    label: 'Pear trees',
     lastDay: '2027-03-05',
+  });
+
+  const connectionID = connected.connectionID;
+
+  await ctx.owner.act('models.choose', {
+    conversation: { connectionID, provider: 'orchard', model: 'pear-1' },
   });
 
   await ctx.owner.act('models.connect', {
     provider: 'meadow',
     key: 'key-2',
+    label: 'Wildflowers',
     lastDay: '2027-03-02',
   });
 

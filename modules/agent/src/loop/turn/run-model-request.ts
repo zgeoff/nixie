@@ -10,6 +10,7 @@ import type {
   SentTo,
 } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { toRequestAccount } from '../state/to-request-account.ts';
 import type { RequestPurpose } from '../state/types.ts';
 import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -144,6 +145,8 @@ async function runOpenedRequest(
 
   const recorded = await run.ctx.write(async (tx) => {
     const id = tx.newID();
+    const choice = model.choice;
+    const account = toRequestAccount(model.choice);
 
     const event = await appendLoopEvent(tx, threadID, LOOP_KINDS.requestStarted, {
       clear: {
@@ -151,7 +154,14 @@ async function runOpenedRequest(
         requestID: id,
         purpose: start.purpose,
         contextWindow: model.contextWindow,
-        choice: { ...model.choice },
+        choice: {
+          provider: choice.provider,
+          model: choice.model,
+          effort: choice.effort,
+          ...(choice.cacheFor === undefined ? {} : { cacheFor: choice.cacheFor }),
+          ...(choice.upstream === undefined ? {} : { upstream: choice.upstream }),
+        },
+        account,
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
         ...(run.isTurnFull ? { isFull: true } : {}),
         selection: toJsonObject({
@@ -170,7 +180,7 @@ async function runOpenedRequest(
       requestID: id,
       startedAtMs: tx.nowMs,
       startedSeq: event.seq,
-      sentTo: { provider: model.provider, model: model.model },
+      sentTo: { provider: model.provider, model: model.model, ...account },
     };
   });
 

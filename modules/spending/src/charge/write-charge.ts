@@ -27,6 +27,7 @@ export async function writeCharge(
         : { type: CHARGE_SUBJECT_TYPE, id: before.subject_id },
     clear: {
       tool,
+      inference: charge.inference ?? null,
       key: charge.key,
       date: await readToday(tx, readZone),
       micros: charge.dollars === null ? null : toMicrosUp(charge.dollars),

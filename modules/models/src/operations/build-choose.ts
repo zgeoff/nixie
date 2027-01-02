@@ -18,6 +18,11 @@ import type {
 } from '../types.ts';
 
 const choiceInput = z.strictObject({
+  connectionID: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('The account to use. An unbound choice waits for you to select one.'),
   provider: z.string().describe("The provider's ID, as models.read gives it."),
   model: z.string().describe("The model's ID, as models.read gives it."),
   effort: z.string().optional().describe("The model's usual effort when left out."),
@@ -183,7 +188,7 @@ function formatChoice<Profile>(
   const model = provider?.models.find((candidate) => candidate.id === choice.model);
   const effort = choice.effort === undefined ? '' : ` · ${choice.effort}`;
 
-  return `${provider?.name ?? choice.provider} · ${model?.name ?? choice.model}${effort}`;
+  return `${provider?.name ?? choice.provider} · ${model?.name ?? choice.model}${effort}${choice.connectionID === undefined ? '' : ` · ${choice.connectionID}`}`;
 }
 
 function showWindow(label: string, tokens: number | null | undefined): ShownField[] {
@@ -267,6 +272,7 @@ function pickChoice<Profile>(
 
   return {
     provider: provider.id,
+    ...(asked.connectionID === undefined ? {} : { connectionID: asked.connectionID }),
     model: model.id,
     effort,
     ...(asked.cacheFor === undefined ? {} : { cacheFor: asked.cacheFor }),

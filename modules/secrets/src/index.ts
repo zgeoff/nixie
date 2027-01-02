@@ -1,3 +1,4 @@
+export { parseSites } from './binding/parse-sites.ts';
 export type { SealedSecret } from '@heynixie/kernel';
 export { parseBase64url } from './key-holder/parse-base64url.ts';
 export type { KeyHolder, ValueKey } from './key-holder/types.ts';
@@ -14,6 +15,7 @@ export type {
   RemoveOptions,
   RemovedSecret,
   SealableHandle,
+  ScopedHandle,
   SecretHandle,
   SecretOptions,
   SecretsList,

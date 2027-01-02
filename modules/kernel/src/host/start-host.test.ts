@@ -101,6 +101,41 @@ async function setupTest(policy: Policy = allowAll, services: readonly Service[]
   };
 }
 
+test('it runs the distribution upgrade in a wired write before serving requests', async () => {
+  const kit = defineFeature<object>()({
+    name: 'orchard',
+    subjects: { plot: { shortIDPrefix: 'plt', forget: 'plain' } },
+    migrations: [],
+  });
+
+  const feature = kit.feature({
+    operations: {},
+    projections: [
+      kit.projection({
+        name: 'upgrade',
+        version: 1,
+        kinds: ['orchard.upgraded'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+  });
+
+  const upgrade = kit.port(async (tx) => {
+    await tx.append({
+      kind: 'orchard.upgraded',
+      subject: tx.newSubject('orchard.plot'),
+      payload: { area: 44 },
+    });
+  });
+
+  const host = await startTestHost({ features: [feature], upgrade });
+  const changes = await host.readKindPayloads('orchard.upgraded');
+
+  expect(changes).toStrictEqual([{ kind: 'present', payload: { area: 44 } }]);
+});
+
 test('#act runs an allowed operation and projects its event', async () => {
   const ctx = await setupTest();
   const result = await ctx.plant('north');

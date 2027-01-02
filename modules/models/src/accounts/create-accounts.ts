@@ -1,0 +1,173 @@
+import type { ActionID, FeatureKit, ReadTx, WriteTx } from '@heynixie/kernel';
+import { toTagged } from '@zgeoff/std';
+import { readConnection } from '../providers/read-connection.ts';
+import type { ModelsScope } from '../types.ts';
+import { ACCOUNT_KINDS } from './accounts-projection.ts';
+import { readAccount } from './read-account.ts';
+import { readLabel } from './read-label.ts';
+import type { AccountDeps, Resolution } from './types.ts';
+import { writeGrant } from './write-grant.ts';
+
+interface Selection {
+  connectionID: string;
+  model: string;
+  grantID?: string;
+}
+
+interface Access {
+  readonly connectionID: string;
+  readonly purpose: string;
+}
+
+export function createAccounts(
+  kit: Pick<FeatureKit<ModelsScope>, 'port' | 'readPort'>,
+  deps: AccountDeps,
+) {
+  const describe = async (tx: ReadTx<ModelsScope>, input: Access) => {
+    const row = await readAccount(tx, input.connectionID);
+
+    const product = deps.products.find((candidate) => candidate.id === row?.provider);
+    const use = product?.purposes.find((candidate) => candidate.id === input.purpose);
+
+    const grant = await readGrant(tx, input);
+
+    return {
+      label: row === undefined ? input.connectionID : await readLabel(tx, row),
+      provider: product?.name ?? row?.provider ?? 'Unknown provider',
+      origin: use?.origin ?? null,
+      within: use?.within,
+      disclosure: use?.disclosure ?? 'This use is unavailable.',
+      basis: JSON.stringify([row?.revision, grant?.grant_id, use?.sites]),
+    };
+  };
+
+  const allow = async (
+    tx: WriteTx<ModelsScope>,
+    input: Access,
+    actionID: ActionID,
+    operation: string,
+  ) => {
+    const row = await readAccount(tx, input.connectionID);
+
+    const product = deps.products.find((candidate) => candidate.id === row?.provider);
+    const use = product?.purposes.find((candidate) => candidate.id === input.purpose);
+
+    if (row === undefined || row.ref === null) {
+      return 'missing' as const;
+    }
+
+    if (use === undefined || (use.allowOperation ?? 'models.allow') !== operation) {
+      return 'unsupported' as const;
+    }
+
+    const existing = await readGrant(tx, input);
+
+    if (existing !== undefined) {
+      return null;
+    }
+
+    await writeGrant(tx, { ...input, sites: use.sites, actionID, importedEventID: null });
+
+    return null;
+  };
+
+  const revoke = async (tx: WriteTx<ModelsScope>, input: Access) => {
+    const grant = await readGrant(tx, input);
+    const row = await readAccount(tx, input.connectionID);
+
+    if (row === undefined || grant === undefined) {
+      return;
+    }
+
+    await tx.append({
+      kind: ACCOUNT_KINDS.revoked,
+      subject: { type: 'models.permission', id: grant.grant_id },
+      clear: { ...input },
+    });
+
+    const ref = row.ref;
+
+    if (ref !== null) {
+      tx.afterCommit(() => deps.credentials[row.provider]?.cutGrant(ref, grant.grant_id));
+    }
+  };
+
+  return {
+    describe,
+    allow,
+    revoke,
+    forPurpose: (purpose: string) => ({
+      resolve: kit.readPort((tx, selection: Selection) =>
+        resolveAccount(tx, deps, { ...selection, purpose }),
+      ),
+      describe: kit.readPort((tx, connectionID: string) => describe(tx, { connectionID, purpose })),
+      allow: kit.port((tx, connectionID: string, actionID: ActionID, operation: string) =>
+        allow(tx, { connectionID, purpose }, actionID, operation),
+      ),
+    }),
+  };
+}
+
+function readGrant(tx: ReadTx<ModelsScope>, input: Access) {
+  return tx.db
+    .selectFrom('models_grants')
+    .selectAll()
+    .where('connection_id', '=', input.connectionID)
+    .where('purpose', '=', input.purpose)
+    .executeTakeFirst();
+}
+
+export async function resolveAccount(
+  tx: ReadTx<ModelsScope>,
+  deps: AccountDeps,
+  input: Access & { model: string; grantID?: string },
+): Promise<Resolution> {
+  const connectionID = input.connectionID;
+  const purpose = input.purpose;
+  const model = input.model;
+
+  const connection = await readConnection(tx, connectionID, deps.credentials);
+
+  const row = connection.row;
+
+  if (row === null) {
+    return { kind: 'missing', message: 'Choose an existing account.' };
+  }
+
+  const product = deps.products.find((candidate) => candidate.id === row.provider);
+  const use = product?.purposes.find((candidate) => candidate.id === purpose);
+  const credential = deps.credentials[row.provider];
+
+  if (use === undefined || credential === undefined) {
+    return { kind: 'unsupported', message: 'Choose an account that supports this use.' };
+  }
+
+  if (connection.state === 'ended') {
+    return { kind: 'expired', message: 'Renew this account before using it.' };
+  }
+
+  if (connection.state === 'key-refused') {
+    return { kind: 'refused', message: 'The provider refused this key. Check the account.' };
+  }
+
+  if (connection.ref === null) {
+    return { kind: 'disconnected', message: 'Finish connecting the account.' };
+  }
+
+  const grant = await readGrant(tx, input);
+
+  if (grant === undefined || (input.grantID !== undefined && input.grantID !== grant.grant_id)) {
+    return { kind: 'disallowed', message: `Allow ${purpose} for this account and try again.` };
+  }
+
+  return {
+    kind: 'ready',
+    provider: row.provider,
+    revision: row.revision,
+    connectedSeq: row.connected_seq ?? 0,
+    origin: use.origin,
+    route: { connectionID, grantID: grant.grant_id, model },
+    actionID: grant.action_id === null ? null : toTagged<ActionID>(grant.action_id),
+    secret: credential.sealFor(connection.ref, purpose, grant.grant_id),
+  };
+}

@@ -327,8 +327,11 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
           const kept = await readChosen(inTurn);
 
-          // A turn that can't go on with the model it began with takes whatever is chosen now.
-          const chosen = kept.kind === 'ready' || inTurn === null ? kept : await readChosen(null);
+          // A revoked permission cannot redirect a pending turn to another account.
+          const chosen =
+            kept.kind === 'ready' || inTurn === null || inTurn.grantID !== undefined
+              ? kept
+              : await readChosen(null);
 
           if (chosen.kind !== 'ready') {
             return chosen;

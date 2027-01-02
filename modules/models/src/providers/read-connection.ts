@@ -1,68 +1,41 @@
 import type { ReadTx } from '@heynixie/kernel';
-import type { KeptSecret } from '@heynixie/secrets';
+import { readAccount } from '../accounts/read-account.ts';
+import type { AccountRow } from '../accounts/types.ts';
 import { REFUSAL_STANDS_MS } from '../constants.ts';
-import type { Credentials, ModelsScope, Provider, ProviderRow, ProviderState } from '../types.ts';
+import type { Credentials, ModelsScope, ProviderState } from '../types.ts';
 
 export interface Connection {
   readonly state: ProviderState;
-
-  // The kept credential, or null for a provider that takes none or has none.
   readonly ref: string | null;
-  readonly row: ProviderRow | null;
+  readonly row: AccountRow | null;
 }
 
-// How a provider stands now. It is connected while the secrets service keeps its credential, and one
-// that takes none always is.
-export async function readConnection<Profile>(
-  tx: Pick<ReadTx<ModelsScope>, 'db' | 'nowMs' | 'wired'>,
-  provider: Pick<Provider<Profile>, 'id' | 'connect'>,
+export async function readConnection(
+  tx: Pick<ReadTx<ModelsScope>, 'db' | 'wired' | 'nowMs'>,
+  connectionID: string,
   credentials: Credentials,
 ): Promise<Connection> {
-  const row = await tx.db
-    .selectFrom('models_providers')
-    .selectAll()
-    .where('provider', '=', provider.id)
-    .executeTakeFirst();
+  const row = await readAccount(tx, connectionID);
 
-  const list = await credentials[provider.id]?.list(tx);
-
-  const kept = list?.kept.at(-1) ?? null;
-
-  return {
-    state: pickState({
-      takesCredential: provider.connect.kind !== 'none',
-      kept,
-      row: row ?? null,
-      nowMs: tx.nowMs,
-    }),
-    ref: kept?.ref ?? null,
-    row: row ?? null,
-  };
-}
-
-interface ConnectionFacts {
-  readonly takesCredential: boolean;
-  readonly kept: Pick<KeptSecret, 'isEnded'> | null;
-  readonly row: Pick<ProviderRow, 'is_connected' | 'refused_at_ms'> | null;
-  readonly nowMs: number;
-}
-
-function pickState(facts: ConnectionFacts): ProviderState {
-  if (!facts.takesCredential) {
-    return 'connected';
+  if (row === undefined) {
+    return { state: 'not-connected', ref: null, row: null };
   }
 
-  if (facts.kept === null || facts.row?.is_connected !== 1) {
-    return 'not-connected';
+  const list = await credentials[row.provider]?.list(tx);
+
+  const kept = list?.kept.find((item) => item.ref === row.ref);
+  let state: ProviderState = 'connected';
+
+  if (kept === undefined) {
+    state = 'not-connected';
+  } else if (
+    kept.isEnded ||
+    (row.last_day !== null && Date.parse(`${row.last_day}T00:00:00Z`) + 86_400_000 <= tx.nowMs)
+  ) {
+    state = 'ended';
+  } else if (row.refused_at_ms !== null && tx.nowMs - row.refused_at_ms < REFUSAL_STANDS_MS) {
+    state = 'key-refused';
   }
 
-  if (facts.kept.isEnded) {
-    return 'ended';
-  }
-
-  const refusedAtMs = facts.row.refused_at_ms;
-
-  return refusedAtMs !== null && facts.nowMs - refusedAtMs < REFUSAL_STANDS_MS
-    ? 'key-refused'
-    : 'connected';
+  return { state, ref: kept?.ref ?? null, row };
 }

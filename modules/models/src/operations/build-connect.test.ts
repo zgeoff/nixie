@@ -14,7 +14,7 @@ function setupTest() {
 
 test('it says what to paste when a provider that takes a key gets none', async () => {
   const ctx = await setupTest();
-  const refused = await ctx.owner.attempt('models.connect', { provider: 'orchard' });
+  const refused = await ctx.owner.attempt('models.connect', { provider: 'orchard', label: 'Leaf' });
 
   expect(refused).toMatchObject({
     kind: 'refused',

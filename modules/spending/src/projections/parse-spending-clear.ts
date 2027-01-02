@@ -3,7 +3,18 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { SPENDING_KINDS } from '../constants.ts';
 
+const inference = z
+  .object({
+    connectionID: z.string(),
+    provider: z.string(),
+    model: z.string(),
+    purpose: z.string(),
+    priceBasis: z.string(),
+  })
+  .nullable();
+
 const charged = z.object({
+  inference,
   tool: z.string(),
   key: z.string(),
 
@@ -18,6 +29,7 @@ const credited = z.object({ tool: z.string(), key: z.string() });
 const priced = credited.extend({ micros: z.int().nonnegative() });
 
 const requested = z.object({
+  inference,
   date: z.iso.date(),
   provider: z.string(),
   model: z.string(),

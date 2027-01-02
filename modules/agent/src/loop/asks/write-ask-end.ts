@@ -64,6 +64,17 @@ export async function writeAskEnd(
     startedSeq: ask.started_seq,
     provider: ask.provider,
     model: ask.model,
+    ...(ask.connection_id === null ||
+    ask.grant_id === null ||
+    ask.account_purpose === null ||
+    ask.price_basis === null
+      ? {}
+      : {
+          connectionID: ask.connection_id,
+          grantID: ask.grant_id,
+          accountPurpose: ask.account_purpose,
+          priceBasis: ask.price_basis,
+        }),
     error: ended.error,
     usage: ended.usage,
     isFree: ended.isFree,

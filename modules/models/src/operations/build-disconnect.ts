@@ -1,63 +1,75 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CHANGES_MODELS, PROVIDER_KINDS, SIGN_IN_SUBJECT_TYPE } from '../constants.ts';
-import { writeProviderEvent } from '../providers/write-provider-event.ts';
+import { ACCOUNT_KINDS } from '../accounts/accounts-projection.ts';
+import { listUses } from '../accounts/list-uses.ts';
+import { readAccount } from '../accounts/read-account.ts';
+import { readLabel } from '../accounts/read-label.ts';
+import type { AccountDeps } from '../accounts/types.ts';
+import { CHANGES_MODELS, SIGN_IN_SUBJECT_TYPE } from '../constants.ts';
 import { readSignIn } from '../sign-in/read-sign-in.ts';
-import type { ModelsDeps, ModelsScope } from '../types.ts';
+import type { ModelsScope } from '../types.ts';
 
-const disconnectInput = z.strictObject({
-  provider: z.string().describe("The provider's ID, as models.read gives it."),
+const input = z.strictObject({
+  connectionID: z.string().min(1).describe('The account ID from models_read.'),
 });
 
-// Removes a provider's credential. The choices that name the provider stay, so what runs on it
-// waits, and goes on once the user connects it again. A sign-in under way ends with it.
-export function buildDisconnect<Profile>(
-  deps: ModelsDeps<Profile>,
-): Operation<ModelsScope, z.infer<typeof disconnectInput>, boolean> {
-  const findName = (id: string) =>
-    deps.providers.find((provider) => provider.id === id)?.name ?? id;
-
+export function buildDisconnect(
+  deps: AccountDeps,
+): Operation<ModelsScope, z.infer<typeof input>, boolean> {
   return {
     description:
-      'Disconnects a model provider. What runs on it waits until you connect it again or choose another model.',
-    input: disconnectInput,
-    output: z.boolean().describe('Whether it was connected.'),
-    impact: () => CHANGES_MODELS,
-    describe: (input) => ({ sentence: `Disconnect ${findName(input.provider)}`, fields: [] }),
-    apply: async (tx, input) => {
-      const row = await tx.db
-        .selectFrom('models_providers')
-        .select('is_connected')
-        .where('provider', '=', input.provider)
-        .executeTakeFirst();
+      'Permanently disconnects one model account and ends every use of it. Choose another account for the affected models. Use models_revoke to stop just one use.',
+    input,
+    output: z.boolean(),
+    impact: (given) => ({
+      ...CHANGES_MODELS,
+      uses: [{ type: 'models.connection', id: given.connectionID }],
+    }),
+    describe: async (given, tx) => {
+      const connectionID = given.connectionID;
 
-      const isConnected = row?.is_connected === 1;
+      const row = await readAccount(tx, connectionID);
+      const uses = await listUses(tx, connectionID);
 
-      const signIn = await readSignIn(tx, input.provider);
+      return {
+        sentence: `Disconnect ${row === undefined ? connectionID : await readLabel(tx, row)} permanently`,
+        fields: [{ label: 'Uses that will stop', value: uses.join(', ') || 'None' }],
+        basis: JSON.stringify([row?.revision, uses]),
+      };
+    },
+    apply: async (tx, given) => {
+      const connectionID = given.connectionID;
 
-      if (!isConnected && signIn === null) {
+      const row = await readAccount(tx, connectionID);
+
+      if (row === undefined) {
         return done(false);
       }
+
+      const signIn = await readSignIn(tx, connectionID);
 
       if (signIn !== null) {
         await tx.dropWords({ type: SIGN_IN_SUBJECT_TYPE, id: signIn.subjectID });
       }
 
-      const credential = deps.credentials[input.provider];
+      if (row.ref !== null) {
+        const credential = deps.credentials[row.provider];
 
-      const list = await credential?.list(tx);
+        if (credential === undefined) {
+          return done(false);
+        }
 
-      for (const kept of list?.kept ?? []) {
-        await credential?.remove(tx, kept.ref);
+        await credential.remove(tx, row.ref);
       }
 
-      await writeProviderEvent(tx, {
-        kind: PROVIDER_KINDS.disconnected,
-        clear: { provider: input.provider },
+      await tx.append({
+        kind: ACCOUNT_KINDS.retired,
+        subject: { type: 'models.connection', id: connectionID },
+        clear: {},
       });
 
-      return done(isConnected);
+      return done(true);
     },
   };
 }

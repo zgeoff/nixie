@@ -93,22 +93,65 @@ async function setupTest(policy: Policy = allowAll) {
     return acting;
   };
 
+  let connectionID = '';
+
+  const readProvider = async () => {
+    const read = await testHost.capability().act('models.read', {});
+
+    return read.kind === 'done'
+      ? read.value.connections.find((item) => item.connectionID === connectionID)
+      : undefined;
+  };
+
+  const choose = async () => {
+    await act('models.allow', { connectionID, purpose: 'conversation' });
+
+    await act('models.choose', {
+      conversation: { connectionID, provider: 'orchard', model: 'pear-1', effort: 'high' },
+    });
+  };
+
   return {
     login,
+    choose,
     lines,
     renewals,
     outside,
     act,
-    press: () => act('models.connect', { provider: 'orchard' }),
-    readCode: () => act('models.read-sign-in', { provider: 'orchard' }),
-    readProvider: async () => {
-      const read = await testHost.capability().act('models.read', {});
+    press: async () => {
+      const current = await readProvider();
 
-      return read.kind === 'done' ? read.value.providers[0] : undefined;
+      if (current !== undefined) {
+        return act('models.replace', {
+          connectionID,
+          sameAccount: true,
+          expectedRevision: current.revision,
+        });
+      }
+
+      const result = await testHost
+        .capability()
+        .act('models.connect', { provider: 'orchard', label: 'Berry' });
+
+      invariant(result.kind === 'done');
+
+      connectionID = result.value.connectionID;
+
+      await waitForQuiet();
+
+      return result;
     },
-    accept: (token: string) => {
+    disconnect: () => act('models.disconnect', { connectionID }),
+    readCode: () => act('models.read-sign-in', { connectionID }),
+    readProvider,
+    accept: (token: string, identity = 'berry') => {
       login.check = () =>
-        Response.json({ kind: 'accepted', token, account: 'ada@orchard.test, plan plus' });
+        Response.json({
+          kind: 'accepted',
+          token,
+          identity,
+          account: 'ada@orchard.test, plan plus',
+        });
     },
     wait: async (elapsedMs: number) => {
       testHost.clock.advance(elapsedMs);
@@ -166,7 +209,7 @@ async function setupTest(policy: Policy = allowAll) {
         EVENTS_OWNER.toTables(tx)
           .selectFrom('events_log')
           .select(['kind', 'clear'])
-          .where('kind', '=', 'models.connect-started')
+          .where('kind', '=', 'models.code-started')
           .execute(),
       );
 
@@ -180,17 +223,17 @@ async function setupTest(policy: Policy = allowAll) {
     readActionID: () =>
       testHost.read(built.feature, async (tx) => {
         const row = await tx.db
-          .selectFrom('models_sign_ins')
+          .selectFrom('models_attempts')
           .select('action_id')
           .executeTakeFirstOrThrow();
 
         return row.action_id;
       }),
     readWords: async () => {
-      const kinds = ['asked', 'started', 'failed'].map((name) => `models.connect-${name}`);
+      const kinds = ['asked', 'started', 'failed'].map((name) => `models.code-${name}`);
 
       const payloads = await Promise.all(
-        [...kinds, 'models.connected'].map((kind) => testHost.readKindPayloads(kind)),
+        [...kinds, 'models.account-activated'].map((kind) => testHost.readKindPayloads(kind)),
       );
 
       return JSON.stringify(payloads);
@@ -395,15 +438,12 @@ test('it ends a code after 15 minutes at most, and gives a new one at the next p
 test('it keeps the old sign-in working until a new one is kept', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('models.choose', {
-    conversation: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-  });
-
   await ctx.press();
 
   ctx.accept('refresh-fern-token');
 
   await ctx.wait(5000);
+  await ctx.choose();
 
   const first = await ctx.readProvider();
 
@@ -435,7 +475,7 @@ test('it ends a sign-in under way when the provider is disconnected', async () =
   const ctx = await setupTest();
 
   await ctx.press();
-  await ctx.act('models.disconnect', { provider: 'orchard' });
+  await ctx.disconnect();
 
   ctx.accept('refresh-fern-token');
 
@@ -443,7 +483,7 @@ test('it ends a sign-in under way when the provider is disconnected', async () =
 
   const provider = await ctx.readProvider();
 
-  expect([provider?.state, provider?.signIn]).toStrictEqual(['not-connected', null]);
+  expect(provider).toBeUndefined();
 });
 
 test('it continues the sign-in when the action that asked is forgotten', async () => {
@@ -608,6 +648,7 @@ test('it takes no key for a provider that signs in with a code', async () => {
   const refused = await ctx.act('models.connect', {
     provider: 'orchard',
     key: 'a-key-for-the-test',
+    label: 'Berries',
   });
 
   expect(refused).toMatchObject({
@@ -628,10 +669,7 @@ test('it renews the sign-in for a model request under rules that ask, because th
   ctx.accept('refresh-fern-token');
 
   await ctx.wait(5000);
-
-  await ctx.act('models.choose', {
-    conversation: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-  });
+  await ctx.choose();
 
   const answer = await ctx.send();
 
@@ -649,10 +687,7 @@ test('it waits for a new sign-in once the provider ends the old one, and goes on
   ctx.accept('refresh-fern-token');
 
   await ctx.wait(5000);
-
-  await ctx.act('models.choose', {
-    conversation: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-  });
+  await ctx.choose();
 
   const first = await ctx.send();
 
@@ -690,7 +725,7 @@ test('it waits for a new sign-in once the provider ends the old one, and goes on
     held: {
       kind: 'waiting',
       provider: 'orchard',
-      text: 'The orchard ended its sign-in.',
+      text: 'Renew this account before using it.',
     },
     kindBeforeCode: 'waiting',
     tokens: ['refresh-fern-token', 'refresh-fern-token', 'refresh-moss-token'],

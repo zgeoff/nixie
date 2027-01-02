@@ -4,6 +4,9 @@ import type { Operation, ReadTx } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
+import { listUses } from '../accounts/list-uses.ts';
+import { readLabel } from '../accounts/read-label.ts';
+import type { AccountRow } from '../accounts/types.ts';
 import { listOffered } from '../choices/list-offered.ts';
 import type { ShownModel } from '../choices/list-offered.ts';
 import { pickEffort } from '../choices/pick-effort.ts';
@@ -19,7 +22,7 @@ import { parseConnectedPayload } from '../providers/parse-connected-payload.ts';
 import { readConnection } from '../providers/read-connection.ts';
 import { pickOverReason } from '../sign-in/pick-over-reason.ts';
 import { readSignIn } from '../sign-in/read-sign-in.ts';
-import type { AskedFor, ModelsDeps, ModelsScope, Provider, ProviderRow } from '../types.ts';
+import type { AskedFor, ModelsDeps, ModelsScope, Provider } from '../types.ts';
 
 const rates = {
   input: z.number(),
@@ -69,27 +72,39 @@ const signInOutput = z.object({
 
 const shownSignIn = signInOutput.nullable();
 
+const connectionOutput = z.object({
+  connectionID: z.string(),
+  label: z.string(),
+  provider: z.string(),
+  revision: z.int(),
+  state: z.enum(['connected', 'not-connected', 'ended', 'key-refused']),
+  account: z.string().nullable(),
+  signIn: shownSignIn,
+  fingerprint: z.string().nullable(),
+  lastDay: z.string().nullable(),
+  permissions: z.array(z.string()),
+});
+
+const purposeOutput = z.object({
+  id: z.string(),
+  disclosure: z.string(),
+  origin: z.string(),
+  allowOperation: z.string(),
+});
+
 const providerOutput = z.object({
   id: z.string(),
   name: z.string(),
-  state: z.enum(['connected', 'not-connected', 'ended', 'key-refused']),
-  connect: z
-    .enum(['paste', 'code', 'none'])
-    .describe('How you connect it: paste a key, type a code at the provider, or nothing to do.'),
-  account: z.string().nullable().describe('Who signed in, for a sign-in with a code.'),
-  signIn: shownSignIn.describe('The last sign-in with a code, until it is kept.'),
-  isPlainHTTP: z.boolean().describe('Whether anyone on the network can read what goes there.'),
-  fingerprint: z.string().nullable().describe('Tells one key from another. It shows none of it.'),
-  lastDay: z.string().nullable(),
-  asks: z
-    .string()
-    .nullable()
-    .describe('What to paste to connect it, or null when it takes no key here.'),
-  pricesFrom: z.string().nullable().describe('The day its prices were listed.'),
+  connect: z.enum(['paste', 'code', 'none']),
+  isPlainHTTP: z.boolean(),
+  asks: z.string().nullable(),
+  pricesFrom: z.string().nullable(),
   models: z.array(modelOutput),
+  purposes: z.array(purposeOutput),
 });
 
 const choiceOutput = z.object({
+  connectionID: z.string().optional(),
   provider: z.string(),
   model: z.string(),
   effort: z.string(),
@@ -108,6 +123,7 @@ const namedModelOutput = z.object({
 
 const readModelsOutput = z.object({
   providers: z.array(providerOutput),
+  connections: z.array(connectionOutput),
   conversation: roleOutput,
   small: roleOutput.nullable(),
   agentModels: z.record(z.string(), namedModelOutput),
@@ -174,7 +190,8 @@ export function buildReadModels<Profile>(
       };
 
       return done({
-        providers: await readProviders(tx, deps, read, findBlock),
+        providers: listProviders(deps, read),
+        connections: await readConnections(tx, deps, findBlock),
         conversation: await readRole('conversation'),
         small: choices.small === null ? null : await readRole('small'),
         agentModels: await readNamedModels(),
@@ -201,79 +218,32 @@ function toRunningChoice<Profile>(
 
 type ProviderOutput = z.infer<typeof providerOutput>;
 
-async function readProviders<Profile>(
-  tx: ReadTx<ModelsScope>,
+function listProviders<Profile>(
   deps: ModelsDeps<Profile>,
   read: Pick<ReadChoices, 'added'>,
-  findBlock: (subjectID: string) => string | null,
-): Promise<ProviderOutput[]> {
-  const shown: ProviderOutput[] = [];
+): ProviderOutput[] {
+  return deps.products.map((product) => {
+    const provider = deps.providers.find((candidate) => candidate.id === product.id);
 
-  for (const provider of deps.providers) {
-    const connection = await readConnection(tx, provider, deps.credentials);
-
-    const isConnected = connection.row?.is_connected === 1;
-
-    shown.push({
-      id: provider.id,
-      name: provider.name,
-      state: connection.state,
-      connect: provider.connect.kind,
-      account: await readAccount(tx, connection.row),
-      signIn: await readShownSignIn(tx, provider.id, findBlock),
-      isPlainHTTP: isPlainHTTP(provider.reaches.origin),
-      fingerprint: isConnected ? (connection.row?.fingerprint ?? null) : null,
-      lastDay: isConnected ? (connection.row?.last_day ?? null) : null,
-      asks: pickAsks(provider),
-      pricesFrom: provider.pricesFrom,
-      models: listOffered(provider, read.added).map((model) => toModelOutput(provider, model)),
-    });
-  }
-
-  return shown;
-}
-
-async function readAccount(
-  tx: ReadTx<ModelsScope>,
-  row: ProviderRow | null,
-): Promise<string | null> {
-  if (row === null || row.account_event_id === null) {
-    return null;
-  }
-
-  const opened = await tx.readPayload(row.account_event_id);
-
-  return opened.kind === 'present' ? (parseConnectedPayload(opened.payload).account ?? null) : null;
-}
-
-async function readShownSignIn(
-  tx: ReadTx<ModelsScope>,
-  provider: string,
-  findBlock: (subjectID: string) => string | null,
-): Promise<ProviderOutput['signIn']> {
-  const signIn = await readSignIn(tx, provider);
-
-  if (signIn === null) {
-    return null;
-  }
-
-  return match(signIn)
-    .returnType<ProviderOutput['signIn']>()
-    .with({ state: P.union('asked', 'waiting') }, (live) =>
-      live.endsAtMs > tx.nowMs
-        ? { state: 'waiting', endsAtMs: live.endsAtMs, reason: findBlock(live.subjectID) }
-        : { state: 'failed', endsAtMs: null, reason: pickOverReason(live.state) },
-    )
-    .with({ state: 'failed' }, (failed) => ({
-      state: 'failed',
-      endsAtMs: null,
-      reason: failed.reason,
-    }))
-    .exhaustive();
-}
-
-function pickAsks<Profile>(provider: Provider<Profile>): string | null {
-  return provider.connect.kind === 'paste' ? provider.connect.asks : null;
+    return {
+      id: product.id,
+      name: product.name,
+      connect: product.connect.kind,
+      isPlainHTTP: provider !== undefined && isPlainHTTP(provider.reaches.origin),
+      asks: product.connect.kind === 'paste' ? product.connect.asks : null,
+      pricesFrom: provider?.pricesFrom ?? null,
+      models:
+        provider === undefined
+          ? []
+          : listOffered(provider, read.added).map((model) => toModelOutput(provider, model)),
+      purposes: product.purposes.map((use) => ({
+        id: use.id,
+        origin: use.origin,
+        disclosure: use.disclosure,
+        allowOperation: use.allowOperation ?? 'models.allow',
+      })),
+    };
+  });
 }
 
 function toModelOutput(
@@ -291,6 +261,81 @@ function toModelOutput(
     canLoadTools: model.canLoadTools !== false,
     isYours: model.isYours,
   };
+}
+
+async function readConnections<Profile>(
+  tx: ReadTx<ModelsScope>,
+  deps: ModelsDeps<Profile>,
+  findBlock: (subjectID: string) => string | null,
+) {
+  const accounts = await tx.db
+    .selectFrom('models_connections')
+    .selectAll()
+    .where('retired', '=', 0)
+    .orderBy('created_seq')
+    .execute();
+
+  const shown = [];
+
+  for (const row of accounts) {
+    const connectionID = row.connection_id;
+
+    const connection = await readConnection(tx, connectionID, deps.credentials);
+
+    shown.push({
+      connectionID,
+      provider: row.provider,
+      revision: row.revision,
+      label: await readLabel(tx, row),
+      state: connection.state,
+      account: await readAccount(tx, row),
+      signIn: await readShownSignIn(tx, connectionID, findBlock),
+      fingerprint: row.fingerprint,
+      lastDay: row.last_day,
+      permissions: await listUses(tx, connectionID),
+    });
+  }
+
+  return shown;
+}
+
+async function readAccount(
+  tx: ReadTx<ModelsScope>,
+  row: AccountRow | null,
+): Promise<string | null> {
+  if (row === null || row.account_event_id === null) {
+    return null;
+  }
+
+  const opened = await tx.readPayload(row.account_event_id);
+
+  return opened.kind === 'present' ? (parseConnectedPayload(opened.payload).account ?? null) : null;
+}
+
+async function readShownSignIn(
+  tx: ReadTx<ModelsScope>,
+  connectionID: string,
+  findBlock: (subjectID: string) => string | null,
+): Promise<z.infer<typeof shownSignIn>> {
+  const signIn = await readSignIn(tx, connectionID);
+
+  if (signIn === null) {
+    return null;
+  }
+
+  return match(signIn)
+    .returnType<z.infer<typeof shownSignIn>>()
+    .with({ state: P.union('asked', 'waiting') }, (live) =>
+      live.endsAtMs > tx.nowMs
+        ? { state: 'waiting', endsAtMs: live.endsAtMs, reason: findBlock(live.subjectID) }
+        : { state: 'failed', endsAtMs: null, reason: pickOverReason(live.state) },
+    )
+    .with({ state: 'failed' }, (failed) => ({
+      state: 'failed',
+      endsAtMs: null,
+      reason: failed.reason,
+    }))
+    .exhaustive();
 }
 
 function toCopiesOutput(kept: CopiesKept, startsOn: boolean, nowMs: number) {

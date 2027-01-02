@@ -1,16 +1,17 @@
-import type { EventEnvelope, Feature, ScrubPayload, Service } from '@heynixie/kernel';
+import type { EventEnvelope, Feature, ScrubPayload, Service, WiredPort } from '@heynixie/kernel';
 import type { createSealedReads } from '../key-holder/create-sealed-reads.ts';
 import type { KeyHolder } from '../key-holder/types.ts';
 import type { ScanOptions, SecretMatch } from '../scan/types.ts';
 import type { Unsealing } from '../sealed/types.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { FinishSignIn, SignInBrowsers } from '../sign-in/types.ts';
-import type { SecretScrub } from '../types.ts';
+import type { SecretScrub, Sites } from '../types.ts';
 import type { SECRETS_SERVICE, SecretOptions } from './attach-use.ts';
 
 // One feature's secrets of one type. The prefix starts each of their refs.
 export interface Holder {
   readonly prefix: string;
+  readonly holderOf?: (ref: string) => string;
   readonly options: SecretOptions;
 }
 
@@ -37,6 +38,9 @@ export interface SecretsService
     Pick<SecretScrub, 'scrubText' | 'scrubBytes'> {
   // For the network and the browser, which take a sealed secret. No feature gets it.
   readonly unsealing: Unsealing;
+
+  // Only the distribution can move a former holder's individual pasted key during upgrade.
+  readonly transfer: WiredPort<[move: { ref: string; from: string; to: string }], Sites | null>;
 
   // For the plan's scrubPayload: cuts each secret in alsoKnown out of an event.
   readonly scrubPayload: ScrubPayload;

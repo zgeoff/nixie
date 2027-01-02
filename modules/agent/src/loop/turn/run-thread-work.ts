@@ -288,7 +288,7 @@ export async function runThreadWork(
     }
 
     if (typeof moved === 'object') {
-      if (begun !== null) {
+      if (begun !== null && begun.grantID === undefined) {
         refusedProvider = begun.provider;
         continue;
       }

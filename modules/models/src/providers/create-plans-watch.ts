@@ -20,10 +20,24 @@ export function createPlansWatch<Profile>(deps: ModelsDeps<Profile>): PlansWatch
       const plans = await context.read(async (tx) => {
         const connected: PlanStanding[] = [];
 
-        for (const provider of deps.providers.filter((candidate) => candidate.isPlan === true)) {
-          const connection = await readConnection(tx, provider, deps.credentials);
+        const accounts = await tx.db
+          .selectFrom('models_connections')
+          .selectAll()
+          .where('retired', '=', 0)
+          .execute();
 
-          if (connection.row?.is_connected === 1) {
+        for (const account of accounts) {
+          const provider = deps.providers.find(
+            (candidate) => candidate.id === account.provider && candidate.isPlan === true,
+          );
+
+          if (provider === undefined) {
+            continue;
+          }
+
+          const connection = await readConnection(tx, account.connection_id, deps.credentials);
+
+          if (account.ref !== null) {
             connected.push({ name: provider.name, state: connection.state });
           }
         }

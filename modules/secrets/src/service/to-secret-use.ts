@@ -15,6 +15,7 @@ import { toDefaultSignIn } from './to-default-sign-in.ts';
 export interface SealedFor {
   readonly ref: SecretRef;
   readonly options: SecretOptions;
+  readonly scope?: { readonly grantID: string; readonly binding: string };
 }
 
 interface KeptParts extends Pick<OAuthGrant, 'noteFailing' | 'readIsShared' | 'slot'> {

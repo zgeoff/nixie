@@ -12,8 +12,12 @@ export interface AgentModelOptions extends NotePricedOptions {
     inboxID: string,
   ) => Promise<{ readonly override: string | null; readonly preference: string | null } | null>;
 
-  // The model that an ask of a role runs on. Any other role runs on the one for small requests.
-  readonly askRoles?: Readonly<Record<string, 'conversation'>>;
+  readonly askRoles?: readonly {
+    readonly feature: string;
+    readonly role: string;
+    readonly choice: 'conversation' | 'small';
+    readonly purpose: string;
+  }[];
 
   // How the host of the sandbox that sends each request is. Until it is ready, each turn waits.
   readonly readSandboxHost: () => { readonly isReady: boolean };
@@ -25,7 +29,7 @@ export interface AgentModelOptions extends NotePricedOptions {
 interface ModelPorts<Profile> extends NotePorts {
   readonly readModel: (
     wired: WiredRead,
-    asked: AskedFor & { readonly inTurn?: ModelChoice | undefined },
+    asked: AskedFor & { readonly purpose?: string; readonly inTurn?: ModelChoice | undefined },
   ) => Promise<ReadModel<Profile> | null>;
   readonly wakesOn: readonly string[];
   readonly onRequestSent: AgentModel<Profile>['onRequestSent'] | null;
@@ -37,7 +41,7 @@ export function buildAgentModel<Profile>(
   ports: ModelPorts<Profile>,
   options: AgentModelOptions,
 ): AgentModel<Profile> {
-  const askRoles = new Map(Object.entries(options.askRoles ?? {}));
+  const askRoles = options.askRoles ?? [];
 
   return {
     readModel: async (wired, asked) => {
@@ -67,12 +71,20 @@ export function buildAgentModel<Profile>(
 
     // A feature's question never waits for a model.
     asks: {
-      readModel: async (wired, _feature, role): Promise<ChosenModel<Profile> | null> => {
+      readModel: async (wired, feature, role): Promise<ChosenModel<Profile> | null> => {
         if (!options.readSandboxHost().isReady) {
           return null;
         }
 
-        const read = await ports.readModel(wired, { role: askRoles.get(role) ?? 'small' });
+        const use = askRoles.find(
+          (candidate) => candidate.feature === feature && candidate.role === role,
+        );
+
+        if (use === undefined) {
+          return null;
+        }
+
+        const read = await ports.readModel(wired, { role: use.choice, purpose: use.purpose });
 
         return read?.kind === 'ready' ? read : null;
       },

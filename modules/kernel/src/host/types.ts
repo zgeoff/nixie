@@ -420,6 +420,12 @@ export interface HostPlan<
   // no file's name.
   readonly readFileFacts?: ReadFileFacts;
 
+  // After services are ready, before any restored send or worker runs.
+  readonly upgrade?: WiredPort<[], void>;
+
+  // Retired operations can still prove who approved a background contact.
+  readonly formerOperations?: ReadonlyMap<string, string>;
+
   // Hears each approval and rejection of a card that the rules raised, once, in the commit that takes
   // it. What it throws rolls back its own writes alone, and the answer stands.
   readonly onAnswered?: WiredPort<[AnsweredAsk], void>;

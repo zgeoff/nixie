@@ -1,3 +1,4 @@
+export type { Product, Purpose, Route, Resolution, ResolveGrant } from './accounts/types.ts';
 export { createModels } from './create-models.ts';
 export type { ModelsOptions } from './create-models.ts';
 export { makeModelsContext } from './context/make-models-context.ts';

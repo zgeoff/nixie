@@ -7,8 +7,10 @@ import type { PassInterrupt } from './operations/build-interrupt.ts';
 import { buildReadResults } from './operations/build-read-results.ts';
 import { buildReadTranscript } from './operations/build-read-transcript.ts';
 import { buildReadTurns } from './operations/build-read-turns.ts';
+import { addAskAccount } from './state/add-ask-account.ts';
 import { addErasedIndex } from './state/add-erased-index.ts';
 import { addFailedEndIndex } from './state/add-failed-end-index.ts';
+import { addRequestAccount } from './state/add-request-account.ts';
 import { buildAsksProjection } from './state/build-asks-projection.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
 import { createAsksTable } from './state/create-asks-table.ts';
@@ -108,7 +110,9 @@ function defineLoopKit(guest: GuestUse | null) {
       { name: 'create-asks', up: createAsksTable },
       { name: 'add-erased-index', up: addErasedIndex },
       { name: 'add-failed-end-index', up: addFailedEndIndex },
+      { name: 'add-ask-account', up: addAskAccount },
     ],
+    eventMigrations: [addRequestAccount],
     uses: guest === null ? {} : { guest },
   });
 }

@@ -57,6 +57,7 @@ export function assembleNixie(
               ),
           };
         }),
+    upgrade: built.modelChoice.importText,
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     authority: {

@@ -48,6 +48,7 @@ export interface SecretDoor {
   readonly pageChecks: PageChecks;
 
   // Ends every use of a secret that was given a new value or a new sign-in.
+  readonly cutGrant: (ref: string, grantID: string) => void;
   readonly cut: (ref: string) => void;
 
   // Ends every use of a removed secret. A renewal under way goes on alone, because the provider may be
@@ -95,7 +96,13 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       const watch = createBindingWatch(toOutgoing(url, init));
 
       // It can be cut off from here, before anything of the secret is read.
-      const request = requests.start(held.ref, joinSignals(init.signal, out.signal), watch.mayGoOn);
+      const request = requests.start(
+        held.ref,
+        joinSignals(init.signal, out.signal),
+        watch.mayGoOn,
+        held.grantID,
+      );
+
       let reply: Response;
 
       try {
@@ -120,8 +127,11 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
     connect: async (held, url, given, out) => {
       const watch = createBindingWatch(toOutgoing(toWebAddress(url), given));
 
-      const request = requests.start(held.ref, joinSignals(given.signal, out.signal), (sites) =>
-        watch.mayGoOn(toWebSites(sites)),
+      const request = requests.start(
+        held.ref,
+        joinSignals(given.signal, out.signal),
+        (sites) => watch.mayGoOn(toWebSites(sites)),
+        held.grantID,
       );
 
       let use: SecretUse;
@@ -170,6 +180,7 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       }
     },
 
+    cutGrant: (ref, grantID) => requests.cut(ref, null, grantID),
     cut: (ref) => {
       requests.cut(ref);
       renewing.cut(ref);

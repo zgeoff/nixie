@@ -3,6 +3,12 @@ import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 import type { PartReport, ReadWired, WiredTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { ACCOUNTS_PROJECTION } from './accounts/accounts-projection.ts';
+import { TEXT_USES, buildProducts } from './accounts/build-products.ts';
+import { createAccounts } from './accounts/create-accounts.ts';
+import { importAccounts } from './accounts/import-accounts.ts';
+import { readGrantSites } from './accounts/read-grant-sites.ts';
+import type { Product, Purpose } from './accounts/types.ts';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
 import { findAdded } from './choices/find-added.ts';
@@ -25,11 +31,13 @@ import { buildInspectReply } from './operations/build-inspect-reply.ts';
 import { buildInspectRequest } from './operations/build-inspect-request.ts';
 import { buildKeepCopies } from './operations/build-keep-copies.ts';
 import { buildList } from './operations/build-list.ts';
+import { buildPermission } from './operations/build-permission.ts';
 import { buildReadCopies } from './operations/build-read-copies.ts';
 import { buildReadCopy } from './operations/build-read-copy.ts';
 import { buildReadModels } from './operations/build-read-models.ts';
 import { buildReadSignIn } from './operations/build-read-sign-in.ts';
 import { buildReadWarning } from './operations/build-read-warning.ts';
+import { buildReplace } from './operations/build-replace.ts';
 import { buildSetModel } from './operations/build-set-model.ts';
 import { buildCredentials } from './providers/build-credentials.ts';
 import { createPlansWatch } from './providers/create-plans-watch.ts';
@@ -40,7 +48,9 @@ import { writeKeyAccepted } from './providers/write-key-accepted.ts';
 import { writeKeyRefused } from './providers/write-key-refused.ts';
 import type { RefusedRequest } from './providers/write-key-refused.ts';
 import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
+import { addedModelSchema } from './settings/added-model-schema.ts';
 import { modelsSettings } from './settings/models-settings.ts';
+import { ATTEMPTS_PROJECTION } from './sign-in/attempts-projection.ts';
 import { createSignInRunner } from './sign-in/create-sign-in-runner.ts';
 import { SIGN_INS_PROJECTION } from './sign-in/sign-ins-projection.ts';
 import type {
@@ -55,6 +65,8 @@ import type {
 export interface ModelsOptions<Profile> {
   // Where models may run, in the order the page shows them.
   readonly providers: readonly Provider<Profile>[];
+  readonly media?: readonly Product[];
+  readonly textUses?: readonly Pick<Purpose, 'id' | 'disclosure'>[];
 
   // What the distribution sets up. Left out, everything waits until the user chooses a model.
   readonly first?: FirstModel;
@@ -77,7 +89,13 @@ interface EndedRequest extends RefusedRequest {
 }
 
 // What ends a wait for a model: a provider that was connected, a choice, or a sign-in's own change.
-const WAKES_ON = ['models.provider', 'models.settings', 'secrets.secret'] as const;
+const WAKES_ON = [
+  'models.connection',
+  'models.permission',
+  'models.settings',
+  'secrets.secret',
+] as const;
+
 const SIGN_IN_EVERY_MS = 60_000;
 const SIGN_IN_BACK_OFF_MS = 5000;
 const PLANS_EVERY_MS = 30_000;
@@ -92,9 +110,14 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     'each provider has an ID of its own, which the choices and the keys go by',
   );
 
-  const credentials = buildCredentials(providers);
+  const products = buildProducts(providers, options.media ?? [], options.textUses ?? TEXT_USES);
+
+  const credentials = buildCredentials(products, (wired, ref, grantID, binding) =>
+    readGrant(wired, ref, grantID, binding),
+  );
 
   const deps = {
+    products,
     providers,
     credentials,
     first: options.first ?? null,
@@ -113,6 +136,9 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const kit = defineFeature<ModelsTables>()({
     name: 'models',
     subjects: {
+      connection: { shortIDPrefix: 'mcn', forget: 'never' },
+      permission: { shortIDPrefix: 'mgr', forget: 'never' },
+      import: { shortIDPrefix: 'mup', forget: 'never' },
       settings: { shortIDPrefix: 'mdl', forget: 'plain' },
       provider: { shortIDPrefix: 'prv', forget: 'never' },
       'sign-in': { shortIDPrefix: 'msi', forget: 'never' },
@@ -124,6 +150,8 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     uses: { ...providerUses, ...(copies === null ? {} : { files: copyFiles }) },
   });
 
+  const readGrant = kit.readPort(readGrantSites);
+  const accounts = createAccounts(kit, deps);
   const copyPorts = copies === null ? null : createCopyPorts(kit, copies);
 
   const runSignIns = kit.worker({
@@ -152,6 +180,9 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock, copies)),
     'models.read-sign-in': kit.operation(buildReadSignIn()),
     'models.connect': kit.operation(buildConnect(deps)),
+    'models.allow': kit.operation(buildPermission(accounts, true)),
+    'models.revoke': kit.operation(buildPermission(accounts, false)),
+    'models.replace': kit.operation(buildReplace(deps)),
     'models.disconnect': kit.operation(buildDisconnect(deps)),
     'models.choose': kit.operation(buildChoose(deps)),
     'models.set-model': kit.operation(buildSetModel(deps)),
@@ -166,6 +197,8 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     projections: [
       kit.projection(modelsSettings.projection),
       kit.projection(PROVIDERS_PROJECTION),
+      kit.projection(ACCOUNTS_PROJECTION),
+      kit.projection(ATTEMPTS_PROJECTION),
       kit.projection(SIGN_INS_PROJECTION),
       kit.projection(COPIES_PROJECTION),
     ],
@@ -177,8 +210,10 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   };
 
   const readModel = kit.readPort(
-    (tx, asked: AskedFor & { readonly inTurn?: ModelChoice | undefined }) =>
-      readChosenModel(tx, deps, asked),
+    (
+      tx,
+      asked: AskedFor & { readonly purpose?: string; readonly inTurn?: ModelChoice | undefined },
+    ) => readChosenModel(tx, deps, asked),
   );
 
   const listAgentModels = kit.readPort((tx, target: ModelAgentTarget) =>
@@ -189,12 +224,23 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const findPrice = kit.readPort(
     async (
       tx,
-      model: Pick<ModelChoice, 'provider' | 'model'>,
+      model: Pick<ModelChoice, 'provider' | 'model' | 'priceBasis'>,
       usage: ModelUsage,
     ): Promise<number | null> => {
-      const read = await readChoices(tx, deps);
-
       const provider = providers.find((candidate) => candidate.id === model.provider);
+
+      if (model.priceBasis !== undefined) {
+        const prices = addedModelSchema.shape.prices
+          .unwrap()
+          .nullable()
+          .parse(JSON.parse(model.priceBasis));
+
+        return prices === null
+          ? null
+          : (provider?.findPrice(model.model, usage, { prices }) ?? null);
+      }
+
+      const read = await readChoices(tx, deps);
 
       return provider?.findPrice(model.model, usage, findAdded(read.added, model)) ?? null;
     },
@@ -240,6 +286,8 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const readInModels = kit.readPort((tx) => Promise.resolve(tx));
 
   return {
+    ...importAccounts(kit, deps),
+    forPurpose: accounts.forPurpose,
     withInspection: (inspection: ModelInspection) => {
       const reply = buildInspectReply(inspection, copyPorts);
       const request = buildInspectRequest(inspection, copyPorts);

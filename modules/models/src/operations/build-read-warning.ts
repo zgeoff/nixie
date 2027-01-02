@@ -26,12 +26,13 @@ export function buildReadWarning<Profile>(
 
       const id = read.choices.conversation?.provider;
       const provider = deps.providers.find((candidate) => candidate.id === id);
+      const connectionID = read.choices.conversation?.connectionID;
 
-      if (provider === undefined) {
+      if (provider === undefined || connectionID === undefined) {
         return done({ warning: null });
       }
 
-      const connection = await readConnection(tx, provider, deps.credentials);
+      const connection = await readConnection(tx, connectionID, deps.credentials);
 
       return done({
         warning: findKeyWarning(
