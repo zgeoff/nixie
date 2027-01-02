@@ -472,6 +472,53 @@ test('it does not read the stop history again when you answer a card', async () 
   expect(reads()).toBe(2);
 });
 
+test('it says which queued send you cancelled, and stops nothing in saying so', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  const cancel = buildMockActionRecord({
+    id: 'cancel-1',
+    atMs: ctx.startMs + 4000,
+    operation: 'conversation.stop',
+    summary: { sentence: 'Cancel queued sends in the conversation', fields: [] },
+  });
+
+  // A search keeps the records whose words hold every word asked for, as nixie's does.
+  ctx.stub.updateValueByInput('kernel.activity', (input) => {
+    const words = isRecord(input) && typeof input['query'] === 'string' ? input['query'] : null;
+    const sentence = cancel.summary?.sentence.toLowerCase() ?? '';
+    const found = words?.toLowerCase().split(' ') ?? [];
+
+    return {
+      records:
+        words === null
+          ? [
+              buildMockActionRecord({
+                operation: 'mail.send',
+                sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }],
+              }),
+            ]
+          : [cancel].filter(() => found.every((word) => sentence.includes(word))),
+      nextAfterSeq: 2,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    };
+  });
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'cancel-1', value: { stopped: ['send-1'] } },
+    input: { kind: 'present', value: { sendIDs: ['send-1'] } },
+  });
+
+  const page = renderConversation(ctx.stub);
+
+  const line = await page.rendered.findByText('Cancelled mail.send.');
+
+  expect(line).toBeVisible();
+});
+
 test('it offers a retry when the stop history fails to load', async () => {
   const ctx = setupTest();
 

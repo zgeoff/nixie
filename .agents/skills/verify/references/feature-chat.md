@@ -38,8 +38,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   thread and pauses the thread. The thread then reads "Paused" and offers "Resume", also after a
   reload. The list shows "Stopped." once. Its timers and queued sends stay.
 - cancel: open "Queued sends and timers" in "Options", and press "Cancel queued send" or "Cancel
-  timer". The list holds the sends and timers of the thread on the page. It leaves out a send that
-  has started, and a trigger that waits for something other than a time, such as a mail.
+  timer". After you cancel a send, the conversation shows "Cancelled" and the action's name. The
+  list holds the sends and timers of the thread on the page. It leaves out a send that has started,
+  and a trigger that waits for something other than a time, such as a mail.
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
 - plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.

@@ -227,7 +227,11 @@ interface StopRead {
   readonly sinceMs: number | undefined;
 }
 
-// The stops of the thread. The activity can't be read by thread, so each stop's input names its own.
+// The words that nixie describes a cancel of queued sends with, which stops no turn.
+const CANCEL_WORDS = 'Cancel queued sends in the conversation';
+
+// The stops and cancels of the thread. The activity can't be read by thread, so each one's input
+// names its own.
 async function readStops(nixie: NixieClient, read: StopRead): Promise<readonly Stop[]> {
   const sinceMs = read.sinceMs;
   const stops: Stop[] = [];
@@ -236,7 +240,8 @@ async function readStops(nixie: NixieClient, read: StopRead): Promise<readonly S
 
   while (true) {
     const page = await runRead(nixie, 'kernel.activity', {
-      query: 'Stop the conversation',
+      // the words that a stop and a cancel are both described with
+      query: 'the conversation',
       newestFirst: true,
       limit: 200,
       ...(sinceMs === undefined ? {} : { fromMs: sinceMs }),
@@ -267,9 +272,13 @@ async function readStops(nixie: NixieClient, read: StopRead): Promise<readonly S
           ...(approvals.get(record.id) ?? []),
         ];
 
-        const text = names.length === 0 ? 'Stopped.' : `Stopped. Cancelled ${names.join(', ')}.`;
+        const cancelledText = names.length === 0 ? null : `Cancelled ${names.join(', ')}.`;
+        const stoppedText = cancelledText === null ? 'Stopped.' : `Stopped. ${cancelledText}`;
+        const text = record.summary?.sentence === CANCEL_WORDS ? cancelledText : stoppedText;
 
-        stops.push({ id: record.id, atMs: record.atMs, text });
+        if (text !== null) {
+          stops.push({ id: record.id, atMs: record.atMs, text });
+        }
       }
     }
 
