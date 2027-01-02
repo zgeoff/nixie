@@ -11,7 +11,6 @@ export const RETIRED_KIND = 'notebook.note-retired';
 export const LINKED_KIND = 'notebook.linked';
 export const UNLINKED_KIND = 'notebook.unlinked';
 export const NOTE_READ_KIND = 'notebook.note-read';
-export const PRIVATE_OPENED_KIND = 'notebook.private-opened';
 
 export const LINK_TYPES = [
   'supersedes',
