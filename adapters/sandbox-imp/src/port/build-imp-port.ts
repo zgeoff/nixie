@@ -1,5 +1,5 @@
 import { HostSilentError } from '@heynixie/sandbox';
-import type { ImpClient } from '@impz/client';
+import type { Changed, ImpClient } from '@impz/client';
 import {
   ORPCError,
   OperationError,
@@ -52,15 +52,14 @@ function buildClientPort(connection: ImpConnection): ImpPort {
     readFeatures: (signal) => readFeatures(client, signal),
     createImp: async (input) => {
       await withHostError('create', async () => {
-        const operation = await client.imps.create({
+        const change = await client.imps.create({
           ...input,
           labels: { ...input.labels },
           policy: { mode: 'none', allow: [] },
           backup: false,
         });
 
-        // impd accepts the request before the guest boots.
-        await waitForOperation(client, operation.id);
+        await waitForChange(client, change);
       });
     },
     readImpState: async (name) => {
@@ -75,11 +74,9 @@ function buildClientPort(connection: ImpConnection): ImpPort {
       }
     },
     sleepImp: async (name) => {
-      try {
-        await client.imps.sleep({ name });
-      } catch (error) {
-        requireNotFound(error);
-      }
+      const change = await requestChange(() => client.imps.sleep({ name }));
+
+      await withHostError('sleep', () => waitForChange(client, change));
     },
     wakeImp: async (name) => {
       await withHostError('wake', () => client.requireAwake(name, { restartError: true }));
@@ -95,11 +92,9 @@ function buildClientPort(connection: ImpConnection): ImpPort {
       }));
     },
     removeImp: async (name) => {
-      try {
-        await client.imps.remove({ name });
-      } catch (error) {
-        requireNotFound(error);
-      }
+      const change = await requestChange(() => client.imps.remove({ name }));
+
+      await withHostError('removal', () => waitForChange(client, change));
     },
     listImages: async (signal) => {
       const images = await client.images.list(undefined, toExactOptional({ signal }));
@@ -175,11 +170,8 @@ function toHostError(call: string, error: ORPCError<string, unknown> | Operation
   const issues = error instanceof ORPCError ? collectIssueMessages(error.data) : '';
 
   return new Error(`impd refused the ${call}: ${error.code} ${error.message}${issues}`, {
-    // An operation can repeat the token in its payload. Keep only the code and message.
-    cause:
-      error instanceof OperationError
-        ? Object.assign(new Error(error.message), { code: error.code })
-        : error,
+    // impd's error can repeat the token in its payload. Keep only the code and message.
+    cause: Object.assign(new Error(error.message), { code: error.code }),
   });
 }
 
@@ -198,9 +190,29 @@ function collectIssueMessages(data: unknown): string {
   return messages.length === 0 ? '' : ` (${messages.join('; ')})`;
 }
 
+type ImpChange = Pick<Changed<unknown>, 'operationID'>;
+
+// impd answers a change once it has stored the work, and goes on with it. It names no operation for
+// a change that left nothing to do.
+async function waitForChange(client: ImpClient, change: ImpChange | null): Promise<void> {
+  if (change !== null && change.operationID !== null) {
+    await waitForOperation(client, change.operationID);
+  }
+}
+
 function requireNotFound(error: unknown): void {
   if (!(error instanceof ORPCError && error.code === 'NOT_FOUND')) {
     throw error;
+  }
+}
+
+async function requestChange(ask: () => Promise<ImpChange>): Promise<ImpChange | null> {
+  try {
+    return await ask();
+  } catch (error) {
+    requireNotFound(error);
+
+    return null;
   }
 }
 

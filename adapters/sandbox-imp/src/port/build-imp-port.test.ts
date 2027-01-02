@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { setImmediate } from 'node:timers/promises';
+import { inspect } from 'node:util';
 import { TEST_TOKEN } from '@impz/testing';
 import { startHostImpd } from '../test-utils/start-host-impd.ts';
 import type { ImpPort } from '../types.ts';
@@ -45,40 +46,110 @@ test('it reports the boot failure when impd accepts a create but lacks memory', 
   );
 });
 
-test('it keeps the token out of the operation returned with a failed boot', async () => {
+interface AcceptedChange {
+  readonly title: string;
+  readonly procedure: string;
+  readonly change: (port: ImpPort) => Promise<void>;
+  readonly call: string;
+}
+
+test.each<AcceptedChange>([
+  {
+    title: 'a create',
+    procedure: 'imps/create',
+    change: (port) =>
+      port.createImp({
+        name: 'shed',
+        image: 'guest',
+        vcpus: 1,
+        memoryMib: 256,
+        diskMib: 1024,
+        labels: {},
+      }),
+    call: 'create',
+  },
+  {
+    title: 'a wake',
+    procedure: 'imps/wake',
+    change: (port) => port.wakeImp('shed'),
+    call: 'wake',
+  },
+  {
+    title: 'a sleep',
+    procedure: 'imps/sleep',
+    change: (port) => port.sleepImp('shed'),
+    call: 'sleep',
+  },
+  {
+    title: 'a removal',
+    procedure: 'imps/remove',
+    change: (port) => port.removeImp('shed'),
+    call: 'removal',
+  },
+])('it fails $title that impd accepts and then fails, and cuts the token from it', async (row) => {
   const ctx = await setupTest();
 
-  await ctx.impd.seedImage('guest');
+  ctx.impd.fail(row.procedure, {
+    status: 200,
+    body: { json: { operationID: 'work', state: 'running', result: null, error: null } },
+  });
 
   ctx.impd.fail('operations/wait', {
     status: 200,
     body: {
       json: {
-        id: 'boot',
+        id: 'work',
         state: 'failed',
         revision: 1,
         steps: [],
-        error: { code: `CREATE_FAILED_${TEST_TOKEN}`, message: `refused ${TEST_TOKEN}` },
+        error: { code: `WORK_FAILED_${TEST_TOKEN}`, message: `refused ${TEST_TOKEN}` },
       },
     },
   });
 
-  const [result] = await Promise.allSettled([ctx.createImp('shed')]);
+  const [result] = await Promise.allSettled([row.change(ctx.buildPort(TEST_TOKEN))]);
 
   const error: unknown = result.status === 'rejected' ? result.reason : null;
 
   expect(error).toMatchObject({
-    message: 'impd refused the create: CREATE_FAILED_[secret removed] refused [secret removed]',
+    message: `impd refused the ${row.call}: WORK_FAILED_[secret removed] refused [secret removed]`,
+    cause: { code: 'WORK_FAILED_[secret removed]', message: 'refused [secret removed]' },
   });
 
-  const cause = error instanceof Error ? error.cause : null;
+  expect(inspect(error, { depth: null })).not.toInclude(TEST_TOKEN);
+});
 
-  expect(cause).toMatchObject({
-    code: 'CREATE_FAILED_[secret removed]',
-    message: 'refused [secret removed]',
+test('it keeps the token out of the data of an error that ends the wait for a removal', async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.fail('imps/remove', {
+    status: 200,
+    body: { json: { operationID: 'work', state: 'running', result: null, error: null } },
   });
 
-  expect(JSON.stringify(cause)).not.toInclude(TEST_TOKEN);
+  ctx.impd.fail('operations/wait', {
+    code: 'FORBIDDEN',
+    status: 403,
+    message: 'may not wait',
+    data: { detail: TEST_TOKEN },
+  });
+
+  const [result] = await Promise.allSettled([ctx.buildPort(TEST_TOKEN).removeImp('shed')]);
+
+  const error: unknown = result.status === 'rejected' ? result.reason : null;
+
+  expect(error).toMatchObject({ message: 'impd refused the removal: FORBIDDEN may not wait' });
+  expect(inspect(error, { depth: null })).not.toInclude(TEST_TOKEN);
+});
+
+test('it takes a sleep and a removal of an imp that impd does not hold as no error', async () => {
+  const ctx = await setupTest();
+
+  const port = ctx.buildPort(TEST_TOKEN);
+
+  const changes = await Promise.allSettled([port.sleepImp('shed'), port.removeImp('shed')]);
+
+  expect(changes.map((change) => change.status)).toStrictEqual(['fulfilled', 'fulfilled']);
 });
 
 interface QuotingCall {
