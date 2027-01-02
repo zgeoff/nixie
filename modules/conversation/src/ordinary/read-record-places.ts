@@ -25,6 +25,12 @@ export async function readRecordPlaces(
 
   const memberships = await tx.db.selectFrom('conversation_participants').selectAll().execute();
 
+  const inbox = memberships.find((one) => one.inbox_id === query.inboxID);
+
+  if (query.inboxID !== undefined && inbox === undefined) {
+    return null;
+  }
+
   const selectedIDs =
     query.participantID === undefined
       ? threads.map((thread) => thread.thread_id)
@@ -39,7 +45,11 @@ export async function readRecordPlaces(
     .map((thread) => ({
       threadID: thread.thread_id,
       inboxes: memberships
-        .filter((one) => one.thread_id === thread.thread_id)
+        .filter(
+          (one) =>
+            one.thread_id === thread.thread_id &&
+            (query.inboxID === undefined || one.inbox_id === query.inboxID),
+        )
         .map((one) => ({ inboxID: one.inbox_id, participantID: one.agent_id })),
     }));
 
@@ -74,9 +84,27 @@ export async function readRecordPlaces(
 
   const rows = await messages.orderBy('seq', 'asc').execute();
 
+  const shares =
+    inbox === undefined
+      ? []
+      : await tx.db
+          .selectFrom('conversation_shares')
+          .select('message_id')
+          .where('membership_id', '=', inbox.membership_id)
+          .execute();
+
+  const shared = new Set(shares.map((share) => share.message_id));
+
   const named = rows
     .filter((row) => selected.has(row.thread_id))
-    .map((row) => ({ row, metadata: schemas.messageMetadata.parse(JSON.parse(row.metadata)) }));
+    .map((row) => ({ row, metadata: schemas.messageMetadata.parse(JSON.parse(row.metadata)) }))
+    .filter(
+      (one) =>
+        inbox === undefined ||
+        shared.has(one.row.message_id) ||
+        one.metadata.recipientMembershipIDs.includes(inbox.membership_id) ||
+        (one.metadata.sourceInboxID === inbox.inbox_id && one.metadata.sourceMessageID !== null),
+    );
 
   const failures = query.includesFailures
     ? await readCanonical(

@@ -72,7 +72,7 @@ export async function readOrdinaryRecord(
     return { kind: 'unknown-thread' };
   }
 
-  const filter: RecordPlaceQuery = {
+  const asked: RecordPlaceQuery = {
     ...(threadID === null || threadID === undefined ? {} : { threadID }),
     ...(request.participantID === undefined ? {} : { participantID: request.participantID }),
     ...(request.messageID === undefined ? {} : { messageID: request.messageID }),
@@ -82,7 +82,10 @@ export async function readOrdinaryRecord(
     includesFailures,
   };
 
-  const scope = await options.lookup.readPlaces(tx.wired, filter);
+  const named = await options.lookup.readPlaces(tx.wired, asked);
+
+  const filter = named === null ? await readInboxFilter(tx, options.lookup, asked) : asked;
+  const scope = filter === asked ? named : await options.lookup.readPlaces(tx.wired, filter);
 
   if (scope === null) {
     return { kind: isExact ? 'unknown-message' : 'unknown-thread' };
@@ -170,6 +173,24 @@ export async function readOrdinaryRecord(
   const next = isSearch ? `${last.rank}_${last.place.seq}` : String(last.place.seq);
 
   return { kind: 'page', page: { entries, next } };
+}
+
+// What the query asks for when its thread is the inbox of one participant: the messages of the public
+// thread that the inbox holds. Any other query stays as it is.
+async function readInboxFilter(
+  tx: ReadTx<ThreadsScope>,
+  lookup: OrdinaryRecordLookup,
+  asked: RecordPlaceQuery,
+): Promise<RecordPlaceQuery> {
+  if (asked.threadID === undefined || asked.participantID !== undefined) {
+    return asked;
+  }
+
+  const threadID = await lookup.readThread(tx.wired, asked.threadID);
+
+  return threadID === null
+    ? asked
+    : { ...asked, threadID, inboxID: asked.threadID, includesFailures: false };
 }
 
 function isEligible(

@@ -657,7 +657,7 @@ test('it searches for the listening tool, then asks about the latest recording s
   ]);
 });
 
-test('it keeps the newest messages as a moment, from the oldest it read to the newest', () => {
+test('it keeps the newest messages of the thread it answers as a moment, from the oldest it read to the newest', () => {
   const replies = buildScriptedReplies({
     text: 'Kept.',
     keepMoment: { title: 'The first frost', messages: 3 },
@@ -666,7 +666,7 @@ test('it keeps the newest messages as a moment, from the oldest it read to the n
   const body = buildScriptedBody([
     {
       name: 'log_read',
-      input: { threadID: 'conversation' },
+      input: {},
       result: '{"entries":[{"messageID":"msg_c3"},{"messageID":"msg_b2"},{"messageID":"msg_a1"}]}',
     },
   ]);
@@ -674,12 +674,7 @@ test('it keeps the newest messages as a moment, from the oldest it read to the n
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
     {
       name: 'log_read',
-      input: {
-        threadID: 'conversation',
-        include: ['user', 'assistant'],
-        newestFirst: true,
-        limit: 3,
-      },
+      input: { include: ['user', 'assistant'], newestFirst: true, limit: 3 },
     },
     { name: 'tool_search', input: { query: 'moments_keep' } },
     { name: 'moments_keep', input: { first: 'msg_a1', last: 'msg_c3', title: 'The first frost' } },
