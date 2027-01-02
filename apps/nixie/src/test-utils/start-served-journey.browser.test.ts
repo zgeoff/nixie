@@ -2389,6 +2389,7 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
   const download = '[aria-label="Recent files"] button[aria-label="Download row-03.csv"]';
 
   await page.waitForSelector(download);
+  await page.view.click('[aria-label="Recent files"] summary');
   await page.view.evaluate(`document.querySelector('${download}').focus()`);
   await page.waitForPaint();
 

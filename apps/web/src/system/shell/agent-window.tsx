@@ -226,6 +226,9 @@ const glances = css({
     marginBottom: '2',
   },
   '& h3': { textStyle: 'menuPlace' },
+
+  // the section's own line follows
+  '& > section > ul > li:last-child': { borderBottomWidth: '0' },
 });
 
 interface GlancesProps {

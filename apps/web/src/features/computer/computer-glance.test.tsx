@@ -473,7 +473,7 @@ test('it acknowledges the replacement preview only after the previous viewer sto
   });
 });
 
-test('it keeps the missing desktop visible after a successful availability check closes', async () => {
+test('it leaves the computer out of the window once nixie says there is none', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderGlance(() => Promise.resolve(ctx.viewers.startViewer));
 
@@ -491,11 +491,7 @@ test('it keeps the missing desktop visible after a successful availability check
     ctx.page.show();
   });
 
-  expect(rendered.getByRole('status')).toHaveTextContent(
-    'No computer. Set up a sandbox host to add one.',
-  );
-
-  expect(rendered.queryByRole('button')).toBeNull();
+  expect(rendered.queryByRole('region', { name: 'Computer' })).toBeNull();
   expect(ctx.sockets.opened).toHaveLength(1);
   expect(ctx.viewers.started).toHaveLength(0);
 });
