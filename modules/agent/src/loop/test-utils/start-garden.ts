@@ -526,6 +526,7 @@ export async function startGarden(options: GardenOptions = {}) {
     readOpenTurnID: () => parts.running.readOpenTurnID('bed'),
     readRetry: () => parts.running.readRetry('bed'),
     readModelWait: (threadID = 'bed') => parts.running.readModelWait(threadID),
+    listTurnThreadIDs: () => parts.running.listTurnThreadIDs(),
     readOpenedLog: () => testHost.readOpenedLog(),
     readLog: () =>
       testHost.read(parts.feature, async (tx) => {

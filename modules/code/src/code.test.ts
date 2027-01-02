@@ -37,6 +37,7 @@ async function setupTest(image: string | null = 'code-test') {
   };
 
   const outside = createOutsideStorage();
+  const asking: { inboxID: string | null } = { inboxID: 'conversation' };
   const user: Actor = { id: 'user', label: 'you' };
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
 
@@ -64,7 +65,7 @@ async function setupTest(image: string | null = 'code-test') {
     const coding = code({
       image,
       clock,
-      readShownInboxID: () => Promise.resolve('conversation'),
+      readShownInboxID: () => Promise.resolve(asking.inboxID),
       onFailure: () => {},
     });
 
@@ -136,6 +137,7 @@ async function setupTest(image: string | null = 'code-test') {
   };
 
   return {
+    asking,
     fake,
     advance: (durationMs: number) => {
       running.host.clock.advance(durationMs);
@@ -710,6 +712,28 @@ test('it sends a saved text file from a different thread', async () => {
       value: { kind: 'sent', fileID: file, name: 'kale.txt', bytes: 4, mediaType: 'text/plain' },
     },
     shown: [{ value: { fileIDs: [file] }, state: 'present' }],
+  });
+});
+
+test('it refuses to send a file with no thread behind the call, and delivers nothing', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeFile('out/leek.txt', 'leek');
+
+  ctx.asking.inboxID = null;
+
+  const result = await ctx.conversation.act('code.send-file', { fileID: file });
+  const delivered = await ctx.readShown();
+
+  expect({ result, delivered }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: {
+        kind: 'refused',
+        message: 'No thread is behind this, so nixie sent nothing. Send the file from a thread.',
+      },
+    },
+    delivered: [],
   });
 });
 

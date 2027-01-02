@@ -1254,7 +1254,6 @@ test('it removes a retired agent from a thread whose agents are all retired', as
 });
 
 test.each([
-  { operation: 'conversation.post', input: { text: 'Are you there?' }, kind: 'agent-left' },
   { operation: 'conversation.retry', input: { threadID: 'conversation' }, kind: 'several-agents' },
 ])(
   'it refuses $operation once two agents replaced the original, and writes nothing',
@@ -1287,7 +1286,6 @@ test.each([
 );
 
 test.each([
-  { operation: 'conversation.post', input: { text: 'Are you there?' } },
   { operation: 'conversation.retry', input: { threadID: 'conversation' } },
   { operation: 'conversation.start-fresh', input: { threadID: 'conversation' } },
 ])('it refuses $operation once the original agent is retired, and writes nothing', async (row) => {

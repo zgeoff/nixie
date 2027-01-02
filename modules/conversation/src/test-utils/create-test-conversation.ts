@@ -117,6 +117,10 @@ export function createTestConversation(options: TestConversationOptions) {
       await chat.open(wired);
       await chat.adopt(wired);
     },
+
+    // The two halves of the above, for the test of an upgrade that has one of them alone.
+    openInbox: chat.open,
+    adopt: chat.adopt,
     guardPolicy: chat.guardPolicy,
     outbox: service.outbox,
     ordinary: chat.ordinary,

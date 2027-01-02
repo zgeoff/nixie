@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { text } from '@heynixie/threads';
 import { buildMessage } from '@heynixie/threads/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import type { MessageReader } from '../../surfaces/types.ts';
 import type { ModelRequest } from '../../types.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
@@ -2313,4 +2314,29 @@ test('it reads context as the thread, with a key of its own for each read', asyn
     expect.stringContaining('## Garden\n\nThe beans are up, on look 2. unreachable'),
     expect.stringContaining('How are the beans?'),
   ]);
+});
+
+test('it lists a thread while its turn runs, and no longer once the turn ends', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Done.', gate: gate.promise });
+
+  await ctx.say('Water the leeks.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const during = ctx.listTurnThreadIDs();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({ during, after: ctx.listTurnThreadIDs() }).toStrictEqual({
+    during: ['bed'],
+    after: [],
+  });
 });
