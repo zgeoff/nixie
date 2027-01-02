@@ -42,9 +42,13 @@ function setupTest() {
     // Runs a command line against a stand-in for the running nixie.
     runLine,
     startNixie: async () => {
-      const testHost = await startAssistantTestHost([], { isStoreInMemory: true });
+      const testHost = await startAssistantTestHost([{ text: 'Noted.' }], {
+        isStoreInMemory: true,
+      });
 
       const nixie = testHost.nixie;
+
+      const thread = await testHost.openThread();
 
       const commands = openHostCommands(nixie, () =>
         Promise.reject(new Error('no test here makes a backup')),
@@ -65,12 +69,12 @@ function setupTest() {
             return { kind: 'answered', answer };
           }),
         remember: async (text: string) => {
-          const written = await buildAssistantMemory(nixie).act('memory.remember', {
+          const written = await buildAssistantMemory(nixie, thread).act('memory.remember', {
             text,
             gist: 'a taste',
             topic: 'Music',
             subject: 'owner',
-            sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+            sourceIDs: [{ type: 'threads.thread', id: thread.inboxID }],
           });
 
           invariant(written.kind === 'done', `the remember ended ${written.kind}`);

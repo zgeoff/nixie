@@ -23,7 +23,9 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { startInlineNixie } from '../../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps, NixieScripts } from '../../start/types.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { openTestThread } from '../../test-utils/open-test-thread.ts';
 import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
+import type { TestThread } from '../../test-utils/read-test-thread.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { makeStopHost } from './make-stop-host.ts';
 import type { HeldHost } from './make-stop-host.ts';
@@ -37,6 +39,10 @@ export interface AssistantTestHost {
 
   // The model binding the host started with, for a restart on the same folder.
   readonly model: NixieModelDeps;
+
+  // Opens a thread with the message, on the host that started. The turn it wakes takes a reply from
+  // the script.
+  readonly openThread: (message?: string) => Promise<TestThread>;
 
   // The test's own folder, which holds the store and the root key, or nothing with a store in memory.
   readonly folder: string;
@@ -164,6 +170,7 @@ export async function startAssistantTestHost(
 
   return {
     nixie: started.nixie,
+    openThread: (message) => openTestThread(started.nixie.you, message),
     scripted,
     usedModels,
     model,
