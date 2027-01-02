@@ -62,7 +62,7 @@ export function MailList(): ReactNode {
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('mail.list'), 'pages', filter],
-    ...buildSearchOptions(),
+    ...buildSearchOptions(box),
     enabled: !search.isTyping,
     queryFn: (page) =>
       runRead(nixie, 'mail.list', {
@@ -98,7 +98,7 @@ export function MailList(): ReactNode {
   const isSearching = search.isTyping || listed.isPlaceholderData;
   const matches = useKeptMatches(listed, box);
 
-  // A forget couldn't take a mail out of the list that a failed search keeps.
+  // The list that a failed search keeps is only to read.
   const isKept = listed.data === undefined;
   const mails = (matches?.pages ?? []).flatMap((page) => page.mails);
   const isConfirming = mails.some((mail) => mail.mailID === forgetting);
@@ -140,7 +140,9 @@ export function MailList(): ReactNode {
         </Loading>
       ) : null}
       {search.isTyping || listed.isFetchNextPageError ? null : (
-        <ReadProblem read={listed}>The mail did not load.</ReadProblem>
+        <ReadProblem read={listed} showsEarlier={isKept && mails.length > 0}>
+          The mail did not load.
+        </ReadProblem>
       )}
       {!isSearching && listed.data !== undefined && mails.length === 0 ? (
         <Empty isSearch={text !== '' || isUnread}>{text === '' ? noMail : noMatches}</Empty>

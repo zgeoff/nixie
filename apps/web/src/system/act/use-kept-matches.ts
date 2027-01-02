@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import type { QueryKey } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, useSyncExternalStore } from 'react';
 
 interface FoundMatches<Data> {
   readonly data: Data | undefined;
@@ -6,24 +8,44 @@ interface FoundMatches<Data> {
   readonly isPlaceholderData: boolean;
 }
 
-// The matches to show. A new phrase whose search fails keeps the last ones in view, as one that still
-// loads does. A change of account or filters keeps none.
+interface AnsweredRead {
+  readonly queryKey: QueryKey;
+  readonly scope: string;
+}
+
+// The matches to show. While a new phrase or filter loads, and once it fails, the last ones stay in
+// view. A change of owner, such as another conversation or account, keeps none after a failure. They
+// are read from where the page keeps its reads, and a forget takes them out of there.
 export function useKeptMatches<Data>(
   found: FoundMatches<Data>,
-  ...filters: readonly (string | boolean | undefined)[]
+  ...owners: readonly (string | boolean | undefined)[]
 ): Data | undefined {
-  const scope = JSON.stringify(filters);
-  const data = found.data;
-  const [kept, setKept] = useState({ data, scope });
+  const queryClient = useQueryClient();
+  const [answered, setAnswered] = useState<AnsweredRead | null>(null);
+  const scope = JSON.stringify(owners);
+  const data = found.isPlaceholderData ? undefined : found.data;
 
-  // What stays in view while the answer loads belongs to the filters before.
-  if (
-    data !== undefined &&
-    !found.isPlaceholderData &&
-    (kept.data !== data || kept.scope !== scope)
-  ) {
-    setKept({ data, scope });
+  const last = useSyncExternalStore(
+    (onChange) => queryClient.getQueryCache().subscribe(onChange),
+    () => (answered === null ? undefined : queryClient.getQueryData<Data>(answered.queryKey)),
+  );
+
+  if (data !== undefined && (last !== data || answered?.scope !== scope)) {
+    const read = queryClient
+      .getQueryCache()
+      .getAll()
+      .find((query) => query.state.data === data);
+
+    if (read !== undefined && (read.queryKey !== answered?.queryKey || answered.scope !== scope)) {
+      setAnswered({ queryKey: read.queryKey, scope });
+    }
   }
 
-  return data ?? (found.isError && kept.scope === scope ? kept.data : undefined);
+  if (data !== undefined) {
+    return data;
+  }
+
+  const isHeld = found.isPlaceholderData || (found.isError && answered?.scope === scope);
+
+  return isHeld ? last : undefined;
 }

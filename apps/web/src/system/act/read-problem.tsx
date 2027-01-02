@@ -12,6 +12,9 @@ export interface ReadProblemProps {
 
   // what did not load, such as: The models did not load.
   readonly children: string;
+
+  // whether the rows on screen answer a filter or a phrase from before the one that failed
+  readonly showsEarlier?: boolean;
 }
 
 // Says why a read failed, with a button that reads again. It draws nothing while the read is fine.
@@ -26,7 +29,9 @@ export function ReadProblem(props: ReadProblemProps): ReactNode {
       }}
       reason={describeRequestError(read.error)}
     >
-      {props.children}
+      {props.showsEarlier === true
+        ? `${props.children} These are still the earlier results.`
+        : props.children}
     </ReadFailure>
   ) : null;
 }
