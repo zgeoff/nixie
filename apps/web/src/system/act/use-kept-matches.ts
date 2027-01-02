@@ -3,6 +3,7 @@ import { useState } from 'react';
 interface FoundMatches<Data> {
   readonly data: Data | undefined;
   readonly isError: boolean;
+  readonly isPlaceholderData: boolean;
 }
 
 // The matches to show. A new phrase whose search fails keeps the last ones in view, as one that still
@@ -15,7 +16,12 @@ export function useKeptMatches<Data>(
   const data = found.data;
   const [kept, setKept] = useState({ data, scope });
 
-  if (data !== undefined && (kept.data !== data || kept.scope !== scope)) {
+  // What stays in view while the answer loads belongs to the filters before.
+  if (
+    data !== undefined &&
+    !found.isPlaceholderData &&
+    (kept.data !== data || kept.scope !== scope)
+  ) {
     setKept({ data, scope });
   }
 

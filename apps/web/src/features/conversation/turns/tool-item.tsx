@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ActionContents } from '../../../system/activity/action-contents.tsx';
 import { ToolRow } from '../../../system/activity/tool-row.tsx';
 import { formatToolOutcome } from './format-tool-outcome.ts';
+import { pickToolTone } from './pick-tool-tone.ts';
 import type { PlacedTool } from './types.ts';
 
 export interface ToolItemProps {
@@ -34,11 +35,11 @@ export function ToolItem(props: ToolItemProps): ReactNode {
 
   return (
     <ToolRow
-      isFailed={result === 'failed'}
       isOpen={props.expanded}
       label={tool.change?.label ?? (isSearch ? 'Searched for a tool' : formatToolOutcome(tool))}
       onToggle={props.onExpand}
       order={props.order}
+      tone={pickToolTone(tool)}
     >
       {contents === undefined ? undefined : (
         <>

@@ -1,25 +1,24 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
 import { UpcomingThreads } from './upcoming-threads.tsx';
 
-test('it keeps the schedules link while loading and when nothing is scheduled', async () => {
-  const stub = buildStubNixie({ 'conversation.list-schedules': { items: [], next: null } });
-  const waiting = stub.hold('conversation.list-schedules');
+test('it leaves the section out once it knows that nothing is scheduled', async () => {
+  const stub = buildStubNixie({});
+  const user = userEvent.setup();
   const rendered = renderWithRouter(<UpcomingThreads />, { nixie: stub.nixie });
 
-  await rendered.findByRole('heading', { name: 'Upcoming' });
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
 
-  const link = rendered.getByRole('link', { name: 'All schedules' });
+  stub.updateValue('conversation.list-schedules', { items: [], next: null });
 
-  expect(rendered.getByText('Loading schedules…')).toBeInTheDocument();
-  expect(link).toHaveAttribute('href', '/threads/scheduled');
+  await user.click(retry);
 
-  waiting.resolve();
-
-  await rendered.findByText('Nothing scheduled.');
-
-  expect(link).toBeInTheDocument();
+  await waitFor(() => {
+    expect(rendered.queryByRole('region', { name: 'Scheduled threads' })).toBeNull();
+  });
 });
 
 test('it distinguishes an unreadable schedule from an empty one', async () => {
@@ -30,7 +29,7 @@ test('it distinguishes an unreadable schedule from an empty one', async () => {
 
   expect(alert).toHaveTextContent('The upcoming threads did not load.');
   expect(rendered.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-  expect(rendered.getByRole('heading', { name: 'Upcoming' })).toBeInTheDocument();
+  expect(alert.closest('details')).toHaveAttribute('open');
 
   expect(rendered.getByRole('link', { name: 'All schedules' })).toHaveAttribute(
     'href',
@@ -44,9 +43,7 @@ test('it links to all schedules when the most recently set ones have already ope
   const stub = buildStubNixie({ 'conversation.list-schedules': { items: [], next: '12' } });
   const rendered = renderWithRouter(<UpcomingThreads />, { nixie: stub.nixie });
 
-  await rendered.findByRole('heading', { name: 'Upcoming' });
-
-  const link = rendered.getByRole('link', { name: 'All schedules' });
+  const link = await rendered.findByRole('link', { name: 'All schedules' });
 
   expect(link).toHaveAttribute('href', '/threads/scheduled');
   expect(rendered.getByText('Nothing pending in the latest schedules.')).toBeInTheDocument();
@@ -100,7 +97,9 @@ test('it shows the next two scheduled openings in time order with a link to each
   const stub = buildStubNixie({ 'conversation.list-schedules': { items, next: null } });
   const rendered = renderWithRouter(<UpcomingThreads />, { nixie: stub.nixie });
 
-  await rendered.findByText('Day 1');
+  const first = await rendered.findByText('Day 1');
+
+  expect(first.closest('details')).not.toHaveAttribute('open');
 
   const links = rendered
     .getAllByRole('link', { name: /Day/u })

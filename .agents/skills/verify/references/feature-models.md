@@ -16,7 +16,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - replace: on an account, "Replace the API key", "Replace the token" or "Sign in again" keeps the
   account and its permissions if the replacement succeeds.
 - stop: turn off a use's switch to end only that permission. "Disconnect" retires the account after
-  a confirmation.
+  a confirmation. During a [call](feature-calls.md) on the account, check that the live speech
+  switch and the confirmation each warn that the call ends.
 - choose: under "Default models", pick a model, its account and its effort for "Conversation" and
   "Working updates". Choose a short or long prompt cache. A model that can use a specific upstream
   provider has a field for it.

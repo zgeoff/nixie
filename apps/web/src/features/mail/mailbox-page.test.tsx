@@ -714,7 +714,7 @@ test('it tells you when queued mail expires before you disconnect', async () => 
   );
 });
 
-test('it keeps received mail visible during typing without showing it under Sent', async () => {
+test('it keeps the last mail on screen, with Forget off, until a search or the other box arrives', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('mail.list', {
@@ -754,11 +754,19 @@ test('it keeps received mail visible during typing without showing it under Sent
   await ctx.user.keyboard('{Escape}');
   await ctx.user.click(rendered.getByRole('button', { name: 'Sent' }));
 
-  expect(subject).not.toBeInTheDocument();
+  expect(subject).toBeVisible();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Actions for Herb seeds' }));
+
+  expect(rendered.getByRole('menuitem', { name: 'Forget' })).toBeDisabled();
+
+  await ctx.user.keyboard('{Escape}');
 
   gate.resolve();
 
   await rendered.findByText('No matches in sent mail.');
+
+  expect(subject).not.toBeInTheDocument();
 });
 
 test('it hides the erased mail immediately and keeps it hidden if the refresh fails', async () => {

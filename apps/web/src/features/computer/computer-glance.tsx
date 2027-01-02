@@ -170,6 +170,11 @@ export function ComputerGlance(props: ComputerGlanceProps): ReactNode {
     .with({ isPreview: true, desktop: { status: 'failed' } }, () => 'Preview unavailable.')
     .otherwise((state) => state.desktop?.refusal ?? descriptions[state.desktop?.status ?? 'idle']);
 
+  // Nothing to watch, and the computer's own page says how to add one.
+  if (isPreview && desktop?.status === 'unavailable') {
+    return null;
+  }
+
   return (
     <section aria-label="Computer">
       <Stack gap="tight">

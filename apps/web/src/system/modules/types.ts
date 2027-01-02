@@ -183,6 +183,10 @@ interface AccountUse<Feature extends string> {
     choice: AccountChoice,
     read: ReadAct,
   ) => Promise<Extract<OperationCall, { operation: OperationOf<Feature> }>>;
+
+  // What runs on the account now and ends when this use of it stops, such as "your call", to follow
+  // "ends" in a sentence. null for nothing. It is asked again with the feature's own read.
+  readonly describeStop?: (connectionID: string, read: ReadAct) => Promise<string | null>;
 }
 
 export interface ThreadModelPickerProps {

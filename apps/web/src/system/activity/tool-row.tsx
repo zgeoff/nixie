@@ -1,3 +1,4 @@
+import type { Tone } from '@heynixie/design-system';
 import { RowToggle, Stack } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
@@ -9,7 +10,9 @@ export interface ToolRowProps {
 
   // its place among the tools of a reply
   readonly order?: number | undefined;
-  readonly isFailed?: boolean;
+
+  // how it ended, which its number shows
+  readonly tone?: Tone;
 
   // the row keeps its own state when these are left out
   readonly isOpen?: boolean | undefined;
@@ -29,11 +32,11 @@ const line = css({
 });
 
 const number = css({
-  backgroundColor: 'bright.sky',
-  borderColor: 'border.block',
+  backgroundColor: 'bg.slip',
+  borderColor: 'border.slip',
   borderRadius: '8px',
   borderWidth: 'thin',
-  color: 'text.onBright',
+  color: 'text',
   display: 'inline-grid',
   flexShrink: '0',
   fontVariantNumeric: 'tabular-nums',
@@ -43,12 +46,10 @@ const number = css({
   placeItems: 'center',
   textStyle: 'noteStrong',
   _before: { content: 'attr(data-order)' },
-  '&[data-failed]': {
-    backgroundColor: 'transparent',
-    borderColor: 'text.muted',
-    borderStyle: 'dashed',
-    color: 'text',
-  },
+  '&:not([data-tone=plain])': { borderColor: 'border.block', color: 'text.onBright' },
+  '&[data-tone=sky]': { backgroundColor: 'bright.sky' },
+  '&[data-tone=pink]': { backgroundColor: 'bright.pink' },
+  '&[data-tone=yellow]': { backgroundColor: 'bright.yellow' },
 });
 
 // One tool that a model used, in a list of them. It opens in place.
@@ -62,8 +63,8 @@ export function ToolRow(props: ToolRowProps): ReactNode {
         <span
           aria-hidden="true"
           className={number}
-          data-failed={props.isFailed === true || undefined}
           data-order={props.order}
+          data-tone={props.tone ?? 'plain'}
         />
       )}
       <span>{props.label}</span>

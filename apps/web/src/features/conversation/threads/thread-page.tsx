@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
+import { readRefusalKind } from '../../../system/act/read-refusal-kind.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
 import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
@@ -205,7 +206,8 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
 
   const loadedStatus = thread === undefined ? 'pending' : 'ready';
   const isFailed = history.isError && !isFetchNextPageError;
-  const status = isFailed ? 'failed' : loadedStatus;
+  const failedStatus = readRefusalKind(history.error) === 'unknown-thread' ? 'missing' : 'failed';
+  const status = isFailed ? failedStatus : loadedStatus;
 
   // Who can be called shows only in the list of agents. When it fails to load, the server decides.
   const hasPanels = thread !== undefined && (agents.agents !== undefined || agents.isError);

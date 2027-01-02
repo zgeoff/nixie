@@ -13,12 +13,15 @@ import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ShownTime } from '../../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
+import { ReplyWords } from '../../../system/text/reply-words.tsx';
 import { toMessageAnchor } from '../to-message-anchor.ts';
+import { pickToolTone } from '../turns/pick-tool-tone.ts';
 import { ToolItem } from '../turns/tool-item.tsx';
 import { TranscriptCall } from '../turns/transcript-call.tsx';
 import type { Message, ThreadID } from '../types.ts';
 import { EvidenceRow } from './evidence-row.tsx';
 import { RequestInputPane } from './request-input-pane.tsx';
+import { TimeStrip } from './time-strip.tsx';
 import type { InspectionSelection, ReadInspectedInput, ReplyDetails } from './types.ts';
 import { useReplyHighlight } from './use-reply-highlight.ts';
 
@@ -33,32 +36,8 @@ interface ReplyInspectorProps {
   readonly onMove: (messageID: string) => void;
 }
 
-// a picture of what went into the reply, in the order it happened
-const strip = css({
-  borderBottomWidth: '2px',
-  borderColor: 'border.ground',
-  display: 'flex',
-  flexShrink: 0,
-  gap: '3px',
-});
-
-const block = css({
-  backgroundColor: 'bright.sky',
-  borderColor: 'border.block',
-  borderRadius: '5px',
-  borderWidth: 'thin',
-  flex: '1',
-  height: '14px',
-  maxWidth: '48px',
-  minWidth: '0',
-  '&[data-tone=yellow]': { backgroundColor: 'bright.yellow' },
-  '&[data-tone=plain]': { backgroundColor: 'bright.blank' },
-  '&[data-tone=failed]': {
-    backgroundColor: 'transparent',
-    borderColor: 'text.muted',
-    borderStyle: 'dashed',
-  },
-});
+// The row of all the tools takes the tone of the one that asks the most of you.
+const TONE_ORDER = ['pink', 'yellow', 'sky'] as const;
 
 const words = css({
   lineClamp: '2',
@@ -206,13 +185,9 @@ export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
 
   const inputLabel = context === null ? inputAction : `${inputAction} · ${inputTitle}`;
 
-  const blocks = [
-    ...entry.shown.flatMap((part) => part.items.map(() => 'yellow')),
-    ...entry.tools.map((tool) =>
-      (tool.record?.result ?? tool.outcome) === 'failed' ? 'failed' : 'sky',
-    ),
-    ...(context === null ? [] : ['plain']),
-  ];
+  const tones = new Set(entry.tools.map((tool) => pickToolTone(tool)));
+
+  const toolsTone = TONE_ORDER.find((tone) => tones.has(tone)) ?? 'plain';
 
   return (
     <SidePanel
@@ -317,13 +292,7 @@ export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
           Your browser did not copy the turn. Select the record below to copy it.
         </ErrorNote>
       ) : null}
-      {blocks.length === 0 ? null : (
-        <div aria-hidden="true" className={strip}>
-          {blocks.slice(0, 32).map((tone, index) => (
-            <span className={block} data-tone={tone} key={index} />
-          ))}
-        </div>
-      )}
+      <TimeStrip key={turn.turnID} reply={entry} />
       {view.isRaw ? (
         <TextArea
           font="code"
@@ -336,7 +305,9 @@ export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
       ) : (
         <div>
           {message?.state === 'present' && message.text !== '' ? (
-            <p className={words}>{formatOutsideText(message.text)}</p>
+            <p className={words}>
+              <ReplyWords text={formatOutsideText(message.text)} />
+            </p>
           ) : null}
           <List density="compact" key={entry.messageID}>
             {entry.shown.map((part) => {
@@ -350,7 +321,7 @@ export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
                     toggle(key);
                   }}
                   title={part.view.formatCount(part.items.length)}
-                  tone="yellow"
+                  tone="plain"
                 >
                   <part.view.View
                     items={part.items}
@@ -367,7 +338,7 @@ export function ReplyInspector(props: ReplyInspectorProps): ReactNode {
                   toggle('tools');
                 }}
                 title={toolCount}
-                tone="sky"
+                tone={toolsTone}
               >
                 <ol aria-label="Tools">
                   {entry.tools.map((tool, index) => (

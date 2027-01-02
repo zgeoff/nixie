@@ -236,6 +236,33 @@ test('it asks for the pinned images alone until you choose All images, which the
   });
 });
 
+test('it keeps the pinned images on screen until all the images arrive', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+
+  const rendered = ctx.show('/images');
+
+  const tile = await rendered.findByRole('link', { name: 'Open Pond' });
+
+  const gate = ctx.hold('images.list');
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('lake', 'Lake')], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'All images' }));
+
+  expect(tile).toBeVisible();
+  expect(tile.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
+
+  gate.resolve();
+
+  const arrived = await rendered.findByRole('link', { name: 'Open Lake' });
+
+  expect(tile).not.toBeInTheDocument();
+  expect(arrived.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false');
+});
+
 test('it shows each image by its name or else its ID, with how it came and whether it is pinned', async () => {
   const ctx = setupTest();
 

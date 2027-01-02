@@ -128,9 +128,8 @@ test('it keeps work and session controls beside Options on desktop and reachable
     ]);
 
     await ctx.clickButton('Show what nixie is doing');
-    await ctx.waitForText('Recent files');
-    await ctx.waitForText('Upcoming');
-    await ctx.waitForSelector('[aria-label="What nixie is doing"] a[href="/computer"]');
+    await ctx.waitForText('Nothing in progress.');
+    await ctx.waitForSelector('[aria-label="What nixie is doing"] a[href="/activity"]');
     await ctx.view.press('Escape');
     await ctx.waitForSelector('button[aria-label="Show what nixie is doing"][aria-expanded=false]');
     await ctx.clickButton('Session controls');

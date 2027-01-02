@@ -1306,6 +1306,22 @@ test('it keeps the line of a tool on the page when a message moves a full page o
   expect(line).toBeInTheDocument();
 });
 
+test('it says that no thread has the ID, with nothing to try again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.read-thread', {
+    kind: 'refused',
+    actionID: 'read-gone',
+    refusal: { kind: 'unknown-thread' },
+    sentence: 'Choose an existing thread.',
+  });
+
+  const alert = await ctx.rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(/^No thread has this ID\.$/u);
+  expect(ctx.rendered.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
 test('it says that a thread already on the page did not load again, and loads it on a press', async () => {
   const ctx = setupTest();
 

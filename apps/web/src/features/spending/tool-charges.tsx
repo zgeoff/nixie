@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildSearchOptions } from '../../system/act/build-search-options.ts';
 import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -36,7 +37,13 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
   const charges = buildOperationQuery(nixie, 'spending.list-charges', { tool: tool.tool, period });
 
   // Each period runs until a midnight, so a new day reads its own charges.
-  const read = useQuery({ ...charges, queryKey: [...charges.queryKey, props.day] });
+  const read = useQuery({
+    ...charges,
+    ...buildSearchOptions(tool.tool),
+    queryKey: [...charges.queryKey, props.day],
+  });
+
+  const hasNone = read.data?.charges.length === 0;
 
   return (
     <>
@@ -61,7 +68,9 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
         />
       </Inline>
       <Note>Totals exclude credited charges. Weeks start on Monday.</Note>
-      {read.isPending ? <Loading>Loading the charges…</Loading> : null}
+      {read.isPending || (read.isPlaceholderData && hasNone) ? (
+        <Loading>Loading the charges…</Loading>
+      ) : null}
       <ReadProblem read={read}>
         {read.data === undefined
           ? 'The charges did not load.'
@@ -69,12 +78,12 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
       </ReadProblem>
       {read.data === undefined ? null : (
         <>
-          {read.data.charges.length === 0 ? <Empty>No charges.</Empty> : null}
+          {hasNone && !read.isPlaceholderData ? <Empty>No charges.</Empty> : null}
           {read.data.isCut ? <p>Only the newest charges are here.</p> : null}
           <List
+            aria-busy={read.isPlaceholderData}
             aria-label={`Charges for ${tool.label}, newest first`}
             density="compact"
-            key={period}
           >
             {read.data.charges.toReversed().map((charge) => (
               <Row

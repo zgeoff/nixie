@@ -1,8 +1,7 @@
 import {
-  Empty,
+  Disclosure,
+  Inline,
   List,
-  ListHeading,
-  Loading,
   Pressable,
   Row,
   RowToggle,
@@ -39,42 +38,43 @@ export function RecentFiles(): ReactNode {
     getNextPageParam: (page) => page.next,
   });
 
-  const files = query.data?.pages[0]?.files;
+  const files = query.data?.pages[0]?.files ?? [];
+
+  if (files.length === 0 && !query.isError) {
+    return null;
+  }
 
   return (
     <section aria-label="Recent files">
-      <Stack gap="tight">
-        <ListHeading
-          actions={<PressLink arrow kind="plain" label="All files" size="small" to="/files" />}
-          level={3}
-          size="group"
-          title="Recent files"
-        />
-        {query.isPending ? <Loading>Loading files…</Loading> : null}
-        <ReadProblem read={query}>The recent files did not load.</ReadProblem>
-        {files?.length === 0 ? <Empty>No files yet.</Empty> : null}
-        <List aria-label="Recent files" density="compact">
-          {files?.map((file) => {
-            const named = { id: file.file, name: formatFileName(file.name) };
-            const isOpen = opened === file.file;
-            const nextOpened = isOpen ? null : file.file;
+      <Disclosure label="Recent files" open={query.isError || undefined}>
+        <Stack gap="tight">
+          <ReadProblem read={query}>The recent files did not load.</ReadProblem>
+          <List aria-label="Recent files" density="compact">
+            {files.map((file) => {
+              const named = { id: file.file, name: formatFileName(file.name) };
+              const isOpen = opened === file.file;
+              const nextOpened = isOpen ? null : file.file;
 
-            return isInlineImage(file.mediaType) ? (
-              <RecentPicture
-                bytes={file.bytes}
-                file={named}
-                isOpen={isOpen}
-                key={file.file}
-                onToggle={() => {
-                  setOpened(nextOpened);
-                }}
-              />
-            ) : (
-              <RecentDownload bytes={file.bytes} file={named} key={file.file} />
-            );
-          })}
-        </List>
-      </Stack>
+              return isInlineImage(file.mediaType) ? (
+                <RecentPicture
+                  bytes={file.bytes}
+                  file={named}
+                  isOpen={isOpen}
+                  key={file.file}
+                  onToggle={() => {
+                    setOpened(nextOpened);
+                  }}
+                />
+              ) : (
+                <RecentDownload bytes={file.bytes} file={named} key={file.file} />
+              );
+            })}
+          </List>
+          <Inline>
+            <PressLink arrow kind="plain" label="All files" size="small" to="/files" />
+          </Inline>
+        </Stack>
+      </Disclosure>
     </section>
   );
 }

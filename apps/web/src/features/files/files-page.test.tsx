@@ -947,23 +947,26 @@ test('it takes only the selected tile away at once, and reads the list once for 
   });
 });
 
-test('it keeps recent files and the archive link in the window while loading and when empty', async () => {
+test('it leaves recent files out of the window once it knows there are none', async () => {
   const ctx = setupTest();
-  const waiting = ctx.hold('files.list');
+
+  ctx.updateResult('files.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
   const rendered = ctx.renderRecent();
 
-  await rendered.findByRole('heading', { name: 'Recent files' });
+  const retry = await rendered.findByRole('button', { name: 'Try again' });
 
-  const link = rendered.getByRole('link', { name: 'All files' });
+  ctx.updateValue('files.list', { files: [], next: null });
 
-  expect(rendered.getByText('Loading files…')).toBeInTheDocument();
-  expect(link).toHaveAttribute('href', '/files');
+  await userEvent.click(retry);
 
-  waiting.resolve();
-
-  await rendered.findByText('No files yet.');
-
-  expect(link).toBeInTheDocument();
+  await waitFor(() => {
+    expect(rendered.queryByRole('region', { name: 'Recent files' })).toBeNull();
+  });
 });
 
 test('it keeps the recent files header and archive link when the read fails', async () => {
@@ -981,9 +984,8 @@ test('it keeps the recent files header and archive link when the read fails', as
 
   expect(alert).toHaveTextContent(/^The recent files did not load\./u);
   expect(rendered.getByRole('button', { name: 'Try again' })).toBeEnabled();
-  expect(rendered.getByRole('heading', { name: 'Recent files' })).toBeInTheDocument();
+  expect(alert.closest('details')).toHaveAttribute('open');
   expect(rendered.getByRole('link', { name: 'All files' })).toHaveAttribute('href', '/files');
-  expect(rendered.queryByText('No files yet.')).toBeNull();
 });
 
 test('it downloads a recent file from the row and retains the picture preview', async () => {
@@ -1033,8 +1035,9 @@ test('it removes a forgotten file from the agent window before the next read ret
 
   const rendered = ctx.renderRecent();
 
-  await rendered.findByRole('button', { name: 'Download plan.csv' });
+  const plan = await rendered.findByRole('button', { name: 'Download plan.csv' });
 
+  expect(plan.closest('details')).not.toHaveAttribute('open');
   expect(rendered.getByRole('link', { name: 'All files' })).toHaveAttribute('href', '/files');
 
   act(() => {

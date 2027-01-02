@@ -56,8 +56,12 @@ export function CallTranscriptPage(): ReactNode {
     <main className={page}>
       <PageHeader
         back={
-          inBar || !isKnown || linkThread === undefined ? null : (
-            <BackLink label="Back to the thread" to={linkThread(asked.parentThreadID)} />
+          inBar || read.isPending ? null : (
+            <BackLink
+              {...(isKnown && linkThread !== undefined
+                ? { label: 'Back to the thread', to: linkThread(asked.parentThreadID) }
+                : { label: 'Back to Yap', to: '/' })}
+            />
           )
         }
         facts={inBar || !isKnown ? null : facts}

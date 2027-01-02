@@ -12,7 +12,7 @@ import {
   Stack,
 } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
@@ -79,12 +79,15 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
       }),
     initialPageParam: firstPage,
     getNextPageParam: (part) => part.next,
+    placeholderData: keepPreviousData,
   });
 
   const canDraw = settings.data?.providers.some((provider) => provider.isConnected) === true;
   const parts = listed.data?.pages ?? [];
   const isListFailed = listed.isError && !listed.isFetchNextPageError;
   const images = isListFailed ? [] : parts.flatMap((part) => part.images);
+  const isWaiting = listed.isPending || (listed.isPlaceholderData && images.length === 0);
+  const hasAnswer = listed.isSuccess && !listed.isPlaceholderData;
   const index = images.findIndex((image) => image.imageID === openID);
 
   const dates = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
@@ -149,16 +152,16 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
             : 'No account can draw. Connect one from Drawing settings.'}
         </Notice>
       ) : null}
-      {listed.isPending ? <Loading>Loading the images…</Loading> : null}
+      {isWaiting ? <Loading>Loading the images…</Loading> : null}
       {isListFailed ? <ReadProblem read={listed}>The images did not load.</ReadProblem> : null}
-      {listed.data !== undefined && !isListFailed && !listed.hasNextPage && images.length === 0 ? (
+      {hasAnswer && !listed.hasNextPage && images.length === 0 ? (
         <Empty>
           {isAll
             ? 'No images yet. They appear here once the assistant draws or imports one.'
             : 'No image is pinned. Ask the assistant to pin one, or open All images.'}
         </Empty>
       ) : null}
-      <Stack gap="loose" ref={gallery}>
+      <Stack aria-busy={listed.isPlaceholderData} gap="loose" ref={gallery}>
         {[...months].map(([month, pictures]) => (
           <Section key={month} title={month}>
             <ul aria-label={month} className={grid}>

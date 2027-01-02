@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { modelsModule } from './models-module.ts';
@@ -10,7 +11,11 @@ import { buildMockModel } from './test-utils/build-mock-model.ts';
 import { buildMockProvider } from './test-utils/build-mock-provider.ts';
 import type { ModelsRead } from './types.ts';
 
-function setupTest(path: string, read: Partial<ModelsRead>) {
+function setupTest(
+  path: string,
+  read: Partial<ModelsRead>,
+  alongside: readonly WebModule<string>[] = [],
+) {
   const models: ModelsRead = {
     providers: [buildMockProvider()],
     connections: [],
@@ -37,7 +42,7 @@ function setupTest(path: string, read: Partial<ModelsRead>) {
   });
 
   const user = userEvent.setup();
-  const page = renderLivePages({ module: modelsModule, path, stub });
+  const page = renderLivePages({ module: modelsModule, alongside, path, stub });
 
   return {
     stub,
@@ -595,6 +600,48 @@ test('it goes back to the list once an account is disconnected', async () => {
   expect(ctx.readPresses()).toStrictEqual([
     { operation: 'models.disconnect', input: { connectionID: 'grove' } },
   ]);
+});
+
+test.each([
+  {
+    title: 'what a stop ends now',
+    ends: 'the pond pump',
+    beside: 'Turning it off ends the pond pump. ',
+    before: ' It also ends the pond pump.',
+  },
+  { title: 'nothing more when a stop ends nothing', ends: null, beside: '', before: '' },
+])('it says beside the switch and before you disconnect $title', async (row) => {
+  const ctx = setupTest(
+    '/model-providers?account=grove',
+    { connections: [buildMockConnection({ permissions: ['conversation'] })] },
+    [
+      {
+        name: 'pond',
+        accountUse: {
+          purpose: 'conversation',
+          read: 'models.read',
+          event: 'pond.changed',
+          change: 'models.choose',
+          choose: () => Promise.reject(new Error('the pond has no model')),
+          describeStop: () => Promise.resolve(row.ends),
+        },
+      },
+    ],
+  );
+
+  const use = await ctx.page.findByRole('switch', { name: 'Conversation' });
+
+  await waitFor(() => {
+    expect(use).toHaveAccessibleDescription(
+      `${row.beside}Send the conversation and attachments. https://orchard.test`,
+    );
+  });
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Disconnect' }));
+
+  expect(ctx.page.getByRole('dialog', { name: 'Disconnect Grove?' })).toHaveAccessibleDescription(
+    `You can’t undo this. It stops every use of the account and every request that waits for it. Each model that ran on it needs another account.${row.before}`,
+  );
 });
 
 test('it rotates one account only with its displayed revision and explicit same-account confirmation', async () => {

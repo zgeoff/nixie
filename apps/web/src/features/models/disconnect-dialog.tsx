@@ -6,6 +6,7 @@ import { usePress } from '../../system/act/use-press.ts';
 import { PressFeedback } from './press-feedback.tsx';
 import type { ShownConnection } from './types.ts';
 import { useAccountRefresh } from './use-account-refresh.ts';
+import { useStopEnds } from './use-stop-ends.ts';
 
 interface DisconnectDialogProps {
   readonly account: ShownConnection;
@@ -16,6 +17,7 @@ interface DisconnectDialogProps {
 export function DisconnectDialog(props: DisconnectDialogProps): ReactNode {
   const account = props.account;
   const press = usePress('models.disconnect', account);
+  const ends = useStopEnds(account.connectionID, account.permissions);
   const refresh = useAccountRefresh();
 
   const disconnect = useMutation({
@@ -43,6 +45,7 @@ export function DisconnectDialog(props: DisconnectDialogProps): ReactNode {
     >
       You can’t undo this. It stops every use of the account and every request that waits for it.
       Each model that ran on it needs another account.
+      {ends === null ? null : <strong> It also ends {ends}.</strong>}
     </ConfirmDialog>
   );
 }
