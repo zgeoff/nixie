@@ -29,6 +29,8 @@
         "public/service-worker.js"
       ]
     },
+    // the gallery's Vite config names the Panda config that builds its styles, by its path
+    "libs/design-system": { "entry": ["gallery/panda.config.ts"] },
     // the kill tests of the restore and of an upgrade start each child by its path
     "adapters/store-sqlite": {
       "entry": ["src/test-utils/run-restore-child.ts", "src/test-utils/run-killed-upgrade-child.ts"]

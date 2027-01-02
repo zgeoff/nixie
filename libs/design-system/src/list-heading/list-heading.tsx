@@ -1,55 +1,83 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { css } from '../styled-system/css';
+import { css, cva } from '../styled-system/css';
+import { isDrawn } from '../utils/is-drawn.ts';
 
 const rowStyles = css({
-  _phone: { gap: '8px' },
-  alignItems: 'baseline',
+  alignItems: 'center',
+  columnGap: '4',
   display: 'flex',
-  gap: '10px',
-});
-
-const titleStyles = css({
-  _phone: { textStyle: 'listTitlePhone' },
+  flexWrap: 'wrap',
+  justifyContent: 'space-between',
   minWidth: '0',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  textStyle: 'listTitle',
-  whiteSpace: 'nowrap',
+  rowGap: '2',
 });
 
-const detailStyles = css({
-  _phone: { textStyle: 'listDetail' },
-  color: 'text.muted',
-  flexShrink: 0,
-  textStyle: 'menuItem',
+const wordsStyles = css({
+  alignItems: 'baseline',
+  columnGap: { base: '8px', sm: '10px' },
+  display: 'flex',
+  flexWrap: 'wrap',
+  minWidth: '0',
+});
+
+const titleStyles = cva({
+  base: { lineHeight: '1.25', minWidth: '0', overflowWrap: 'anywhere' },
+  variants: {
+    size: {
+      section: { _phone: { textStyle: 'listTitlePhone' }, textStyle: 'listTitle' },
+      group: { textStyle: 'panelTitle' },
+      label: { color: 'text.muted', textStyle: 'menuGroup' },
+    },
+  },
+});
+
+const detailStyles = cva({
+  base: { color: 'text.muted', minWidth: '0', overflowWrap: 'anywhere' },
+  variants: {
+    size: {
+      section: { _phone: { textStyle: 'listDetail' }, textStyle: 'menuItem' },
+      group: { textStyle: 'listDetail' },
+      label: { textStyle: 'note' },
+    },
+  },
 });
 
 const actionsStyles = css({
+  alignItems: 'center',
   color: 'text.muted',
   display: 'flex',
-  flexShrink: 0,
-  gap: '20px',
-  marginLeft: 'auto',
+  flexWrap: 'wrap',
+  gap: '2',
+  maxWidth: 'full',
   textStyle: 'listDetail',
 });
 
-interface ListHeadingProps extends Omit<ComponentProps<'h2'>, 'className' | 'style' | 'title'> {
-  readonly detail?: ReactNode;
+export interface ListHeadingProps extends Omit<
+  ComponentProps<'h2'>,
+  'children' | 'className' | 'style' | 'title'
+> {
   readonly title: string;
+  readonly level?: 2 | 3 | 4;
+  readonly size?: 'section' | 'group' | 'label';
+  readonly detail?: ReactNode;
+  readonly actions?: ReactNode;
 }
 
-// The name of a list, how many it holds, and at the far end what to do with it. The rest of its props
-// go to the heading.
-export function ListHeading(props: ListHeadingProps) {
-  const { children, detail, title, ...headingProps } = props;
+// The name of a list, how many it holds or how it stands, and at the far end what to do with it. The
+// rest of its props go to the heading.
+export function ListHeading(props: ListHeadingProps): ReactNode {
+  const { actions, detail, level = 2, size = 'section', title, ...headingProps } = props;
+  const Heading = `h${level}` as const;
 
   return (
     <div className={rowStyles}>
-      <h2 {...headingProps} className={titleStyles}>
-        {title}
-      </h2>
-      {detail !== undefined && <p className={detailStyles}>{detail}</p>}
-      {children !== undefined && <div className={actionsStyles}>{children}</div>}
+      <div className={wordsStyles}>
+        <Heading {...headingProps} className={titleStyles({ size })}>
+          {title}
+        </Heading>
+        {isDrawn(detail) && <p className={detailStyles({ size })}>{detail}</p>}
+      </div>
+      {isDrawn(actions) && <div className={actionsStyles}>{actions}</div>}
     </div>
   );
 }

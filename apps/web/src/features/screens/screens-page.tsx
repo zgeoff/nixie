@@ -42,16 +42,20 @@ export function ScreensPage(): ReactNode {
         </div>
       </header>
       <AddScreen />
-      <ListHeading title="Your displays" detail={listed.data?.length}>
-        <TextAction
-          size="detail"
-          aria-label="Refresh screens"
-          disabled={listed.isFetching || widgets.isFetching}
-          onClick={displays.refresh}
-        >
-          Refresh
-        </TextAction>
-      </ListHeading>
+      <ListHeading
+        title="Your displays"
+        detail={listed.data?.length}
+        actions={
+          <TextAction
+            size="detail"
+            aria-label="Refresh screens"
+            disabled={listed.isFetching || widgets.isFetching}
+            onClick={displays.refresh}
+          >
+            Refresh
+          </TextAction>
+        }
+      />
       {current.isError ? (
         <p role="alert">
           Couldn’t identify this browser. {describeRequestError(current.error)}{' '}
