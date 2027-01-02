@@ -5,7 +5,6 @@ import { closeQuestion } from '../questions/close-question.ts';
 import { readSendRow } from '../sends/steps/read-send-row.ts';
 import { writeSendLost } from '../sends/steps/write-send-lost.ts';
 import { writeSendOutcome } from '../sends/steps/write-send-outcome.ts';
-import { writeSendWorking } from '../sends/steps/write-send-working.ts';
 import type { SendRow, SendsDeps } from '../sends/types.ts';
 import { EVERYTHING, HOLD_KINDS, RESTORED_REASON } from './constants.ts';
 import { writeHeldAnswerDropped } from './write-held-answer-dropped.ts';
@@ -50,7 +49,7 @@ export async function writeRestored(
   const open = await ktx.db
     .selectFrom('kernel_sends')
     .selectAll()
-    .where('state', 'in', ['queued', 'attempting', 'waiting-answer', 'unknown', 'working'])
+    .where('state', 'in', ['queued', 'attempting', 'waiting-answer', 'unknown'])
     .orderBy('queued_at_ms')
     .orderBy('send_id')
     .execute();
@@ -101,13 +100,9 @@ async function writeRestoredSend(
   });
 
   // A forget settles the action and erases its words, but an attempt can still be out.
-  if (isForgotten) {
-    await writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'forget' });
-  } else if (row.state === 'working') {
-    await writeSendWorking(ktx, deps, row, ktx.nowMs);
-  } else {
-    await writeSendLost(ktx, deps, row);
-  }
+  await (isForgotten
+    ? writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'forget' })
+    : writeSendLost(ktx, deps, row));
 
   return isForgotten;
 }

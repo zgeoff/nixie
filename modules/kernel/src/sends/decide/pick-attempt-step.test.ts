@@ -6,7 +6,6 @@ function setupTest() {
   const first: AttemptFacts = {
     attempts: 1,
     tries: 5,
-    hasProbe: true,
     mayHaveGone: false,
     nowMs: 1000,
   };
@@ -255,23 +254,6 @@ test('it ends a refusal that may have changed something at once, though it says 
       ctx.first,
     ),
   ).toStrictEqual({ kind: 'failed', reason: 'the hose came off', mayHaveGone: true });
-});
-
-test('it looks at work that goes on when the service said, and no sooner than a second from now', () => {
-  const ctx = setupTest();
-
-  expect(pickAttemptStep({ kind: 'working', lookAtMs: 1200 }, ctx.first)).toStrictEqual({
-    kind: 'working',
-    lookAtMs: 2000,
-  });
-});
-
-test('it counts work that goes on as unknown for a send with no probe', () => {
-  const ctx = setupTest();
-
-  expect(
-    pickAttemptStep({ kind: 'working', lookAtMs: 9000 }, { ...ctx.first, hasProbe: false }),
-  ).toStrictEqual({ kind: 'unknown' });
 });
 
 test('it fails a refusal that can clear once the tries that the send gives run out', () => {

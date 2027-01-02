@@ -131,9 +131,6 @@ export type ProbeResult<Sent> =
 
   // Proof that no attempt so far arrived.
   | { readonly kind: 'missing' }
-
-  // The service has the work, and answers later.
-  | { readonly kind: 'working'; readonly lookAtMs: number }
   | { readonly kind: 'unknown' };
 
 export type WhenUnknown = 'ask' | 'fail';
@@ -212,14 +209,12 @@ export type SendFor<S extends Scope, Input, Output, Refusal, Intent, Sent> =
 // The kernel's own send state.
 
 // queued: due now or at its next attempt time. waiting-answer: an attempt question is open.
-// unknown: a probe is due, or, with no due time, the owner settles it. working: the service has the
-// work, and a probe is due.
+// unknown: a probe is due, or, with no due time, the owner settles it.
 export type SendState =
   | 'queued'
   | 'waiting-answer'
   | 'attempting'
   | 'unknown'
-  | 'working'
   | 'done'
   | 'failed'
   | 'abandoned';
@@ -282,9 +277,6 @@ export interface SendsTables {
     // the feature that brought the send's own, or null when none did
     brought_by: string | null;
 
-    // the probes in a row that could not tell since the service last said it was still working
-    failed_looks: number;
-
     // a keyed digest of the service's own ID of what went
     found_digest: string | null;
 
@@ -310,7 +302,6 @@ export type AttemptResult<Sent> =
       readonly fields: readonly DescriptionField[];
       readonly mayHaveChanged: boolean;
     }
-  | { readonly kind: 'working'; readonly lookAtMs: number }
 
   // What it threw, or null when it ran into its time limit.
   | { readonly kind: 'unknown'; readonly thrown: { readonly error: unknown } | null };
@@ -373,7 +364,6 @@ export interface SendClears {
     readonly probeAtMs: number | null;
     readonly reason: UnknownReason | null;
   };
-  readonly 'kernel.send-working': { readonly attempt: number; readonly lookAtMs: number };
   readonly 'kernel.send-probed': { readonly found: ProbeResult<unknown>['kind'] };
   readonly 'kernel.send-outcome': {
     readonly kind: 'done' | 'failed' | 'abandoned';

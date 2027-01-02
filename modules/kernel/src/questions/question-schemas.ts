@@ -40,7 +40,7 @@ const unknownReason = z.enum([
 ]);
 
 const probeCheck = z.object({
-  found: z.enum(['landed', 'missing', 'working', 'unknown']),
+  found: z.enum(['landed', 'missing', 'unknown']),
   atMs: z.number(),
 });
 

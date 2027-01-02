@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { waitForAbort } from '../../act/test-utils/wait-for-abort.ts';
 import { done } from '../../authoring/done.ts';
 import { refuse } from '../../authoring/refuse.ts';
-import { StillWorkingError } from '../../authoring/still-working-error.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { readTestKernel } from '../../test-utils/read-test-kernel.ts';
@@ -146,7 +145,6 @@ async function setupTest() {
         intent: z.object({}),
         retry: { kind: 'never' },
         attempt: (_intent, context) => outside.attempt(context.signal),
-        probe: () => Promise.resolve({ kind: 'working', lookAtMs: 9_000_000 }),
         record: () => Promise.resolve(),
       },
     });
@@ -848,14 +846,8 @@ test('it lists an action as open while it prepares, and one that a crash cut no 
   });
 });
 
-test('it lists a queued, a running and a still working send as open', async () => {
+test('it lists a queued and a running send as open', async () => {
   const ctx = await setupTest();
-
-  ctx.outside.attempt = () => Promise.reject(new StillWorkingError({ lookAtMs: 8_000_000 }));
-
-  await ctx.act('shelf.courier');
-
-  await waitForQuiet();
 
   ctx.outside.attempt = waitForAbort;
 
@@ -871,7 +863,6 @@ test('it lists a queued, a running and a still working send as open', async () =
   const open = await ctx.readOpen();
 
   expect(open).toStrictEqual([
-    { operation: 'shelf.courier', result: 'sending', sends: ['pending working'] },
     { operation: 'shelf.courier', result: 'sending', sends: ['pending attempting'] },
     { operation: 'shelf.courier', result: 'sending', sends: ['pending queued'] },
   ]);

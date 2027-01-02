@@ -3285,7 +3285,7 @@ declare module '@heynixie/contract' {
           readonly sends: readonly {
             readonly sendID: string;
             readonly outcome: 'done' | 'failed' | 'unknown' | 'abandoned' | 'pending';
-            readonly state?: 'queued' | 'waiting-answer' | 'attempting' | 'working';
+            readonly state?: 'queued' | 'waiting-answer' | 'attempting';
             readonly mayHaveGone?: true;
             readonly tooLate?: true;
           }[];
@@ -4220,7 +4220,7 @@ declare module '@heynixie/contract' {
                 | 'refused'
                 | 'restored';
               readonly probes: readonly {
-                readonly found: 'landed' | 'missing' | 'working' | 'unknown';
+                readonly found: 'landed' | 'missing' | 'unknown';
 
                 // field: time
                 readonly atMs: number;

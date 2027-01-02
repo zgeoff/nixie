@@ -108,7 +108,7 @@ function pickSendOutcome(
   state: SendState,
 ): Pick<ActionRecord['sends'][number], 'outcome' | 'state'> {
   return match(state)
-    .with('queued', 'waiting-answer', 'attempting', 'working', (pending) => ({
+    .with('queued', 'waiting-answer', 'attempting', (pending) => ({
       outcome: 'pending' as const,
       state: pending,
     }))

@@ -77,8 +77,8 @@ export interface ActionRecord {
     readonly outcome: Outcome<unknown>['kind'] | 'pending';
 
     // Where a pending send stands: queued and waiting-answer have not begun, so a stop cancels them,
-    // while attempting and working run to their end.
-    readonly state?: 'queued' | 'waiting-answer' | 'attempting' | 'working';
+    // while attempting runs to its end.
+    readonly state?: 'queued' | 'waiting-answer' | 'attempting';
 
     // For a send that was abandoned or failed: an attempt may have reached the service.
     readonly mayHaveGone?: true;

@@ -267,7 +267,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
   const runStep = (row: SendRow): Promise<void> =>
     match(row.state)
-      .with('unknown', 'working', () => runProbe(row))
+      .with('unknown', () => runProbe(row))
       .with('attempting', () => runRecovery(row))
       .otherwise(() => runAttempt(row));
 

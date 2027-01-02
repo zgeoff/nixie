@@ -828,7 +828,6 @@
 @heynixie/kernel Presence.transport
 @heynixie/kernel ProbeResult
 @heynixie/kernel ProbeResult.kind
-@heynixie/kernel ProbeResult.lookAtMs
 @heynixie/kernel ProbeResult.sent
 @heynixie/kernel Projection
 @heynixie/kernel Projection.apply
@@ -1003,8 +1002,6 @@
 @heynixie/kernel ShortIDs
 @heynixie/kernel ShortIDs.readShortID
 @heynixie/kernel ShortIDs.resolve
-@heynixie/kernel StillWorkingError
-@heynixie/kernel StillWorkingError.lookAtMs
 @heynixie/kernel StoreHold
 @heynixie/kernel StoreHold.reason
 @heynixie/kernel StoreHold.reason.kind

@@ -57,9 +57,8 @@ async function runProbe(
     return { kind: 'unknown' };
   }
 
-  // Work that goes on was probed before, so only its operation can have lost its probe since.
   if (send.probe === undefined) {
-    return due.state === 'unknown' ? null : { kind: 'unknown' };
+    return null;
   }
 
   const actionID = toTagged<ActionID>(due.action_id);

@@ -14,9 +14,6 @@ export const defaultTries = 5;
 export const defaultLaneSize = 4;
 export const tooLateReason = 'the time to send it had passed';
 
-// The soonest a service that is still working is asked again.
-export const soonestLookMs = 1000;
-
 // The 3rd unknown outcome in a row goes to the owner.
 export const unknownStreakLimit = 3;
 
