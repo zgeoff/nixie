@@ -118,11 +118,13 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
     const ask = placed.ask;
     const chosen = placed.chosen;
     const live = placed.live;
+    const scoped = chosen.reaches.some((reach) => reach.scope !== undefined);
 
-    if (ask.origin === undefined && chosen.reaches.some((reach) => reach.scope !== undefined)) {
+    if (ask.origin === undefined && scoped) {
       return buildNone('no-model');
     }
 
+    const origin = scoped || ask.origin?.work !== undefined ? ask.origin : undefined;
     const guests = createGuestHolder(guest);
     const harness = options.harness;
 
@@ -154,7 +156,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
           feature: chosen.owner ?? placed.feature,
           work: ASK_WORK,
           reaches: chosen.reaches,
-          ...(ask.origin === undefined ? {} : { origin: ask.origin }),
+          ...(origin === undefined ? {} : { origin }),
           signal: live.signal,
         }),
       tellSent: null,

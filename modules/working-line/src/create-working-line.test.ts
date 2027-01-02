@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
 import type { ThreadToolUse, ThreadToolUses } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
+import { allowAll, createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import type { ActionOrigin, SubjectRef } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -152,8 +152,20 @@ async function setupTest(scoped = false) {
     outage: null,
   });
 
+  const blocked = new Set<string>();
+
   const testHost = await startTestHost({
     ports: kernelPorts,
+    policy: (_wired, input) => {
+      if (input.check.kind === 'reach' && blocked.has(input.actor.id)) {
+        return Promise.resolve({
+          kind: 'deny',
+          reason: { text: 'Keep the worker offline', credits: [] },
+        });
+      }
+
+      return allowAll();
+    },
     features: [working.feature, garden],
     services: [service, running],
     actors: [
@@ -186,6 +198,7 @@ async function setupTest(scoped = false) {
 
   return {
     clock: testHost.clock,
+    blocked,
     round,
     origin: (allowed: boolean) => {
       const onlyUses = [{ type: account.type, in: allowed ? [account.id] : [] }];
@@ -811,3 +824,22 @@ test.each(['missing', 'limited', 'stopped', 'allowed'] as const)(
     expect(ctx.sent).toHaveLength(expected);
   },
 );
+
+test('it still applies the worker’s rule to a question on a model without an account', async () => {
+  const ctx = await setupTest();
+
+  ctx.blocked.add('system/workingline');
+  ctx.script({ text: 'Checking the leaves' });
+  ctx.show(1);
+
+  await ctx.startTurn();
+
+  ctx.useTool('sort', 'bed', ctx.origin(true));
+  ctx.clock.advance(6000);
+
+  await ctx.round();
+
+  await waitForQuiet();
+
+  expect(ctx.requests).toBeEmpty();
+});
