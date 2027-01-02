@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.229.0](https://github.com/zgeoff/nixie/compare/v0.228.0...v0.229.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **threads:** drop run limits and old stored shapes ([#3214](https://github.com/zgeoff/nixie/issues/3214))
+
+### Code Refactoring
+
+* **threads:** drop run limits and old stored shapes ([#3214](https://github.com/zgeoff/nixie/issues/3214)) ([c1aded8](https://github.com/zgeoff/nixie/commit/c1aded8fd257dcf9577ff07aa672a6522becd2d1))
+
 ## [0.228.0](https://github.com/zgeoff/nixie/compare/v0.227.0...v0.228.0) (2027-01-02)
 
 
