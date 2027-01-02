@@ -113,6 +113,13 @@ async function setupTest(hasExecutor = true, policy: Policy = allowAll) {
     installed,
     sites,
     outside,
+    readRefused: async () => {
+      const status = await host.capability().act('kernel.status', {});
+
+      invariant(status.kind === 'done');
+
+      return status.value.refusedPlaces;
+    },
     refresh: () => host.runWorker('models.catalogues'),
     restart: async () => {
       const next = create();
@@ -283,4 +290,26 @@ test('it enforces a catalogue denial on one account while refreshing another at 
     [{ purpose: 'pictures', isStale: true, models: [] }],
     [{ purpose: 'pictures', isStale: false, models: ['seedling'] }],
   ]);
+});
+
+test('it clears a refused catalogue as soon as its permission ends', async () => {
+  const ctx = await setupTest(true, (_wired, input) =>
+    input.check.kind === 'reach'
+      ? Promise.resolve({ kind: 'deny', reason: { text: 'Stay offline', credits: [] } })
+      : allowAll(),
+  );
+
+  const connectionID = await ctx.connect('Hawthorn');
+
+  await ctx.refresh();
+
+  const before = await ctx.readRefused();
+
+  expect(before).toHaveLength(1);
+
+  await ctx.revoke(connectionID);
+
+  const after = await ctx.readRefused();
+
+  expect(after).toBeEmpty();
 });

@@ -141,6 +141,13 @@ async function setupTest(policy: Policy = allowAll) {
 
       return result;
     },
+    readRefused: async () => {
+      const status = await testHost.capability().act('kernel.status', {});
+
+      invariant(status.kind === 'done');
+
+      return status.value.refusedPlaces;
+    },
     disconnect: () => act('models.disconnect', { connectionID }),
     readCode: () => act('models.read-sign-in', { connectionID }),
     readProvider,
@@ -898,4 +905,14 @@ test('it checks each pending sign-in separately when two accounts use the same s
 
   expect(ctx.outside.requests.slice(sent)).toHaveLength(1);
   expect(stopped?.signIn?.reason).toContain('Wait on this account');
+
+  const before = await ctx.readRefused();
+
+  expect(before).toHaveLength(1);
+
+  await ctx.disconnect();
+
+  const after = await ctx.readRefused();
+
+  expect(after).toBeEmpty();
 });

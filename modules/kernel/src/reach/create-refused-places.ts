@@ -1,5 +1,6 @@
+import type { SubjectRef } from '../core-tier/types.ts';
 import type { ContactPlace } from '../places/types.ts';
-import type { ActionOrigin, Effect, Reach } from '../types.ts';
+import type { ActionOrigin, Effect } from '../types.ts';
 import type { RefusedPlace } from './types.ts';
 
 // The work a feature does with no action, such as its poll, or a service's renewal in its name.
@@ -18,13 +19,18 @@ interface NamedPlaces {
   readonly end: () => void;
 }
 
+interface RefusalScope {
+  readonly uses: readonly SubjectRef[];
+  readonly stopped: AbortSignal;
+}
+
 export interface RefusedPlaces {
   // Starts an opening of the work. A place that an ended one was refused leaves the list, unless this
   // one names it too.
   readonly open: (
     by: FeatureWork,
     places: readonly ContactPlace[],
-    scope?: Reach['scope'],
+    scope?: RefusalScope,
   ) => NamedPlaces;
 
   // After opening all networks of a worker round, forget scopes it no longer declares.
@@ -42,6 +48,7 @@ export interface RefusedPlacesOptions {
 interface Opening {
   readonly group: string;
   readonly scope: string | undefined;
+  readonly stopped: AbortSignal | undefined;
   readonly refused: Map<string, RefusedPlace>;
   isOver: boolean;
 }
@@ -51,13 +58,35 @@ interface Opening {
 export function createRefusedPlaces(options: RefusedPlacesOptions): RefusedPlaces {
   const openings = new Set<Opening>();
 
+  // An ended request may never run again once the caller or permission is gone.
+  const clearStopped = () => {
+    for (const opening of openings) {
+      if (opening.stopped?.aborted === true) {
+        openings.delete(opening);
+      }
+    }
+  };
+
   return {
     open: (by, places, scope) => {
+      clearStopped();
+
+      if (scope?.stopped.aborted === true) {
+        return { add: () => {}, clear: () => {}, end: () => {} };
+      }
+
       const named = new Set(places.map((place) => buildKey(place)));
 
       const group = buildGroup(by);
-      const slot = JSON.stringify(scope);
-      const opening: Opening = { group, scope: slot, refused: new Map(), isOver: false };
+      const slot = JSON.stringify(scope?.uses);
+
+      const opening: Opening = {
+        group,
+        scope: slot,
+        stopped: scope?.stopped,
+        refused: new Map(),
+        isOver: false,
+      };
 
       for (const past of openings) {
         if (past.isOver && past.group === group && past.scope === slot) {
@@ -103,6 +132,8 @@ export function createRefusedPlaces(options: RefusedPlacesOptions): RefusedPlace
       }
     },
     list: () => {
+      clearStopped();
+
       const shown = new Map<string, RefusedPlace>();
 
       // Two openings that go on at once can both be refused one place.

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { createKernelPorts } from '../feature-kit/create-kernel-ports.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { PlaceRefusedError } from '../network/place-refused-error.ts';
 import { buildTestFerry } from '../test-utils/build-test-ferry.ts';
@@ -41,7 +42,10 @@ async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map
       },
     });
 
+  const ports = createKernelPorts();
+
   const testHost = await startTestHost({
+    ports,
     features: [buildTestFerry(harbour)],
     formerOperations,
     services: [createRadio().service],
@@ -89,6 +93,7 @@ async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map
 
   return {
     ...testHost,
+    ports,
     net,
     rules,
     asked,
@@ -925,4 +930,77 @@ test('it records two callers separately and keeps a refusal through the other ca
   const after = await ctx.readRefused();
 
   expect(after).toBeEmpty();
+});
+
+test('it keeps a refusal when the same caller uses a different ticket at that site', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const origin = ctx.you.origin;
+
+  const reach = (id: string) => ({
+    origin: place,
+    scope: { uses: [{ type: 'ferry.ticket', id }], input: { purpose: 'boarding' } },
+  });
+
+  ctx.rules.places.set(place, 'deny');
+
+  const denied = await ctx.open([reach('morning')], { origin });
+
+  denied.close();
+  ctx.clock.advance(1000);
+  ctx.rules.places.set(place, 'allow');
+
+  const allowed = await ctx.open([reach('evening')], { origin });
+
+  allowed.close();
+
+  const during = await ctx.readRefused();
+
+  expect(during).toMatchObject([{ origin: place, sinceMs: 0 }]);
+
+  const resumed = await ctx.open([reach('morning')], { origin });
+
+  resumed.close();
+
+  const after = await ctx.readRefused();
+
+  expect(after).toBeEmpty();
+});
+
+test('it clears a retired caller’s refusal and preserves the other caller’s refusal', async () => {
+  const ctx = await setupTest();
+  const actor = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Pilot'));
+
+  const origin = ctx.host.capability(actor, []).origin;
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+
+  ctx.rules.places.set(place, 'deny');
+
+  for (const caller of [origin, ctx.you.origin]) {
+    const opened = await ctx.open([{ origin: place, scope }], { origin: caller });
+
+    opened.close();
+    ctx.clock.advance(1000);
+  }
+
+  const before = await ctx.readRefused();
+
+  expect(before).toHaveLength(2);
+
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, actor.id));
+
+  const after = await ctx.readRefused();
+
+  expect(after).toMatchObject([{ sinceMs: 1000 }]);
+
+  const late = await ctx.open([{ origin: place, scope }], { origin });
+
+  late.close();
+
+  const retried = await ctx.readRefused();
+
+  expect(late.refused).toHaveLength(1);
+  expect(retried).toStrictEqual(after);
 });

@@ -63,11 +63,10 @@ export function buildFeatureLoops(
 
         using networks = new DisposableStack();
 
-        const open = async (places: readonly Reach[], workerScope?: Reach['scope']) => {
+        const open = async (places: readonly Reach[]) => {
           const opened = await openWorkNetwork(
             {
               ...parts.opened,
-              workerScope,
               write: (work) => holdFenced(parts.fence, () => parts.opened.context.write(work)),
             },
             { feature: feature.name, work: name, reaches: places, signal },
@@ -84,7 +83,7 @@ export function buildFeatureLoops(
 
         for (const reach of reaches) {
           if (reach.scope !== undefined) {
-            scoped.push({ reach, network: await open([reach], reach.scope) });
+            scoped.push({ reach, network: await open([reach]) });
           }
         }
 

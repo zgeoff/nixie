@@ -117,6 +117,7 @@ export function createAccounts(
 
     const subject = { type: 'models.permission', id: grant.grant_id } as const;
 
+    await tx.stopCause(subject);
     await tx.withdrawQuestions(subject);
 
     await tx.append({

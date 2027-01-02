@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { ActDeps } from '../act/types.ts';
+import { withActorLifetime } from '../actors/with-actor-lifetime.ts';
 import type { KernelContext } from '../kernel-parts.ts';
 import { buildFeatureNetwork } from '../network/build-feature-network.ts';
 import { createNetworkPass } from '../network/create-network-pass.ts';
@@ -17,9 +18,6 @@ import { writeReachRulings } from './write-reach-rulings.ts';
 import type { ReachRuling } from './write-reach-rulings.ts';
 
 export interface WorkNetworkDeps extends Pick<ActDeps, 'context' | 'env'> {
-  // A worker can open several independent networks in a round.
-  readonly workerScope?: Reach['scope'];
-
   // How a ruling is written, for a worker whose commits stop with it.
   readonly write: KernelContext['write'];
 }
@@ -91,11 +89,18 @@ export async function openWorkNetwork(
   const end = new AbortController();
 
   const ended = AbortSignal.any([asked.signal, context.signal, end.signal]);
+  const uses = asked.reaches.flatMap((reach) => reach.scope?.uses ?? []);
+  const caller = asked.origin;
+  const lifetime = caller === undefined ? [] : withActorLifetime(caller.actor.id, caller.cause);
+  const subjects = [...lifetime, ...uses];
+
+  const scope =
+    subjects.length === 0 ? undefined : { uses, stopped: context.grants.signalFor(subjects) };
 
   const refusals = context.refusedPlaces.open(
     by,
     [...named.map((entry) => entry.place), ...malformed.map(() => MALFORMED_PLACE)],
-    deps.workerScope,
+    scope,
   );
 
   ended.addEventListener('abort', refusals.end, { once: true });
