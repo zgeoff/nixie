@@ -93,7 +93,7 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
             <Loading>Loading notes…</Loading>
           ) : null}
           {notes.isFetchNextPageError ? null : (
-            <ReadProblem read={notes} showsEarlier={notes.data === undefined && listed.length > 0}>
+            <ReadProblem read={notes} showsEarlier={listed.length > 0}>
               The notes did not load.
             </ReadProblem>
           )}

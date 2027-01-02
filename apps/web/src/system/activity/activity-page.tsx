@@ -228,10 +228,7 @@ export function ActivityPage(props: ActivityPageProps): ReactNode {
           <Loading>Loading the activity…</Loading>
         ) : null}
         {waiting || activity.isFetchNextPageError ? null : (
-          <ReadProblem
-            read={activity}
-            showsEarlier={activity.data === undefined && filtered.length > 0}
-          >
+          <ReadProblem read={activity} showsEarlier={filtered.length > 0}>
             The activity did not load.
           </ReadProblem>
         )}

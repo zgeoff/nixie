@@ -224,6 +224,14 @@ test.each([
   expect(scrub.scrubText(row.text)).toBe(row.scrubbed);
 });
 
+test('it keeps the gaps in a text when an added PIN is only spaces', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('  ', { hide: 'as-lone-digits' });
+
+  expect(scrub.scrubText('two  spaces')).toBe('two  spaces');
+});
+
 test('it scrubs an added PIN of digits and letters only as a whole word', () => {
   const scrub = createSecretScrub();
 

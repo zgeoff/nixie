@@ -137,7 +137,7 @@ export function PlacesPage(): ReactNode {
       </SearchToolbar>
       {status === null ? null : <Loading>{status}</Loading>}
       {isFailed ? (
-        <ReadProblem read={listed} showsEarlier={listed.data === undefined && places.length > 0}>
+        <ReadProblem read={listed} showsEarlier={places.length > 0}>
           The places did not load.
         </ReadProblem>
       ) : null}

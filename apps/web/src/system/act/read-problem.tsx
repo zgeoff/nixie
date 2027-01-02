@@ -13,7 +13,7 @@ export interface ReadProblemProps {
   // what did not load, such as: The models did not load.
   readonly children: string;
 
-  // whether the rows on screen answer a filter or a phrase from before the one that failed
+  // whether the page still shows what an earlier read gave
   readonly showsEarlier?: boolean;
 }
 

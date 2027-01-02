@@ -135,7 +135,7 @@ export function RulesPage(): ReactNode {
         {listed.isPending || (listed.isPlaceholderData && rules.length === 0) ? (
           <Loading>Loading the rules…</Loading>
         ) : null}
-        <ReadProblem read={listed} showsEarlier={listed.data === undefined && rules.length > 0}>
+        <ReadProblem read={listed} showsEarlier={rules.length > 0}>
           The rules did not load.
         </ReadProblem>
         {hasAnswer && rules.length === 0 ? (

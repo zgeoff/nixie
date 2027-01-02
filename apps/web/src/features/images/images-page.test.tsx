@@ -734,7 +734,7 @@ test('it keeps the images on screen when reading them again fails', async () => 
   const alert = await rendered.findByRole('alert');
 
   expect(alert).toHaveTextContent('The images did not load.');
-  expect(alert).not.toHaveTextContent('These are still the earlier results.');
+  expect(alert).toHaveTextContent('The images did not load. These are still the earlier results.');
   expect(tile).toBeVisible();
 });
 

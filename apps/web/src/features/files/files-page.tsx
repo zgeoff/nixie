@@ -191,7 +191,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
         <Loading>Loading the files…</Loading>
       ) : null}
       {isListFailed ? (
-        <ReadProblem read={listed} showsEarlier={listed.data === undefined && files.length > 0}>
+        <ReadProblem read={listed} showsEarlier={files.length > 0}>
           The files did not load.
         </ReadProblem>
       ) : null}

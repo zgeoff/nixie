@@ -73,10 +73,7 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
       {read.isPending || (read.isPlaceholderData && matches?.charges[0] === undefined) ? (
         <Loading>Loading the charges…</Loading>
       ) : null}
-      <ReadProblem
-        read={read}
-        showsEarlier={read.data === undefined && matches?.charges[0] !== undefined}
-      >
+      <ReadProblem read={read} showsEarlier={matches?.charges[0] !== undefined}>
         The charges did not load.
       </ReadProblem>
       {matches === undefined ? null : (

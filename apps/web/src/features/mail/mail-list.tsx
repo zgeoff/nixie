@@ -140,7 +140,7 @@ export function MailList(): ReactNode {
         </Loading>
       ) : null}
       {search.isTyping || listed.isFetchNextPageError ? null : (
-        <ReadProblem read={listed} showsEarlier={isKept && mails.length > 0}>
+        <ReadProblem read={listed} showsEarlier={mails.length > 0}>
           The mail did not load.
         </ReadProblem>
       )}

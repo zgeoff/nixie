@@ -156,7 +156,7 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
       ) : null}
       {isWaiting ? <Loading>Loading the images…</Loading> : null}
       {isListFailed ? (
-        <ReadProblem read={listed} showsEarlier={listed.data === undefined && images.length > 0}>
+        <ReadProblem read={listed} showsEarlier={images.length > 0}>
           The images did not load.
         </ReadProblem>
       ) : null}

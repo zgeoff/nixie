@@ -69,7 +69,12 @@ export function TimeStrip(props: TimeStripProps): ReactNode {
   const transcript = useTurnTranscript({ inboxID: reply.inboxID, turn, takesHeld: true });
   const read = transcript.read;
   const parts = collectTurnParts(read.data ?? [], turn);
-  const problem = <ReadProblem read={read}>The times did not load.</ReadProblem>;
+
+  const problem = (
+    <ReadProblem read={read} showsEarlier={parts.length > 0}>
+      The times did not load.
+    </ReadProblem>
+  );
 
   if (parts.length === 0) {
     const isLoading = !read.isError && (read.isFetching || transcript.isShort);
