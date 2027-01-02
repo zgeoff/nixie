@@ -125,6 +125,17 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
     }
 
     const origin = scoped || ask.origin?.work !== undefined ? ask.origin : undefined;
+
+    // A delegated ask still runs as the worker. Check both parties even when
+    // the model names no account for the caller to use.
+    const reaches =
+      origin === undefined
+        ? chosen.reaches
+        : chosen.reaches.map((reach) => ({
+            ...reach,
+            scope: reach.scope ?? { uses: [], input: {} },
+          }));
+
     const guests = createGuestHolder(guest);
     const harness = options.harness;
 
@@ -155,7 +166,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
         context.openNetwork({
           feature: chosen.owner ?? placed.feature,
           work: ASK_WORK,
-          reaches: chosen.reaches,
+          reaches,
           ...(origin === undefined ? {} : { origin }),
           signal: live.signal,
         }),

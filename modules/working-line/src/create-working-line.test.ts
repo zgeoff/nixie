@@ -200,10 +200,14 @@ async function setupTest(scoped = false) {
     clock: testHost.clock,
     blocked,
     round,
-    origin: (allowed: boolean) => {
+    origin: (allowed: boolean, delegated = false) => {
       const onlyUses = [{ type: account.type, in: allowed ? [account.id] : [] }];
+      const work = { caller: 'garden', requesterID: 'owner', audience: ['owner'] };
 
-      return kernelPorts.capability('assistant', [], [account], { onlyUses }).origin;
+      return kernelPorts.capability('assistant', [], [account], {
+        onlyUses,
+        ...(delegated ? { work } : {}),
+      }).origin;
     },
     stop: () =>
       testHost.write(garden, (tx) => tx.stopCause({ type: 'garden.bed', id: account.id })),
@@ -825,21 +829,34 @@ test.each(['missing', 'limited', 'stopped', 'allowed'] as const)(
   },
 );
 
-test('it still applies the worker’s rule to a question on a model without an account', async () => {
-  const ctx = await setupTest();
+test.each([
+  { delegated: false, blocked: 'system/workingline' },
+  { delegated: true, blocked: 'system/workingline' },
+  { delegated: true, blocked: 'assistant' },
+  { delegated: true, blocked: null },
+])(
+  'it checks a question without an account when delegated is $delegated and the rule blocks $blocked',
+  async (row) => {
+    const ctx = await setupTest();
 
-  ctx.blocked.add('system/workingline');
-  ctx.script({ text: 'Checking the leaves' });
-  ctx.show(1);
+    if (row.blocked !== null) {
+      ctx.blocked.add(row.blocked);
+    }
 
-  await ctx.startTurn();
+    ctx.script({ text: 'Checking the leaves' });
+    ctx.show(1);
 
-  ctx.useTool('sort', 'bed', ctx.origin(true));
-  ctx.clock.advance(6000);
+    await ctx.startTurn();
 
-  await ctx.round();
+    ctx.useTool('sort', 'bed', ctx.origin(true, row.delegated));
+    ctx.clock.advance(6000);
 
-  await waitForQuiet();
+    await ctx.round();
 
-  expect(ctx.requests).toBeEmpty();
-});
+    await waitForQuiet();
+
+    const expected = row.blocked === null ? 1 : 0;
+
+    expect(ctx.requests).toHaveLength(expected);
+  },
+);
