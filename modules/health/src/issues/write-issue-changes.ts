@@ -14,10 +14,17 @@ interface IssueNews {
 // Tells whoever waits for platform issues that one started or cleared.
 export type TellIssue = (wired: WiredTx, news: IssueNews) => Promise<void>;
 
+interface IssueListeners {
+  readonly tell: TellIssue;
+
+  // Hears of each commit that changes what is open.
+  readonly noteChanged: (wired: WiredTx) => Promise<void>;
+}
+
 // Opens, changes and closes issues, and tells of each that opens or closes in the same commit.
 export async function writeIssueChanges(
   tx: WriteTx<HealthScope>,
-  tell: TellIssue,
+  listeners: IssueListeners,
   changes: IssueChanges,
 ): Promise<void> {
   for (const closed of changes.closes) {
@@ -25,7 +32,7 @@ export async function writeIssueChanges(
 
     await tx.append({ kind: ISSUE_KINDS.closed, subject });
 
-    await tell(tx.wired, {
+    await listeners.tell(tx.wired, {
       issueID: closed.issueID,
       part: closed.part,
       text: closed.text,
@@ -61,7 +68,7 @@ export async function writeIssueChanges(
       },
     });
 
-    await tell(tx.wired, {
+    await listeners.tell(tx.wired, {
       issueID: subject.id,
       part: issue.part,
       text: issue.text,
@@ -69,4 +76,6 @@ export async function writeIssueChanges(
       atMs: tx.nowMs,
     });
   }
+
+  await listeners.noteChanged(tx.wired);
 }

@@ -2384,7 +2384,7 @@ test.each([
   expect(failing).toStrictEqual({
     part: 'turns',
     isReady: false,
-    reason: "Another thread's last 3 model requests failed, the last with overloaded.",
+    reason: "A thread's model requests keep failing, the last with overloaded.",
   });
 
   // Health answers from its last check until the next one.
@@ -2415,7 +2415,7 @@ test('it leaves the failing turn of the first agent in the conversation out of h
     expect(report).toStrictEqual({
       part: 'turns',
       isReady: false,
-      reason: "The conversation's last 3 model requests failed, the last with overloaded.",
+      reason: "A thread's model requests keep failing, the last with overloaded.",
     });
   });
 

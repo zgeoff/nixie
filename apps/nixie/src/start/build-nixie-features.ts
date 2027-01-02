@@ -31,7 +31,7 @@ import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieGoogle } from '../google/build-nixie-google.ts';
-import { buildNixieHealth } from '../health/build-nixie-health.ts';
+import { makeNixieHealth } from '../health/make-nixie-health.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
@@ -66,7 +66,6 @@ import {
   WIDGET_FILE_LIMITS,
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
-import { makeNoticeLinkRead } from './make-notice-link-read.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import { pickTextsSettings } from './pick-texts-settings.ts';
 import type { Actors, NixieParts } from './types.ts';
@@ -426,11 +425,7 @@ export function buildNixieFeatures(
     { ordinary: assistant.conversation.ordinary, registry: assistant.agents },
   );
 
-  const readLink = makeNoticeLinkRead(assistant.conversation.ordinary, (wired, threadID) =>
-    calls.readCallParent(wired, threadID),
-  );
-
-  const health = buildNixieHealth({
+  const health = makeNixieHealth({
     checks: [
       ...own.checks,
       assistant.agent.healthCheck,
@@ -441,7 +436,9 @@ export function buildNixieFeatures(
     ],
     readStatus: ports.readStatus,
     parts,
-    readLink,
+    ordinary: assistant.conversation.ordinary,
+    calls,
+    onIssuesChanged: (wired) => notifications.noteWaitingChanged(wired),
   });
 
   const notifications = createNotifications({
@@ -451,7 +448,7 @@ export function buildNixieFeatures(
     batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
     presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-    readLink,
+    readLink: health.readLink,
     isSessionLive: devices.isSessionLive,
     readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
     calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },

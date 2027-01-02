@@ -1,5 +1,5 @@
 import { defineFeature, done, field } from '@heynixie/kernel';
-import type { HealthPort, WiredRead, WorkerContext } from '@heynixie/kernel';
+import type { HealthPort, WiredRead, WiredTx, WorkerContext } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -89,6 +89,13 @@ export function createHealth(options: HealthOptions) {
       },
     });
 
+  const listeners = {
+    tell,
+    noteChanged: async (wired: WiredTx): Promise<void> => {
+      await options.onIssuesChanged?.(wired);
+    },
+  };
+
   const readPage = (wired: WiredRead, issue: OpenIssue): Promise<string> => {
     if (issue.threadID !== null && options.readThreadLink !== undefined) {
       return options.readThreadLink(wired, issue.threadID);
@@ -121,7 +128,7 @@ export function createHealth(options: HealthOptions) {
     });
 
     if (picked.opens.length + picked.changes.length + picked.closes.length > 0) {
-      await context.write((tx) => writeIssueChanges(tx, tell, picked));
+      await context.write((tx) => writeIssueChanges(tx, listeners, picked));
     }
 
     pending.set(part, picked.pending);
@@ -168,7 +175,7 @@ export function createHealth(options: HealthOptions) {
 
     if (gone.length > 0) {
       await context.write((tx) =>
-        writeIssueChanges(tx, tell, { opens: [], changes: [], closes: gone }),
+        writeIssueChanges(tx, listeners, { opens: [], changes: [], closes: gone }),
       );
     }
 
@@ -256,26 +263,32 @@ export function createHealth(options: HealthOptions) {
 
   const status: HealthPort = { readStatus: () => readReport().status };
 
-  // The open issues as what waits for you, which notifications tell of.
+  const readItems = kit.readPort(async (tx) => {
+    const every = await readOpenIssues(tx);
+
+    const items = [];
+
+    for (const issue of every) {
+      items.push({
+        subject: { type: ISSUE_SUBJECT_TYPE, id: issue.issueID },
+        sinceMs: issue.openedAtMs,
+        level: 'alert' as const,
+        text: issue.text,
+        page: await readPage(tx.wired, issue),
+      });
+    }
+
+    return { items, nextAtMs: null };
+  });
+
+  // The open issues as what waits for you, which notifications tell of. It wakes on no subject type of
+  // health, so a distribution that leaves health out still starts, and then nothing waits.
   const waiting = {
-    wakesOn: [ISSUE_SUBJECT_TYPE],
-    read: kit.readPort(async (tx) => {
-      const every = await readOpenIssues(tx);
-
-      const items = [];
-
-      for (const issue of every) {
-        items.push({
-          subject: { type: ISSUE_SUBJECT_TYPE, id: issue.issueID },
-          sinceMs: issue.openedAtMs,
-          level: 'alert' as const,
-          text: issue.text,
-          page: await readPage(tx.wired, issue),
-        });
-      }
-
-      return { items, nextAtMs: null };
-    }),
+    wakesOn: [],
+    read: (wired: WiredRead) =>
+      wired.readInstalled().subjectTypes.has(ISSUE_SUBJECT_TYPE)
+        ? readItems(wired)
+        : Promise.resolve({ items: [], nextAtMs: null }),
   };
 
   return { feature, status, readReport, waiting };

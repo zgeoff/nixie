@@ -1,4 +1,4 @@
-import type { Clock, HealthCheck, HealthPort, WiredRead } from '@heynixie/kernel';
+import type { Clock, HealthCheck, HealthPort, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { z } from 'zod';
 import type { createHealth } from './create-health.ts';
 import type { healthReportSchema } from './health-report-schema.ts';
@@ -23,6 +23,10 @@ export interface HealthOptions {
 
   // The page that an issue of each part opens, by the part's name. A part left out opens /health.
   readonly pages?: Readonly<Record<string, string>>;
+
+  // Hears of each commit that opens, changes or closes an issue, so what reads what waits reads it
+  // again.
+  readonly onIssuesChanged?: (wired: WiredTx) => Promise<void>;
 
   // The page of a thread, which an issue about one opens in place of its part's.
   readonly readThreadLink?: (wired: WiredRead, threadID: string) => Promise<string>;

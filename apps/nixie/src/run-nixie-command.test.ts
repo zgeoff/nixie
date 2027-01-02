@@ -2522,12 +2522,6 @@ test.each([
     /^refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port$/u,
   ],
   [
-    'NIXIE_GOOGLE_BREAK_NOTICE',
-    { NIXIE_GOOGLE_BREAK_NOTICE: 'Secret-Marker-91' },
-    1,
-    /^refused bad-setting: NIXIE_GOOGLE_BREAK_NOTICE must be a duration such as 500ms, 5s, 10m or 24h$/u,
-  ],
-  [
     'NIXIE_EGRESS_DENY',
     { NIXIE_EGRESS_DENY: '10.0.0.0/8 Secret-Marker-91' },
     1,
@@ -3100,6 +3094,8 @@ test('it answers health with each part and its line within seconds of a start', 
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true, note: 'No plan is signed in.' },
         { part: 'google', isReady: true },
+        { part: 'tool-servers', isReady: true },
+        { part: 'schedules', isReady: true },
         { part: 'work', isReady: true },
       ],
     },
@@ -3136,7 +3132,9 @@ test('it starts on a store with a damaged page, and health says so and is unread
         {
           part: 'store',
           isReady: false,
-          reason: expect.stringMatching(/^the integrity check found \d+ problems?$/u),
+          reason: expect.stringMatching(
+            /^The integrity check of the store found \d+ problems?\.$/u,
+          ),
         },
       ]),
     });
@@ -3168,7 +3166,7 @@ test('it says in its health how full the disk is, by the volume it is given to r
     return found;
   });
 
-  expect(line).toMatchObject({ reason: 'the volume that holds nixie.db is 93% full' });
+  expect(line).toMatchObject({ reason: 'The volume that holds nixie.db is 93% full.' });
 });
 
 test('it names the sandboxes in its health when their host is away as nixie starts', async () => {
@@ -3213,6 +3211,8 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'turns', isReady: true },
       expect.objectContaining({ part: 'models', isReady: true }),
       { part: 'google', isReady: true },
+      { part: 'tool-servers', isReady: true },
+      { part: 'schedules', isReady: true },
       { part: 'work', isReady: true },
     ],
   });
