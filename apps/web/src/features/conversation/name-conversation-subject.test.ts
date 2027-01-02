@@ -20,12 +20,40 @@ test.each([
   expect(named).toBe(row.expected);
 });
 
-test('it gives no name to the inbox of an agent, whatever its ID', async () => {
-  const subject = { type: 'threads.thread', id: 'conversation' };
+test('it names a stored question that holds only the inbox of a thread from before threads', async () => {
+  const read = buildMockThreadRead();
+  const stub = buildStubNixie({ 'conversation.read-thread': read });
 
-  const named = await pickSubjectNamer([conversationModule], subject)?.name(subject, mock());
+  const source = pickQuestionSource(
+    [conversationModule],
+    buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'conversation' }] }),
+  );
 
-  expect(named ?? null).toBeNull();
+  invariant(source !== null);
+
+  const name = await nameConversationSubject(source, (operation, input) =>
+    runRead(stub.nixie, operation, input),
+  );
+
+  expect(name).toBe('the thread “Conversation”');
+});
+
+test('it gives no name to an inbox that no thread shares its ID with', async () => {
+  const stub = buildStubNixie({});
+
+  stub.updateResult('conversation.read-thread', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'unknown-thread' },
+    sentence: 'No thread has this ID.',
+  });
+
+  const name = await nameConversationSubject(
+    { type: 'threads.thread', id: 'inbox-2' },
+    (operation, input) => runRead(stub.nixie, operation, input),
+  );
+
+  expect(name).toBeNull();
 });
 
 test('it names what an agent of a thread asked after the subject of that thread', async () => {
