@@ -3016,8 +3016,9 @@ test('it keeps the search key when you cancel replacement and removal by keyboar
 
   await page.view.navigate(`${served.url}/web-search`);
 
-  const keyInput = 'main form input[type=password]';
+  const keyInput = 'dialog[open] input[type=password]';
 
+  await page.clickButton('Add a key');
   await page.waitForSelector(keyInput);
   await page.writeField(keyInput, 'dahlias-in-august');
   await page.clickButton('Save the key');
@@ -3034,11 +3035,12 @@ test('it keeps the search key when you cancel replacement and removal by keyboar
   await page.waitForText('Key fingerprint');
   await page.clickButton('Remove the key');
   await page.clickButton('Remove it');
+  await page.clickButton('Add a key');
   await page.waitForSelector(keyInput);
 
   const after = await page.view.evaluate(`[
     document.querySelector('${keyInput}').value,
-    document.querySelector('main form button[type=submit]').disabled,
+    document.querySelector('dialog[open] button[type=submit]').disabled,
     document.querySelector('main').scrollWidth <= innerWidth
   ]`);
 
