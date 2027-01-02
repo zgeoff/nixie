@@ -3,7 +3,6 @@ import { z } from 'zod';
 const answered = z.object({
   itemID: z.string(),
   googleID: z.string(),
-  isReplyAll: z.boolean(),
 });
 
 const draft = z.object({

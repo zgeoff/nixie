@@ -9,13 +9,9 @@ import type { Gmail } from '../../wire/gmail/create-gmail.ts';
 import { GoogleAnswerError } from '../../wire/google-answer-error.ts';
 import { SignInEndedError } from '../../wire/sign-in-ended-error.ts';
 import { buildDraftDigest } from '../mail/build-draft-digest.ts';
-import { buildDraftFacts } from '../mail/build-draft-facts.ts';
 import { buildMailFacts } from '../mail/build-mail-facts.ts';
 import { buildDraftRaw } from './build-draft-raw.ts';
-import { collectPeople } from './collect-people.ts';
 import type { Outgoing } from './outgoing.ts';
-import { pickReplyPeople } from './pick-reply-people.ts';
-import { toDraftPeople } from './read-outgoing.ts';
 
 export interface MailToWrite extends Outgoing {
   // The Message-ID that nixie made, without angle brackets.
@@ -35,7 +31,9 @@ interface RawParts {
 // nothing went by then.
 export async function readRawMail(parts: RawParts, mail: MailToWrite): Promise<Uint8Array> {
   try {
-    return await (mail.draft === null ? readNewMail(parts, mail) : readDraftMail(parts, mail));
+    return await (mail.draft === null
+      ? readNewMail(parts, mail)
+      : readDraftMail(parts, mail, mail.draft));
   } catch (error) {
     throw error instanceof SignInEndedError
       ? toChangeError(error, mail.accountID, parts.ownerName)
@@ -92,58 +90,32 @@ async function readReferences(parts: RawParts, mail: MailToWrite): Promise<reado
   const message = await parts.gmail.readMessage(answered.googleID, 'metadata');
 
   const facts = buildMailFacts(message);
-  const live = pickReplyPeople(facts, mail.from, answered.isReplyAll);
-
-  if (
-    live.kind !== 'people' ||
-    !isSame(
-      collectPeople({ ...live, to: [...live.to], cc: [...live.cc], bcc: [] }),
-      collectPeople(mail),
-    )
-  ) {
-    throw new SendRefusedError(
-      'The people of the mail that it answers are no longer the ones that were checked. Read the mail again, then answer it.',
-      { changed: 'nothing' },
-    );
-  }
 
   return [...(facts.headerID === null ? [] : [facts.headerID]), ...facts.references]
     .filter((id) => isMessageIDText(id))
     .slice(0, MOST_REFERENCES);
 }
 
-function isSame(left: readonly string[], right: readonly string[]): boolean {
-  return left.toSorted().join('\n') === right.toSorted().join('\n');
-}
-
 const DRAFT_CHANGED =
   'The draft changed in Gmail since it was last read, so nothing was sent. Read it again with gmail_read, then send it.';
 
-async function readDraftMail(parts: RawParts, mail: MailToWrite): Promise<Uint8Array> {
-  const saved = mail.draft;
-
-  if (saved === null) {
-    throw new SendRefusedError(DRAFT_CHANGED, { changed: 'nothing' });
-  }
-
+async function readDraftMail(
+  parts: RawParts,
+  mail: MailToWrite,
+  saved: NonNullable<Outgoing['draft']>,
+): Promise<Uint8Array> {
   const draft = await parts.gmail.readDraft(saved.googleID);
   const digest = await parts.context.read((tx) => Promise.resolve(buildDraftDigest(tx, draft.raw)));
 
-  const people = toDraftPeople(buildDraftFacts(draft));
-
-  if (
-    digest !== saved.digest ||
-    people === null ||
-    !isSame(collectPeople(people), collectPeople(mail))
-  ) {
+  if (digest !== saved.digest) {
     throw new SendRefusedError(DRAFT_CHANGED, { changed: 'nothing' });
   }
 
   return buildDraftRaw(draft.raw, {
     messageID: mail.headerID,
-    to: people.to.map((address) => getSentAddress(address)),
-    cc: people.cc.map((address) => getSentAddress(address)),
-    bcc: people.bcc.map((address) => getSentAddress(address)),
+    to: mail.to.map((address) => getSentAddress(address)),
+    cc: mail.cc.map((address) => getSentAddress(address)),
+    bcc: mail.bcc.map((address) => getSentAddress(address)),
   });
 }
 

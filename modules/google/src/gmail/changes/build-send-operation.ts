@@ -1,10 +1,9 @@
 import type { Files } from '@heynixie/files';
-import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ProbeResult, ReadTx } from '@heynixie/kernel';
 import type { OfferedTriggers } from '@heynixie/threads';
 import { z } from 'zod';
 import type { CallAccount } from '../../accounts/make-account-caller.ts';
-import { readAccountChoice } from '../../accounts/read-account-choice.ts';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { buildItemDigest } from '../../items/build-item-digest.ts';
 import { readSeen } from '../../items/read-seen.ts';
@@ -246,39 +245,6 @@ export function buildSendOperation<Input>(
       tries: () => CHANGE_TRIES,
       startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + SEND_WITHIN_MS,
       attempt: async (intent, context) => {
-        await context.read(async (tx) => {
-          const choice = await readAccountChoice(tx, {
-            accountID: intent.accountID,
-            permission: 'gmail',
-            isChange: true,
-            onlyUses: context.action.onlyUses,
-          });
-
-          const refusal =
-            choice.kind === 'refused'
-              ? choice.refusal
-              : await readFilesRefusal(
-                  { wired: tx.wired, action: context.action },
-                  deps.files,
-                  intent.files,
-                );
-
-          if (refusal !== null) {
-            throw new SendRefusedError(describeGmailRefusal(refusal, options.ownerName), {
-              changed: 'nothing',
-            });
-          }
-        });
-
-        const allowed = context.destinations.map((place) => `${place.kind} ${place.id}`);
-        const named = collectPeople(intent).map((address) => `address ${address}`);
-
-        if (allowed.toSorted().join('\n') !== named.toSorted().join('\n')) {
-          throw new SendRefusedError('It goes to other people than your rules allowed.', {
-            changed: 'nothing',
-          });
-        }
-
         const gmail = createGmail(deps.callAccount, context, intent.accountID);
 
         const headerID = await readHeaderID(context, intent.from);

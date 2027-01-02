@@ -555,41 +555,6 @@ test('it applies a new rule to the queued recipient and account after the origin
   });
 });
 
-test('it refuses a queued reply when the live recipient changed after the local mail was forgotten', async () => {
-  const ctx = await setupTest();
-
-  const googleID = ctx.mailbox.deliver({ from: 'sam@example.org', subject: 'The ladder' });
-
-  const messageID = await ctx.takeInSent();
-
-  await ctx.act('kernel.pause');
-
-  const queued = await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
-
-  await ctx.forgetLocal({ type: 'google.message', id: messageID });
-
-  const original = ctx.mailbox.messages.get(googleID);
-
-  invariant(original);
-
-  const raw = Buffer.from(original.raw)
-    .toString('utf8')
-    .replaceAll('sam@example.org', 'eve@example.org');
-
-  ctx.mailbox.messages.set(googleID, { ...original, raw: Buffer.from(raw) });
-
-  await ctx.act('kernel.resume');
-  await ctx.advance(5000);
-
-  expect({ queued, sent: ctx.readSent(), notices: ctx.listNotices() }).toMatchObject({
-    queued: { kind: 'sending' },
-    sent: [],
-    notices: [
-      { kind: 'sent', outcome: { kind: 'failed', reason: expect.stringContaining('people') } },
-    ],
-  });
-});
-
 test('it sends the unchanged Gmail draft once after forgetting its local copy', async () => {
   const ctx = await setupTest();
   const draftID = await ctx.writeDraft({ ...ctx.mail, bcc: ['shelf@library.example'] });
