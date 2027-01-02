@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.226.0](https://github.com/zgeoff/nixie/compare/v0.225.0...v0.226.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* bind work to actors and their grants ([#3201](https://github.com/zgeoff/nixie/issues/3201))
+
+### Code Refactoring
+
+* bind work to actors and their grants ([#3201](https://github.com/zgeoff/nixie/issues/3201)) ([bf3a8ef](https://github.com/zgeoff/nixie/commit/bf3a8efc7f259d4c26d5d2a86fab4755dd4a662f))
+
 ## [0.225.0](https://github.com/zgeoff/nixie/compare/v0.224.0...v0.225.0) (2027-01-02)
 
 
