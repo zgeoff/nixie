@@ -79,7 +79,7 @@ async function readSenderHold(
 
 // Whether the next step asks what became of an attempt that went out, rather than making one.
 function isLookedAt(row: SendRow): boolean {
-  return row.state === 'unknown' || row.state === 'working';
+  return row.state === 'unknown';
 }
 
 function pickSendHolds(

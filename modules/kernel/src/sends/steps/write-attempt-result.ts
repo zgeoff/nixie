@@ -11,7 +11,6 @@ import { writeSendHeld } from './write-send-held.ts';
 import { writeSendLost } from './write-send-lost.ts';
 import { writeAttemptOutcome, writeSendOutcome } from './write-send-outcome.ts';
 import { writeSendUnknown } from './write-send-unknown.ts';
-import { writeSendWorking } from './write-send-working.ts';
 import { writeUnresolved } from './write-unresolved.ts';
 
 // The outcome transaction of one attempt. A send that has moved on since its claim, such as one the
@@ -42,7 +41,6 @@ export async function writeAttemptResult(
   const step = pickAttemptStep(ended.result, {
     attempts: countScheduledTries(row),
     tries: ended.tries,
-    hasProbe: ended.installed.operation.send?.probe !== undefined,
     mayHaveGone: row.may_have_gone === 1,
     nowMs: ktx.nowMs,
   });
@@ -85,11 +83,6 @@ export async function writeAttemptResult(
             fields: ask.fields,
             mayHaveChanged: ask.mayHaveChanged,
           }),
-    )
-    .with({ kind: 'working' }, (working) =>
-      standing.isStoppedSinceRetry
-        ? writeAbandoned(ktx, deps, row, { by: 'stop', step: working })
-        : writeSendWorking(ktx, deps, row, working.lookAtMs),
     )
     .with({ kind: 'unknown' }, () =>
       send === undefined

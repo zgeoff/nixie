@@ -184,7 +184,7 @@ const openState = z.object({ kind: z.literal('open') });
 const questionState = z.discriminatedUnion('kind', [openState, ...closedState.options]);
 
 const probeCheck = z.object({
-  found: z.enum(['landed', 'missing', 'working', 'unknown']),
+  found: z.enum(['landed', 'missing', 'unknown']),
   atMs,
 });
 
@@ -285,7 +285,7 @@ const resultKind = z.enum([
 const recordSend = z.object({
   sendID,
   outcome: z.enum(['done', 'failed', 'unknown', 'abandoned', 'pending']),
-  state: z.enum(['queued', 'waiting-answer', 'attempting', 'working']).exactOptional(),
+  state: z.enum(['queued', 'waiting-answer', 'attempting']).exactOptional(),
   mayHaveGone,
   tooLate,
 });

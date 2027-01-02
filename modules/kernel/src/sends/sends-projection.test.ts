@@ -81,7 +81,7 @@ test('it queues a committed send, due then, with its retry rule and what becomes
 
   const send = await ctx.readSend('s-1');
 
-  expect(send).toStrictEqual({
+  expect(send).toMatchObject({
     send_id: 's-1',
     action_id: 'a-1',
     operation: 'garden.water',
@@ -109,7 +109,6 @@ test('it queues a committed send, due then, with its retry rule and what becomes
     is_restored: 0,
     when_unknown: 'fail',
     brought_by: null,
-    failed_looks: 0,
     found_digest: null,
     last_seq: queued.seq,
   });

@@ -117,7 +117,7 @@ test.each([
   expect(sends).toStrictEqual([{ sendID: 's-1', outcome }]);
 });
 
-test.each(['queued', 'waiting-answer', 'attempting', 'working'] as const)(
+test.each(['queued', 'waiting-answer', 'attempting'] as const)(
   'it shows a %s send as pending, and says where it stands',
   (state) => {
     const facts = buildMockActionRecordFacts({

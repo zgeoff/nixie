@@ -1,7 +1,6 @@
 import { match } from 'ts-pattern';
 import type { DescriptionField } from '../../types.ts';
 import type { AttemptResult, UnknownReason } from '../types.ts';
-import { pickLookAt } from './pick-look-at.ts';
 import { pickNextTryAt } from './pick-next-try-at.ts';
 
 export type AttemptStep<Sent> =
@@ -14,7 +13,6 @@ export type AttemptStep<Sent> =
       readonly fields: readonly DescriptionField[];
       readonly mayHaveChanged: boolean;
     }
-  | { readonly kind: 'working'; readonly lookAtMs: number }
   | { readonly kind: 'unknown' }
 
   // A refusal ended the send, and an earlier attempt may have gone.
@@ -24,7 +22,6 @@ export interface AttemptFacts {
   // the attempts that count toward the tries, this one included
   readonly attempts: number;
   readonly tries: number;
-  readonly hasProbe: boolean;
 
   // an earlier attempt was neither refused nor proven missing
   readonly mayHaveGone: boolean;
@@ -44,11 +41,6 @@ export function pickAttemptStep<Sent>(
       mayHaveChanged: held.mayHaveChanged,
     }))
     .with({ kind: 'unknown' }, () => ({ kind: 'unknown' }))
-    .with({ kind: 'working' }, (working) =>
-      facts.hasProbe
-        ? { kind: 'working', lookAtMs: pickLookAt(working.lookAtMs, facts.nowMs) }
-        : { kind: 'unknown' },
-    )
     .with({ kind: 'refused', mayHaveChanged: true }, (refused) => ({
       kind: 'failed',
       reason: refused.reason,

@@ -1,7 +1,7 @@
 import type { KernelReadTx } from '../kernel-parts.ts';
 
 const WAITING_STATES = ['asked', 'sending'] as const;
-const PENDING_SENDS = ['queued', 'waiting-answer', 'attempting', 'working'] as const;
+const PENDING_SENDS = ['queued', 'waiting-answer', 'attempting'] as const;
 
 // The actions that wait for an answer or a send, one whose send ended unknown while its card waits on the
 // user among them, and one whose send the user had tried again.

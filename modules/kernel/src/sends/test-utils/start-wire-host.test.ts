@@ -5,7 +5,6 @@ import { waitForAbort } from '../../act/test-utils/wait-for-abort.ts';
 import { done } from '../../authoring/done.ts';
 import { NeedsUserError } from '../../authoring/needs-user-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
-import { StillWorkingError } from '../../authoring/still-working-error.ts';
 import { createKernelPorts } from '../../feature-kit/create-kernel-ports.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
@@ -37,7 +36,6 @@ function setupTest() {
           changed: 'unknown',
         }),
       ),
-    working: () => Promise.reject(new StillWorkingError({ lookAtMs: 60_000 })),
     finds: (found: ProbeResult<string>) => () => Promise.resolve(found),
 
     // An office that keeps no book has nothing to look in.
@@ -68,7 +66,6 @@ function setupTest() {
 
       return begun;
     },
-    'a look at work that goes on': (line: Line) => begin(line, office.working),
     'your answer whether it went': async (line: Line) => {
       const begun = await begin(line, office.lost);
 
@@ -143,7 +140,6 @@ test.each([
   ['the end of an attempt that is out', { outcome: 'abandoned', mayHaveGone: true }, 0],
   ['a probe', { outcome: 'abandoned', mayHaveGone: true }, 0],
   ['a probe after your answer', { outcome: 'abandoned', mayHaveGone: true }, 0],
-  ['a look at work that goes on', { outcome: 'abandoned', mayHaveGone: true }, 0],
   ['your answer whether it went', { outcome: 'abandoned', mayHaveGone: true }, 1],
 ] as const)(
   'it sends nothing more, and looks at nothing more, once you forget a wire whose next step is %s',
@@ -173,7 +169,6 @@ test.each([
   ['the end of an attempt that is out', 'missing', { outcome: 'abandoned' }, 1],
   ['a probe', 'missing', { outcome: 'abandoned' }, 1],
   ['a probe after your answer', 'missing', { outcome: 'abandoned' }, 1],
-  ['a look at work that goes on', 'missing', { outcome: 'abandoned', mayHaveGone: true }, 0],
 ] as const)(
   'it makes no further attempt after a stop of the work of a wire whose next step is %s, which a probe finds %s',
   async (state, found, ended, looks) => {
@@ -231,12 +226,10 @@ test.each([
   ['restart', 'the end of an attempt that is out', 1, 1],
   ['restart', 'a probe', 1, 1],
   ['restart', 'a probe after your answer', 1, 1],
-  ['restart', 'a look at work that goes on', 1, 1],
   ['crash', 'an attempt', 2, 0],
   ['crash', 'the end of an attempt that is out', 1, 1],
   ['crash', 'a probe', 1, 1],
   ['crash', 'a probe after your answer', 1, 1],
-  ['crash', 'a look at work that goes on', 1, 1],
 ] as const)(
   'it goes on after a %s with a wire whose next step is %s',
   async (event, state, attempts, looks) => {
@@ -305,16 +298,15 @@ test.each([
 );
 
 test.each([
-  ['an attempt', 'unknown'],
-  ['an answer to a question before an attempt', 'unknown'],
-  ['the end of an attempt that is out', 'unknown'],
-  ['a probe', 'unknown'],
-  ['a probe after your answer', 'unknown'],
-  ['a look at work that goes on', 'pending'],
-  ['your answer whether it went', 'unknown'],
+  'an attempt',
+  'an answer to a question before an attempt',
+  'the end of an attempt that is out',
+  'a probe',
+  'a probe after your answer',
+  'your answer whether it went',
 ] as const)(
   'it waits for you after a restore, then probes a wire first whose next step was %s',
-  async (state, waiting) => {
+  async (state) => {
     const ctx = setupTest();
     const line = ctx.buildLine();
 
@@ -335,7 +327,7 @@ test.each([
 
     expect({ held, resumed: await ctx.readEnd(begun.host, line) }).toStrictEqual({
       held: {
-        sends: [{ outcome: waiting }],
+        sends: [{ outcome: 'unknown' }],
         questions: [],
         attempts: 1,
         looks: looksBefore,
@@ -454,7 +446,6 @@ test.each([
   'an answer to a question before an attempt',
   'the end of an attempt that is out',
   'a probe',
-  'a look at work that goes on',
 ] as const)(
   'it never attempts a payment again after a restore, when its next step was %s',
   async (state) => {
@@ -1401,31 +1392,6 @@ test('it keeps one wire, under one key, for a request that comes twice', async (
     attempts: line.attempts.length,
     keys: new Set(line.attempts).size,
   }).toStrictEqual({ sends: [{ outcome: 'done' }], attempts: 3, keys: 1 });
-});
-
-test('it asks again after 30 seconds, then 2, 8 and 30 minutes, about work of which nobody hears, and gives up at the fifth look', async () => {
-  const ctx = setupTest();
-  const line = ctx.buildLine({ retry: { kind: 'repeatable' }, whenUnknown: 'fail' });
-
-  const begun = await ctx.seed['a look at work that goes on'](line);
-
-  const looks: number[] = [];
-
-  for (const waitMs of [60_000, 30_000, 120_000, 480_000, 1_800_000]) {
-    await begun.host.pass(waitMs);
-
-    looks.push(line.looks.length);
-  }
-
-  expect({
-    looks,
-    sends: await begun.host.readSends(),
-    attempts: line.attempts.length,
-  }).toStrictEqual({
-    looks: [1, 2, 3, 4, 5],
-    sends: [{ outcome: 'failed', mayHaveGone: true }],
-    attempts: 1,
-  });
 });
 
 test('it rolls back a feature forget while the send owner is absent and allows it once only the tool is gone', async () => {

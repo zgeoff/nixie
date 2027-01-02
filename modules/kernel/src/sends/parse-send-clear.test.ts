@@ -36,7 +36,6 @@ test.each([
   ['kernel.send-retry-scheduled', { nextAtMs: 9, isRefusal: false }],
   ['kernel.send-unknown', { attempts: 1, streak: 1, probeAtMs: 9, reason: null }],
   ['kernel.send-unknown', { attempts: 3, streak: 3, probeAtMs: null, reason: 'unknown-streak' }],
-  ['kernel.send-working', { attempt: 1, lookAtMs: 9 }],
   ['kernel.send-probed', { found: 'missing' }],
   [
     'kernel.send-outcome',
@@ -111,7 +110,6 @@ test.each([
   ['kernel.send-attempt-started', { attempt: 1 }, 'key'],
   ['kernel.send-retry-scheduled', { nextAtMs: 'soon', isRefusal: false }, 'nextAtMs'],
   ['kernel.send-unknown', { attempts: 1, streak: 1, probeAtMs: null, reason: 'whim' }, 'reason'],
-  ['kernel.send-working', { attempt: 1 }, 'lookAtMs'],
   ['kernel.send-probed', { found: 'elsewhere' }, 'found'],
   ['kernel.send-outcome', { kind: 'done', by: null }, 'confirmedBy'],
 ] as const)('it refuses %s with %o, and names the field', (kind, stored, field) => {
