@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationResult } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Press } from '../../system/act/types.ts';
 import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -30,8 +30,21 @@ export function useLockChange(): LockChange {
   const queryClient = useQueryClient();
   const [waiting, setWaiting] = useState<PromiseWithResolvers<void> | null>(null);
   const [recoveryCode, setRecoveryCode] = useState<ConfirmedCode | null>(null);
+  const isOpen = useRef(false);
+
+  useEffect(() => {
+    isOpen.current = true;
+
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
 
   const waitForPress: WaitForPress = () => {
+    if (!isOpen.current) {
+      return Promise.reject(buildLeftError());
+    }
+
     const next = Promise.withResolvers<void>();
 
     setWaiting(next);
@@ -42,7 +55,7 @@ export function useLockChange(): LockChange {
   // A change that waits as the page goes ends, so it overwrites the key it holds.
   useEffect(
     () => () => {
-      waiting?.reject(new LockStepError('You left before the passkey, so nothing changed.'));
+      waiting?.reject(buildLeftError());
     },
     [waiting],
   );
@@ -88,4 +101,8 @@ export function useLockChange(): LockChange {
     press: { state: change.isPending ? 'waiting-for-tap' : 'idle', openSheet },
     recoveryCode,
   };
+}
+
+function buildLeftError(): LockStepError {
+  return new LockStepError('You left before the passkey, so nothing changed.');
 }
