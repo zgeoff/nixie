@@ -10,15 +10,9 @@ import { collectCauseTypes } from './collect-cause-types.ts';
 import { KERNEL_DUE_LOOP } from './constants.ts';
 import type { NamedService } from './create-host.ts';
 import type { OpenedKernel } from './open-kernel.ts';
-import { refuseFenced } from './refuse-fenced.ts';
 import { buildResultExpiryLoop } from './result-expiry/build-result-expiry-loop.ts';
-import type { WorkerFence, WorkerLoop } from './start-worker-loops.ts';
+import type { WorkerLoop } from './start-worker-loops.ts';
 import { buildFeatureLoops } from './workers/build-feature-loops.ts';
-
-interface LoopOptions {
-  readonly fence: WorkerFence;
-  readonly services: readonly NamedService[];
-}
 
 // The kernel's own loops, named kernel.due and, when results expire, kernel.result-expiry, then each
 // feature worker as <feature>.<worker>, then each worker a service started, as its owner.
@@ -26,19 +20,18 @@ export function buildWorkerLoops(
   plan: HostPlan<readonly Feature[]>,
   opened: OpenedKernel,
   deps: KitBindingDeps,
-  options: LoopOptions,
+  services: readonly NamedService[],
 ): WorkerLoop[] {
-  const fence = options.fence;
   const causeTypes = collectCauseTypes(plan.features);
-  const parts = { opened, deps, fence, causeTypes };
+  const parts = { opened, deps, causeTypes };
 
   return [
-    buildDueLoop(opened, fence),
+    buildDueLoop(opened),
     ...(opened.context.resultsKeptMs === null
       ? []
-      : [buildResultExpiryLoop(opened.context, fence, opened.context.resultsKeptMs)]),
+      : [buildResultExpiryLoop(opened.context, opened.context.resultsKeptMs)]),
     ...plan.features.flatMap((feature) => buildFeatureLoops(feature, parts)),
-    ...options.services.flatMap((service) =>
+    ...services.flatMap((service) =>
       buildFeatureLoops({ name: service.name, workers: service.running.workers ?? [] }, parts),
     ),
   ];
@@ -60,7 +53,7 @@ const KERNEL_DUE_KINDS = [
 
 // Expires due questions, gives the held answers again and delivers due notices, each whether or not
 // another failed, then returns when the next question or notice falls due.
-function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
+function buildDueLoop(opened: OpenedKernel): WorkerLoop {
   const write: KernelContext['write'] = (work) =>
     opened.context.write((ktx) => {
       opened.wakes.claim(ktx.tx, KERNEL_DUE_LOOP);
@@ -93,15 +86,7 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
       ];
 
       await runApart(
-        works.map((work) => () => {
-          if (signals.closing.aborted) {
-            return Promise.resolve();
-          }
-
-          refuseFenced(fence);
-
-          return fence.hold(work);
-        }),
+        works.map((work) => () => (signals.closing.aborted ? Promise.resolve() : work())),
       );
 
       return { nextAtMs: next.atMs };

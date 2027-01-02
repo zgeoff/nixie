@@ -3,7 +3,6 @@ import { createActions } from '../act/create-actions.ts';
 import type { KernelActions } from '../act/create-actions.ts';
 import { createActsInFlight } from '../act/create-acts-in-flight.ts';
 import { createCauseGrants } from '../act/create-cause-grants.ts';
-import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
 import { readActions } from '../act/read-actions.ts';
 import type { ActionsEnv } from '../act/types.ts';
 import { writeStopCause } from '../act/write-stop-cause.ts';
@@ -170,7 +169,6 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     startedAt: { seq: 0 },
     allHeld: { isHeld: false },
     restored: { copyID: null },
-    prepares: createPreparesInFlight(),
     acts: createActsInFlight(),
     failures: opening.failures,
     write: (work) =>

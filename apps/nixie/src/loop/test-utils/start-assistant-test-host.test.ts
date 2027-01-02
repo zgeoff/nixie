@@ -320,7 +320,7 @@ test('it stops a host on a store in memory with nothing left undone', async () =
   const testHost = await startAssistantTestHost([], { isStoreInMemory: true });
   const report = await testHost.nixie.stop({ graceMs: 0 });
 
-  expect(report).toStrictEqual({ abandoned: [], errors: [] });
+  expect(report).toStrictEqual({ errors: [] });
 });
 
 test('it stops the host that replaced its own before the folder goes', async () => {

@@ -1580,7 +1580,7 @@ test('it lets go of a call as nixie begins to stop, and holds the stop up for no
 
   const report = await ctx.nixie.stop({ graceMs: 3000 });
 
-  expect(report).toStrictEqual({ abandoned: [], errors: [] });
+  expect(report).toStrictEqual({ errors: [] });
 });
 
 test('it ends the call as the browser that carries it signs out', async () => {

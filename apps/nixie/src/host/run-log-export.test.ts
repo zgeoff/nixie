@@ -494,7 +494,7 @@ test('it leaves no file when nixie stops once the file is in place and before th
 
   expect({ namesBefore, report, answer, names: ctx.readNames() }).toStrictEqual({
     namesBefore: ['log.db'],
-    report: { errors: [], abandoned: [] },
+    report: { errors: [] },
     answer: {
       kind: 'refused',
       reason: 'failed',
@@ -541,7 +541,7 @@ test('it leaves no file and no partial file when nixie stops during the export',
   const answer = await exporting;
 
   expect({ report, answer, names: ctx.readNames() }).toStrictEqual({
-    report: { errors: [], abandoned: [] },
+    report: { errors: [] },
     answer: {
       kind: 'refused',
       reason: 'failed',

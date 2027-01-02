@@ -257,7 +257,6 @@
 @heynixie/kernel Host.restoredFrom
 @heynixie/kernel Host.shortIDs
 @heynixie/kernel Host.stop
-@heynixie/kernel Host.stop.abandoned
 @heynixie/kernel Host.stop.errors
 @heynixie/kernel Host.writePorts
 @heynixie/kernel HostPlan

@@ -178,9 +178,6 @@ function setupTest() {
   // When the gate service started, beside what a test's own worker records.
   const order: string[] = [];
 
-  // Write transactions that have settled, by the mode of the host that ran them.
-  const settledWrites = { install: 0, start: 0 };
-
   const start = async (doWork: Work, options: StartOptions = {}) => {
     const scrubFailures = [...(options.scrubFailures ?? [])];
     const weeder = kit.worker({ name: 'weeder', everyMs: 60_000, work: doWork });
@@ -208,13 +205,6 @@ function setupTest() {
     const boot = async (mode: 'install' | 'start') => {
       const withStore: Store = {
         ...store,
-        withWriteTransaction: async (work) => {
-          try {
-            return await store.withWriteTransaction(work);
-          } finally {
-            settledWrites[mode] += 1;
-          }
-        },
         scrub: async () => {
           const failure = scrubFailures.shift();
 
@@ -344,7 +334,6 @@ function setupTest() {
     steps,
     order,
     lines,
-    settledWrites,
     attempted: attempted.promise,
     answerAttempt: () => attemptAnswers.shift()?.resolve(undefined),
     stalled: stalled.promise,
@@ -390,7 +379,7 @@ test("#stop waits for a running worker's work and lets it write before it closes
   const report = await stopping;
 
   expect({ report, steps: ctx.steps }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     steps: ['scrubbed', 'weeded', 'scrubbed', 'store closed'],
   });
 });
@@ -433,7 +422,7 @@ test("#stop lets a worker's round under way commit within the grace, and starts 
   const report = await stopping;
 
   expect({ report, steps: ctx.steps }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     steps: ['scrubbed', 'round', 'weeded, closing true, aborted false', 'scrubbed', 'store closed'],
   });
 });
@@ -468,7 +457,6 @@ test("#stop aborts the signal of a worker's round once the grace is over, and no
 
   expect({ report, steps: ctx.steps }).toStrictEqual({
     report: {
-      abandoned: [],
       errors: ['grace: work under way outlived the 30000 ms a stop allows, so it was aborted'],
     },
     steps: ['scrubbed', 'aborted at 30000', 'scrubbed', 'store closed'],
@@ -504,7 +492,7 @@ test('#stop attempts no send that work under way queues during the grace', async
   const report = await stopping;
 
   expect({ report, seen }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     seen: ['sending', { state: 'queued', attempts: 0 }],
   });
 });
@@ -528,7 +516,7 @@ test('#stop lets a send attempt under way record its outcome within the grace', 
   const send = await started.readSend();
 
   expect({ report, send }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     send: { state: 'done', attempts: 1 },
   });
 });
@@ -574,7 +562,7 @@ test('#stop leaves a send queued when the rules allow its attempt only after the
   const report = await stopping;
 
   expect({ report, seen, lines: ctx.lines }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     seen: [{ state: 'queued', attempts: 0 }],
     lines: [],
   });
@@ -609,10 +597,7 @@ test('#stop joins the stop under way when a worker stops nixie as it hears the f
   const reports = await Promise.all([stopping, ...joined]);
 
   expect({ reports, steps: ctx.steps }).toStrictEqual({
-    reports: [
-      { abandoned: [], errors: [] },
-      { abandoned: [], errors: [] },
-    ],
+    reports: [{ errors: [] }, { errors: [] }],
     steps: ['scrubbed', 'aborted false', 'scrubbed', 'store closed'],
   });
 });
@@ -634,7 +619,7 @@ test('#stop lets a prepare under way finish and its action commit within the gra
 
   expect({ result, report }).toStrictEqual({
     result: { kind: 'done', actionID: expect.any(String), value: null, sources: [], changed: '' },
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
   });
 });
 
@@ -655,11 +640,11 @@ test("#stop lets a caller's action under way commit within the grace", async () 
 
   expect({ result, report }).toStrictEqual({
     result: { kind: 'done', actionID: expect.any(String), value: null, sources: [] },
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
   });
 });
 
-test("#stop abandons a worker's work that outlives the stop timeout, and still closes the store", async () => {
+test("#stop closes the store when a worker's work outlives the stop timeout", async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
 
@@ -681,93 +666,8 @@ test("#stop abandons a worker's work that outlives the stop timeout, and still c
   const report = await stopping;
 
   expect({ report, steps: ctx.steps }).toStrictEqual({
-    report: { abandoned: ['garden.weeder'], errors: [] },
+    report: { errors: [] },
     steps: ['scrubbed', 'scrubbed', 'store closed'],
-  });
-});
-
-test("#stop keeps a worker's work that ends before the stop timeout has passed", async () => {
-  const ctx = setupTest();
-  const entered = Promise.withResolvers<undefined>();
-  const finish = Promise.withResolvers<undefined>();
-
-  const started = await ctx.start(
-    async () => {
-      entered.resolve(undefined);
-
-      await finish.promise;
-    },
-    { stopTimeoutMs: 20 },
-  );
-
-  await entered.promise;
-
-  const stopping = started.host.stop({ graceMs: 0 });
-
-  ctx.clock.advance(19);
-
-  const polls = { count: 0 };
-
-  await waitFor(() => {
-    polls.count += 1;
-
-    expect(polls.count).toBeGreaterThan(3);
-  });
-
-  finish.resolve(undefined);
-
-  const report = await stopping;
-
-  expect(report).toStrictEqual({ abandoned: [], errors: [] });
-});
-
-test("#stop refuses a write from a worker's work that outlived the stop timeout, and reports no failure for it", async () => {
-  const ctx = setupTest();
-  const entered = Promise.withResolvers<undefined>();
-  const gate = Promise.withResolvers<undefined>();
-  const wrote = Promise.withResolvers<unknown>();
-
-  const started = await ctx.start(
-    async (context) => {
-      entered.resolve(undefined);
-
-      await gate.promise;
-
-      const write = context.write((tx) =>
-        tx.append({
-          kind: 'garden.weeded',
-          subject: tx.newSubject('garden.bed'),
-
-          payload: {},
-        }),
-      );
-
-      wrote.resolve(write);
-
-      await write;
-    },
-    { stopTimeoutMs: 20 },
-  );
-
-  await entered.promise;
-
-  const stopping = started.host.stop({ graceMs: 0 });
-
-  ctx.clock.advance(20);
-
-  await stopping;
-
-  gate.resolve(undefined);
-
-  const refusal = await wrote.promise.catch((error: unknown) => error);
-
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-
-  expect({ refusal, lines: ctx.lines }).toStrictEqual({
-    refusal: new Error('the host stopped, so work that outlived the stop timeout cannot write'),
-    lines: [],
   });
 });
 
@@ -781,7 +681,7 @@ test('#stop scrubs the store once more before it closes it', async () => {
   const report = await started.host.stop({ graceMs: 0 });
 
   expect({ report, steps: ctx.steps }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     steps: ['scrubbed', 'store closed'],
   });
 });
@@ -796,7 +696,7 @@ test('#stop reports a scrub that a reader blocks, and still closes the store', a
   const report = await started.host.stop({ graceMs: 0 });
 
   expect({ report, steps: ctx.steps }).toStrictEqual({
-    report: { abandoned: [], errors: ['scrub: the write-ahead log is busy'] },
+    report: { errors: ['scrub: the write-ahead log is busy'] },
     steps: ['scrubbed', 'scrub blocked', 'store closed'],
   });
 });
@@ -813,8 +713,8 @@ test('#stop returns the same report to a second stop, and closes the store once'
     second,
     closes: ctx.steps.filter((step) => step === 'store closed'),
   }).toStrictEqual({
-    first: { abandoned: [], errors: [] },
-    second: { abandoned: [], errors: [] },
+    first: { errors: [] },
+    second: { errors: [] },
     closes: ['store closed'],
   });
 });
@@ -831,28 +731,6 @@ test('#readHeadSeq reads 0 for a new log, and the seq of the newest event once a
 
   expect(before).toBe(0);
   expect(after).toBeGreaterThan(0);
-});
-
-test('#stop abandons a prepare that outlives the stop timeout, and answers its action stopped as begun', async () => {
-  const ctx = setupTest();
-
-  const started = await ctx.start(() => Promise.resolve(), { stopTimeoutMs: 20 });
-
-  const digging = started.dig();
-
-  await ctx.digStarted;
-
-  const stopping = started.host.stop({ graceMs: 0 });
-
-  ctx.clock.advance(20);
-
-  const report = await stopping;
-  const result = await digging;
-
-  expect({ report, result }).toStrictEqual({
-    report: { abandoned: ['prepare of garden.dig'], errors: [] },
-    result: { kind: 'stopped', hasBegun: true },
-  });
 });
 
 test('#act answers stopped, with nothing begun, after stop', async () => {
@@ -883,7 +761,7 @@ test('#stop answers a call still waiting on its policy with stopped, with nothin
   expect(result).toStrictEqual({ kind: 'stopped', hasBegun: false });
 });
 
-test('#stop returns after the stop timeout when an abandoned worker holds its read open', async () => {
+test('#stop returns after the stop timeout when a worker holds its read open', async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const release = Promise.withResolvers<undefined>();
@@ -918,157 +796,9 @@ test('#stop returns after the stop timeout when an abandoned worker holds its re
 
   expect({ report, steps: ctx.steps }).toStrictEqual({
     report: {
-      abandoned: ['kernel.due', 'garden.weeder'],
-      errors: [
-        'close: a transaction still holds the store past the stop timeout, so the store closes once it ends; stop again to wait for that close',
-      ],
+      errors: ['close: work still held the store when the stop timeout ended'],
     },
     steps: ['scrubbed'],
-  });
-});
-
-test('#stop closes the store once an abandoned worker lets go, and refuses the write queued behind it', async () => {
-  const ctx = setupTest();
-  const entered = Promise.withResolvers<undefined>();
-  const release = Promise.withResolvers<undefined>();
-  const queued = Promise.withResolvers<unknown>();
-
-  onTestFinished(() => {
-    release.resolve(undefined);
-  });
-
-  const started = await ctx.start(
-    async (context) => {
-      const held = context.read(async () => {
-        entered.resolve(undefined);
-
-        await release.promise;
-      });
-
-      queued.resolve(
-        context.write((tx) =>
-          tx.append({
-            kind: 'garden.weeded',
-            subject: tx.newSubject('garden.bed'),
-
-            payload: {},
-          }),
-        ),
-      );
-
-      await held;
-    },
-    { stopTimeoutMs: 20 },
-  );
-
-  await entered.promise;
-
-  const first = started.host.stop({ graceMs: 0 });
-
-  await waitFor(async () => {
-    ctx.clock.advance(20);
-
-    const settled = await Promise.race([first, Promise.resolve(null)]);
-
-    expect(settled).not.toBeNull();
-  });
-
-  await first;
-
-  release.resolve(undefined);
-
-  const report = await started.host.stop({ graceMs: 0 });
-  const refusal = await queued.promise.catch((error: unknown) => error);
-
-  expect({ report, refusal, steps: ctx.steps, lines: ctx.lines }).toStrictEqual({
-    report: { abandoned: ['kernel.due', 'garden.weeder'], errors: [] },
-    refusal: new Error(
-      'the host stopped, so a write that starts after its stop timeout cannot commit',
-    ),
-    steps: ['scrubbed', 'scrubbed', 'store closed'],
-    lines: [{ event: 'kernel.stop_failed', step: 'close' }],
-  });
-});
-
-test('#stop reports a close that fails after an abandoned worker lets go, to the next stop', async () => {
-  const ctx = setupTest();
-  const entered = Promise.withResolvers<undefined>();
-  const release = Promise.withResolvers<undefined>();
-
-  onTestFinished(() => {
-    release.resolve(undefined);
-  });
-
-  const started = await ctx.start(
-    (context) =>
-      context.read(async () => {
-        entered.resolve(undefined);
-
-        await release.promise;
-      }),
-    { stopTimeoutMs: 20, closeFailure: 'the disk went away' },
-  );
-
-  await entered.promise;
-
-  const first = started.host.stop({ graceMs: 0 });
-
-  await waitFor(async () => {
-    ctx.clock.advance(20);
-
-    const settled = await Promise.race([first, Promise.resolve(null)]);
-
-    expect(settled).not.toBeNull();
-  });
-
-  await first;
-
-  release.resolve(undefined);
-
-  const report = await started.host.stop({ graceMs: 0 });
-
-  expect(report).toStrictEqual({
-    abandoned: ['kernel.due', 'garden.weeder'],
-    errors: ['close: the disk went away'],
-  });
-});
-
-test('#stop lets a read still open at the stop timeout finish within one more, then closes the store', async () => {
-  const ctx = setupTest();
-  const entered = Promise.withResolvers<undefined>();
-  const finish = Promise.withResolvers<undefined>();
-
-  const started = await ctx.start(
-    (context) =>
-      context.read(async () => {
-        entered.resolve(undefined);
-
-        await finish.promise;
-      }),
-    { stopTimeoutMs: 20 },
-  );
-
-  await entered.promise;
-
-  const stopping = started.host.stop({ graceMs: 0 });
-
-  ctx.clock.advance(20);
-
-  const polls = { count: 0 };
-
-  await waitFor(() => {
-    polls.count += 1;
-
-    expect(polls.count).toBeGreaterThan(3);
-  });
-
-  finish.resolve(undefined);
-
-  const report = await stopping;
-
-  expect({ report, steps: ctx.steps }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
-    steps: ['scrubbed', 'scrubbed', 'store closed'],
   });
 });
 
@@ -1081,7 +811,7 @@ test('#stop reports a close that fails', async () => {
 
   const report = await started.host.stop({ graceMs: 0 });
 
-  expect(report).toStrictEqual({ abandoned: [], errors: ['close: the disk went away'] });
+  expect(report).toStrictEqual({ errors: ['close: the disk went away'] });
 });
 
 test('#stop closes the store while a send attempt ignores the abort', async () => {
@@ -1106,88 +836,7 @@ test('#stop closes the store while a send attempt ignores the abort', async () =
   const report = await stopping;
 
   expect({ report, steps: ctx.steps }).toStrictEqual({
-    report: { abandoned: [], errors: ['sends: a send attempt outlived the stop timeout'] },
-    steps: ['scrubbed', 'scrubbed', 'store closed'],
-  });
-});
-
-test('#stop keeps its report when a send attempt it gave up on returns later', async () => {
-  const ctx = setupTest();
-
-  const started = await ctx.start(() => Promise.resolve(), { stopTimeoutMs: 20 });
-
-  await started.water();
-
-  await ctx.attempted;
-
-  const stopping = started.host.stop({ graceMs: 0 });
-
-  await waitFor(async () => {
-    ctx.clock.advance(20);
-
-    const settled = await Promise.race([stopping, Promise.resolve(null)]);
-
-    expect(settled).not.toBeNull();
-  });
-
-  const first = await stopping;
-
-  ctx.answerAttempt();
-
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-
-  const second = await started.host.stop({ graceMs: 0 });
-
-  expect({ second, lines: ctx.lines }).toStrictEqual({
-    second: first,
-    lines: [{ event: 'kernel.stop_failed', step: 'sends', timeoutMs: 20 }],
-  });
-});
-
-test('#stop returns within twice the stop timeout while an impact holds the store, and closes it after', async () => {
-  const ctx = setupTest();
-
-  onTestFinished(() => {
-    ctx.endStall();
-  });
-
-  const started = await ctx.start(() => Promise.resolve(), { stopTimeoutMs: 20 });
-
-  // The due loop's first round ends before the impact takes the store, so it is not still working.
-  await waitForQuiet();
-
-  const acting = started.stall();
-
-  await ctx.stalled;
-
-  const stopping = started.host.stop({ graceMs: 0 });
-
-  await waitFor(async () => {
-    ctx.clock.advance(20);
-
-    const settled = await Promise.race([stopping, Promise.resolve(null)]);
-
-    expect(settled).not.toBeNull();
-  });
-
-  const first = await stopping;
-
-  ctx.endStall();
-
-  await acting;
-
-  const second = await started.host.stop({ graceMs: 0 });
-
-  expect({ first, second, steps: ctx.steps }).toStrictEqual({
-    first: {
-      abandoned: [],
-      errors: [
-        'close: a transaction still holds the store past the stop timeout, so the store closes once it ends; stop again to wait for that close',
-      ],
-    },
-    second: { abandoned: [], errors: [] },
+    report: { errors: [] },
     steps: ['scrubbed', 'scrubbed', 'store closed'],
   });
 });
@@ -1222,7 +871,7 @@ test('#start closes the store and releases each feature when a service cannot st
   });
 });
 
-test('#start queues a retry of a send the last stop gave up on, and the late return of its attempt changes nothing', async () => {
+test('#start queues a retry of a send the last stop gave up on', async () => {
   const ctx = setupTest();
 
   const started = await ctx.start(() => Promise.resolve(), { stopTimeoutMs: 20 });
@@ -1244,21 +893,9 @@ test('#start queues a retry of a send the last stop gave up on, and the late ret
   const report = await restarting;
   const afterRestart = await started.readSend();
 
-  const lateWrites = ctx.settledWrites.install;
-
-  ctx.answerAttempt();
-
-  await waitFor(() => {
-    expect(ctx.settledWrites.install).toBe(lateWrites + 1);
-  });
-
-  const afterLateReturn = await started.readSend();
-
-  expect({ report, afterRestart, afterLateReturn, lines: ctx.lines }).toStrictEqual({
-    report: { abandoned: [], errors: ['sends: a send attempt outlived the stop timeout'] },
+  expect({ report, afterRestart }).toStrictEqual({
+    report: { errors: [] },
     afterRestart: { state: 'queued', attempts: 1 },
-    afterLateReturn: { state: 'queued', attempts: 1 },
-    lines: [{ event: 'kernel.stop_failed', step: 'sends', timeoutMs: 20 }],
   });
 });
 

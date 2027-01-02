@@ -328,7 +328,7 @@ test('it ends a running program and destroys its sandbox before a clean stop ret
   const result = await running;
 
   expect({ report, left, result: result.kind }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     left: { sandboxes: '', processes: '' },
     result: 'stopped',
   });

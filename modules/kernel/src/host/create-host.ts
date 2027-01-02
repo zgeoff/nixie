@@ -24,12 +24,9 @@ import { buildScrubLoop } from './scrub/build-scrub-loop.ts';
 import type { Scrubber } from './scrub/create-scrubber.ts';
 import { runScrub } from './scrub/run-scrub.ts';
 import { startWorkerLoops } from './start-worker-loops.ts';
-import type { WorkerFailure, WorkerFence } from './start-worker-loops.ts';
 import { stopServices } from './stop-services.ts';
 import { typeCapability } from './type-capability.ts';
 import type { StopReport } from './types.ts';
-import type { StoreGate } from './workers/create-store-gate.ts';
-import { createWorkerFence } from './workers/create-worker-fence.ts';
 
 // A running service under its key, which is its owner's name.
 export interface NamedService {
@@ -54,11 +51,9 @@ export interface HostParts {
 
   // held keeps the send worker from starting, so nothing is attempted.
   readonly sends: 'running' | 'held';
-  readonly gate: StoreGate;
 }
 
-const HELD_STORE_ERROR =
-  'close: a transaction still holds the store past the stop timeout, so the store closes once it ends; stop again to wait for that close';
+const HELD_STORE_ERROR = 'close: work still held the store when the stop timeout ended';
 
 export interface CreatedHost<Ops extends OperationMap> {
   readonly host: Host<Ops>;
@@ -94,24 +89,19 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     clock: plan.clock,
   };
 
-  const fence = createWorkerFence();
-
   const loops =
     parts.workers === 'running'
       ? [
-          ...buildWorkerLoops(plan, parts.opened, kitDeps, { fence, services: parts.services }),
+          ...buildWorkerLoops(plan, parts.opened, kitDeps, parts.services),
           buildScrubLoop(parts.scrubber),
         ]
       : [];
 
   const loopsDeps = {
+    signal: parts.controller.signal,
     clock: plan.clock,
-    fence,
     wakes: parts.opened.wakes,
-
-    // Work abandoned at stop fails after the host is gone; the stop report already names it.
-    onFailure: (failure: WorkerFailure) =>
-      fence.isClosed() ? Promise.resolve() : context.failures.recordFailure(failure),
+    onFailure: context.failures.recordFailure,
     onSuccess: context.failures.clearWorker,
   };
 
@@ -177,8 +167,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
   const finishWork = () =>
     Promise.all([running.workers.close(), areas().sends.close(), context.acts.waitUntilIdle()]);
 
-  // Each step runs even when one before it failed. Once the grace is over, the workers take up to
-  // twice the stop timeout, and the sends and prepares, stopped beside them, at most once.
+  // Once the grace is over, the work that is left gets one stop timeout to hear the abort.
   const runStop = async (graceMs: number): Promise<StopReport> => {
     const working = finishWork();
     const isCut = graceMs > 0 && (await settleWithin(working, graceMs, plan.clock)) === null;
@@ -193,20 +182,13 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
         ]
       : [];
 
-    const deadlineMs = plan.clock.now() + 2 * parts.stopTimeoutMs;
-
     parts.controller.abort();
 
-    const [workers, sends, prepares] = await Promise.all([
-      running.workers.stop(parts.stopTimeoutMs),
-      stopSendsWithin(() => areas().sends.stop(), parts, logStopFailure),
-      context.prepares.waitUntilEnded(parts.stopTimeoutMs, plan.clock),
-      settleWithin(context.failures.stop(), parts.stopTimeoutMs, plan.clock),
-    ]);
-
-    const abandoned = [...workers.abandoned, ...prepares];
-
-    parts.gate.close();
+    await settleWithin(
+      Promise.all([working, context.failures.stop()]),
+      parts.stopTimeoutMs,
+      plan.clock,
+    );
 
     // After the workers, so a service's own worker never runs on what its stop closed.
     const services = await stopServices(parts.services, parts.stopTimeoutMs, plan.log);
@@ -215,30 +197,17 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       release();
     }
 
-    const finish = async (): Promise<StopReport> => ({
-      abandoned,
-      errors: [
-        ...grace,
-        ...sends,
-        ...services,
-        ...(await closeStore(plan.store, fence, logStopFailure)),
-      ],
-    });
+    const closed = await settleWithin(
+      closeStore(plan.store, logStopFailure),
+      parts.stopTimeoutMs,
+      plan.clock,
+    );
 
-    const finishing = finish();
-    const remainingMs = Math.max(deadlineMs - plan.clock.now(), 0);
-
-    const finished = await settleWithin(finishing, remainingMs, plan.clock);
-
-    if (finished !== null) {
-      return finished;
+    if (closed === null) {
+      logStopFailure({ step: 'close' });
     }
 
-    stopping = finishing;
-
-    logStopFailure({ step: 'close' });
-
-    return { abandoned, errors: [...grace, ...sends, ...services, HELD_STORE_ERROR] };
+    return { errors: [...grace, ...services, ...(closed ?? [HELD_STORE_ERROR])] };
   };
 
   const host: Host<Ops> = {
@@ -303,53 +272,7 @@ async function settleWithin<T>(
   return settled;
 }
 
-async function stopSendsWithin(
-  stopSends: () => Promise<void>,
-  parts: Pick<HostParts, 'plan' | 'stopTimeoutMs'>,
-  logFailure: StopFailureLog,
-): Promise<readonly string[]> {
-  const state: { settled: boolean; errors: string[] } = { settled: false, errors: [] };
-
-  const stopped = (async () => {
-    try {
-      await stopSends();
-    } catch (error) {
-      logFailure({ step: 'sends', ...toErrorFields(error) });
-
-      state.errors.push(`sends: ${describeError(error)}`);
-    }
-
-    state.settled = true;
-  })();
-
-  const timer = new AbortController();
-
-  await Promise.race([stopped, parts.plan.clock.sleep(parts.stopTimeoutMs, timer.signal)]);
-
-  timer.abort();
-
-  // Stopping a sends loop with nothing running ends a few promise steps later; let them run first.
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-
-  if (state.settled) {
-    return state.errors;
-  }
-
-  logFailure({ step: 'sends', timeoutMs: parts.stopTimeoutMs });
-
-  return ['sends: a send attempt outlived the stop timeout'];
-}
-
-// Waits until no abandoned work holds the store, then scrubs and closes it.
-async function closeStore(
-  store: Store,
-  fence: WorkerFence,
-  logFailure: StopFailureLog,
-): Promise<string[]> {
-  await fence.waitUntilFree();
-
+async function closeStore(store: Store, logFailure: StopFailureLog): Promise<string[]> {
   const errors: string[] = [];
 
   const scrubbed = await runScrub(store);

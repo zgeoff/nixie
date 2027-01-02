@@ -12,7 +12,6 @@ import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
 import { createActsInFlight } from '../act/create-acts-in-flight.ts';
 import { createCauseGrants } from '../act/create-cause-grants.ts';
-import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import { createInstalledOperations } from '../host/create-installed-operations.ts';
 import type { InstalledOperation, KernelEventDraft, KernelWriteTx } from '../kernel-parts.ts';
@@ -185,7 +184,6 @@ async function setupTest() {
       allHeld: { isHeld: false },
       restored: { copyID: null },
       acts: createActsInFlight(),
-      prepares: createPreparesInFlight(),
       failures: createFailureRecorder({ clock, scrubText: (text) => text, log: () => {} }),
       write,
       read: (work) =>

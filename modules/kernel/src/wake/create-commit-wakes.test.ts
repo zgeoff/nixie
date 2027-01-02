@@ -552,7 +552,7 @@ test('it ends a worker that waits for a wake at stop, and no commit runs it agai
   await waitForQuiet();
 
   expect({ report, weeder: ctx.readRounds('weeder') }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     weeder: [0],
   });
 });

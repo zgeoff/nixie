@@ -1092,7 +1092,7 @@ test('it lets the step under way commit when nixie stops, and starts no step of 
     shed: await ctx.readTranscript('shed'),
     unread: await ctx.countLate('shed'),
   }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: { errors: [] },
     home: ['heard: water the peas', 'watered'],
     shed: [],
     unread: 1,

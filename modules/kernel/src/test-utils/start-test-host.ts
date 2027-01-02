@@ -391,7 +391,7 @@ async function startOnStore<
   const host = started.result.host;
   const opened = started.opened;
 
-  // A test that leaves work abandoned or a step failed fails here, past its own assertions.
+  // A test that leaves a step of the stop failed fails here, past its own assertions.
   shared.stops.push(async () => {
     if (handle.ended === 'crashed') {
       return;
@@ -399,7 +399,7 @@ async function startOnStore<
 
     const report = await host.stop({ graceMs: 0 });
 
-    if (report.abandoned.length > 0 || report.errors.length > 0) {
+    if (report.errors.length > 0) {
       throw new Error(`the test host stopped uncleanly: ${JSON.stringify(report)}`);
     }
   });

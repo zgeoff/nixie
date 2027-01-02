@@ -79,13 +79,9 @@ export async function runNixieStart(
     return 1;
   }
 
-  for (const work of report.abandoned) {
-    deps.log('nixie.stop_abandoned', { work }, 'error');
-  }
-
   deps.log('nixie.stopped');
 
-  return report.errors.length === 0 && report.abandoned.length === 0 ? 0 : 1;
+  return report.errors.length === 0 ? 0 : 1;
 }
 
 interface Refusal {
