@@ -55,9 +55,9 @@ past the next wait.
 For a platform issue that shows at once, end a Google sign-in as the [google map](feature-google.md)
 says. For one that waits 10 minutes, turn the tool server off as the
 [servers map](feature-servers.md) says, and move the clock by 5 minutes 3 times. Turns that keep
-failing show one too, and in a thread other than the main conversation its push opens that thread.
-Leave a reply out of the queue and press "Retry" to make the turn give up, then queue one and press
-"Retry" to clear it.
+failing show one too, and in a thread other than the main conversation its line opens that thread,
+as does its push when nothing else waits. Leave a reply out of the queue and press "Retry" to make
+the turn give up, then queue one and press "Retry" to clear it.
 
 To have an agent hear of issues, queue this call in the thread, send a message, and look for the
 trigger on `/triggers`. Queue a reply for each thread that watches before an issue starts or clears.
