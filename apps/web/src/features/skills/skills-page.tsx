@@ -76,6 +76,7 @@ export function SkillsPage(): ReactNode {
             }
             hidden={!shown.has(skill)}
             key={skill.skillID ?? skill.name}
+            linkArea="row"
             title={
               <Link params={{ skillID: skill.skillID ?? skill.name }} to="/skills/$skillID">
                 {skill.name}
