@@ -17,7 +17,9 @@ thread.
 
 - To hold the agents' turns, press **Pause**. To let them go on, press **Resume**.
 - To end the running turns and hold the thread, press **Stop**, then **Stop the conversation**. The
-  thread reads **Paused** until you press **Resume**. Queued sends still go.
+  thread reads **Paused** until you press **Resume**.
+- While a thread is paused or stopped, a queued send that has not started waits until you press
+  **Resume**. A send that has started can still finish.
 - To cancel a queued send or a timer, open **Queued sends and timers** and cancel it there.
 - To have each agent skip the earlier messages from its next turn, press **Start fresh**. Every
   message stays on the page.
