@@ -1033,3 +1033,36 @@ test('it keeps the first refusal when the same caller stops a second trip on the
 
   expect(after).toMatchObject([{ origin: place, sinceMs: 0 }]);
 });
+
+test('it clears a refusal when another trip on the same ticket succeeds for the same caller', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+
+  const travel = async (id: string) => {
+    const origin = { ...ctx.you.origin, cause: [{ type: 'ferry.trip', id }] };
+
+    const opened = await ctx.open([{ origin: place, scope }], { origin });
+
+    opened.close();
+    ctx.clock.advance(1000);
+  };
+
+  ctx.rules.places.set(place, 'deny');
+
+  await travel('first');
+  await travel('second');
+
+  const before = await ctx.readRefused();
+
+  expect(before).toMatchObject([{ sinceMs: 0 }]);
+
+  ctx.rules.places.set(place, 'allow');
+
+  await travel('third');
+
+  const after = await ctx.readRefused();
+
+  expect(after).toBeEmpty();
+});

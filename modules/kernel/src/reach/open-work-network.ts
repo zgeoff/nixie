@@ -89,10 +89,13 @@ export async function openWorkNetwork(
   const end = new AbortController();
 
   const ended = AbortSignal.any([asked.signal, context.signal, end.signal]);
+
+  // Status reports the latest ruling for this caller and the things it uses.
+  // A new request can replace it even when the previous job never runs again.
+  // The rules still check the full cause of each request in judgePlace.
   const uses = asked.reaches.flatMap((reach) => reach.scope?.uses ?? []);
   const caller = asked.origin;
-  const lifetime = caller === undefined ? [] : withActorLifetime(caller.actor.id, caller.cause);
-  const subjects = [...lifetime, ...uses];
+  const subjects = caller === undefined ? uses : withActorLifetime(caller.actor.id, uses);
 
   const scope =
     subjects.length === 0 ? undefined : { subjects, stopped: context.grants.signalFor(subjects) };
