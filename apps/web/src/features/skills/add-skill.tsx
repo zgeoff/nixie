@@ -1,18 +1,20 @@
 import {
-  ConfirmButtons,
-  ConfirmationDialog,
+  ConfirmDialog,
+  FormDialog,
+  Inline,
+  Loading,
+  Notice,
   Pressable,
   SegmentedControl,
+  Stack,
   TextField,
 } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatVersion } from './format-version.ts';
 import { pickWriteRefusal } from './pick-write-refusal.ts';
 import type { PickedFiles } from './read-picked-files.ts';
@@ -22,7 +24,7 @@ import type { ListedSkill, SkillFile } from './types.ts';
 import { useSkillReads } from './use-skill-reads.ts';
 import { WriteProblem } from './write-problem.tsx';
 
-export interface AddSkillProps {
+interface AddSkillProps {
   readonly skills: readonly ListedSkill[] | undefined;
 }
 
@@ -142,7 +144,8 @@ export function AddSkill(props: AddSkillProps): ReactNode {
     </>
   );
 
-  const busy = add.isPending || isReading || pendingFolder !== null;
+  const isBusy = add.isPending || isReading || pendingFolder !== null;
+  const isSending = add.isPending && press.openSheet === null;
   const trimmed = name.trim();
 
   const current = props.skills?.find(
@@ -150,6 +153,7 @@ export function AddSkill(props: AddSkillProps): ReactNode {
   );
 
   const isBuiltIn = current?.skillID === null;
+  const isGone = add.isError && asked === null && pickWriteRefusal(add.error).kind === 'stale';
 
   const close = () => {
     setOpen(false);
@@ -166,208 +170,181 @@ export function AddSkill(props: AddSkillProps): ReactNode {
 
   return (
     <>
-      {add.isSuccess ? (
-        <p className={css({ order: 1, width: 'full', textStyle: 'noteStrong' })} role="status">
-          Added {add.data.name}.
-        </p>
-      ) : null}
+      {add.isSuccess ? <p role="status">Added {add.data.name}.</p> : null}
       <Pressable
-        type="button"
-        kind="sky"
-        size="medium"
-        icon="add"
-        label="Add a skill"
-        disabled={props.skills === undefined || add.isPending}
         aria-haspopup="dialog"
+        disabled={props.skills === undefined || add.isPending}
+        icon="add"
+        kind="sky"
+        label="Add a skill"
         onClick={() => {
           add.reset();
 
           setOpen(true);
         }}
+        size="medium"
       />
       {isOpen ? (
-        <ConfirmationDialog
+        <FormDialog
+          canSubmit={source === 'write' && !isBusy && trimmed !== '' && !isBuiltIn}
+          cancelLabel="Close"
           heading="Add a skill"
-          size="form"
-          onDismiss={add.isPending || isReading ? null : close}
-        >
-          <div className={pageStyles.rowHeader}>
-            <fieldset disabled={busy} className={css({ minWidth: '0' })}>
-              <SegmentedControl
-                label="Skill source"
-                options={sources}
-                value={source}
-                onChange={(choice) => {
-                  change();
-                  setPendingFolder(null);
-                  setSource(choice);
-                }}
-              />
-            </fieldset>
-            <div className={css({ position: 'absolute', top: '3', insetInlineEnd: '3' })}>
-              <Pressable
-                kind="plain"
-                shape="round"
-                aria-label="Close"
-                size="small"
-                icon="close"
-                disabled={isReading || add.isPending}
-                onClick={close}
-              />
-            </div>
-          </div>
-          {source === 'import' ? (
+          isPending={isSending || isReading}
+          onClose={close}
+          onSubmit={() => {
+            if (current === undefined) {
+              add.mutate({ name: trimmed, files, base: null });
+            } else {
+              setAsked(current.version);
+            }
+          }}
+          status={
             <>
-              <div
-                className={css({
-                  display: 'grid',
-                  justifyItems: 'center',
-                  gap: '3',
-                  padding: '5',
-                  textAlign: 'center',
-                  borderRadius: 'panel',
-                  borderColor: 'border.slip',
-                  borderStyle: 'dashed',
-                  borderWidth: '2px',
-                })}
-              >
-                <p>
-                  Pick the folder containing <code>SKILL.md</code>. Review the files before adding
-                  them.
-                </p>
-                <Pressable
-                  kind="sky"
-                  size="medium"
-                  label="Choose folder"
-                  disabled={busy}
-                  onClick={() => {
-                    folder.current?.click();
-                  }}
-                />
-                <input
-                  aria-label="Take it from a folder"
-                  hidden
-                  disabled={busy}
-                  multiple
-                  onChange={(event) => {
-                    const picked = [...(event.target.files ?? [])];
-
-                    event.target.value = '';
-                    void takeFolder(picked);
-                  }}
-                  ref={(input) => {
-                    folder.current = input;
-                    input?.setAttribute('webkitdirectory', '');
-                  }}
-                  type="file"
-                />
-              </div>
-              {isReading ? <p role="status">Reading files…</p> : null}
-              {failed ? <p role="alert">Couldn’t read the folder. Choose it again.</p> : null}
-              {pendingFolder?.files.length === 0 ? (
-                <div className={pageStyles.actions}>
-                  <p role="alert">No text files to import. Your draft is unchanged.</p>
-                  {omissions}
-                  <Pressable kind="plain" size="small" label="Back to draft" onClick={keepDraft} />
-                </div>
-              ) : null}
-              {pendingFolder === null || pendingFolder.files.length === 0 ? null : (
-                <ConfirmationDialog heading="Replace your draft?" onDismiss={keepDraft}>
-                  <p>
-                    Use the files from {pendingFolder.folder ?? 'this folder'} instead of your
-                    unsaved draft?
-                  </p>
-                  {omissions}
-                  <ConfirmButtons
-                    disabled={false}
-                    pending={false}
-                    cancelLabel="Keep my draft"
-                    confirmLabel="Use folder"
-                    onCancel={keepDraft}
-                    onConfirm={() => {
-                      loadFolder(pendingFolder);
-                    }}
-                  />
-                </ConfirmationDialog>
-              )}
-            </>
-          ) : null}
-          {pendingFolder === null && source === 'write' ? omissions : null}
-          {source === 'write' ? (
-            <>
-              <fieldset disabled={busy} className={pageStyles.stack}>
-                <TextField
-                  data-dialog-focus=""
-                  label="Name"
-                  hint="Match the name in SKILL.md."
-                  {...(isBuiltIn
-                    ? { error: 'You can’t replace a built-in skill. Choose a different name.' }
-                    : {})}
-                  placeholder="planting-calendar"
-                  onChange={(event) => {
-                    change();
-                    setName(event.target.value);
-                  }}
-                  value={name}
-                />
-                <SkillFilesForm
-                  files={files}
-                  onChange={(changed) => {
-                    change();
-                    setFiles(changed);
-                  }}
-                />
-              </fieldset>
-              {asked === null || isBuiltIn ? (
-                <div className={pageStyles.actions}>
-                  <Pressable
-                    kind="sky"
-                    size="medium"
-                    label={add.isPending ? 'Adding…' : 'Add the skill'}
-                    disabled={busy || trimmed === '' || isBuiltIn}
-                    onClick={() => {
-                      if (current === undefined) {
-                        add.mutate({ name: trimmed, files, base: null });
-                      } else {
-                        setAsked(current.version);
-                      }
-                    }}
-                    type="button"
-                  />
-                </div>
-              ) : (
-                <ConfirmationDialog heading="Replace the skill?" onDismiss={busy ? null : change}>
-                  <div aria-label="Replace the skill" className={pageStyles.stack} role="group">
-                    <span>
-                      Replace every file in {trimmed} (version {formatVersion(asked)})? You can
-                      still read the old files in History.
-                    </span>
-                    <ConfirmButtons
-                      cancelLabel="Keep it as it is"
-                      confirmLabel="Replace it"
-                      disabled={busy}
-                      pending={add.isPending}
-                      onConfirm={() => {
-                        add.mutate({ name: trimmed, files, base: asked });
-                      }}
-                      onCancel={change}
-                    />
-                  </div>
-                  <PressWait press={press} />
-                </ConfirmationDialog>
-              )}
               {asked === null ? <PressWait press={press} /> : null}
               {add.isError ? <WriteProblem error={add.error} /> : null}
-              {add.isError && asked === null && pickWriteRefusal(add.error).kind === 'stale' ? (
+              {isGone ? (
                 <p role="alert">
                   The skill of this name is gone or retired now, so nothing was saved. Add it again
                   to save these files.
                 </p>
               ) : null}
             </>
-          ) : null}
-        </ConfirmationDialog>
+          }
+          submitLabel={add.isPending ? 'Adding…' : 'Add the skill'}
+        >
+          <SegmentedControl
+            isDisabled={isBusy}
+            label="Skill source"
+            onChange={(choice) => {
+              change();
+              setPendingFolder(null);
+              setSource(choice);
+            }}
+            options={sources}
+            value={source}
+          />
+          {source === 'import' ? (
+            <>
+              <p>
+                Pick the folder containing <code>SKILL.md</code>. Review the files before adding
+                them.
+              </p>
+              <Inline>
+                <Pressable
+                  disabled={isBusy}
+                  kind="plain"
+                  label="Choose folder"
+                  onClick={() => {
+                    folder.current?.click();
+                  }}
+                  size="medium"
+                />
+              </Inline>
+              <input
+                aria-label="Take it from a folder"
+                disabled={isBusy}
+                hidden
+                multiple
+                onChange={(event) => {
+                  const picked = [...(event.target.files ?? [])];
+
+                  event.target.value = '';
+                  void takeFolder(picked);
+                }}
+                ref={(input) => {
+                  folder.current = input;
+                  input?.setAttribute('webkitdirectory', '');
+                }}
+                type="file"
+              />
+              {isReading ? <Loading>Reading files…</Loading> : null}
+              {failed ? <p role="alert">Couldn’t read the folder. Choose it again.</p> : null}
+              {pendingFolder?.files.length === 0 ? (
+                <Notice
+                  action={
+                    <Pressable
+                      kind="plain"
+                      label="Back to draft"
+                      onClick={keepDraft}
+                      size="small"
+                    />
+                  }
+                  tone="yellow"
+                >
+                  <p role="alert">No text files to import. Your draft is unchanged.</p>
+                  {omissions}
+                </Notice>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {omissions}
+              <fieldset disabled={isBusy}>
+                <Stack>
+                  <TextField
+                    data-dialog-focus=""
+                    error={
+                      isBuiltIn
+                        ? 'You can’t replace a built-in skill. Choose a different name.'
+                        : undefined
+                    }
+                    hint="Match the name in SKILL.md."
+                    label="Name"
+                    onChange={(event) => {
+                      change();
+                      setName(event.target.value);
+                    }}
+                    placeholder="planting-calendar"
+                    value={name}
+                  />
+                  <SkillFilesForm
+                    files={files}
+                    onChange={(changed) => {
+                      change();
+                      setFiles(changed);
+                    }}
+                  />
+                </Stack>
+              </fieldset>
+            </>
+          )}
+        </FormDialog>
       ) : null}
+      {pendingFolder === null || pendingFolder.files.length === 0 ? null : (
+        <ConfirmDialog
+          cancelLabel="Keep my draft"
+          confirmLabel="Use folder"
+          heading="Replace your draft?"
+          isPending={false}
+          onCancel={keepDraft}
+          onConfirm={() => {
+            loadFolder(pendingFolder);
+          }}
+        >
+          <p>
+            Use the files from {pendingFolder.folder ?? 'this folder'} instead of your unsaved
+            draft?
+          </p>
+          {omissions}
+        </ConfirmDialog>
+      )}
+      {asked === null || isBuiltIn ? null : (
+        <ConfirmDialog
+          cancelLabel="Keep it as it is"
+          confirmLabel="Replace it"
+          heading="Replace the skill?"
+          isDisabled={isBusy}
+          isPending={isSending}
+          onCancel={change}
+          onConfirm={() => {
+            add.mutate({ name: trimmed, files, base: asked });
+          }}
+          status={<PressWait press={press} />}
+        >
+          Replace every file in {trimmed} (version {formatVersion(asked)})? You can still read the
+          old files in History.
+        </ConfirmDialog>
+      )}
     </>
   );
 }

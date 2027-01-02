@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { pickWriteRefusal } from './pick-write-refusal.ts';
 
 export interface WriteProblemProps {
@@ -14,12 +13,12 @@ export function WriteProblem(props: WriteProblemProps): ReactNode {
   return match(pickWriteRefusal(props.error))
     .with({ kind: 'stale' }, () => null)
     .with({ kind: 'failed' }, () => (
-      <p role="alert">{describePressError('The skill did not save.', props.error)}</p>
+      <PressError error={props.error}>The skill did not save.</PressError>
     ))
     .with({ kind: 'problems' }, (refusal) => (
       <div role="alert">
         <p>Nothing was saved. Fix {refusal.problems.length === 1 ? 'this' : 'these'} first:</p>
-        <ul className={pageStyles.list}>
+        <ul>
           {refusal.problems.map((problem) => (
             <li key={problem}>{problem}</li>
           ))}

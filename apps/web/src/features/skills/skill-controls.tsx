@@ -1,12 +1,12 @@
-import { ActionMenu, ConfirmButtons, ConfirmationDialog, Pressable } from '@heynixie/design-system';
+import { ActionMenu, ConfirmDialog, Pressable } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import type { WrittenSkill } from './types.ts';
@@ -68,9 +68,7 @@ export function SkillControls(props: SkillControlsProps): ReactNode {
     });
   }
 
-  const failure = change.isError ? (
-    <p role="alert">{describePressError('The change did not finish.', change.error)}</p>
-  ) : null;
+  const failure = <PressError error={change.error}>The change did not finish.</PressError>;
 
   return (
     <>
@@ -88,24 +86,25 @@ export function SkillControls(props: SkillControlsProps): ReactNode {
       ) : null}
       <ActionMenu label="Skill actions" items={actions} />
       {confirm === 'retire' && skill.state === 'in-force' ? (
-        <ConfirmationDialog
+        <ConfirmDialog
+          cancelLabel="Keep active"
+          confirmLabel="Retire skill"
           heading={`Retire ${skill.name}?`}
-          onDismiss={change.isPending ? null : close}
+          isDisabled={isOff}
+          isPending={change.isPending && retire.openSheet === null}
+          onCancel={close}
+          onConfirm={() => {
+            change.mutate('retire');
+          }}
+          status={
+            <>
+              <PressWait press={retire} />
+              {failure}
+            </>
+          }
         >
-          <p>You can bring it back with its files and history.</p>
-          <ConfirmButtons
-            disabled={isOff}
-            pending={change.isPending}
-            cancelLabel="Keep active"
-            confirmLabel="Retire skill"
-            onCancel={close}
-            onConfirm={() => {
-              change.mutate('retire');
-            }}
-          />
-          <PressWait press={retire} />
-          {failure}
-        </ConfirmationDialog>
+          You can bring it back with its files and history.
+        </ConfirmDialog>
       ) : (
         failure
       )}

@@ -153,7 +153,7 @@ test('it asks again when a skill of the name came after the page read the list',
   await ctx.user.click(rendered.getByRole('button', { name: 'Add a skill' }));
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), 'tides');
   await ctx.user.click(rendered.getByRole('button', { name: 'Add the skill' }));
-  await rendered.findByRole('group', { name: 'Replace the skill' });
+  await rendered.findByRole('dialog', { name: 'Replace the skill?' });
 
   ctx.stub.updateValue('skills.write', { kind: 'applied', name: 'tides', version: 'v-tides' });
 
@@ -268,7 +268,7 @@ test('it shows which version the new files will replace', async () => {
   await ctx.user.type(rendered.getByLabelText('Name'), 'kites');
   await ctx.user.click(rendered.getByRole('button', { name: 'Add the skill' }));
 
-  expect(rendered.getByRole('group', { name: 'Replace the skill' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Replace the skill?' })).toHaveTextContent(
     '9c1f02ab41d0',
   );
 });

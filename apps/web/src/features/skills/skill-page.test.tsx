@@ -451,7 +451,7 @@ test('it keeps the words of a forgotten skill away when a later read of it fails
   await rendered.readAgainAfterErase('skills.open');
 
   expect(rendered.getByRole('main').textContent).toBe(
-    'SkillsNo skill has this ID. It may be forgotten.',
+    'Back to skillsSkillNo skill has this ID. It may be forgotten.',
   );
 });
 
@@ -522,7 +522,7 @@ test('it shows none of the words of a skill forgotten in another tab when you go
   await rendered.router.navigate({ to: '/skills/skill-kites' });
 
   await waitFor(() => {
-    expect(rendered.getByRole('main').textContent).toBe('SkillsLoading the skill…');
+    expect(rendered.getByRole('main').textContent).toBe('Back to skillsSkillLoading the skill…');
   });
 });
 
@@ -633,6 +633,8 @@ test('it keeps a draft through a failed save and failed refresh', async () => {
   await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
 
   const retry = await rendered.findByRole('button', { name: 'Try again' });
+
+  expect(rendered.getByLabelText('Text of SKILL.md')).toBeVisible();
 
   ctx.stub.updateValue('skills.open', buildMockOpenedSkill());
 
