@@ -62,6 +62,24 @@ test('it lists what no search brought up in the days asked, and leaves out new i
   });
 });
 
+test('it dates the counts from a recall by ID, which brings nothing up', async () => {
+  const ctx = await setupTest();
+  const kettle = await ctx.remember('kettle');
+
+  await ctx.assistant.act('memory.recall', { itemIDs: [kettle.itemID] });
+
+  ctx.clock.advance(3 * DAY_MS);
+
+  await ctx.assistant.act('memory.recall', { itemIDs: [kettle.itemID] });
+
+  const unused = await readDoneValue(ctx.assistant.act('memory.list-unused', { days: 2 }));
+
+  expect({
+    usages: unused.items.map((item) => item.usage),
+    sinceMs: unused.sinceMs,
+  }).toStrictEqual({ usages: ['never came up'], sinceMs: 100 * DAY_MS });
+});
+
 test('it keeps the historical gist in the lists that the assistant read', async () => {
   const ctx = await setupTest();
   const kettle = await ctx.remember('copper kettle');

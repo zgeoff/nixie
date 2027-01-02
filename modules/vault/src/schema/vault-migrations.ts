@@ -41,4 +41,11 @@ const ENTRIES_MIGRATION: Migration = {
   },
 };
 
-export const VAULT_MIGRATIONS: readonly Migration[] = [LOCKS_MIGRATION, ENTRIES_MIGRATION];
+export const VAULT_MIGRATIONS: readonly Migration[] = [
+  LOCKS_MIGRATION,
+  ENTRIES_MIGRATION,
+  {
+    name: 'drop-page-file',
+    up: (db) => db.schema.alterTable('vault_failed_fills').dropColumn('file_id').execute(),
+  },
+];

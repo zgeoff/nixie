@@ -5,9 +5,6 @@ import type { Answer, JsonValue, ScriptProcess } from '@heynixie/script-replay';
 export interface ScriptsTables {
   scripts_scripts: {
     script_id: string;
-
-    // The action that started it.
-    action_id: string;
     starter_id: string;
 
     // The cause of the action that started it, as JSON.

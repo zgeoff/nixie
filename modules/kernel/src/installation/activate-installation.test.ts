@@ -45,7 +45,6 @@ async function setupTest() {
   };
 
   return {
-    clock,
     start,
     create: () =>
       createInstallation(kept, {
@@ -63,8 +62,7 @@ async function setupTest() {
           { beforeCommit: () => Promise.reject(new Error('stopped')) },
         ),
       ).rejects.toThrow('stopped'),
-    activate: (actors: readonly ActorRole[] = roles) =>
-      activateInstallation({ store, clock, actors }, {}),
+    activate: (actors: readonly ActorRole[] = roles) => activateInstallation({ store, actors }, {}),
     readInstallation: () => readInstallation(store),
   };
 }
@@ -135,12 +133,10 @@ test('#activateInstallation killed before its commit leaves the installation sta
   });
 });
 
-test('#activateInstallation records the activation time when the transaction commits', async () => {
+test('#activateInstallation makes a staged installation active', async () => {
   const ctx = await setupTest();
 
   await ctx.stage();
-
-  ctx.clock.advance(60_000);
 
   const activated = await ctx.activate();
   const installation = await ctx.readInstallation();
@@ -150,8 +146,6 @@ test('#activateInstallation records the activation time when the transaction com
     installation: {
       installationID: activated.kind === 'activated' ? activated.installationID : 'none',
       state: 'active',
-      createdAtMs: 0,
-      activatedAtMs: 60_000,
     },
   });
 });

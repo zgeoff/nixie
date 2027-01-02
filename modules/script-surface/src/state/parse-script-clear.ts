@@ -6,7 +6,6 @@ import { storedFunctions } from './stored-functions.ts';
 import { subjectList } from './subject-list.ts';
 
 const storedStarted = z.object({
-  actionID: z.string(),
   starterID: z.string(),
   startedAtMs: z.number(),
   cause: subjectList,

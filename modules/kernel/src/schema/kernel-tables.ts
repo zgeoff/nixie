@@ -86,13 +86,10 @@ export interface KernelTables
     // JSON: each actor this installation has ever stored, as { role, id }, so a lost row can only
     // come back with its recorded ID.
     actors: string;
-    created_at_ms: number;
-    activated_at_ms: number | null;
   };
   readonly kernel_actors: {
     role: string;
     actor_id: string;
     label: string;
-    created_at_ms: number;
   };
 }

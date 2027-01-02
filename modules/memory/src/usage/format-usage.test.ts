@@ -7,7 +7,6 @@ test('it says how often an item came up, in which ways, and when last', () => {
     searches: 9,
     triggers: 3,
     related: 2,
-    named: 4,
     first_at_ms: 0,
     last_at_ms: 0,
   };
@@ -26,7 +25,6 @@ test.each([
       searches: 0,
       triggers: 0,
       related: 0,
-      named: 2,
       first_at_ms: 1,
       last_at_ms: null,
     },

@@ -8,7 +8,6 @@ const COUNTED_IN = {
   search: 'searches',
   trigger: 'triggers',
   related: 'related',
-  named: 'named',
 } as const;
 
 // How often each fact came up, and by which way.
@@ -22,25 +21,36 @@ export const memoryUsageProjection: Projection<MemoryTables> = {
   apply: async (db, event) => {
     const own = toOwnTables(db);
     const reason = parseSurfacedClear(event.clear).reason;
+
+    const unseen = {
+      item_id: event.subject.id,
+      searches: 0,
+      triggers: 0,
+      related: 0,
+      first_at_ms: event.atMs,
+      last_at_ms: null,
+    };
+
+    // A recall by ID counts as no way to come up, but the counts start from it.
+    if (reason === 'named') {
+      await own
+        .insertInto('memory_usage')
+        .values(unseen)
+        .onConflict((conflict) => conflict.column('item_id').doNothing())
+        .execute();
+
+      return;
+    }
+
     const column = COUNTED_IN[reason];
-    const isNamed = reason === 'named';
 
     await own
       .insertInto('memory_usage')
-      .values({
-        item_id: event.subject.id,
-        searches: 0,
-        triggers: 0,
-        related: 0,
-        named: 0,
-        first_at_ms: event.atMs,
-        last_at_ms: isNamed ? null : event.atMs,
-        [column]: 1,
-      })
+      .values({ ...unseen, last_at_ms: event.atMs, [column]: 1 })
       .onConflict((conflict) =>
         conflict.column('item_id').doUpdateSet((eb) => ({
           [column]: eb(`memory_usage.${column}`, '+', 1),
-          ...(isNamed ? {} : { last_at_ms: event.atMs }),
+          last_at_ms: event.atMs,
         })),
       )
       .execute();

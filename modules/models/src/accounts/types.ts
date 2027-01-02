@@ -50,7 +50,6 @@ export interface AccountRow {
   ref: string | null;
   revision: number;
   retired: number;
-  action_id: string | null;
   account_event_id: string | null;
   last_day: string | null;
   fingerprint: string | null;
@@ -82,7 +81,6 @@ export interface AccountTables {
   readonly models_imports: {
     slot: string;
     connection_id: string | null;
-    subject_id: string | null;
   };
 }
 

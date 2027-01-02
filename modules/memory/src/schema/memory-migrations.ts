@@ -97,4 +97,8 @@ export const MEMORY_MIGRATIONS: readonly Migration[] = [
         .execute();
     },
   },
+  {
+    name: 'drop-named-count',
+    up: (db) => db.schema.alterTable('memory_usage').dropColumn('named').execute(),
+  },
 ];

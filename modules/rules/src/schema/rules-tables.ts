@@ -9,7 +9,6 @@ interface MandateRuleRow {
   readonly item_id: string;
   readonly action_id: string;
   readonly version: number;
-  readonly expires_at_ms: number;
 }
 
 interface AnswerRow {

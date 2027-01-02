@@ -167,6 +167,11 @@ export function createRules(options: RulesOptions) {
       buildMandateRulesMigration(),
       buildSuggestionsMigration(),
       buildMandatesMigration(),
+      {
+        name: 'drop-mandate-rule-end',
+        up: (db) =>
+          db.schema.alterTable('rules_mandate_rules').dropColumn('expires_at_ms').execute(),
+      },
     ],
     uses:
       readActionThread === null

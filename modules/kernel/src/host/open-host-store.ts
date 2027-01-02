@@ -48,7 +48,6 @@ export async function openHostStore(
     {
       step,
       declared: plan.actors,
-      nowMs: plan.clock.now(),
       ids: plan.ids,
     },
     points,

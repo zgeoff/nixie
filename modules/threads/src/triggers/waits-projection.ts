@@ -48,7 +48,6 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
         trigger_name: clear.on,
         kind: clear.kind,
         ceiling_kind: clear.ceiling?.kind ?? null,
-        ceiling_withheld: '[]',
         only_uses: JSON.stringify(clear.onlyUses),
         cause: JSON.stringify(clear.cause),
         since_ms: clear.sinceMs,

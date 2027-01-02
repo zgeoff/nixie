@@ -94,7 +94,11 @@ async function setupTest() {
         await tx.append({
           kind: 'rules.mandate-rule-written',
           subject,
-          clear: { actionID: held.action_id, expiresAtMs: held.expires_at_ms, version: 2 },
+          clear: {
+            actionID: held.action_id,
+            expiresAtMs: Date.UTC(2031, 2, 3, 13),
+            version: 2,
+          },
         });
       }),
     owner,

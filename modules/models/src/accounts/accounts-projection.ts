@@ -21,7 +21,6 @@ const created = z.object({ provider: z.string() });
 const activated = z.object({
   ref: z.string(),
   revision: z.int(),
-  actionID: z.string().nullable(),
   fingerprint: z.string().nullable(),
   lastDay: z.string().nullable(),
   refusedAtMs: z.int().nullable(),
@@ -36,7 +35,6 @@ const allowed = z.object({
 
 const imported = z.object({
   slot: z.string(),
-  subjectID: z.string().nullable(),
   connectionID: z.string().nullable(),
 });
 
@@ -70,7 +68,6 @@ export const ACCOUNTS_PROJECTION: Projection<ModelsTables> = {
           ref: null,
           revision: 0,
           retired: 0,
-          action_id: null,
           account_event_id: null,
           last_day: null,
           fingerprint: null,
@@ -113,7 +110,6 @@ export const ACCOUNTS_PROJECTION: Projection<ModelsTables> = {
           ref: data.ref,
           revision: data.revision,
           connected_seq: seq,
-          action_id: data.actionID,
           account_event_id: eventID,
           last_day: data.lastDay,
           fingerprint: data.fingerprint,
@@ -180,7 +176,6 @@ export const ACCOUNTS_PROJECTION: Projection<ModelsTables> = {
       .insertInto('models_imports')
       .values({
         slot: source.slot,
-        subject_id: source.subjectID,
         connection_id: source.connectionID,
       })
       .execute();

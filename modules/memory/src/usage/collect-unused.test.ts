@@ -3,7 +3,7 @@ import { buildMockLabelRow } from '../test-utils/build-mock-label-row.ts';
 import { collectUnused } from './collect-unused.ts';
 
 test('it lists the items that never came up first, then those that came up longest ago, and no new or recent one', () => {
-  const counts = { searches: 1, triggers: 0, related: 0, named: 0, first_at_ms: 1 };
+  const counts = { searches: 1, triggers: 0, related: 0, first_at_ms: 1 };
 
   const unused = collectUnused(
     [

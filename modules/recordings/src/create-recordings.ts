@@ -32,6 +32,7 @@ export function createRecordings(options: RecordingsOptions) {
       ...settings.migrations,
       { name: 'create-listener', up: createListenerTable },
       { name: 'add-listener-origin', up: addListenerOrigin },
+      { name: 'drop-listener', up: (db) => db.schema.dropTable('recordings_listener').execute() },
     ],
     uses: {
       files: files.use(),

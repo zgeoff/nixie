@@ -6,12 +6,11 @@ import { MANDATE_RULE_WRITTEN_KIND } from '../mandate/constants.ts';
 const storedMandateRule = z.object({
   actionID: z.string(),
   version: z.int().positive(),
-  expiresAtMs: z.int(),
 });
 
 type MandateRuleClear = z.output<typeof storedMandateRule>;
 
-// The one reader of which mandate wrote a rule, and when that mandate ends.
+// The one reader of which mandate wrote a rule.
 export function parseMandateRuleClear(clear: JsonObject): MandateRuleClear {
   return parseStored(MANDATE_RULE_WRITTEN_KIND, storedMandateRule, clear);
 }

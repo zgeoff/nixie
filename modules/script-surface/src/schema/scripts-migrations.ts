@@ -34,4 +34,8 @@ export const SCRIPTS_MIGRATIONS: readonly Migration[] = [
         PRIMARY KEY (script_id, place)) STRICT`.execute(db);
     },
   },
+  {
+    name: 'drop-script-action',
+    up: (db) => db.schema.alterTable('scripts_scripts').dropColumn('action_id').execute(),
+  },
 ];

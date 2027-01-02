@@ -13,7 +13,6 @@ import type { InstallationRefusal, InstallationStep, StoredActor } from './types
 export interface InstallationRequest {
   readonly step: InstallationStep;
   readonly declared: readonly ActorRole[];
-  readonly nowMs: number;
   readonly ids: IDSource;
 }
 
@@ -81,8 +80,6 @@ export async function resolveInstallation(
         installation_id: installationID,
         state: 'staged',
         actors: recorded,
-        created_at_ms: request.nowMs,
-        activated_at_ms: null,
       })
       .execute();
   } else {
@@ -122,12 +119,7 @@ async function writeActorChanges(
   for (const actor of writes.written) {
     await db
       .insertInto('kernel_actors')
-      .values({
-        role: actor.role,
-        actor_id: actor.id,
-        label: actor.label,
-        created_at_ms: request.nowMs,
-      })
+      .values({ role: actor.role, actor_id: actor.id, label: actor.label })
       .execute();
   }
 

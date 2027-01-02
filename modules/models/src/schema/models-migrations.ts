@@ -10,6 +10,15 @@ export const MODELS_MIGRATIONS: readonly Migration[] = [
   { name: 'create-sign-ins', up: createSignInsTable },
   { name: 'create-copies', up: createCopiesTable },
   ACCOUNT_MIGRATION,
+  {
+    name: 'drop-old-keys-and-unread-columns',
+    up: async (db) => {
+      await db.schema.dropTable('models_providers').execute();
+      await db.schema.dropTable('models_sign_ins').execute();
+      await db.schema.alterTable('models_connections').dropColumn('action_id').execute();
+      await db.schema.alterTable('models_imports').dropColumn('subject_id').execute();
+    },
+  },
 ];
 
 // One row for each provider that was ever connected or refused a key. The credential itself is

@@ -67,7 +67,6 @@ interface GroupsTable {
 
 interface FailedFillsTable {
   page_id: string;
-  file_id: string;
   seq: number;
 }
 

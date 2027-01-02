@@ -120,10 +120,7 @@ async function runCreation<
     return prepared;
   }
 
-  const activated = await activateInstallation(
-    { store: held.store, clock: held.clock, actors: held.roles },
-    points,
-  );
+  const activated = await activateInstallation({ store: held.store, actors: held.roles }, points);
 
   if (activated.kind === 'refused') {
     return activated;
