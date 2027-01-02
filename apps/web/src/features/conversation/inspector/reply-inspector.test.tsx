@@ -16,6 +16,7 @@ function setupTest() {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
+    'agent.transcript': [],
     'kernel.result': {
       input: { kind: 'present', value: 'east' },
       result: { kind: 'done', actionID: 'action-1', value: 'damp', sources: [] },
@@ -81,6 +82,7 @@ function setupTest() {
     user,
     stub,
     read,
+    readOperations: () => stub.calls.map((call) => call.operation),
     showReply: (current: ReplyDetails) => {
       rendered.rerender(build(current));
     },
@@ -93,7 +95,7 @@ function setupTest() {
   };
 }
 
-test('it identifies the selected reply and counts tool calls without fetching their contents', () => {
+test('it identifies the selected reply and counts tool calls without fetching their contents', async () => {
   const ctx = setupTest();
 
   expect(ctx.rendered.getByText('The bed is still damp.')).toBeVisible();
@@ -108,7 +110,78 @@ test('it identifies the selected reply and counts tool calls without fetching th
   expect(ctx.rendered.queryByText('check_soil → refused its input')).toBeNull();
   expect(ctx.rendered.queryByRole('list', { name: 'Tools' })).toBeNull();
   expect(ctx.read).not.toHaveBeenCalled();
-  expect(ctx.stub.calls).toStrictEqual([]);
+
+  await waitFor(() => {
+    expect(ctx.readOperations()).toStrictEqual(['agent.transcript']);
+  });
+});
+
+test('it sizes each part of the reply by its recorded time, and names what took it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.transcript', [
+    buildMockTranscriptRecord({ atMs: 1000 }),
+    buildMockTranscriptRecord({
+      eventID: 'asked',
+      atMs: 1000,
+      kind: 'request-started',
+      detail: { requestID: 'first', purpose: 'turn' },
+    }),
+    buildMockTranscriptRecord({
+      eventID: 'answered',
+      atMs: 4000,
+      kind: 'message',
+      detail: { requestID: 'first', toolUses: [{ id: 'use-1', name: 'check_soil' }] },
+    }),
+    buildMockTranscriptRecord({
+      eventID: 'began',
+      atMs: 4000,
+      kind: 'tool-use-started',
+      detail: { toolUseID: 'use-1', name: 'check_soil' },
+    }),
+    buildMockTranscriptRecord({
+      eventID: 'ended',
+      atMs: 4500,
+      kind: 'tool-use-ended',
+      detail: { toolUseID: 'use-1', outcome: 'failed' },
+    }),
+  ]);
+
+  const model = await ctx.rendered.findByTitle('Model · 3.0s');
+
+  const tool = ctx.rendered.getByTitle('check_soil · 0.5s');
+
+  expect({
+    sizes: [model.style.flexGrow, tool.style.flexGrow],
+    tones: [model.dataset['tone'], tool.dataset['tone']],
+    words: ctx.rendered.getByRole('group', { name: 'Where the time went' }).textContent,
+  }).toStrictEqual({
+    sizes: ['3000', '500'],
+    tones: ['plain', 'yellow'],
+    words: 'Model 3.0sTools 0.5sOther 2.0s',
+  });
+});
+
+test('it draws no strip for a reply whose parts have no recorded times', async () => {
+  const ctx = setupTest();
+
+  await waitFor(() => {
+    expect(ctx.readOperations()).toStrictEqual(['agent.transcript']);
+  });
+
+  expect(ctx.rendered.queryByRole('group', { name: 'Where the time went' })).toBeNull();
+});
+
+test('it marks only a tool that went wrong, by its number', async () => {
+  const ctx = setupTest();
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: '2 tool calls' }));
+
+  const tones = [...ctx.rendered.getByRole('list', { name: 'Tools' }).children].map(
+    (item) => item.querySelector<HTMLElement>('[data-order]')?.dataset['tone'],
+  );
+
+  expect(tones).toStrictEqual(['yellow', 'plain']);
 });
 
 test('it shows the actual tool name beside a result with a different operation name', async () => {
@@ -215,7 +288,7 @@ test.each([
   await ctx.rendered.findByText(row.wanted);
 
   expect(ctx.rendered.queryByText('Found the first tool')).toBeNull();
-  expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual(['agent.transcript']);
+  expect(new Set(ctx.readOperations())).toStrictEqual(new Set(['agent.transcript']));
 });
 
 test('it copies the recorded turn without adding later action results or fetching the model input', async () => {
@@ -230,7 +303,10 @@ test('it copies the recorded turn without adding later action results or fetchin
   await expect(navigator.clipboard.readText()).resolves.toBe(JSON.stringify(ctx.turn, null, 2));
 
   expect(ctx.read).not.toHaveBeenCalled();
-  expect(ctx.stub.calls).toStrictEqual([]);
+
+  await waitFor(() => {
+    expect(ctx.readOperations()).toStrictEqual(['agent.transcript']);
+  });
 });
 
 test('it offers the same record as selectable text when the browser refuses to copy', async () => {
@@ -305,7 +381,10 @@ test('it shows the exact turn as text without reading an action or a model reque
     JSON.stringify(ctx.turn, null, 2),
   );
 
-  expect(ctx.stub.calls).toStrictEqual([]);
+  await waitFor(() => {
+    expect(ctx.readOperations()).toStrictEqual(['agent.transcript']);
+  });
+
   expect(ctx.read).not.toHaveBeenCalled();
 });
 

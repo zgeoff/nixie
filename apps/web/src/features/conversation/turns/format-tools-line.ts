@@ -1,3 +1,4 @@
+import { formatDuration } from './format-duration.ts';
 import { formatTokenCount } from './format-token-count.ts';
 import type { PlacedTool, Turn } from './types.ts';
 
@@ -30,12 +31,4 @@ function formatToolWork(tool: PlacedTool): string {
   const work = tool.record?.summary?.sentence ?? tool.name.replaceAll(/[_.]+/gu, ' ');
 
   return work.length > longestWork ? `${work.slice(0, longestWork)}…` : work;
-}
-
-function formatDuration(durationMs: number): string {
-  const seconds = Math.max(0, durationMs) / 1000;
-
-  return seconds < 60
-    ? `${seconds.toFixed(1)}s`
-    : `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
 }
