@@ -58,15 +58,6 @@ test('it stays open on a press outside once something is typed', async () => {
   expect(ctx.handleClose).not.toHaveBeenCalled();
 });
 
-test('it stays open on a press outside when its caller holds a change', async () => {
-  const ctx = setupTest();
-  const page = ctx.renderForm({ hasChanges: true });
-
-  await ctx.user.click(page.getByRole('dialog', { name: 'Add a bed' }));
-
-  expect(ctx.handleClose).not.toHaveBeenCalled();
-});
-
 test('it closes on Escape with something typed', async () => {
   const ctx = setupTest();
   const page = ctx.renderForm();

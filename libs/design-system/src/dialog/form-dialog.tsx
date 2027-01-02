@@ -23,9 +23,6 @@ export interface FormDialogProps {
   readonly isPending: boolean;
   readonly canSubmit?: boolean | undefined;
 
-  // for a control that fires no input event; typing is noticed without it
-  readonly hasChanges?: boolean | undefined;
-
   // the passkey wait and the errors, just above the buttons
   readonly status?: ReactNode;
   readonly returnFocusTo?: FocusTarget | undefined;
@@ -43,7 +40,7 @@ export function FormDialog(props: FormDialogProps): ReactNode {
 
   return (
     <DialogFrame
-      closesOnOutsidePress={!hasTyping && props.hasChanges !== true}
+      closesOnOutsidePress={!hasTyping}
       heading={props.heading}
       onDismiss={isPending ? null : props.onClose}
       returnFocusTo={props.returnFocusTo}
