@@ -1102,6 +1102,7 @@
 @heynixie/kernel WorkerContext.closing
 @heynixie/kernel WorkerContext.log
 @heynixie/kernel WorkerContext.network
+@heynixie/kernel WorkerContext.networkFor
 @heynixie/kernel WorkerContext.read
 @heynixie/kernel WorkerContext.signal
 @heynixie/kernel WorkerContext.write

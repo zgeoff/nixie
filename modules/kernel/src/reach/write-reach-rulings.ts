@@ -1,12 +1,13 @@
 import { toStoredCredits } from '../act/to-stored-credits.ts';
 import type { KernelContext, KernelWriteTx } from '../kernel-parts.ts';
 import type { ContactPlace } from '../places/types.ts';
-import type { Ruling, RulingReason } from '../types.ts';
+import type { Reach, Ruling, RulingReason } from '../types.ts';
 import { REACH_RULED } from './constants.ts';
 import type { FeatureWork } from './create-refused-places.ts';
 
 export interface ReachRuling {
   readonly place: ContactPlace;
+  readonly scope?: Reach['scope'];
   readonly ruling: Ruling['kind'];
   readonly reason: string;
   readonly credits: RulingReason['credits'];
@@ -27,7 +28,7 @@ export async function writeReachRulings(
   const byKey = new Map<string, KeyedRuling>();
 
   for (const entry of rulings) {
-    const key = buildPlaceKey(context, by, entry.place);
+    const key = buildPlaceKey(context, by, entry);
 
     byKey.set(key, { ...entry, key });
   }
@@ -72,9 +73,15 @@ export async function writeReachRulings(
 function buildPlaceKey(
   context: Pick<KernelContext, 'fingerprint'>,
   by: FeatureWork,
-  place: ContactPlace,
+  entry: ReachRuling,
 ): string {
-  const bytes = new TextEncoder().encode(JSON.stringify([by.feature, place.origin, place.within]));
+  // Preserve the old keys for unscoped work. Two scopes at one site can have
+  // different rulings without changing either from one round to the next.
+  const place = entry.place;
+  const parts = [by.feature, place.origin, place.within];
+  const key = entry.scope === undefined ? parts : [...parts, entry.scope];
+
+  const bytes = new TextEncoder().encode(JSON.stringify(key));
 
   return context.fingerprint('kernel.reach', bytes).toHex();
 }

@@ -1,4 +1,4 @@
-import type { ReadTx, Worker, WorkerContext } from '@heynixie/kernel';
+import type { Reach, ReadTx, Worker, WorkerContext } from '@heynixie/kernel';
 import { SecretRefusedError } from '@heynixie/secrets';
 import { toSettledResult } from '@zgeoff/std';
 import { ACCOUNT_KINDS } from '../accounts/accounts-projection.ts';
@@ -16,7 +16,7 @@ export function buildCatalogueWorker(deps: AccountDeps): Worker<ModelsScope> {
     reaches: async (tx) => {
       const pending = await readRefreshes(tx, deps);
 
-      return [...new Set(pending.map((item) => item.account.origin))].map((origin) => ({ origin }));
+      return pending.map((item) => item.reach);
     },
     work: async (context) => {
       const pending = await context.read((tx) => readRefreshes(tx, deps));
@@ -36,6 +36,7 @@ interface Refresh {
   readonly catalogue: Catalogue;
   readonly purpose: string;
   readonly account: ActiveGrant;
+  readonly reach: Reach;
 }
 
 async function readRefreshes(tx: ReadTx<ModelsScope>, deps: AccountDeps) {
@@ -56,10 +57,25 @@ async function readRefreshes(tx: ReadTx<ModelsScope>, deps: AccountDeps) {
     }
 
     const product = deps.products.find((entry) => entry.id === account.provider);
-    const catalogue = product?.purposes.find((use) => use.id === grant.purpose)?.catalogue;
+    const purpose = product?.purposes.find((use) => use.id === grant.purpose);
 
-    if (catalogue !== undefined) {
-      pending.push({ account, purpose: grant.purpose, catalogue });
+    if (purpose?.catalogue !== undefined) {
+      const input = {
+        connectionID: account.route.connectionID,
+        provider: account.provider,
+        purpose: purpose.id,
+      };
+
+      pending.push({
+        account,
+        purpose: purpose.id,
+        catalogue: purpose.catalogue,
+        reach: {
+          origin: account.origin,
+          ...(purpose.within === undefined ? {} : { within: purpose.within }),
+          scope: { uses: account.uses, input },
+        },
+      });
     }
   }
 
@@ -67,13 +83,20 @@ async function readRefreshes(tx: ReadTx<ModelsScope>, deps: AccountDeps) {
 }
 
 async function refreshCatalogue(context: WorkerContext<ModelsScope>, item: Refresh) {
+  const network = context.networkFor(item.reach);
+
+  // A grant made during this round wakes the worker again with its own reach.
+  if (network === null) {
+    return;
+  }
+
   const account = item.account;
   const connectionID = account.route.connectionID;
   const fields = { connectionID, provider: account.provider, purpose: item.purpose };
 
   const listed = await toSettledResult(
     item.catalogue.list({
-      network: context.network,
+      network,
       signal: context.signal,
       secret: account.secret,
     }),

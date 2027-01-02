@@ -321,6 +321,7 @@ function collectRulings(found: readonly FoundPlace[]): readonly ReachRuling[] {
       : [
           {
             place: entry.place,
+            scope: entry.scope,
             ruling: judged.ruling,
             reason: judged.reason,
             credits: judged.credits,

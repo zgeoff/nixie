@@ -865,3 +865,37 @@ test('it forgets why the rules stopped a sign-in once another begins', async () 
 
   expect(provider?.signIn).toMatchObject({ state: 'waiting', reason: null });
 });
+
+test('it checks each pending sign-in separately when two accounts use the same site', async () => {
+  let held = '';
+
+  const ctx = await setupTest((_wired, input) => {
+    if (
+      input.check.kind !== 'reach' ||
+      input.impact.uses?.some((use) => use.type === 'models.connection' && use.id === held) !== true
+    ) {
+      return allowAll();
+    }
+
+    return Promise.resolve({ kind: 'deny', reason: { text: 'Wait on this account', credits: [] } });
+  });
+
+  await ctx.press();
+
+  const first = await ctx.readProvider();
+
+  invariant(first !== undefined);
+
+  await ctx.act('models.connect', { provider: 'orchard', label: 'Hedge' });
+
+  held = first.connectionID;
+
+  const sent = ctx.outside.requests.length;
+
+  await ctx.wait(5000);
+
+  const stopped = await ctx.readProvider();
+
+  expect(ctx.outside.requests.slice(sent)).toHaveLength(1);
+  expect(stopped?.signIn?.reason).toContain('Wait on this account');
+});

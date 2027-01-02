@@ -41,7 +41,7 @@ async function setupTest(options: { workers?: 'running' } = {}) {
     },
   };
 
-  const rules: { kind: Ruling['kind'] } = { kind: 'allow' };
+  const rules: { kind: Ruling['kind']; refused?: string } = { kind: 'allow' };
 
   const mail = kit.feature({
     operations: { 'mail.file': file },
@@ -74,11 +74,15 @@ async function setupTest(options: { workers?: 'running' } = {}) {
     features: [mail],
     network: net.network,
     ...options,
-    policy: (_wired, input) =>
-      Promise.resolve({
-        kind: input.check.kind === 'reach' ? rules.kind : 'allow',
+    policy: (_wired, input) => {
+      const denied = input.impact.uses?.some((use) => use.id === rules.refused);
+      const ruling = denied === true ? 'deny' : rules.kind;
+
+      return Promise.resolve({
+        kind: input.check.kind === 'reach' ? ruling : 'allow',
         reason: { text: 'as the test says', credits: [] },
-      }),
+      });
+    },
   });
 
   return {
@@ -444,4 +448,57 @@ test('it counts no failure for a place that the rules refuse, when a round names
       ],
     },
   });
+});
+
+test('it separates scoped reaches at the same site and closes them at the end of the round', async () => {
+  const ctx = await setupTest();
+
+  const origin = 'https://mail.example';
+
+  const reach = (id: string) => ({
+    origin,
+    scope: { uses: [{ type: 'mail.letter', id }], input: { id } },
+  });
+
+  const kept: { send?: () => Promise<Response> } = {};
+
+  ctx.rules.refused = 'east';
+  ctx.poll.reaches = () => [reach('west'), reach('east')];
+
+  ctx.poll.work = async (context) => {
+    await expect(context.network.fetch(`${origin}/plain`)).rejects.toMatchObject({
+      name: 'PlaceRefusedError',
+    });
+
+    const west = context.networkFor(reach('west'));
+    const east = context.networkFor(reach('east'));
+
+    invariant(west !== null && east !== null);
+
+    expect(context.networkFor(reach('late'))).toBeNull();
+
+    kept.send = () => west.fetch(`${origin}/west`);
+
+    await kept.send();
+
+    await expect(east.fetch(`${origin}/east`)).rejects.toMatchObject({ name: 'RuledOutError' });
+  };
+
+  await ctx.runWorker('mail.poll');
+
+  const count = await ctx.countEvents();
+
+  await ctx.runWorker('mail.poll');
+
+  expect(ctx.net.requests).toStrictEqual([`${origin}/west`, `${origin}/west`]);
+
+  const rulings = await ctx.readRulings();
+  const events = await ctx.countEvents();
+
+  expect(rulings.toSorted()).toStrictEqual(['allow', 'deny']);
+  expect(events).toBe(count);
+
+  invariant(kept.send !== undefined);
+
+  await expect(kept.send()).rejects.toMatchObject({ name: 'PlaceRefusedError' });
 });

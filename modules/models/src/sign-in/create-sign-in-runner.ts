@@ -71,7 +71,14 @@ export function createSignInRunner<Profile>(deps: ModelsDeps<Profile>): SignInRu
       return Math.min(heldUntilMs, signIn.endsAtMs);
     }
 
-    const look = await runLook(context, code, signIn);
+    const network = context.networkFor(buildSignInReach(code, signIn.actionID));
+
+    // A newer attempt has its own approval and wakes a fresh round.
+    if (network === null) {
+      return null;
+    }
+
+    const look = await runLook({ ...context, network }, code, signIn);
 
     if (look.nextInMs === null) {
       lastLooks.delete(code.connectionID);
@@ -117,10 +124,7 @@ export function createSignInRunner<Profile>(deps: ModelsDeps<Profile>): SignInRu
     reaches: async (tx) => {
       const pending = await readPending(tx);
 
-      return pending.map((code) => ({
-        origin: code.signIn.signInOrigin,
-        coveredBy: code.actionID,
-      }));
+      return pending.map((code) => buildSignInReach(code, code.actionID));
     },
     runSignIns: async (context) => {
       const pending = await context.read(readPending);
@@ -148,4 +152,15 @@ function collectCodeProviders<Profile>(
       ? [{ id: provider.id, signIn: provider.connect, credential }]
       : [];
   });
+}
+
+function buildSignInReach(code: CodeProvider, actionID: ActionID): Reach {
+  return {
+    origin: code.signIn.signInOrigin,
+    coveredBy: actionID,
+    scope: {
+      uses: [{ type: 'models.connection', id: code.connectionID }],
+      input: { connectionID: code.connectionID, provider: code.id },
+    },
+  };
 }

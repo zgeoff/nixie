@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { nameLog } from '@heynixie/logger';
 import { match } from 'ts-pattern';
 import { systemActor } from '../../authoring/system-actor.ts';
@@ -11,6 +12,7 @@ import type {
   AnyScope,
   Effect,
   Feature,
+  FeatureNetwork,
   Reach,
   Worker,
   WorkerActOptions,
@@ -59,13 +61,31 @@ export function buildFeatureLoops(
 
         const reaches = await readReaches(feature.name, worker, parts);
 
-        const opened = await openWorkNetwork(
-          {
-            ...parts.opened,
-            write: (work) => holdFenced(parts.fence, () => parts.opened.context.write(work)),
-          },
-          { feature: feature.name, work: name, reaches, signal },
-        );
+        using networks = new DisposableStack();
+
+        const open = async (places: readonly Reach[]) => {
+          const opened = await openWorkNetwork(
+            {
+              ...parts.opened,
+              write: (work) => holdFenced(parts.fence, () => parts.opened.context.write(work)),
+            },
+            { feature: feature.name, work: name, reaches: places, signal },
+          );
+
+          networks.defer(opened.close);
+
+          return cutSilentRequests(opened.network, parts.opened.context.clock, SILENT_AFTER_MS);
+        };
+
+        const network = await open(reaches.filter((reach) => reach.scope === undefined));
+
+        const scoped: { reach: Reach; network: FeatureNetwork }[] = [];
+
+        for (const reach of reaches) {
+          if (reach.scope !== undefined) {
+            scoped.push({ reach, network: await open([reach]) });
+          }
+        }
 
         const context: WorkerContext<AnyScope> = {
           atMs,
@@ -74,7 +94,9 @@ export function buildFeatureLoops(
           log: nameLog(parts.opened.context.writeLine, feature.name),
           act: (operation, input, options) =>
             runOwnAction(feature.name, parts, { operation, input, signal, options: options ?? {} }),
-          network: cutSilentRequests(opened.network, parts.opened.context.clock, SILENT_AFTER_MS),
+          network,
+          networkFor: (reach) =>
+            scoped.find((item) => isDeepStrictEqual(item.reach, reach))?.network ?? null,
           write: (work) =>
             holdFenced(parts.fence, () =>
               parts.opened.context.store.withWriteTransaction((tx) => {
@@ -108,8 +130,6 @@ export function buildFeatureLoops(
           }
 
           throw error;
-        } finally {
-          opened.close();
         }
       },
     };

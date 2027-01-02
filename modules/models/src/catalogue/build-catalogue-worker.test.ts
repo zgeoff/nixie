@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { allowAll } from '@heynixie/kernel';
+import type { Policy } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost } from '@heynixie/kernel/test-utils';
 import type { Sites } from '@heynixie/secrets';
 import { secrets, withSecrets } from '@heynixie/secrets';
@@ -6,7 +8,7 @@ import invariant from 'tiny-invariant';
 import { createModels } from '../create-models.ts';
 import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 
-async function setupTest(hasExecutor = true) {
+async function setupTest(hasExecutor = true, policy: Policy = allowAll) {
   const outside = createTestPassNetwork();
 
   outside.answers.set('https://nursery.test', () => new Response('received'));
@@ -83,6 +85,7 @@ async function setupTest(hasExecutor = true) {
 
   let host = await startTestHost({
     network,
+    policy,
     features: [first.feature],
     services: [first.service],
     workers: 'manual',
@@ -237,4 +240,47 @@ test('it logs a refused models address and sends nothing', async () => {
   );
 
   expect(ctx.outside.requests).toStrictEqual([]);
+});
+
+test('it enforces a catalogue denial on one account while refreshing another at the same site', async () => {
+  const checks: unknown[] = [];
+  let blocked = '';
+
+  const ctx = await setupTest(true, (_wired, input) => {
+    if (input.check.kind !== 'reach') {
+      return allowAll();
+    }
+
+    checks.push(input.input);
+
+    const refused = input.impact.uses?.some(
+      (use) => use.type === 'models.connection' && use.id === blocked,
+    );
+
+    return refused === true
+      ? Promise.resolve({
+          kind: 'deny',
+          reason: { text: 'Keep the first catalogue offline', credits: [] },
+        })
+      : allowAll();
+  });
+
+  ctx.installed.fetch = true;
+
+  blocked = await ctx.connect('Orchid');
+
+  const allowed = await ctx.connect('Violet');
+
+  await ctx.refresh();
+
+  expect(ctx.outside.requests).toStrictEqual(['https://nursery.test/models']);
+  expect(checks).toContainEqual({ connectionID: blocked, provider: 'garden', purpose: 'pictures' });
+  expect(checks).toContainEqual({ connectionID: allowed, provider: 'garden', purpose: 'pictures' });
+
+  const read = await ctx.read();
+
+  expect(read).toStrictEqual([
+    [{ purpose: 'pictures', isStale: true, models: [] }],
+    [{ purpose: 'pictures', isStale: false, models: ['seedling'] }],
+  ]);
 });
