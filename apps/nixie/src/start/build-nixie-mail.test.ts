@@ -15,6 +15,7 @@ import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issu
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { openAnsweredThread } from '../test-utils/open-answered-thread.ts';
 import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
@@ -47,7 +48,7 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
     connect: () => Promise.reject(new Error('a socket opened')),
   };
 
-  const scripted = buildScriptedProvider([{ text: 'Sam wrote.' }]);
+  const scripted = buildScriptedProvider();
 
   const started = await startTestNixie({
     config: { ...installed, homeZone: 'UTC', ...options },
@@ -72,10 +73,15 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
     await nixie.stop({ graceMs: 0 });
   });
 
+  // The thread that the assistant asks from.
+  const desk = await openAnsweredThread(nixie.you, scripted);
+
+  scripted.push({ text: 'Sam wrote.' });
+
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['mail.send', 'mail.reply', 'mail.list', 'threads.wait'],
-    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
+    { cause: desk.cause },
   );
 
   // Connecting asks the service for mail at once.

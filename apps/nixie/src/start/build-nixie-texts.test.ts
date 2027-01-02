@@ -11,6 +11,7 @@ import invariant from 'tiny-invariant';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
+import { openAnsweredThread } from '../test-utils/open-answered-thread.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
@@ -58,10 +59,13 @@ async function setupTest() {
     await nixie.stop({ graceMs: 0 });
   });
 
+  // The thread that the assistant asks from.
+  const desk = await openAnsweredThread(nixie.you, scripted);
+
   const assistant = nixie.host.capability(
     getTestAgent(nixie),
     ['texts.send', 'texts.list', 'texts.forget', 'threads.wait'],
-    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
+    { cause: desk.cause },
   );
 
   // Connecting asks the provider for texts at once.
