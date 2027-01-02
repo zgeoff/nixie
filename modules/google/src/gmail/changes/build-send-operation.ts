@@ -358,6 +358,20 @@ export function buildSendOperation<Input>(
                 },
               });
 
+        // A search can have given the mail an ID of its own before the look found it. A wait for an
+        // answer may name that ID too.
+        if (gone !== null && seen !== null && seen.messageID !== subject.id) {
+          const found = { type: MESSAGE_SUBJECT_TYPE, id: seen.messageID } as const;
+
+          await tx.append({
+            kind: MAIL_KINDS.queued,
+            subject: found,
+            clear: { accountID: intent.accountID },
+          });
+
+          await tx.append({ ...gone, subject: found });
+        }
+
         const waitID = untilMs === null ? null : intent.waitID;
 
         return isDone

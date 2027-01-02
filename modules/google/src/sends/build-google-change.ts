@@ -24,6 +24,7 @@ import {
   WAIT_MS,
 } from './constants.ts';
 import { describeChangeRefusal } from './describe-change-refusal.ts';
+import { makeSilences } from './make-silences.ts';
 import { readSettled } from './read-settled.ts';
 import type { SettledAsk } from './read-settled.ts';
 import { settledItem } from './settled-item.ts';
@@ -135,6 +136,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
   spec: GoogleChange<Input, Output, Plan, Sent>,
 ): Operation<GoogleScope, Input, Output, ChangeRefusal, undefined, ChangeIntent<Plan>, Sent> {
   const readLanded = spec.readLanded;
+  const silences = makeSilences();
 
   const plan = (asked: AskedChange<Input>) => {
     const planned = spec.planChange(asked);
@@ -286,7 +288,10 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
         try {
           return await spec.attempt(intent.plan, { ...line, destinations });
         } catch (error) {
-          throw toChangeError(error, intent.accountID, deps.ownerName);
+          const failure = toChangeError(error, intent.accountID, deps.ownerName);
+
+          silences.addFailure(context.key, failure);
+          throw failure;
         }
       },
       ...(readLanded === 'ask'
@@ -304,9 +309,10 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
                 return { kind: 'landed', sent: landed };
               }
 
-              // An email may be out although the change doesn't show, so only you can say. A change that
-              // emails nobody goes once more.
-              return { kind: intent.isEmailing || context.attempt > 1 ? 'unknown' : 'missing' };
+              // An email may be out although the change doesn't show, so only you can say.
+              return intent.isEmailing
+                ? { kind: 'unknown' }
+                : { kind: silences.pickAnswer(context.key, context.attempt) };
             },
           }),
       record: async (tx, intent, outcome) => {
