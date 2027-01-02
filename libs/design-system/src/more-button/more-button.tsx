@@ -2,15 +2,18 @@ import type { ComponentProps, ReactNode } from 'react';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import { css, cx } from '../styled-system/css';
 
-interface MoreButtonProps extends Omit<ComponentProps<'button'>, 'type' | 'children'> {
+interface MoreButtonProps extends Omit<ComponentProps<'button'>, 'type'> {
   readonly 'aria-label': string;
+
+  // a small picture of what it opens; three dots, when left out
+  readonly children?: ReactNode;
 }
 
 const dots = css({
   display: 'inline-grid',
   placeItems: 'center',
   flexShrink: 0,
-  width: { base: '9', _touch: '11' },
+  minWidth: { base: '9', _touch: '11' },
   height: { base: '8', _touch: '11' },
   borderRadius: 'round',
   color: 'text.muted',
@@ -20,15 +23,17 @@ const dots = css({
 });
 
 export function MoreButton(props: MoreButtonProps): ReactNode {
-  const { className, ...button } = props;
+  const { children, className, ...button } = props;
 
   return (
     <button type="button" className={cx(dots, focusRingStyles, className)} {...button}>
-      <svg aria-hidden="true" width="20" height="6" viewBox="0 0 20 6" fill="currentColor">
-        <circle cx="3" cy="3" r="2" />
-        <circle cx="10" cy="3" r="2" />
-        <circle cx="17" cy="3" r="2" />
-      </svg>
+      {children ?? (
+        <svg aria-hidden="true" width="20" height="6" viewBox="0 0 20 6" fill="currentColor">
+          <circle cx="3" cy="3" r="2" />
+          <circle cx="10" cy="3" r="2" />
+          <circle cx="17" cy="3" r="2" />
+        </svg>
+      )}
     </button>
   );
 }

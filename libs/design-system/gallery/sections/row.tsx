@@ -1,6 +1,16 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { ActionMenu, Badge, Icon, List, Notice, Pressable, Row, TickBox } from '../../src/index.ts';
+import {
+  ActionMenu,
+  Badge,
+  Icon,
+  List,
+  Notice,
+  Pressable,
+  Row,
+  RowToggle,
+  TickBox,
+} from '../../src/index.ts';
 
 export default function RowSection(): ReactNode {
   const [isOpen, setOpen] = useState(true);
@@ -49,15 +59,9 @@ export default function RowSection(): ReactNode {
       />
       <Row
         title={
-          <button
-            type="button"
-            aria-expanded={isOpen}
-            onClick={() => {
-              setOpen(!isOpen);
-            }}
-          >
+          <RowToggle isOpen={isOpen} onToggle={setOpen}>
             Shed
-          </button>
+          </RowToggle>
         }
         facts="Opens in place"
         end="3 tools"
