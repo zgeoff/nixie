@@ -38,7 +38,9 @@ const summaryStyles = css({
 const pictureStyles = css({ flexShrink: 0, height: '16px', overflow: 'visible' });
 const wordsStyles = css({ textStyle: 'replySummary' });
 
-type ReplySummaryItem = 'action' | 'failed' | 'file' | 'context';
+// context: what the model was given, such as a memory. The rest but a file are tools: one that worked,
+// one still running, one that waits for you, and one that went wrong.
+type ReplySummaryItem = 'action' | 'context' | 'failed' | 'file' | 'running' | 'waiting';
 
 const slots = [
   { height: 13, radius: 4.16, width: 15, x: 3, y: 2 },
@@ -56,8 +58,8 @@ interface ReplySummaryProps extends Omit<
   readonly words: string;
 }
 
-// What went into a reply: a picture of up to three things, and the words that count them. Press it for
-// the details.
+// What went into a reply: a picture of up to three things, round for what the model was given and
+// square for a tool, and the words that count them. Press it for the details.
 export function ReplySummary(props: ReplySummaryProps) {
   const { items, words, ...buttonProps } = props;
 
@@ -85,7 +87,7 @@ export function ReplySummary(props: ReplySummaryProps) {
                 dark={{ height: entry.slot.height - 1, width: entry.slot.width - 2 }}
                 height={entry.slot.height}
                 key={entry.slot.x}
-                radius={entry.slot.radius}
+                radius={entry.item === 'context' ? entry.slot.height / 2 : entry.slot.radius}
                 tone={pickTone(entry.item)}
                 width={entry.slot.width}
                 x={entry.slot.x}
@@ -103,9 +105,10 @@ export function ReplySummary(props: ReplySummaryProps) {
 
 function pickTone(item: ReplySummaryItem) {
   return match(item)
-    .with('action', () => 'sky' as const)
-    .with('file', () => 'blank' as const)
-    .with('failed', () => 'pink' as const)
-    .with('context', () => 'yellow' as const)
+    .with('action', 'context', () => 'blank' as const)
+    .with('file', () => 'raised' as const)
+    .with('running', () => 'sky' as const)
+    .with('waiting', () => 'pink' as const)
+    .with('failed', () => 'yellow' as const)
     .exhaustive();
 }

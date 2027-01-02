@@ -3,7 +3,15 @@ import type { ComponentProps, ReactNode } from 'react';
 import { use, useEffect, useRef } from 'react';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { formatToolsLine } from '../turns/format-tools-line.ts';
+import { pickToolTone } from '../turns/pick-tool-tone.ts';
 import { InspectionContext } from './inspection-context.ts';
+
+const TOOL_ITEMS = {
+  plain: 'action',
+  sky: 'running',
+  pink: 'waiting',
+  yellow: 'failed',
+} as const;
 
 interface InspectReplyButtonProps {
   readonly messageID: string;
@@ -39,9 +47,7 @@ export function InspectReplyButton(props: InspectReplyButtonProps): ReactNode {
         onClose={inspection.closeReply}
         items={[
           ...shown.map(() => 'context' as const),
-          ...reply.tools.map((tool) =>
-            tool.outcome === 'done' ? ('action' as const) : ('failed' as const),
-          ),
+          ...reply.tools.map((tool) => TOOL_ITEMS[pickToolTone(tool)]),
         ]}
         words={label === '' ? 'How this reply was made' : label}
       />
