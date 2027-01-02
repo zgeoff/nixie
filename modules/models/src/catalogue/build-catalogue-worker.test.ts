@@ -89,7 +89,9 @@ async function setupTest(hasExecutor = true, policy: Policy = allowAll) {
     features: [first.feature],
     services: [first.service],
     workers: 'manual',
-    log: (event, fields) => log.push({ event, fields }),
+    log: (event, fields) => {
+      log.push({ event, fields });
+    },
   });
 
   const connect = async (label: string) => {

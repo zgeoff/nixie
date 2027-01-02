@@ -1184,7 +1184,9 @@ test('it keeps a refusal through cancellation during the rule check and clears i
 
   const stop = new AbortController();
 
-  ctx.rules.onReach = () => stop.abort();
+  ctx.rules.onReach = () => {
+    stop.abort();
+  };
 
   const late = await ctx.open(reaches, { origin, signal: stop.signal });
 

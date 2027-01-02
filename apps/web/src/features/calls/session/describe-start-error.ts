@@ -20,10 +20,11 @@ export function describeStartError(error: unknown): string {
       : FAILED;
   }
 
+  const sentence = result.sentence ?? '';
+
   return match(pickField(result.refusal, 'kind'))
-    .with(
-      'not-connected',
-      () => result.sentence || 'Choose an account and allow live speech in Call settings.',
+    .with('not-connected', () =>
+      sentence === '' ? 'Choose an account and allow live speech in Call settings.' : sentence,
     )
     .with('call-running', () => 'A call is already running.')
     .with(P.union('ring-over', 'not-found'), () => RING_OVER)

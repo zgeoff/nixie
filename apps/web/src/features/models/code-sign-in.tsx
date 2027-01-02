@@ -27,6 +27,7 @@ export function CodeSignIn(props: CodeSignInProps): ReactNode {
   });
 
   const waiting = read.data ?? null;
+  const reason = props.account.signIn?.reason ?? '';
 
   return (
     <div aria-label={`Sign in to ${props.provider.name}`} className={pageStyles.stack} role="group">
@@ -53,7 +54,7 @@ export function CodeSignIn(props: CodeSignInProps): ReactNode {
           </p>
         </>
       )}
-      {props.account.signIn?.reason ? <p role="alert">{props.account.signIn.reason}</p> : null}
+      {reason === '' ? null : <p role="alert">{reason}</p>}
       {read.isError ? (
         <p role="alert">The code did not load. {describeRequestError(read.error)}</p>
       ) : null}

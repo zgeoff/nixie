@@ -40,7 +40,10 @@ export function buildProducts(
 
   for (const product of media?.products ?? []) {
     for (const use of product.purposes) {
-      invariant(media?.hasExecutor(product.id, use.id), `no executor for ${product.id} ${use.id}`);
+      invariant(
+        media?.hasExecutor(product.id, use.id) === true,
+        `no executor for ${product.id} ${use.id}`,
+      );
     }
 
     const before = products.get(product.id);

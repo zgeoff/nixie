@@ -19,6 +19,7 @@ export function CallTranscriptPage(): ReactNode {
   );
 
   const asked = read.data?.asked;
+  const reason = asked?.summaryReason ?? '';
 
   return (
     <main className={pageStyles.page}>
@@ -34,7 +35,7 @@ export function CallTranscriptPage(): ReactNode {
       {read.isError ? (
         <p role="alert">The call did not load. {describeRequestError(read.error)}</p>
       ) : null}
-      {asked?.summaryReason ? <p className={pageStyles.muted}>{asked.summaryReason}</p> : null}
+      {reason === '' ? null : <p className={pageStyles.muted}>{reason}</p>}
       {asked === null ? <p>nixie has no record of that call.</p> : null}
       {asked === undefined || asked === null ? null : (
         <CallWords isNewestFirst={false} threadID={asked.threadID} />

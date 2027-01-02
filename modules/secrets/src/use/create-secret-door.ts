@@ -199,7 +199,9 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       }
     },
 
-    cutGrant: (ref, grantID) => requests.cut(ref, null, grantID),
+    cutGrant: (ref, grantID) => {
+      requests.cut(ref, null, grantID);
+    },
     cut: (ref) => {
       requests.cut(ref);
       renewing.cut(ref);

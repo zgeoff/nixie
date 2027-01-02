@@ -77,13 +77,10 @@ export function buildChange(
     refusal,
     describeRefusal: () => 'Choose an account that supports recordings.',
     check: async (input, tx) => {
-      if (input.connectionID === undefined || input.connectionID === null) {
-        return;
-      }
+      const id = input.connectionID ?? null;
+      const target = id === null ? null : await listener.describe(tx.wired, id);
 
-      const target = await listener.describe(tx.wired, input.connectionID);
-
-      return target.origin === null ? refuse({ kind: 'unsupported' } as const) : undefined;
+      return target?.origin === null ? refuse({ kind: 'unsupported' } as const) : undefined;
     },
     impact: async (input, tx) => {
       const read = await readTarget(tx, input);

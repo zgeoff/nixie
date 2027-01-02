@@ -187,7 +187,7 @@ export function buildAsk(
           },
           {
             record: (note) => context.write((tx) => note(tx.wired)),
-            noteRemovalFailed: () =>
+            noteRemovalFailed: () => {
               context.log(
                 'recordings.removal_failed',
                 {
@@ -196,7 +196,8 @@ export function buildAsk(
                   provider: active.provider,
                 },
                 'warn',
-              ),
+              );
+            },
             fetch: context.network.fetch,
             signal: context.signal,
           },

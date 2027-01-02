@@ -67,6 +67,7 @@ export function AgentRow(props: AgentRowProps): ReactNode {
   const controls = pickControls(agent, isDefault);
   const shown = open !== null && controls.includes(open) ? open : null;
   const settings = pickSettings(agent);
+  const withheld = agent.withheldOperations ?? [];
 
   const close = (): void => {
     setOpen(null);
@@ -107,10 +108,9 @@ export function AgentRow(props: AgentRowProps): ReactNode {
             {agent.state === 'retired' ? <span className={pageStyles.muted}>Retired</span> : null}
             {agent.state === 'held' ? <span className={pageStyles.muted}>Unavailable</span> : null}
           </div>
-          {agent.withheldOperations?.length ? (
+          {withheld.length > 0 ? (
             <p role="alert">
-              Review the tools that are now off for this agent.{' '}
-              {agent.withheldOperations.join(', ')}
+              Review the tools that are now off for this agent. {withheld.join(', ')}
             </p>
           ) : null}
           {settings === null ? null : (

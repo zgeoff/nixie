@@ -79,7 +79,10 @@ async function setupTest(hasRecordings = true, media?: MediaAdapters) {
           destination.replace(new URL(gemini.url).origin, asked.origin),
         );
 
-        return new Response(response.body, { status: response.status, headers });
+        return new Response(response.body, {
+          status: response.status,
+          headers: Object.fromEntries(headers),
+        });
       },
       connect: () => Promise.reject(new Error('the test opens no socket')),
     },

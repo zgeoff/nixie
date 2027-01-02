@@ -14,7 +14,9 @@ export function buildScopedUse(
     prepareUpload: (ref, binding, grantID) =>
       parts.getHandle().prepareUpload(ref, binding, grantID),
     sealFor: (ref, binding, grantID) => parts.getHandle().sealFor(ref, binding, grantID),
-    cutGrant: (ref, grantID) => parts.getHandle().cutGrant(ref, grantID),
+    cutGrant: (ref, grantID) => {
+      parts.getHandle().cutGrant(ref, grantID);
+    },
     [attachUse]: { options: { ...options, scoped: options }, attach: parts.attach },
   };
 }

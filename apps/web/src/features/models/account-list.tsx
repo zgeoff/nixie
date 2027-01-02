@@ -36,7 +36,7 @@ export function AccountList(props: AccountListProps): ReactNode {
 
         if (
           purposes !== undefined &&
-          !provider?.purposes.some((use) => purposes.includes(use.id))
+          provider?.purposes.some((use) => purposes.includes(use.id)) !== true
         ) {
           return null;
         }

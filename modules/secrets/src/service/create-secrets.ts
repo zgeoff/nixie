@@ -364,7 +364,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         return signature;
       },
-      cutGrant: (ref, grantID) => getRunning().door.cutGrant(parseOwn(ref), grantID),
+      cutGrant: (ref, grantID) => {
+        getRunning().door.cutGrant(parseOwn(ref), grantID);
+      },
       prepareUpload: (ref, binding, grantID) =>
         prepareUpload(parts, seal, {
           ref: parseOwn(ref),

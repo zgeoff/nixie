@@ -87,7 +87,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
               setFilter(provider ?? '');
             }}
           />
-          {catalogue?.isStale ? (
+          {catalogue?.isStale === true ? (
             <p role="alert">The last refresh failed. Check the available models before drawing.</p>
           ) : null}
           <div className={pageStyles.form}>
