@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { buildWAVBytes, createShed } from '@heynixie/files/test-utils';
+import { buildWAVBytes, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
 import { startStandInGemini } from '@heynixie/inference-gemini/test-utils';
 import { checkNetworkPass } from '@heynixie/kernel';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -20,8 +20,9 @@ import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
+import type { MediaAdapters } from './types.ts';
 
-async function setupTest(hasRecordings = true) {
+async function setupTest(hasRecordings = true, media?: MediaAdapters) {
   const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-recordings-'));
 
@@ -46,6 +47,7 @@ async function setupTest(hasRecordings = true) {
       clock,
       ids: systemIDs,
       log: throwHookFailure,
+      ...(media === undefined ? {} : { media }),
       model: { ...buildScriptedModels(), harness: () => scripted.provider },
     },
     add: () => ({
@@ -118,6 +120,12 @@ async function setupTest(hasRecordings = true) {
     gemini,
     clock,
     scripted,
+    draw: () =>
+      nixie.host
+        .capability(nixie.actors.assistant, ['images.draw'], {
+          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+        })
+        .act('images.draw', { prompt: 'leaves', profile: 'paper' }),
     you,
     connect: async (key = 'pear-pear-pear-pear') => {
       const connected = await you.act('models.connect', { provider: 'gemini', label: 'Fern', key });
@@ -159,6 +167,111 @@ async function setupTest(hasRecordings = true) {
     },
   };
 }
+
+test('it draws and listens with a new provider through the two existing contracts and different key placements', async () => {
+  const id = 'fern';
+  const name = 'Fern';
+  const host = 'fern.test';
+  const origin = `https://${host}`;
+  const sites = { origins: [origin], methods: ['POST'] } as const;
+
+  const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
+
+  const ctx = await setupTest(true, {
+    drawings: [
+      {
+        id,
+        name,
+        host,
+        takes: { source: false, references: false },
+        keySites: { ...sites, paths: ['/draw'], placement: { kind: 'header', header: 'x-ink' } },
+        models: [
+          {
+            model: 'pen',
+            name: 'Pen',
+            description: 'A thin line',
+            generate: true,
+            edit: false,
+            maxReferences: 0,
+            dollars: { '1024x1024': 0.02, '1536x1024': 0.03, '1024x1536': 0.03 },
+          },
+        ],
+        draw: async (request, context) => {
+          const response = await context.network.fetch(`${origin}/draw`, {
+            method: 'POST',
+            secret: context.secret,
+            body: request.prompt,
+            signal: context.signal,
+          });
+
+          await response.body?.cancel();
+
+          return { kind: 'image', bytes: picture };
+        },
+      },
+    ],
+    listeners: [
+      {
+        id,
+        name,
+        origin,
+        defaults: { model: 'ear', dollarsPerSecond: 0.001, dollarsPerQuestion: 0.04 },
+        keySites: { ...sites, paths: ['/listen'], placement: { kind: 'header', header: 'x-ear' } },
+        ask: async (asked, context) => {
+          const response = await context.fetch(`${origin}/listen`, {
+            method: 'POST',
+            secret: context.secret,
+            body: asked.bytes,
+            signal: context.signal,
+          });
+
+          return response.text();
+        },
+      },
+    ],
+  });
+
+  ctx.gemini.replyTo('POST /listen', () => new Response('A wren.'));
+  ctx.gemini.replyTo('POST /draw', () => new Response('OK'));
+
+  const created = await ctx.you.act('models.connect', {
+    provider: id,
+    label: 'Window',
+    key: 'gray-willow-branch',
+  });
+
+  invariant(created.kind === 'done');
+
+  const connectionID = created.value.connectionID;
+
+  await ctx.you.act('models.allow', { connectionID, purpose: 'pictures' });
+  await ctx.you.act('models.allow', { connectionID, purpose: 'recordings' });
+
+  await ctx.you.act('images.change-settings', {
+    profiles: { paper: { provider: id, model: 'pen', connectionID } },
+    defaultProfile: 'paper',
+  });
+
+  await ctx.you.act('recordings.change', { connectionID, model: 'ear' });
+
+  const file = await ctx.sendRecording('A morning in the garden.');
+  const listening = await ctx.askIn(CONVERSATION_THREAD_ID, file);
+  const draw = await ctx.draw();
+  const used = await ctx.readRecordingsUsed();
+
+  expect([listening.kind, draw.kind, used]).toStrictEqual(['done', 'done', 0.06]);
+
+  expect(
+    ctx.gemini.requests.map((request) => [
+      request.path,
+      request.headers.has('x-ink'),
+      request.headers.has('x-ear'),
+    ]),
+  ).toStrictEqual([
+    ['/listen', false, true],
+    ['/draw', true, false],
+  ]);
+});
 
 test('it offers only pictures and refuses permission to upload audio when recordings are omitted', async () => {
   const ctx = await setupTest(false);

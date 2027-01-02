@@ -51,6 +51,15 @@ export function createScriptedListener() {
       origin: ORIGIN,
       defaults: { model: 'fern-ear-1', dollarsPerSecond: 0.001, dollarsPerQuestion: 0.01 },
       quote: (seconds, values) => values.dollarsPerQuestion + seconds * values.dollarsPerSecond,
+      describe: (_wired, id) =>
+        Promise.resolve({
+          provider: 'Fern',
+          label: 'Fern Ear',
+          origin: id === connectionID ? ORIGIN : null,
+          uses: [],
+          basis: id,
+          defaults: listener.defaults,
+        }),
       resolve: (wired, values) =>
         values.connectionID === connectionID ? resolve(wired) : Promise.resolve(null),
       resolveQueued: (wired, grantID) => resolve(wired, grantID),

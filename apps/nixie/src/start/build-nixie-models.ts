@@ -43,7 +43,7 @@ export function buildNixieModels(options: Options) {
       disclosure: use.disclosure,
       requires: callers[use.id],
     })),
-    media: options.media.products,
+    media: options.media,
     readSelections: options.readSelections,
     providers: [...listShippedProviders(), ...(parts.model?.providers ?? [])],
     ...(first === undefined ? {} : { first }),

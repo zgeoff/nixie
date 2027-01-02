@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
 import type { Provider } from '../types.ts';
-import type { Product, Purpose } from './types.ts';
+import type { Media, Product, Purpose } from './types.ts';
 
 export const TEXT_USES = [
   {
@@ -17,13 +17,18 @@ export const TEXT_USES = [
 
 export function buildProducts(
   providers: readonly Provider<unknown>[],
-  media: readonly Product[],
+  media: Media | undefined,
   textUses: readonly Pick<Purpose, 'id' | 'disclosure' | 'requires'>[],
 ): Product[] {
   const products = new Map<string, Product>();
 
   for (const provider of providers) {
     const connect = provider.connect;
+
+    invariant(
+      typeof provider.buildProfile === 'function' && typeof provider.findPrice === 'function',
+      `no executor for ${provider.id} text`,
+    );
 
     const purposes =
       connect.kind === 'none'
@@ -33,7 +38,11 @@ export function buildProducts(
     products.set(provider.id, { id: provider.id, name: provider.name, connect, purposes });
   }
 
-  for (const product of media) {
+  for (const product of media?.products ?? []) {
+    for (const use of product.purposes) {
+      invariant(media?.hasExecutor(product.id, use.id), `no executor for ${product.id} ${use.id}`);
+    }
+
     const before = products.get(product.id);
 
     invariant(

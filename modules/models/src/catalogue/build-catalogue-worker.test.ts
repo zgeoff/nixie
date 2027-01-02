@@ -6,7 +6,7 @@ import invariant from 'tiny-invariant';
 import { createModels } from '../create-models.ts';
 import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 
-async function setupTest() {
+async function setupTest(hasExecutor = true) {
   const outside = createTestPassNetwork();
 
   outside.answers.set('https://nursery.test', () => new Response('received'));
@@ -31,34 +31,37 @@ async function setupTest() {
 
     const models = createModels({
       providers: [],
-      media: [
-        {
-          id: 'garden',
-          name: 'Garden',
-          connect: { kind: 'paste', sites: active, asks: 'Paste a key.' },
-          purposes: [
-            {
-              id: 'pictures',
-              origin: 'https://nursery.test',
-              sites: active,
-              disclosure: 'Draw a flower.',
-              catalogue: {
-                list: async (context) => {
-                  if (installed.fetch) {
-                    await context.network.fetch('https://nursery.test/models', {
-                      secret: context.secret,
-                      signal: context.signal,
-                    });
-                  }
+      media: {
+        hasExecutor: () => hasExecutor,
+        products: [
+          {
+            id: 'garden',
+            name: 'Garden',
+            connect: { kind: 'paste', sites: active, asks: 'Paste a key.' },
+            purposes: [
+              {
+                id: 'pictures',
+                origin: 'https://nursery.test',
+                sites: active,
+                disclosure: 'Draw a flower.',
+                catalogue: {
+                  list: async (context) => {
+                    if (installed.fetch) {
+                      await context.network.fetch('https://nursery.test/models', {
+                        secret: context.secret,
+                        signal: context.signal,
+                      });
+                    }
 
-                  return current.list();
+                    return current.list();
+                  },
+                  validate: (rows) => (rows.length === 0 ? null : JSON.stringify(rows)),
                 },
-                validate: (rows) => (rows.length === 0 ? null : JSON.stringify(rows)),
               },
-            },
-          ],
-        },
-      ],
+            ],
+          },
+        ],
+      },
     });
 
     return {
@@ -133,6 +136,10 @@ async function setupTest() {
     },
   };
 }
+
+test('it rejects an offered use without its executor before starting any worker', async () => {
+  await expect(setupTest(false)).rejects.toThrow('no executor');
+});
 
 test('it retains only the stale catalogue of an authorised account across a restart and a failed refresh', async () => {
   const ctx = await setupTest();

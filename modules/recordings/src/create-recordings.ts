@@ -51,7 +51,7 @@ export function createRecordings(options: RecordingsOptions) {
         }),
       ),
       'recordings.read': kit.operation(buildRead(listener, settings)),
-      'recordings.change': kit.operation(buildChange(settings, listener.defaults)),
+      'recordings.change': kit.operation(buildChange(settings, listener)),
     },
     projections: [kit.projection(settings.projection), kit.projection(LISTENER_PROJECTION)],
   });

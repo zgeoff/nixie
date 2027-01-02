@@ -7,7 +7,7 @@ const readInput = z.strictObject({});
 
 const readOutput = z.object({
   connectionID: z.string().nullable(),
-  isConnected: z.boolean().describe('Whether nixie has a key to listen with.'),
+  isConnected: z.boolean().describe('Whether the chosen account may listen now.'),
   listener: z.string(),
   origin: z.string().describe('Where a recording goes when a question is asked about it.'),
   model: z.string(),
@@ -35,10 +35,15 @@ export function buildRead(
       const kept = await settings.read(tx);
       const connection = await listener.resolve(tx.wired, kept.values);
 
+      const chosen =
+        kept.values.connectionID === null
+          ? null
+          : await listener.describe(tx.wired, kept.values.connectionID);
+
       return done({
         isConnected: connection !== null,
-        listener: connection?.label ?? listener.name,
-        origin: connection?.origin ?? listener.origin,
+        listener: chosen?.label ?? listener.name,
+        origin: chosen?.origin ?? listener.origin,
         ...kept.values,
       });
     },

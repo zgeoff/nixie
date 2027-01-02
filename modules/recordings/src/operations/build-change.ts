@@ -18,32 +18,59 @@ const LABELS = {
 // A question that waits to be sent keeps the model and the price it was asked with. An approval card tracks the current choice.
 export function buildChange(
   settings: RecordingsSettings,
-  defaults: Listener['defaults'],
+  listener: Listener,
 ): Operation<RecordingsScope, ChangeInput, null> {
   return {
-    description: 'Changes the model that listens to recordings, or what it costs.',
+    description:
+      'Chooses the account and model that listen to recordings and sets their prices. Use it when you want a different listener or price. Changing accounts or models clears any price overrides. Give the account permission separately.',
     input: changeInput,
     output: z.null(),
-    impact: () => ({
-      changesData: true,
-      undoable: true,
-      widensAccess: false,
-      destinations: [],
-    }),
-    describe: (input) => ({
-      sentence: 'Change how nixie listens to recordings',
-      fields: (
-        ['connectionID', 'model', 'dollarsPerSecond', 'dollarsPerQuestion'] as const
-      ).flatMap((key) =>
+    impact: async (input, tx) => {
+      const target = input.connectionID
+        ? await listener.describe(tx.wired, input.connectionID)
+        : null;
+
+      return {
+        changesData: true,
+        undoable: true,
+        widensAccess: false,
+        destinations: [],
+        uses: target?.uses ?? [],
+      };
+    },
+    describe: async (input, tx) => {
+      const saved = await settings.read(tx);
+
+      const id = input.connectionID === undefined ? saved.values.connectionID : input.connectionID;
+      const target = id === null ? null : await listener.describe(tx.wired, id);
+
+      const fields = (['model', 'dollarsPerSecond', 'dollarsPerQuestion'] as const).flatMap((key) =>
         input[key] === undefined ? [] : [{ label: LABELS[key], value: String(input[key]) }],
-      ),
-    }),
+      );
+
+      return {
+        sentence: 'Change how nixie listens to recordings',
+        fields: [
+          {
+            label: LABELS.connectionID,
+            value: target === null ? 'None' : `${target.label} (${target.provider})`,
+          },
+          { label: 'Destination', value: target?.origin ?? 'Unavailable' },
+          ...fields,
+        ],
+        basis: JSON.stringify([saved.values, target?.basis]),
+      };
+    },
     apply: async (tx, input) => {
       const before = await settings.read(tx);
 
       const changed =
         (input.connectionID !== undefined && input.connectionID !== before.values.connectionID) ||
         (input.model !== undefined && input.model !== before.values.model);
+
+      const id = input.connectionID === undefined ? before.values.connectionID : input.connectionID;
+      const selected = id === null ? null : await listener.describe(tx.wired, id);
+      const defaults = selected?.defaults ?? listener.defaults;
 
       const reset = changed
         ? {

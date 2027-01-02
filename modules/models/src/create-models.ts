@@ -9,7 +9,7 @@ import { createAccounts } from './accounts/create-accounts.ts';
 import { importAccounts } from './accounts/import-accounts.ts';
 import { quoteDrawing } from './accounts/quote-drawing.ts';
 import { readGrantSites } from './accounts/read-grant-sites.ts';
-import type { Product, Purpose } from './accounts/types.ts';
+import type { Media, Purpose } from './accounts/types.ts';
 import { buildCatalogueWorker } from './catalogue/build-catalogue-worker.ts';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
@@ -73,7 +73,7 @@ interface ListeningPrices {
 export interface ModelsOptions<Profile> {
   // Where models may run, in the order the page shows them.
   readonly providers: readonly Provider<Profile>[];
-  readonly media?: readonly Product[];
+  readonly media?: Media;
   readonly readSelections?: NonNullable<ModelsDeps<Profile>['readSelections']>;
   readonly textUses?: readonly Pick<Purpose, 'id' | 'disclosure' | 'requires'>[];
 
@@ -119,7 +119,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     'each provider has an ID of its own, which the choices and the keys go by',
   );
 
-  const products = buildProducts(providers, options.media ?? [], options.textUses ?? TEXT_USES);
+  const products = buildProducts(providers, options.media, options.textUses ?? TEXT_USES);
 
   const credentials = buildCredentials(products, (wired, ref, grantID, binding) =>
     readGrant(wired, ref, grantID, binding),

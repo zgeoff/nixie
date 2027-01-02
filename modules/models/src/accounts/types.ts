@@ -23,6 +23,11 @@ export interface Purpose {
   readonly stop?: WiredPort<[grantID: string, actor: Actor], void>;
 }
 
+export interface Media {
+  readonly products: readonly Product[];
+  readonly hasExecutor: (provider: string, purpose: string) => boolean;
+}
+
 export interface Product {
   readonly id: string;
   readonly name: string;

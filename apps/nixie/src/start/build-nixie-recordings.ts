@@ -2,6 +2,7 @@ import type { Resolution } from '@heynixie/models';
 import { createRecordings } from '@heynixie/recordings';
 import type { Listening } from '@heynixie/recordings';
 import type { PaidPort } from '@heynixie/spending';
+import invariant from 'tiny-invariant';
 import type { MediaProviders } from './build-media-providers.ts';
 import type { buildNixieModels } from './build-nixie-models.ts';
 
@@ -21,7 +22,7 @@ export function buildNixieRecordings(
     const adapter = media.listeners.find((candidate) => candidate.id === read.provider);
     const sealRemoval = read.sealRemoval;
 
-    if (adapter === undefined || sealRemoval === undefined) {
+    if (adapter === undefined || (adapter.temporaryUploads === true && sealRemoval === undefined)) {
       return null;
     }
 
@@ -32,7 +33,17 @@ export function buildNixieRecordings(
       origin: read.origin,
       label: read.label,
       uses: read.uses,
-      ask: (asked, context) => adapter.ask(asked, { ...context, secret: read.secret, sealRemoval }),
+      ask: (asked, context) => {
+        const line = { ...context, secret: read.secret };
+
+        if (adapter.temporaryUploads !== true) {
+          return adapter.ask(asked, line);
+        }
+
+        invariant(sealRemoval !== undefined, 'an upload needs a removal receipt');
+
+        return adapter.ask(asked, { ...line, sealRemoval });
+      },
     };
   };
 
@@ -42,6 +53,13 @@ export function buildNixieRecordings(
       origin: first.origin,
       defaults: first.defaults,
       quote: models.quoteListening,
+      describe: async (wired, connectionID) => {
+        const account = await accounts.describe(wired, connectionID);
+
+        const service = media.listeners.find((item) => item.id === account.providerID);
+
+        return { ...account, defaults: service?.defaults ?? first.defaults };
+      },
       resolve: async (wired, values) => {
         if (values.connectionID === null) {
           return null;

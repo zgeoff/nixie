@@ -34,6 +34,17 @@ export interface Listener {
   readonly name: string;
   readonly origin: string;
   readonly defaults: Omit<ListenerValues, 'connectionID'>;
+  readonly describe: WiredReadPort<
+    [connectionID: string],
+    {
+      readonly provider: string;
+      readonly label: string;
+      readonly origin: string | null;
+      readonly uses: readonly SubjectRef[];
+      readonly basis: string;
+      readonly defaults: Omit<ListenerValues, 'connectionID'>;
+    }
+  >;
   readonly resolve: WiredReadPort<[values: ListenerValues], Listening | null>;
   readonly resolveQueued: WiredReadPort<[grantID: string, model: string], Listening | null>;
   readonly quote: (seconds: number, values: ListenerValues) => number;

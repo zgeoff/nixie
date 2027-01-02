@@ -232,8 +232,10 @@ export function buildNixieFeatures(
     readPlaceScope: (wired, actorID) => readAgentPlaces(wired, actorID, assistant.agents),
   });
 
-  const media = buildMediaProviders(parts.clock, (wired, grantID, actor) =>
-    calls.endForGrant(wired, grantID, actor),
+  const media = buildMediaProviders(
+    parts.clock,
+    (wired, grantID, actor) => calls.endForGrant(wired, grantID, actor),
+    parts.media,
   );
 
   const modelChoice = buildNixieModels({
