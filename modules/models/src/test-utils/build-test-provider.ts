@@ -39,6 +39,7 @@ export function buildTestProvider(options: TestProviderOptions): Provider<TestPr
     connect: options.connect ?? {
       kind: 'paste',
       asks: 'Paste a key from the test.',
+      credentialName: 'garden key',
       sites: {
         origins: [origin],
         methods: ['POST'],

@@ -119,6 +119,10 @@ const providerOutput = z.object({
   connect: z.enum(['paste', 'code', 'none']),
   isPlainHTTP: z.boolean(),
   asks: z.string().nullable(),
+  credentialName: z
+    .string()
+    .nullable()
+    .describe("The provider's own word for what to paste, or null when it takes nothing pasted."),
   pricesFrom: z.string().nullable(),
   models: z.array(modelOutput),
   purposes: z.array(purposeOutput),
@@ -258,6 +262,7 @@ function listProviders<Profile>(
         connect: product.connect.kind,
         isPlainHTTP: provider !== undefined && isPlainHTTP(provider.reaches.origin),
         asks: product.connect.kind === 'paste' ? product.connect.asks : null,
+        credentialName: product.connect.kind === 'paste' ? product.connect.credentialName : null,
         pricesFrom: provider?.pricesFrom ?? null,
         models:
           provider === undefined

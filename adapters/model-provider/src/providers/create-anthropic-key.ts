@@ -18,6 +18,7 @@ export function createAnthropicKey(): ModelSource<PastedKey> {
       kind: 'paste',
       sites: buildSites(ROUTE),
       asks: 'Paste an API key. Make one in the Claude Console, under API keys.',
+      credentialName: 'API key',
     },
     models: readListedModels('anthropic'),
     pricesFrom: PRICES_FROM,

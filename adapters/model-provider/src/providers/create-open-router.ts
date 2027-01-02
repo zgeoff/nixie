@@ -19,6 +19,7 @@ export function createOpenRouter(): ModelSource<PastedKey> {
       kind: 'paste',
       sites: buildSites(ROUTE),
       asks: "Paste an API key. Make one in OpenRouter's settings, under Keys.",
+      credentialName: 'API key',
     },
     models: readListedModels('openrouter'),
     pricesFrom: PRICES_FROM,

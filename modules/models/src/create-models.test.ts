@@ -554,6 +554,26 @@ test('it runs a provider that no longer needs a key after its old key was refuse
   expect(model?.kind).toBe('ready');
 });
 
+test('it names the credential to paste, and none for a provider that takes no key', async () => {
+  const ctx = await setupTest({
+    providers: [
+      buildTestProvider({ id: 'orchard' }),
+      buildTestProvider({ id: 'meadow', connect: { kind: 'none' } }),
+    ],
+  });
+
+  const read = await ctx.act('models.read', {});
+
+  expect(read).toMatchObject({
+    value: {
+      providers: [
+        { id: 'orchard', credentialName: 'garden key' },
+        { id: 'meadow', credentialName: null },
+      ],
+    },
+  });
+});
+
 test('it records no key refusal for a provider that takes no key', async () => {
   const ctx = await setupTest({
     providers: [buildTestProvider({ id: 'orchard', connect: { kind: 'none' } })],
