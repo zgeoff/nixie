@@ -42,7 +42,7 @@ function describeItemRefusal(refusal: ItemRefusal, ownerName: string): string {
     .with(
       'shared-file',
       () =>
-        'Others can read this file by now, so refresh the file with drive_read, then ask again so the rules can judge the shared rewrite.',
+        'Others can read this file by now, so refresh the file with drive_read, then ask again so the rules can judge it as shared.',
     )
     .with(
       'trashed-file',

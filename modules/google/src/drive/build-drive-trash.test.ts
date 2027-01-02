@@ -52,15 +52,18 @@ test('it moves only the file of its card to the trash, and says that nothing und
   });
 });
 
-test('it says what it moved', async () => {
+test('it says what it moved, and leaves nothing to move again', async () => {
   const ctx = await setupTest();
   const file = await ctx.showFile();
   const moved = await ctx.moveToTrash(file.fileID);
+  const again = await ctx.moveToTrash(file.fileID);
 
   expect(moved).toMatchObject({
     kind: 'done',
     value: { accountID: ctx.accountID, fileID: file.fileID, isTrashed: true },
   });
+
+  expect(again).toMatchObject({ kind: 'refused', refusal: { kind: 'trashed-file' } });
 });
 
 test('it moves nothing under a rule that denies it', async () => {
@@ -72,6 +75,22 @@ test('it moves nothing under a rule that denies it', async () => {
   const denied = await ctx.moveToTrash(file.fileID);
 
   expect(denied.kind).toBe('denied');
+  expect(ctx.listWrites()).toStrictEqual([]);
+});
+
+test('it moves nothing when somebody shares the file while its card waits', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.showFile();
+
+  ctx.asks.add('google.drive-trash');
+
+  await ctx.moveToTrash(file.fileID);
+
+  ctx.changeFile(file.id, { isShared: true });
+
+  await ctx.approve();
+
+  expect(ctx.listNotices()).toMatchObject([{ kind: 'sent', outcome: { kind: 'failed' } }]);
   expect(ctx.listWrites()).toStrictEqual([]);
 });
 
@@ -105,15 +124,18 @@ test('it asks when Google answers the move with another file', async () => {
 
   const address = `https://www.googleapis.com/drive/v3/files/${file.id}`;
 
-  ctx.google.answers.set(address, () =>
-    Response.json({
-      id: other.id,
-      name: 'Plant labels',
-      mimeType: 'text/plain',
-      version: '9',
-      trashed: true,
-    }),
-  );
+  // Google answers the look before the move in the usual way, and the next request to the file is the move.
+  ctx.runBefore('GET', file.id, () => {
+    ctx.google.answers.set(address, () =>
+      Response.json({
+        id: other.id,
+        name: 'Plant labels',
+        mimeType: 'text/plain',
+        version: '9',
+        trashed: true,
+      }),
+    );
+  });
 
   await ctx.moveToTrash(file.fileID);
 

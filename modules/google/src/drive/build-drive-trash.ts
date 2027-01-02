@@ -1,6 +1,8 @@
+import { SendRefusedError } from '@heynixie/kernel';
 import { z } from 'zod';
 import { accountIDInput } from '../sends/account-id-input.ts';
 import { buildGoogleChange } from '../sends/build-google-change.ts';
+import { describeChangeRefusal } from '../sends/describe-change-refusal.ts';
 import type { ServiceDeps } from '../sends/types.ts';
 import { accountIDSchema } from '../state/account-id-schema.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
@@ -9,6 +11,8 @@ import { fileIDInput } from './file-id-input.ts';
 import { fileID } from './file-id.ts';
 import { getWrittenFile } from './get-written-file.ts';
 import { parseFileFacts } from './parse-file-facts.ts';
+import { pickMoveRefusal } from './pick-move-refusal.ts';
+import { readFile } from './read-file.ts';
 import { toFileURL } from './to-file-url.ts';
 import { writeSeenFile } from './write-seen-file.ts';
 
@@ -29,13 +33,20 @@ export function buildDriveTrash(deps: ServiceDeps) {
     pickItemID: (input) => input.fileID,
     planSchema: trashPlan,
     sentence: 'Move a file to the trash of Google Drive',
-    planChange: (asked) => ({
-      kind: 'planned',
-      plan: { googleID: parseFileFacts(asked.item).googleID },
-      destinations: [],
-      effect: TRASH_EFFECT,
-      undoable: false,
-    }),
+    planChange: (asked) => {
+      const file = parseFileFacts(asked.item);
+      const refusal = pickMoveRefusal(file.facts, file.facts.isShared);
+
+      return refusal === null
+        ? {
+            kind: 'planned',
+            plan: { googleID: file.googleID },
+            destinations: [],
+            effect: TRASH_EFFECT,
+            undoable: false,
+          }
+        : { kind: 'refused', refusal };
+    },
     describe: (asked) => {
       const facts = parseFileFacts(asked.item).facts;
 
@@ -49,6 +60,17 @@ export function buildDriveTrash(deps: ServiceDeps) {
       };
     },
     attempt: async (plan, line) => {
+      // Google takes no condition on the move, so nothing closes the gap between this look and it.
+      const file = await readFile(line, plan.googleID);
+
+      const refusal = pickMoveRefusal(file.facts, parseFileFacts(line.item).facts.isShared);
+
+      if (refusal !== null) {
+        throw new SendRefusedError(describeChangeRefusal(refusal, deps.ownerName), {
+          changed: 'nothing',
+        });
+      }
+
       const reply = await line.ask({
         url: toFileURL(plan.googleID),
         method: 'PATCH',

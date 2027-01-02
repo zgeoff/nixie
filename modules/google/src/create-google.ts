@@ -34,6 +34,7 @@ import { buildReadSetup } from './operations/build-read-setup.ts';
 import { buildRemoveClient } from './operations/build-remove-client.ts';
 import { buildSetClient } from './operations/build-set-client.ts';
 import { buildTurnAccount } from './operations/build-turn-account.ts';
+import { dropFileFacts } from './schema/drop-file-facts.ts';
 import { GOOGLE_MIGRATIONS } from './schema/google-migrations.ts';
 import { accountsProjection } from './state/accounts-projection.ts';
 import { clientProjection } from './state/client-projection.ts';
@@ -84,6 +85,7 @@ export function createGoogle(options: GoogleOptions) {
       file: { shortIDPrefix: 'gfi', forget: 'plain' },
     },
     migrations: GOOGLE_MIGRATIONS,
+    eventMigrations: [dropFileFacts],
     uses: {
       clients: secrets.use({ type: 'client' }),
       accounts: secrets.signIns.use<GoogleScope>({
