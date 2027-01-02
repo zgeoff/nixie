@@ -195,6 +195,9 @@ const sidebarRow = css({
   minWidth: '0',
   _hover: { backgroundColor: 'bg.slip' },
   flexWrap: 'wrap',
+
+  // the list clips what goes past its edge, such as the ring round the pin
+  paddingInlineEnd: '6px',
   '& > div:first-child': { flex: '1', paddingInline: '3' },
   '&:has(a[aria-current=page])': { backgroundColor: 'bg.slip' },
   '@media (hover: hover) and (pointer: fine)': {
