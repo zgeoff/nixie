@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { Pressable } from '../../system/design/pressable/pressable.tsx';
 import { SearchField } from '../../system/design/search-field/search-field.tsx';
 import { TickBox } from '../../system/design/tick-box/tick-box.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -11,7 +10,6 @@ interface AccessChecklistProps {
   readonly choices: readonly AccessChoice[];
   readonly label: string;
   readonly selected: readonly string[];
-  readonly allowExactName?: boolean;
   readonly hasList: boolean;
   readonly onChange: (next: string) => void;
 }
@@ -70,12 +68,6 @@ export function AccessChecklist(props: AccessChecklistProps): ReactNode {
 
   const extra = props.selected.filter((value) => !offered.has(value));
 
-  const canName =
-    props.allowExactName === true &&
-    /^[^\s,]+$/u.test(search.trim()) &&
-    !held.has(search.trim()) &&
-    !offered.has(search.trim());
-
   const items: AccessChoice[] = [
     ...extra.map((value) => ({ value, label: value, group: 'Other selections' })),
     ...offered.values(),
@@ -108,25 +100,6 @@ export function AccessChecklist(props: AccessChecklistProps): ReactNode {
             }
           }}
         />
-      ) : null}
-      {props.allowExactName === true ? (
-        <p className={pageStyles.muted}>
-          These tools come from your agents. Search by exact name to add another.
-        </p>
-      ) : null}
-      {canName ? (
-        <div>
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Add exact name"
-            onClick={() => {
-              props.onChange([...props.selected, search.trim()].join('\n'));
-
-              setSearch('');
-            }}
-          />
-        </div>
       ) : null}
       {props.hasList && groups.size === 0 ? (
         <p className={pageStyles.muted}>{query === '' ? 'No choices available.' : 'No matches.'}</p>

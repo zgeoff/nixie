@@ -74,7 +74,6 @@ export function ThreadSidebar(): ReactNode {
   const list = useThreadList(query, 'recent');
   const threads = list.threads;
   const rows = list.rows;
-
   const pins = useThreadPins();
   const searching = query !== '';
   const recentHome = rows.get(CONVERSATION_THREAD_ID);
@@ -86,7 +85,11 @@ export function ThreadSidebar(): ReactNode {
   );
 
   const home = recentHome ?? olderHome.data;
-  const member = home?.participants.find((participant) => participant.inboxID === CONVERSATION_THREAD_ID);
+
+  const member = home?.participants.find(
+    (participant) => participant.inboxID === CONVERSATION_THREAD_ID,
+  );
+
   const participant = agents?.find((agent) => agent.agentID === member?.agentID);
   const homeName = home?.hasCustomTitle ? home.subject : (participant?.name ?? 'Main conversation');
 

@@ -41,9 +41,7 @@ export function AgentsPage(props: AgentsPageProps): ReactNode {
     ? sources.instructionsPage
     : undefined;
 
-  const tools = agents?.availableTools ?? [];
-  const hasAllTools = agents?.availableTools !== undefined;
-  const directory = { sources, tools, hasAllTools, defaultModel, instructionsPage };
+  const directory = { sources, tools: agents?.availableTools, defaultModel, instructionsPage };
   const query = search.trim().toLowerCase();
 
   const matches = new Set(

@@ -53,8 +53,7 @@ export interface AgentSources {
 
 export interface AgentDirectory {
   readonly sources: AgentSources;
-  readonly tools: readonly string[];
-  readonly hasAllTools: boolean;
+  readonly tools: readonly string[] | undefined;
   readonly defaultModel: string;
   readonly instructionsPage?: string | undefined;
 }

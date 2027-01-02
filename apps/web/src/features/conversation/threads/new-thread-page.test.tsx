@@ -51,7 +51,7 @@ test.each(['models.settings-changed', 'events.erased'])(
     const ctx = setupTest();
 
     ctx.stub.updateValue('agents.list', {
-      agents: [{ agentID: 'agent-cedar', name: 'Cedar', state: 'active', isOriginal: true }],
+      agents: [{ agentID: 'agent-cedar', name: 'Cedar', state: 'active' }],
       defaultAgentID: 'agent-cedar',
     });
 
@@ -141,8 +141,8 @@ test('it restores the chosen recipient and model with the message when you retur
 
   ctx.stub.updateValue('agents.list', {
     agents: [
-      { agentID: 'agent-ash', name: 'Ash', state: 'active', isOriginal: true },
-      { agentID: 'agent-olive', name: 'Olive', state: 'active', isOriginal: false },
+      { agentID: 'agent-ash', name: 'Ash', state: 'active' },
+      { agentID: 'agent-olive', name: 'Olive', state: 'active' },
     ],
     defaultAgentID: 'agent-ash',
   });
@@ -185,8 +185,8 @@ test.each(['Enter', 'Start thread'])(
 
     ctx.stub.updateValue('agents.list', {
       agents: [
-        { agentID: 'agent-pine', name: 'Pine', state: 'active', isOriginal: true },
-        { agentID: 'agent-beech', name: 'Beech', state: 'active', isOriginal: false },
+        { agentID: 'agent-pine', name: 'Pine', state: 'active' },
+        { agentID: 'agent-beech', name: 'Beech', state: 'active' },
       ],
       defaultAgentID: 'agent-pine',
     });
@@ -246,8 +246,8 @@ test('it starts a fresh draft with the defaults after discarding a refused messa
 
   ctx.stub.updateValue('agents.list', {
     agents: [
-      { agentID: 'agent-ash', name: 'Ash', state: 'active', isOriginal: true },
-      { agentID: 'agent-olive', name: 'Olive', state: 'active', isOriginal: false },
+      { agentID: 'agent-ash', name: 'Ash', state: 'active' },
+      { agentID: 'agent-olive', name: 'Olive', state: 'active' },
     ],
     defaultAgentID: 'agent-ash',
   });
@@ -314,8 +314,8 @@ test('it clears a model override when you switch to an agent whose models cannot
 
   ctx.stub.updateValue('agents.list', {
     agents: [
-      { agentID: 'agent-oak', name: 'Oak', state: 'active', isOriginal: true },
-      { agentID: 'agent-maple', name: 'Maple', state: 'active', isOriginal: false },
+      { agentID: 'agent-oak', name: 'Oak', state: 'active' },
+      { agentID: 'agent-maple', name: 'Maple', state: 'active' },
     ],
     defaultAgentID: 'agent-oak',
   });
@@ -339,9 +339,7 @@ test('it keeps the draft and shows the default model when a slow agent list arri
   const gate = ctx.stub.hold('agents.list');
 
   ctx.stub.updateValue('agents.list', {
-    agents: [
-      { agentID: 'agent-pine', name: 'Pine', state: 'active', isOriginal: true, model: 'swift' },
-    ],
+    agents: [{ agentID: 'agent-pine', name: 'Pine', state: 'active', model: 'swift' }],
     defaultAgentID: 'agent-pine',
   });
 
@@ -364,8 +362,8 @@ test('it opens the new thread after sending its chosen model and pasted first me
 
   ctx.stub.updateValue('agents.list', {
     agents: [
-      { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
-      { agentID: 'agent-spruce', name: 'Spruce', state: 'active', isOriginal: false },
+      { agentID: 'agent-larch', name: 'Larch', state: 'active' },
+      { agentID: 'agent-spruce', name: 'Spruce', state: 'active' },
     ],
     defaultAgentID: 'agent-spruce',
   });
@@ -423,7 +421,7 @@ test('it says that the agents did not load, and offers them once you load them a
   const failure = alert.textContent;
 
   ctx.stub.updateValue('agents.list', {
-    agents: [{ agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true }],
+    agents: [{ agentID: 'agent-larch', name: 'Larch', state: 'active' }],
     defaultAgentID: 'agent-larch',
   });
 
@@ -440,7 +438,7 @@ test('it keeps the first message when no agent can reply', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('agents.list', {
-    agents: [{ agentID: 'agent-birch', name: 'Birch', state: 'retired', isOriginal: false }],
+    agents: [{ agentID: 'agent-birch', name: 'Birch', state: 'retired' }],
     defaultAgentID: null,
   });
 
@@ -460,10 +458,9 @@ test('it keeps a retired recipient visible until you choose a replacement', asyn
     agentID: 'agent-fir',
     name: 'Fir',
     state: 'active',
-    isOriginal: true,
   } as const;
 
-  const other = { agentID: 'agent-yew', name: 'Yew', state: 'active', isOriginal: false } as const;
+  const other = { agentID: 'agent-yew', name: 'Yew', state: 'active' } as const;
 
   ctx.stub.updateValue('agents.list', {
     agents: [original, other],
@@ -506,7 +503,7 @@ test('it keeps the chosen agent and model on a refused message and sends it agai
   const ctx = setupTest();
 
   ctx.stub.updateValue('agents.list', {
-    agents: [{ agentID: 'agent-elm', name: 'Elm', state: 'active', isOriginal: true }],
+    agents: [{ agentID: 'agent-elm', name: 'Elm', state: 'active' }],
     defaultAgentID: 'agent-elm',
   });
 
@@ -566,8 +563,8 @@ test('it accepts the server default once when you press Enter twice with no name
 
   ctx.stub.updateValue('agents.list', {
     agents: [
-      { agentID: 'agent-cedar', name: 'Cedar', state: 'active', isOriginal: true },
-      { agentID: 'agent-alder', name: 'Alder', state: 'active', isOriginal: false },
+      { agentID: 'agent-cedar', name: 'Cedar', state: 'active' },
+      { agentID: 'agent-alder', name: 'Alder', state: 'active' },
     ],
     defaultAgentID: 'agent-alder',
   });

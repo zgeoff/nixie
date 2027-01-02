@@ -720,7 +720,7 @@ test.each([
       {
         name: 'garden',
         useThreadAgents: () => ({
-          agents: [{ name: 'Beech', agentID: 'beech', isOriginal: false, state: 'active' }],
+          agents: [{ name: 'Beech', agentID: 'beech', state: 'active' }],
           isError: false,
           refetch: () => {},
         }),

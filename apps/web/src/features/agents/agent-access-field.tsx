@@ -137,8 +137,8 @@ function Choices(props: ChoicesProps): ReactNode {
   const read = useAgentSource(source);
   const field = fields[props.name];
 
-  if (props.name === 'tools' && (directory.tools.length > 0 || directory.hasAllTools)) {
-    return <AgentTools value={props.value} onChange={props.onChange} />;
+  if (props.name === 'tools' && directory.tools !== undefined) {
+    return <AgentTools tools={directory.tools} value={props.value} onChange={props.onChange} />;
   }
 
   if (!read.installed) {

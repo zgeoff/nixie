@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { agentsModule } from '../../../modules/index.ts';
 import { YouContext } from '../../../system/actors/you-context.ts';
 import { LiveProvider } from '../../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../../system/test-utils/build-live-streams.ts';
@@ -54,6 +55,54 @@ test('it shows home once, alongside recent threads and scheduled openings', asyn
     '/threads',
     '/threads/scheduled',
   ]);
+});
+
+test('it names home after the agent in its inbox even when another agent is the default', async () => {
+  const stub = buildStubNixie({
+    'agents.list': {
+      agents: [
+        { agentID: 'spruce', name: 'Spruce', state: 'active' },
+        { agentID: 'cedar', name: 'Cedar', state: 'active' },
+      ],
+      defaultAgentID: 'spruce',
+    },
+    'conversation.list': { items: [], next: 'earlier' },
+    'conversation.read-thread': {
+      thread: {
+        threadID: 'conversation',
+        subject: 'Main conversation',
+        heartbeatMinutes: null,
+        membershipVersion: 2,
+        participants: [
+          {
+            agentID: 'spruce',
+            inboxID: 'second',
+            membershipID: 'two',
+            threadID: 'conversation',
+            model: null,
+          },
+          {
+            agentID: 'cedar',
+            inboxID: 'conversation',
+            membershipID: 'one',
+            threadID: 'conversation',
+            model: null,
+          },
+        ],
+      },
+      messages: [],
+      next: null,
+    },
+  });
+
+  const page = renderWithRouter(<ThreadSidebar />, {
+    nixie: stub.nixie,
+    modules: [conversationModule, agentsModule],
+  });
+
+  const home = await page.findByRole('link', { name: 'Cedar' });
+
+  expect(home).toHaveAttribute('href', '/');
 });
 
 test('it shows a custom home title in the sidebar and archive even beyond the recent threads', async () => {

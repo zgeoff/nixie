@@ -55,7 +55,7 @@ function setupTest() {
           {
             name: 'agents',
             useThreadAgents: () => ({
-              agents: [{ agentID: 'agent-sage', name: 'Sage', state: 'active', isOriginal: true }],
+              agents: [{ agentID: 'agent-sage', name: 'Sage', state: 'active' }],
               isError: false,
               refetch: () => {},
             }),

@@ -3454,9 +3454,9 @@ test.each(['switch recipients', 'lose the chosen recipient'])(
     ctx.stub.updateValue('agents.list', {
       defaultAgentID: 'agent-larch',
       agents: [
-        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
-        { agentID: 'agent-aspen', name: 'Aspen', state: 'active', isOriginal: false },
-        { agentID: 'agent-elm', name: 'Elm', state: 'active', isOriginal: false },
+        { agentID: 'agent-larch', name: 'Larch', state: 'active' },
+        { agentID: 'agent-aspen', name: 'Aspen', state: 'active' },
+        { agentID: 'agent-elm', name: 'Elm', state: 'active' },
       ],
     });
 
@@ -3485,8 +3485,8 @@ test.each(['switch recipients', 'lose the chosen recipient'])(
       ctx.stub.updateValue('agents.list', {
         defaultAgentID: 'agent-larch',
         agents: [
-          { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
-          { agentID: 'agent-elm', name: 'Elm', state: 'active', isOriginal: false },
+          { agentID: 'agent-larch', name: 'Larch', state: 'active' },
+          { agentID: 'agent-elm', name: 'Elm', state: 'active' },
         ],
       });
 

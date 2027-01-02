@@ -46,5 +46,6 @@ bun verify browser snapshot --until-text 'Agent instructions'
 
 - "Default" follows changes to the tool list. "None" gives the agent no tools. A list of selected
   tools stays the same when nixie gains another tool.
-- With no agent using the default tool list, search for the exact name to add an unlisted tool.
+- Give every agent a limited set of tools. Check that you can still pick a tool that none of them
+  uses when you edit one.
 - A [rule](feature-rules.md) still decides whether an action goes ahead.

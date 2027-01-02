@@ -94,7 +94,7 @@ function setupTest() {
             {
               name: 'agents',
               useThreadAgents: () => ({
-                agents: agents.map((agent) => ({ ...agent, state: 'active', isOriginal: false })),
+                agents: agents.map((agent) => ({ ...agent, state: 'active' })),
                 isError: false,
                 refetch: () => {},
               }),

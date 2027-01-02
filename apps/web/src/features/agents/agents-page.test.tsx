@@ -26,15 +26,15 @@ function setupTest() {
   };
 }
 
-test('it offers the complete tool list when only a second agent has the defaults', async () => {
+test('it offers every available tool even when no current agent uses it', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('agents.list', {
     defaultAgentID: 'one',
+    availableTools: ['notebook_read', 'calendar_list'],
     agents: [
       {
         agentID: 'one',
-        isOriginal: true,
         name: 'Bay',
         state: 'active',
         tools: ['notebook_read'],
@@ -43,11 +43,9 @@ test('it offers the complete tool list when only a second agent has the defaults
       },
       {
         agentID: 'two',
-        isOriginal: false,
         name: 'Quill',
         state: 'active',
-        tools: ['notebook_read', 'calendar_list'],
-        usesDefaultTools: true,
+        tools: [],
         memory: true,
         model: null,
       },
@@ -77,7 +75,6 @@ test('it keeps a filtered checklist open after clearing the last grant and prese
     agents: [
       {
         agentID: 'two',
-        isOriginal: true,
         name: 'Vale',
         state: 'active',
         tools: [],
@@ -184,7 +181,6 @@ test('it keeps saved skills visible through a failed directory read and retries 
     agents: [
       {
         agentID: 'one',
-        isOriginal: true,
         name: 'Hazel',
         state: 'active',
         tools: [],
@@ -259,9 +255,10 @@ test('it starts with a single default agent and opens creation on demand', async
 
   expect(rendered.getByRole('form', { name: 'Add an agent' })).toBeInTheDocument();
 
-  await ctx.user.click(rendered.getByText('Available tools'));
+  await ctx.user.selectOptions(rendered.getByRole('combobox', { name: 'Tools access' }), 'choose');
 
-  expect(rendered.getByText('time_now, notebook_read')).toBeVisible();
+  expect(rendered.getByRole('checkbox', { name: 'time_now' })).toBeVisible();
+  expect(rendered.getByRole('checkbox', { name: 'notebook_read' })).toBeVisible();
 });
 
 test('it shows the model, tool choices and automatic memory setting before you edit', async () => {
@@ -440,7 +437,11 @@ test('it brings back the saved tools when you tick the box again', async () => {
     tools: ['notebook_read', 'time_now'],
   } as const;
 
-  ctx.stub.updateValue('agents.list', { defaultAgentID: null, agents: [agent] });
+  ctx.stub.updateValue('agents.list', {
+    defaultAgentID: null,
+    agents: [agent],
+    availableTools: agent.tools,
+  });
 
   const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
 
@@ -977,10 +978,10 @@ test('it puts the default first and keeps unavailable and retired agents after a
 
   ctx.stub.updateValue('agents.list', {
     agents: [
-      { agentID: 'previous', name: 'Fern', state: 'retired', isOriginal: false },
-      { agentID: 'one', name: 'Wren', state: 'active', isOriginal: true },
-      { agentID: 'unknown', name: null, state: 'held', isOriginal: false },
-      { agentID: 'two', name: 'Brook', state: 'active', isOriginal: false },
+      { agentID: 'previous', name: 'Fern', state: 'retired' },
+      { agentID: 'one', name: 'Wren', state: 'active' },
+      { agentID: 'unknown', name: null, state: 'held' },
+      { agentID: 'two', name: 'Brook', state: 'active' },
     ],
     defaultAgentID: 'two',
   });
@@ -1001,8 +1002,8 @@ test('it finds an agent by preferred model while you type', async () => {
 
   ctx.stub.updateValue('agents.list', {
     agents: [
-      { agentID: 'one', name: 'Finch', state: 'active', isOriginal: true, model: 'Orchard' },
-      { agentID: 'two', name: 'Wren', state: 'active', isOriginal: false, model: null },
+      { agentID: 'one', name: 'Finch', state: 'active', model: 'Orchard' },
+      { agentID: 'two', name: 'Wren', state: 'active', model: null },
     ],
     defaultAgentID: 'two',
   });
@@ -1040,7 +1041,6 @@ test('it returns focus to the agent menu when you cancel a clone', async () => {
         agentID: 'one',
         name: 'Finch',
         state: 'active',
-        isOriginal: true,
         memory: false,
         model: null,
         tools: [],
@@ -1092,12 +1092,12 @@ test.each(['upload_file', 'threads_list'])(
           agentID: 'one',
           name: 'Finch',
           state: 'active',
-          isOriginal: true,
           memory: false,
           model: null,
           tools: ['threads_list_schedules', 'notebook_read'],
         },
       ],
+      availableTools: ['threads_list_schedules', 'notebook_read', tool],
       defaultAgentID: 'one',
     });
 
@@ -1116,7 +1116,8 @@ test.each(['upload_file', 'threads_list'])(
     );
 
     await ctx.user.type(rendered.getByRole('searchbox', { name: 'Find a tool' }), tool);
-    await ctx.user.click(rendered.getByRole('button', { name: 'Add exact name' }));
+    await ctx.user.click(rendered.getByRole('checkbox', { name: tool }));
+    await ctx.user.clear(rendered.getByRole('searchbox', { name: 'Find a tool' }));
     await ctx.user.type(rendered.getByRole('searchbox', { name: 'Find a tool' }), 'NOTE');
     await ctx.user.click(rendered.getByRole('checkbox', { name: 'notebook_read' }));
     await ctx.user.click(rendered.getByRole('button', { name: 'Add agent' }));
@@ -1152,7 +1153,6 @@ test.each([
         agentID: 'two',
         name: 'Wren',
         state: 'active',
-        isOriginal: false,
         memory: true,
         model: null,
         tools: [],
@@ -1183,12 +1183,12 @@ test('it allows entering a tool search without submitting a new agent', async ()
         agentID: 'one',
         name: 'Finch',
         state: 'active',
-        isOriginal: true,
         memory: true,
         model: null,
         tools: ['calendar_list'],
       },
     ],
+    availableTools: ['calendar_list'],
     defaultAgentID: 'one',
   });
 
@@ -1212,13 +1212,12 @@ test('it returns to search when the name you saved no longer matches', async () 
     agentID: 'one',
     name: 'Nightingale',
     state: 'active',
-    isOriginal: true,
     model: null,
     tools: [],
     memory: false,
   } as const;
 
-  const other = { ...first, isOriginal: false, name: 'Finch', agentID: 'two' };
+  const other = { ...first, name: 'Finch', agentID: 'two' };
 
   ctx.stub.updateValue('agents.list', { agents: [first, other], defaultAgentID: 'one' });
 

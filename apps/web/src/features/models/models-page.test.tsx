@@ -450,8 +450,8 @@ test('it finds a named model by the active agent who prefers it without changing
     'agents.list': {
       defaultAgentID: 'one',
       agents: [
-        { agentID: 'one', name: 'Robin', model: 'careful', state: 'active', isOriginal: true },
-        { agentID: 'two', name: 'Wren', model: 'brief', state: 'retired', isOriginal: false },
+        { agentID: 'one', name: 'Robin', model: 'careful', state: 'active' },
+        { agentID: 'two', name: 'Wren', model: 'brief', state: 'retired' },
       ],
     },
   });

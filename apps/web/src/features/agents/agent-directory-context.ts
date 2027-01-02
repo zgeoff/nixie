@@ -3,7 +3,6 @@ import type { AgentDirectory } from './types.ts';
 
 export const AgentDirectoryContext = createContext<AgentDirectory>({
   sources: {},
-  tools: [],
-  hasAllTools: false,
+  tools: undefined,
   defaultModel: 'Default',
 });

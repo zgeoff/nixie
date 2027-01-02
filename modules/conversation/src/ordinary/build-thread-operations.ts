@@ -209,7 +209,7 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
         fields: [],
       }),
       apply: async (tx, input) => {
-        if (tx.action.actor.id !== deps.options.userID) {
+        if (!deps.options.isUser(tx.action.actor.id)) {
           return refuse({ kind: 'unknown-thread' } as const);
         }
 
