@@ -1,4 +1,5 @@
 import type { StoredRule } from '../types.ts';
+import { isEffectExplicit } from './is-effect-explicit.ts';
 
 // Whether a rule lets an action run that would otherwise always ask. A rule does only when it names each
 // asking effect in full, or says that it covers what widens access, so a rule for everything never does.
@@ -11,11 +12,6 @@ export function isLifting(rule: StoredRule, asking: readonly string[]): boolean 
 
   return (
     body.impact?.widensAccess === true ||
-    (asking.length > 0 &&
-      asking.every(
-        (effect) =>
-          body.effects?.includes(effect) === true &&
-          body.implicitEffects?.includes(effect) !== true,
-      ))
+    (asking.length > 0 && asking.every((effect) => isEffectExplicit(body, effect)))
   );
 }

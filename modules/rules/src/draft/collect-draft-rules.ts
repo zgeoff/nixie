@@ -1,3 +1,4 @@
+import { keepImplicitEffects } from '../change/keep-implicit-effects.ts';
 import type { RuleBody, StoredRule } from '../types.ts';
 
 export interface Draft {
@@ -30,7 +31,7 @@ export function collectDraftRules(
     version: (replaced?.version ?? 0) + 1,
     atMs,
     changedSeq: replaced?.changedSeq ?? 0,
-    body: draft.body,
+    body: keepImplicitEffects(replaced?.body, draft.body),
   };
 
   return {

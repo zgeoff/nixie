@@ -17,6 +17,7 @@ import type { RuleItems } from './create-rule-items.ts';
 import { isWidening } from './is-widening.ts';
 import type { RuleChange } from './is-widening.ts';
 import { keepCallerOrder } from './keep-caller-order.ts';
+import { keepImplicitEffects } from './keep-implicit-effects.ts';
 import { renderChange } from './render-change.ts';
 import { toStoredChange } from './to-stored-change.ts';
 import type { StoredChange } from './to-stored-change.ts';
@@ -110,7 +111,10 @@ export function buildChangeRule(
     const read = item === null ? null : await items.read(tx, item);
 
     return read?.kind === 'found'
-      ? { ...input, body: keepCallerOrder(read.item.body, input.body) }
+      ? {
+          ...input,
+          body: keepImplicitEffects(read.item.body, keepCallerOrder(read.item.body, input.body)),
+        }
       : input;
   };
 

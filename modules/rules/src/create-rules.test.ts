@@ -3762,3 +3762,65 @@ test('it gives the cards that wait, without one put off or one that is left out'
     },
   });
 });
+
+test('it still asks before going outside places or widening access after a note edit to an upgraded rule', async () => {
+  const ctx = await setupTest();
+
+  ctx.heldPlaces.current = ['host ceramics.example'];
+
+  const first = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'Studio tools', ruling: 'allow', effects: ['*.*'] },
+  });
+
+  invariant(first.kind === 'done');
+
+  const [item] = await ctx.readRuleItems();
+
+  invariant(item !== undefined);
+
+  await ctx.writeStoredBody(item, {
+    name: 'Studio tools',
+    ruling: 'allow',
+    effects: ['rules.change', 'web.open', 'notebook.write'],
+    implicitEffects: ['rules.change', 'web.open'],
+    needsReview: true,
+  });
+
+  const read = await ctx.owner.act('rules.list', {});
+
+  invariant(read.kind === 'done');
+
+  const [saved] = read.value;
+
+  invariant(saved?.body !== null && saved !== undefined);
+
+  const visit = () => ctx.assistant.act('web.open', { url: 'https://pottery.example/cups' });
+
+  const widen = () =>
+    ctx.assistant.act('rules.change', {
+      kind: 'write',
+      body: { name: 'Make labels', ruling: 'allow', effects: ['notebook.tag'] },
+    });
+
+  const before = await visit();
+
+  const edited = await ctx.owner.act('rules.change', {
+    kind: 'edit',
+    rule: saved.rule,
+    base: saved.version,
+    body: { ...saved.body, note: 'Write labels for the cups.' },
+  });
+
+  const outside = await visit();
+  const access = await widen();
+  const allowed = await ctx.assistant.act('notebook.write', { title: 'Stoneware' });
+
+  expect([before.kind, edited.kind, outside.kind, access.kind, allowed.kind]).toStrictEqual([
+    'asked',
+    'done',
+    'asked',
+    'asked',
+    'done',
+  ]);
+});

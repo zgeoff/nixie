@@ -107,7 +107,16 @@ function setupTest() {
                   tx,
                 ]);
 
-                impacts[name] = impactSchema.parse(impact).widensAccess;
+                const widens = impactSchema.parse(impact).widensAccess;
+
+                impacts[name] = widens;
+
+                // Each provider and purpose names the same withdrawal of permission.
+                if (name === 'models.revoke') {
+                  for (const effect of operation.effects ?? []) {
+                    impacts[effect] = widens;
+                  }
+                }
               }
 
               return done(null);
@@ -348,7 +357,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     // The kernel answers for its own two. An invitation is an effect of the calendar's changes, and
     // opening a page has the first of the computer's three. A click, with the others, a payment and each
     // of the vault's need an open page.
-    unread: [...named].filter((name) => !(name in inputs)).toSorted(),
+    unread: [...named].filter((name) => !(name in impacts)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
   }).toStrictEqual({
@@ -359,7 +368,6 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
       'google.calendar-invite',
       'kernel.answer',
       'kernel.questions',
-      'models.revoke.*',
       'vault.change-password',
       'vault.sign-in',
       'vault.sign-up',

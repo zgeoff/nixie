@@ -11,7 +11,7 @@ test('it keeps a listed agent from controlling another use of a shared account',
   ]);
 
   expect(listed).toMatchObject({
-    operations: ['calls.allow', 'notebook.write'],
+    operations: ['notebook.write'],
     withheld: ['models.disconnect', 'models.connect', 'images.connect', 'calls.connect'],
   });
 });

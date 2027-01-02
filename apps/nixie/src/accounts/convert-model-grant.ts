@@ -30,11 +30,7 @@ export function convertModelGrant(given: readonly string[]) {
 
     withheld.push(name);
 
-    for (const [previous, next] of matched) {
-      if (previous === 'calls.connect' && name === previous) {
-        operations.push('calls.allow');
-      }
-
+    for (const [, next] of matched) {
       for (const operation of next) {
         blocked.add(operation);
       }

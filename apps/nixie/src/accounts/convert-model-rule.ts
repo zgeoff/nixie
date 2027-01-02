@@ -161,10 +161,20 @@ function convertFields(fields: MatchFields, options: Conversion): Converted | nu
     return null;
   }
 
+  // A restriction keeps matching later tools. An allow can only cover the uses the
+  // owner had then, so list those by name and ask the owner to review what changed.
+  let frozen = false;
+
   const unchanged = patterns.flatMap((pattern) => {
     if (!options.affected.some((name) => isPatternMatch(pattern, name))) {
       return [pattern];
     }
+
+    if (!allow && (pattern.includes('*') || !before.includes(pattern))) {
+      return [pattern];
+    }
+
+    frozen ||= pattern.includes('*');
 
     return options.prior.filter((effect) => isPatternMatch(pattern, effect));
   });
@@ -181,12 +191,14 @@ function convertFields(fields: MatchFields, options: Conversion): Converted | nu
 
   const changedActor = catalogue && actors?.includes('system/images') === true;
 
-  const review =
+  const inexact =
     (checks !== undefined && !narrowed) ||
     options.dependsOnInput ||
     (changedActor && (unchanged.length > 0 || selected.length > 0));
 
-  if (!review || !allow) {
+  let withheld = false;
+
+  if (!inexact || !allow) {
     if (catalogue) {
       transformed.push('models.catalogues');
     }
@@ -203,6 +215,12 @@ function convertFields(fields: MatchFields, options: Conversion): Converted | nu
           continue;
         }
 
+        // Supplying a new key never authorised reusing another account's key.
+        if (allow && (effect.startsWith('models.allow.') || effect === 'calls.allow')) {
+          withheld = true;
+          continue;
+        }
+
         if (allow) {
           transformed.push(effect.split('.').slice(0, 2).join('.'));
         }
@@ -213,7 +231,7 @@ function convertFields(fields: MatchFields, options: Conversion): Converted | nu
   }
 
   const retained =
-    review && !allow && unchanged.length > 0
+    inexact && !allow && unchanged.length > 0
       ? { ...fields, effects: [...new Set(unchanged)] }
       : undefined;
 
@@ -229,8 +247,18 @@ function convertFields(fields: MatchFields, options: Conversion): Converted | nu
   }
 
   const callers =
-    changedActor && (!allow || !review)
-      ? actors.map((actor) => (actor === 'system/images' ? 'system/models' : actor))
+    changedActor && (!allow || !inexact)
+      ? [
+          ...new Set(
+            actors.flatMap((actor) => {
+              if (actor !== 'system/images') {
+                return [actor];
+              }
+
+              return selected.length === 0 ? ['system/models'] : [actor, 'system/models'];
+            }),
+          ),
+        ]
       : actors;
 
   return {
@@ -240,7 +268,7 @@ function convertFields(fields: MatchFields, options: Conversion): Converted | nu
       ...(callers === undefined ? {} : { actors: callers }),
       ...(checks === undefined || narrowed || !allow ? {} : { checks }),
     },
-    review,
+    review: inexact || frozen || withheld,
     disabled: false,
     ...(retained === undefined ? {} : { retained }),
   };
