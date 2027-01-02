@@ -6,34 +6,25 @@ import { describeChangeRefusal } from '../sends/describe-change-refusal.ts';
 import type { ServiceDeps } from '../sends/types.ts';
 import { accountIDSchema } from '../state/account-id-schema.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
-import { checkMyDriveFolder } from './check-my-drive-folder.ts';
-import { FILE_FIELDS, TRASH_EFFECT } from './constants.ts';
+import { FILE_FIELDS, SHARED_FIELD, TRASH_EFFECT } from './constants.ts';
 import { fileIDInput } from './file-id-input.ts';
 import { fileID } from './file-id.ts';
 import { getWrittenFile } from './get-written-file.ts';
-import { isSameTrashFile } from './is-same-trash-file.ts';
 import { parseFileFacts } from './parse-file-facts.ts';
+import { pickMoveRefusal } from './pick-move-refusal.ts';
 import { readFile } from './read-file.ts';
 import { toFileURL } from './to-file-url.ts';
-import { toTrashFile } from './to-trash-file.ts';
 import { writeSeenFile } from './write-seen-file.ts';
 
 const trashInput = z.strictObject({ accountID: accountIDInput, fileID: fileIDInput });
 const trashOutput = z.object({ accountID: accountIDSchema, fileID, isTrashed: z.literal(true) });
-
-const trashPlan = z.object({
-  googleID: z.string(),
-  version: z.string(),
-  name: z.string(),
-  mimeType: z.string(),
-  folder: z.string(),
-});
+const trashPlan = z.object({ googleID: z.string() });
 
 export function buildDriveTrash(deps: ServiceDeps) {
   return buildGoogleChange(deps, {
     toolName: 'drive_trash',
     description:
-      "Moves one file in {{ owner.name }}'s Google Drive to the trash, which Google empties after 30 days. Use it when {{ owner.name }} wants a file gone. A folder, a shared file, a file in a shared drive and one that this account doesn't own can't be moved.",
+      "Moves one file or folder in {{ owner.name }}'s Google Drive to the trash, which Google empties after 30 days. A folder takes all that it holds with it. Use it when {{ owner.name }} wants a file gone.",
     input: trashInput,
     content: [],
     output: trashOutput,
@@ -43,54 +34,47 @@ export function buildDriveTrash(deps: ServiceDeps) {
     planSchema: trashPlan,
     sentence: 'Move a file to the trash of Google Drive',
     planChange: (asked) => {
-      const plan = toTrashFile(parseFileFacts(asked.item));
+      const file = parseFileFacts(asked.item);
+      const refusal = pickMoveRefusal(file.facts, file.facts.isShared);
 
-      return plan === null
-        ? { kind: 'refused', refusal: { kind: 'untrashable-file' } }
-        : {
+      return refusal === null
+        ? {
             kind: 'planned',
-            plan,
+            plan: { googleID: file.googleID },
             destinations: [],
             effect: TRASH_EFFECT,
             undoable: false,
-          };
+          }
+        : { kind: 'refused', refusal };
     },
-    describe: (_asked, planned) => ({
-      sentence: `Move ${planned.plan.name} to the trash of Google Drive, which Google empties after 30 days`,
-      fields: [
-        { label: 'Type', value: planned.plan.mimeType },
-        { label: 'Folder', value: planned.plan.folder },
-        { label: 'Version', value: planned.plan.version },
-      ],
-      approveLabel: 'Move to the trash',
-    }),
-    attempt: async (plan, line) => {
-      await checkMyDriveFolder(line, plan.folder);
+    describe: (asked) => {
+      const facts = parseFileFacts(asked.item).facts;
 
-      // The last look before the move is always at the file itself, because Google takes no condition
-      // on the move.
+      return {
+        sentence: `Move ${facts.name} to the trash of Google Drive, which Google empties after 30 days`,
+        fields: [
+          { label: 'Type', value: facts.mimeType },
+          ...(facts.isShared ? [SHARED_FIELD] : []),
+        ],
+        approveLabel: 'Move to the trash',
+      };
+    },
+    attempt: async (plan, line) => {
+      // Google takes no condition on the move, so nothing closes the gap between this look and it.
       const file = await readFile(line, plan.googleID);
 
-      const current = toTrashFile(file);
+      const refusal = pickMoveRefusal(file.facts, parseFileFacts(line.item).facts.isShared);
 
-      if (current === null) {
-        throw new SendRefusedError(
-          describeChangeRefusal({ kind: 'untrashable-file' }, deps.ownerName),
-          { changed: 'nothing' },
-        );
-      }
-
-      if (!isSameTrashFile(plan, current)) {
-        throw new SendRefusedError(
-          'The file changed since the request, so nixie moved nothing. Find it again with drive_search, then ask again.',
-          { changed: 'nothing' },
-        );
+      if (refusal !== null) {
+        throw new SendRefusedError(describeChangeRefusal(refusal, deps.ownerName), {
+          changed: 'nothing',
+        });
       }
 
       const reply = await line.ask({
         url: toFileURL(plan.googleID),
         method: 'PATCH',
-        query: { fields: FILE_FIELDS },
+        query: { fields: FILE_FIELDS, supportsAllDrives: 'true' },
         json: { trashed: true },
       });
 

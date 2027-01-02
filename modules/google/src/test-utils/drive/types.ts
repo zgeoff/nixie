@@ -17,10 +17,8 @@ export interface StoredFile {
   // The folder that it is in, or null for a file in none that you can see.
   parent: string | null;
   driveID: string | null;
-  isOwned: boolean;
   isShared: boolean;
   isTrashed: boolean;
-  canTrash: boolean;
   appProperties: Readonly<Record<string, string>>;
   sheets?: StandInSheets;
 }

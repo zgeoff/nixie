@@ -68,7 +68,7 @@ interface LookLine extends GoogleLine {
   readonly mark: string;
 }
 
-export interface ChangeLine extends LookLine {
+export interface ChangeLine extends LookLine, Pick<AskedChange<unknown>, 'item'> {
   // Whom the rules let the attempt reach.
   readonly destinations: readonly string[];
 }
@@ -286,7 +286,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
           .map((destination) => destination.id);
 
         try {
-          return await spec.attempt(intent.plan, { ...line, destinations });
+          return await spec.attempt(intent.plan, { ...line, item: intent.item, destinations });
         } catch (error) {
           const failure = toChangeError(error, intent.accountID, deps.ownerName);
 

@@ -42,7 +42,7 @@ function describeItemRefusal(refusal: ItemRefusal, ownerName: string): string {
     .with(
       'shared-file',
       () =>
-        'Others can read this file. For a Google Doc, refresh the file with drive_read, then ask again so the rules can judge the shared rewrite. A text file must be private before you can replace it.',
+        'Others can read this file by now, so refresh the file with drive_read, then ask again so the rules can judge it as shared.',
     )
     .with(
       'trashed-file',
@@ -53,11 +53,6 @@ function describeItemRefusal(refusal: ItemRefusal, ownerName: string): string {
       'unwritable-file',
       () =>
         'Only a Google Doc and a text file take new content here. For a Google Sheet, use drive_edit_sheet.',
-    )
-    .with(
-      'untrashable-file',
-      () =>
-        'nixie moves only a private file of this account in My Drive to the trash, and no folder. Google also has to let the account move it.',
     )
     .exhaustive();
 }

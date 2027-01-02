@@ -84,5 +84,6 @@ kernel event 1 add-reach-actor
 threads event 0 use-account-operations
 agent event 0 name-request-account
 spending event 0 record-inference-cost
+google event 0 drop-file-facts
 computer event 0 add-view-action
 agents event 0 record-actor-source

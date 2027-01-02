@@ -2,17 +2,16 @@ import type { ItemRefusal } from '../sends/change-refusal.ts';
 import { DOC_TYPE } from './constants.ts';
 import type { FileFacts } from './file-facts.ts';
 import { pickFileType } from './pick-file-type.ts';
+import { pickMoveRefusal } from './pick-move-refusal.ts';
 
 export function pickChangeRefusal(
   facts: Pick<FileFacts, 'isShared' | 'isTrashed' | 'mimeType'>,
   plannedAsShared: boolean,
 ): ItemRefusal | null {
-  if (facts.isShared && (!plannedAsShared || facts.mimeType !== DOC_TYPE)) {
-    return { kind: 'shared-file' };
-  }
+  const refusal = pickMoveRefusal(facts, plannedAsShared);
 
-  if (facts.isTrashed) {
-    return { kind: 'trashed-file' };
+  if (refusal !== null) {
+    return refusal;
   }
 
   return facts.mimeType === DOC_TYPE || pickFileType(facts.mimeType) === 'text'

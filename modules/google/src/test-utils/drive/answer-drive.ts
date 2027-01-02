@@ -4,7 +4,6 @@ import { buildFailure } from '../build-failure.ts';
 import type { StandInAnswer, StandInRequest } from '../types.ts';
 import { getFiles } from './get-files.ts';
 import { listFiles } from './list-files.ts';
-import { ROOT_FOLDER } from './root-folder.ts';
 import { toFileJSON } from './to-file-json.ts';
 import type { DriveState, StoredFile } from './types.ts';
 import { uploadFile } from './upload-file.ts';
@@ -46,10 +45,6 @@ function answerFile(
   id: string,
   action: string | undefined,
 ): Response {
-  if (id === 'root') {
-    return Response.json({ id: ROOT_FOLDER });
-  }
-
   const file = getFiles(state, request.account ?? '').get(id);
 
   // Google hides a file in a shared drive from a request that doesn't say that it knows of them.
@@ -82,10 +77,6 @@ function moveFile(state: DriveState, request: StandInRequest, file: StoredFile):
 
   if (!body.success) {
     return buildFailure(400, 'badRequest');
-  }
-
-  if (!file.canTrash) {
-    return buildFailure(403, 'insufficientFilePermissions');
   }
 
   Object.assign(file, state.makeChange(), { isTrashed: body.data.trashed });
