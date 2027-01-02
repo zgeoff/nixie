@@ -374,3 +374,23 @@ test('it gives the computer to the conversation only when there is one, and leav
     off: [always, yours],
   });
 });
+
+test('it gives the list of every installed effect to the user alone, and to no agent', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const callers = [
+    'you',
+    'conversation',
+    'calls',
+    'host',
+    'sign-in',
+    'screen',
+    'reader',
+    'context',
+  ] as const;
+
+  expect(
+    callers.filter((caller) => capabilities.forKind(caller).includes('rules.list-effects')),
+  ).toStrictEqual(['you']);
+});
