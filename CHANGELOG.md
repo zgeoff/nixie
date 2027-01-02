@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.230.0](https://github.com/zgeoff/nixie/compare/v0.229.0...v0.230.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* drop the one-time account and agent upgrades ([#3216](https://github.com/zgeoff/nixie/issues/3216))
+
+### Bug Fixes
+
+* **web:** open each page at the top of its scrolling panel ([77165d2](https://github.com/zgeoff/nixie/commit/77165d265932e05586a2fa8a22ce7d9f3af3b8eb))
+
+
+### Code Refactoring
+
+* drop the one-time account and agent upgrades ([#3216](https://github.com/zgeoff/nixie/issues/3216)) ([ceb02aa](https://github.com/zgeoff/nixie/commit/ceb02aaaf5ac2c5019e9ebc10b2719b08fef0b09))
+
 ## [0.229.0](https://github.com/zgeoff/nixie/compare/v0.228.0...v0.229.0) (2027-01-02)
 
 
