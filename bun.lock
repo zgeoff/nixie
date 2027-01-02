@@ -1506,9 +1506,9 @@
     "@wringer/gunshi": "0.8.0",
     "@wringer/http": "0.2.0",
     "@wringer/stream": "0.1.20",
-    "@zgeoff/agent-hooks": "0.3.37",
+    "@zgeoff/agent-hooks": "0.3.38",
     "@zgeoff/bun-test-react": "0.3.0",
-    "@zgeoff/chex": "0.10.29",
+    "@zgeoff/chex": "0.10.30",
     "@zgeoff/kysely-bun-sqlite": "0.5.4",
     "@zgeoff/rig": "0.4.3",
     "@zgeoff/std": "0.8.4",
@@ -2515,13 +2515,13 @@
 
     "@wringer/stream": ["@wringer/stream@0.1.20", "", { "dependencies": { "xstate": "5.33.5" }, "peerDependencies": { "@wringer/core": "0.8.0", "zod": "^4.0.0" } }, "sha512-90ob0t1VLAWZuTGLXCrEWWmQNtbjHrnW7RAR44Nks5wRL3wLzxD06bCfFftBpYEIBrnQeX7Rm5FQGDTI90Dhfw=="],
 
-    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.37", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-d/IrLoqhSzo91kgdLcggSe7OC/NukTbnBmGzA/Try0yVktjWX4pTOe4jJhVkZCRpiSn/XimMKY+45UjgJasNEw=="],
+    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.38", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-ag+q4tX6S7Blg89c+QanQZbPtn10I7Koj5kbjLzTaIB6nMURfmvcDzUQqsuLSO57Fz3IKNTYHwd37DHSzZ6ZTA=="],
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.5", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-ACs3hSj1OgnnGXP9sizH2y9OyCVzzzvfkcWiGv8rK88dkgfrmhjeVl4F/CXeZFTk6huBpz1UHNUFFm+lfiwZxA=="],
 
     "@zgeoff/bun-test-react": ["@zgeoff/bun-test-react@0.3.0", "", { "dependencies": { "@happy-dom/global-registrator": "21.0.4", "@testing-library/jest-dom": "7.0.1", "happy-dom": "21.0.4" }, "peerDependencies": { "@testing-library/react": ">=16.0.0", "react": ">=19.0.0", "react-dom": ">=19.0.0", "zustand": ">=5.0.0" }, "optionalPeers": ["zustand"] }, "sha512-spBH9YYWIghP3Hx++r5/4mfJ2dfsi1z1AS3Kf5bAQd3pWBj8LhB0qGg5CSAWpBw56phz7BB9WOGngyzqvvlo6w=="],
 
-    "@zgeoff/chex": ["@zgeoff/chex@0.10.29", "", { "dependencies": { "@zgeoff/commitlint-config": "0.1.2", "@zgeoff/std": "0.8.5", "oxc-parser": "0.163.0", "ts-pattern": "5.9.2", "yaml": "2.9.1" }, "bin": { "chex": "src/cli.ts" } }, "sha512-/t5e1+NVtC4nHBTtZyUdYB2rFMR7OWyvLpU1veOiytNCxU5Ri/hc46ZqXDOvIvrBOcGQCPc9yw5ZEy8KxYgMIw=="],
+    "@zgeoff/chex": ["@zgeoff/chex@0.10.30", "", { "dependencies": { "@zgeoff/commitlint-config": "0.1.2", "@zgeoff/std": "0.8.5", "oxc-parser": "0.163.0", "ts-pattern": "5.9.2", "yaml": "2.9.1" }, "bin": { "chex": "src/cli.ts" } }, "sha512-Eu2Gm5EfqRYQTwxe2PCiTMuj/B2Zn69Dd8B7uzxnsq5ctJBtptqUyP3yIQEeApoF//n1gDrDYOqEbpmsUalbtg=="],
 
     "@zgeoff/commitlint-config": ["@zgeoff/commitlint-config@0.1.2", "", { "peerDependencies": { "@commitlint/cli": ">=21.0.0" } }, "sha512-D5OJIMD4wBDJ4ad1z8LubHoRQNYDRtwu3LCGZj9m2TLmnpLuuN82/myTx6U7pBSteUGpqH19EJhTIthLCi1Vvg=="],
 
