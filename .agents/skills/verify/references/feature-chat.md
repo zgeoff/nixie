@@ -36,11 +36,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - stop: the button "Stop" stands beside "Pause". Press it, then press "Stop the conversation", or
   "Keep it running" to change nothing. The stop interrupts the running turn of every agent in the
   thread and pauses the thread. The thread then reads "Paused" and offers "Resume", also after a
-  reload. The list shows "Stopped." once. Its timers and queued sends stay.
+  reload. Its timers and queued sends stay.
 - cancel: open "Queued sends and timers" in "Options", and press "Cancel queued send" or "Cancel
-  timer". After you cancel a send, the conversation shows "Cancelled" and the action's name. The
-  list holds the sends and timers of the thread on the page. It leaves out a send that has started,
-  and a trigger that waits for something other than a time, such as a mail.
+  timer". The list holds the sends and timers of the thread on the page. It leaves out a send that
+  has started, and a trigger that waits for something other than a time, such as a mail.
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
 - plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
@@ -192,8 +191,8 @@ Check that the original conversation has no new turn. An agent that has already 
 wait gets its heartbeat as soon as you save. To check that it is off, clear the field, save, move
 the clock on with no reply queued, and check that the thread gets no new turn.
 
-To stop a thread, open "Options", press "Stop", then "Stop the conversation", and read the event
-that nixie stored:
+To stop the conversation, open "Options", press "Stop", then "Stop the conversation", and read the
+event that nixie stored:
 
 ```wringer
 bun verify browser click --text Options
@@ -204,8 +203,7 @@ bun verify db query "select kind, clear from events_log where kind = 'conversati
 ```
 
 While it is stopped, queue a reply and send a message, and read that no reply comes. Press "Resume",
-and read the reply. To check a pause, do the same with "Pause". Start fresh, pause, stop and retry
-work the same way in a second thread, which you open at `/threads/new`.
+and read the reply. To check a pause, do the same with "Pause" and "Resume".
 
 To cancel a timer, queue a reply that sets one, and send a message. Read the conversation's triggers
 before and after you cancel it, and check that the timer's row is gone:
