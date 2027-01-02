@@ -24,14 +24,17 @@ import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import type { SubjectRef } from '../../system/modules/types.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
+import type { ItemOwners } from '../../system/owners/types.ts';
+import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import type { ThreadLogMessage } from '../../system/timeline/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ChangeStatus } from './change-status.tsx';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
+import { formatEntryWords } from './format-entry-words.ts';
 import { MomentDraftConflict } from './moment-draft-conflict.tsx';
 import type { MomentPartProps, MomentRead } from './types.ts';
 import { useMomentChange } from './use-moment-change.ts';
@@ -73,6 +76,7 @@ function EdgePicker(props: EdgePickerProps): ReactNode {
   const draft = useMomentDraft({ first: moment.first.subject, last: moment.last.subject });
   const change = useMomentChange('moments.edit', moment, props.onClosed);
   const around = useMessagesAround(moment);
+  const owners = useItemOwners();
   const isOutdated = draft.isOutdated && !change.isPending;
   const first = draft.value.first;
   const last = draft.value.last;
@@ -129,6 +133,7 @@ function EdgePicker(props: EdgePickerProps): ReactNode {
           <List aria-label="Messages to pick from" density="compact">
             {around.messages.map((message, index) => (
               <EdgeRow
+                agents={owners.options}
                 isIncluded={hasBoth && index >= firstIndex && index <= lastIndex}
                 isFirst={isMessage(first, message.messageID)}
                 isLast={isMessage(last, message.messageID)}
@@ -270,6 +275,7 @@ function MoreMessages(props: MoreMessagesProps): ReactNode {
 }
 
 interface EdgeRowProps {
+  readonly agents: ItemOwners['options'];
   readonly threadID: string;
   readonly message: ThreadLogMessage;
   readonly isFirst: boolean;
@@ -281,6 +287,7 @@ interface EdgeRowProps {
 
 function EdgeRow(props: EdgeRowProps): ReactNode {
   const message = props.message;
+  const modules = useWebModules();
   const subject = { type: MESSAGE_SUBJECT_TYPE, id: message.messageID };
 
   return (
@@ -312,7 +319,7 @@ function EdgeRow(props: EdgeRowProps): ReactNode {
         </>
       }
       lead={<Dot tone={props.isIncluded ? 'sky' : 'plain'} />}
-      title={formatEntrySpeaker(message, props.threadID)}
+      title={formatEntrySpeaker(message, props.threadID, props.agents)}
     >
       {message.text !== null && message.who === 'user' ? (
         <MessageBubble>
@@ -320,7 +327,7 @@ function EdgeRow(props: EdgeRowProps): ReactNode {
         </MessageBubble>
       ) : (
         <p className={css({ whiteSpace: 'pre-wrap' })}>
-          {message.text === null ? 'No text' : formatOutsideText(message.text)}
+          {message.text === null ? 'No text' : formatEntryWords(message, message.text, modules)}
         </p>
       )}
       {message.isCut ? <Note>Partial message</Note> : null}

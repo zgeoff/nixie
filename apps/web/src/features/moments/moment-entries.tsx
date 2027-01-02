@@ -20,6 +20,7 @@ import { ReplyText } from '../../system/text/reply-text.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
+import { formatEntryWords } from './format-entry-words.ts';
 import type { MomentEntry, MomentMessage, MomentToolUse } from './types.ts';
 
 export interface MomentEntriesProps {
@@ -74,7 +75,8 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
   const [forgotten, setForgotten] = useState(false);
   const text = forgotten ? null : entry.text;
   const mine = entry.who === 'user';
-  const FileView = useWebModules().find((module) => module.FileView !== undefined)?.FileView;
+  const modules = useWebModules();
+  const FileView = modules.find((module) => module.FileView !== undefined)?.FileView;
   const queryClient = useQueryClient();
   const subject = { type: MESSAGE_SUBJECT_TYPE, id: entry.messageID };
 
@@ -140,9 +142,11 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
           ) : (
             <Reply summary={actions}>
               {entry.who === 'assistant' ? (
-                <ReplyText text={formatOutsideText(text)} />
+                <ReplyText text={formatEntryWords(entry, text, modules)} />
               ) : (
-                <span className={css({ whiteSpace: 'pre-wrap' })}>{formatOutsideText(text)}</span>
+                <span className={css({ whiteSpace: 'pre-wrap' })}>
+                  {formatEntryWords(entry, text, modules)}
+                </span>
               )}
             </Reply>
           )}
