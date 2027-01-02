@@ -17,6 +17,9 @@ import { writeReachRulings } from './write-reach-rulings.ts';
 import type { ReachRuling } from './write-reach-rulings.ts';
 
 export interface WorkNetworkDeps extends Pick<ActDeps, 'context' | 'env'> {
+  // A worker can open several independent networks in a round.
+  readonly workerScope?: Reach['scope'];
+
   // How a ruling is written, for a worker whose commits stop with it.
   readonly write: KernelContext['write'];
 }
@@ -89,10 +92,11 @@ export async function openWorkNetwork(
 
   const ended = AbortSignal.any([asked.signal, context.signal, end.signal]);
 
-  const refusals = context.refusedPlaces.open(by, [
-    ...named.map((entry) => entry.place),
-    ...malformed.map(() => MALFORMED_PLACE),
-  ]);
+  const refusals = context.refusedPlaces.open(
+    by,
+    [...named.map((entry) => entry.place), ...malformed.map(() => MALFORMED_PLACE)],
+    deps.workerScope,
+  );
 
   ended.addEventListener('abort', refusals.end, { once: true });
 

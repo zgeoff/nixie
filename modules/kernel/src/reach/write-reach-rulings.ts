@@ -59,7 +59,7 @@ export async function writeReachRulings(
         },
         payload: {
           feature: by.feature,
-
+          actorID: by.origin?.actor.id ?? null,
           origin: entry.place.origin,
           within: entry.place.within,
           reason: ktx.scrubText(entry.reason),
@@ -79,7 +79,11 @@ function buildPlaceKey(
   // different rulings without changing either from one round to the next.
   const place = entry.place;
   const parts = [by.feature, place.origin, place.within];
-  const key = entry.scope === undefined ? parts : [...parts, entry.scope];
+
+  const key =
+    entry.scope === undefined && by.origin === undefined
+      ? parts
+      : [...parts, entry.scope, by.origin?.actor.id];
 
   const bytes = new TextEncoder().encode(JSON.stringify(key));
 

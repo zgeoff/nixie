@@ -80,6 +80,7 @@ scripts 0 create-scripts f2c72cd746e4fe2175c3684d4d30366887a59dce76e2757fdd3de0d
 screens 0 create-widget-versions 24fe13976e577efeebcc9a11b498022486263a784804ef68829d4b38c45a63b2
 screens 1 create-screens 105048a53bb8f9c9855d39cca316c89133b21c46e13012ced310ad776e3bc686
 kernel event 0 add-action-work
+kernel event 1 add-reach-actor
 threads event 0 use-account-operations
 agent event 0 name-request-account
 spending event 0 record-inference-cost

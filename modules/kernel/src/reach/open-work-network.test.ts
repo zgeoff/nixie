@@ -25,6 +25,7 @@ async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map
   const rules: {
     readonly places: Map<string, Ruling['kind'] | 'fault'>;
     ofCalls: Ruling['kind'];
+    blockedActor?: string;
   } = { places: new Map(), ofCalls: 'allow' };
 
   const asked: unknown[] = [];
@@ -61,7 +62,11 @@ async function setupTest(formerOperations: ReadonlyMap<string, string> = new Map
         asked.push(input);
       }
 
-      const placeKind = rules.places.get(contact?.origin ?? '') ?? 'allow';
+      const placeKind =
+        input.actor.id === rules.blockedActor
+          ? 'deny'
+          : (rules.places.get(contact?.origin ?? '') ?? 'allow');
+
       const callKind = input.actor.id === 'assistant' ? rules.ofCalls : 'allow';
 
       if (isReach && placeKind === 'fault') {
@@ -371,6 +376,7 @@ test('it records a ruling that is new or has changed, and no other', async () =>
       kind: 'present',
       payload: {
         feature: 'ferry',
+        actorID: null,
         origin: 'https://north.example',
         within: null,
         reason: 'the test says so',
@@ -380,6 +386,7 @@ test('it records a ruling that is new or has changed, and no other', async () =>
       kind: 'present',
       payload: {
         feature: 'ferry',
+        actorID: null,
         origin: 'https://north.example',
         within: null,
         reason: 'the test says so',
@@ -874,4 +881,48 @@ test('it accepts a retired operation only as historical cover for the original f
   expect(other.refused).toHaveLength(1);
   expect(denied.refused).toHaveLength(1);
   expect(retired.kind).toBe('unreachable');
+});
+
+test('it records two callers separately and keeps a refusal through the other caller’s success', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: { purpose: 'boarding' } };
+  const reaches = [{ origin: place, scope }];
+
+  const denied = ctx.host.capability({ id: 'assistant', label: 'Assistant' }, [
+    'ferry.watch',
+  ]).origin;
+
+  const allowed = ctx.you.origin;
+
+  ctx.rules.blockedActor = denied.actor.id;
+
+  for (const origin of [denied, allowed, denied, allowed]) {
+    const network = await ctx.open(reaches, { origin });
+
+    network.close();
+    ctx.clock.advance(1000);
+  }
+
+  const refused = await ctx.readRefused();
+  const history = await ctx.readKindPayloads('kernel.reach-ruled');
+
+  expect([history.length, refused.length]).toStrictEqual([2, 1]);
+
+  expect(history).toMatchObject([
+    { kind: 'present', payload: { actorID: denied.actor.id } },
+    { kind: 'present', payload: { actorID: allowed.actor.id } },
+  ]);
+
+  expect(refused[0]?.sinceMs).toBe(0);
+  delete ctx.rules.blockedActor;
+
+  const resumed = await ctx.open(reaches, { origin: denied });
+
+  resumed.close();
+
+  const after = await ctx.readRefused();
+
+  expect(after).toBeEmpty();
 });

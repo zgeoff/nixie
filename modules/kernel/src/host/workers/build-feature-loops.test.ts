@@ -502,3 +502,36 @@ test('it separates scoped reaches at the same site and closes them at the end of
 
   await expect(kept.send()).rejects.toMatchObject({ name: 'PlaceRefusedError' });
 });
+
+test('it remembers when one scoped refusal began until the worker stops naming that account', async () => {
+  const ctx = await setupTest();
+
+  const origin = 'https://mail.example';
+
+  const reaches = ['east', 'west'].map((id) => ({
+    origin,
+    scope: { uses: [{ type: 'mail.letter', id }], input: { id } },
+  }));
+
+  ctx.poll.reaches = () => reaches;
+  ctx.poll.work = () => Promise.resolve();
+  ctx.rules.refused = 'east';
+
+  await ctx.runWorker('mail.poll');
+
+  ctx.clock.advance(30_000);
+  reaches.reverse();
+
+  await ctx.runWorker('mail.poll');
+
+  const still = await ctx.capability().act('kernel.status', {});
+
+  ctx.poll.reaches = () => reaches.slice(0, 1);
+
+  await ctx.runWorker('mail.poll');
+
+  const cleared = await ctx.capability().act('kernel.status', {});
+
+  expect(still).toMatchObject({ kind: 'done', value: { refusedPlaces: [{ sinceMs: 0, origin }] } });
+  expect(cleared).toMatchObject({ kind: 'done', value: { refusedPlaces: [] } });
+});
