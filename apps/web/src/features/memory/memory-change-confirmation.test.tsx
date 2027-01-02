@@ -70,6 +70,22 @@ test('it does not let you forget an item while the page catches up', () => {
   expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
 });
 
+test('it focuses the safe answer of a change that you can undo', () => {
+  const rendered = render(
+    <MemoryChangeConfirmation
+      change="retire"
+      item={buildMockMemoryItem()}
+      onClosed={() => {}}
+      onForgotten={() => {}}
+      state="active"
+      version={1}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByRole('button', { name: 'Keep it as it is' })).toHaveFocus();
+});
+
 test('it focuses the safe answer and cancels a forget on Escape', async () => {
   const user = userEvent.setup();
   const onClosed = mock(() => {});

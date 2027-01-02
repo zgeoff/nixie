@@ -20,6 +20,7 @@ export function ChangeDialog(props: ChangeDialogProps): ReactNode {
       isPending={question.isPending}
       onClose={question.onCancel}
       onSubmit={question.onConfirm}
+      startsAtCancel={change !== 'move'}
       status={question.status}
       submitLabel={question.confirmLabel}
     >
