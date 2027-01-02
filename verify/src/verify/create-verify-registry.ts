@@ -319,6 +319,16 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.deliverGmail.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverGmail, input),
     })
+    .action({
+      name: 'end-google-sign-in',
+      summary:
+        'End the sign-in of --account at the stand-in for Google. nixie hears of it at its next request with that account, such as its next look for new mail',
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.endGoogleSignIn.input,
+      data: controlRoutes.endGoogleSignIn.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.endGoogleSignIn, input),
+    })
     .command({
       path: ['gmail', 'sent'],
       summary: 'List each mail that nixie sent from an account of the stand-in for Google',

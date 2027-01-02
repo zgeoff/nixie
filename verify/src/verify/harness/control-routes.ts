@@ -404,6 +404,13 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ account: z.string() }),
   },
+  endGoogleSignIn: {
+    path: '/control/end-google-sign-in',
+    input: z.strictObject({
+      account: z.string().min(1).default(standInAccounts[0].address),
+    }),
+    output: z.strictObject({ account: z.string() }),
+  },
   gmailSent: {
     path: '/control/gmail-sent',
     input: z.strictObject({}),

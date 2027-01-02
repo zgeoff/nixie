@@ -6,7 +6,7 @@ import type { GoogleAPI } from './start-google-api.ts';
 
 type GoogleHandlers = Pick<
   ControlHandlers,
-  'calendarWritten' | 'deliverGmail' | 'driveFiles' | 'gmailSent'
+  'calendarWritten' | 'deliverGmail' | 'driveFiles' | 'endGoogleSignIn' | 'gmailSent'
 >;
 
 // Puts mail in the accounts of the stand-in for Google, and reads what nixie wrote there. api is null
@@ -37,6 +37,20 @@ export function buildGoogleHandlers(api: Pick<GoogleAPI, 'google'> | null): Goog
         subject: mail.subject,
         text: mail.text,
       });
+
+      return { account: account.address };
+    },
+    endGoogleSignIn: (asked) => {
+      const google = getGoogle();
+      const account = standInAccounts.find((one) => one.address === asked.account);
+
+      if (account === undefined) {
+        const known = standInAccounts.map((one) => one.address).join(', ');
+
+        throw new Error(`the stand-in for Google has no account ${asked.account}, only ${known}`);
+      }
+
+      google.endGrants(account.address);
 
       return { account: account.address };
     },
