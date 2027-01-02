@@ -1,5 +1,6 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation, PrepareContext } from '@heynixie/kernel';
+import { collectTextParts, escapeLinkTags } from '@heynixie/page-text';
 import type { PageGuest, PageReader } from '@heynixie/page-text';
 import { z } from 'zod';
 import {
@@ -16,8 +17,6 @@ import { toThreadID } from '../state/to-thread-id.ts';
 import type { LinkedText, MailOptions, MailScope } from '../types.ts';
 import { startTimeLimit } from '../utils/start-time-limit.ts';
 import { collectMailLinks } from './collect-mail-links.ts';
-import { collectTextParts } from './collect-text-parts.ts';
-import { escapeLinkTags } from './escape-link-tags.ts';
 import { describeMailRefusal, mailRefusal, refuseMail } from './refuse-mail.ts';
 import type { MailRefusal } from './refuse-mail.ts';
 import { renderPlainLinks } from './render-plain-links.ts';

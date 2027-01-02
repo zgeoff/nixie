@@ -1,20 +1,25 @@
-import { done, field, refuse } from '@heynixie/kernel';
-import type { ActionOrigin, Description, Operation, WriteTx } from '@heynixie/kernel';
+import { SendRefusedError, field, refuse } from '@heynixie/kernel';
+import type { ActionOrigin, Description, Operation, WriteTx, done } from '@heynixie/kernel';
 import { z } from 'zod';
 import { accountRefusal } from '../accounts/account-refusal.ts';
 import type { AccountRefusal } from '../accounts/account-refusal.ts';
 import { describeAccountRefusal } from '../accounts/describe-account-refusal.ts';
+import type { CallContext } from '../accounts/make-account-caller.ts';
 import { readIsOffered } from '../accounts/read-is-offered.ts';
 import { ACCOUNT_SUBJECT_TYPE, APIS_ORIGIN, READS_ACCOUNTS, SEEN_KIND } from '../constants.ts';
 import type { AccountID, GoogleScope, Permission } from '../types.ts';
+import { GoogleAnswerError } from '../wire/google-answer-error.ts';
 import { makeAskGoogle } from '../wire/make-ask-google.ts';
 import { SignInEndedError } from '../wire/sign-in-ended-error.ts';
-import { READ_TRIES, REQUEST_LIMIT_MS, WAIT_MS } from './constants.ts';
+import { toRefusedError } from '../wire/to-refused-error.ts';
+import { READ_LIMIT_MS, READ_TRIES, WAIT_MS } from './constants.ts';
 import { readSettled } from './read-settled.ts';
 import type { SettledAsk } from './read-settled.ts';
 import { settledItem } from './settled-item.ts';
 import type { SettledItem } from './settled-item.ts';
 import type { GoogleLine, ServiceDeps } from './types.ts';
+
+export type ReadDeps = Pick<ServiceDeps, 'ownerName' | 'callAccount'>;
 
 interface ReadInput {
   readonly accountID?: string | undefined;
@@ -29,10 +34,9 @@ interface AskedRead<Input> {
 
 interface RecordedRead<Input> extends AskedRead<Input> {
   readonly accountID: AccountID;
-  readonly actionID: string;
 }
 
-export interface ReadLine extends GoogleLine {
+export interface ReadLine extends GoogleLine, Pick<CallContext, 'network'> {
   // Who reads, and what led to it.
   readonly action: ActionOrigin;
 }
@@ -55,25 +59,21 @@ interface GoogleRead<Input extends ReadInput, Output, Found> {
     tx: WriteTx<GoogleScope>,
     asked: RecordedRead<Input>,
     found: Found,
-  ) => Promise<Output>;
+  ) => Promise<ReturnType<typeof done<Output>> | ReturnType<typeof refuse<AccountRefusal>>>;
 }
 
 type ReadEnd<Found> =
   | { readonly kind: 'found'; readonly found: Found }
   | { readonly kind: 'sign-in-ended' };
 
-interface ReadIntent<Input> {
-  readonly accountID: AccountID;
+interface ReadIntent<Input> extends RecordedRead<Input> {
   readonly address: string;
-  readonly actionID: string;
-  readonly input: Input;
-  readonly item: SettledItem | null;
 }
 
 // A read of one of the account's services. When Google stays silent, the caller hears that no answer
 // came.
 export function buildGoogleRead<Input extends ReadInput, Output, Found>(
-  deps: ServiceDeps,
+  deps: ReadDeps,
   spec: GoogleRead<Input, Output, Found>,
 ): Operation<
   GoogleScope,
@@ -143,7 +143,6 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
         : tx.send({
             accountID: settled.account.accountID,
             address: settled.account.address,
-            actionID: tx.action.id,
             input,
             item: settled.item,
           });
@@ -152,13 +151,12 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
       intent: z.object({
         accountID: field.id(ACCOUNT_SUBJECT_TYPE),
         address: z.string(),
-        actionID: z.string(),
         input: spec.input,
         item: settledItem.nullable(),
       }),
       retry: { kind: 'repeatable' },
       whenUnknown: 'fail',
-      timeLimitMs: REQUEST_LIMIT_MS,
+      timeLimitMs: READ_LIMIT_MS,
       tries: () => READ_TRIES,
       waitMs: WAIT_MS,
       attempt: async (intent, context) => {
@@ -170,6 +168,7 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
             address: intent.address,
             ask,
             action: context.action,
+            network: context.network,
             read: context.read,
             signal: context.signal,
           });
@@ -180,21 +179,28 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
             return { kind: 'sign-in-ended' };
           }
 
+          if (error instanceof GoogleAnswerError) {
+            throw error.isMissing
+              ? new SendRefusedError('Gmail no longer has this mail.', { changed: 'nothing' })
+              : toRefusedError(error.reply);
+          }
+
           throw error;
         }
       },
-      record: async (tx, intent, outcome) => {
+      record: (tx, intent, outcome) => {
         const end = outcome.kind === 'done' ? outcome.sent : null;
 
         if (end?.kind === 'found') {
-          const output = await spec.record(tx, intent, end.found);
-
-          return done(output);
+          return spec.record(tx, intent, end.found);
         }
 
-        return end === null
-          ? undefined
-          : refuse({ kind: 'sign-in-again' as const, accountID: intent.accountID });
+        const refused =
+          end === null
+            ? undefined
+            : refuse({ kind: 'sign-in-again' as const, accountID: intent.accountID });
+
+        return Promise.resolve(refused);
       },
     },
   };

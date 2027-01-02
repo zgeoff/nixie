@@ -1,5 +1,6 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
+import { escapeLinkTags } from '@heynixie/page-text';
 import { z } from 'zod';
 import { isSentBy } from '../arrivals/is-mail-match.ts';
 import { senderFilter } from '../arrivals/mail-match.ts';
@@ -10,7 +11,6 @@ import type { OpenedMail } from '../state/read-mails.ts';
 import { toMailID } from '../state/to-mail-id.ts';
 import { toThreadID } from '../state/to-thread-id.ts';
 import type { MailOptions, MailRow, MailScope } from '../types.ts';
-import { escapeLinkTags } from './escape-link-tags.ts';
 import { readHasMail } from './read-has-mail.ts';
 import { describeMailRefusal, mailRefusal, refuseMail } from './refuse-mail.ts';
 import type { MailRefusal } from './refuse-mail.ts';

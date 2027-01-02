@@ -5,7 +5,7 @@ import { ACCOUNT_SUBJECT_TYPE, PERMISSIONS } from '../constants.ts';
 const accountID = field.id(ACCOUNT_SUBJECT_TYPE);
 const choice = z.object({ accountID, address: field.outsideText() });
 
-// Why no account fits a call, for the refusal of every tool of the three services.
+// Why a tool of any of the three services did nothing. A read of a mail adds the last two.
 export const accountRefusal = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('no-account') }),
   z.object({
@@ -22,6 +22,8 @@ export const accountRefusal = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('unknown-item') }),
   z.object({ kind: z.literal('mixed-accounts') }),
+  z.object({ kind: z.literal('no-part') }),
+  z.object({ kind: z.literal('no-conversation') }),
 ]);
 
 export type AccountRefusal = z.infer<typeof accountRefusal>;

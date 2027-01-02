@@ -1,6 +1,9 @@
 // A request that hears nothing for this long is given up on. An upload can take Google longer to answer.
 export const REQUEST_LIMIT_MS = 15_000;
 
+// The same for a read, whose answer can be a whole attachment.
+export const READ_LIMIT_MS = 20_000;
+
 // One more try after the first, for a read whose caller still waits.
 export const READ_TRIES = 2;
 

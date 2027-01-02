@@ -1,21 +1,21 @@
 import type { Files, StagedFile } from '@heynixie/files';
-import { done, field, refuse } from '@heynixie/kernel';
+import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
 import { decodeCharset, parseContentType } from '@heynixie/mail-text';
+import { collectTextParts } from '@heynixie/page-text';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { ACCOUNT_SUBJECT_TYPE } from '../../constants.ts';
+import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
-import { accountIDSchema } from '../../state/account-id-schema.ts';
-import { collectTextParts } from '../../words/collect-text-parts.ts';
+import { buildGoogleRead } from '../../sends/build-google-read.ts';
+import type { ReadDeps } from '../../sends/build-google-read.ts';
+import { createGmail } from '../../wire/gmail/create-gmail.ts';
 import { toShown } from '../../words/to-shown.ts';
 import { MESSAGE_SUBJECT_TYPE, MOST_FILE_BYTES } from '../constants.ts';
-import type { GmailRefusal } from '../gmail-refusal.ts';
 import { buildMailFacts } from '../mail/build-mail-facts.ts';
 import { collectMailContent } from '../mail/collect-mail-content.ts';
 import type { MailAttachment } from '../mail/collect-mail-content.ts';
 import type { MailFacts } from '../mail/mail-facts.ts';
 import { writeSeenMail } from '../mail/write-seen-mail.ts';
-import { buildGmailRead } from './build-gmail-read.ts';
-import type { GmailReadDeps } from './build-gmail-read.ts';
 
 const attachmentInput = z.strictObject({
   messageID: field
@@ -61,12 +61,12 @@ interface FoundAttachment {
 
 const PART_BYTES = 20_000;
 
-interface AttachmentDeps extends GmailReadDeps {
+interface AttachmentDeps extends ReadDeps {
   readonly files: Pick<Files, 'stage' | 'save'>;
 }
 
 export function buildMailReadAttachment(deps: AttachmentDeps) {
-  return buildGmailRead<
+  return buildGoogleRead<
     z.output<typeof attachmentInput>,
     z.output<typeof attachmentOutput>,
     FoundAttachment
@@ -76,14 +76,15 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
       'Reads one Gmail attachment and returns its text in parts or a file ID. Use an attachment ID from gmail_read. For an image, picture holds its file ID in scripts. For other attachments without text, such as PDFs, file holds the file ID. You can read attachments up to 25 MiB.',
     input: attachmentInput,
     output: attachmentOutput,
-    sentence: 'Read an attachment of a mail',
+    permission: 'gmail',
+    contacts: [GMAIL_ORIGIN],
+    describe: () => ({ sentence: 'Read an attachment of a mail', fields: [] }),
     pickItemID: (input) => input.messageID,
-    read: async (gmail, asked, context) => {
-      const googleID = asked.googleID;
+    read: async (asked, line) => {
+      invariant(asked.item, 'a read of an attachment names its mail');
 
-      if (googleID === null) {
-        return { kind: 'refused', refusal: { kind: 'unknown-item' } };
-      }
+      const googleID = asked.item.googleID;
+      const gmail = createGmail(deps.callAccount, line, line.accountID);
 
       const message = await gmail.readMessage(googleID, 'full');
 
@@ -92,11 +93,17 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
       );
 
       if (file === undefined) {
-        return { kind: 'refused', refusal: { kind: 'no-attachment' } };
+        throw new SendRefusedError(
+          'The mail has no attachment with this ID. gmail_read lists the ones it has.',
+          { changed: 'nothing' },
+        );
       }
 
       if (file.bytes > MOST_FILE_BYTES) {
-        return { kind: 'refused', refusal: { kind: 'too-big' } };
+        throw new SendRefusedError(
+          'The attachment is over 25 MiB, which is the most that nixie reads.',
+          { changed: 'nothing' },
+        );
       }
 
       const kind = pickContentKind(file.type);
@@ -110,16 +117,16 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
       if (kind !== 'text') {
         const staged = await deps.files.stage(
           { name: file.name, mediaType: file.type, bytes },
-          context,
+          line,
         );
 
-        return { kind: 'found', found: { ...found, content: { kind, staged } } };
+        return { ...found, content: { kind, staged } };
       }
 
       const type = parseContentType(file.part.headers.get('content-type')?.[0]);
       const text = decodeCharset(bytes, type.parameters.get('charset') ?? 'utf8');
 
-      return { kind: 'found', found: { ...found, content: { kind, text } } };
+      return { ...found, content: { kind, text } };
     },
     record: async (tx, asked, found) => {
       const ids = await writeSeenMail(tx, {
@@ -134,7 +141,7 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
       const text = parts[number - 1];
 
       if (text === undefined) {
-        return refuse<GmailRefusal>({ kind: 'no-part' });
+        return refuse({ kind: 'no-part' as const });
       }
 
       const saved =
@@ -145,7 +152,7 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
             });
 
       return done({
-        accountID: accountIDSchema.parse(asked.accountID),
+        accountID: asked.accountID,
         name: toShown(found.file.name),
         type: toShown(found.file.type),
         bytes: found.file.bytes,

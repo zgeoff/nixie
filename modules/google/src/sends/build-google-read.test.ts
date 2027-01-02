@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { DAY_MS } from '../../constants.ts';
-import { startGoogleHost } from '../../test-utils/start-google-host.ts';
+import { DAY_MS } from '../constants.ts';
+import { startGoogleHost } from '../test-utils/start-google-host.ts';
 
 async function setupTest() {
   const host = await startGoogleHost();
@@ -53,30 +53,19 @@ test('it reads again within seconds after an error of Google', async () => {
   expect(ended.tookMs).toBeWithin(1000, 3000);
 });
 
-test('it waits out a short wait that Google asks for, and ends at a long one with its length', async () => {
+test('it waits out a wait that Google asks for', async () => {
   const ctx = await setupTest();
 
-  const waits = ['25', '600'];
-
   ctx.google.answers.set(ctx.listAddress, () => {
-    const wait = waits.shift();
+    ctx.google.answers.delete(ctx.listAddress);
 
-    return wait === undefined
-      ? Response.json({ messages: [] })
-      : new Response('', { status: 429, headers: { 'retry-after': wait } });
+    return new Response('', { status: 429, headers: { 'retry-after': '45' } });
   });
 
   const ended = await ctx.actOverTime('google.mail-search', { query: 'ladder' });
 
-  expect(ended.result).toMatchObject({
-    kind: 'sent',
-    outcome: {
-      kind: 'failed',
-      reason: 'Google asks to wait 600 seconds before the next request.',
-    },
-  });
-
-  expect(ended.tookMs).toBe(30_000);
+  expect(ended.result).toMatchObject({ kind: 'done', value: { messages: [] } });
+  expect(ended.tookMs).toBeGreaterThanOrEqual(45_000);
 });
 
 test('it asks for a new sign-in when Google ended this one, and asks Google for nothing', async () => {

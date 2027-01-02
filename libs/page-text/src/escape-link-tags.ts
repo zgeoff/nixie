@@ -1,4 +1,4 @@
-import { stripLinkMarks } from '@heynixie/page-text';
+import { stripLinkMarks } from './strip-link-marks.ts';
 
 // Takes from an outside text what reads like nixie's own mark or tag of a link, such as
 // [L7 · bank.example], so every one that the assistant sees is nixie's. A character that shows nothing

@@ -9,7 +9,7 @@ const PERMISSION_WORDS = {
   drive: 'Drive',
 } as const;
 
-// What the assistant hears when no account fits its call.
+// What the assistant hears when a call did nothing.
 export function describeAccountRefusal(refusal: AccountRefusal, ownerName: string): string {
   const owner = toSentenceStart(ownerName);
   const page = 'on the Google page, at /google';
@@ -51,5 +51,7 @@ export function describeAccountRefusal(refusal: AccountRefusal, ownerName: strin
       { kind: 'mixed-accounts' },
       () => 'These items belong to two Google accounts. Make one call for each account.',
     )
+    .with({ kind: 'no-part' }, () => 'The text has no such part. parts says how many it has.')
+    .with({ kind: 'no-conversation' }, () => 'A mail can only be read from a thread.')
     .exhaustive();
 }
