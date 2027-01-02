@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CALL_REFUSALS, describeCallRefusal } from '../refusals/call-refusals.ts';
 import { CALLS_VALUES } from '../settings/build-calls-settings.ts';
@@ -30,6 +30,15 @@ export function buildChange(
 > {
   const speech = parts.options.speech;
 
+  const readTarget = async (tx: ReadTx<CallsScope>, given: z.infer<typeof input>) => {
+    const before = await parts.settings.read(tx);
+
+    const id = given.connectionID ?? before.values.connectionID;
+    const target = id === undefined ? null : await speech.describe(tx.wired, id);
+
+    return { before, target };
+  };
+
   return {
     description:
       'Changes how calls work, such as the voice, do not disturb or what a minute costs.',
@@ -38,36 +47,27 @@ export function buildChange(
     refusal,
     describeRefusal: describeCallRefusal,
     check: async (given, tx) => {
-      const current = await parts.settings.read(tx);
+      const read = await readTarget(tx, given);
 
-      const connectionID = given.connectionID ?? current.values.connectionID;
-
-      const access =
-        connectionID === undefined ? null : await speech.describe(tx.wired, connectionID);
-
-      if (given.connectionID !== undefined && access?.origin === null) {
+      if (given.connectionID !== undefined && read.target?.origin === null) {
         return refuse({ kind: 'unsupported' } as const);
       }
 
-      const service = access?.speaker ?? speech.suggestion;
+      const service = read.target?.speaker ?? speech.suggestion;
 
       return given.voice === undefined || service.voices.includes(given.voice)
         ? undefined
         : refuse({ kind: 'no-voice' as const });
     },
     impact: async (given, tx) => {
-      const target =
-        given.connectionID === undefined
-          ? null
-          : await speech.describe(tx.wired, given.connectionID);
+      const read = await readTarget(tx, given);
 
-      return { ...CALL_IMPACTS.settles, uses: target?.uses ?? [] };
+      return { ...CALL_IMPACTS.settles, uses: read.target?.uses ?? [] };
     },
     describe: async (given, tx) => {
-      const before = await parts.settings.read(tx);
+      const read = await readTarget(tx, given);
 
-      const id = given.connectionID ?? before.values.connectionID;
-      const target = id === undefined ? null : await speech.describe(tx.wired, id);
+      const target = read.target;
 
       const fields = Object.entries(given)
         .filter(([key]) => key !== 'connectionID')
@@ -87,7 +87,7 @@ export function buildChange(
               ]),
           ...fields,
         ],
-        basis: JSON.stringify([before.values, target?.basis]),
+        basis: JSON.stringify([read.before.values, target?.basis]),
       };
     },
     apply: async (tx, given) => {

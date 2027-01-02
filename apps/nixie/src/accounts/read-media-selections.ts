@@ -21,7 +21,13 @@ export async function readMediaSelections(
 
     for (const profile of profiles) {
       if (profile.connectionID !== undefined) {
-        const rates = Object.entries(profile.resolutions ?? profile.dollars).map(
+        const sizes = Object.entries(profile.dollars);
+        const resolutions = Object.entries(profile.resolutions ?? {});
+
+        // A size can have its own rate even when the provider also quotes by resolution.
+        const samePrice = sizes.every(([, price]) => price === profile.resolutions?.['1K']);
+
+        const rates = (samePrice ? resolutions : [...sizes, ...resolutions]).map(
           ([unit, dollars]) => ({ unit, dollars }),
         );
 

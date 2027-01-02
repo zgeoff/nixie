@@ -150,7 +150,7 @@ async function readReady<Profile>(
       : {
           grantID: connection.route.grantID,
           accountPurpose: facts.purpose,
-          priceBasis: JSON.stringify(model.prices),
+          priceBasis: choice.priceBasis ?? JSON.stringify(model.prices),
         }),
   };
 

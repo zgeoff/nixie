@@ -199,6 +199,66 @@ async function setupTest() {
   };
 }
 
+test('it closes a pending price change when the selected account rotates, even without an account in the edit', async () => {
+  const ctx = await setupTest();
+
+  const listening = await ctx.desk.act('models.connect', {
+    provider: 'gemini',
+    label: 'Canopy',
+    key: 'pine-cedar-spruce',
+  });
+
+  invariant(listening.kind === 'done');
+
+  const connectionID = listening.value.connectionID;
+
+  await ctx.desk.act('models.allow', { connectionID, purpose: 'recordings' });
+  await ctx.desk.act('recordings.change', { connectionID });
+
+  const rule = await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'Review rates', ruling: 'ask', effects: ['calls.change', 'recordings.change'] },
+  });
+
+  invariant(rule.kind === 'done');
+
+  const assistant = ctx.nixie.host.capability(
+    ctx.nixie.actors.assistant,
+    ['calls.change', 'recordings.change'],
+    {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    },
+  );
+
+  const speech = await assistant.act('calls.change', { dollarsPerMinute: 0.15 });
+  const audio = await assistant.act('recordings.change', { dollarsPerQuestion: 0.17 });
+
+  expect([speech.kind, audio.kind]).toStrictEqual(['asked', 'asked']);
+
+  const rotate = (id: string) =>
+    ctx.desk.act('models.replace', {
+      connectionID: id,
+      expectedRevision: 1,
+      sameAccount: true,
+      key: 'garden-orchard-leaves',
+    });
+
+  await rotate(connectionID);
+
+  const one = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  await rotate(ctx.connectionID);
+
+  const none = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(one.kind === 'done' && none.kind === 'done');
+
+  expect([one.value.map((card) => card.operation), none.value]).toStrictEqual([
+    ['calls.change'],
+    [],
+  ]);
+});
+
 test('it names the missing speech permission on both the call settings and a refused call', async () => {
   const ctx = await setupTest();
 

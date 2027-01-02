@@ -446,6 +446,30 @@ test('it draws with the other provider when the assistant names its profile', as
   ]);
 });
 
+test('it shows the prices of sizes as well as resolutions when they differ on one account', async () => {
+  const ctx = await setupTest();
+  const connectionID = await ctx.connect('openai-key', 'pool-gate-rafters');
+  const models = await ctx.act('models.read', {});
+
+  expect(models).toMatchObject({
+    connections: [
+      {
+        connectionID,
+        choices: [
+          expect.objectContaining({
+            purpose: 'pictures',
+            rates: expect.arrayContaining([
+              { unit: '1536x1024', dollars: 0.05 },
+              { unit: '1K', dollars: 0.06 },
+              { unit: '2K', dollars: 0.12 },
+            ]),
+          }),
+        ],
+      },
+    ],
+  });
+});
+
 test('it explains a disabled account on a drawing profile while another can draw', async () => {
   const ctx = await setupTest();
   const other = await ctx.connect('gemini', 'lily-cabin-thrush');

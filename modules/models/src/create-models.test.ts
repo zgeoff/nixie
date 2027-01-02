@@ -903,6 +903,44 @@ test('it keeps a provider that you disconnected apart from the first choice acro
   });
 });
 
+test('it keeps the original token prices across a retry and uses the new prices on a fresh turn', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('orchard', 'fern-rain-rose');
+
+  const setPrice = (input: number) =>
+    ctx.act('models.set-model', {
+      provider: 'orchard',
+      id: 'pine',
+      model: { contextWindow: 100_000, efforts: ['medium'], prices: { input, output: 10 } },
+    });
+
+  await setPrice(3);
+
+  await ctx.act('models.choose', {
+    conversation: { connectionID: ctx.account('orchard'), provider: 'orchard', model: 'pine' },
+  });
+
+  const first = await ctx.readModel({ role: 'conversation' });
+
+  invariant(first?.kind === 'ready');
+
+  await setPrice(8);
+
+  await ctx.restart({});
+
+  const retry = await ctx.readModel({ role: 'conversation', inTurn: first.choice });
+  const fresh = await ctx.readModel({ role: 'conversation' });
+
+  invariant(retry?.kind === 'ready' && fresh?.kind === 'ready');
+
+  expect([
+    await ctx.readPrice(first.choice),
+    await ctx.readPrice(retry.choice),
+    await ctx.readPrice(fresh.choice),
+  ]).toStrictEqual([4, 4, 9]);
+});
+
 test('it finds no price for a model whose provider sets none, and the price of the same model elsewhere', async () => {
   const ctx = await setupTest({
     providers: [

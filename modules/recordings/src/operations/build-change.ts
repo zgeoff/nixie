@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { LISTENER_VALUES } from '../settings/build-recordings-settings.ts';
 import type { Listener, RecordingsScope, RecordingsSettings } from '../types.ts';
@@ -21,6 +21,15 @@ export function buildChange(
   settings: RecordingsSettings,
   listener: Listener,
 ): Operation<RecordingsScope, ChangeInput, null, z.infer<typeof refusal>> {
+  const readTarget = async (tx: ReadTx<RecordingsScope>, input: ChangeInput) => {
+    const saved = await settings.read(tx);
+
+    const id = input.connectionID === undefined ? saved.values.connectionID : input.connectionID;
+    const target = id === null ? null : await listener.describe(tx.wired, id);
+
+    return { saved, target };
+  };
+
   return {
     description:
       'Chooses the account and model that listen to recordings and sets their prices. Use it when you want a different listener or price. Changing accounts or models clears any price overrides. Give the account permission separately.',
@@ -38,23 +47,20 @@ export function buildChange(
       return target.origin === null ? refuse({ kind: 'unsupported' } as const) : undefined;
     },
     impact: async (input, tx) => {
-      const target = input.connectionID
-        ? await listener.describe(tx.wired, input.connectionID)
-        : null;
+      const read = await readTarget(tx, input);
 
       return {
         changesData: true,
         undoable: true,
         widensAccess: false,
         destinations: [],
-        uses: target?.uses ?? [],
+        uses: read.target?.uses ?? [],
       };
     },
     describe: async (input, tx) => {
-      const saved = await settings.read(tx);
+      const read = await readTarget(tx, input);
 
-      const id = input.connectionID === undefined ? saved.values.connectionID : input.connectionID;
-      const target = id === null ? null : await listener.describe(tx.wired, id);
+      const target = read.target;
 
       const fields = (['model', 'dollarsPerSecond', 'dollarsPerQuestion'] as const).flatMap((key) =>
         input[key] === undefined ? [] : [{ label: LABELS[key], value: String(input[key]) }],
@@ -70,19 +76,19 @@ export function buildChange(
           { label: 'Destination', value: target?.origin ?? 'Unavailable' },
           ...fields,
         ],
-        basis: JSON.stringify([saved.values, target?.basis]),
+        basis: JSON.stringify([read.saved.values, target?.basis]),
       };
     },
     apply: async (tx, input) => {
-      const before = await settings.read(tx);
+      const read = await readTarget(tx, input);
+
+      const before = read.saved;
 
       const changed =
         (input.connectionID !== undefined && input.connectionID !== before.values.connectionID) ||
         (input.model !== undefined && input.model !== before.values.model);
 
-      const id = input.connectionID === undefined ? before.values.connectionID : input.connectionID;
-      const selected = id === null ? null : await listener.describe(tx.wired, id);
-      const defaults = selected?.defaults ?? listener.defaults;
+      const defaults = read.target?.defaults ?? listener.defaults;
 
       const reset = changed
         ? {
