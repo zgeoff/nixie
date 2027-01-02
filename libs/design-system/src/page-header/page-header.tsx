@@ -10,7 +10,6 @@ const headerStyles = css({
 });
 
 const rowStyles = css({
-  _phone: { alignItems: 'stretch', flexDirection: 'column' },
   alignItems: 'flex-start',
   columnGap: '4',
   display: 'flex',
@@ -19,7 +18,9 @@ const rowStyles = css({
   rowGap: '3',
 });
 
+// on a phone, a small action stays beside the title and a wide one goes below it
 const wordsStyles = css({
+  _phone: { flexBasis: '60%', flexGrow: 1 },
   display: 'flex',
   flexDirection: 'column',
   gap: '2',
@@ -32,6 +33,7 @@ const titleStyles = css({
   _phone: { textStyle: 'pageTitlePhone' },
   lineHeight: '1.15',
   minWidth: '0',
+  outline: 'none',
   overflowWrap: 'anywhere',
   textStyle: 'pageTitle',
 });

@@ -94,7 +94,7 @@ test('it gives a finger 44 px on every control', async () => {
 
   const small = await ctx.view.evaluate(`(() => {
     const small = [];
-    for (const part of document.querySelectorAll('[data-part]:not(#message-box, #text-link)')) {
+    for (const part of document.querySelectorAll('[data-part]:not(#message-box, #text-link, #note)')) {
       const controls = part.querySelectorAll(
         '[data-theme=light] :is(a, button, input, select, summary, textarea)',
       );

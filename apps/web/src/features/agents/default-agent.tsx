@@ -1,4 +1,4 @@
-import { Dialog, Pressable } from '@heynixie/design-system';
+import { ConfirmDialog } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { AgentChangeStatus } from './agent-change-status.tsx';
 import type { ListedAgent } from './types.ts';
@@ -18,36 +18,23 @@ export function DefaultAgent(props: DefaultAgentProps): ReactNode {
   const change = useAgentChange('agents.choose-default', agent, onClose);
 
   return (
-    <Dialog
-      footer={
-        <>
-          <Pressable
-            disabled={change.isPending || change.questionID !== null}
-            kind="sky"
-            label="Make default"
-            onClick={() => {
-              change.mutate({ agentID: agent.agentID });
-            }}
-            size="medium"
-          />
-          <Pressable
-            data-dialog-focus=""
-            disabled={change.isBusy}
-            kind="plain"
-            label="Cancel"
-            onClick={onClose}
-            size="medium"
-          />
-        </>
-      }
+    <ConfirmDialog
+      cancelLabel="Cancel"
+      confirmLabel="Make default"
       heading={`Make ${name} the default agent?`}
-      onDismiss={change.isBusy ? null : onClose}
+      isDisabled={change.isPending || change.questionID !== null}
+      isPending={change.isBusy}
+      onCancel={onClose}
+      onConfirm={() => {
+        change.mutate({ agentID: agent.agentID });
+      }}
+      status={
+        <AgentChangeStatus change={change}>Couldn’t change the default agent.</AgentChangeStatus>
+      }
+      tone="main"
     >
-      <p>
-        {name} will join new threads unless you choose another agent. Existing threads keep their
-        agents.
-      </p>
-      <AgentChangeStatus change={change}>Couldn’t change the default agent.</AgentChangeStatus>
-    </Dialog>
+      {name} will join new threads unless you choose another agent. Existing threads keep their
+      agents.
+    </ConfirmDialog>
   );
 }

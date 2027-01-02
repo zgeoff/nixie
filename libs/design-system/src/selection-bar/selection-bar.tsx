@@ -65,8 +65,8 @@ export interface SelectionBarProps extends Omit<
   readonly busy?: boolean;
 }
 
-// A bar that floats over a list, such as while the user has picked some of it. It says what it is
-// about, and its children are what the user can do.
+// A bar beside a list, such as while the user has picked some of it. It says what it is about, and its
+// children are what the user can do.
 export function SelectionBar(props: SelectionBarProps) {
   const { children, title, onClear, clearLabel, busy, ...sectionProps } = props;
 

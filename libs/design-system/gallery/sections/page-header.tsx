@@ -41,6 +41,12 @@ export default function PageHeaderSection(): ReactNode {
           </>
         }
       />
+      <PageHeader
+        title="Seed tins"
+        actions={
+          <ActionMenu label="Tin actions" items={[{ label: 'Remove', onSelect: () => {} }]} />
+        }
+      />
       <PageHeader icon={<Icon name="mic" size="26" />} title="Rain recordings" />
     </Stack>
   );

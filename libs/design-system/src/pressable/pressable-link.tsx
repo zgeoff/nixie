@@ -5,7 +5,7 @@ import type { PressableKind, PressableShape, PressableSize } from './types.ts';
 
 export interface PressableLinkProps extends Omit<
   ComponentProps<'a'>,
-  'aria-label' | 'children' | 'className' | 'style'
+  'children' | 'className' | 'style'
 > {
   // A round one shows its icon alone, and names itself with these words.
   readonly label: string;
@@ -25,7 +25,7 @@ export function PressableLink(props: PressableLinkProps) {
   return (
     <a
       {...linkProps}
-      aria-label={isRound ? label : undefined}
+      aria-label={linkProps['aria-label'] ?? (isRound ? label : undefined)}
       className={buildPressRootStyles(look)}
     >
       <PressFace {...look} hasArrow={arrow === true} icon={icon} words={isRound ? null : label} />

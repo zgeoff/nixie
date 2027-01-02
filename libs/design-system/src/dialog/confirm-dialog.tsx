@@ -16,6 +16,9 @@ export interface ConfirmDialogProps {
   readonly cancelLabel: string;
   readonly isPending: boolean;
 
+  // main: for a question whose answer you can change later
+  readonly tone?: 'main' | 'destructive' | undefined;
+
   // turns off the confirm button alone
   readonly isDisabled?: boolean | undefined;
   readonly status?: ReactNode;
@@ -27,7 +30,7 @@ export interface ConfirmDialogProps {
   readonly children: ReactNode;
 }
 
-// Asks before something that can't be undone. Enter on opening gives the safe answer.
+// Asks before something happens. Enter on opening gives the safe answer.
 export function ConfirmDialog(props: ConfirmDialogProps): ReactNode {
   const isPending = props.isPending;
   const consequenceID = useId();
@@ -49,7 +52,7 @@ export function ConfirmDialog(props: ConfirmDialogProps): ReactNode {
           <DialogAnswers>
             <Pressable
               disabled={isPending || props.isDisabled === true}
-              kind="pink"
+              kind={props.tone === 'main' ? 'sky' : 'pink'}
               label={props.confirmLabel}
               onClick={props.onConfirm}
               size="medium"

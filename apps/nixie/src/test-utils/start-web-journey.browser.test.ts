@@ -2376,11 +2376,11 @@ test('it opens Tinker at its top from a page that you scrolled to its end', asyn
 
   const panel = '[data-scroll-restoration-id="page"]';
 
-  await ctx.openPage('Call settings');
-  await ctx.waitForText('Connect an account');
+  await ctx.openPage('Model providers');
+  await ctx.waitForText('OpenRouter');
   await ctx.view.evaluate(`document.querySelector('${panel}').scrollTo(0, 100_000)`);
   await ctx.view.click('nav[aria-label="Main"] a[href="/tinker"]');
-  await ctx.waitForSelector('main a[href="/call-settings"]');
+  await ctx.waitForSelector('main a[href="/model-providers"]');
 
   const shown: unknown = await ctx.view.evaluate(`(() => {
     const page = document.querySelector('${panel}');
@@ -2390,18 +2390,18 @@ test('it opens Tinker at its top from a page that you scrolled to its end', asyn
   expect(shown).toStrictEqual({ isTall: true, scrollTop: 0 });
 });
 
-test('it brings you back to where you had scrolled Call settings when you go back from Tinker', async () => {
+test('it brings you back to where you had scrolled Model providers when you go back from Tinker', async () => {
   const ctx = await setupTest({ conversation: [] });
 
   const panel = '[data-scroll-restoration-id="page"]';
 
-  await ctx.openPage('Call settings');
-  await ctx.waitForText('Connect an account');
+  await ctx.openPage('Model providers');
+  await ctx.waitForText('OpenRouter');
   await ctx.view.evaluate(`document.querySelector('${panel}').scrollTo(0, 300)`);
   await ctx.view.click('nav[aria-label="Main"] a[href="/tinker"]');
-  await ctx.waitForSelector('main a[href="/call-settings"]');
+  await ctx.waitForSelector('main a[href="/model-providers"]');
   await ctx.view.evaluate('history.back()');
-  await ctx.waitForText('Connect an account');
+  await ctx.waitForText('OpenRouter');
 
   const scrolled: unknown = await ctx.view.evaluate(`document.querySelector('${panel}').scrollTop`);
 
