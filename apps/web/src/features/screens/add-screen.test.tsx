@@ -23,6 +23,8 @@ test('it asks for a new code when you press again after no answer', async () => 
     nixie: { ...stub.nixie, now: timer.now, startTimer: timer.startTimer },
   });
 
+  await user.click(page.getByRole('button', { name: 'Add a screen' }));
+
   const button = page.getByRole('button', { name: 'Get a code' });
 
   await user.click(button);
@@ -45,4 +47,28 @@ test('it asks for a new code when you press again after no answer', async () => 
   ]);
 
   expect(stub.calls[1]?.input).not.toStrictEqual(stub.calls[0]?.input);
+});
+
+test('it keeps a code on screen after a press outside, and drops it once you close', async () => {
+  const stub = buildStubNixie({
+    'devices.issue-code': { kind: 'issued', code: 'FERN-4K8P', expiresAtMs: 1_900_000_000_000 },
+  });
+
+  const user = userEvent.setup();
+  const page = render(<AddScreen />, { nixie: stub.nixie });
+
+  await user.click(page.getByRole('button', { name: 'Add a screen' }));
+  await user.click(page.getByRole('button', { name: 'Get a code' }));
+  await page.findByText('FERN-4K8P');
+  await user.click(page.getByRole('dialog', { name: 'Add a screen' }));
+
+  const isKept = page.queryByText('FERN-4K8P') !== null;
+
+  await user.click(page.getByRole('button', { name: 'Close' }));
+  await user.click(page.getByRole('button', { name: 'Add a screen' }));
+
+  expect({ isKept, isGone: page.queryByText('FERN-4K8P') === null }).toStrictEqual({
+    isGone: true,
+    isKept: true,
+  });
 });

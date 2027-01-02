@@ -1,9 +1,16 @@
-import { Pressable, SearchField } from '@heynixie/design-system';
-import { Link } from '@tanstack/react-router';
+import {
+  Empty,
+  List,
+  Loading,
+  Page,
+  PageHeader,
+  SearchField,
+  SearchToolbar,
+} from '@heynixie/design-system';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useDisplayLists } from './use-display-lists.ts';
 import { WidgetRow } from './widget-row.tsx';
 
@@ -21,51 +28,36 @@ export function WidgetsPage(): ReactNode {
   );
 
   return (
-    <main className={pageStyles.page}>
-      <header className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Widgets</h1>
-        <Link to="/screens" className={pageStyles.sectionLink}>
-          Screens
-        </Link>
-      </header>
+    <Page>
+      <PageHeader
+        actions={<PressLink kind="plain" label="All screens" size="medium" to="/screens" />}
+        title="Widgets"
+      />
       {(widgets.data?.length ?? 0) > 0 || words !== '' ? (
-        <SearchField label="Search widgets" words={words} onSearch={setWords} />
+        <SearchToolbar
+          isSticky
+          search={<SearchField label="Search widgets" words={words} onSearch={setWords} />}
+        />
       ) : null}
-      {widgets.isPending ? <p role="status">Loading widgets…</p> : null}
-      {listed.isError ? (
-        <p role="alert">Couldn’t load display names. {describeRequestError(listed.error)}</p>
-      ) : null}
-      {widgets.isError ? (
-        <p role="alert">
-          {widgets.data === undefined
-            ? 'The widgets did not load.'
-            : 'Couldn’t refresh widgets. You’re seeing the last list.'}{' '}
-          {describeRequestError(widgets.error)}
-        </p>
-      ) : null}
-      {widgets.isError || listed.isError ? (
-        <div>
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Retry widgets"
-            disabled={widgets.isFetching || listed.isFetching}
-            onClick={displays.refresh}
-          />
-        </div>
-      ) : null}
+      {widgets.isPending ? <Loading>Loading widgets…</Loading> : null}
+      <ReadProblem read={listed}>The names of your screens did not load.</ReadProblem>
+      <ReadProblem read={widgets}>
+        {widgets.data === undefined
+          ? 'The widgets did not load.'
+          : 'The widgets did not refresh, so this is the last list.'}
+      </ReadProblem>
       {matches?.length === 0 && !widgets.isError ? (
-        <p role="status" className={pageStyles.muted}>
+        <Empty isSearch={query !== ''}>
           {query === ''
             ? 'Ask nixie to make a widget for one of your screens.'
             : 'No matching widgets. Try another widget or instance name.'}
-        </p>
+        </Empty>
       ) : null}
-      <ul aria-label="Widgets" className={pageStyles.list}>
+      <List aria-label="Widgets">
         {(matches ?? []).map((widget) => (
           <WidgetRow key={widget.widgetID} widget={widget} screens={listed.data ?? []} />
         ))}
-      </ul>
-    </main>
+      </List>
+    </Page>
   );
 }

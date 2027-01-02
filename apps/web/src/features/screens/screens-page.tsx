@@ -1,9 +1,16 @@
-import { ListHeading, TextAction } from '@heynixie/design-system';
+import {
+  Empty,
+  List,
+  Loading,
+  Page,
+  PageHeader,
+  Section,
+  TextAction,
+} from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { AddScreen } from './add-screen.tsx';
 import { ScreenRow } from './screen-row.tsx';
@@ -29,20 +36,18 @@ export function ScreensPage(): ReactNode {
   );
 
   return (
-    <main className={pageStyles.page}>
-      <header className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Screens</h1>
-        <div className={pageStyles.actions}>
-          <Link className={pageStyles.sectionLink} to="/my-screen">
-            Open this browser’s screen
-          </Link>
-          <Link className={pageStyles.sectionLink} to="/widgets">
-            Widgets
-          </Link>
-        </div>
-      </header>
-      <AddScreen />
-      <ListHeading
+    <Page>
+      <PageHeader
+        actions={
+          <>
+            <AddScreen />
+            <PressLink kind="plain" label="This browser's screen" size="medium" to="/my-screen" />
+            <PressLink kind="plain" label="Widgets" size="medium" to="/widgets" />
+          </>
+        }
+        title="All screens"
+      />
+      <Section
         title="Your displays"
         detail={listed.data?.length}
         actions={
@@ -55,61 +60,37 @@ export function ScreensPage(): ReactNode {
             Refresh
           </TextAction>
         }
-      />
-      {current.isError ? (
-        <p role="alert">
-          Couldn’t identify this browser. {describeRequestError(current.error)}{' '}
-          <button
-            type="button"
-            className={pageStyles.button}
-            onClick={() => {
-              void current.refetch();
-            }}
-          >
-            Retry identification
-          </button>
-        </p>
-      ) : null}
-      {listed.data?.length === 0 && !listed.isError ? (
-        <p className={pageStyles.muted}>
-          No screens yet. Sign in on another browser or use a code to add a wall screen.
-        </p>
-      ) : null}
-      {listed.isPending ? <p className={pageStyles.muted}>Loading the screens…</p> : null}
-      {listed.isError ? (
-        <p role="alert">
+      >
+        <ReadProblem read={current}>
+          nixie couldn’t tell which screen is this browser’s.
+        </ReadProblem>
+        <ReadProblem read={listed}>
           {listed.data === undefined
             ? 'The screens did not load.'
-            : 'Couldn’t refresh screens. You’re seeing the last list.'}{' '}
-          {describeRequestError(listed.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void listed.refetch();
-            }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
-      ) : null}
-      <ul aria-label="Screens" className={pageStyles.list}>
-        {screens.map((screen) => (
-          <ScreenRow
-            shownID={pickShownID(screen, screens)}
-            isOwn={sessionID === undefined ? null : screen.sessionID === sessionID}
-            key={screen.screenID}
-            screen={screen}
-            widgets={widgets.data ?? []}
-          />
-        ))}
-      </ul>
-      {widgets.isError ? (
-        <p role="alert">
-          Couldn’t refresh widget placements. {describeRequestError(widgets.error)}
-        </p>
-      ) : null}
-    </main>
+            : 'The screens did not refresh, so this is the last list.'}
+        </ReadProblem>
+        <ReadProblem read={widgets}>
+          What each screen shows may be out of date, because the widgets did not load.
+        </ReadProblem>
+        {listed.isPending ? <Loading>Loading the screens…</Loading> : null}
+        {listed.data?.length === 0 && !listed.isError ? (
+          <Empty title="No screens yet">
+            Sign in on another browser, or add a wall screen with a code.
+          </Empty>
+        ) : null}
+        <List aria-label="Screens">
+          {screens.map((screen) => (
+            <ScreenRow
+              shownID={pickShownID(screen, screens)}
+              isOwn={sessionID === undefined ? null : screen.sessionID === sessionID}
+              key={screen.screenID}
+              screen={screen}
+              widgets={widgets.data ?? []}
+            />
+          ))}
+        </List>
+      </Section>
+    </Page>
   );
 }
 

@@ -1,8 +1,17 @@
-import { SegmentedControl } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  CodeBlock,
+  Empty,
+  FieldGrid,
+  Inline,
+  List,
+  ListHeading,
+  Row,
+  RowToggle,
+  SegmentedControl,
+  Stack,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { SourceCode } from '../../system/text/source-code.tsx';
 import { formatPlacements } from './format-placements.ts';
 import type { ListedScreen, ListedWidget } from './types.ts';
@@ -15,164 +24,23 @@ export interface WidgetRowProps {
   readonly screens: readonly ListedScreen[];
 }
 
-const inputsStyle = css({
-  backgroundColor: 'bg.slip',
-  maxHeight: '14rem',
-  overflow: 'auto',
-  marginTop: '2',
-  borderRadius: 'block',
-  padding: '3',
-  maxWidth: 'full',
-  fontFamily: 'mono',
-  fontSize: 'sm',
-  overflowWrap: 'anywhere',
-  whiteSpace: 'pre-wrap',
-});
-
-// The chosen revision supplies both the source files and the preview.
+// What is inside mounts on opening, so a closed widget reads nothing and drops its preview.
 export function WidgetRow(props: WidgetRowProps): ReactNode {
   const widget = props.widget;
   const [isOpen, setOpen] = useState(false);
 
-  const isDraftNewer =
-    widget.publishedRevision !== null && widget.publishedRevision < widget.revision;
-
-  const [isDraftShown, setDraftShown] = useState(false);
-
-  const revision =
-    isDraftShown || widget.publishedRevision === null ? widget.revision : widget.publishedRevision;
-
   return (
-    <li
-      className={css({
-        borderTopWidth: '1px',
-        borderColor: 'border.hairline',
-        minWidth: '0',
-        overflowWrap: 'anywhere',
-      })}
+    <Row
+      facts={formatState(widget)}
+      linkArea="row"
+      title={
+        <RowToggle isOpen={isOpen} onToggle={setOpen}>
+          {widget.name}
+        </RowToggle>
+      }
     >
-      <button
-        aria-label={widget.name}
-        aria-describedby={widget.widgetID}
-        aria-expanded={isOpen}
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          width: 'full',
-          gap: '3',
-          textStyle: 'panelTitle',
-          textAlign: 'start',
-          minHeight: '56px',
-          paddingBlock: '2',
-          _hover: { '& > span:first-child': { textDecoration: 'underline' } },
-        })}
-        onClick={() => {
-          setOpen(!isOpen);
-        }}
-        type="button"
-      >
-        <span
-          className={css({
-            display: 'flex',
-            flex: '1',
-            minWidth: '0',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            columnGap: '3',
-          })}
-        >
-          <span>{widget.name}</span>
-          <span id={widget.widgetID} className={pageStyles.muted}>
-            {formatState(widget)}
-          </span>
-        </span>
-        <span
-          aria-hidden="true"
-          className={css({
-            width: '28px',
-            height: '25px',
-            flexShrink: '0',
-            display: 'grid',
-            placeItems: 'center',
-            borderRadius: '8px',
-            backgroundColor: 'bg.raised',
-            borderColor: 'border.press',
-            borderWidth: '1px',
-            boxShadow: '0 2px 0 {colors.lip.plain}',
-            '[aria-expanded=true] > &': {
-              backgroundColor: 'bright.sky',
-              color: 'text.onBright',
-              boxShadow: '0 2px 0 {colors.lip.sky}',
-            },
-          })}
-        >
-          {isOpen ? '−' : '+'}
-        </span>
-      </button>
-      {isOpen ? (
-        <div
-          className={css({
-            display: 'grid',
-            gap: '3',
-            gridTemplateColumns: 'minmax(0,1fr)',
-            paddingBottom: '5',
-          })}
-        >
-          {widget.description === null ? null : <p>{widget.description}</p>}
-          {isDraftNewer || widget.isRetired ? (
-            <div className={pageStyles.rowHeader}>
-              {isDraftNewer ? (
-                <h3 className={css({ textStyle: 'panelTitle' })}>Revision {revision}</h3>
-              ) : null}
-              {isDraftNewer ? (
-                <SegmentedControl
-                  label="Widget revision"
-                  options={[
-                    { label: 'Published', value: false },
-                    { label: 'Draft', value: true },
-                  ]}
-                  value={isDraftShown}
-                  onChange={setDraftShown}
-                />
-              ) : null}
-              {widget.isRetired ? <WidgetForget widget={widget} /> : null}
-            </div>
-          ) : null}
-          <div
-            className={css({
-              display: 'grid',
-              alignItems: 'start',
-              gridTemplateColumns: { base: 'minmax(0,1fr)', lg: 'minmax(0,1.2fr) minmax(0,1fr)' },
-              gap: '4',
-            })}
-          >
-            <WidgetPreview revision={revision} widget={widget} />
-            <div className={pageStyles.stack}>
-              <h3 className={css({ textStyle: 'panelTitle' })}>Instances</h3>
-              {widget.instances.length === 0 ? <p className={pageStyles.muted}>None yet.</p> : null}
-              <ul className={pageStyles.stack}>
-                {widget.instances.map((instance) => (
-                  <li key={instance.instanceID}>
-                    <strong>{instance.name}</strong>{' '}
-                    <span className={pageStyles.muted}>
-                      {instance.isRetired
-                        ? 'Retired'
-                        : formatPlacements(instance.placements, props.screens)}
-                    </span>
-                    <pre aria-label={`Inputs of ${instance.name}`} className={inputsStyle}>
-                      <SourceCode text={JSON.stringify(instance.inputs, null, 2)} language="json" />
-                    </pre>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          <h3 className={css({ textStyle: 'panelTitle' })}>Files</h3>
-          <WidgetFiles key={revision} revision={revision} widgetID={widget.widgetID} />
-        </div>
-      ) : null}
-    </li>
+      {isOpen ? <OpenWidget screens={props.screens} widget={widget} /> : null}
+    </Row>
   );
 }
 
@@ -188,4 +56,67 @@ function formatState(widget: ListedWidget): string {
   return widget.publishedRevision === widget.revision
     ? `Published, revision ${String(widget.revision)}`
     : `Published revision ${String(widget.publishedRevision)}, with a newer draft ${String(widget.revision)}`;
+}
+
+// The chosen revision supplies both the source files and the preview.
+function OpenWidget(props: WidgetRowProps): ReactNode {
+  const widget = props.widget;
+
+  const isDraftNewer =
+    widget.publishedRevision !== null && widget.publishedRevision < widget.revision;
+
+  const [isDraftShown, setDraftShown] = useState(false);
+
+  const revision =
+    isDraftShown || widget.publishedRevision === null ? widget.revision : widget.publishedRevision;
+
+  return (
+    <Stack>
+      {widget.description === null ? null : <p>{widget.description}</p>}
+      {isDraftNewer || widget.isRetired ? (
+        <Inline>
+          {isDraftNewer ? (
+            <SegmentedControl
+              label="Widget revision"
+              options={[
+                { label: 'Published', value: false },
+                { label: 'Draft', value: true },
+              ]}
+              value={isDraftShown}
+              onChange={setDraftShown}
+            />
+          ) : null}
+          {widget.isRetired ? <WidgetForget widget={widget} /> : null}
+        </Inline>
+      ) : null}
+      <FieldGrid>
+        <WidgetPreview revision={revision} widget={widget} />
+        <Stack gap="tight">
+          <ListHeading level={3} size="group" title="Instances" />
+          {widget.instances.length === 0 ? <Empty>None yet.</Empty> : null}
+          <List aria-label="Instances" density="compact">
+            {widget.instances.map((instance) => (
+              <Row
+                facts={
+                  instance.isRetired
+                    ? 'Retired'
+                    : formatPlacements(instance.placements, props.screens)
+                }
+                key={instance.instanceID}
+                title={instance.name}
+              >
+                <CodeBlock label={`Inputs of ${instance.name}`}>
+                  <SourceCode text={JSON.stringify(instance.inputs, null, 2)} language="json" />
+                </CodeBlock>
+              </Row>
+            ))}
+          </List>
+        </Stack>
+      </FieldGrid>
+      <Stack gap="tight">
+        <ListHeading detail={`Revision ${String(revision)}`} level={3} size="group" title="Files" />
+        <WidgetFiles key={revision} revision={revision} widgetID={widget.widgetID} />
+      </Stack>
+    </Stack>
+  );
 }

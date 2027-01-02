@@ -97,17 +97,15 @@ test('it lists each screen by its name and what it is, and offers to remove ever
   const list = shown.rendered.getByRole('list', { name: 'Screens' });
 
   expect({
-    rows: [...list.children].map((row) =>
-      [...row.children].slice(0, 2).map((part) => part.textContent),
-    ),
+    rows: [...list.children].map((row) => row.textContent),
     removals: shown.rendered
       .getAllByRole('button', { name: /^Actions for/u })
       .map((button) => button.getAttribute('aria-label')),
   }).toStrictEqual({
     rows: [
-      ['Desk', 'This browser'],
-      ['Laptop', 'Browser'],
-      ['Hall tablet', 'Screen'],
+      'DeskThis browserBrowser · OnlineBlank',
+      'LaptopBrowser · OnlineBlank',
+      'Hall tabletScreen · OnlineScreen off',
     ],
     removals: ['Actions for Laptop', 'Actions for Hall tablet'],
   });
@@ -224,7 +222,7 @@ test('it says that the screens did not load, and loads them again', async () => 
 
   shown.stub.updateResult('screens.list', { kind: 'invalid', issues: [] });
 
-  const again = await shown.rendered.findByRole('button', { name: 'Load them again' });
+  const again = await shown.rendered.findByRole('button', { name: 'Try again' });
 
   const text = shown.rendered.getByRole('alert').textContent;
 
@@ -240,9 +238,10 @@ test('it gives a code that signs in a wall screen and no browser', async () => {
   const ctx = setupTest();
   const shown = ctx.show([], []);
 
-  const get = await shown.rendered.findByRole('button', { name: 'Get a code' });
+  const add = await shown.rendered.findByRole('button', { name: 'Add a screen' });
 
-  await ctx.user.click(get);
+  await ctx.user.click(add);
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Get a code' }));
 
   const code = await shown.rendered.findByLabelText('Code');
 
@@ -278,7 +277,7 @@ test('it opens a widget down to its inputs and its files', async () => {
     isForgettable: shown.rendered.queryByRole('button', { name: 'Actions for Tides' }) !== null,
   }).toStrictEqual({
     inputs: '{\n  "port": "North"\n}',
-    files: ['index.html', 'moon.png image/png, 512 bytes'],
+    files: ['index.html', 'moon.pngimage/png, 512 bytes'],
     isForgettable: false,
   });
 });
@@ -448,7 +447,7 @@ test('it distinguishes a disconnected display from one that is off or signed out
     offline: shown.rendered.getByText('Offline since', { exact: false }).querySelector('time')
       ?.dateTime,
     off: remove.closest('li')?.textContent,
-    ended: shown.rendered.getByText('Signed out').closest('li')?.textContent,
+    ended: shown.rendered.getByText(/Signed out/u).closest('li')?.textContent,
   }).toStrictEqual({
     offline: '1970-01-01T00:00:01.234Z',
     off: expect.stringContaining('Screen off'),
@@ -522,7 +521,7 @@ test('it retries a failed widget list', async () => {
 
   shown.stub.updateResult('screens.list-widgets', { kind: 'invalid', issues: [] });
 
-  const retry = await shown.rendered.findByRole('button', { name: 'Retry widgets' });
+  const retry = await shown.rendered.findByRole('button', { name: 'Try again' });
 
   shown.stub.updateValue('screens.list-widgets', [buildMockListedWidget()]);
 
@@ -557,7 +556,7 @@ test('it lets you load the saved layouts again before removing a screen', async 
   await ctx.user.click(remove);
   await ctx.user.click(shown.rendered.getByRole('menuitem', { name: 'Remove' }));
 
-  const retry = await shown.rendered.findByRole('button', { name: 'Retry layouts' });
+  const retry = await shown.rendered.findByRole('button', { name: 'Try again' });
 
   const confirm = shown.rendered.getByRole('button', { name: 'Remove it' });
   const wasDisabled = confirm.hasAttribute('disabled');
@@ -666,7 +665,7 @@ test('it refreshes an expired show once without polling', async () => {
     [],
   );
 
-  await shown.rendered.findByText('Text');
+  await shown.rendered.findByText(/^Text until/u);
 
   shown.stub.updateValue('screens.list', [buildMockListedScreen({ showing: { kind: 'idle' } })]);
 
@@ -687,7 +686,7 @@ test('it defers a hidden display refresh until the page returns', async () => {
     [],
   );
 
-  await shown.rendered.findByText('Text');
+  await shown.rendered.findByText(/^Text until/u);
 
   shown.stub.updateValue('screens.list', [buildMockListedScreen({ showing: { kind: 'idle' } })]);
   shown.page.hide();
@@ -740,15 +739,13 @@ test('it puts this browser first and distinguishes matching names beside the typ
 
   const list = shown.rendered.getByRole('list', { name: 'Screens' });
 
-  expect(
-    [...list.children].map((row) => [...row.children].slice(0, 2).map((part) => part.textContent)),
-  ).toStrictEqual([
-    ['Studio', 'This browser (8b7d04ce)'],
-    ['Studio', 'Browser (a245110d)'],
-    ['Studio', 'Screen (e45484ce-out)'],
-    ['Studio', 'Screen (e45484ce-in)'],
-    ['Studio', 'Screen (short)'],
-    ['Desk', 'Screen'],
+  expect([...list.children].map((row) => row.textContent)).toStrictEqual([
+    'StudioThis browserBrowser (8b7d04ce) · OnlineBlank',
+    'StudioBrowser (a245110d) · OnlineBlank',
+    'StudioScreen (e45484ce-out) · Signed out',
+    'StudioScreen (e45484ce-in) · OnlineBlank',
+    'StudioScreen (short) · OnlineBlank',
+    'DeskScreen · OnlineBlank',
   ]);
 
   expect(
@@ -848,7 +845,7 @@ test('it opens the draft preview without inputs and retries its file without red
 
   gate.resolve();
 
-  const retry = await shown.rendered.findByRole('button', { name: 'Retry picture' });
+  const retry = await shown.rendered.findByRole('button', { name: 'Try again' });
 
   await ctx.user.click(retry);
 
@@ -886,7 +883,7 @@ test('it removes a forgotten widget even when the next list cannot load', async 
   });
 
   await ctx.user.click(shown.rendered.getByRole('button', { name: 'Forget it for good' }));
-  await shown.rendered.findByRole('button', { name: 'Retry widgets' });
+  await shown.rendered.findByRole('button', { name: 'Try again' });
 
   expect(shown.rendered.queryByRole('button', { name: 'Tides' })).toBeNull();
   expect(shown.rendered.container).not.toHaveTextContent('North');
@@ -934,4 +931,45 @@ test('it retries a lost preview only within the same opened widget', async () =>
   expect(ids[0]).toBeString();
   expect(ids[1]).toBe(ids[0]);
   expect(ids[2]).not.toBe(ids[0]);
+});
+
+test('it reads the widgets that the screens show again when that read failed', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([buildMockListedScreen({ showing: { kind: 'layout' } })], []);
+
+  shown.stub.updateResult('screens.list-widgets', { kind: 'invalid', issues: [] });
+
+  const again = await shown.rendered.findByRole('button', { name: 'Try again' });
+
+  shown.stub.updateValue('screens.list-widgets', [
+    buildMockListedWidget({
+      instances: [
+        {
+          instanceID: 'pier',
+          name: 'At the pier',
+          inputs: {},
+          isRetired: false,
+          placements: [{ screenID: 'scn_hall', region: 'west', layout: null }],
+        },
+      ],
+    }),
+  ]);
+
+  await ctx.user.click(again);
+
+  const shownWidget = await shown.rendered.findByText('At the pier (west)');
+
+  expect(shownWidget).toBeVisible();
+  expect(shown.rendered.queryByRole('alert')).toBeNull();
+});
+
+test('it reads no files of a widget until you open it', async () => {
+  const ctx = setupTest('widgets');
+  const shown = ctx.show([], [buildMockListedWidget()]);
+
+  await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  expect(shown.stub.calls.filter((call) => call.operation === 'screens.read-widget')).toStrictEqual(
+    [],
+  );
 });

@@ -40,9 +40,9 @@ test('it draws what the screen of this browser shows', async () => {
   });
 
   expect({
-    heading: rendered.getByRole('heading').textContent,
+    headings: rendered.getAllByRole('heading').map((heading) => heading.textContent),
     notes: rendered.queryAllByRole('status').length,
-  }).toStrictEqual({ heading: 'Saturday', notes: 0 });
+  }).toStrictEqual({ headings: ["This browser's screen", 'Saturday'], notes: 0 });
 });
 
 test('it keeps what the screen showed while the connection is away, and says that it connects', async () => {
@@ -54,9 +54,12 @@ test('it keeps what the screen showed while the connection is away, and says tha
   });
 
   expect({
-    heading: rendered.getByRole('heading').textContent,
+    headings: rendered.getAllByRole('heading').map((heading) => heading.textContent),
     note: rendered.getByRole('status').textContent,
-  }).toStrictEqual({ heading: 'Saturday', note: 'Connecting to nixie…' });
+  }).toStrictEqual({
+    headings: ["This browser's screen", 'Saturday'],
+    note: 'Connecting to nixie…',
+  });
 });
 
 test('it says that the screen of this browser is off, and switches it on', async () => {
@@ -67,7 +70,7 @@ test('it says that the screen of this browser is off, and switches it on', async
   await ctx.user.click(rendered.getByRole('button', { name: 'Switch on screen' }));
 
   expect({
-    text: rendered.queryAllByText(/^The screen of this browser is off/u).length,
+    text: rendered.queryAllByText(/^This screen is off/u).length,
     calls: ctx.stub.calls,
   }).toStrictEqual({
     text: 1,
@@ -83,6 +86,7 @@ test('it explains how to put something on a blank browser screen', async () => {
   const rendered = await ctx.show({ connection: 'open', scene: buildMockScene() });
 
   expect(rendered.getByRole('link', { name: 'Full window' })).toHaveAttribute('href', '/screen');
-  expect(rendered.getByRole('heading')).toHaveTextContent('Nothing on this screen yet');
+  expect(rendered.getByRole('link', { name: 'All screens' })).toHaveAttribute('href', '/screens');
+  expect(rendered.getByText('Nothing on this screen yet')).toBeVisible();
   expect(rendered.getByText(/Ask nixie/u)).toHaveTextContent('Hall tablet');
 });

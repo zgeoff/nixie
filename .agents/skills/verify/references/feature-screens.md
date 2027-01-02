@@ -9,7 +9,7 @@ sign out. Each browser the user is signed in to is a screen too.
 - screens-page: on `/screens`, check whether each display is connected and what it shows. After a
   display changes size, refresh the list. Before removing another display, check which saved layouts
   the user will lose.
-- add: "Get a code" shows a code that signs a wall screen in, once.
+- add: "Get a code", behind "Add a screen", shows a code that signs a wall screen in, once.
 - wall: `/screen` in a browser signed in with that code fills the window. It starts off, with
   "Switch on screen". Every other address shows the same page there.
 - buttons: on an active display, tap, move the pointer or press Tab to reach "Switch off screen" and
@@ -25,21 +25,22 @@ sign out. Each browser the user is signed in to is a screen too.
 
 ## How a user reaches it
 
-- In Tinker, open "All screens". Press "Get a code" to add a wall display.
+- In Tinker, open "All screens". Press "Add a screen", then "Get a code", to add a wall display.
 - In Tinker, open "This browser's screen" for the current browser or "Widgets" to
   [inspect a widget](feature-widgets.md).
 
 ## How to drive it
 
-On `/screens`, find the display marked "This browser". Press "Open this browser’s screen" and check
-the name on `/my-screen`. Press "Full window". On an active screen, press Tab to reveal the
-controls. Press "Close" to return to `/my-screen`, then "All screens" to add a wall display.
+On `/screens`, find the display marked "This browser". Press "This browser's screen" and check the
+name on `/my-screen`. Press "Full window". On an active screen, press Tab to reveal the controls.
+Press "Close" to return to `/my-screen`, then "All screens" to add a wall display.
 
 The browser holds one session at a time, so use it as the user first, and then as the wall screen.
 Get a code and read it:
 
 ```wringer
 bun verify browser goto /screens
+bun verify browser click --role button --name 'Add a screen'
 bun verify browser click --role button --name 'Get a code'
 bun verify browser snapshot --until-text 'It works once'
 ```
