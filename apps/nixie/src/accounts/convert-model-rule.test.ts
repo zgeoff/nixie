@@ -297,3 +297,42 @@ test('it withholds new access in the exception to a denial', () => {
   expect(result?.body.except?.[0]?.effects).not.toContain('calls.allow');
   expect(result?.review).toBe(true);
 });
+
+test.each(['ask', 'deny'] as const)(
+  'it carries an actor-wide %s to just the catalogue job that moved',
+  (ruling) => {
+    const original = {
+      name: 'Limit background reading',
+      actors: ['system/images', 'crane'],
+      ruling,
+      impact: { changesData: false },
+    };
+
+    const result = convertModelRule(original, setupTest());
+
+    expect(result?.extra).toStrictEqual(original);
+
+    expect(result?.body).toStrictEqual({
+      ...original,
+      actors: ['system/models'],
+      effects: ['models.catalogues'],
+    });
+  },
+);
+
+test('it preserves the catalogue exception when an allow excluded all image worker actions', () => {
+  const result = convertModelRule(
+    {
+      name: 'Local only',
+      ruling: 'allow',
+      impact: { changesData: false },
+      except: [{ actors: ['system/images'] }],
+    },
+    setupTest(),
+  );
+
+  expect(result?.body.except).toStrictEqual([
+    { actors: ['system/models'], effects: ['models.catalogues'] },
+    { actors: ['system/images'] },
+  ]);
+});

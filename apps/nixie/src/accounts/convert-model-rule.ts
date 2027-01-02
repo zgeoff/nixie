@@ -154,7 +154,20 @@ function convertFields(fields: MatchFields, options: Conversion): Converted | nu
     !options.dependsOnInput &&
     (!allow || fields.impact?.changesData === false || fields.impact?.undoable === true)
   ) {
-    return null;
+    if (actors?.includes('system/images') !== true || actors.includes('system/models')) {
+      return null;
+    }
+
+    // Only the catalogue moved. Keep the rule for all the original callers and
+    // extend restrictions to that job alone, without giving another worker access.
+    return allow
+      ? { fields, review: true, disabled: false }
+      : {
+          fields: { ...fields, actors: ['system/models'], effects: ['models.catalogues'] },
+          retained: fields,
+          review: true,
+          disabled: false,
+        };
   }
 
   if (!patterns.some((pattern) => options.affected.some((name) => isPatternMatch(pattern, name)))) {
