@@ -35,11 +35,7 @@ test('it answers only the fields that a request names', async () => {
   ctx.drive.seed(ctx.account, { id: 'pears' });
 
   const usual = await ctx.ask({ address: `${FILES_URL}/pears` });
-
-  const named = await ctx.ask(
-    { address: `${FILES_URL}/pears` },
-    { fields: 'id,shared,capabilities(canTrash)' },
-  );
+  const named = await ctx.ask({ address: `${FILES_URL}/pears` }, { fields: 'id,shared' });
 
   expect(usual.body).toStrictEqual({
     kind: 'drive#file',
@@ -51,7 +47,6 @@ test('it answers only the fields that a request names', async () => {
   expect(named.body).toStrictEqual({
     id: 'pears',
     shared: false,
-    capabilities: { canTrash: true },
   });
 });
 

@@ -104,7 +104,7 @@ test('it keeps the marks of the latest changes, as many as Google takes', async 
 
 test.each([
   { title: 'a Doc shared with someone', sharing: { isShared: true } },
-  { title: 'a Doc in a shared drive', sharing: { driveID: 'club' } },
+  { title: 'a text file in a shared drive', sharing: { driveID: 'club', mimeType: 'text/plain' } },
 ])('it asks before replacing $title under a rule that asks', async (row) => {
   const ctx = await setupTest();
 
@@ -179,8 +179,6 @@ test('it replaces a shared Doc without a card when policy allows the shared effe
 });
 
 test.each([
-  { title: 'a shared text file', file: { isShared: true }, kind: 'shared-file' },
-  { title: 'a text file in a shared drive', file: { driveID: 'club' }, kind: 'shared-file' },
   { title: 'a PDF', file: { mimeType: 'application/pdf' }, kind: 'unwritable-file' },
   {
     title: 'a Sheet',

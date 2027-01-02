@@ -10,7 +10,7 @@ export const UPLOAD_URL = `${APIS_ORIGIN}/upload/drive/v3/files`;
 
 // What nixie asks of each file that it reads, lists or writes.
 export const FILE_FIELDS =
-  'id,name,mimeType,size,modifiedTime,version,parents,spaces,driveId,ownedByMe,shared,trashed,webViewLink,appProperties,capabilities(canTrash)';
+  'id,name,mimeType,size,modifiedTime,version,driveId,shared,trashed,webViewLink,appProperties';
 
 export const DOC_TYPE = 'application/vnd.google-apps.document';
 export const SHEET_TYPE = 'application/vnd.google-apps.spreadsheet';
@@ -31,4 +31,7 @@ export const UPLOAD_LIMIT_MS = 60_000;
 
 // Google's search can take this long to show a file that was just written.
 export const SETTLES_WITHIN_MS = 5 * 60_000;
+
+// What a card says of a file that is not private.
+export const SHARED_FIELD = { label: 'Shared', value: 'Others can read this file' };
 export const FILE_GONE = 'Google no longer has this file.';

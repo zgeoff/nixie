@@ -13,7 +13,6 @@ export const itemRefusal = z.object({
     'shared-file',
     'trashed-file',
     'unwritable-file',
-    'untrashable-file',
   ]),
 });
 

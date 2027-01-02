@@ -17,6 +17,7 @@ import {
   FILE_FIELDS,
   MOST_MARKS_CHARS,
   SETTLES_WITHIN_MS,
+  SHARED_FIELD,
   UPLOAD_LIMIT_MS,
   UPLOAD_URL,
 } from './constants.ts';
@@ -70,7 +71,7 @@ export function buildDriveChange(deps: ServiceDeps) {
   return buildGoogleChange(deps, {
     toolName: 'drive_change',
     description:
-      "Replaces the whole content of a Google Doc or a private text file in {{ owner.name }}'s Google Drive, can rename it, and returns its link when available. Read the file with drive_read before replacing it, because the new text replaces everything. To change passages in a Google Doc, use drive_edit_doc. To edit a Google Sheet, use drive_edit_sheet. Files in the trash can't be changed. When note is not null, tell {{ owner.name }} what it says.",
+      "Replaces the whole content of a Google Doc or a text file in {{ owner.name }}'s Google Drive, can rename it, and returns its link when available. Read the file with drive_read before replacing it, because the new text replaces everything. To change passages in a Google Doc, use drive_edit_doc. To edit a Google Sheet, use drive_edit_sheet. Files in the trash can't be changed. When note is not null, tell {{ owner.name }} what it says.",
     input: changeInput,
     content: ['name', 'text'],
     output: changeOutput,
@@ -103,7 +104,7 @@ export function buildDriveChange(deps: ServiceDeps) {
     describe: (asked, planned) => ({
       sentence: `Replace the content of ${parseFileFacts(asked.item).facts.name}`,
       fields: [
-        ...(planned.plan.isShared ? [{ label: 'Shared', value: 'Others can read this file' }] : []),
+        ...(planned.plan.isShared ? [SHARED_FIELD] : []),
         ...(planned.plan.name === undefined
           ? []
           : [

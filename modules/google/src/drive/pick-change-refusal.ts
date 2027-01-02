@@ -7,7 +7,7 @@ export function pickChangeRefusal(
   facts: Pick<FileFacts, 'isShared' | 'isTrashed' | 'mimeType'>,
   plannedAsShared: boolean,
 ): ItemRefusal | null {
-  if (facts.isShared && (!plannedAsShared || facts.mimeType !== DOC_TYPE)) {
+  if (facts.isShared && !plannedAsShared) {
     return { kind: 'shared-file' };
   }
 
