@@ -1,7 +1,6 @@
 import invariant from 'tiny-invariant';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 
-// A choice of the first model at a provider that the test connected.
 export async function readTestChoice(you: Pick<NixieHost['you'], 'act'>, providerID: string) {
   const read = await you.act('models.read', {});
 

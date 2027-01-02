@@ -63,10 +63,13 @@ with `bun verify proposals --tool models.allow` and check the other account's pe
 
 On `/models`, press `ArrowDown` on "Model" in "Conversation" by its ref. Choose "Account" by ref and
 press "Use it" in the same form. With permission off, read how to allow that use. The test build
-starts with an account called "Test model" that allows every use. To check activity lines, choose
-its model and account for small requests and send a tool request with
-`--hold-seconds 14 --working-line 'Reading the notes'` on `action script-reply`. Try again with
-"Small requests" off.
+starts with an account called "Test model", allowed for conversation, activity lines and call
+summaries.
+
+To check activity lines, choose the model and the account of "Test model" under "Small requests" and
+press "Use it". Queue a reply that uses a tool with `action script-reply`, and add
+`--hold-seconds 14 --working-line 'Reading the notes'`. Then send a message. Try again with "Small
+requests" off.
 
 ### Add a model for scripted replies
 

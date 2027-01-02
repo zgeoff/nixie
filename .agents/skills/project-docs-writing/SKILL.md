@@ -31,4 +31,4 @@ metadata:
 ## Runs
 
 - Never write "run" as a bare noun, because nixie has several kinds. Name which run it is, such as a
-  job run, a script run or a CI run. "Run" as a verb needs no noun.
+  code run, a script run or a CI run. "Run" as a verb needs no noun.

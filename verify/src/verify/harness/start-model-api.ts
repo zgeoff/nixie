@@ -27,7 +27,6 @@ export interface ModelAPI {
 interface ModelAPIOptions {
   readonly model: ModelKind;
 
-  // 0 takes a free port
   readonly port: number;
 
   // where the real model answers, or null when there is none
