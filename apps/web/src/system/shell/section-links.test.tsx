@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { act } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
@@ -63,4 +64,29 @@ test('it lists the page in a grouped sidebar once and keeps its neighbours', asy
   const links = await rendered.findAllByRole('link');
 
   expect(links.map((link) => link.textContent)).toStrictEqual(['Tools', 'Plants']);
+});
+
+test('it marks a page that needs an exact match as current whatever its address asks for', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <SectionLinks
+      section={{
+        label: 'Stuff',
+        to: '/garden',
+        entries: [{ label: 'Garden', to: '/garden', exact: true }],
+      }}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByRole('link', { name: 'Garden' });
+
+  act(() => {
+    rendered.router.history.push('/garden?bed=3');
+  });
+
+  const garden = await rendered.findByRole('link', { current: 'page' });
+
+  expect(garden).toHaveTextContent('Garden');
 });

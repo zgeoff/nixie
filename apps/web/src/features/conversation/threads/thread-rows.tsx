@@ -171,7 +171,7 @@ function ThreadRow(props: ThreadRowProps): ReactNode {
       title={
         names === undefined ? (
           <Link
-            activeOptions={{ exact: true }}
+            activeOptions={{ exact: true, includeSearch: false }}
             className={sidebarLinkStyles}
             title={subject}
             to={to}

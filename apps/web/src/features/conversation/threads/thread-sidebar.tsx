@@ -102,7 +102,11 @@ export function ThreadSidebar(): ReactNode {
       </div>
       {pins.error === null ? null : <p role="alert">{pins.error}</p>}
       {hasConversation && (!searching || !rows.has(CONVERSATION_THREAD_ID)) ? (
-        <Link className={sidebarLinkStyles} to="/" activeOptions={{ exact: true }}>
+        <Link
+          className={sidebarLinkStyles}
+          to="/"
+          activeOptions={{ exact: true, includeSearch: false }}
+        >
           <svg
             aria-hidden="true"
             width="19"
@@ -151,7 +155,11 @@ export function ThreadSidebar(): ReactNode {
         />
       </div>
       <div className={footer}>
-        <Link className={sidebarLinkStyles} to="/threads" activeOptions={{ exact: true }}>
+        <Link
+          activeOptions={{ exact: true, includeSearch: false }}
+          className={sidebarLinkStyles}
+          to="/threads"
+        >
           All threads
         </Link>
         {hasSchedules ? (
