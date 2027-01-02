@@ -17,8 +17,8 @@ conversation.
   and "Device name", and the button "Enrol". A wrong code leaves the form up, with an alert that
   asks for a new code.
 - After "Continue", the user can type in "Message" and find the device by name on the Devices page.
-- kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
-  after nixie itself stopped and started again.
+- kept-session: when the user reloads the page or returns later, nixie opens the thread last open in
+  that browser, also after nixie itself stopped and started again.
 - passkey: the user adds a passkey right after Enrol, on the Passkeys page, or at the first press
   that needs one, and nixie asks for it again before later ones.
 - sign-out: "Sign out" ends the session, and the form comes back.

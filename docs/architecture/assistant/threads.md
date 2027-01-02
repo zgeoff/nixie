@@ -19,6 +19,10 @@ flowchart LR
     Turn -->|Reply| History
 ```
 
+No thread is special. A new installation has no thread until the user starts one, and the rest of
+nixie works before that. The web client opens the thread last open on the device. Each device keeps
+its own, because the user can work in a different thread on each.
+
 When an agent posts to another thread, nixie saves an ordinary message there. An agent can finish
 silently, or send a result to another thread by posting it there.
 

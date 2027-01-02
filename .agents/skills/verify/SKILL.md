@@ -106,6 +106,9 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `Preview browser` on `preview`. Add `--reset` to clear the browser's cookies, storage and tabs
   first. Skip it only to drive the enrol form, as the [sign-in map](references/feature-sign-in.md)
   says.
+- After a fresh start, open a thread before a map's first step: queue a reply, then run
+  `bun verify action post-message --text 'Hello.'`. nixie starts with no thread, and `/` opens this
+  one in a new browser. `conversation turn` reads this thread alone.
 - Queue each reply with `action script-reply` before the message, approval answer or event that
   starts the turn. All threads share one queue. When order matters, wait for one turn to finish
   before starting the next.

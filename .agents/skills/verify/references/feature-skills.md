@@ -13,9 +13,10 @@ the assistant can edit, retire or restore the same skill and share its history.
   The user can edit a skill the assistant wrote.
 - history: open "History" to check who made each change. Press "View" to see what changed from the
   preceding version.
-- notice: in the conversation, look for a notice after the assistant saves or brings back a skill
-  under a rule. Press "Undo" after an edit to restore the preceding files. Undo after adding a skill
-  retires it. Undo after bringing back a retired skill retires it again with the same files.
+- notice: after the assistant saves or brings back a skill under a rule, look for a notice in the
+  thread it did so in. Check that no other thread shows it. Press "Undo" after an edit to restore
+  the preceding files. Undo after adding a skill retires it. Undo after bringing back a retired
+  skill retires it again with the same files.
 - card: the user reads on the card of a waiting edit what it replaces, and can change the
   replacement.
 - cover: a skill that names tools in its header shows itself before the first call of one of them.
