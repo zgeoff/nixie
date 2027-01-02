@@ -96,9 +96,7 @@ function NoticeChange(props: SkillNoticeProps): ReactNode {
 
   return (
     <Stack gap="tight">
-      <p>
-        Version <code>{formatVersion(notice.version)}</code>
-      </p>
+      <p>Version {formatVersion(notice)}</p>
       <ReadProblem read={opened}>The change did not load.</ReadProblem>
       {opened.data === null ? <p>This version was forgotten.</p> : null}
       <ReadProblem read={previous}>The previous version did not load.</ReadProblem>

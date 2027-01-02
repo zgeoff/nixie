@@ -10,7 +10,7 @@ test('it lists included skills and shows retired skills when you ask', async () 
     'skills.list': {
       skills: [
         buildMockListedSkill({ skillID: 'skill-1' }),
-        buildMockListedSkill({ skillID: null, name: 'screens:widgets' }),
+        buildMockListedSkill({ skillID: null, name: 'screens:widgets', number: null }),
         buildMockListedSkill({ skillID: 'skill-3', name: 'tides', state: 'retired' }),
       ],
     },
@@ -25,15 +25,11 @@ test('it lists included skills and shows retired skills when you ask', async () 
 
   await user.click(rendered.getByRole('checkbox', { name: 'Show retired skills' }));
 
-  const places = rendered.getAllByText(/Version 9c1f02ab41d0/u).map((place) => place.textContent);
+  const places = rendered.getAllByText(/Version /u).map((place) => place.textContent);
 
   expect({ before, places }).toStrictEqual({
     before: null,
-    places: [
-      'Version 9c1f02ab41d0',
-      'Comes with nixie · Version 9c1f02ab41d0',
-      'Retired · Version 9c1f02ab41d0',
-    ],
+    places: ['Version 1', 'Comes with nixie · Version 9c1f02ab41d0', 'Retired · Version 1'],
   });
 });
 

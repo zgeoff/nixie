@@ -48,6 +48,7 @@ test('it saves every file with one write, against the version you opened', async
     'skills.open',
     buildMockOpenedSkill({
       version: 'aaaabbbbccccdddd',
+      number: 2,
       contents: [{ path: 'SKILL.md', text: 'Check the wind. Twice.' }],
     }),
   );
@@ -60,7 +61,7 @@ test('it saves every file with one write, against the version you opened', async
     saved: saved.textContent,
     writes: ctx.stub.calls.filter((call) => call.operation === 'skills.write'),
   }).toStrictEqual({
-    saved: 'Saved as version aaaabbbbcccc.',
+    saved: 'Saved as version 2.',
     writes: [
       {
         operation: 'skills.write',
@@ -93,6 +94,7 @@ test('it keeps your text when the skill changed meanwhile, and saves it over the
     'skills.open',
     buildMockOpenedSkill({
       version: 'ffffeeeeddddcccc',
+      number: 3,
       contents: [{ path: 'SKILL.md', text: 'Check the gusts.' }],
     }),
   );
@@ -109,7 +111,7 @@ test('it keeps your text when the skill changed meanwhile, and saves it over the
 
   const kept = rendered.getByRole('textbox', { name: 'Text of SKILL.md' });
 
-  expect(newer).toHaveTextContent('version ffffeeeedddd');
+  expect(newer).toHaveTextContent('version 3 while');
   expect(kept).toHaveValue('Check the wind. Twice.');
 
   ctx.stub.updateValue('skills.write', {

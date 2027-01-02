@@ -260,7 +260,7 @@ test('it keeps the name and explains a failed folder read', async () => {
 test('it shows which version the new files will replace', async () => {
   const ctx = setupTest();
 
-  const rendered = render(<AddSkill skills={[buildMockListedSkill()]} />, {
+  const rendered = render(<AddSkill skills={[buildMockListedSkill({ number: 4 })]} />, {
     nixie: ctx.stub.nixie,
   });
 
@@ -269,7 +269,7 @@ test('it shows which version the new files will replace', async () => {
   await ctx.user.click(rendered.getByRole('button', { name: 'Add the skill' }));
 
   expect(rendered.getByRole('dialog', { name: 'Replace the skill?' })).toHaveTextContent(
-    '9c1f02ab41d0',
+    'Replace every file in kites (version 4)?',
   );
 });
 

@@ -60,16 +60,22 @@ test.each([
   const ctx = setupTest();
   const user = userEvent.setup();
 
-  const rendered = renderWithRouter(<SkillNotice notice={buildMockSkillNotice({ isNew })} />, {
-    nixie: ctx.nixie,
-    modules: [
-      {
-        name: 'rules',
-        nav: [],
-        subjects: { types: ['rules.rule'], name: () => Promise.resolve('the rule “allow-skills”') },
-      },
-    ],
-  });
+  const rendered = renderWithRouter(
+    <SkillNotice notice={buildMockSkillNotice({ isNew, number: 4 })} />,
+    {
+      nixie: ctx.nixie,
+      modules: [
+        {
+          name: 'rules',
+          nav: [],
+          subjects: {
+            types: ['rules.rule'],
+            name: () => Promise.resolve('the rule “allow-skills”'),
+          },
+        },
+      ],
+    },
+  );
 
   await rendered.findByText(/allow-skills/u);
 
@@ -81,11 +87,11 @@ test.each([
   const note = rendered.getByRole('note');
 
   expect(note).toHaveTextContent(`${verb} skill “kites” under the rule “allow-skills”`);
-  expect(note).not.toHaveTextContent('9c1f02ab41d0');
+  expect(note).not.toHaveTextContent('Version');
 
   await user.click(rendered.getByRole('button', { name: 'View' }));
 
-  expect(note).toHaveTextContent('Version 9c1f02ab41d0');
+  expect(note).toHaveTextContent('Version 4');
 });
 
 test('it shows the skill change and its undo directly inside the expanded tool', async () => {
