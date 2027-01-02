@@ -36,6 +36,29 @@ test('it draws the bold words, lists, tables and code of a reply', () => {
   });
 });
 
+test('it names the box of each task by the words of its item', () => {
+  const rendered = render(
+    <ReplyText
+      text={[
+        '- [x] Water the **ferns**',
+        '- [ ] Sow the beds',
+        '  - [ ] Rake the north bed',
+        '- [ ] Oil the `gate`',
+      ].join('\n')}
+    />,
+  );
+
+  const listNames = (isDone: boolean) =>
+    rendered
+      .getAllByRole('checkbox', { checked: isDone })
+      .map((box) => box.getAttribute('aria-label'));
+
+  expect({ done: listNames(true), left: listNames(false) }).toStrictEqual({
+    done: ['Water the ferns'],
+    left: ['Sow the beds', 'Rake the north bed', 'Oil the gate'],
+  });
+});
+
 test.each(['[edition]: https://print.example', '[^note]: Read the proof again.'])(
   'it keeps your message visible when only a definition was sent: %s',
   (source) => {

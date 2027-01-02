@@ -94,6 +94,8 @@ export function ReplyText(props: ReplyTextProps): ReactNode {
               table: ReplyTable,
               h2: ReplyHeading,
               code: ReplyCode,
+              li: ReplyListItem,
+              input: ReplyTick,
             }}
             remarkPlugins={
               props.preserveLines === true ? [remarkGfm, buildMessageTransform] : [remarkGfm]
@@ -221,6 +223,53 @@ function ReplyCode(props: ComponentProps<'code'>): ReactNode {
     <code>{props.children}</code>
   ) : (
     <SourceCode text={props.children} language={language} />
+  );
+}
+
+const TaskWords = createContext('');
+
+// The renderer draws a task's box beside its words, and gives the box no name.
+function ReplyListItem(props: ComponentProps<'li'> & ExtraProps): ReactNode {
+  const isTask = props.className?.split(' ').includes('task-list-item') === true;
+  const words = (props.node?.children ?? []).map((child) => collectItemWords(child)).join('');
+
+  return (
+    <TaskWords value={isTask ? words.replaceAll(/\s+/gu, ' ').trim() : ''}>
+      <li className={props.className} id={props.id}>
+        {props.children}
+      </li>
+    </TaskWords>
+  );
+}
+
+type ItemNode = NonNullable<ExtraProps['node']>['children'][number];
+
+// The words of one list item, without those of a list inside it.
+function collectItemWords(node: ItemNode): string {
+  if (node.type === 'text') {
+    return node.value;
+  }
+
+  if (node.type !== 'element' || node.tagName === 'ol' || node.tagName === 'ul') {
+    return '';
+  }
+
+  return node.tagName === 'img'
+    ? String(node.properties.alt ?? '')
+    : node.children.map((child) => collectItemWords(child)).join('');
+}
+
+function ReplyTick(props: ComponentProps<'input'>): ReactNode {
+  const words = use(TaskWords);
+
+  return (
+    <input
+      aria-label={words === '' ? 'Task' : words}
+      checked={props.checked}
+      disabled
+      readOnly
+      type="checkbox"
+    />
   );
 }
 
