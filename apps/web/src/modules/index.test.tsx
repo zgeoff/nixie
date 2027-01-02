@@ -1363,7 +1363,7 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
   await user.click(actions);
   await user.click(rendered.getByRole('menuitem', { name: 'Retire' }));
 
-  const confirmation = within(rendered.getByRole('group', { name: 'Retire Plover' }));
+  const confirmation = within(rendered.getByRole('dialog', { name: 'Retire Plover?' }));
 
   expect(confirmation.getByRole('list', { name: 'Approvals to withdraw' })).toHaveTextContent(
     'notebook.forget (ask_4h7c)',

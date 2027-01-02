@@ -1,12 +1,4 @@
-import {
-  ActionMenu,
-  Badge,
-  Disclosure,
-  Inline,
-  Notice,
-  Pressable,
-  Row,
-} from '@heynixie/design-system';
+import { ActionMenu, Badge, Disclosure, Notice, Pressable, Row } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { use, useState } from 'react';
@@ -42,11 +34,6 @@ const initial = css({
   borderWidth: 'thin',
   borderRadius: 'panelField',
   boxShadow: '3px 3px 0 {colors.bg.slip}',
-  '&[data-default]': {
-    backgroundColor: 'bright.sky',
-    color: 'text.onBright',
-    borderColor: 'border.block',
-  },
   display: 'flex',
   flexShrink: '0',
   fontFamily: 'name',
@@ -119,11 +106,11 @@ export function AgentRow(props: AgentRowProps): ReactNode {
       }
       facts={
         settings === null ? null : (
-          <Inline gap="loose">
-            <span>{settings.model ?? directory.defaultModel}</span>
-            <span>{formatToolCount(settings)}</span>
+          <>
+            <span>{settings.model ?? directory.defaultModel}</span> ·{' '}
+            <span>{formatToolCount(settings)}</span> ·{' '}
             <span>Auto memory {settings.memory ? 'on' : 'off'}</span>
-          </Inline>
+          </>
         )
       }
       hidden={!props.matches}
@@ -131,7 +118,6 @@ export function AgentRow(props: AgentRowProps): ReactNode {
         <span
           aria-hidden="true"
           className={initial}
-          data-default={isDefault || undefined}
           data-initial={new Intl.Segmenter().segment(name).containing(0)?.segment}
         />
       }

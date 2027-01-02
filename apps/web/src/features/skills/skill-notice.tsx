@@ -67,7 +67,7 @@ export function SkillNotice(props: SkillNoticeProps): ReactNode {
   }
 
   return (
-    <ChangeNotice role="note" summary={summary} tone="yellow">
+    <ChangeNotice role="note" summary={summary} tone="sky">
       <NoticeChange notice={notice} />
     </ChangeNotice>
   );

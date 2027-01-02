@@ -1067,16 +1067,8 @@ test('it returns from the phone preview to the agent instructions you were editi
   const ctx = await setupTest({ conversation: [] });
 
   await ctx.openPage('Agents');
-
-  const link = 'main a[aria-label^="Instructions for "]';
-
-  await ctx.waitForSelector(link);
-
-  const label = await ctx.view.evaluate<string>(
-    `document.querySelector('${link}').getAttribute('aria-label')`,
-  );
-
-  await ctx.openPageLink(label);
+  await ctx.waitForSelector('main a[href^="/instructions?"]');
+  await ctx.openPageLink('Instructions');
   await ctx.waitForSelector('main select');
 
   const agent = await ctx.view.evaluate(`(() => {
@@ -1892,12 +1884,12 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   await ctx.waitForText('The sun is too strong after nine.');
 
   const memory = await ctx.view.evaluate(
-    'document.querySelector(\'textarea[aria-label="What nixie remembers"]\').value',
+    'document.querySelector(\'form[aria-label="Edit memory"] textarea\').value',
   );
 
   expect(memory).toBe('Waters before nine');
 
-  await ctx.clickButton('Close');
+  await ctx.openPageLink('Back to memory');
   await ctx.waitForSelector('a[data-memory-item]:focus');
 
   await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
@@ -1915,7 +1907,7 @@ test('it remembers what you tell it, and shows on the Memory page which words of
     expect(query).toBe('morning');
   });
 
-  await ctx.waitForSelector('section[aria-label="Search results"]');
+  await ctx.waitForText('Items that match “morning”');
 
   const search: unknown = await ctx.view.evaluate(`(() => ({
     focus: document.activeElement === document.querySelector('main input[type=search]'),
@@ -1930,17 +1922,17 @@ test('it remembers what you tell it, and shows on the Memory page which words of
   await ctx.waitForSelector('dialog[aria-label="History"] button[aria-current=true]:focus');
   await ctx.view.press('Escape');
   await ctx.waitForSelector('body:not(:has(dialog[open]))');
-  await ctx.writeField('textarea[aria-label="What nixie remembers"]', 'Waters before eight');
+  await ctx.writeField('form[aria-label="Edit memory"] textarea', 'Waters before eight');
   await ctx.clickButton('Discard changes');
   await ctx.waitForPaint();
 
   const unchanged = await ctx.view.evaluate(
-    `document.querySelector('textarea[aria-label="What nixie remembers"]').value`,
+    `document.querySelector('form[aria-label="Edit memory"] textarea').value`,
   );
 
   expect(unchanged).toBe('Waters before nine');
 
-  await ctx.clickButton('Close');
+  await ctx.openPageLink('Back to memory');
   await ctx.waitForSelector('a[data-memory-item]:focus');
 
   const restoredSearch = await ctx.view.evaluate(
