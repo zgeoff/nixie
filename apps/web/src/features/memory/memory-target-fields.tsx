@@ -1,9 +1,8 @@
-import { TextField } from '@heynixie/design-system';
+import { FieldGrid, Select, TextField } from '@heynixie/design-system';
+import { isOneOf } from '@zgeoff/std';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MAX_TOPIC_LENGTH } from './constants.ts';
 import { cutText } from './cut-text.ts';
-import { MemorySubjectSelect } from './memory-subject-select.tsx';
 import type { MemorySubject } from './types.ts';
 
 export interface MemoryTarget {
@@ -18,11 +17,19 @@ export interface MemoryTargetFieldsProps {
   readonly onChange: (target: MemoryTarget) => void;
 }
 
+const subjects = ['owner', 'shared', 'self'] as const;
+
+const labels = {
+  owner: 'About you',
+  shared: 'About you both',
+  self: "nixie's self-notes",
+} as const satisfies Record<MemorySubject, string>;
+
 export function MemoryTargetFields(props: MemoryTargetFieldsProps): ReactNode {
   const target = props.target;
 
   return (
-    <div className={pageStyles.form}>
+    <FieldGrid>
       <TextField
         label="New topic"
         onChange={(event) => {
@@ -31,15 +38,26 @@ export function MemoryTargetFields(props: MemoryTargetFieldsProps): ReactNode {
         placeholder="Such as Garden/Beans"
         value={target.topic}
       />
-      <label className={pageStyles.field}>
-        About
-        <MemorySubjectSelect
-          onChange={(subject) => {
+      <Select
+        label="Whose it is"
+        missingOption={
+          target.subject === null ? { value: '', label: 'Choose whose they are' } : undefined
+        }
+        onChange={(event) => {
+          const subject = event.target.value;
+
+          if (isOneOf(subject, subjects)) {
             props.onChange({ ...target, subject });
-          }}
-          subject={target.subject}
-        />
-      </label>
-    </div>
+          }
+        }}
+        value={target.subject ?? ''}
+      >
+        {subjects.map((subject) => (
+          <option key={subject} value={subject}>
+            {labels[subject]}
+          </option>
+        ))}
+      </Select>
+    </FieldGrid>
   );
 }

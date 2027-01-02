@@ -1,9 +1,9 @@
+import { FormDialog } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { PressError } from '../../system/act/press-error.tsx';
 import { useBrowserLock } from '../../system/lock/use-browser-lock.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
 import { readMemoryExport } from './read-memory-export.ts';
@@ -12,9 +12,13 @@ class LockedError extends Error {
   override readonly name = 'LockedError';
 }
 
-// Saves all of memory as one JSON file. A lock takes the page away, which stops the read, and a read
-// that did not finish saves nothing.
-export function MemoryExport(): ReactNode {
+interface MemoryExportProps {
+  readonly onClose: () => void;
+}
+
+// Saves all of memory as one JSON file. Closing the dialog stops the read, as a lock does by taking
+// the page away, and a read that did not finish saves nothing.
+export function MemoryExport(props: MemoryExportProps): ReactNode {
   const nixie = useNixieClient();
   const lock = useBrowserLock();
   const reading = useRef<AbortController | null>(null);
@@ -49,26 +53,31 @@ export function MemoryExport(): ReactNode {
   });
 
   return (
-    <div className={pageStyles.actions}>
-      <button
-        className={pageStyles.button}
-        disabled={save.isPending}
-        onClick={() => {
-          save.mutate();
-        }}
-        type="button"
-      >
-        {save.isPending ? 'Exporting…' : 'Export'}
-      </button>
-      {save.isSuccess ? <p role="status">nixie saved all of memory as a file.</p> : null}
-      {save.isError ? (
-        <p role="alert">
-          The export saved nothing.{' '}
-          {save.error instanceof LockedError
-            ? 'This browser locked before it was ready.'
-            : describeRequestError(save.error)}
-        </p>
-      ) : null}
-    </div>
+    <FormDialog
+      canSubmit={!save.isPending}
+      cancelLabel="Close"
+      heading="Export memory"
+      isPending={false}
+      onClose={props.onClose}
+      onSubmit={() => {
+        save.mutate();
+      }}
+      status={
+        <>
+          {save.isSuccess ? <p role="status">nixie saved all of memory as a file.</p> : null}
+          {save.error instanceof LockedError ? (
+            <p role="alert">The export saved nothing. This browser locked before it was ready.</p>
+          ) : (
+            <PressError error={save.error}>The export saved nothing.</PressError>
+          )}
+        </>
+      }
+      submitLabel={save.isPending ? 'Exporting…' : 'Export'}
+    >
+      <p>
+        Saves every agent’s memories as one JSON file, including retired items. Filters and
+        selections don’t apply.
+      </p>
+    </FormDialog>
   );
 }

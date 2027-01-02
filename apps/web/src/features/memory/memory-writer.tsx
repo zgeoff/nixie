@@ -22,12 +22,12 @@ export function MemoryWriter(props: MemoryWriterProps): ReactNode {
   }
 
   if (written.writtenBy === 'owner') {
-    return <>Written by you</>;
+    return <>You</>;
   }
 
   return (
     <>
-      Written by nixie
+      nixie
       {origin === null ? '' : ` in ${origin.label}`}
       {written.model === null ? '' : ` with ${written.model}`}
     </>

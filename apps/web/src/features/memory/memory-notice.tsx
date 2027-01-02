@@ -1,7 +1,5 @@
-import { TextAction } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { Badge, List, Row, TextAction } from '@heynixie/design-system';
 import { useMutation } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -9,66 +7,46 @@ import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { ChangeNotice } from '../../system/timeline/change-notice.tsx';
 import { formatMoveSummary, formatNoticeSummary } from './format-notice-summary.ts';
 import type { NoticeStatus } from './pick-notice-status.ts';
 import { pickNoticeStatus } from './pick-notice-status.ts';
-import type { ItemNotice, MemoryNotice as MemoryNoticeData, MovedNotice } from './types.ts';
+import type { ItemNotice, MemoryNotice as MemoryNoticeData } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
 export interface MemoryNoticeProps {
   readonly notices: readonly MemoryNoticeData[];
 }
 
-const entries = css({
-  '& > li + li': {
-    borderTopWidth: '1px',
-    borderColor: 'border.hairline',
-    paddingTop: '12px',
-    marginTop: '6px',
-  },
-});
-
 // One line under a turn for the memory changes nixie made in it, which opens to undo each one.
 export function MemoryNotice(props: MemoryNoticeProps): ReactNode {
   const summary = formatNoticeSummary(props.notices);
 
   return (
-    <ChangeNotice aria-label={summary} summary={summary} tone="yellow">
+    <ChangeNotice aria-label={summary} summary={summary} tone="sky">
       <MemoryEntries notices={props.notices} />
     </ChangeNotice>
   );
 }
 
+// A move has no undo, because it changes no words: moving the items again puts them back.
 export function MemoryEntries(props: MemoryNoticeProps): ReactNode {
   return (
-    <ul aria-label="Memory changes" className={entries}>
+    <List aria-label="Memory changes" density="compact">
       {props.notices.map((notice) =>
         notice.change === 'moved' ? (
-          <MoveEntry key={notice.noticeID} notice={notice} />
+          <Row
+            aria-label={formatMoveSummary(notice)}
+            key={notice.noticeID}
+            title={formatMoveSummary(notice)}
+          />
         ) : (
           <ItemEntry key={notice.noticeID} notice={notice} />
         ),
       )}
-    </ul>
-  );
-}
-
-interface MoveEntryProps {
-  readonly notice: MovedNotice;
-}
-
-const entryText = css({ color: 'text', textStyle: 'listWords', whiteSpace: 'pre-wrap' });
-
-// A move has no undo, because it changes no words: moving the items again puts them back.
-function MoveEntry(props: MoveEntryProps): ReactNode {
-  const summary = formatMoveSummary(props.notice);
-
-  return (
-    <li aria-label={summary}>
-      <p className={entryText}>{summary}</p>
-    </li>
+    </List>
   );
 }
 
@@ -76,55 +54,19 @@ interface ItemEntryProps {
   readonly notice: ItemNotice;
 }
 
-const statusLabels: Readonly<Record<Exclude<NoticeStatus, 'open'>, string>> = {
+const statusLabels: Readonly<Record<Exclude<NoticeStatus, 'gone' | 'open'>, string>> = {
   undone: 'Undone',
   retired: 'Retired',
   changed: 'Changed since',
-  gone: 'Forgotten',
 };
-
-const controls = css({
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  columnGap: '24px',
-  minHeight: '44px',
-});
-
-function ItemEntry(props: ItemEntryProps): ReactNode {
-  const notice = props.notice;
-  const status = pickNoticeStatus(notice);
-
-  return (
-    <li aria-label={notice.shortID}>
-      {notice.text === null ? null : <p className={entryText}>{notice.text}</p>}
-      {notice.untilMs === null ? null : (
-        <p>
-          True until <ShownTime atMs={notice.untilMs} />
-        </p>
-      )}
-      <div className={controls}>
-        {status === 'open' ? <EntryChanges notice={notice} /> : <p>{statusLabels[status]}</p>}
-        {status === 'gone' ? null : (
-          <Link search={{ item: notice.itemID }} to="/memory">
-            Open in memory
-          </Link>
-        )}
-      </div>
-    </li>
-  );
-}
 
 type EntryChange = 'undo' | 'retire';
 
 const changeLabels = { undo: 'Undo', retire: 'Retire' };
 
-interface EntryChangesProps {
-  readonly notice: ItemNotice;
-}
-
-function EntryChanges(props: EntryChangesProps): ReactNode {
+function ItemEntry(props: ItemEntryProps): ReactNode {
   const notice = props.notice;
+  const status = pickNoticeStatus(notice);
   const undo = usePress('memory.undo', notice);
   const retire = usePress('memory.retire', notice);
   const refresh = useRefreshMemory();
@@ -140,30 +82,56 @@ function EntryChanges(props: EntryChangesProps): ReactNode {
     onSettled: refresh,
   });
 
+  if (status === 'gone') {
+    return <Row aria-label={notice.shortID} title="Forgotten" />;
+  }
+
   // An item the change retired, or one retired since, has nothing left to retire.
   const changes: readonly EntryChange[] =
     notice.change === 'retired' || notice.state !== 'active' ? ['undo'] : ['undo', 'retire'];
 
   return (
-    <>
-      <div className={controls}>
-        {changes.map((picked) => (
-          <TextAction
-            disabled={change.isPending}
-            key={picked}
-            onClick={() => {
-              change.mutate(picked);
-            }}
-            size="detail"
-          >
-            {changeLabels[picked]}
-          </TextAction>
-        ))}
-      </div>
-      <PressWait press={undo} />
-      <PressWait press={retire} />
-      {change.isError ? <p role="alert">{describeRefusal(change.error)}</p> : null}
-    </>
+    <Row
+      aria-label={notice.shortID}
+      end={
+        <>
+          {status === 'open'
+            ? changes.map((picked) => (
+                <TextAction
+                  disabled={change.isPending}
+                  key={picked}
+                  onClick={() => {
+                    change.mutate(picked);
+                  }}
+                  size="detail"
+                >
+                  {changeLabels[picked]}
+                </TextAction>
+              ))
+            : null}
+          <InlineLink search={{ item: notice.itemID }} to="/memory">
+            Open in memory
+          </InlineLink>
+        </>
+      }
+      facts={
+        notice.untilMs === null ? null : (
+          <>
+            True until <ShownTime atMs={notice.untilMs} />
+          </>
+        )
+      }
+      mark={status === 'open' ? null : <Badge tone="plain">{statusLabels[status]}</Badge>}
+      title={notice.text}
+    >
+      {status === 'open' ? (
+        <>
+          <PressWait press={undo} />
+          <PressWait press={retire} />
+          {change.isError ? <p role="alert">{describeRefusal(change.error)}</p> : null}
+        </>
+      ) : null}
+    </Row>
   );
 }
 

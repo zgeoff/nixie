@@ -6,8 +6,8 @@ import type { ForgetProgress } from './run-forget-all.ts';
 // the forget.
 export function ForgettingLine(props: ForgetProgress): ReactNode {
   return (
-    <span role="status">
+    <p role="status">
       {formatForgetCounts(props, 'upper')} Keep this page open. The forget stops when you leave it.
-    </span>
+    </p>
   );
 }

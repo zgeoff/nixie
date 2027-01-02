@@ -133,11 +133,11 @@ test('it shows a score to two places, and neither the words nor the score of a f
     { itemID: 'item-2', version: 1 },
   ]);
 
-  await rendered.findByText('Keeps bees', { selector: 'summary' });
+  await rendered.findByText('Keeps bees', { selector: 'summary span' });
 
   expect(rendered.getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual([
-    'mem_1 · 7.46 Keeps beesKeeps beesOpen in memory',
-    'mem_2 Forgotten',
+    'Keeps beesmem_1 · 7.46Keeps beesOpen in memory',
+    'Forgottenmem_2',
   ]);
 });
 
@@ -164,13 +164,13 @@ test('it shows every memory of a turn that was shown more than one read takes', 
     Array.from({ length: 101 }, (_, index) => ({ itemID: `item-${String(index)}`, version: 1 })),
   );
 
-  const last = await rendered.findByText('Fern of item-100', { selector: 'summary' });
+  const last = await rendered.findByText('Fern of item-100', { selector: 'summary span' });
 
   expect(last).toBeVisible();
-  expect(rendered.getByText('Fern of item-0', { selector: 'summary' })).toBeVisible();
+  expect(rendered.getByText('Fern of item-0', { selector: 'summary span' })).toBeVisible();
 });
 
-test('it says when the text of a memory did not load', async () => {
+test('it says when the text of a memory did not load, and reads it again on a press', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateResult('memory.read-versions', {
@@ -183,7 +183,27 @@ test('it says when the text of a memory did not load', async () => {
 
   const memory = await rendered.findByRole('listitem', { name: 'item-1' });
 
-  expect(memory).toHaveTextContent('item-1 Its text did not load.');
+  expect(memory).toHaveTextContent('Its text did not load.');
+
+  ctx.stub.updateValue('memory.read-versions', {
+    versions: [
+      {
+        itemID: 'item-1',
+        shortID: 'mem_1',
+        agentID: 'agent-1',
+        isSystem: false,
+        version: 2,
+        text: 'Keeps bees',
+        score: null,
+      },
+    ],
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  const words = await rendered.findByText('Keeps bees', { selector: 'summary span' });
+
+  expect(words).toBeVisible();
 });
 
 test('it hides the words of a memory while it reads again, in case you forgot it', async () => {
@@ -195,10 +215,9 @@ test('it hides the words of a memory while it reads again, in case you forgot it
   ctx.stub.hold('memory.read-versions');
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Read again' }));
+  await rendered.findByText('Loading…');
 
-  const memory = await rendered.findByText('Loading…');
-
-  expect(memory).toHaveTextContent('mem_1 Loading…');
+  expect(rendered.getByRole('listitem', { name: 'mem_1' })).toHaveTextContent('Loading…');
   expect(rendered.queryByText(/Waters the ferns/u)).toBeNull();
 });
 
@@ -215,10 +234,9 @@ test('it hides the words of a memory while reading again waits for the network',
   });
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Read again' }));
+  await rendered.findByText('Loading…');
 
-  const memory = await rendered.findByText('Loading…');
-
-  expect(memory).toHaveTextContent('mem_1 Loading…');
+  expect(rendered.getByRole('listitem', { name: 'mem_1' })).toHaveTextContent('Loading…');
   expect(rendered.queryByText(/Waters the ferns/u)).toBeNull();
 });
 

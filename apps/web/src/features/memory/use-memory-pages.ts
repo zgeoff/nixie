@@ -41,12 +41,16 @@ export function useMemoryPages(source: MemoryListSource, whose: string | undefin
   });
 
   return {
-    isPending: pages.isPending,
-    isMoreError: pages.isFetchNextPageError,
-    retry: () => {
-      void pages.refetch();
+    // the read of the list itself, apart from that of a next page
+    read: {
+      isPending: pages.isPending,
+      isError: pages.isError && !pages.isFetchNextPageError,
+      isFetching: pages.isFetching,
+      error: pages.error,
+      refetch: pages.refetch,
     },
-    error: pages.error,
+    moreError: pages.isFetchNextPageError ? pages.error : null,
+    hasLoaded: pages.data !== undefined,
     rows: (pages.data?.pages ?? []).flatMap((page) => page.rows),
     total: pages.data?.pages[0]?.total ?? null,
     sinceMs: pages.data?.pages[0]?.sinceMs ?? null,

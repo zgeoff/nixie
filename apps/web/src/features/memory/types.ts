@@ -17,6 +17,8 @@ export type MemorySource = MemoryItem['sources'][number];
 
 export type MemoryChange = 'retire' | 'restore' | 'forget';
 
+export type BulkChange = 'move' | 'mark' | 'unmark' | MemoryChange;
+
 export type MemorySubject = MemoryItem['subject'];
 
 export type MemoryNotice = OutputOf<'memory.notices'>['notices'][number];
@@ -49,6 +51,26 @@ export interface MemoryRow {
 
   // whose it is, and whether every agent sees it
   readonly owned: OwnedItem;
+}
+
+// What a part of the page that shows one search takes.
+export interface MemoryResultsProps {
+  readonly search: MemorySearch;
+
+  // while another list loads in place of this one
+  readonly isWaiting: boolean;
+
+  // once its read has answered or failed
+  readonly onReady: () => void;
+}
+
+// The ticked items as they were when you opened a change, sorted by what can be done to them.
+export interface PickedRows {
+  readonly rows: readonly MemoryRow[];
+  readonly active: readonly MemoryRow[];
+  readonly retired: readonly MemoryRow[];
+  readonly system: readonly MemoryRow[];
+  readonly agentLevel: readonly MemoryRow[];
 }
 
 export interface MemorySearch {

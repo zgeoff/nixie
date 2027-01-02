@@ -1,4 +1,4 @@
-import { ConfirmationDialog, MoreButton, Pressable } from '@heynixie/design-system';
+import { ActionMenu } from '@heynixie/design-system';
 import { useIsMutating } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -7,40 +7,35 @@ import { ForgetEverything } from './forget-everything.tsx';
 import { MemoryExport } from './memory-export.tsx';
 
 export function AllMemoryActions(): ReactNode {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<'export' | 'forget' | null>(null);
   const isForgetting = useIsMutating({ mutationKey: MEMORY_FORGET_KEY }) > 0;
 
   const close = () => {
-    setOpen(false);
+    setOpen(null);
   };
 
   return (
     <>
-      <MoreButton
-        aria-label="All of memory"
-        title="All of memory"
-        aria-haspopup="dialog"
-        onClick={() => {
-          setOpen(true);
-        }}
+      <ActionMenu
+        items={[
+          {
+            label: 'Export',
+            onSelect: () => {
+              setOpen('export');
+            },
+          },
+          {
+            label: 'Forget everything',
+            disabled: isForgetting,
+            onSelect: () => {
+              setOpen('forget');
+            },
+          },
+        ]}
+        label="All of memory"
       />
-      {open ? (
-        <ConfirmationDialog heading="All of memory" onDismiss={isForgetting ? null : close}>
-          <p>
-            Export or forget all agents’ memories, including retired items. Filters and selections
-            don’t apply.
-          </p>
-          <MemoryExport />
-          <ForgetEverything />
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Close memory actions"
-            disabled={isForgetting}
-            onClick={close}
-          />
-        </ConfirmationDialog>
-      ) : null}
+      {open === 'export' ? <MemoryExport onClose={close} /> : null}
+      {open === 'forget' ? <ForgetEverything onClose={close} /> : null}
     </>
   );
 }
