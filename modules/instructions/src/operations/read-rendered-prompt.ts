@@ -62,18 +62,14 @@ export async function readRenderedPrompt(
 
   const selected = { registry: parts.registry, placements: parts.placements, facts, stored };
 
-  const historicalWarnings =
-    selection.versions === undefined ? collectHistoricalWarnings(parts) : [];
-
-  const renderPreview = (texts: typeof stored, draft?: PreviewDraft) => {
-    const rendered = renderThreadPrompt({
-      ...selected,
-      stored: texts,
-      ...(draft === undefined ? {} : { draft }),
-    });
-
-    return done({ ...rendered, warnings: [...rendered.warnings, ...historicalWarnings] });
-  };
+  const renderPreview = (texts: typeof stored, draft?: PreviewDraft) =>
+    done(
+      renderThreadPrompt({
+        ...selected,
+        stored: texts,
+        ...(draft === undefined ? {} : { draft }),
+      }),
+    );
 
   if (input.draft === undefined) {
     return renderPreview(stored);
@@ -129,29 +125,4 @@ export async function readRenderedPrompt(
   };
 
   return renderPreview({ ...stored, [prompt]: held }, { prompt, part: request.part });
-}
-
-function collectHistoricalWarnings(parts: InstructionsParts): readonly string[] {
-  return parts.listHeld().flatMap((held) => {
-    const body = held.body;
-
-    if (
-      body.kind !== 'override' ||
-      (body.template === null && Object.keys(body.parts).length === 0)
-    ) {
-      return [];
-    }
-
-    if (body.prompt === 'session') {
-      return [
-        'Your old conversation prompt edits are in The conversation in Instructions. New turns use the thread prompt.',
-      ];
-    }
-
-    return body.prompt === 'task'
-      ? [
-          'Your old task prompt edits are in Tasks in Instructions. New turns use the thread prompt and the agent’s own persona.',
-        ]
-      : [];
-  });
 }

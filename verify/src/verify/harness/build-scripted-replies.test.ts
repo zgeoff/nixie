@@ -277,11 +277,11 @@ test('it rejects a skill version before a different read', () => {
 test('it rejects a prompt version before a different read', () => {
   const replies = buildScriptedReplies({
     text: 'Done.',
-    promptAppend: { prompt: 'session', text: 'Use metric.', reason: 'Units.' },
+    promptAppend: { prompt: 'shared', text: 'Use metric.', reason: 'Units.' },
   });
 
   const body = buildScriptedBody([
-    { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":1}' },
+    { name: 'instructions_read', input: { prompt: 'shared' }, result: '{"version":1}' },
     { name: 'instructions_read', input: { prompt: 'other' }, result: '{"version":2}' },
   ]);
 
@@ -382,7 +382,7 @@ test('it proposes the words for the end of a part, against the version it read',
   const replies = buildScriptedReplies({
     text: 'The change waits for you.',
     promptAppend: {
-      prompt: 'session',
+      prompt: 'shared',
       part: 'conversation',
       text: 'Name each bird in Latin.',
       reason: 'Two birds share a name.',
@@ -390,17 +390,17 @@ test('it proposes the words for the end of a part, against the version it read',
   });
 
   const body = buildScriptedBody([
-    { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":null}' },
+    { name: 'instructions_read', input: { prompt: 'shared' }, result: '{"version":null}' },
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
     { name: 'tool_search', input: { query: 'instructions_read' } },
-    { name: 'instructions_read', input: { prompt: 'session' } },
+    { name: 'instructions_read', input: { prompt: 'shared' } },
     { name: 'tool_search', input: { query: 'instructions_edit' } },
     {
       name: 'instructions_edit',
       input: {
-        prompt: 'session',
+        prompt: 'shared',
         part: 'conversation',
         version: null,
         append: 'Name each bird in Latin.',

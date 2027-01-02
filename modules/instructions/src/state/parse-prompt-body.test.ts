@@ -6,7 +6,7 @@ test.each([
   { kind: 'persona' as const, text: 'Be brief.', reason: null },
   {
     kind: 'override' as const,
-    prompt: 'session',
+    prompt: 'compaction',
     parts: { output: 'Write in full sentences.' },
     template: null,
     reason: 'Notes are hard to read.',
@@ -39,12 +39,12 @@ test.each([
   ],
   [
     'instructions.prompt-edited',
-    { body: { kind: 'override', prompt: 'task', parts: { brief: 4 }, template: null } },
+    { body: { kind: 'override', prompt: 'garden', parts: { brief: 4 }, template: null } },
     'body.parts.brief',
   ],
   [
     'instructions.prompt-edited',
-    { body: { kind: 'override', prompt: 'task', parts: {} } },
+    { body: { kind: 'override', prompt: 'garden', parts: {} } },
     'body.template',
   ],
 ])('it refuses %s with %o, and names the field', (kind, payload, field) => {

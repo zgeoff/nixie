@@ -49,12 +49,11 @@ export function buildList(
             });
 
             const isHere = here.includes(prompt);
-            const hasHistory = found !== undefined && (prompt === 'session' || prompt === 'task');
 
             const isEmpty =
               'parts' in read && read.parts.length === 0 && read.template.yours === null;
 
-            return 'text' in read || (isEmpty && !isHere && !hasHistory)
+            return 'text' in read || (isEmpty && !isHere)
               ? []
               : [
                   {

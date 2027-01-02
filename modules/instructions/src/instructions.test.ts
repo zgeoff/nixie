@@ -1399,24 +1399,24 @@ test('it reads no persona once the persona is forgotten, and takes a new one', a
   });
 });
 
-test('it keeps saved conversation and task history without widening either prompt', async () => {
+test('it keeps the saved edits of a prompt that this nixie lacks readable and out of use, and lists it until a reset', async () => {
   const ctx = await setupTest();
 
   await ctx.writeSaved({
     kind: 'override',
-    prompt: 'session',
-    parts: { conversation: 'Use the garden tally in this conversation.' },
+    prompt: 'almanac',
+    parts: { opening: 'Use the garden tally.' },
     template: null,
     reason: null,
   });
 
-  await ctx.owner.act('instructions.edit', { prompt: 'session', version: 1, reset: true });
+  await ctx.owner.act('instructions.edit', { prompt: 'almanac', version: 1, reset: true });
 
   await ctx.writeSaved({
     kind: 'override',
-    prompt: 'task',
+    prompt: 'tally',
     parts: {},
-    template: 'Count the jars for {{ task.name }}.',
+    template: 'Count the jars for {{ bed.name }}.',
     reason: 'The jam needs a count.',
   });
 
@@ -1425,28 +1425,28 @@ test('it keeps saved conversation and task history without widening either promp
   const owner = host.capability();
 
   const list = await owner.act('instructions.list', {});
-  const conversation = await owner.act('instructions.read', { prompt: 'session', version: 1 });
-  const task = await owner.act('instructions.read', { prompt: 'task' });
-  const taskHistory = await owner.act('instructions.versions', { prompt: 'task' });
+  const almanac = await owner.act('instructions.read', { prompt: 'almanac', version: 1 });
+  const tally = await owner.act('instructions.read', { prompt: 'tally' });
+  const tallyVersions = await owner.act('instructions.versions', { prompt: 'tally' });
 
   const edit = await owner.act('instructions.edit', {
-    prompt: 'task',
+    prompt: 'tally',
     part: '_template',
     version: 1,
     body: 'Count the baskets.',
   });
 
   invariant(list.kind === 'done', 'the prompt list opens');
-  invariant(conversation.kind === 'done', 'the conversation version opens');
-  invariant(task.kind === 'done', 'the task override opens');
-  invariant(taskHistory.kind === 'done', 'the task history opens');
-  invariant(edit.kind === 'refused', 'the retired prompt cannot take a new edit');
+  invariant(almanac.kind === 'done', 'the reset version opens');
+  invariant(tally.kind === 'done', 'the saved edit opens');
+  invariant(tallyVersions.kind === 'done', 'the versions open');
+  invariant(edit.kind === 'refused', 'a prompt that this nixie lacks takes no new edit');
 
   expect({
     list: list.value,
-    conversation: conversation.value,
-    task: task.value,
-    taskHistory: taskHistory.value,
+    almanac: almanac.value,
+    tally: tally.value,
+    tallyVersions: tallyVersions.value,
     edit: edit.refusal,
   }).toStrictEqual({
     list: {
@@ -1454,51 +1454,42 @@ test('it keeps saved conversation and task history without widening either promp
         { prompt: 'shared', version: null, isHere: true, isUsed: true, safety: 'built-in' },
         { prompt: 'notice', version: null, isHere: true, isUsed: true, safety: 'built-in' },
         { prompt: 'label', version: null, isHere: true, isUsed: true, safety: 'built-in' },
-        { prompt: 'session', version: 2, isHere: false, isUsed: false, safety: null },
-        { prompt: 'task', version: 1, isHere: false, isUsed: false, safety: null },
+        { prompt: 'tally', version: 1, isHere: false, isUsed: false, safety: null },
       ],
       selection: { defaultAgentID: null, agents: [] },
     },
-    conversation: expect.objectContaining({
+    almanac: expect.objectContaining({
       version: 1,
       isUsed: false,
       parts: [
         {
-          name: 'conversation',
+          name: 'opening',
           builtIn: null,
-          yours: 'Use the garden tally in this conversation.',
+          yours: 'Use the garden tally.',
           values: [],
         },
       ],
     }),
-    task: expect.objectContaining({
+    tally: expect.objectContaining({
       version: 1,
       isUsed: false,
-      template: { builtIn: null, yours: 'Count the jars for {{ task.name }}.', values: [] },
+      template: { builtIn: null, yours: 'Count the jars for {{ bed.name }}.', values: [] },
     }),
-    taskHistory: {
+    tallyVersions: {
       versions: [expect.objectContaining({ version: 1, reason: 'The jam needs a count.' })],
     },
     edit: expect.objectContaining({ kind: 'issues' }),
   });
 });
 
-test('it keeps the persona of an agent out of other prompts, and old prompt edits out of its thread', async () => {
+test('it keeps the persona of an agent out of other prompts, and the edits of a prompt that this nixie lacks out of its thread', async () => {
   const ctx = await setupTest();
 
   await ctx.writeSaved({
     kind: 'override',
-    prompt: 'session',
-    parts: { conversation: 'Use the garden tally in this conversation.' },
-    template: null,
-    reason: null,
-  });
-
-  await ctx.writeSaved({
-    kind: 'override',
-    prompt: 'task',
-    parts: {},
-    template: 'Count the jars for {{ task.name }}.',
+    prompt: 'almanac',
+    parts: { opening: 'Use the garden tally.' },
+    template: 'Count the jars for {{ bed.name }}.',
     reason: null,
   });
 
@@ -1566,23 +1557,20 @@ test('it keeps the persona of an agent out of other prompts, and old prompt edit
       version: source.version,
     })),
     duringTurn: duringTurn.system,
-    conversationEditInTurn: duringTurn.system.includes('Use the garden tally'),
-    taskEditInTurn: duringTurn.system.includes('Count the jars'),
+    partInTurn: duringTurn.system.includes('Use the garden tally'),
+    layoutInTurn: duringTurn.system.includes('Count the jars'),
     personaForAnotherAgent: forAnotherAgent.system.includes('cheerful gardener'),
     labelPrompt: ctx.instructing.render('label', { 'bed.name': 'Iris' }),
   }).toStrictEqual({
     system: expect.stringContaining('You are a cheerful gardener.'),
-    warnings: [
-      'Your old conversation prompt edits are in The conversation in Instructions. New turns use the thread prompt.',
-      'Your old task prompt edits are in Tasks in Instructions. New turns use the thread prompt and the agent’s own persona.',
-    ],
+    warnings: [],
     sources: [
       { prompt: 'profile', version: 1 },
       { prompt: 'persona', version: 1 },
     ],
     duringTurn: preview.value.system,
-    conversationEditInTurn: false,
-    taskEditInTurn: false,
+    partInTurn: false,
+    layoutInTurn: false,
     personaForAnotherAgent: false,
     labelPrompt: '\nWrite Iris on the tag.\nCopy no price.',
   });
