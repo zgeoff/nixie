@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.231.0](https://github.com/zgeoff/nixie/compare/v0.230.0...v0.231.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **memory:** the memory operations no longer refuse with own-notes-not-allowed.
+* **kernel:** the kernel no longer exports StillWorkingError, a probe can't answer working, and the API no longer returns working as the state of a pending send or as what a check found.
+
+### Code Refactoring
+
+* **kernel:** drop the still-working state of a send ([#3220](https://github.com/zgeoff/nixie/issues/3220)) ([097e9cb](https://github.com/zgeoff/nixie/commit/097e9cbb7e6c84a93fb8b8584d99e5e019862c18))
+* **memory:** drop the permission for self-notes ([#3221](https://github.com/zgeoff/nixie/issues/3221)) ([9aa113b](https://github.com/zgeoff/nixie/commit/9aa113b9efdcfdf11125b610404831216c0e2cae))
+
 ## [0.230.0](https://github.com/zgeoff/nixie/compare/v0.229.0...v0.230.0) (2027-01-02)
 
 
