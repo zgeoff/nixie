@@ -1,14 +1,11 @@
-import { Switch } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
-import { useId } from 'react';
+import { SettingRow, Switch } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallsRead } from './types.ts';
 import { useCallsChange } from './use-calls-change.ts';
 
-export interface DoNotDisturbSwitchProps {
+interface DoNotDisturbSwitchProps {
   readonly settings: CallsRead['settings'];
 }
 
@@ -16,39 +13,31 @@ export interface DoNotDisturbSwitchProps {
 export function DoNotDisturbSwitch(props: DoNotDisturbSwitchProps): ReactNode {
   const save = useCallsChange('calls.change', props.settings);
   const change = save.change;
-  const hint = useId();
 
   return (
-    <div>
-      <label
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '4',
-          cursor: 'pointer',
-        })}
-      >
-        <span className={css({ textStyle: 'menuPlace' })}>Do not disturb</span>
+    <SettingRow
+      control={(ids) => (
         <Switch
-          label="Do not disturb"
-          aria-describedby={hint}
+          aria-describedby={ids.describedBy}
+          disabled={change.isPending}
           isOn={
             change.isPending ? change.variables.doNotDisturb === true : props.settings.doNotDisturb
           }
-          disabled={change.isPending}
+          label="Do not disturb"
           onChange={(doNotDisturb) => {
             change.mutate({ doNotDisturb });
           }}
         />
-      </label>
-      <p id={hint} className={pageStyles.muted}>
-        Silence incoming calls on all devices.
-      </p>
-      <PressWait press={save.press} />
-      {change.isError ? (
-        <p role="alert">{describePressError('The setting did not change.', change.error)}</p>
-      ) : null}
-    </div>
+      )}
+      hint="Silences calls on every device. The rest of nixie keeps running."
+      label="Do not disturb"
+    >
+      {save.press.state === 'idle' && !change.isError ? null : (
+        <>
+          <PressWait press={save.press} />
+          <PressError error={change.error}>The setting did not change.</PressError>
+        </>
+      )}
+    </SettingRow>
   );
 }

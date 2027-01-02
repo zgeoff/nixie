@@ -1,8 +1,8 @@
-import { Pressable, focusRingStyles } from '@heynixie/design-system';
+import { Inline, Pressable, errorWordsStyles } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { P, match } from 'ts-pattern';
+import { PressLink } from '../../system/links/press-link.ts';
 import { CallControls } from './call-controls.tsx';
 import { CallDiagnostics } from './call-diagnostics.tsx';
 import { CallStatus } from './call-status.tsx';
@@ -10,7 +10,7 @@ import { formatCallEnd } from './format-call-end.ts';
 import type { CallSession } from './session/create-call-session.ts';
 import { useCallSnapshot } from './session/use-call-snapshot.ts';
 
-export interface CurrentCallProps {
+interface CurrentCallProps {
   readonly agentName: string | undefined;
   readonly session: CallSession;
   readonly onDismiss: () => void;
@@ -55,7 +55,9 @@ export function CurrentCall(props: CurrentCallProps): ReactNode {
           ))
           .with('refused', () => (
             <>
-              <p role="alert">{snapshot.refusal}</p>
+              <p className={errorWordsStyles} role="alert">
+                {snapshot.refusal}
+              </p>
               <Pressable size="medium" kind="plain" label="Try again" onClick={props.onDismiss} />
             </>
           ))
@@ -71,40 +73,20 @@ export function CurrentCall(props: CurrentCallProps): ReactNode {
           ))
           .exhaustive()}
       </div>
-      <div
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          columnGap: '3',
-          '& > a': {
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '2',
-            minHeight: '44px',
-            textStyle: 'noteStrong',
-            borderRadius: 'panelField',
-            _hover: { textDecoration: 'underline' },
-            _after: {
-              content: '""',
-              width: '7px',
-              height: '7px',
-              borderInlineEndWidth: '2px',
-              borderBlockStartWidth: '2px',
-              transform: 'rotate(45deg)',
-            },
-          },
-        })}
-      >
+      <Inline>
         {callID === null || snapshot.threadID === null ? null : (
-          <Link className={focusRingStyles} to="/call-transcript/$callID" params={{ callID }}>
-            Transcript
-          </Link>
+          <PressLink
+            kind="plain"
+            label="Transcript"
+            params={{ callID }}
+            size="small"
+            to="/call-transcript/$callID"
+          />
         )}
         {log === null || phase === 'refused' ? null : (
           <CallDiagnostics isLive={phase === 'live'} log={log} />
         )}
-      </div>
+      </Inline>
     </section>
   );
 }

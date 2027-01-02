@@ -2,10 +2,9 @@ import { ActionMenu, Icon, TextAction } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallLog } from './session/create-call-log.ts';
 
-export interface CallDiagnosticsProps {
+interface CallDiagnosticsProps {
   readonly log: CallLog;
   readonly isLive: boolean;
 }
@@ -48,7 +47,7 @@ export function CallDiagnostics(props: CallDiagnosticsProps): ReactNode {
         ) : null}
       </div>
       {markers === 0 ? null : (
-        <p className={pageStyles.muted} role="status">
+        <p className={css({ color: 'text.muted', textStyle: 'note' })} role="status">
           {markers === 1 ? '1 interruption marked' : `${String(markers)} interruptions marked`}
         </p>
       )}

@@ -1,7 +1,6 @@
-import { Icon } from '@heynixie/design-system';
+import { Icon, Inline } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { CallTime } from './call-time.tsx';
 import { formatCallStatus } from './format-call-status.ts';
 import { isCallShown } from './is-call-shown.ts';
@@ -58,14 +57,14 @@ export function CallStatus(props: CallStatusProps): ReactNode {
         <Icon name="call" size="21" />
       </span>
       <div className={css({ minWidth: '0' })}>
-        <div className={pageStyles.actions}>
+        <Inline>
           <strong className={css({ textStyle: 'panelTitle', lineClamp: '2' })}>
             {props.agentName ?? 'Voice call'}
           </strong>
           {isOngoing && snapshot.startedAtMs !== null ? (
             <CallTime startedAtMs={snapshot.startedAtMs} />
           ) : null}
-        </div>
+        </Inline>
         <p role="status" className={css({ textStyle: 'note' })}>
           <span>{mutedOnly ? 'Muted' : formatCallStatus(snapshot)}</span>
           {isMuted && !mutedOnly ? ' · Muted' : null}

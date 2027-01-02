@@ -1,11 +1,10 @@
-import { Pressable } from '@heynixie/design-system';
+import { Inline, Pressable, errorWordsStyles } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallSession } from './session/create-call-session.ts';
 import { useCallSnapshot } from './session/use-call-snapshot.ts';
 
-export interface CallControlsProps {
+interface CallControlsProps {
   readonly session: CallSession;
   readonly compact?: boolean;
 }
@@ -40,21 +39,8 @@ export function CallControls(props: CallControlsProps): ReactNode {
     />
   );
 
-  return (
-    <div
-      className={
-        compact
-          ? css({
-              display: 'flex',
-              alignItems: 'center',
-              gap: '2',
-              flexShrink: '0',
-              maxWidth: '55%',
-              flexWrap: 'wrap',
-            })
-          : pageStyles.actions
-      }
-    >
+  const buttons = (
+    <Inline>
       {isEnding ? null : microphone}
       <Pressable
         kind="pink"
@@ -66,8 +52,16 @@ export function CallControls(props: CallControlsProps): ReactNode {
         }}
       />
       {snapshot.hasHangUpFailed ? (
-        <span role="alert">The hang up did not finish. Try again.</span>
+        <span className={errorWordsStyles} role="alert">
+          The hang up did not finish. Try again.
+        </span>
       ) : null}
-    </div>
+    </Inline>
+  );
+
+  return compact ? (
+    <div className={css({ flexShrink: '0', maxWidth: '55%' })}>{buttons}</div>
+  ) : (
+    buttons
   );
 }

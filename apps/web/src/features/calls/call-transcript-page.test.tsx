@@ -455,7 +455,7 @@ test('it retries a failed page without losing the earlier words', async () => {
     next: null,
   });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show more' }));
   await rendered.findByText('And a blanket.');
 
   expect(rendered.getByRole('list')).toHaveTextContent(/Bring a basket\..*And a blanket\./u);

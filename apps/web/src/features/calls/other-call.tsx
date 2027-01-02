@@ -1,13 +1,13 @@
 import { Pressable } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { CallStrip } from './call-strip.tsx';
 import { CallTime } from './call-time.tsx';
 import type { RunningCall } from './types.ts';
 import { useCallsChange } from './use-calls-change.ts';
 
-export interface OtherCallProps {
+interface OtherCallProps {
   readonly agentName: string | undefined;
   readonly call: RunningCall;
 }
@@ -19,31 +19,31 @@ export function OtherCall(props: OtherCallProps): ReactNode {
   const change = hangUp.change;
 
   return (
-    <section aria-label="Call elsewhere" className={pageStyles.rowHeader}>
-      <div>
-        <div className={pageStyles.actions}>
-          <p className={pageStyles.subheading}>Call with {props.agentName ?? 'nixie'}</p>
-          {call.startedAtMs === null ? null : <CallTime startedAtMs={call.startedAtMs} />}
-        </div>
-        <p>
-          {call.isHere
-            ? 'The call is in another tab of this browser.'
-            : 'A call is running on another device.'}
-        </p>
-      </div>
-      <Pressable
-        kind="pink"
-        size="medium"
-        label="Hang up"
-        disabled={change.isPending}
-        onClick={() => {
-          change.mutate({ callID: call.callID });
-        }}
-      />
-      <PressWait press={hangUp.press} />
-      {change.isError ? (
-        <p role="alert">{describePressError('The call did not end.', change.error)}</p>
-      ) : null}
-    </section>
+    <CallStrip
+      actions={
+        <>
+          <Pressable
+            disabled={change.isPending}
+            kind="pink"
+            label="Hang up"
+            onClick={() => {
+              change.mutate({ callID: call.callID });
+            }}
+            size="medium"
+          />
+          <PressWait press={hangUp.press} />
+          <PressError error={change.error}>The call did not end.</PressError>
+        </>
+      }
+      label="Call elsewhere"
+      title={`Call with ${props.agentName ?? 'nixie'}`}
+    >
+      {call.startedAtMs === null ? null : <CallTime startedAtMs={call.startedAtMs} />}
+      <p>
+        {call.isHere
+          ? 'The call is in another tab of this browser.'
+          : 'A call is running on another device.'}
+      </p>
+    </CallStrip>
   );
 }

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CallControls } from './call-controls.tsx';
+import { CallStrip } from './call-strip.tsx';
 import { formatCallStatus } from './format-call-status.ts';
 import { callSessions } from './session/call-sessions.ts';
 import type { CallSession } from './session/create-call-session.ts';
@@ -21,14 +21,14 @@ interface CoveredCallProps {
 function CoveredCall(props: CoveredCallProps): ReactNode {
   const snapshot = useCallSnapshot(props.session);
   const phase = snapshot.phase;
+  const words = phase === 'live' ? 'You are on a call.' : formatCallStatus(snapshot);
 
   return phase === 'live' || phase === 'reconnecting' || phase === 'ending' ? (
-    <section aria-label="Call in progress" className={pageStyles.rowHeader}>
-      <p role="status" className={pageStyles.subheading}>
-        {phase === 'live' ? 'You are on a call.' : formatCallStatus(snapshot)}
-        {phase !== 'ending' && snapshot.isMuted ? ' Muted' : null}
-      </p>
-      <CallControls session={props.session} />
-    </section>
+    <CallStrip
+      actions={<CallControls session={props.session} />}
+      isAnnounced
+      label="Call in progress"
+      title={phase !== 'ending' && snapshot.isMuted ? `${words} Muted` : words}
+    />
   ) : null;
 }

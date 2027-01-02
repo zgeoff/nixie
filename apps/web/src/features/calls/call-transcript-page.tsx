@@ -1,14 +1,13 @@
-import { Pressable } from '@heynixie/design-system';
-import { css, cx } from '@heynixie/design-system/css';
+import { Empty, Loading, Notice, PageHeader } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
 import { BackLink } from '../../system/links/back-link.tsx';
 import { useItemOwners } from '../../system/owners/use-item-owners.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CallWords } from './call-words.tsx';
 import { formatRingOver } from './format-ring-over.ts';
@@ -16,6 +15,21 @@ import { isCallShown } from './is-call-shown.ts';
 import { useCallSession } from './session/use-call-session.ts';
 import { useCallSnapshot } from './session/use-call-snapshot.ts';
 import { useThreadLink } from './use-thread-link.ts';
+
+// The words scroll inside the page, so the newest stay in view while the call runs.
+const page = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '4',
+  height: 'full',
+  marginInline: 'auto',
+  maxWidth: '4xl',
+  minHeight: '16rem',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+  padding: { base: '4', md: '6' },
+  width: 'full',
+});
 
 // What was said on one call, which the report of the call links to.
 export function CallTranscriptPage(): ReactNode {
@@ -33,53 +47,26 @@ export function CallTranscriptPage(): ReactNode {
   const owners = useItemOwners();
   const agentName = owners.options.find((agent) => agent.agentID === asked?.agentID)?.label;
   const reason = asked?.summaryReason ?? '';
+  const isKnown = asked !== undefined && asked !== null;
+  const outcome = isKnown && asked.state === 'ended' ? formatRingOver(asked) : undefined;
+  const people = agentName === undefined ? undefined : `You and ${agentName}`;
+  const facts = [people, outcome].filter((fact) => fact !== undefined).join(' · ');
 
   return (
-    <main className={cx(pageStyles.page, css({ height: 'full', minHeight: '16rem' }))}>
-      <header
-        className={css({
-          flexShrink: '0',
-          paddingBottom: '2',
-          borderBottomWidth: '1px',
-          borderColor: 'border.hairline',
-        })}
-      >
-        <div className={pageStyles.rowHeader}>
-          {inBar || asked === undefined || asked === null || linkThread === undefined ? null : (
+    <main className={page}>
+      <PageHeader
+        back={
+          inBar || !isKnown || linkThread === undefined ? null : (
             <BackLink label="Back to the thread" to={linkThread(asked.parentThreadID)} />
-          )}
-          <h1 className={pageStyles.heading}>Call transcript</h1>
-        </div>
-        {inBar || asked === undefined || asked === null ? null : (
-          <div className={pageStyles.actions}>
-            {agentName === undefined ? null : (
-              <strong className={css({ textStyle: 'panelTitle', lineClamp: '2' })}>
-                You and {agentName}
-              </strong>
-            )}
-            {asked.state === 'ended' ? (
-              <p className={pageStyles.muted}>{formatRingOver(asked)}</p>
-            ) : null}
-          </div>
-        )}
-      </header>
-      {read.isPending ? <p className={pageStyles.muted}>Loading the call…</p> : null}
-      {read.isError ? (
-        <div className={pageStyles.actions}>
-          <p role="alert">The call did not load. {describeRequestError(read.error)}</p>
-          <Pressable
-            kind="plain"
-            size="small"
-            label="Try again"
-            disabled={read.isFetching}
-            onClick={() => {
-              void read.refetch();
-            }}
-          />
-        </div>
-      ) : null}
-      {reason === '' ? null : <p className={pageStyles.muted}>{reason}</p>}
-      {asked === null ? <p>nixie has no record of that call.</p> : null}
+          )
+        }
+        facts={inBar || !isKnown ? null : facts}
+        title="Call transcript"
+      />
+      {read.isPending ? <Loading>Loading the call…</Loading> : null}
+      <ReadProblem read={read}>The call did not load.</ReadProblem>
+      {reason === '' ? null : <Notice tone="plain">{reason}</Notice>}
+      {asked === null ? <Empty>nixie has no record of that call.</Empty> : null}
       {asked === undefined || asked === null ? null : (
         <Transcript
           key={asked.threadID}

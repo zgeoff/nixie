@@ -1,5 +1,11 @@
 import type { OutputOf } from '@heynixie/contract';
-import { ActionMenu, MessageBubble, Pressable } from '@heynixie/design-system';
+import {
+  ActionMenu,
+  Inline,
+  MessageBubble,
+  Pressable,
+  errorWordsStyles,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -10,7 +16,6 @@ import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { MessageForgetControl } from '../../system/forget/message-forget-control.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import type { ThreadLogMessage } from '../../system/timeline/types.ts';
 import type { NixieClient } from '../../system/types.ts';
@@ -18,10 +23,12 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CALL_LINE_KEY } from './constants.ts';
 import { dropLineWords } from './drop-line-words.ts';
 
-export interface CallLineProps {
+interface CallLineProps {
   readonly line: ThreadLogMessage;
   readonly agentName: string | undefined;
 }
+
+const forgotten = css({ color: 'text.muted', textStyle: 'note' });
 
 // One thing that was said on a call, which you can forget by itself.
 export function CallLine(props: CallLineProps): ReactNode {
@@ -49,7 +56,7 @@ export function CallLine(props: CallLineProps): ReactNode {
   );
 
   const footer = (
-    <div className={css({ display: 'flex', alignItems: 'center', gap: '1' })}>
+    <Inline gap="tight">
       {stamp}
       <MessageForgetControl
         call={{
@@ -67,7 +74,7 @@ export function CallLine(props: CallLineProps): ReactNode {
         }}
         shownBy="threads.read"
       />
-    </div>
+    </Inline>
   );
 
   const words = line.isCut ? (
@@ -96,7 +103,7 @@ export function CallLine(props: CallLineProps): ReactNode {
       </strong>
       {line.text === null || isForgottenHere ? (
         <>
-          <span className={pageStyles.muted}>— forgotten</span>
+          <span className={forgotten}>— forgotten</span>
           {stamp}
         </>
       ) : (
@@ -133,16 +140,18 @@ function LongLine(props: LongLineProps): ReactNode {
   }, [full.data, line.messageID, queryClient]);
 
   if (full.data === null) {
-    return <span className={pageStyles.muted}>— forgotten</span>;
+    return <span className={forgotten}>— forgotten</span>;
   }
 
   return (
     <>
       <SpokenLine isYours={line.who === 'user'} text={full.data ?? line.text} />
       {full.isError ? (
-        <p role="alert">The full line did not load. {describeRequestError(full.error)}</p>
+        <p className={errorWordsStyles} role="alert">
+          The full line did not load. {describeRequestError(full.error)}
+        </p>
       ) : null}
-      <div className={pageStyles.actions}>
+      <Inline>
         {full.isSuccess ? null : (
           <Pressable
             kind="plain"
@@ -159,7 +168,7 @@ function LongLine(props: LongLineProps): ReactNode {
           />
         )}
         {props.footer}
-      </div>
+      </Inline>
     </>
   );
 }

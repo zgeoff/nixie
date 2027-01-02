@@ -57,7 +57,9 @@ test('it turns do not disturb on', async () => {
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead({ settings: { doNotDisturb: true } }));
 
-  expect(toggle).toHaveAccessibleDescription('Silence incoming calls on all devices.');
+  expect(toggle).toHaveAccessibleDescription(
+    'Silences calls on every device. The rest of nixie keeps running.',
+  );
 
   toggle.focus();
 
@@ -76,9 +78,7 @@ test('it says that the cost is unknown with no price set', async () => {
 
   const price = await rendered.findByRole('spinbutton', { name: 'Dollars a minute' });
 
-  expect(price).toHaveAccessibleDescription(
-    'Without a price, you’ll see an unknown cost in Spending.',
-  );
+  expect(price).toHaveAccessibleDescription('Blank leaves the cost of a call unknown in Spending.');
 });
 
 test('it says that your calls did not load, and loads them again', async () => {
@@ -88,7 +88,7 @@ test('it says that your calls did not load, and loads them again', async () => {
 
   const rendered = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
-  const again = await rendered.findByRole('button', { name: 'Load it again' });
+  const again = await rendered.findByRole('button', { name: 'Try again' });
 
   const text = rendered.getByRole('alert').textContent;
 
@@ -132,20 +132,66 @@ test('it saves only the setting that you changed', async () => {
   });
 });
 
-test('it explains what goes to the speech service and separates summaries before connecting', async () => {
+test('it says what to do before you can call, and keeps the settings open', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
 
   const page = renderWithRouter(<CallSettingsPage />, { nixie: ctx.nixie });
 
-  const note = await page.findByText(/During a call you send/u);
+  const note = await page.findByText('Choose an account and allow live speech for it.');
 
-  expect(note).toHaveTextContent('Lark Voice from Lark Labs at https://speech.example');
-  expect(note).toHaveTextContent('A short memory may appear in full.');
-  expect(page.getByText(/Call summaries use your conversation model/u)).toBeVisible();
+  expect(note).toBeVisible();
   expect(page.getByLabelText('Model')).toBeVisible();
+  expect(page.queryByRole('switch')).toBeNull();
   expect(page.queryByLabelText('Key')).toBeNull();
+});
+
+test('it shows the live speech use of the picked account, and the summary use of the conversation', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({ settings: { connectionID: 'account-orchard' } }),
+  );
+
+  const page = renderWithRouter(<CallSettingsPage />, {
+    nixie: ctx.nixie,
+    modules: [
+      {
+        name: 'models',
+        AccountPicker: (props) => (
+          <button
+            onClick={() => {
+              props.onPick('account-pond', 'pond', null);
+            }}
+            type="button"
+          >
+            Pick the pond
+          </button>
+        ),
+        AccountControls: (props) => <p>{`${props.purpose} ${JSON.stringify(props.account)}`}</p>,
+      },
+    ],
+  });
+
+  const pick = await page.findByRole('button', { name: 'Pick the pond' });
+
+  const before = page.getByText(/^live-speech/u).textContent;
+
+  await ctx.user.click(pick);
+
+  expect({
+    before,
+    after: page.getByText(/^live-speech/u).textContent,
+    summary: page.getByText(/^call-summary/u).textContent,
+    changes: ctx.readInputs('calls.change'),
+  }).toStrictEqual({
+    before: 'live-speech {"connectionID":"account-orchard"}',
+    after: 'live-speech {"connectionID":"account-pond"}',
+    summary: 'call-summary "conversation"',
+    changes: [],
+  });
 });
 
 test('it shows the saved voice as unavailable when the service no longer offers it', async () => {

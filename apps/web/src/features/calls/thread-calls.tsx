@@ -1,14 +1,14 @@
-import { Pressable, subscribeToDismissal } from '@heynixie/design-system';
+import { Inline, Pressable, ReadFailure, subscribeToDismissal } from '@heynixie/design-system';
 import { css, cx } from '@heynixie/design-system/css';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link, useSearch } from '@tanstack/react-router';
+import { useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { InlineLink } from '../../system/links/inline-link.ts';
 import type { ThreadPanelProps } from '../../system/modules/types.ts';
 import { barPopoverStyles } from '../../system/shell/bar-popover-styles.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CurrentCall } from './current-call.tsx';
 import { isCallShown } from './is-call-shown.ts';
@@ -280,12 +280,9 @@ function CallNote(props: CallNoteProps): ReactNode {
 
   if (props.readError !== null || read === undefined) {
     return (
-      <p role="alert">
-        Your calls did not load. {describeRequestError(props.readError)}{' '}
-        <button className={pageStyles.button} onClick={props.onReload} type="button">
-          Load it again
-        </button>
-      </p>
+      <ReadFailure onRetry={props.onReload} reason={describeRequestError(props.readError)}>
+        Your calls did not load.
+      </ReadFailure>
     );
   }
 
@@ -294,9 +291,7 @@ function CallNote(props: CallNoteProps): ReactNode {
       <p>
         A call is running.{' '}
         {linkThread === undefined ? null : (
-          <Link className={pageStyles.link} to={linkThread(props.busyThreadID)}>
-            Go to that call
-          </Link>
+          <InlineLink to={linkThread(props.busyThreadID)}>Go to that call</InlineLink>
         )}
       </p>
     );
@@ -306,9 +301,7 @@ function CallNote(props: CallNoteProps): ReactNode {
     return (
       <p>
         {read.unavailable?.message ?? 'Choose an account and allow live speech.'}{' '}
-        <Link className={pageStyles.link} to="/call-settings">
-          Call settings
-        </Link>
+        <InlineLink to="/call-settings">Call settings</InlineLink>
       </p>
     );
   }
@@ -318,20 +311,23 @@ function CallNote(props: CallNoteProps): ReactNode {
   }
 
   return (
-    <fieldset className={pageStyles.actions}>
-      <legend className={pageStyles.muted}>Who do you want to call?</legend>
-      {props.agents.map((agent) => (
-        <button
-          className={pageStyles.button}
-          key={agent.agentID}
-          onClick={() => {
-            props.onCall(agent.agentID);
-          }}
-          type="button"
-        >
-          Call {agent.name}
-        </button>
-      ))}
+    <fieldset>
+      <legend className={css({ color: 'text.muted', marginBottom: '2', textStyle: 'note' })}>
+        Who do you want to call?
+      </legend>
+      <Inline>
+        {props.agents.map((agent) => (
+          <Pressable
+            key={agent.agentID}
+            kind="plain"
+            label={`Call ${agent.name}`}
+            onClick={() => {
+              props.onCall(agent.agentID);
+            }}
+            size="medium"
+          />
+        ))}
+      </Inline>
     </fieldset>
   );
 }

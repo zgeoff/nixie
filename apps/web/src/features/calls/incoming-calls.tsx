@@ -1,10 +1,9 @@
-import { Pressable } from '@heynixie/design-system';
+import { Loading, SettingRow } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { DoNotDisturbSwitch } from './do-not-disturb-switch.tsx';
 
@@ -25,22 +24,7 @@ function CallPreference(props: CallPreferenceProps): ReactNode {
   const calls = useQuery(buildOperationQuery(nixie, 'calls.read', {}));
 
   if (calls.isError) {
-    return (
-      <div className={pageStyles.stack}>
-        <p role="alert">Couldn’t check incoming calls. {describeRequestError(calls.error)}</p>
-        <div>
-          <Pressable
-            label="Retry"
-            kind="plain"
-            size="small"
-            disabled={calls.isFetching}
-            onClick={() => {
-              void calls.refetch();
-            }}
-          />
-        </div>
-      </div>
-    );
+    return <ReadProblem read={calls}>The calls setting did not load.</ReadProblem>;
   }
 
   if (calls.data?.isConnected === true) {
@@ -52,18 +36,14 @@ function CallPreference(props: CallPreferenceProps): ReactNode {
   }
 
   return calls.isPending ? (
-    <p role="status" className={pageStyles.muted}>
-      Checking incoming calls…
-    </p>
+    <Loading>Checking incoming calls…</Loading>
   ) : (
-    <div className={pageStyles.rowHeader}>
-      <div>
-        <h2 className={pageStyles.subheading}>Incoming calls</h2>
-        <p className={pageStyles.muted}>No voice service connected.</p>
-      </div>
-      <Link className={pageStyles.sectionLink} to="/call-settings">
-        Call settings
-      </Link>
-    </div>
+    <SettingRow
+      control={() => (
+        <PressLink kind="plain" label="Call settings" size="medium" to="/call-settings" />
+      )}
+      hint="No voice service connected."
+      label="Incoming calls"
+    />
   );
 }

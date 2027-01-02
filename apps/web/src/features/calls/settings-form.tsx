@@ -1,17 +1,24 @@
-import { Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import {
+  FieldGrid,
+  Inline,
+  Pressable,
+  Section,
+  Select,
+  Stack,
+  TextField,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { AccountControls } from '../../system/modules/account-controls.tsx';
 import { AccountPicker } from '../../system/modules/account-picker.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildSettingsChange, toSettingsDraft } from './build-settings-change.ts';
 import type { SettingsDraft } from './build-settings-change.ts';
 import type { CallsRead } from './types.ts';
 import { useCallsChange } from './use-calls-change.ts';
 
-export interface SettingsFormProps {
+interface SettingsFormProps {
   readonly settings: CallsRead['settings'];
   readonly voices: readonly string[];
   readonly hasCall: boolean;
@@ -36,12 +43,12 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
       ? 'Enter a price of 0 or more, or leave it blank.'
       : undefined;
 
-  const unavailable = !props.voices.includes(draft.voice);
+  const isUnavailable = !props.voices.includes(draft.voice);
 
   const canSave =
     !change.isPending &&
     !priceError &&
-    (!unavailable || draft.voice === props.settings.voice) &&
+    (!isUnavailable || draft.voice === props.settings.voice) &&
     Object.keys(next).length > 0;
 
   const edit = (patch: Partial<SettingsDraft>): void => {
@@ -70,137 +77,108 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
   };
 
   return (
-    <form
-      aria-label="Call settings"
-      className={pageStyles.stack}
-      onSubmit={(event) => {
-        event.preventDefault();
+    <>
+      <Section title="Settings">
+        <form
+          aria-label="Call settings"
+          onSubmit={(event) => {
+            event.preventDefault();
 
-        if (canSave) {
-          change.mutate(next);
-        }
-      }}
-    >
-      <h2 className={pageStyles.subheading}>Settings</h2>
-      <AccountPicker
-        purpose="live-speech"
-        connectionID={draft.connectionID}
-        onPick={(connectionID) => {
-          editChoice({ connectionID });
-        }}
-      />
-      <div
-        className={css({
-          display: 'grid',
-          gap: '4',
-          gridTemplateColumns: {
-            base: 'minmax(0, 1fr)',
-            md: 'minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr)',
-          },
-        })}
-      >
-        <label
-          className={css({
-            display: 'flex',
-            flexDirection: 'column',
-            minWidth: '0',
-            gap: '6px',
-            textStyle: 'menuGroup',
-          })}
+            if (canSave) {
+              change.mutate(next);
+            }
+          }}
         >
-          Voice
-          <select
-            className={css({ width: 'full', fontWeight: 'normal', fontFamily: 'words' })}
-            onChange={(event) => {
-              edit({ voice: event.target.value });
-            }}
-            value={draft.voice}
-          >
-            {unavailable ? (
-              <option disabled value={draft.voice}>
-                {draft.voice} (unavailable)
-              </option>
-            ) : null}
-            {props.voices.map((voice) => (
-              <option key={voice} value={voice}>
-                {voice}
-              </option>
-            ))}
-          </select>
-        </label>
-        <TextField
-          label="Model"
-          placeholder="Model ID"
-          required
-          type="text"
-          autoCapitalize="none"
-          spellCheck={false}
-          onChange={(event) => {
-            editChoice({ model: event.target.value });
-          }}
-          value={draft.model}
-        />
-        <TextField
-          label="Dollars a minute"
-          placeholder="Unknown"
-          hint={
-            draft.dollarsPerMinute === ''
-              ? 'Without a price, you’ll see an unknown cost in Spending.'
-              : 'Enter a new price if you switch accounts or models.'
-          }
-          max="1000"
-          min="0"
-          inputMode="decimal"
-          {...(priceError ? { error: priceError } : {})}
-          onChange={(event) => {
-            edit({ dollarsPerMinute: event.target.value, isPriceEdited: true });
-          }}
-          step="any"
-          type="number"
-          value={draft.dollarsPerMinute}
-        />
-      </div>
-
-      <div
-        className={css({
-          display: 'grid',
-          gap: '4',
-          gridTemplateColumns: { base: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 2.5fr)' },
-        })}
-      >
-        <TextField
-          label="Ring duration (seconds)"
-          hint="10 to 120 seconds"
-          inputMode="numeric"
-          max="120"
-          min="10"
-          onChange={(event) => {
-            edit({ ringSeconds: event.target.value });
-          }}
-          required
-          type="number"
-          value={draft.ringSeconds}
-        />
-        <TextField
-          label="Message on reconnect"
-          required
-          type="text"
-          onChange={(event) => {
-            edit({ reconnectLine: event.target.value });
-          }}
-          value={draft.reconnectLine}
-        />
-      </div>
-      <div className={pageStyles.actions}>
-        <Pressable kind="sky" size="medium" label="Save" disabled={!canSave} type="submit" />
-        {props.hasCall ? (
-          <p className={pageStyles.muted}>The current call keeps its voice, model and price.</p>
-        ) : null}
-      </div>
-      <PressWait press={save.press} />
-      {change.isError ? (
-        <p role="alert">{describePressError('The settings did not change.', change.error)}</p>
-      ) : null}
-    </form>
+          <Stack>
+            <FieldGrid>
+              <AccountPicker
+                connectionID={draft.connectionID}
+                onPick={(connectionID) => {
+                  editChoice({ connectionID });
+                }}
+                purpose="live-speech"
+              />
+              <TextField
+                autoCapitalize="none"
+                hint="Another account or model clears the price."
+                label="Model"
+                onChange={(event) => {
+                  editChoice({ model: event.target.value });
+                }}
+                placeholder="Model ID"
+                required
+                spellCheck={false}
+                type="text"
+                value={draft.model}
+              />
+              <Select
+                label="Voice"
+                missingOption={
+                  isUnavailable
+                    ? { label: `${draft.voice} (unavailable)`, value: draft.voice }
+                    : undefined
+                }
+                onChange={(event) => {
+                  edit({ voice: event.target.value });
+                }}
+                value={draft.voice}
+              >
+                {props.voices.map((voice) => (
+                  <option key={voice} value={voice}>
+                    {voice}
+                  </option>
+                ))}
+              </Select>
+              <TextField
+                error={priceError}
+                hint="Blank leaves the cost of a call unknown in Spending."
+                inputMode="decimal"
+                label="Dollars a minute"
+                max="1000"
+                min="0"
+                onChange={(event) => {
+                  edit({ dollarsPerMinute: event.target.value, isPriceEdited: true });
+                }}
+                placeholder="Unknown"
+                step="any"
+                type="number"
+                value={draft.dollarsPerMinute}
+              />
+              <TextField
+                hint="10 to 120"
+                inputMode="numeric"
+                label="Seconds to ring"
+                max="120"
+                min="10"
+                onChange={(event) => {
+                  edit({ ringSeconds: event.target.value });
+                }}
+                required
+                type="number"
+                value={draft.ringSeconds}
+              />
+              <TextField
+                label="Message on reconnect"
+                onChange={(event) => {
+                  edit({ reconnectLine: event.target.value });
+                }}
+                required
+                type="text"
+                value={draft.reconnectLine}
+              />
+            </FieldGrid>
+            <Inline>
+              <Pressable disabled={!canSave} kind="sky" label="Save" size="medium" type="submit" />
+              {props.hasCall ? <p>The current call keeps its voice, model and price.</p> : null}
+            </Inline>
+            <PressWait press={save.press} />
+            <PressError error={change.error}>The settings did not change.</PressError>
+          </Stack>
+        </form>
+      </Section>
+      {draft.connectionID === null ? null : (
+        <AccountControls account={{ connectionID: draft.connectionID }} purpose="live-speech" />
+      )}
+    </>
   );
 }

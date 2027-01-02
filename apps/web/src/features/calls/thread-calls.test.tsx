@@ -695,7 +695,7 @@ test('it says that your calls did not load, and loads them again', async () => {
 
   await ctx.user.click(button);
 
-  const again = rendered.getByRole('button', { name: 'Load it again' });
+  const again = rendered.getByRole('button', { name: 'Try again' });
   const text = rendered.getByRole('alert').textContent;
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead());

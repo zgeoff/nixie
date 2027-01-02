@@ -1,8 +1,8 @@
-import { Pressable } from '@heynixie/design-system';
+import { Pressable, errorWordsStyles } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { CallStrip } from './call-strip.tsx';
 import { formatCallEnd } from './format-call-end.ts';
 import { formatCallTime } from './format-call-time.ts';
 import { formatRingOver } from './format-ring-over.ts';
@@ -10,7 +10,7 @@ import type { AskedCall, RunningCall } from './types.ts';
 import { useCallsChange } from './use-calls-change.ts';
 import { useNow } from './use-now.ts';
 
-export interface RingingCallProps {
+interface RingingCallProps {
   readonly agentName: string | undefined;
   readonly callID: string;
 
@@ -69,40 +69,45 @@ export function RingingCall(props: RingingCallProps): ReactNode {
     );
   }
 
+  const caller = props.agentName ?? 'nixie';
+
   return (
-    <section aria-label="Incoming call" className={pageStyles.rowHeader}>
-      <div>
-        <p role="status" className={pageStyles.subheading}>
-          {isWaitingHere
-            ? `Call with ${props.agentName ?? 'nixie'}`
-            : `${props.agentName ?? 'nixie'} is calling you.`}
-        </p>
-        {isWaitingHere ? <p>The call did not connect. Answer again to connect it.</p> : null}
-        {running.ringEndsAtMs === null ? null : <TimeToAnswer endsAtMs={running.ringEndsAtMs} />}
-      </div>
-      <div className={pageStyles.actions}>
-        <Pressable
-          kind="sky"
-          size="medium"
-          icon="call"
-          label="Answer"
-          disabled={change.isPending}
-          onClick={props.onAnswer}
-        />
-        <Pressable
-          kind="plain"
-          size="medium"
-          label="Decline"
-          disabled={change.isPending}
-          onClick={() => {
-            props.onDecline();
-            change.mutate({ callID: props.callID });
-          }}
-        />
-      </div>
-      <PressWait press={decline.press} />
-      {change.isError ? <p role="alert">The call was not declined. Try again.</p> : null}
-    </section>
+    <CallStrip
+      actions={
+        <>
+          <Pressable
+            disabled={change.isPending}
+            icon="call"
+            kind="sky"
+            label="Answer"
+            onClick={props.onAnswer}
+            size="medium"
+          />
+          <Pressable
+            disabled={change.isPending}
+            kind="plain"
+            label="Decline"
+            onClick={() => {
+              props.onDecline();
+              change.mutate({ callID: props.callID });
+            }}
+            size="medium"
+          />
+          <PressWait press={decline.press} />
+          {change.isError ? (
+            <p className={errorWordsStyles} role="alert">
+              The call was not declined. Try again.
+            </p>
+          ) : null}
+        </>
+      }
+      isAnnounced
+      label="Incoming call"
+      title={isWaitingHere ? `Call with ${caller}` : `${caller} is calling you.`}
+    >
+      {isWaitingHere ? <p>The call did not connect. Answer again to connect it.</p> : null}
+      {running.ringEndsAtMs === null ? null : <TimeToAnswer endsAtMs={running.ringEndsAtMs} />}
+    </CallStrip>
   );
 }
 
@@ -113,12 +118,12 @@ interface RingOverProps {
 
 function RingOver(props: RingOverProps): ReactNode {
   return (
-    <section aria-label="Ring over" className={pageStyles.rowHeader}>
+    <CallStrip
+      actions={<Pressable kind="plain" label="Close" onClick={props.onDismiss} size="medium" />}
+      label="Ring over"
+    >
       <p>{props.text}</p>
-      <button className={pageStyles.button} onClick={props.onDismiss} type="button">
-        Close
-      </button>
-    </section>
+    </CallStrip>
   );
 }
 
