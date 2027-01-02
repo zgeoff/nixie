@@ -8,6 +8,9 @@ const panel = css({
   scrollMarginBlockStart: '6',
   paddingBlock: '5',
   '&:empty': { display: 'none' },
+
+  // a setting draws the line under itself, which the line between two panels replaces
+  '& > :last-child': { borderBottomWidth: '0' },
   '&:not(:empty) ~ &:not(:empty)': { borderTopWidth: '1px', borderColor: 'border.hairline' },
 });
 
