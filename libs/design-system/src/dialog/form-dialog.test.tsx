@@ -39,6 +39,13 @@ test('it submits on Enter in a field', async () => {
   expect(ctx.handleSubmit).toHaveBeenCalledTimes(1);
 });
 
+test('it gives its cancel button the focus when its caller asks for that', () => {
+  const ctx = setupTest();
+  const page = ctx.renderForm({ startsAtCancel: true });
+
+  expect(page.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+});
+
 test('it closes on a press outside while nothing is typed', async () => {
   const ctx = setupTest();
   const page = ctx.renderForm();
@@ -53,6 +60,15 @@ test('it stays open on a press outside once something is typed', async () => {
   const page = ctx.renderForm();
 
   await ctx.user.type(page.getByRole('textbox', { name: 'Name' }), 'Herbs');
+  await ctx.user.click(page.getByRole('dialog', { name: 'Add a bed' }));
+
+  expect(ctx.handleClose).not.toHaveBeenCalled();
+});
+
+test('it stays open on a press outside when its caller holds a change', async () => {
+  const ctx = setupTest();
+  const page = ctx.renderForm({ hasChanges: true });
+
   await ctx.user.click(page.getByRole('dialog', { name: 'Add a bed' }));
 
   expect(ctx.handleClose).not.toHaveBeenCalled();

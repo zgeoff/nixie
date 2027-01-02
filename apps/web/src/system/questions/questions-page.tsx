@@ -1,10 +1,19 @@
-import { Disclosure, Pressable } from '@heynixie/design-system';
+import {
+  Badge,
+  Disclosure,
+  Empty,
+  ListHeading,
+  Loading,
+  Page,
+  PageHeader,
+  ReadFailure,
+  Stack,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import type { IdleAnswer } from './approve-routine.tsx';
 import { ApproveRoutine } from './approve-routine.tsx';
 import { isPutOff } from './is-put-off.ts';
@@ -19,17 +28,7 @@ import type { Question } from './types.ts';
 import type { PageCard } from './use-question-cards.ts';
 import { useQuestionCards } from './use-question-cards.ts';
 
-const count = css({
-  backgroundColor: 'bright.pink',
-  color: 'text.onBright',
-  textStyle: 'chip',
-  borderRadius: 'chip',
-  paddingBlock: '1',
-  paddingInline: '2.5',
-});
-
-const parted = css({ display: 'flex', flexDirection: 'column', gap: '3' });
-const idleList = css({ fontSize: 'sm' });
+const idleList = css({ textStyle: 'note' });
 
 // Everything that waits for you: what needs your passkey to go on, what nixie can't tell the outcome of,
 // what always asks, what is routine under what it came from, and what you put off. Each card is one
@@ -130,28 +129,25 @@ export function QuestionsPage(): ReactNode {
   ).length;
 
   return (
-    <main className={pageStyles.page}>
-      <div className={pageStyles.rowHeader}>
-        <h1 className={pageStyles.heading}>Approvals</h1>
-        {waitingCount === 0 ? null : (
-          <span className={count} aria-live="polite">
-            {waitingCount} waiting
-          </span>
-        )}
-      </div>
-      {!page.isRead && page.error === null ? (
-        <p className={pageStyles.muted} aria-live="polite">
-          Loading what waits for you…
-        </p>
-      ) : null}
+    <Page>
+      <PageHeader
+        actions={
+          waitingCount === 0 ? undefined : (
+            <span aria-live="polite">
+              <Badge tone="pink">{waitingCount} waiting</Badge>
+            </span>
+          )
+        }
+        title="Approvals"
+      />
+      {!page.isRead && page.error === null ? <Loading>Loading what waits for you…</Loading> : null}
       {page.error === null ? null : (
-        <p role="alert">
-          What waits for you did not load. {describeRequestError(page.error)}{' '}
-          <Pressable kind="plain" size="small" label="Load it again" onClick={page.readAgain} />
-        </p>
+        <ReadFailure onRetry={page.readAgain} reason={describeRequestError(page.error)}>
+          What waits for you did not load.
+        </ReadFailure>
       )}
       {page.isRead && page.error === null && cards.length === 0 ? (
-        <p className={pageStyles.muted}>Nothing waits for your approval.</p>
+        <Empty title="Nothing waits for your approval" />
       ) : null}
       <CardsPart cards={pickPart('tap')} renderCard={renderCard} title="Waiting for a tap" />
       <CardsPart cards={pickPart('unknown')} renderCard={renderCard} title="Did it happen?" />
@@ -183,7 +179,7 @@ export function QuestionsPage(): ReactNode {
       </RoutineGroups>
       {later.length === 0 ? null : (
         <Disclosure label={`Put off (${String(laterCount)})`} aria-label="Put off">
-          <div className={parted}>{later.map((card) => renderCard(card))}</div>
+          <Stack>{later.map((card) => renderCard(card))}</Stack>
         </Disclosure>
       )}
       {idle.length === 0 ? null : (
@@ -193,7 +189,7 @@ export function QuestionsPage(): ReactNode {
           ))}
         </ul>
       )}
-    </main>
+    </Page>
   );
 }
 
@@ -216,9 +212,11 @@ interface CardsPartProps {
 
 function CardsPart(props: CardsPartProps): ReactNode {
   return props.cards.length === 0 ? null : (
-    <div aria-label={props.title} className={parted} role="group">
-      <h2 className={pageStyles.subheading}>{props.title}</h2>
-      {props.cards.map((card) => props.renderCard(card))}
+    <div aria-label={props.title} role="group">
+      <Stack>
+        <ListHeading title={props.title} />
+        {props.cards.map((card) => props.renderCard(card))}
+      </Stack>
     </div>
   );
 }

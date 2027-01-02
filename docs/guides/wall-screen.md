@@ -13,8 +13,8 @@ on it and passes on a tap, and it never opens your other pages.
 
 ## Add the screen
 
-1. On your own device, open nixie's "Screens" page and press "Get a code". The code works once, for
-   15 minutes.
+1. On your own device, open nixie's "All screens" page and press "Get a code". The code works once,
+   for 15 minutes.
 2. On the tablet, open nixie.
 3. Type the code in "Enrolment code".
 4. In "Device name", type a name such as `Kitchen wall`. Then press "Enrol".
@@ -31,11 +31,11 @@ something there. When the tablet has been away for 30 days, sign it in again.
 
 ## Check a display
 
-In Tinker, open "Screens". After rotating the tablet, press "Refresh" beside "Your displays". "This
-browser" marks the display you're using. To fill its window, press "Open this browser’s screen",
-then "Full window". Press "Close" to return.
+In Tinker, open "All screens". After rotating the tablet, press "Refresh" beside "Your displays".
+"This browser" marks the display you're using. To fill its window, press "Open this browser’s
+screen", then "Full window". Press "Close" to return.
 
-To remove a display, open its three-dot menu on "Screens" and choose "Remove". Check which saved
+To remove a display, open its three-dot menu on "All screens" and choose "Remove". Check which saved
 layouts you'll lose before pressing "Remove it".
 
 ## Inspect a widget

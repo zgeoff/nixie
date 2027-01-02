@@ -29,8 +29,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Look at a wall display or open "This screen" in Tinker.
-- Open "Widgets" in Tinker or follow "Widgets" from "Screens".
+- Look at a wall display or open "This browser's screen" in Tinker.
+- Open "Widgets" in Tinker or follow "Widgets" from "All screens".
 
 ## How to drive it
 

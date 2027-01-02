@@ -1,4 +1,4 @@
-import { ApprovalCard, Pressable, TextAction } from '@heynixie/design-system';
+import { ApprovalCard, ErrorNote, Note, Pressable, TextAction } from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -95,7 +95,6 @@ interface CardAnswer extends GivenAnswer {
 }
 
 const title = css({ textStyle: 'openedTitle' });
-const meta = css({ color: 'text.muted', textStyle: 'note' });
 
 // One question as a card. Its words come from the drawn description, the rule that asked and the
 // API's answer, never from a model's reply, and the raw input shows only in the closed part of a
@@ -260,9 +259,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ? recorded
       : undefined;
 
-  const preview =
-    description === null || isWhole ? null : presentation?.preview(description.fields);
-
+  // The same headline folded and open, so the card you opened is the one you pressed.
+  const preview = description === null ? null : (presentation?.preview(description.fields) ?? null);
   const sentence = preview ?? description?.sentence ?? question.operation;
   const hasChanged = isStale || pickDrawingVersion(first) !== version;
 
@@ -415,6 +413,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       {isWhole ? (
         <>
           {props.fold === undefined ? <p className={title}>{sentence}</p> : null}
+          {preview === null || preview === description?.sentence ? null : (
+            <p className={css({ textStyle: 'reason' })}>{description?.sentence}</p>
+          )}
           <CardIntro
             isDescribed={description !== null}
             isPutOff={props.isPutOff === true}
@@ -472,9 +473,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             }
           />
           {isProgram ? <ProgramPart actionID={question.actionID} /> : null}
-          {outcome === null && isErasing ? (
-            <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
-          ) : null}
+          {outcome === null && isErasing ? <Note>{BACKUPS_KEEP_FORGOTTEN_TEXT}</Note> : null}
         </>
       ) : null}
       {outcome === null ? null : (
@@ -486,20 +485,20 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           showsSignInCode={showsSignInCode}
         />
       )}
-      {ruleError === null ? null : <p role="alert">{ruleError}</p>}
+      {ruleError === null ? null : <ErrorNote>{ruleError}</ErrorNote>}
       {ruleParts === null || savedRule === null ? null : <ruleParts.RuleAdded saved={savedRule} />}
       {followed.isFailed ? (
-        <p role="alert">
+        <ErrorNote>
           nixie could not check what your change does, so you can&apos;t approve it yet. Change it
           again, or cancel the edit.
-        </p>
+        </ErrorNote>
       ) : null}
       {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
         <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>
       ) : null}
       {(outcome === null || canCancelHeld) && answer.isError ? (
-        <p role="alert">{describeRequestError(answer.error)}</p>
+        <ErrorNote>{describeRequestError(answer.error)}</ErrorNote>
       ) : null}
       {outcome === null ? <OfferWarnings warnings={offered?.warnings ?? []} /> : null}
       {isWhole && (props.outcome === null || canCancelHeld) ? (

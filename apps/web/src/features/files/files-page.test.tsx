@@ -333,7 +333,7 @@ test('it explains what stays before you forget a file', async () => {
   await user.click(rendered.getByRole('button', { name: /^Actions for /u }));
   await user.click(rendered.getByRole('menuitem', { name: 'Forget' }));
 
-  expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Forget this file?' })).toHaveTextContent(
     'Other records and past conversations stay.',
   );
 
@@ -863,7 +863,7 @@ test('it takes only the selected tile away at once, and reads the list once for 
 
   await user.click(item);
 
-  expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Forget this file?' })).toHaveTextContent(
     'Other records and past conversations stay.',
   );
 
@@ -1100,7 +1100,7 @@ test('it reads the list again when a forget ends while the list is on its way', 
 
   await user.click(item);
 
-  expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Forget this file?' })).toHaveTextContent(
     'Other records and past conversations stay.',
   );
 
@@ -1161,7 +1161,7 @@ test('it keeps a forgotten file away when the list cannot be read again', async 
 
   await user.click(item);
 
-  expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
+  expect(rendered.getByRole('dialog', { name: 'Forget this file?' })).toHaveTextContent(
     'Other records and past conversations stay.',
   );
 

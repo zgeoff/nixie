@@ -21,9 +21,10 @@ const reply = css({
   minWidth: '0',
   whiteSpace: 'normal',
   overflowWrap: 'anywhere',
-  '&[data-lines] :is(pre, th), &[data-lines] :not(pre) > code': {
-    backgroundColor: 'bg.card',
-  },
+  '&[data-lines] :is(blockquote, pre, th), &[data-lines] :not(pre) > code, & blockquote :is(code, pre)':
+    {
+      backgroundColor: 'bg.card',
+    },
   '& a': { color: 'link', textDecoration: 'underline' },
   '& code': { fontFamily: 'mono', fontSize: 'sm' },
   '& :not(pre) > code': {
@@ -36,10 +37,9 @@ const reply = css({
   '& h3, & h4': { textStyle: 'panelTitle' },
   '& :is(h1, h2, h3, h4):not(:first-child)': { marginTop: '2' },
   '& blockquote': {
-    borderInlineStart: '4px solid',
-    borderColor: 'lip.sky',
-    paddingInline: '3',
-    paddingBlock: '1',
+    backgroundColor: 'bg.slip',
+    borderRadius: 'block',
+    padding: '3',
     '& > * + *': { marginTop: '2' },
   },
   '& ol': { listStyleType: 'decimal', paddingInlineStart: '6' },

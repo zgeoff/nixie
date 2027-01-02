@@ -101,7 +101,7 @@ test('it says that nothing has happened once a failed read loads again', async (
     isStoppedEarly: false,
   });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
   await rendered.findByText('Nothing has happened yet.');
 
   expect({ failed, after: rendered.queryByRole('alert') }).toStrictEqual({
@@ -399,7 +399,7 @@ test('it retries a failed action link without replacing the timeline with an err
 
   ctx.stub.updateValue('kernel.activity', page);
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Retry action' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
   await rendered.findByRole('region', { name: 'Result' });
 
   expect(rendered.queryByRole('alert')).toBeNull();

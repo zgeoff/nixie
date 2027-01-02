@@ -1,10 +1,8 @@
 import type { NixieClient } from '@heynixie/contract';
-import { Pressable, TextField } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
+import { ErrorNote, Note, Pressable, Stack, TextField } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { describeRequestError } from '../errors/describe-request-error.ts';
-import { pageStyles } from '../shell/page-styles.ts';
 import { ThemePicker } from '../shell/theme-picker.tsx';
 import { AccessPanel } from './access-panel.tsx';
 
@@ -52,19 +50,14 @@ export function EnrolForm(props: EnrolFormProps): ReactNode {
         heading="Enrol this browser"
         besideWordmark={<ThemePicker />}
         below={
-          <p className={pageStyles.muted}>
-            For a screen on a wall, press <strong>Get a code</strong> on the Screens page of a
+          <Note>
+            For a screen on a wall, press <strong>Get a code</strong> on the All screens page of a
             browser that is signed in to nixie.
-          </p>
+          </Note>
         }
       >
-        {props.notice === null ? null : (
-          <p role="status" className={pageStyles.muted}>
-            {props.notice}
-          </p>
-        )}
+        {props.notice === null ? null : <Note role="status">{props.notice}</Note>}
         <form
-          className={pageStyles.stack}
           onSubmit={(event) => {
             event.preventDefault();
 
@@ -72,53 +65,43 @@ export function EnrolForm(props: EnrolFormProps): ReactNode {
             void enrol(lastAttempt.current);
           }}
         >
-          <TextField
-            label="Enrolment code"
-            autoComplete="one-time-code"
-            hint={
-              <>
-                Run <code>nixie enrol-code</code> on the host for a code. It works once, for 15
-                minutes.
-              </>
-            }
-            placeholder="Enter your code"
-            onChange={(event) => {
-              setCode(event.target.value);
-            }}
-            required
-            value={code}
-          />
-          <TextField
-            label="Device name"
-            placeholder="Kitchen tablet"
-            hint="Choose a name you’ll recognise in Devices."
-            onChange={(event) => {
-              setDeviceName(event.target.value);
-            }}
-            required
-            value={deviceName}
-          />
-          {error === null ? null : (
-            <p
-              role="alert"
-              className={css({
-                textStyle: 'noteStrong',
-                borderInlineStartWidth: '4px',
-                borderColor: 'bright.pink',
-                paddingInlineStart: '2',
-              })}
-            >
-              {describeRequestError(error)}
-            </p>
-          )}
-          <Pressable
-            type="submit"
-            kind="sky"
-            size="large"
-            label="Enrol"
-            disabled={isPending}
-            aria-busy={isPending}
-          />
+          <Stack>
+            <TextField
+              label="Enrolment code"
+              autoComplete="one-time-code"
+              hint={
+                <>
+                  Run <code>nixie enrol-code</code> on the host for a code. It works once, for 15
+                  minutes.
+                </>
+              }
+              placeholder="Enter your code"
+              onChange={(event) => {
+                setCode(event.target.value);
+              }}
+              required
+              value={code}
+            />
+            <TextField
+              label="Device name"
+              placeholder="Kitchen tablet"
+              hint="Choose a name you’ll recognise in Devices."
+              onChange={(event) => {
+                setDeviceName(event.target.value);
+              }}
+              required
+              value={deviceName}
+            />
+            {error === null ? null : <ErrorNote>{describeRequestError(error)}</ErrorNote>}
+            <Pressable
+              type="submit"
+              kind="sky"
+              size="large"
+              label="Enrol"
+              disabled={isPending}
+              aria-busy={isPending}
+            />
+          </Stack>
         </form>
       </AccessPanel>
     </main>

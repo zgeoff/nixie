@@ -1,8 +1,8 @@
 # screens
 
 The assistant can put a text or a picture on a screen, such as a tablet on the wall. A wall screen
-signs in with a code from the Screens page, and it can show, tap, switch itself on or off and sign
-out. Each browser the user is signed in to is a screen too.
+signs in with a code from the "All screens" page, and it can show, tap, switch itself on or off and
+sign out. Each browser the user is signed in to is a screen too.
 
 ## Sub-features
 
@@ -25,15 +25,15 @@ out. Each browser the user is signed in to is a screen too.
 
 ## How a user reaches it
 
-- In Tinker, open "Screens". Press "Get a code" to add a wall display.
-- In Tinker, open "This screen" for the current browser or "Widgets" to
+- In Tinker, open "All screens". Press "Get a code" to add a wall display.
+- In Tinker, open "This browser's screen" for the current browser or "Widgets" to
   [inspect a widget](feature-widgets.md).
 
 ## How to drive it
 
 On `/screens`, find the display marked "This browser". Press "Open this browser’s screen" and check
 the name on `/my-screen`. Press "Full window". On an active screen, press Tab to reveal the
-controls. Press "Close" to return to `/my-screen`, then "Screens" to add a wall display.
+controls. Press "Close" to return to `/my-screen`, then "All screens" to add a wall display.
 
 The browser holds one session at a time, so use it as the user first, and then as the wall screen.
 Get a code and read it:

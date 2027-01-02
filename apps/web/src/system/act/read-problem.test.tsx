@@ -34,14 +34,17 @@ test('it says why a read failed, and reads again on a press', async () => {
   expect(refetch).toHaveBeenCalledTimes(1);
 });
 
-test('it takes no second press while it reads again', () => {
+test('it takes no second press while it reads again', async () => {
+  const user = userEvent.setup();
+  const refetch = mock(() => {});
+
   const page = render(
-    <ReadProblem
-      read={{ error: new Error('lost'), isError: true, isFetching: true, refetch: () => {} }}
-    >
+    <ReadProblem read={{ error: new Error('lost'), isError: true, isFetching: true, refetch }}>
       The beds did not load.
     </ReadProblem>,
   );
 
-  expect(page.getByRole('button', { name: 'Try again' })).toBeDisabled();
+  await user.click(page.getByRole('button', { name: 'Try again' }));
+
+  expect(refetch).not.toHaveBeenCalled();
 });

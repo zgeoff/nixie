@@ -9,7 +9,8 @@ declare const nixiePlugin: {
       | 'assemble-once'
       | 'declared-names'
       | 'used-setup'
-      | 'keep-forms',
+      | 'keep-forms'
+      | 'use-shared-parts',
       LintRule
     >
   >;
