@@ -1,5 +1,4 @@
 import type { AgentService, ReplyReference } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { OrdinaryMessage, createConversation } from '@heynixie/conversation';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { isUseAllowed } from '@heynixie/kernel';
@@ -138,16 +137,10 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
     const subject = { type: 'threads.message', id: message.id };
 
     if (member === null || member === undefined) {
-      if (message.threadID !== CONVERSATION_THREAD_ID) {
-        return false;
-      }
-
-      if (isOwner(caller)) {
-        return caller.mayUse('conversation.read', [subject]);
-      }
+      return false;
     }
 
-    const threadID = member?.threadID ?? CONVERSATION_THREAD_ID;
+    const threadID = member.threadID;
     const uses = [{ type: 'conversation.thread', id: threadID }, subject];
 
     return isOwner(caller)

@@ -13,6 +13,7 @@ function setupTest(events: readonly FollowedEvent[]) {
       }
     },
     readMessageText: (messageID: string) => Promise.resolve(`words of ${messageID}`),
+    readThreadID: () => 'fence',
   };
 
   return {
@@ -25,13 +26,13 @@ function setupTest(events: readonly FollowedEvent[]) {
   };
 }
 
-test('it writes each public message of the conversation once, and the turns of every agent in it', async () => {
+test('it writes each public message of its thread once, and the turns of every agent in it', async () => {
   const ctx = setupTest([
     {
       sequence: 1,
       kind: 'conversation.membership-opened',
       subject: { type: 'conversation.membership', id: 'member-2' },
-      threadID: 'conversation',
+      threadID: 'fence',
       inboxID: 'inbox-2',
       note: null,
     },
@@ -39,7 +40,7 @@ test('it writes each public message of the conversation once, and the turns of e
       sequence: 2,
       kind: 'conversation.message-posted',
       subject: { type: 'conversation.message', id: 'post-1' },
-      threadID: 'conversation',
+      threadID: 'fence',
       inboxID: null,
       note: null,
     },

@@ -81,6 +81,7 @@ export interface NixieAssistantNeeds {
   readonly capability: KernelPorts['capability'];
   readonly actorPorts: Pick<KernelPorts, 'createActor' | 'retireActor'>;
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
+  readonly readActionWork: KernelPorts['readActionWork'];
   readonly onRetireAgent: WiredPort<[agentID: string], void>;
 
   // How the host of the model's sandbox is. While it isn't ready, each turn waits for it.

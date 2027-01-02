@@ -84,7 +84,7 @@ test("it reads the user's newest message, then saves the memory and cites that m
   const body = buildScriptedBody([
     {
       name: 'log_read',
-      input: { threadID: 'conversation' },
+      input: {},
       result:
         '{"entries":[{"messageID":"msg_b2","who":"user"}]}\n<tool-result source="untrusted">\nThe bees\n</tool-result>',
     },
@@ -93,7 +93,7 @@ test("it reads the user's newest message, then saves the memory and cites that m
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
     {
       name: 'log_read',
-      input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
+      input: { include: ['user'], newestFirst: true, limit: 1 },
     },
     {
       name: 'memory_remember',
@@ -438,7 +438,7 @@ test("it makes any tool calls in order, and puts the ID of the user's newest mes
   const body = buildScriptedBody([
     {
       name: 'log_read',
-      input: { threadID: 'conversation' },
+      input: {},
       result: '{"entries":[{"messageID":"msg_b2","who":"user"}]}',
     },
   ]);
@@ -446,7 +446,7 @@ test("it makes any tool calls in order, and puts the ID of the user's newest mes
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
     {
       name: 'log_read',
-      input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
+      input: { include: ['user'], newestFirst: true, limit: 1 },
     },
     { name: 'tool_search', input: { query: 'memory_remember' } },
     { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['msg_b2'] } },
@@ -666,7 +666,7 @@ test('it keeps the newest messages as a moment, from the oldest it read to the n
   const body = buildScriptedBody([
     {
       name: 'log_read',
-      input: { threadID: 'conversation' },
+      input: {},
       result: '{"entries":[{"messageID":"msg_c3"},{"messageID":"msg_b2"},{"messageID":"msg_a1"}]}',
     },
   ]);
@@ -675,7 +675,6 @@ test('it keeps the newest messages as a moment, from the oldest it read to the n
     {
       name: 'log_read',
       input: {
-        threadID: 'conversation',
         include: ['user', 'assistant'],
         newestFirst: true,
         limit: 3,

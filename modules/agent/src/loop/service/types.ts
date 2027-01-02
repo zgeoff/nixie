@@ -204,6 +204,10 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
   // Why the thread's turn waits to try its model again, and when it does, or null when it doesn't.
   readonly readRetry: (threadID: string) => Promise<ModelRetry | null>;
 
+  // The threads whose open turn this process has met, which includes a turn that nothing but time
+  // asked for before its first step marks the thread as working.
+  readonly listTurnThreadIDs: () => readonly string[];
+
   // What the thread's open turn waits for before it can reach its model, or null.
   readonly readModelWait: (threadID: string) => ModelWait | null;
 

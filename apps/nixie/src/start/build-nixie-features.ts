@@ -302,6 +302,7 @@ export function buildNixieFeatures(
     capability: ports.capability,
     actorPorts: { createActor: ports.createActor, retireActor: ports.retireActor },
     readWaitingQuestions: ports.readWaitingQuestions,
+    readActionWork: ports.readActionWork,
     onRetireAgent: (wired, agentID): Promise<void> =>
       calls.endForAgent(
         wired,
@@ -398,7 +399,6 @@ export function buildNixieFeatures(
     isSessionLive: devices.isSessionLive,
     readDeviceName: devices.readDeviceName,
     readLastWriter: makeLastWriterRead({
-      readRecord: assistant.threads.readRecord,
       readLastUserPost: assistant.conversation.readLastUserPost,
       readActionWork: ports.readActionWork,
     }),

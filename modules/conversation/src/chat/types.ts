@@ -30,7 +30,7 @@ export interface CreateConversationOptions {
   readonly wordForUser: (
     wired: WiredRead,
     message: Message,
-    inboxID?: string,
+    inboxID: string,
   ) => Promise<string | null>;
 
   // The name of the device the user acts from, by the cause of their action, or null for none. Left

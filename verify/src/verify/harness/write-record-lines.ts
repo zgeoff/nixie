@@ -4,25 +4,27 @@ import type { FollowedEvent } from './types.ts';
 export interface SeenRecords {
   sequence: number;
 
-  // the inbox of each agent that ever took part in the conversation
+  // the inbox of each agent that ever took part in the harness's thread
   readonly inboxIDs: Set<string>;
 }
 
-// Each event of the conversation and of the agents in it, in the order nixie wrote them, after the
+// Each event of the harness's thread and of the agents in it, in the order nixie wrote them, after the
 // last one seen. An inbox holds a copy of each message, so only the public ones are written. The live
-// stream carries no message text, so the text comes from a read of the conversation.
+// stream carries no message text, so the text comes from a read of the thread.
 export async function writeRecordLines(
-  app: Pick<AppClient, 'followEvents' | 'readMessageText'>,
+  app: Pick<AppClient, 'followEvents' | 'readMessageText' | 'readThreadID'>,
   signal: AbortSignal,
   seen: SeenRecords,
   onLine: (line: string) => void,
 ): Promise<void> {
   for await (const event of app.followEvents(seen.sequence, signal)) {
-    if (event.threadID === 'conversation' && event.inboxID !== null) {
+    const threadID = app.readThreadID();
+
+    if (event.threadID === threadID && event.inboxID !== null) {
       seen.inboxIDs.add(event.inboxID);
     }
 
-    if (isOfConversation(event, seen) && event.subject.type !== 'threads.message') {
+    if (isOfThread(event, threadID, seen) && event.subject.type !== 'threads.message') {
       const text = isPublicMessage(event)
         ? await app.readMessageText(event.subject.id)
         : event.note;
@@ -41,10 +43,9 @@ export async function writeRecordLines(
   }
 }
 
-function isOfConversation(event: FollowedEvent, seen: SeenRecords): boolean {
+function isOfThread(event: FollowedEvent, threadID: string | null, seen: SeenRecords): boolean {
   return (
-    event.threadID !== null &&
-    (event.threadID === 'conversation' || seen.inboxIDs.has(event.threadID))
+    event.threadID !== null && (event.threadID === threadID || seen.inboxIDs.has(event.threadID))
   );
 }
 

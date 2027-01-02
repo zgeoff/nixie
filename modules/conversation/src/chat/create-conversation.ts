@@ -229,14 +229,8 @@ export function createConversation(options: CreateConversationOptions) {
     return writeDueSchedule(tx, due, schedules);
   };
 
-  // The conversation's thread is opened once, by whatever needs it first.
+  // The one conversation's thread is opened once, by whatever needs it first.
   const open = async (wired: WiredTx): Promise<void> => {
-    if (ordinary !== undefined) {
-      await ordinary.openOriginal(wired);
-
-      return;
-    }
-
     const isOpen = await readIsOpen(wired);
 
     if (!isOpen) {
@@ -300,11 +294,18 @@ export function createConversation(options: CreateConversationOptions) {
     );
   };
 
-  // When the user last wrote in any thread, to an agent that left since included.
+  // When the user last wrote in any thread, to an agent that left since included. A distribution
+  // with one conversation publishes no messages, so it reads the conversation's inbox.
   const readLastMessageAtMs = async (tx: ReadTx<ChatScope>): Promise<number | null> => {
+    if (ordinary !== undefined) {
+      const posted = await readLastUserPost(tx);
+
+      return posted?.atMs ?? null;
+    }
+
     const isOpen = await readIsOpen(tx.wired);
 
-    return isOpen ? readLastUserMessageAtMs(tx, chat.readRecord) : null;
+    return isOpen ? readLastUserMessageAtMs(tx.wired, chat.readRecord) : null;
   };
 
   // Sets one timer for the wait, for the next moment that the user may be quiet, or an hour from
@@ -397,17 +398,12 @@ export function createConversation(options: CreateConversationOptions) {
   };
 
   const parts: ChatThread = {
-    open,
-    readIsAgentGone: (wired) => ordinary?.readIsOriginalGone(wired) ?? Promise.resolve(false),
-    readHasThread: async (wired, threadID) => {
-      if (threadID === CONVERSATION_THREAD_ID) {
-        return true;
-      }
-
-      const hasThread = await ordinary?.readHasThread(wired, threadID);
-
-      return hasThread ?? false;
-    },
+    // With ordinary threads, no operation opens the conversation.
+    open: ordinary === undefined ? open : () => Promise.resolve(),
+    readHasThread: (wired, threadID) =>
+      ordinary === undefined
+        ? Promise.resolve(threadID === CONVERSATION_THREAD_ID)
+        : ordinary.readHasThread(wired, threadID),
     readTurnInboxIDs: (wired, threadID) =>
       ordinary?.readTurnInboxIDs(wired, threadID) ?? Promise.resolve([threadID]),
     readParticipants: (wired, threadID) =>
@@ -422,15 +418,20 @@ export function createConversation(options: CreateConversationOptions) {
 
   const wakeLimitOperations = buildWakeLimitOperations(kit);
 
+  const threadOperations = {
+    'conversation.forget': buildChatForget(kit, parts, options, ordinary),
+    'conversation.retry': buildChatRetry(kit, parts, options),
+    'conversation.start-fresh': buildChatStartFresh(kit, parts),
+    'conversation.stop': buildChatStop(kit, parts, ordinary !== undefined),
+  };
+
+  // The feature of a distribution with one conversation, which posts to it and reads it.
   const singleThreadFeature = kit.feature({
     about: 'start a fresh conversation or forget a message or tool call for good.',
     operations: {
       'conversation.post': buildChatPost(kit, parts, options),
       'conversation.read': buildChatRead(kit, parts, options),
-      'conversation.forget': buildChatForget(kit, parts, options, ordinary),
-      'conversation.retry': buildChatRetry(kit, parts, options),
-      'conversation.start-fresh': buildChatStartFresh(kit, parts),
-      'conversation.stop': buildChatStop(kit, parts, ordinary !== undefined),
+      ...threadOperations,
     },
     projections: [
       kit.projection(QUIET_PROJECTION),
@@ -450,7 +451,7 @@ export function createConversation(options: CreateConversationOptions) {
     feature: {
       ...singleThreadFeature,
       operations: {
-        ...singleThreadFeature.operations,
+        ...threadOperations,
         ...ordinary?.operations,
         ...(ordinary === undefined ? {} : wakeLimitOperations),
         ...(schedules === undefined
@@ -475,9 +476,13 @@ export function createConversation(options: CreateConversationOptions) {
     // Goes around the distribution's policy, and refuses each send that the user stopped.
     guardPolicy: makePolicyGuard(kit),
 
-    // Opens the conversation's thread when nothing has yet. An installation does it first, so a
-    // feature can send to the conversation before the user writes.
+    // Opens the one conversation's inbox when nothing has yet.
     open: kit.port((tx) => open(tx.wired)),
+
+    // Makes a thread of the conversation from before threads, where the store holds one.
+    adopt: kit.port(async (tx) => {
+      await ordinary?.adoptOriginal(tx.wired);
+    }),
     ordinary,
     cancelSchedulesForAgent: kit.port((tx, agentID: string) =>
       writeRetiredAgentSchedules(tx, kit.uses.due, agentID),

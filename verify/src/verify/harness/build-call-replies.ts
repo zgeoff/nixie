@@ -27,7 +27,7 @@ export function buildCallReplies(script: CallScript): ScriptedReply[] {
     return calls;
   }
 
-  const read = { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 };
+  const read = { include: ['user'], newestFirst: true, limit: 1 };
 
   return [{ toolUse: { name: 'log_read', input: read } }, ...calls];
 }

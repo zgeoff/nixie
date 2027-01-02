@@ -108,6 +108,13 @@ export function buildSendFile(
 
       const inboxID = await plan.readShownInboxID(tx.wired, tx.action.cause);
 
+      if (inboxID === null) {
+        return refuse({
+          kind: 'refused',
+          message: 'No thread is behind this, so nixie sent nothing. Send the file from a thread.',
+        } as const);
+      }
+
       const delivered = await plan.deliver(tx.wired, inboxID, 'sent', {
         key: `file-sent/${tx.newID()}`,
         value: { text: input.caption ?? '', fileIDs: [input.fileID] },

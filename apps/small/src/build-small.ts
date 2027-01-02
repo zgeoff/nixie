@@ -1,6 +1,6 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import type { AgentSurface, ChosenModel, Harness, ModelWait, ReadTriggers } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
+import { createConversation } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import type { HealthOptions } from '@heynixie/health';
@@ -122,8 +122,8 @@ export function buildSmall(
     readPrompt: () => Promise.resolve({ system: SYSTEM_PROMPT }),
     ownerName: OWNER_NAME,
     readZone,
-    wordForUser: (wired, message): Promise<string | null> =>
-      running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
+    wordForUser: (wired, message, inboxID): Promise<string | null> =>
+      running.wordForUser(wired, message, inboxID),
     readToolUses: (wired, query) => running.readToolUses(wired, query),
   });
 

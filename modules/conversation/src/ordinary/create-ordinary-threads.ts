@@ -28,6 +28,7 @@ import { readParticipants } from './read-participants.ts';
 import { readParticipation } from './read-participation.ts';
 import { readReceipt } from './read-receipt.ts';
 import { readRecordPlaces } from './read-record-places.ts';
+import { readThreadSummary } from './read-thread-summary.ts';
 import { showHistoryMessage } from './show-history-message.ts';
 import type {
   DeliverOrdinary,
@@ -329,10 +330,12 @@ export function createOrdinaryThreads(deps: Dependencies) {
       ...buildModelOperations(kit, options),
       ...buildMembershipOperations(kit, { chat, options, deliver, readHistory: readHistoryPage }),
     },
-    openOriginal: kit.port(async (tx) => {
+
+    // An inbox from before threads keeps its ID, and gets the default agent once there is one.
+    adoptOriginal: kit.port(async (tx) => {
       const present = await readParticipation(tx, CONVERSATION_THREAD_ID, 'historical');
 
-      if (present !== null) {
+      if (present !== null || !(await deps.readIsOpen(tx.wired))) {
         return;
       }
 
@@ -342,13 +345,10 @@ export function createOrdinaryThreads(deps: Dependencies) {
           : await options.initialAgentID(tx.wired);
 
       if (initialAgentID === null) {
-        if (!(await deps.readIsOpen(tx.wired))) {
-          await chat.open(tx.wired, { id: CONVERSATION_THREAD_ID, cause: [] });
-        }
-
         return;
       }
 
+      // The inbox is open already, and keeps all its earlier records.
       await writeThreadOpened(
         tx,
         {
@@ -356,12 +356,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
           model: null,
           originalID: CONVERSATION_THREAD_ID,
         },
-        async (wired, next) => {
-          // Installed conversations keep their runner inbox and all its earlier records.
-          if (!(await deps.readIsOpen(wired))) {
-            await chat.open(wired, next);
-          }
-        },
+        () => Promise.resolve(),
       );
     }),
     readAuthor: kit.readPort((tx: ReadTx<ChatScope>, action: ActionOrigin) =>
@@ -372,32 +367,26 @@ export function createOrdinaryThreads(deps: Dependencies) {
         readParticipation(tx, inboxID, mode),
     ),
 
-    // The agent whose inbox the conversation began with left the thread, or you retired it. False
-    // while no agent took part yet.
-    readIsOriginalGone: kit.readPort(async (tx) => {
-      const original = await readParticipation(tx, CONVERSATION_THREAD_ID, 'historical');
+    // The inbox of each agent that can take a turn in the thread.
+    readTurnInboxIDs: kit.readPort((tx, threadID: string): Promise<readonly string[]> =>
+      readActiveInboxIDs(tx, threadID),
+    ),
 
-      if (original === null) {
-        return false;
+    // The subject of a thread, or null for an ID that no thread has.
+    readThreadTitle: kit.readPort(async (tx: ReadTx<ChatScope>, threadID: string) => {
+      const row = await tx.db
+        .selectFrom('conversation_threads')
+        .selectAll()
+        .where('thread_id', '=', threadID)
+        .executeTakeFirst();
+
+      if (row === undefined) {
+        return null;
       }
 
-      const current = await readParticipation(tx, CONVERSATION_THREAD_ID);
+      const summary = await readThreadSummary(tx, row, options);
 
-      return current === null || (await options.readAgentName(tx.wired, original.agentID)) === null;
-    }),
-
-    // The inbox of each agent that can take a turn in the thread. While no agent took part in the
-    // conversation yet, the inbox it began with.
-    readTurnInboxIDs: kit.readPort(async (tx, threadID: string): Promise<readonly string[]> => {
-      if (threadID === CONVERSATION_THREAD_ID) {
-        const original = await readParticipation(tx, CONVERSATION_THREAD_ID, 'historical');
-
-        if (original === null) {
-          return [CONVERSATION_THREAD_ID];
-        }
-      }
-
-      return readActiveInboxIDs(tx, threadID);
+      return summary.subject;
     }),
     readHeartbeatMs: kit.readPort((tx, inboxID: string) =>
       readHeartbeatMs(tx, inboxID, options.readAgentName),

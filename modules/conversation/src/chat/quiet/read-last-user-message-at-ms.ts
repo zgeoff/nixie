@@ -1,24 +1,17 @@
 import type { ModelThreads } from '@heynixie/agent';
-import type { ReadTx } from '@heynixie/kernel';
+import type { WiredRead } from '@heynixie/kernel';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
-import { readLastUserPost } from '../../ordinary/read-last-user-post.ts';
-import type { ChatScope } from '../types.ts';
 
-// When the user last wrote in any thread, or null for never. A message can stand in the first agent's
-// inbox alone.
+// When the user last wrote in the one conversation's inbox, or null for never.
 export async function readLastUserMessageAtMs(
-  tx: ReadTx<ChatScope>,
+  wired: WiredRead,
   readRecord: ModelThreads['readRecord'],
 ): Promise<number | null> {
-  const posted = await readLastUserPost(tx);
-
-  const [said] = await readRecord(tx.wired, CONVERSATION_THREAD_ID, {
+  const [said] = await readRecord(wired, CONVERSATION_THREAD_ID, {
     isNewest: true,
     isFromUser: true,
     limit: 1,
   });
 
-  const times = [posted?.atMs, said?.atMs].filter((atMs) => atMs !== undefined);
-
-  return times.length === 0 ? null : Math.max(...times);
+  return said?.atMs ?? null;
 }

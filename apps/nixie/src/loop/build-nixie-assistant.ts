@@ -1,7 +1,7 @@
 import { agent, createModelWords, toSentenceStart } from '@heynixie/agent';
 import type { AgentService, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
 import type { CallsOptions } from '@heynixie/calls';
-import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
+import { createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { DEFAULT_OWNER_NAME, renderAgentIdentity, renderSafetyText } from '@heynixie/instructions';
 import type { Actor, Policy, WiredRead } from '@heynixie/kernel';
@@ -144,7 +144,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const skilling = skills({
     isOwner,
 
-    readListed: (wired, threadID, actorID) => readInboxSkills(wired, threadID, actorID, registry),
+    readListed: (wired, _threadID, actorID) => readInboxSkills(wired, actorID, registry),
     included: [WIDGET_SKILL],
   });
 
@@ -166,7 +166,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     readZone,
     wordForUser: (wired, message, inboxID): Promise<string | null> =>
-      running.wordForUser(wired, message, inboxID ?? CONVERSATION_THREAD_ID),
+      running.wordForUser(wired, message, inboxID),
     readDeviceName: (wired, cause) => {
       const session = cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE);
 
@@ -181,6 +181,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     isOwner: isUser,
     ownerName,
     readRecord: threading.readRecord,
+    readRecordedMessage: threading.readRecordedMessage,
+    readActionWork: needs.readActionWork,
+    readCallParent: needs.readCallParent,
     readOrdinary: (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
     readMemoryGist: (wired, action, item): Promise<string | null> =>
       remembering.readGist(wired, action, item),
@@ -489,13 +492,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readUnusedPrompts: instructing.readUnusedPrompts,
     },
 
-    // Gives the assistant the reads of the host that started, and opens the conversation's thread when
-    // nothing has yet. No tool that a skill covers runs before this.
+    // Gives the assistant the reads of the host that started, and makes a thread of the conversation
+    // from before threads where the store holds one. No tool that a skill covers runs before this.
     openConversation: async (host: StartedHost, capability?: MakePreviewCapability) => {
       hostReads.bind(host);
       prompts.bind(capability ?? null);
 
-      await host.writePorts(chatting.open);
+      await host.writePorts(chatting.adopt);
     },
 
     conversation: chatting,

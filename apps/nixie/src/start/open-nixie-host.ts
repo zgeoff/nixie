@@ -1,5 +1,4 @@
 import type { WirePreview } from '@heynixie/contract';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, endRestoredSessions } from '@heynixie/devices';
 import type { DevicesService } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
@@ -299,7 +298,6 @@ async function startNixie(
       });
     }
 
-    // A feature can send to the conversation from here on, before you first write in it.
     const installed = host.effects();
 
     const conversationOperations = capabilities
@@ -415,7 +413,7 @@ async function startNixie(
         const working = await host.readPorts(nixie.built.assistant.threads.readWorkingThreadIDs);
 
         // The first step of a wake that nothing but time asked for isn't marked as running.
-        const threadIDs = new Set([CONVERSATION_THREAD_ID, ...working]);
+        const threadIDs = new Set([...working, ...nixie.built.assistant.agent.listTurnThreadIDs()]);
 
         const previews = await Promise.all(
           [...threadIDs].map((threadID) =>
