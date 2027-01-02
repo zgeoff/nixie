@@ -3093,20 +3093,26 @@ test('it answers the message that waited once you connect the first model on the
   await page.waitForSelector('li[aria-label="The shed"] button');
   await page.view.scrollTo('li[aria-label="The shed"] button');
   await page.view.click('li[aria-label="The shed"] button');
-  await page.waitForSelector('form[aria-label="Connect The shed"] input');
-  await page.view.scrollTo('form[aria-label="Connect The shed"] input');
-  await page.view.click('form[aria-label="Connect The shed"] input');
-  await page.view.type('a-shed-key');
+
+  const form = 'form[aria-label="Connect The shed"]';
+
+  await page.waitForSelector(`${form} input[type=password]`);
+  await page.writeField(`${form} input`, 'Greenhouse');
+  await page.writeField(`${form} input[type=password]`, 'a-shed-key');
+  await page.updateOption(`${form} select`, 'claude-sonnet-5-5');
   await page.clickButton('Save the key');
-  await page.waitForText('Replace the key');
-  await page.view.scrollTo('main a[href="/models"]');
-  await page.view.click('main a[href="/models"]');
+  await page.waitForText('Setup complete.');
 
-  const models = 'main form select:has(optgroup[label="The shed"])';
+  const waiting = await fresh.you.act('models.read', {});
 
-  await page.waitForSelector(models);
-  await page.updateChoice(models, 'The shed');
-  await page.clickButton('Use it');
+  invariant(waiting.kind === 'done');
+
+  expect(waiting.value.conversation.waiting).toBeString();
+  expect(waiting.value.connections).toMatchObject([{ label: 'Greenhouse', permissions: [] }]);
+  expect(fresh.requests).toHaveLength(0);
+
+  await page.clickButton('Allow conversation');
+  await page.waitForText('Stop conversation');
 
   const texts = await waitFor(async () => {
     const read = await fresh.readTexts();
