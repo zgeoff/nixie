@@ -1217,7 +1217,11 @@ test('it drops the words of a tool that you forget in the conversation, with no 
 
   const tools = within(page.rendered.getByRole('list', { name: 'Tools' }));
 
-  const forget = await tools.findByRole('button', { name: 'Forget' });
+  const menu = await tools.findByRole('button', { name: 'Tool actions' });
+
+  await ctx.user.click(menu);
+
+  const forget = tools.getByRole('menuitem', { name: 'Forget' });
 
   await ctx.user.click(forget);
 

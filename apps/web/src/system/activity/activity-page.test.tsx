@@ -530,7 +530,7 @@ test('it offers no forget on an open row', async () => {
   await ctx.user.click(row);
   await rendered.findByRole('region', { name: 'Result' });
 
-  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Tool actions' })).toBeNull();
 });
 
 test('it reads what an action was given and returned only once you open its row, and shows it as text', async () => {

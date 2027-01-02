@@ -155,7 +155,7 @@ test.each(['input', 'input-and-result'] as const)(
 
     await rendered.findByRole('region', { name: 'Input' });
 
-    expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+    expect(rendered.queryByRole('button', { name: 'Tool actions' })).toBeNull();
   },
 );
 
