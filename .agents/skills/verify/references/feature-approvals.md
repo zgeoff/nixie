@@ -21,9 +21,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   "Edit", because "Send it again" sends the same words.
 - always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
   passkey. The card then says "Rule added", with "Undo".
-- several: under "No passkey needed", tick individual cards or press "Select all". Check the count
-  above the cards, then press "Approve selected". When another card arrives, check that it stays out
-  of the selection. If a selected card changes, check that you need to select it again.
+- several: under "No passkey needed", tick individual cards or press "Select all" with the number of
+  cards. Check the count above the cards, then press "Approve selected". When another card arrives,
+  check that it stays out of the selection. If a selected card changes, check that you need to
+  select it again.
 - follow: after the user approves something that nixie sends, such as a web fetch, the card changes
   with no reload until it says how the send ended. While a pause or anything else holds what the
   user approved, the card says that nixie goes on "once the hold ends".

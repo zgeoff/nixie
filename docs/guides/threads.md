@@ -34,18 +34,18 @@ several agents, each agent that failed has its own **Retry**.
 ## Rename a thread
 
 Open the thread and press the pencil beside its title. Enter up to 120 characters on one line and
-press **Save**. You can use the new title on all your devices.
+press **Save**. All your devices show the new title.
 
 ## Add or remove an agent
 
-1. Open **Options**, press **Add agent** and choose the agent you want to bring in.
+1. Open the participants at the top of the thread. Press **Add agent** and choose the agent you want
+   to bring in.
 2. To share earlier posts, open **Share earlier messages** and select the posts you want to share.
 3. Confirm with the button that names the agent, such as **Add Fern**. The agent joins the thread
    and can receive future posts.
 
-If only one agent remains, add another agent before removing it. In **Options**, press the button
-beside the agent you want to remove, such as **Remove Fern**. Check the pending actions and confirm
-the removal.
+If only one agent remains, add another agent before removing it. Among the participants, press
+**Remove** beside the agent you want to remove. Check the pending actions and confirm the removal.
 
 If nixie asks you to review the participants, check who is in the thread. To try again, press
 **Send** on the refused message in the conversation list.

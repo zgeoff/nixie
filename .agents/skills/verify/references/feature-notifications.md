@@ -52,7 +52,7 @@ decrypts it and prints what the browser would read.
 To check the silence while the user looks, move the clock by 1 minute first, and check that the log
 has no push.
 
-To check quiet hours, open `/general`. Start with "Quiet hours are off."
+To check quiet hours, open `/general`. Check that it says "Quiet hours are off."
 
 - Set "From" and "Until" to the same time. Check for "Choose a different end time."
 - Set "From" to 22:00 and "Until" to 07:00. Check for "the next day" under "Unsaved changes".

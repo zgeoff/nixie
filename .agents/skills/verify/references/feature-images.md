@@ -15,8 +15,9 @@ each picture in one library, which the user browses on the Images page.
 - In Drawing settings, the user chooses an account for each profile and grants permission for
   pictures separately. The same model can use two accounts in different profiles.
 - models: "Add model" opens a catalogue that the user searches and filters. Each model the user adds
-  becomes a profile. "Make it the default" and "Remove" are under "Actions for" the profile. The
-  page shows each model's catalogue price or "Price unknown", and the user can't edit it.
+  becomes a profile. "Make it the default" and "Remove" are under "Actions for" each profile but the
+  default. The page shows each model's catalogue price or "Price unknown", and the user can't edit
+  it.
 - photo: the assistant asks before a photo of the user's goes to a provider. The approval card shows
   the photo.
 

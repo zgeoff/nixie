@@ -26,7 +26,7 @@ thread. The user can also approve edits an agent proposes.
 
 - Open "Instructions" in Friends and choose an agent, or open "Instructions" beside the agent in
   [Agents](feature-agents.md). Follow the same link after a reload to check who you are editing.
-- Open a prompt to see its layout first. Press "Edit" under the part you want to change.
+- Read the "Layout" of the shared prompt, then press "Edit" under the part you want to change.
 - Ask in the conversation for a change, then open "Approvals".
 
 ## How to drive it

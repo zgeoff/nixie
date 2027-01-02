@@ -14,7 +14,7 @@ note to it, and a model can add a reflection.
   linked memories. Press "Edit message range" to choose the first and last messages. Check the
   original conversation after changing the range.
 - linked-memories: "Link a memory" searches the memories by their words and links the one that the
-  user picks. Each linked memory shows its short ID as a link to its page, its words and "Remove the
+  user picks. Each linked memory shows its words as a link to its page, its short ID and "Remove the
   link".
 - system: a moment belongs to the agent that kept it. Turn on "Share with all agents" on its page.
   Its row then says "System".
@@ -29,7 +29,7 @@ note to it, and a model can add a reflection.
 ## How a user reaches it
 
 - Press "Open" on the line under the turn that kept the moment.
-- Open "Moments" in the main navigation.
+- Open "Moments" in Brain.
 
 ## How to drive it
 

@@ -35,8 +35,8 @@ In Tinker, open "All screens". After rotating the tablet, press "Refresh" beside
 "This browser" marks the display you're using. To fill its window, press "This browser's screen",
 then "Full window". Press "Close" to return.
 
-To remove a display, open its three-dot menu on "All screens" and choose "Remove". Check which saved
-layouts you'll lose before pressing "Remove it".
+To remove another display, open its three-dot menu on "All screens" and choose "Remove". Check which
+saved layouts you'll lose before pressing "Remove it".
 
 ## Inspect a widget
 

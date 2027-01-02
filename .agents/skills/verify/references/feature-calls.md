@@ -15,7 +15,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - disconnect: open the account on `/model-providers` and press "Disconnect". Check that you can read
   what stops, then press "Keep" to stay connected.
 - incoming calls: change "Do not disturb" in "Session controls". Check the switch in "General" and
-  "Call settings". A draft change to the voice should survive the switch.
+  "Call settings". Check that a draft change to the voice stays.
 - call: "Call", the phone button at the top of a thread, connects. The page then shows the time,
   "Mute", "Hang up" and "Transcript". With several agents in the thread, "Call" asks who. While live
   speech is off, or a call runs for another thread, it starts nothing and opens a note that says

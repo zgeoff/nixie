@@ -27,7 +27,8 @@ conversation.
   The user can also add one on the Passkeys page. If "Passkey added" offers a next step, follow it
   or press "Later".
 - sign-out: press "Sign out" and confirm with "Sign out now". If messages might still be waiting,
-  check how many copies you would remove. Press "Stay signed in" or Escape to keep them.
+  check how many copies you would remove. The button then reads "Sign out and remove them", or "it"
+  for one copy. Press "Stay signed in" or Escape to keep them.
 
 ## How a user reaches it
 
@@ -70,8 +71,8 @@ working directory holds the file in `data.endpoints.db` of `bun verify status`. 
 `kill -9`, and the harness starts it again on the same data.
 
 On a fresh local install, the harness adds, uses and revokes a passkey to connect a tool server. The
-Passkeys page can list that removed key beside "You have no passkey yet." You can test what happens
-when no live key remains. You can't test an install that never had a passkey.
+Passkeys page can list that removed key beside "You have no active passkeys." You can test what
+happens when no live key remains. You can't test an install that never had a passkey.
 
 Before adding a passkey, record the last event sequence number.
 
