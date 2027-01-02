@@ -85,7 +85,8 @@ test('it fits every part in a window 320 px wide, with no stripe down a left edg
   expect(faults).toStrictEqual({ pageWidth: 320, striped: [], wide: [] });
 });
 
-// The message box is left out: its words are one line tall inside a box that is taller.
+// The message box is left out: its words are one line tall inside a box that is taller. So is a link
+// inside a sentence, which takes the height of its line.
 test('it gives a finger 44 px on every control', async () => {
   const ctx = await setupTest();
 
@@ -93,7 +94,7 @@ test('it gives a finger 44 px on every control', async () => {
 
   const small = await ctx.view.evaluate(`(() => {
     const small = [];
-    for (const part of document.querySelectorAll('[data-part]:not(#message-box)')) {
+    for (const part of document.querySelectorAll('[data-part]:not(#message-box, #text-link)')) {
       const controls = part.querySelectorAll(
         '[data-theme=light] :is(a, button, input, select, summary, textarea)',
       );
