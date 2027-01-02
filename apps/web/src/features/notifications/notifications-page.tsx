@@ -1,19 +1,19 @@
-import { Pressable } from '@heynixie/design-system';
+import { Inline, Loading, Page, PageHeader, Section } from '@heynixie/design-system';
+import { css } from '@heynixie/design-system/css';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ReadProblem } from '../../system/act/read-problem.tsx';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { QuietHoursForm } from './quiet-hours-form.tsx';
 
 export function NotificationsPage(): ReactNode {
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Notices</h1>
+    <Page width="narrow">
+      <PageHeader title="Notices" />
       <QuietHours />
-    </main>
+    </Page>
   );
 }
 
@@ -25,27 +25,22 @@ export function QuietHours(): ReactNode {
   const notifications = read.data;
 
   return (
-    <div className={pageStyles.stack}>
-      {read.isPending ? (
-        <p role="status" className={pageStyles.muted}>
-          Loading your notices…
-        </p>
-      ) : null}
-      {read.isError ? (
-        <div className={pageStyles.stack}>
-          <p role="alert">Your notices did not load. {describeRequestError(read.error)}</p>
-          <div>
-            <Pressable
-              kind="plain"
-              size="medium"
-              label="Load them again"
-              onClick={() => {
-                void read.refetch();
-              }}
-            />
-          </div>
-        </div>
-      ) : null}
+    <Section
+      detail={
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 28 28">
+          <path
+            d="M21 21A12 12 0 0 1 8 4a12 12 0 1 0 15 17z"
+            className={css({ fill: 'bright.yellow' })}
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+        </svg>
+      }
+      title="Quiet hours"
+    >
+      {read.isPending ? <Loading>Loading your quiet hours…</Loading> : null}
+      <ReadProblem read={read}>Your quiet hours did not load.</ReadProblem>
       {notifications === undefined ? null : (
         <QuietHoursForm
           key={JSON.stringify(notifications.quietHours)}
@@ -57,11 +52,15 @@ export function QuietHours(): ReactNode {
           }}
         />
       )}
-      <div>
-        <Link className={pageStyles.sectionLink} to="/permissions">
-          Change device permissions
-        </Link>
-      </div>
-    </div>
+      <Inline>
+        <PressLink
+          arrow
+          kind="plain"
+          label="Change device permissions"
+          size="small"
+          to="/permissions"
+        />
+      </Inline>
+    </Section>
   );
 }

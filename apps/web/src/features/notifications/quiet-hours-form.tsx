@@ -1,12 +1,19 @@
-import { Ground, Pressable } from '@heynixie/design-system';
+import {
+  FieldGrid,
+  Ground,
+  Inline,
+  Loading,
+  Pressable,
+  Stack,
+  TextField,
+} from '@heynixie/design-system';
 import { css } from '@heynixie/design-system/css';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
+import { PressError } from '../../system/act/press-error.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { NotificationsRead } from './types.ts';
 
 export interface QuietHoursFormProps {
@@ -18,7 +25,6 @@ export interface QuietHoursFormProps {
 // another device shows here.
 export function QuietHoursForm(props: QuietHoursFormProps): ReactNode {
   const explanation = useId();
-  const invalid = useId();
   const quietHours = props.quietHours;
   const press = usePress('notifications.change-settings', quietHours);
   const [from, setFrom] = useState(quietHours?.from ?? '');
@@ -40,7 +46,6 @@ export function QuietHoursForm(props: QuietHoursFormProps): ReactNode {
     <form
       aria-label="Quiet hours"
       aria-describedby={explanation}
-      className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -49,52 +54,30 @@ export function QuietHoursForm(props: QuietHoursFormProps): ReactNode {
         }
       }}
     >
-      <h2
-        className={css({ display: 'flex', alignItems: 'center', gap: '2', textStyle: 'listTitle' })}
-      >
-        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 28 28">
-          <path
-            d="M21 21A12 12 0 0 1 8 4a12 12 0 1 0 15 17z"
-            className={css({ fill: 'bright.yellow' })}
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinejoin="round"
-          />
-        </svg>
-        Quiet hours
-      </h2>
-      <p id={explanation}>
-        Quiet hours use nixie’s time zone on all devices. Urgent messages, urgent approvals and
-        calls are exempt from this schedule.
-      </p>
-      <div>
-        <p
-          role="status"
-          className={css({ textStyle: 'menuPlace', fontVariantNumeric: 'tabular-nums' })}
-        >
-          {quietHours === null
-            ? 'Quiet hours are off.'
-            : `Every day from ${formatRange(quietHours)}.`}
+      <Stack>
+        <p id={explanation}>
+          Quiet hours use nixie’s time zone on all devices. Urgent messages, urgent approvals and
+          calls are exempt from this schedule.
         </p>
-        {isEdited && !sameTime && !change.isPending ? (
-          <p className={pageStyles.muted} role="status">
-            <strong>Unsaved changes</strong>
-            {from && until ? ` from ${formatRange({ from, until })}.` : null}
+        <div>
+          <p role="status">
+            <strong>
+              {quietHours === null
+                ? 'Quiet hours are off.'
+                : `Every day from ${formatRange(quietHours)}.`}
+            </strong>
           </p>
-        ) : null}
-        <Day from={from} until={until} />
-      </div>
-      <div
-        className={css({
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,9rem),1fr))',
-          gap: '3',
-          '& label': { textStyle: 'menuPlace' },
-        })}
-      >
-        <label className={pageStyles.field}>
-          From{' '}
-          <input
+          {isEdited && !sameTime && !change.isPending ? (
+            <p role="status">
+              <strong>Unsaved changes</strong>
+              {from && until ? ` from ${formatRange({ from, until })}.` : null}
+            </p>
+          ) : null}
+          <Day from={from} until={until} />
+        </div>
+        <FieldGrid>
+          <TextField
+            label="From"
             onChange={(event) => {
               setFrom(event.target.value);
             }}
@@ -103,51 +86,41 @@ export function QuietHoursForm(props: QuietHoursFormProps): ReactNode {
             type="time"
             value={from}
           />
-        </label>
-        <label className={pageStyles.field}>
-          Until{' '}
-          <input
+          <TextField
+            error={sameTime ? 'Choose a different end time.' : undefined}
+            label="Until"
             onChange={(event) => {
               setUntil(event.target.value);
             }}
             disabled={change.isPending}
             required
             type="time"
-            aria-invalid={sameTime}
-            aria-describedby={sameTime ? invalid : undefined}
             value={until}
           />
-        </label>
-      </div>
-      {sameTime ? (
-        <p role="alert" id={invalid}>
-          Choose a different end time.
-        </p>
-      ) : null}
-      <div className={pageStyles.actions}>
-        <Pressable
-          kind="sky"
-          size="medium"
-          type="submit"
-          disabled={change.isPending || sameTime}
-          label="Save"
-        />
-        {quietHours === null ? null : (
+        </FieldGrid>
+        <Inline>
           <Pressable
-            kind="plain"
+            kind="sky"
             size="medium"
-            label="Clear"
-            disabled={change.isPending}
-            onClick={() => {
-              change.mutate(null);
-            }}
+            type="submit"
+            disabled={change.isPending || sameTime}
+            label="Save"
           />
-        )}
-        {change.isPending ? <p role="status">Saving…</p> : null}
-      </div>
-      {change.isError ? (
-        <p role="alert">{describePressError('Your quiet hours did not change.', change.error)}</p>
-      ) : null}
+          {quietHours === null ? null : (
+            <Pressable
+              kind="plain"
+              size="medium"
+              label="Clear"
+              disabled={change.isPending}
+              onClick={() => {
+                change.mutate(null);
+              }}
+            />
+          )}
+          {change.isPending ? <Loading>Saving…</Loading> : null}
+        </Inline>
+        <PressError error={change.error}>Your quiet hours did not change.</PressError>
+      </Stack>
     </form>
   );
 }

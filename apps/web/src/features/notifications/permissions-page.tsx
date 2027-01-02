@@ -1,27 +1,22 @@
-import { Icon, Pressable, Wordmark } from '@heynixie/design-system';
-import { css } from '@heynixie/design-system/css';
-import { Link } from '@tanstack/react-router';
+import {
+  ErrorNote,
+  Icon,
+  Inline,
+  Page,
+  PageHeader,
+  Pressable,
+  Section,
+  Wordmark,
+} from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { match } from 'ts-pattern';
+import { PressLink } from '../../system/links/press-link.ts';
 import { useMicrophoneAccess } from '../../system/microphone/use-microphone-access.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
 import { BrowserControl } from './browser-control.tsx';
 import { browserPush } from './browser-push.ts';
 import { PermissionRow } from './permission-row.tsx';
 import type { BrowserPush } from './types.ts';
-
-const page = css({
-  marginInline: 'auto',
-  maxWidth: '2xl',
-  width: 'full',
-  minWidth: '0',
-  overflowWrap: 'anywhere',
-  padding: { base: '4', md: '6' },
-  _phone: {
-    '& h1': { fontSize: 'clamp(28px, 9vw, 34px)' },
-  },
-});
 
 interface PermissionsPageProps {
   readonly push: BrowserPush;
@@ -32,39 +27,36 @@ export function PermissionsPage(props: PermissionsPageProps): ReactNode {
   const skip = useId();
 
   return (
-    <main aria-label="Device permissions" className={page}>
-      <div className={pageStyles.stack}>
-        {props.onContinue === undefined ? null : <Wordmark size="small" />}
-        <h1 className={pageStyles.heading}>Device permissions</h1>
-        <PermissionControls push={props.push} />
-        {props.onContinue === undefined ? (
-          <QuietHoursLink />
-        ) : (
-          <>
-            <p id={skip} className={pageStyles.muted}>
-              You can skip both and change them later.
-            </p>
+    <Page aria-label="Device permissions" width="narrow">
+      {props.onContinue === undefined ? null : <Wordmark size="small" />}
+      <PageHeader title="Device permissions" />
+      <PermissionControls push={props.push} />
+      {props.onContinue === undefined ? (
+        <QuietHoursLink />
+      ) : (
+        <>
+          <p id={skip}>You can skip both and change them later.</p>
+          <Inline>
             <Pressable
-              type="button"
               label="Continue"
               aria-describedby={skip}
               size="large"
               kind="sky"
               onClick={props.onContinue}
             />
-          </>
-        )}
-      </div>
-    </main>
+          </Inline>
+        </>
+      )}
+    </Page>
   );
 }
 
 export function BrowserPermissions(): ReactNode {
   return (
-    <div className={pageStyles.stack}>
+    <Section title="Device permissions">
       <PermissionControls push={browserPush} />
       <QuietHoursLink />
-    </div>
+    </Section>
   );
 }
 
@@ -84,6 +76,27 @@ function PermissionControls(props: Pick<PermissionsPageProps, 'push'>): ReactNod
     .with('asking', () => 'Waiting for your browser…')
     .exhaustive();
 
+  const help = match(microphone.access)
+    .with('checking', 'not-asked', 'asking', 'failed', () => null)
+    .with(
+      'unknown',
+      'refused',
+      () =>
+        'This browser doesn’t report microphone access. Check or block it in site settings for nixie.',
+    )
+    .with('on', () =>
+      showSettings
+        ? 'To turn it off, open your browser’s site settings for nixie and block Microphone.'
+        : 'To block access, use your browser’s site settings for nixie.',
+    )
+    .with(
+      'blocked',
+      () =>
+        'Microphone blocked. Allow it in your browser’s site settings for nixie, then try again.',
+    )
+    .with('unavailable', () => 'Open nixie over HTTPS in a browser with microphone access.')
+    .exhaustive();
+
   return (
     <div>
       <BrowserControl push={props.push} />
@@ -92,6 +105,7 @@ function PermissionControls(props: Pick<PermissionsPageProps, 'push'>): ReactNod
         icon={<Icon name="mic" size="24" />}
         status={status}
         description="Calls and voice typing."
+        help={help}
         isUnknown={microphone.access === 'unknown' || microphone.access === 'refused'}
         isOn={microphone.access === 'on'}
         isDisabled={['checking', 'asking', 'unavailable'].includes(microphone.access)}
@@ -105,34 +119,9 @@ function PermissionControls(props: Pick<PermissionsPageProps, 'push'>): ReactNod
           }
         }}
       >
-        {match(microphone.access)
-          .with('checking', 'not-asked', 'asking', () => null)
-          .with('unknown', 'refused', () => (
-            <p>
-              This browser doesn’t report microphone access. Check or block it in site settings for
-              nixie.
-            </p>
-          ))
-          .with('on', () =>
-            showSettings ? (
-              <p>
-                To turn it off, open your browser’s site settings for nixie and block Microphone.
-              </p>
-            ) : (
-              <p>To block access, use your browser’s site settings for nixie.</p>
-            ),
-          )
-          .with('blocked', () => (
-            <p>
-              Microphone blocked. Allow it in your browser’s site settings for nixie, then try
-              again.
-            </p>
-          ))
-          .with('failed', () => <p role="alert">Check your microphone and try again.</p>)
-          .with('unavailable', () => (
-            <p>Open nixie over HTTPS in a browser with microphone access.</p>
-          ))
-          .exhaustive()}
+        {microphone.access === 'failed' ? (
+          <ErrorNote>Check your microphone and try again.</ErrorNote>
+        ) : null}
       </PermissionRow>
     </div>
   );
@@ -140,10 +129,8 @@ function PermissionControls(props: Pick<PermissionsPageProps, 'push'>): ReactNod
 
 function QuietHoursLink(): ReactNode {
   return (
-    <div>
-      <Link className={pageStyles.sectionLink} to="/notices">
-        Set quiet hours
-      </Link>
-    </div>
+    <Inline>
+      <PressLink arrow kind="plain" label="Set quiet hours" size="small" to="/notices" />
+    </Inline>
   );
 }
