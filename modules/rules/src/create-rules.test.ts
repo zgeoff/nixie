@@ -1430,7 +1430,7 @@ test('it shows the local expiry and named exception even when an edit removes bo
       {
         label: 'Before',
         value:
-          'Allow wallet.pay, until 2032-03-03T10:00:00+09:00, except when it uses wallet.card Travel.',
+          'Allow wallet.pay, until Wed 3 Mar 2032 at 10:00 (Asia/Tokyo), except when it uses wallet.card Travel.',
       },
       { label: 'After', value: 'Ask before wallet.pay.' },
     ],

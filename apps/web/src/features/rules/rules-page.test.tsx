@@ -291,6 +291,27 @@ test('it puts the rules of a mandate under the mandate, and a rule of one it doe
   }).toStrictEqual({ mandate: ['mandate rule'], rules: ['an older one'] });
 });
 
+test('it says once, as a local date, when the rule of a mandate ends', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list-standing', { mandates: [buildMockListedMandate({})], rules: [] });
+
+  ctx.updateValue('rules.list', [
+    buildMockListedRule({
+      mandateID: 'man_4k2',
+      body: { name: 'mandate rule', ruling: 'allow', expiresAtMs: 1_800_003_600_000 },
+      words: { words: '**Allow** `garden.add`, until 2027-01-15T09:00:00+00:00.' },
+    }),
+  ]);
+
+  const rendered = ctx.renderPage();
+
+  const rule = await rendered.findByRole('listitem', { name: 'mandate rule' });
+
+  expect(rule).not.toHaveTextContent('2027-01-15T');
+  expect(rule.textContent.match(/\b(?:Ends|until)\b/gu)).toStrictEqual(['Ends']);
+});
+
 test('it ends a mandate in force with End now', async () => {
   const ctx = setupTest();
 

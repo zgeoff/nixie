@@ -1,6 +1,7 @@
 import { CodeBlock, Disclosure, Stack } from '@heynixie/design-system';
 import type { ReactNode } from 'react';
 import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
+import { dropRuleEnd } from './drop-rule-end.ts';
 import { RulePatterns } from './rule-patterns.tsx';
 import type { RuleWords } from './types.ts';
 import { useRuleNames } from './use-rule-names.ts';
@@ -10,17 +11,18 @@ export interface RuleWordsTextProps {
   readonly effects?: readonly string[] | undefined;
 }
 
-// A rule in words. A condition shows its note first, then what it says, then itself behind a control.
+// A rule in words, without its end, which each page shows beside them. A condition shows its note first, then what it says, then itself behind a control.
 export function RuleWordsText(props: RuleWordsTextProps): ReactNode {
-  const names = useRuleNames(props.words.words);
+  const whole = dropRuleEnd(props.words.words);
+  const names = useRuleNames(whole);
   const condition = props.words.condition;
   const effects = props.effects ?? [];
-  const sentence = describeActions(props.words.words, effects);
+  const sentence = describeActions(whole, effects);
 
   return (
     <Stack gap="tight">
       <p>
-        <RuleSentence names={names} sentence={sentence ?? props.words.words} />
+        <RuleSentence names={names} sentence={sentence ?? whole} />
       </p>
       {condition === undefined ? null : (
         <>
