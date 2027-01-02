@@ -149,6 +149,42 @@ test.each(['mail', 'google', 'texts', 'coding', 'mcp', 'beehive'])(
   },
 );
 
+test('it shows a message of a feature in the words that the feature has for you', () => {
+  const stub = buildStubNixie({});
+
+  const modules = [
+    {
+      name: 'beehive',
+      describeMessage: (text: string) =>
+        text === 'hive hve_1 is full' ? 'The hive is full.' : null,
+    },
+  ];
+
+  const rendered = render(
+    <ul>
+      {['hive hve_1 is full', 'hive hve_2 is quiet'].map((text, index) => (
+        <MessageItem
+          actors={{ youID: 'actor-you', labels: new Map() }}
+          key={text}
+          message={{
+            messageID: `msg-${String(index)}`,
+            atMs: 1_800_000_000_000,
+            author: { kind: 'sender', sender: 'beehive' },
+            state: 'present',
+            text,
+          }}
+          onForgotten={() => {}}
+        />
+      ))}
+    </ul>,
+    { nixie: stub.nixie, modules },
+  );
+
+  expect(rendered.getByText('The hive is full.')).toBeVisible();
+  expect(rendered.queryByText('hive hve_1 is full')).toBeNull();
+  expect(rendered.getByText('hive hve_2 is quiet')).toBeVisible();
+});
+
 test.each([
   { name: 'a reply of the assistant', author: { kind: 'sender', sender: 'assistant' } },
   {

@@ -19,7 +19,8 @@ interface ShownReport {
   };
 }
 
-// What the thread of a call reads once it is over.
+// What the thread of a call reads once it is over. The web client finds the parts of this text by its
+// words, to show them without the IDs, so the two change together.
 export function renderReport(report: ShownReport): string {
   const unheard = report.unheard.map((words) => `\nCame too late for the call:\n${words}`);
   const record = `Every word is on the thread ${report.threadID}, which log_read opens.${unheard.join('')}`;

@@ -5,6 +5,7 @@ import { CallBar } from './call-bar.tsx';
 import { CallCover } from './call-cover.tsx';
 import { CallSettingsPage } from './call-settings-page.tsx';
 import { CallTranscriptPage } from './call-transcript-page.tsx';
+import { describeCallMessage } from './describe-call-message.ts';
 import { ThreadCalls } from './thread-calls.tsx';
 
 // Calls on each thread's page, the transcript of each call, and the call of this tab above every
@@ -53,6 +54,7 @@ export const callsModule: WebModule<'calls'> = {
     to: `/call-transcript/${encodeURIComponent(callID)}`,
     label: 'Transcript',
   }),
+  describeMessage: describeCallMessage,
   popsUpAnywhere: (threadID) => threadID.startsWith('calls/'),
   ThreadPanel: ThreadCalls,
   Notice: CallBar,

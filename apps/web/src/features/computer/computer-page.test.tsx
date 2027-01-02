@@ -356,6 +356,43 @@ test('it opens a new connection when you press Watch again', () => {
   });
 });
 
+test('it moves the focus to the heading when Watch again goes', () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+
+  act(() => {
+    ctx.sockets.opened[0]?.drop(1000);
+  });
+
+  const again = rendered.getByRole('button', { name: 'Watch again' });
+
+  again.focus();
+  fireEvent.click(again);
+
+  expect(again).not.toBeInTheDocument();
+  expect(rendered.getByRole('heading', { name: 'Computer' })).toHaveFocus();
+});
+
+test('it keeps the focus on the button once you handed the computer back', async () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+
+  const handBack = rendered.getByRole('button', { name: 'Hand back' });
+
+  handBack.focus();
+  fireEvent.click(handBack);
+  ctx.tell('nobody');
+
+  const takeOver = await rendered.findByRole('button', { name: 'Take over' });
+
+  expect(takeOver).toHaveFocus();
+});
+
 test('it puts text that the desktop copied on your clipboard at once, with no key pressed here', async () => {
   const ctx = setupTest();
   const written = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { MicrophoneContext } from '../../system/microphone/microphone-context.ts';
 import { buildStubMicrophone } from '../../system/test-utils/build-stub-microphone.ts';
@@ -90,6 +90,61 @@ test('#CallBar shows the call on every page but that of its thread, with the way
     barsAfter: rendered.queryAllByRole('region', { name: 'Call in progress' }).length,
     phase: ctx.session.readSnapshot().phase,
   }).toStrictEqual({ name: 'Fern', mutes: 1, barsAfter: 0, phase: 'connecting' });
+});
+
+test("#CallBar gives the focus to the page's heading once you hang up", async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone}>
+      <CallBar />
+      <h1>Notebook</h1>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie, modules: ctx.modules },
+  );
+
+  const hangUp = await rendered.findByRole('button', { name: 'Hang up' });
+
+  await ctx.user.click(hangUp);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('region', { name: 'Call in progress' })).toBeNull();
+  });
+
+  expect(rendered.getByRole('heading', { name: 'Notebook' })).toHaveFocus();
+});
+
+test('#CallBar leaves the focus where you put it when the call ends by itself', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start({ threadID: 'garden', agentID: 'agent-fern' });
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone}>
+      <CallBar />
+      <h1>Notebook</h1>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie, modules: ctx.modules },
+  );
+
+  const mute = await rendered.findByRole('button', { name: 'Mute' });
+
+  await ctx.user.click(mute);
+  await ctx.user.click(rendered.getByRole('heading', { name: 'Notebook' }));
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+    ctx.sockets.opened[0]?.push('ready');
+    ctx.sockets.opened[0]?.push('ended:nixie');
+  });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('region', { name: 'Call in progress' })).toBeNull();
+  });
+
+  expect(document.body).toHaveFocus();
 });
 
 test('#CallBar shows nothing without a call', async () => {

@@ -58,6 +58,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   const nixie = useNixieClient();
   const request = use(TakeOverRequestContext);
   const handBackButton = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const keyboardHint = useId();
   const screenRef = useRef<HTMLDivElement>(null);
   const run = useRef<LiveDesktopRun | null>(null);
@@ -221,6 +222,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
         }
         facts={isOver ? null : <p role="status">{describeDesktop(desktop)}</p>}
         title="Computer"
+        titleRef={title}
       />
       {isOver ? (
         <Notice
@@ -235,6 +237,9 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
                   handBack.reset();
 
                   setAttempt((earlier) => earlier + 1);
+
+                  // this button goes once the computer connects again
+                  title.current?.focus({ preventScroll: true });
                 }}
               />
             ) : null

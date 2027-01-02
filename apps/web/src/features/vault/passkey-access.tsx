@@ -1,6 +1,8 @@
 import { Stack } from '@heynixie/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { use, useEffect, useEffectEvent } from 'react';
+import { PasskeyStepContext } from '../../system/passkeys/passkey-step-context.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildLockViewQuery } from './build-lock-view-query.ts';
 import { LockChangeStatus } from './lock-change-status.tsx';
@@ -19,6 +21,13 @@ export function PasskeyAccess(props: PasskeyAccessProps): ReactNode {
   const lock = useQuery(buildLockViewQuery(nixie));
   const lockChange = useLockChange();
   const change = lockChange.change;
+  const noteStepDone = useEffectEvent(use(PasskeyStepContext));
+
+  useEffect(() => {
+    if (change.isSuccess) {
+      noteStepDone();
+    }
+  }, [change.isSuccess]);
 
   return change.isSuccess ? (
     <p role="status">{props.passkey.name} opens your locked secrets now.</p>

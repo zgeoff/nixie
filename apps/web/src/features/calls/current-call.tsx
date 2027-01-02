@@ -8,6 +8,7 @@ import { CallDiagnostics } from './call-diagnostics.tsx';
 import { CallStatus } from './call-status.tsx';
 import { formatCallEnd } from './format-call-end.ts';
 import type { CallSession } from './session/create-call-session.ts';
+import { RING_OVER } from './session/describe-start-error.ts';
 import { useCallSnapshot } from './session/use-call-snapshot.ts';
 
 interface CurrentCallProps {
@@ -58,7 +59,19 @@ export function CurrentCall(props: CurrentCallProps): ReactNode {
               <p className={errorWordsStyles} role="alert">
                 {snapshot.refusal}
               </p>
-              <Pressable size="medium" kind="plain" label="Try again" onClick={props.onDismiss} />
+              <Inline>
+                {snapshot.refusal === RING_OVER ? null : (
+                  <Pressable
+                    size="medium"
+                    kind="plain"
+                    label="Try again"
+                    onClick={() => {
+                      void session.retry();
+                    }}
+                  />
+                )}
+                <Pressable size="medium" kind="plain" label="Close" onClick={props.onDismiss} />
+              </Inline>
             </>
           ))
           .with('ended', () => (

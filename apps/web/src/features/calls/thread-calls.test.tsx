@@ -313,7 +313,52 @@ test('it keeps a forgotten line of a call gone when nixie cannot be read again',
   });
 });
 
-test('it says why a call did not start, and offers another try', async () => {
+test('it moves the focus to Close once you hang up on the page of the thread', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findCallButton();
+
+  await ctx.user.click(start);
+
+  const hangUp = await rendered.findByRole('button', { name: 'Hang up' });
+
+  await ctx.user.click(hangUp);
+
+  const close = await rendered.findByRole('button', { name: 'Close' });
+
+  expect(close).toHaveFocus();
+});
+
+test('it calls again when you press Try again after you allow the microphone', async () => {
+  const ctx = setupTest();
+
+  ctx.microphone.setPermission('denied');
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const start = await rendered.findCallButton();
+
+  await ctx.user.click(start);
+
+  const again = await rendered.findByRole('button', { name: 'Try again' });
+
+  ctx.microphone.setPermission('granted');
+
+  await ctx.user.click(again);
+
+  const hangUp = await rendered.findByRole('button', { name: 'Hang up' });
+
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.start')).toStrictEqual([
+      { tabID: expect.toBeString(), threadID: 'garden', agentID: 'agent-fern' },
+    ]);
+  });
+
+  expect(hangUp).toBeEnabled();
+});
+
+test('it says why a call did not start, and closes the notice', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateResult('calls.start', {
@@ -332,7 +377,7 @@ test('it says why a call did not start, and offers another try', async () => {
 
   const text = alert.textContent;
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Close' }));
   await rendered.findCallButton();
 
   expect(text).toBe('A call is already running.');
@@ -539,7 +584,7 @@ test('it says how a ring that is over ended, and offers a call instead', async (
   });
 });
 
-test('it shows Answer again after a blocked microphone, while the call still rings', async () => {
+test('it answers the ring when you press Try again after you allow the microphone', async () => {
   const ctx = setupTest();
 
   ctx.microphone.setPermission('denied');
@@ -568,7 +613,47 @@ test('it shows Answer again after a blocked microphone, while the call still rin
 
   const again = await rendered.findByRole('button', { name: 'Try again' });
 
+  ctx.microphone.setPermission('granted');
+
   await ctx.user.click(again);
+
+  await waitFor(() => {
+    expect(ctx.readInputs('calls.answer')).toStrictEqual([
+      { callID: 'call-7', tabID: expect.toBeString() },
+    ]);
+  });
+});
+
+test('it shows Answer again after a blocked microphone, while the call still rings', async () => {
+  const ctx = setupTest();
+
+  ctx.microphone.setPermission('denied');
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        parentThreadID: 'garden',
+        agentID: 'agent-fern',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = ctx.renderThread('/threads/garden?ring=call-7');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  await ctx.user.click(answer);
+
+  const close = await rendered.findByRole('button', { name: 'Close' });
+
+  await ctx.user.click(close);
   await rendered.findByRole('button', { name: 'Answer' });
 
   expect(ctx.readInputs('calls.answer')).toStrictEqual([]);
@@ -638,11 +723,14 @@ test('it offers a call of your own once you have read that your answer came too 
     'This call is no longer ringing. Another device answered it, or it ended.',
   );
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+  const again = rendered.queryByRole('button', { name: 'Try again' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Close' }));
 
   const start = await rendered.findCallButton();
 
   expect(start).toBeInTheDocument();
+  expect(again).toBeNull();
   expect(rendered.queryByRole('button', { name: 'Answer' })).toBeNull();
 });
 
@@ -785,6 +873,28 @@ test('it explains the missing permission on a connected speech account', async (
   expect(rendered.getByText(/Allow live speech for this account/u)).toBeVisible();
   expect(rendered.getByRole('link', { name: 'Call settings' })).toBeVisible();
   expect(ctx.readInputs('calls.start')).toStrictEqual([]);
+});
+
+test('it closes the note under Call on Escape, with the focus on Call', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
+
+  const rendered = ctx.renderThread('/threads/garden');
+
+  const button = await rendered.findCallButton();
+
+  await ctx.user.click(button);
+  await ctx.user.tab();
+
+  const link = rendered.getByRole('link', { name: 'Call settings' });
+  const hadFocus = link === document.activeElement;
+
+  await ctx.user.keyboard('{Escape}');
+
+  expect(hadFocus).toBe(true);
+  expect(rendered.queryByRole('link', { name: 'Call settings' })).toBeNull();
+  expect(button).toHaveFocus();
 });
 
 test('it sends an unconnected caller to Call settings, and offers no call', async () => {
