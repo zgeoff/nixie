@@ -2,6 +2,7 @@ import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { ACCOUNT_KINDS } from '../accounts/accounts-projection.ts';
+import { buildAccountEffects } from '../accounts/build-account-effects.ts';
 import type { createAccounts } from '../accounts/create-accounts.ts';
 import { listUses } from '../accounts/list-uses.ts';
 import { readAccount } from '../accounts/read-account.ts';
@@ -19,15 +20,24 @@ export function buildDisconnect(
   deps: AccountDeps,
   accounts: ReturnType<typeof createAccounts>,
 ): Operation<ModelsScope, z.infer<typeof input>, boolean> {
+  const effects = buildAccountEffects(deps.products, 'models.disconnect');
+
   return {
+    effects: effects.declared,
     description:
       'Permanently disconnects one model account and ends every use of it. Choose another account for the affected models. Use models_revoke to stop just one use.',
     input,
     output: z.boolean(),
-    impact: (given) => ({
-      ...CHANGES_MODELS,
-      uses: [{ type: 'models.connection', id: given.connectionID }],
-    }),
+    impact: async (given, tx) => {
+      const row = await readAccount(tx, given.connectionID);
+      const permissions = await listUses(tx, given.connectionID);
+
+      return {
+        ...CHANGES_MODELS,
+        effects: effects.pick(row?.provider ?? null, permissions),
+        uses: [{ type: 'models.connection', id: given.connectionID }],
+      };
+    },
     describe: async (given, tx) => {
       const connectionID = given.connectionID;
 

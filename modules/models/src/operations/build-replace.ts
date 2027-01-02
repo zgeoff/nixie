@@ -1,6 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
+import { buildAccountEffects } from '../accounts/build-account-effects.ts';
 import { listUses } from '../accounts/list-uses.ts';
 import { readAccount } from '../accounts/read-account.ts';
 import { readLabel } from '../accounts/read-label.ts';
@@ -30,7 +31,10 @@ const refusal = z.object({ kind: z.enum(['changed', 'missing', 'credential']) })
 export function buildReplace(
   deps: AccountDeps,
 ): Operation<ModelsScope, z.infer<typeof input>, null, z.infer<typeof refusal>> {
+  const effects = buildAccountEffects(deps.products, 'models.replace');
+
   return {
+    effects: effects.declared,
     description:
       'Replaces a key or restarts sign-in for the same model account. All its uses and waiting requests will use the replacement.',
     input,
@@ -46,9 +50,12 @@ export function buildReplace(
 
       const product = deps.products.find((item) => item.id === row?.provider);
 
+      const permissions = await listUses(tx, given.connectionID);
+
       return {
         ...CHANGES_MODELS,
         widensAccess: true,
+        effects: effects.pick(row?.provider ?? null, permissions),
         uses: [{ type: 'models.connection', id: given.connectionID }],
         contacts:
           product?.connect.kind === 'code'

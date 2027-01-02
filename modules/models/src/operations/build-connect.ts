@@ -3,6 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { ACCOUNT_KINDS } from '../accounts/accounts-projection.ts';
+import { buildAccountEffects } from '../accounts/build-account-effects.ts';
 import type { AccountDeps } from '../accounts/types.ts';
 import { CHANGES_MODELS } from '../constants.ts';
 import { writeConnected } from '../providers/write-connected.ts';
@@ -32,12 +33,14 @@ const refusal = z.discriminatedUnion('kind', [
 export function buildConnect(
   deps: AccountDeps,
 ): Operation<ModelsScope, z.infer<typeof input>, z.infer<typeof output>, z.infer<typeof refusal>> {
+  const effects = buildAccountEffects(deps.products, 'models.connect');
   const find = (id: string) => deps.products.find((item) => item.id === id);
 
   return {
     description:
       'Connects a new model account with a pasted key or a sign-in code. Use models_allow for each permitted use afterwards. A key pasted in chat stays in the transcript.',
     input,
+    effects: effects.declared,
     output,
     refusal,
     secret: { input: ['key'] },
@@ -53,6 +56,7 @@ export function buildConnect(
       return {
         ...CHANGES_MODELS,
         widensAccess: true,
+        effects: effects.pick(given.provider),
         contacts:
           product?.connect.kind === 'code'
             ? [product.connect.signInOrigin, ...new Set(product.purposes.map((use) => use.origin))]

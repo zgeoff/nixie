@@ -10,6 +10,7 @@ import { readIsAllHeld, readRestoredCopyID } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
+import { expireChangedQuestions } from '../questions/expire-changed-questions.ts';
 import { createClosedNetwork } from '../reach/create-closed-network.ts';
 import { openWorkNetwork } from '../reach/open-work-network.ts';
 import { readDoneAction } from '../reach/read-done-action.ts';
@@ -445,8 +446,8 @@ async function runStart<
 
   const upgrade = plan.upgrade;
 
-  if (!setup && upgrade !== undefined) {
-    await opened.context.write((tx) => upgrade(tx.wired));
+  if (upgrade !== undefined) {
+    await opened.context.write((tx) => upgrade(tx.wired, expireChangedQuestions(tx, opened.parts)));
   }
 
   // Before any sweep or worker: what was about to go out may have gone since the copy was taken.

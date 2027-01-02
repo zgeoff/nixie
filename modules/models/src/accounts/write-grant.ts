@@ -14,11 +14,14 @@ interface Grant {
 
 export async function writeGrant(tx: WriteTx<ModelsScope>, grant: Grant) {
   const { sites, ...clear } = grant;
+  const subject = tx.newSubject('models.permission');
 
   await tx.append({
     kind: ACCOUNT_KINDS.allowed,
-    subject: tx.newSubject('models.permission'),
+    subject,
     clear,
     payload: { sites: z.json().parse(sites) },
   });
+
+  return subject;
 }

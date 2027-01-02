@@ -279,6 +279,7 @@ export function buildNixieStarterRules(solverHost: string): readonly RuleInput[]
         'models.set-model',
         'models.keep-copies',
         'models.revoke',
+        'models.revoke.*',
         'web.disconnect',
         'google.remove-client',
         'google.drive-edit-doc',

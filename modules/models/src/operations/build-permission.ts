@@ -1,6 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
+import { buildAccountEffects } from '../accounts/build-account-effects.ts';
 import type { createAccounts } from '../accounts/create-accounts.ts';
 import { CHANGES_MODELS } from '../constants.ts';
 import type { ModelsScope } from '../types.ts';
@@ -16,7 +17,11 @@ export function buildPermission(
   accounts: ReturnType<typeof createAccounts>,
   allow: boolean,
 ): Operation<ModelsScope, z.infer<typeof input>, null, z.infer<typeof refusal>> {
+  const operation = allow ? 'models.allow' : 'models.revoke';
+  const effects = buildAccountEffects(accounts.products, operation);
+
   return {
+    effects: effects.declared,
     description: allow
       ? 'Allows one use of a connected account. Use the operation shown for the purpose in models_read. Choosing a model does not grant access.'
       : 'Stops one use of an account, including requests in progress. Other permitted uses keep working.',
@@ -33,6 +38,7 @@ export function buildPermission(
       return {
         ...CHANGES_MODELS,
         widensAccess: allow,
+        effects: effects.pick(read.providerID, [given.purpose]),
         uses: [{ type: 'models.connection', id: given.connectionID }],
         contacts:
           !allow || read.origin === null

@@ -11,6 +11,11 @@ export function isLifting(rule: StoredRule, asking: readonly string[]): boolean 
 
   return (
     body.impact?.widensAccess === true ||
-    (asking.length > 0 && asking.every((effect) => body.effects?.includes(effect) === true))
+    (asking.length > 0 &&
+      asking.every(
+        (effect) =>
+          body.effects?.includes(effect) === true &&
+          body.implicitEffects?.includes(effect) !== true,
+      ))
   );
 }

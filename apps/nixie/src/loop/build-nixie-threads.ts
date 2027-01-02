@@ -3,6 +3,7 @@ import type { createConversation } from '@heynixie/conversation';
 import { threads } from '@heynixie/threads';
 import type { ThreadsOptions } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
+import { convertModelGrant } from '../accounts/convert-model-grant.ts';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { readInboxWorker } from '../agents/read-inbox-worker.ts';
 import { CONTEXT_CALLER, WAKE_SETTINGS } from '../start/constants.ts';
@@ -40,6 +41,7 @@ export function buildNixieThreads(wiring: ThreadWiring) {
     ordinary().readParticipation(...args);
 
   const threading = threads.create({
+    grantMigrations: [{ name: 'use-account-operations', convert: convertModelGrant }],
     capability: wiring.capability,
     isUserMessage: (id) => id === wiring.actors.owner.id,
     triggerTargets: wiring.triggerTargets,

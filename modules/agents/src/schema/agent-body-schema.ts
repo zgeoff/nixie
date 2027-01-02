@@ -15,6 +15,7 @@ export const agentBodySchema = z.object({
   places: z.array(z.string()).readonly().optional(),
 
   // The operations the user approved, by name.
+  withheldOperations: z.array(z.string()).readonly().optional(),
   operations: z.array(z.string()).readonly(),
   usesDefaultTools: z.literal(true).optional(),
 });

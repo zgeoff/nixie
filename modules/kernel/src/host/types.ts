@@ -2,6 +2,7 @@ import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
 import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type { PassNetwork } from '../network/types.ts';
+import type { ExpireQuestions } from '../questions/expire-changed-questions.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -421,7 +422,7 @@ export interface HostPlan<
   readonly readFileFacts?: ReadFileFacts;
 
   // After services are ready, before any restored send or worker runs.
-  readonly upgrade?: WiredPort<[], void>;
+  readonly upgrade?: WiredPort<[expire: ExpireQuestions], void>;
 
   // Retired operations can still prove who approved a background contact.
   readonly formerOperations?: ReadonlyMap<string, string>;

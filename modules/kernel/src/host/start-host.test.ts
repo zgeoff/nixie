@@ -1,17 +1,22 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { allowAll } from '../authoring/allow-all.ts';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { buildSubjectsService } from '../test-utils/build-subjects-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { Policy, PolicyInput, Service } from '../types.ts';
+import type { Feature, HostPlan, Policy, PolicyInput, Service } from '../types.ts';
 
 interface GardenTables {
   readonly garden_beds: { bed_id: string; name: string };
 }
 
-async function setupTest(policy: Policy = allowAll, services: readonly Service[] = []) {
+async function setupTest(
+  policy: Policy = allowAll,
+  services: readonly Service[] = [],
+  upgrade?: NonNullable<HostPlan<readonly Feature[]>['upgrade']>,
+) {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
     subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
@@ -83,6 +88,7 @@ async function setupTest(policy: Policy = allowAll, services: readonly Service[]
 
   const testHost = await startTestHost({
     features: [garden],
+    ...(upgrade === undefined ? {} : { upgrade }),
     policy,
     services: [buildSubjectsService('agent', ['thread']), ...services],
   });
@@ -100,6 +106,38 @@ async function setupTest(policy: Policy = allowAll, services: readonly Service[]
       }),
   };
 }
+
+test('it expires an incompatible approval on upgrade and leaves another open', async () => {
+  let upgrade = false;
+
+  const ctx = await setupTest(
+    (_wired, input) =>
+      input.operation === 'garden.plant'
+        ? Promise.resolve({ kind: 'ask', reason: { text: 'Ask about the bed.', credits: [] } })
+        : allowAll(),
+    [],
+    async (_wired, expire) => {
+      if (upgrade) {
+        await expire(
+          ['garden.plant'],
+          (_operation, input) => z.object({ name: z.literal('north') }).safeParse(input).success,
+        );
+      }
+    },
+  );
+
+  const north = await ctx.plant('north');
+  const south = await ctx.plant('south');
+
+  upgrade = true;
+
+  const next = await ctx.restart();
+  const questions = await next.capability().act('kernel.questions', { state: 'open' });
+
+  invariant(north.kind === 'asked' && south.kind === 'asked');
+
+  expect(questions).toMatchObject({ kind: 'done', value: [{ actionID: south.actionID }] });
+});
 
 test('it runs the distribution upgrade in a wired write before serving requests', async () => {
   const kit = defineFeature<object>()({

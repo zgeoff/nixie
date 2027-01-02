@@ -359,6 +359,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
       'google.calendar-invite',
       'kernel.answer',
       'kernel.questions',
+      'models.revoke.*',
       'vault.change-password',
       'vault.sign-in',
       'vault.sign-up',

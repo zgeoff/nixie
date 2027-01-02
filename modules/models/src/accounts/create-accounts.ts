@@ -118,6 +118,7 @@ export function createAccounts(
   };
 
   return {
+    products: deps.products,
     describe,
     allow,
     revoke,

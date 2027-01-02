@@ -70,6 +70,9 @@ export function buildList(
           ...(canInspect && body !== null
             ? {
                 model: body.model,
+                ...(body.withheldOperations === undefined
+                  ? {}
+                  : { withheldOperations: [...body.withheldOperations] }),
                 memory: body.sharedMemory,
                 ...(body.usesDefaultTools === true ? { usesDefaultTools: true } : {}),
                 ...(body.accounts === undefined

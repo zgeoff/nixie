@@ -7,7 +7,7 @@ import type { RulesTables } from './rules-tables.ts';
 export function buildMandateRulesProjection(): Projection<RulesTables> {
   return {
     name: 'rule-mandate-rules',
-    version: 2,
+    version: 3,
     kinds: [MANDATE_RULE_WRITTEN_KIND],
     reset: async (db) => {
       await db.deleteFrom('rules_mandate_rules').execute();
@@ -30,6 +30,11 @@ async function insertRow(db: ProjectionDB, event: EventEnvelope): Promise<void> 
       version: clear.version,
       expires_at_ms: clear.expiresAtMs,
     })
-    .onConflict((conflict) => conflict.doNothing())
+    .onConflict((conflict) =>
+      conflict
+        .column('item_id')
+        .doUpdateSet({ version: clear.version })
+        .where('rules_mandate_rules.action_id', '=', clear.actionID),
+    )
     .execute();
 }

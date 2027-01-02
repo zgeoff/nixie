@@ -2,6 +2,7 @@ import type { ModelChoice } from '@heynixie/agent';
 import type { FeatureKit, WriteTx } from '@heynixie/kernel';
 import type { SecretsService, Sites } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { pickChoices } from '../choices/pick-choices.ts';
 import { SIGN_IN_KINDS, SIGN_IN_SUBJECT_TYPE } from '../constants.ts';
 import { parseConnectedPayload } from '../providers/parse-connected-payload.ts';
@@ -12,6 +13,7 @@ import { TEXT_USES } from './build-products.ts';
 import { writeGrant } from './write-grant.ts';
 
 interface FormerKey {
+  readonly catalogue?: string | null;
   readonly slot: string;
   readonly provider: string;
   readonly subjectID: string;
@@ -153,15 +155,50 @@ export function importAccounts(
       to: `models/${product.id}/`,
     });
 
+    const raw =
+      key.catalogue === null || key.catalogue === undefined
+        ? null
+        : z
+            .string()
+            .transform((text, ctx) => {
+              try {
+                const parsed: unknown = JSON.parse(text);
+
+                return parsed;
+              } catch {
+                ctx.addIssue({ code: 'custom', message: 'Unreadable earlier catalogue.' });
+
+                return z.NEVER;
+              }
+            })
+            .pipe(z.array(z.unknown()))
+            .safeParse(key.catalogue);
+
+    const catalogue = raw?.success === true ? (use.catalogue?.validate(raw.data) ?? null) : null;
+
     const connectionID =
-      sites === null ? null : await importKeyAccount(tx, key, product.name, sites);
+      sites === null
+        ? null
+        : await importKeyAccount(tx, key, { name: product.name, catalogue }, sites);
 
     await writeImport(tx, key.slot, key.subjectID, connectionID);
 
     return { kind: 'converted' as const, connectionID };
   });
 
-  return { importText, importKey };
+  const startImport = kit.port(async (tx, slot: string) => {
+    const previous = await readImport(tx, slot);
+
+    if (previous !== undefined) {
+      return false;
+    }
+
+    await writeImport(tx, slot, null, null);
+
+    return true;
+  });
+
+  return { importText, importKey, startImport };
 }
 
 type Tx = WriteTx<ModelsScope>;
@@ -230,8 +267,13 @@ async function bindChoices(tx: Tx, deps: ModelsDeps<unknown>, ids: ReadonlyMap<s
   invariant(result.kind !== 'invalid', 'Could not bind existing model choices.');
 }
 
-async function importKeyAccount(tx: Tx, key: FormerKey, name: string, sites: Sites) {
-  const connectionID = await createAccount(tx, key.provider, `${name} · ${key.purpose}`);
+interface FormerProduct {
+  readonly name: string;
+  readonly catalogue: string | null;
+}
+
+async function importKeyAccount(tx: Tx, key: FormerKey, product: FormerProduct, sites: Sites) {
+  const connectionID = await createAccount(tx, key.provider, `${product.name} · ${key.purpose}`);
 
   await tx.append({
     kind: ACCOUNT_KINDS.activated,
@@ -246,14 +288,25 @@ async function importKeyAccount(tx: Tx, key: FormerKey, name: string, sites: Sit
     },
   });
 
-  if (key.actionID !== null || key.eventID !== null) {
-    await writeGrant(tx, {
+  if (key.actionID !== null || (key.purpose === 'pictures' && key.eventID !== null)) {
+    const subject = await writeGrant(tx, {
       connectionID,
       purpose: key.purpose,
       sites,
       actionID: key.actionID,
       importedEventID: key.eventID,
     });
+
+    if (product.catalogue !== null) {
+      await tx.append({
+        kind: ACCOUNT_KINDS.catalogue,
+        subject,
+        clear: { digest: tx.fingerprint(product.catalogue) },
+        payload: { models: product.catalogue },
+      });
+
+      await tx.append({ kind: ACCOUNT_KINDS.catalogue, subject, clear: { digest: null } });
+    }
   }
 
   return connectionID;
