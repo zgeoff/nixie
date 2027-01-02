@@ -971,30 +971,31 @@ test('it opens a full agent form without moving the roster on a desktop', async 
 
   expect(visible).toBe(true);
 
-  await ctx.updateOption('dialog select[aria-label="Tools access"]', 'choose');
+  await ctx.updateLabelled('Tools access', 'choose');
 
-  const search = 'dialog input[aria-label="Find a tool"]';
+  const search = 'dialog input[type=search]';
+  const picker = 'dialog fieldset fieldset input[type=checkbox]';
 
   await ctx.waitForPaint();
 
   const tool = await ctx.view.evaluate<string>(
-    `document.querySelector('dialog h4 + div input[type="checkbox"]')?.getAttribute('aria-label')`,
+    `document.querySelector('${picker}')?.labels[0].textContent.trim()`,
   );
 
   expect(tool).toBeTruthy();
 
   await ctx.writeField(search, tool);
   await ctx.waitForPaint();
-
-  const picker = `dialog input[type="checkbox"][aria-label="${tool}"]`;
-
   await ctx.view.evaluate(`document.querySelector('${picker}').focus()`);
   await ctx.view.press(' ');
   await ctx.waitForPaint();
 
-  const selected = await ctx.view.evaluate(`document.querySelector('${picker}').checked`);
+  const selected = await ctx.view.evaluate(`(() => {
+    const picked = document.querySelector('${picker}');
+    return { name: picked.labels[0].textContent.trim(), checked: picked.checked };
+  })()`);
 
-  expect(selected).toBe(true);
+  expect(selected).toStrictEqual({ name: tool, checked: true });
 
   await ctx.view.evaluate(`document.querySelector('${search}').focus()`);
   await ctx.view.press('Escape');
@@ -1130,7 +1131,7 @@ test('it focuses the new file path and fits both skill files on a phone', async 
   });
 
   await ctx.clickButton('Add a skill');
-  await ctx.writeField('textarea[aria-label="Text of SKILL.md"]', 'Sort the shopping list.');
+  await ctx.writeField('dialog[aria-label="Add a skill"] textarea', 'Sort the shopping list.');
   await ctx.clickButton('Import folder');
   await ctx.waitForButton('Choose folder');
   await ctx.waitForSelector('dialog[aria-label="Add a skill"]:not(:has(textarea))');
@@ -1149,10 +1150,10 @@ test('it focuses the new file path and fits both skill files on a phone', async 
   })()`);
 
   await ctx.updateLabelled('File', '0');
-  await ctx.waitForSelector('textarea[aria-label="Text of SKILL.md"]');
+  await ctx.waitForSelector('dialog[aria-label="Add a skill"] textarea');
 
   const words = await ctx.view.evaluate<string>(
-    'document.querySelector(\'textarea[aria-label="Text of SKILL.md"]\').value',
+    'document.querySelector(\'dialog[aria-label="Add a skill"] textarea\').value',
   );
 
   expect({ added, words }).toStrictEqual({

@@ -1217,7 +1217,7 @@ test('it keeps a narrow notebook search focused and opens a long title without s
     fits: document.documentElement.scrollWidth <= innerWidth,
   })`);
 
-  const tag = 'input[aria-label="Tags"]';
+  const tag = 'main input[role=combobox]';
 
   await page.writeField(tag, 'orch');
   await page.waitForSelector('[role="listbox"] [role="option"]');
