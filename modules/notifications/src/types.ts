@@ -16,6 +16,9 @@ export interface WaitingItem {
 
   // What a notice says of it.
   readonly text: string;
+
+  // The page of nixie that a tap on the notice opens for it. Left out, the approvals.
+  readonly page?: string;
 }
 
 export interface WaitingRead {

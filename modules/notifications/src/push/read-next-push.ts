@@ -215,7 +215,7 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
   return {
     kind: 'said',
     payload: buildWaitingPayload({
-      texts: items.map((item) => item.text),
+      items,
       isLoud,
       origin: parts.origin,
     }),
