@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
+import type { SubjectRef } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
@@ -9,6 +10,7 @@ import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { getTestAgent } from '../test-utils/get-test-agent.ts';
 import { postTestMessage } from '../test-utils/post-test-message.ts';
 import { readTestMessages } from '../test-utils/read-test-messages.ts';
+import type { TestThread } from '../test-utils/read-test-thread.ts';
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
   const outside = createStandInService();
@@ -29,11 +31,14 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   invariant(connected.kind === 'done', JSON.stringify(connected));
 
-  const assistant = testHost.nixie.host.capability(
-    getTestAgent(testHost.nixie),
-    ['coding.start', 'coding.steer', 'coding.stop', 'coding.find-sessions'],
-    { cause: [{ type: 'threads.thread', id: 'garden-inbox' }] },
-  );
+  const assistantWith = (cause: readonly SubjectRef[]) =>
+    testHost.nixie.host.capability(
+      getTestAgent(testHost.nixie),
+      ['coding.start', 'coding.steer', 'coding.stop', 'coding.find-sessions'],
+      { cause },
+    );
+
+  const assistant = assistantWith([{ type: 'threads.thread', id: 'garden-inbox' }]);
 
   const readQuestions = async () => {
     const listed = await you.act('kernel.questions', { state: 'open' });
@@ -58,6 +63,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
   return {
     outside,
     openThread: testHost.openThread,
+    assistantIn: (thread: Pick<TestThread, 'cause'>) => assistantWith(thread.cause),
     requests: testHost.scripted.requests,
     you,
     host: testHost.nixie.host,
@@ -170,11 +176,21 @@ test('it holds a steer while nixie is paused, and still stops a session', async 
 });
 
 test('it uses the conversation wake limit for coding notes and keeps them for the next user turn', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'I am here.' }]);
+  const ctx = await setupTest([{ text: 'Morning.' }, { text: 'Noted.' }, { text: 'I am here.' }]);
 
   await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
 
-  const started = await ctx.start('https://code.example/garden/gate.git');
+  const desk = await ctx.openThread();
+
+  const assistant = ctx.assistantIn(desk);
+
+  await ctx.waitForMessage('Morning.');
+
+  const started = await assistant.act('coding.start', {
+    name: 'Gate',
+    brief: 'Hang it.',
+    repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+  });
 
   invariant(started.kind === 'done', JSON.stringify(started));
 
@@ -184,12 +200,12 @@ test('it uses the conversation wake limit for coding notes and keeps them for th
 
   invariant(limit.kind === 'done', JSON.stringify(limit));
 
-  await ctx.assistant.act('coding.steer', { codingID, text: 'Use oak.' });
+  await assistant.act('coding.steer', { codingID, text: 'Use oak.' });
 
   ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The oak is wet.' });
 
   await ctx.waitForMessage('Noted.');
-  await ctx.assistant.act('coding.steer', { codingID, text: 'Use pine.' });
+  await assistant.act('coding.steer', { codingID, text: 'Use pine.' });
 
   ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The pine is wet.' });
 
@@ -199,10 +215,10 @@ test('it uses the conversation wake limit for coding notes and keeps them for th
 
   await ctx.waitForMessage('I am here.');
 
-  const last = JSON.stringify(ctx.requests[1]?.messages);
+  const last = JSON.stringify(ctx.requests[2]?.messages);
 
   expect({ requests: ctx.requests.length, last }).toStrictEqual({
-    requests: 2,
+    requests: 3,
     last: expect.toIncludeMultiple(['The pine is wet.', 'How is the gate?']),
   });
 });
@@ -294,7 +310,7 @@ test('it brings the memories that bear on a start before the next request', asyn
     invariant(kept.kind === 'done', JSON.stringify(kept));
   }
 
-  await postTestMessage(ctx.you, { message: 'Go on, please.' });
+  await ctx.openThread('Go on, please.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(3);
