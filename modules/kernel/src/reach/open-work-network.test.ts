@@ -1070,76 +1070,139 @@ test('it clears a refusal when another trip on the same ticket succeeds for the 
   expect(after).toBeEmpty();
 });
 
-test.each(['stopped', 'aborted', 'restarted'])(
-  'it shows no false refusal for a late opening when the job has %s',
-  async (state) => {
-    const ctx = await setupTest();
-    const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+test('it does not report a stopped trip as a refused place', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
 
-    const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
-    const reaches = [{ origin: 'https://north.example', scope }];
+  const cause = [{ type: 'kernel.actor', id: member.id }];
+  const ticket = ctx.capability([], { cause });
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
 
-    await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
 
-    const host = state === 'restarted' ? await ctx.restartRadio() : ctx;
-    const you = host.capability();
-    const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
-    const signal = state === 'aborted' ? AbortSignal.abort() : ctx.over.signal;
+  const late = await ctx.open([{ origin: 'https://north.example', scope }], {
+    origin: ticket.origin,
+  });
 
-    const late = await ctx.open(reaches, { origin, signal });
+  late.close();
 
-    late.close();
+  const refused = await ctx.readRefused();
 
-    const status = await you.act('kernel.status', {});
+  expect(late.refused).toHaveLength(1);
+  expect(refused).toBeEmpty();
+});
 
-    expect(late.refused).toHaveLength(1);
-    expect(status).toMatchObject({ kind: 'done', value: { refusedPlaces: [] } });
-  },
-);
+test('it does not list a refusal from a request that arrived cancelled', async () => {
+  const ctx = await setupTest();
 
-test.each(['before', 'during'])(
-  'it keeps a genuine refusal when the next job stops %s the policy check and clears it after success',
-  async (when) => {
-    const ctx = await setupTest();
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
 
-    const place = 'https://north.example';
-    const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
-    const reaches = [{ origin: place, scope }];
-    const origin = ctx.you.origin;
+  ctx.rules.places.set(place, 'deny');
 
-    ctx.rules.places.set(place, 'deny');
+  const late = await ctx.open([{ origin: place, scope }], {
+    origin: ctx.you.origin,
+    signal: AbortSignal.abort(),
+  });
 
-    const first = await ctx.open(reaches, { origin });
+  late.close();
 
-    first.close();
-    ctx.rules.places.set(place, 'allow');
+  const refused = await ctx.readRefused();
 
-    const stop = new AbortController();
+  expect(late.refused).toHaveLength(1);
+  expect(refused).toBeEmpty();
+});
 
-    if (when === 'before') {
-      stop.abort();
-    } else {
-      ctx.rules.onReach = () => stop.abort();
-    }
+test('it checks the stored stop before reporting a refusal after a restart', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
 
-    const late = await ctx.open(reaches, { origin, signal: stop.signal });
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const reaches = [{ origin: 'https://north.example', scope }];
 
-    late.close();
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
 
-    const during = await ctx.readRefused();
+  const host = await ctx.restartRadio();
 
-    expect(during).toMatchObject([{ sinceMs: 0, reason: 'the test says so' }]);
-    delete ctx.rules.onReach;
+  const you = host.capability();
+  const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
 
-    const current = await ctx.open(reaches, { origin });
+  const late = await ctx.open(reaches, { origin });
 
-    current.close();
+  late.close();
 
-    const after = await ctx.readRefused();
+  const status = await you.act('kernel.status', {});
 
-    expect(after).toBeEmpty();
-  },
-);
+  expect(late.refused).toHaveLength(1);
+  expect(status).toMatchObject({ kind: 'done', value: { refusedPlaces: [] } });
+});
+
+test('it preserves an earlier refusal if the next request stops before the rule check', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const reaches = [{ origin: place, scope }];
+  const origin = ctx.you.origin;
+
+  ctx.rules.places.set(place, 'deny');
+
+  const first = await ctx.open(reaches, { origin });
+
+  first.close();
+  ctx.rules.places.set(place, 'allow');
+
+  const late = await ctx.open(reaches, { origin, signal: AbortSignal.abort() });
+
+  late.close();
+
+  const during = await ctx.readRefused();
+  const current = await ctx.open(reaches, { origin });
+
+  current.close();
+
+  const after = await ctx.readRefused();
+
+  expect(during).toMatchObject([{ sinceMs: 0, reason: 'the test says so' }]);
+  expect(after).toBeEmpty();
+});
+
+test('it preserves an earlier refusal if the next request stops during the rule check', async () => {
+  const ctx = await setupTest();
+
+  const place = 'https://north.example';
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const reaches = [{ origin: place, scope }];
+  const origin = ctx.you.origin;
+
+  ctx.rules.places.set(place, 'deny');
+
+  const first = await ctx.open(reaches, { origin });
+
+  first.close();
+  ctx.rules.places.set(place, 'allow');
+
+  const stop = new AbortController();
+
+  ctx.rules.onReach = () => stop.abort();
+
+  const late = await ctx.open(reaches, { origin, signal: stop.signal });
+
+  late.close();
+
+  const during = await ctx.readRefused();
+
+  delete ctx.rules.onReach;
+
+  const current = await ctx.open(reaches, { origin });
+
+  current.close();
+
+  const after = await ctx.readRefused();
+
+  expect(during).toMatchObject([{ sinceMs: 0, reason: 'the test says so' }]);
+  expect(after).toBeEmpty();
+});
 
 test('it keeps a refusal if the cause stops between judging and recording an allowance', async () => {
   const ctx = await setupTest();
@@ -1181,57 +1244,77 @@ test('it keeps a refusal if the cause stops between judging and recording an all
   expect(after).toMatchObject([{ origin: place, sinceMs: 0 }]);
 });
 
-test.each(['recorded', 'failed'])(
-  'it keeps the current place after restart when a stopped trip’s ruling is %s',
-  async (outcome) => {
-    const ctx = await setupTest();
-    const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
+test('it keeps the current place when it records a stopped trip’s refusal after a restart', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
 
-    await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
 
-    const host = await ctx.restartRadio();
+  const host = await ctx.restartRadio();
 
-    const you = host.capability();
-    const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
-    const place = 'https://north.example';
+  const you = host.capability();
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const place = 'https://north.example';
 
-    ctx.rules.places.set(place, 'deny');
+  ctx.rules.places.set(place, 'deny');
 
-    const first = await ctx.open([{ origin: place, scope }], { origin: you.origin });
+  const first = await ctx.open([{ origin: place, scope }], { origin: you.origin });
 
-    first.close();
+  first.close();
 
-    const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
+  const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
 
-    if (outcome === 'failed') {
-      const write = host.store.withWriteTransaction;
+  const opened = await ctx.open([{ origin: 'https://south.example', scope }], { origin });
 
-      Object.assign(host.store, {
-        withWriteTransaction: () => {
-          Object.assign(host.store, { withWriteTransaction: write });
+  opened.close();
 
-          return Promise.reject(new Error('the disk is full'));
-        },
-      });
-    }
+  const status = await you.act('kernel.status', {});
 
-    const next = ctx.open([{ origin: 'https://south.example', scope }], { origin });
+  expect(opened.refused).toHaveLength(1);
 
-    if (outcome === 'failed') {
-      await expect(next).rejects.toThrow('the disk is full');
-    } else {
-      const opened = await next;
+  expect(status).toMatchObject({
+    kind: 'done',
+    value: { refusedPlaces: [{ origin: place, sinceMs: 0 }] },
+  });
+});
 
-      opened.close();
+test('it keeps the current place when writing a stopped trip’s refusal fails after a restart', async () => {
+  const ctx = await setupTest();
+  const member = await ctx.host.writePorts((wired) => ctx.ports.createActor(wired, 'Passenger'));
 
-      expect(opened.refused).toHaveLength(1);
-    }
+  await ctx.host.writePorts((wired) => ctx.ports.retireActor(wired, member.id));
 
-    const status = await you.act('kernel.status', {});
+  const host = await ctx.restartRadio();
 
-    expect(status).toMatchObject({
-      kind: 'done',
-      value: { refusedPlaces: [{ origin: place, sinceMs: 0 }] },
-    });
-  },
-);
+  const you = host.capability();
+  const scope = { uses: [{ type: 'ferry.ticket', id: 'morning' }], input: {} };
+  const place = 'https://north.example';
+
+  ctx.rules.places.set(place, 'deny');
+
+  const first = await ctx.open([{ origin: place, scope }], { origin: you.origin });
+
+  first.close();
+
+  const origin = { ...you.origin, cause: [{ type: 'kernel.actor', id: member.id }] };
+  const write = host.store.withWriteTransaction;
+
+  Object.assign(host.store, {
+    withWriteTransaction: () => {
+      Object.assign(host.store, { withWriteTransaction: write });
+
+      return Promise.reject(new Error('the disk is full'));
+    },
+  });
+
+  const next = ctx.open([{ origin: 'https://south.example', scope }], { origin });
+
+  await expect(next).rejects.toThrow('the disk is full');
+
+  const status = await you.act('kernel.status', {});
+
+  expect(status).toMatchObject({
+    kind: 'done',
+    value: { refusedPlaces: [{ origin: place, sinceMs: 0 }] },
+  });
+});
