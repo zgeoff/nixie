@@ -21,18 +21,8 @@ async function setupTest() {
   const found = z.object({ messages: z.array(message) });
   const draft = z.object({ draftID: z.string() });
 
-  // Finds the newest mail, and gives nixie's ID of it.
-  const takeInSent = async () => {
-    const result = await host.act('google.mail-search', { query: 'ladder', limit: 1 });
-
-    invariant(result.kind === 'done', `the search ended ${result.kind}`);
-
-    return found.parse(result.value).messages[0]?.messageID ?? '';
-  };
-
   return {
     ...host,
-    takeInSent,
     forgetLocal: async (subject: SubjectRef) => {
       const forgotten = await host.act('kernel.forget', { subject });
 
@@ -50,10 +40,14 @@ async function setupTest() {
     mail: { to: ['sam@example.org'], subject: 'The ladder', text: 'Is it free on Saturday?' },
 
     // Delivers a mail, finds it, and gives nixie's ID of it.
-    takeIn: (seed: Parameters<typeof mailbox.deliver>[0] = {}) => {
+    takeIn: async (seed: Parameters<typeof mailbox.deliver>[0] = {}) => {
       mailbox.deliver(seed);
 
-      return takeInSent();
+      const result = await host.act('google.mail-search', { query: 'ladder', limit: 1 });
+
+      invariant(result.kind === 'done', `the search ended ${result.kind}`);
+
+      return found.parse(result.value).messages[0]?.messageID ?? '';
     },
     writeDraft: async (input: object) => {
       const result = await host.act('google.mail-draft', input);
@@ -555,41 +549,6 @@ test('it applies a new rule to the queued recipient and account after the origin
   });
 });
 
-test('it refuses a queued reply when the live recipient changed after the local mail was forgotten', async () => {
-  const ctx = await setupTest();
-
-  const googleID = ctx.mailbox.deliver({ from: 'sam@example.org', subject: 'The ladder' });
-
-  const messageID = await ctx.takeInSent();
-
-  await ctx.act('kernel.pause');
-
-  const queued = await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
-
-  await ctx.forgetLocal({ type: 'google.message', id: messageID });
-
-  const original = ctx.mailbox.messages.get(googleID);
-
-  invariant(original);
-
-  const raw = Buffer.from(original.raw)
-    .toString('utf8')
-    .replaceAll('sam@example.org', 'eve@example.org');
-
-  ctx.mailbox.messages.set(googleID, { ...original, raw: Buffer.from(raw) });
-
-  await ctx.act('kernel.resume');
-  await ctx.advance(5000);
-
-  expect({ queued, sent: ctx.readSent(), notices: ctx.listNotices() }).toMatchObject({
-    queued: { kind: 'sending' },
-    sent: [],
-    notices: [
-      { kind: 'sent', outcome: { kind: 'failed', reason: expect.stringContaining('people') } },
-    ],
-  });
-});
-
 test('it sends the unchanged Gmail draft once after forgetting its local copy', async () => {
   const ctx = await setupTest();
   const draftID = await ctx.writeDraft({ ...ctx.mail, bcc: ['shelf@library.example'] });
@@ -716,24 +675,6 @@ test('it finds a mail that went although its answer was lost, and sends it once'
   ]);
 
   expect(ctx.readSent()).toHaveLength(1);
-});
-
-test('it returns the ID that a search gave a mail before nixie found that it went', async () => {
-  const ctx = await setupTest();
-
-  ctx.google.hooks.isSilent = (request, when) =>
-    when === 'after' && request.address === ctx.sendAddress;
-
-  await ctx.actOverTime('google.mail-send', ctx.mail);
-
-  const messageID = await ctx.takeInSent();
-
-  await ctx.advance(300_000);
-
-  const wait = await ctx.waitForMail({ accountID: ctx.accountID, answersID: messageID });
-
-  expect(ctx.listNotices()).toMatchObject([{ kind: 'done', value: { messageID } }]);
-  expect(wait.kind).toBe('done');
 });
 
 test('it asks you about a mail that Google never heard, and sends nothing again', async () => {

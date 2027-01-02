@@ -3,7 +3,6 @@ import type { ActionOrigin, Operation, ProbeResult, ReadTx, WriteTx } from '@hey
 import { z } from 'zod';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
-import { makeSilences } from '../../sends/make-silences.ts';
 import { toChangeError } from '../../sends/to-change-error.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import type { GoogleScope } from '../../types.ts';
@@ -75,7 +74,6 @@ export function buildMailDraft(
   WrittenDraft
 > {
   const options = deps.options;
-  const silences = makeSilences();
 
   const read = async (
     tx: ReadTx<GoogleScope> & { readonly action: ActionOrigin },
@@ -150,7 +148,7 @@ export function buildMailDraft(
     send: {
       intent: draftIntent,
 
-      // A look that finds no draft has nixie write it again. At worst you have two.
+      // A look that finds no draft after the first try has nixie write it again. At worst you have two.
       retry: { kind: 'never' },
       timeLimitMs: CHANGE_LIMIT_MS,
       settlesWithinMs: SETTLES_WITHIN_MS,
@@ -172,10 +170,7 @@ export function buildMailDraft(
         try {
           draftGoogleID = await gmail.createDraft({ raw, threadID: intent.threadGoogleID });
         } catch (error) {
-          const failure = toChangeError(error, intent.accountID, options.ownerName);
-
-          silences.addFailure(context.key, failure);
-          throw failure;
+          throw toChangeError(error, intent.accountID, options.ownerName);
         }
 
         try {
@@ -194,7 +189,7 @@ export function buildMailDraft(
         const [draftGoogleID] = await gmail.readDraftIDs(`rfc822msgid:${headerID}`);
 
         if (draftGoogleID === undefined) {
-          return { kind: silences.pickAnswer(context.key, context.attempt) };
+          return { kind: context.attempt === 1 ? 'missing' : 'unknown' };
         }
 
         const draft = await gmail.readDraft(draftGoogleID);

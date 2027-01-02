@@ -116,7 +116,7 @@ async function readAnswer(
       subject: subject.slice(0, MOST_SUBJECT_CHARS),
       ...toWords(ask.words),
       threadGoogleID: facts.threadGoogleID,
-      answered: { itemID: ask.messageID, googleID: item.googleID, isReplyAll: ask.isReplyAll },
+      answered: { itemID: ask.messageID, googleID: item.googleID },
       draft: null,
     },
   };
@@ -188,7 +188,7 @@ export function buildNewMail(ask: Extract<OutgoingAsk, { kind: 'new' }>, base: B
 type DraftPeople = Pick<Outgoing, 'bcc' | 'cc' | 'to'>;
 
 // The people of a draft, each address in its one form, or null when nixie can write no mail to one.
-export function toDraftPeople(facts: DraftPeople): DraftPeople | null {
+function toDraftPeople(facts: DraftPeople): DraftPeople | null {
   const to = facts.to.map((address) => toReachedAddress(address));
   const cc = facts.cc.map((address) => toReachedAddress(address));
   const bcc = facts.bcc.map((address) => toReachedAddress(address));
