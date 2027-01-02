@@ -191,8 +191,8 @@ bun verify browser snapshot --until-text 'Nothing new on the trail.'
 ```
 
 Check that the first thread has no new turn. An agent that has already been idle for the wait gets
-its heartbeat as soon as you save. To check that it is off, clear the field, save, move the clock on
-with no reply queued, and check that the thread gets no new turn.
+its heartbeat as soon as you save. To turn the heartbeat off, clear the field and save. Then move
+the clock on with no reply queued, and check that the thread gets no new turn.
 
 To stop the conversation, open "Options", press "Stop", then "Stop the conversation", and read the
 event that nixie stored:
