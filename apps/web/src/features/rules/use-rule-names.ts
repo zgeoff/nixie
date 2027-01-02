@@ -4,7 +4,7 @@ import { parseRuleSentence } from '../../system/questions/parse-rule-sentence.ts
 import { pickSubjectNamer } from '../../system/subjects/pick-subject-namer.ts';
 import { useSubjectNames } from '../../system/subjects/use-subject-names.ts';
 
-// The name of each thing, such as a task, that a rule in words holds by its ID.
+// The name of each thing, such as a thread, that a rule in words holds by its ID.
 export function useRuleNames(words: string): ReadonlyMap<string, string> {
   const modules = useWebModules();
 

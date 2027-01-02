@@ -124,9 +124,8 @@ test('#activateInstallation killed before its commit leaves the installation sta
   const installation = await ctx.readInstallation();
   const started = await ctx.start();
 
-  expect({ state: installation?.state, summary: installation?.summary, started }).toStrictEqual({
+  expect({ state: installation?.state, started }).toStrictEqual({
     state: 'staged',
-    summary: null,
     started: {
       kind: 'refused',
       reason: 'staged',
@@ -153,7 +152,6 @@ test('#activateInstallation records the activation time when the transaction com
       state: 'active',
       createdAtMs: 0,
       activatedAtMs: 60_000,
-      summary: null,
     },
   });
 });

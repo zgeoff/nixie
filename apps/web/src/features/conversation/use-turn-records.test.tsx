@@ -104,7 +104,7 @@ test('it keeps the transcript when another thread is erased', async () => {
     kind: 'event',
     event: buildMockWireEvent({
       eventKind: 'events.erased',
-      subject: { type: 'agent.thread', id: 'tasks/field' },
+      subject: { type: 'agent.thread', id: 'thread-1' },
     }),
   });
 

@@ -3,7 +3,7 @@ import { applyEdits } from './apply-edits.ts';
 
 test('it puts each edit in its place, in an object or a list, and keeps the rest', () => {
   const input = {
-    prompt: 'task',
+    prompt: 'persona',
     append: 'Bye.',
     changes: [
       { find: 'rain', replace: 'mist' },
@@ -17,7 +17,7 @@ test('it puts each edit in its place, in an object or a list, and keeps the rest
   ]);
 
   expect(edited).toStrictEqual({
-    prompt: 'task',
+    prompt: 'persona',
     append: 'Good night.',
     changes: [
       { find: 'rain', replace: 'mist' },

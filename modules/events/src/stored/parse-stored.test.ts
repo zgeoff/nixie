@@ -10,7 +10,7 @@ test('it drops a field the schema does not name', () => {
   expect(parsed).toStrictEqual({ bed: 'north' });
 });
 
-test('it reads the fields an older event holds when a newer one is missing', () => {
+test('it leaves out an optional field that the event does not hold', () => {
   const schema = z.object({ bed: z.string(), rows: z.number().optional() });
   const parsed = parseStored('garden.sown', schema, { bed: 'north' });
 

@@ -1,6 +1,5 @@
 import { parseWork } from '../act/parse-work.ts';
 import { readActionFacts } from '../act/read-action-facts.ts';
-import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import { isSameWork } from '../actors/is-same-work.ts';
 import { withActorLifetime } from '../actors/with-actor-lifetime.ts';
@@ -63,7 +62,10 @@ export async function readDoneAction(
     }
   }
 
-  const isForgotten = await readIsActionForgotten(context.log, ktx, asked.actionID);
+  const isForgotten = await context.log.readIsErased(ktx.tx, {
+    type: 'kernel.action',
+    id: asked.actionID,
+  });
 
   return isForgotten ? null : { actorID: row.actor_id, work };
 }

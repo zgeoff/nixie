@@ -15,7 +15,6 @@ export function toWireEvent(envelope: EventEnvelope): WireEvent {
       target: reference.target,
     })),
     clear: envelope.clear,
-    origin: envelope.origin,
     erased: envelope.payload.kind === 'erased',
   };
 }

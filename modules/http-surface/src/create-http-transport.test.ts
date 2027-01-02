@@ -723,7 +723,6 @@ test('#live.follow sends each event after the head with its clear part, and runs
           shortID: null,
           references: [],
           clear: { reason: 'done' },
-          origin: 'native',
           erased: false,
         },
       },

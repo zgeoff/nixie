@@ -8,7 +8,7 @@ export interface JsonObject {
 }
 
 // What an event is about, or what a reference points at. type is '<owner>.<name>', such as
-// 'triggers.trigger', and only the owner's own kinds may name it as their subject.
+// 'kernel.action', and only the owner's own kinds may name it as their subject.
 export interface SubjectRef {
   readonly type: string;
   readonly id: string;

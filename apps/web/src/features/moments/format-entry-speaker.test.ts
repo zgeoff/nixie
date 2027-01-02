@@ -6,11 +6,11 @@ test.each<readonly [string, MomentMessage]>([
   ['You', { messageID: 'message-1', who: 'user', atMs: 1, text: 'Water the beds', isCut: false }],
   ['nixie', { messageID: 'message-1', who: 'assistant', atMs: 1, text: 'Done', isCut: false }],
   [
-    'nixie · tasks',
+    'nixie · garden',
     {
       messageID: 'message-1',
       who: 'others',
-      sentBy: { feature: 'tasks' },
+      sentBy: { feature: 'garden' },
       atMs: 1,
       text: 'The plan is ready',
       isCut: false,

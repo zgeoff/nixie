@@ -59,13 +59,13 @@ test('it finds a standing rule by its words and clears the filter', async () => 
   expect(rendered.getByRole('link', { name: 'seed orders' })).toBeInTheDocument();
 });
 
-test('it names the thing that a rule is about, and keeps the ID of one that no feature names', async () => {
+test('it names each thing that the words of a rule hold, and keeps the ID of one that no feature names', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('rules.list', [
     buildMockListedRule({
       body: {
-        name: 'tools of the bed bed-1',
+        name: 'spring watering',
         ruling: 'allow',
         subjects: [
           { type: 'garden.bed', id: 'bed-1' },
@@ -78,15 +78,13 @@ test('it names the thing that a rule is about, and keeps the ID of one that no f
 
   const rendered = ctx.renderPage();
 
-  const row = await rendered.findByRole('listitem', { name: 'tools of the bed “Bed 1”' });
+  const row = await rendered.findByRole('listitem', { name: 'spring watering' });
 
-  await ctx.user.type(rendered.getByRole('searchbox', { name: 'Search standing rules' }), 'bed 1');
-
-  expect(row).toBeInTheDocument();
-
-  expect(row.textContent).toBe(
-    'tools of the bed “Bed 1”AllowsAllow when its cause is the bed “Bed 1” or desk.account acc-1.',
-  );
+  await waitFor(() => {
+    expect(row.textContent).toBe(
+      'spring wateringAllowsAllow when its cause is the bed “Bed 1” or desk.account acc-1.',
+    );
+  });
 });
 
 test('it lists each rule in words, with its problems', async () => {

@@ -30,7 +30,6 @@ export interface EventEnvelope {
   readonly shortID: string | null;
   readonly references: readonly { readonly role: string; readonly target: SubjectRef }[];
   readonly clear: Readonly<Record<string, unknown>>;
-  readonly origin: 'native' | 'imported';
   readonly payload: { readonly kind: 'present' } | { readonly kind: 'erased' };
 }
 

@@ -24,7 +24,11 @@ test('it picks the hold of the conversation before a pause of all of nixie', () 
 test('it picks a pause of all of nixie when the conversation has no hold', () => {
   const hold = pickStandingHold(
     [
-      { subject: { type: 'threads.thread', id: 'task-1' }, reason: 'kernel.paused', sinceMs: 1000 },
+      {
+        subject: { type: 'threads.thread', id: 'thread-1' },
+        reason: 'kernel.paused',
+        sinceMs: 1000,
+      },
       {
         subject: { type: 'kernel.everything', id: 'everything' },
         reason: 'kernel.paused',

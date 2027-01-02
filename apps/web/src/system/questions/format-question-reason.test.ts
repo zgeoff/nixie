@@ -35,7 +35,6 @@ test.each([
   ['key-expired', 'the service no longer remembers the first try, so another could do it twice'],
   ['retries-exhausted', 'nixie ran out of tries'],
   ['intent-missing', 'nixie can no longer read what it sent'],
-  ['attempt-closed', 'the question about the last try closed with no answer'],
   ['operation-gone', 'nixie no longer has what sent it'],
   ['refused', 'one try got no answer, and a later one was refused'],
   ['restored', 'nixie came back from a copy, which may not know of every try'],

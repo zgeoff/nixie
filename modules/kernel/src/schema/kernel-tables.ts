@@ -88,9 +88,6 @@ export interface KernelTables
     actors: string;
     created_at_ms: number;
     activated_at_ms: number | null;
-
-    // Older installations may carry a summary that startup leaves untouched.
-    summary: string | null;
   };
   readonly kernel_actors: {
     role: string;

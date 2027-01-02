@@ -85,7 +85,6 @@ export async function resolveInstallation(
         actors: recorded,
         created_at_ms: request.nowMs,
         activated_at_ms: null,
-        summary: null,
       })
       .execute();
   } else {

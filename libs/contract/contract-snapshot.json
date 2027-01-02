@@ -118,10 +118,6 @@
                       },
                       "additionalProperties": {}
                     },
-                    "origin": {
-                      "type": "string",
-                      "enum": ["native", "imported"]
-                    },
                     "erased": {
                       "type": "boolean"
                     }
@@ -135,7 +131,6 @@
                     "shortID",
                     "references",
                     "clear",
-                    "origin",
                     "erased"
                   ],
                   "additionalProperties": false

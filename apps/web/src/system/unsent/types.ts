@@ -29,7 +29,7 @@ export interface UnsentMessage {
   // the operation that posts it, such as conversation.post
   readonly operation: string;
 
-  // whose page you wrote it on, such as a task. null for the conversation
+  // whose page you wrote it on, such as a thread. null for the conversation
   readonly about: SubjectRef | null;
   readonly fields?: MessageFields;
 
